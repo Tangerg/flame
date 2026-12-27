@@ -139,7 +139,7 @@ func providerState(provider protocol.Provider) string {
 }
 
 func (m *modelConfigScreens) providerHints() []keyHint {
-	provider, ok := m.page.picker.List().Current()
+	provider, ok := m.page.picker.visibleChoice()
 	if !ok {
 		return nil
 	}
@@ -154,7 +154,7 @@ func (m *modelConfigScreens) providerHints() []keyHint {
 }
 
 func (m *modelConfigScreens) actOnProvider(action keymap.Action) bool {
-	provider, ok := m.page.picker.List().Current()
+	provider, ok := m.page.picker.List().PresentedCurrent()
 	switch {
 	case !ok:
 	case action == testProvider && models.Connected(provider):

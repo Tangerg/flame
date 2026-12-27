@@ -102,14 +102,11 @@ func (p *interruptPrompts) approvalPreview() approvalPreview {
 	if p.approvalOverride == nil {
 		return view
 	}
-	if view.command != "" {
-		view.command = originalRequest + format.Separator + view.command
-	}
 	replacement := p.approvalOverride.JSON()
 	var edited []toolSection
 	if preview := invocationPreview(name, replacement); len(preview) > 0 {
 		if name == builtin.Shell {
-			view.replacement = editedRequest + format.Separator + shellCommandLabel(preview[0].Text)
+			view.replacement = shellCommandLabel(preview[0].Text)
 		}
 		edited = append(edited, preview...)
 	}

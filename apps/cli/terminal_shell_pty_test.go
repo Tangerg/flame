@@ -57,6 +57,19 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 			t.Fatalf("terminal control data or replaced progress was displayed: %s", rows)
 		}
 	}
+	if err := session.Resize(ptytest.Size{Cols: 24, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "workspace  running", "link ready", "进度 25%")
+	clickTerminalLabel(t, session, screen, "进度 25%")
+	waitForVisibleTerminalText(t, session, "esc close", "stage 36", "进度 25%")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "进度 25%", "tab prompt")
+	writeTerminalInput(t, session, "\t")
+	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "Ask flame", "f9 live")
 	writeTerminalInput(t, session, "\x1b[200~检查构建日志\nkeep this context\npreserve my draft!\x1b[201~")
 	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
 	writeTerminalInput(t, session, "\x1b[D\x06")
@@ -98,6 +111,46 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	screen = waitForVisibleTerminalText(t, session, "/ stage", "stage 01", "end follow", "below")
 	clickTerminalLabel(t, session, screen, "end follow")
 	waitForVisibleTerminalText(t, session, "stage 36", "live", "/ stage")
+	writeTerminalInput(t, session, "\x1b[H")
+	waitForVisibleTerminalText(t, session, "stage 01", "/ stage", "below")
+	if err := session.Resize(ptytest.Size{Cols: 46, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "stage 01", "/ stage ", "below")
+	clickTerminalLabel(t, session, screen, "/ stage ")
+	screen = waitForVisibleTerminalText(t, session, "Find in the reader", "❯ stage", "1/36", "esc cancel")
+	row := strings.Join(screen.Rows(), "\n")
+	if strings.Contains(row, "↑ prev") != strings.Contains(row, "↓ next") {
+		t.Fatalf("offered only one search direction:\n%s", row)
+	}
+	cancelX, cancelY := terminalLabelCell(t, screen, "esc cancel")
+	writeTerminalInput(t, session, "not in this log")
+	screen = waitForVisibleTerminalText(t, session, "No matches", "❯ not in this log", "esc cancel")
+	if x, y := terminalLabelCell(t, screen, "esc cancel"); x != cancelX || y != cancelY {
+		t.Fatal("changing the query moved cancel out from under the pointer")
+	}
+	if err := session.Resize(ptytest.Size{Cols: 24, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "0/0", "esc cancel")
+	clickTerminalLabel(t, session, screen, "esc cancel")
+	screen = waitForVisibleTerminalText(t, session, "stage 01", "esc close", "1/36")
+	clickTerminalLabel(t, session, screen, "1/36")
+	waitForVisibleTerminalText(t, session, "❯ stage", "esc cancel")
+	if err := session.Resize(ptytest.Size{Cols: 20, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "╭─ Find ─", "1/36", "esc")
+	writeTerminalInput(t, session, "\x1b[B")
+	screen = waitForVisibleTerminalText(t, session, "2/36", "esc")
+	clickTerminalLabel(t, session, screen, "esc")
+	waitForVisibleTerminalText(t, session, "stage 01", "esc close")
+	if err := session.Resize(ptytest.Size{Cols: 46, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "stage 01", "/ stage ", "1/36", "below")
+	clickTerminalLabel(t, session, screen, "below")
+	waitForVisibleTerminalText(t, session, "stage 36", "live", "/ stage ", "1/36")
 	writeTerminalInput(t, session, "x\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
@@ -167,6 +220,34 @@ func TestInteractiveStopOfARunningCommandKeepsTheSession(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveSearchKeepsAMatchUntilItLeavesTheOutputPreview(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	advance := shellGate(t, hosted.workspace, "advance")
+	finish := shellGate(t, hosted.workspace, "finish")
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "follow the build log\r")
+	waitForVisibleTerminalText(t, s, "Build the workspace", "1. Allow once")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "stage 35", "进度 25%", "f9 live")
+	writeTerminalInput(t, s, "follow up\x06stage 35\r")
+	waitForVisibleTerminalText(t, s, "Find stage 35  1/1", "进度 25%", "follow up")
+	start := len(s.Transcript().String())
+	advance()
+	waitForVisibleTerminalText(t, s, "Find stage 35  1/1", "进度 75%", "follow up")
+	ptytest.RequireNotContains(t, s.Transcript().Bytes()[start:], "No matches")
+	// Settlement shortens the preview, but the full log still has the line.
+	finish()
+	screen := waitForVisibleTerminalText(t, s, "Find stage 35  No matches", "built 36 targets", "branch completed", "follow up")
+	clickTerminalLabel(t, s, screen, "built 36 targets")
+	waitForVisibleTerminalText(t, s, "esc close", "built 36 targets", "stage 35")
+	writeTerminalInput(t, s, "/stage 35\r")
+	waitForVisibleTerminalText(t, s, "esc close", "/ stage 35  1/1", "  stage 35")
+	writeTerminalInput(t, s, "q")
+	waitForVisibleTerminalText(t, s, "Find stage 35  No matches", "follow up", "tab prompt")
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	advance := shellGate(t, hosted.workspace, "advance")
@@ -183,17 +264,29 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "stage 01", "below")
 	writeTerminalInput(t, session, "/stage 32\r")
 	waitForVisibleTerminalText(t, session, "/ stage 32", "1/1", "  stage 32")
+	if err := session.Resize(ptytest.Size{Cols: 40, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "/ stage 32", "1/1", "  stage 32")
 	writeTerminalInput(t, session, "\x1b[Hv")
-	waitForVisibleTerminalText(t, session, "  stage 01", "esc clear")
+	waitForVisibleTerminalText(t, session, "  stage 01", "esc clear", "enter quote")
 	advance()
-	waitForVisibleTerminalText(t, session, "  stage 01", "paused")
+	waitForVisibleTerminalText(t, session, "  stage 01", "enter quote", "paused")
+	if err := session.Resize(ptytest.Size{Cols: 64, Rows: 18}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "  stage 01", "stage 13", "paused")
 	// The step ends the selection, so the output it held back arrives with it.
 	writeTerminalInput(t, session, "n")
 	waitForVisibleTerminalText(t, session, "/ stage 32", "1/1", "  stage 32")
 	writeTerminalInput(t, session, "\x1b[H/stage 12\r")
 	before := waitForVisibleTerminalText(t, session, "/ stage 12", "1/1", "stage 13", "running")
+	start := len(session.Transcript().String())
 	finish()
 	after := waitForVisibleTerminalText(t, session, "/ stage 12", "1/1", "stage 13", "done")
+	// The last output changes other rows. The visible match must not blink
+	// back to an empty search while the new document is being scanned.
+	ptytest.RequireNotContains(t, session.Transcript().Bytes()[start:], "finding", "No matches")
 	// The status and line count change, but the line under the pointer must not move.
 	isHit := func(row string) bool {
 		return strings.Contains(row, "stage 12") && !strings.Contains(row, "/ stage 12")
@@ -427,7 +520,9 @@ func TestInteractiveShellListTracksExit(t *testing.T) {
 	release()
 	waitForVisibleTerminalText(t, session, "watcheR", "No running shells", "ctrl+r show all")
 	writeTerminalInput(t, session, "\x12")
-	waitForVisibleTerminalText(t, session, "watcheR", "exit 9")
+	// The command behind the empty picker can itself contain "exit 9".
+	// Only a finished row offers both reading and discarding its log.
+	waitForVisibleTerminalText(t, session, "watcheR", "exit 9", "enter read log", "alt+d discard")
 	writeTerminalInput(t, session, "\r")
 	screen = waitForVisibleTerminalText(t, session, "watcher finished", "exit 9", "r details", "b list")
 	clickTerminalLabel(t, session, screen, "b list")

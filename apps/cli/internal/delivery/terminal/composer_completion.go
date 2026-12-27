@@ -5,18 +5,20 @@ import (
 	"image"
 	"reflect"
 	"strings"
+	"unicode"
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const fileCompletionPrefix = "@"
 
-const commandDetailColumn = 20
+const commandDetailColumn = 21
 
 // candidateRow lists commands in columns and leaves the details of files at the
 // right edge.
@@ -24,6 +26,9 @@ func (c *promptCompletion) candidateRow(view base.RowView, row base.Row[base.Can
 	painter := candidateRow{theme: c.theme, paths: true}
 	if name, command := strings.CutPrefix(row.Item.DisplayLabel(), commandPrefix); command {
 		painter.paths, painter.column, painter.aside = false, commandDetailColumn, text.Line{{Text: c.commands.shortcut(name)}}
+		if row.Selected {
+			painter.usage = c.commands.arguments(name).Usage()
+		}
 		// A Run can start or end while the suggestions are open.
 		if detail := c.detail(name); detail != row.Item.Detail {
 			row.Item.Detail, row.Item.DetailMatches = detail, nil
@@ -35,7 +40,8 @@ func (c *promptCompletion) candidateRow(view base.RowView, row base.Row[base.Can
 // completedEditor is an editor with the suggestions for the text at its cursor.
 type completedEditor struct {
 	*kit.Editor
-	popup *base.Completion
+	popup    *base.Completion
+	viewport *scene.Snapshot[draftViewport]
 }
 
 // promptCompletion suggests commands and files to the editors of one composer.
@@ -80,7 +86,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 	c := &promptCompletion{promptCompletionConfig: cfg, choices: base.DefaultCompletionKeys()}
 	c.choices.Bind(base.Accept, input.Chord{Code: input.Enter})
 	c.panel = kit.NewPanel(kit.PanelConfig{
-		Scope: quietFrame(c.theme).Scope(), Frame: kit.Frame{Padding: layout.Symmetric(0, 1)},
+		Scope: quietFrame(c.theme).Scope(), Frame: kit.Frame{Border: topRule, Padding: layout.Symmetric(0, 1)},
 		Title: func() string {
 			if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
 				return " " + c.filesTitle() + " "
@@ -93,7 +99,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 
 func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 	draft := editor.Controller()
-	return completedEditor{Editor: editor, popup: base.NewCompletion(base.CompletionConfig{
+	popup := base.NewCompletion(base.CompletionConfig{
 		Look: c.theme.Look(), Keys: c.choices, ClickAccept: true, Editor: draft, Source: c.lookup,
 		Row:          c.candidateRow,
 		CurrentToken: func() (base.Token, bool) { return c.currentToken(editor) },
@@ -114,7 +120,8 @@ func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 			}
 			draft.Replace(token.Line, token.Start, token.End, value)
 		},
-	})}
+	})
+	return completedEditor{Editor: editor, popup: popup, viewport: new(scene.Snapshot[draftViewport])}
 }
 
 // present shows the suggestions of the composer's current editor.
@@ -175,13 +182,7 @@ func (c *promptCompletion) currentToken(editor *kit.Editor) (base.Token, bool) {
 	if token.Line != 0 {
 		return base.Token{}, false
 	}
-	prefix := draft.Session().Capture(0, token.PrefixStart())
-	before := prefix.Project(func(_ base.ElementID, kind base.ElementKind, label string) string {
-		if kind == fileElement {
-			return ""
-		}
-		return label
-	})
+	before, _ := draft.Session().Capture(0, token.PrefixStart()).Split()
 	return token, strings.TrimSpace(before) == ""
 }
 
@@ -213,7 +214,7 @@ func (c *promptCompletion) lookupFiles(token base.Token, deliver func([]base.Can
 }
 
 func (c *promptCompletion) files() (fileCompletion, error) {
-	command, _, _ := parseSlashCommand(c.editor.Controller().Text())
+	command, _, _ := c.editor.slashCommand()
 	switch command {
 	case "attach":
 		folder, err := c.editor.local.folder()
@@ -230,6 +231,25 @@ func (c *promptCompletion) insertPath(file string, token base.Token) error {
 	return nil
 }
 
+// Show the expected argument until the user starts typing it.
+func (c *promptCompletion) drawUsage(frame scene.Frame) {
+	editor := c.editor.Controller()
+	if !editor.Element().Focused() || c.editor.popup.Open() {
+		return
+	}
+	typed := editor.Text()
+	name, argument, ok := c.editor.slashCommand()
+	if !ok || strings.TrimSpace(argument) != "" || strings.Contains(typed, "\n") {
+		return
+	}
+	usage := c.commands.arguments(name).Usage()
+	at := text.Width(typed)
+	if strings.TrimRightFunc(typed, unicode.IsSpace) == typed {
+		at++
+	}
+	text.Of(usage, c.theme.Subtle).Truncate(max(frame.Bounds().Dx()-at, 0), c.theme.Glyphs.Ellipsis).Draw(frame.View, at, 0)
+}
+
 // filesTitle names the folder unless it is the workspace of the draft.
 func (c *promptCompletion) filesTitle() string {
 	files, err := c.files()
@@ -242,39 +262,74 @@ func (c *promptCompletion) filesTitle() string {
 func (c *promptComposer) attachMention() (fileCompletion, error) {
 	folder, err := c.local.folder()
 	return fileCompletion{folder: folder, hint: "attach", accept: func(path string, token base.Token) error {
-		return c.addAttachment(path, &token)
+		item, err := c.resolveAttachment(path)
+		if err != nil {
+			return err
+		}
+		c.Controller().ReplaceElement(token.Line, token.PrefixStart(), token.End, fileSpec(item, true))
+		c.flash(attachmentNotice(item))
+		return nil
 	}}, err
 }
 
-// submit resolves the send key while suggestions are open and reports whether
-// that is all it does. A command that needs nothing more is sent right away.
-func (c *promptCompletion) submit() bool {
-	runs, before := c.runsSelection(), c.editor.Controller().Text()
-	if !c.editor.popup.Submit(c.readyToRun()) {
+// A late click on a replacement must not become an ordinary newline.
+const replaceSelection keymap.Action = "replace-selection-with-newline"
+
+func (e completedEditor) editSelection(action keymap.Action) bool {
+	editor := e.Controller()
+	if _, _, selected := editor.Selection(); !selected {
 		return false
 	}
-	return !runs || c.editor.Controller().Text() == before
+	switch action {
+	case base.Dismiss:
+		editor.SelectNone()
+		return true
+	case replaceSelection:
+		return editor.Do(base.InsertNewline)
+	case base.Copy:
+		return editor.Do(base.Copy)
+	}
+	return false
 }
 
-func (c *promptCompletion) runsSelection() bool {
-	token, open := c.editor.popup.Token()
+// Both composers edit the selection before considering a completion or a send.
+func (c *promptCompletion) submit(action keymap.Action) bool {
+	if c.editor.editSelection(replaceSelection) {
+		return true
+	}
+	popup := c.editor.popup
+	// Steering may accept a candidate for review, but never runs a
+	// suggested command.
+	if action == steerPrompt {
+		return popup.Submit(false)
+	}
+	token, _ := popup.Token()
+	selected, _, run := c.commandSelection(token)
+	if !run {
+		return popup.Submit(false)
+	}
+	// An exact command or alias needs no suggestion to run.
+	if command, found := c.commands.lookup(token.Query); found && command.Name == selected.Text {
+		return popup.Submit(true)
+	}
+	// Oolong consumes the key without inserting a candidate that has not
+	// been shown yet. Never run the partial command in that case.
+	before := c.editor.Controller().Text()
+	return popup.Submit(false) && c.editor.Controller().Text() == before
+}
+
+// Editing a command name must leave any text after the caret for review.
+// The end of the command's line may still precede the rest of the draft.
+func (c *promptCompletion) commandSelection(token base.Token) (selected base.Candidate, verb string, run bool) {
 	selected, ok := c.editor.popup.Current()
-	return open && ok && token.Trigger.Prefix == commandPrefix && token.EndsLine(c.editor.Controller()) &&
-		!c.commands.arguments(selected.Text).Required()
-}
-
-// readyToRun reports a command that is already spelled out, perhaps by an alias.
-func (c *promptCompletion) readyToRun() bool {
-	token, open := c.editor.popup.Token()
-	if !open || token.Trigger.Prefix != commandPrefix || token.Query == "" || token.Start+len(token.Query) != token.End {
-		return false
+	editor := c.editor.Controller()
+	if !ok || token.Trigger.Prefix != commandPrefix || editor.Cursor().Compare(draftEnd(editor.Text())) != 0 {
+		return selected, "complete", false
 	}
-	command, found := c.commands.lookup(token.Query)
-	if !found {
-		return false
+	if c.commands.arguments(selected.Text).Required() {
+		return selected, "add arguments", false
 	}
-	candidate, selected := c.editor.popup.Current()
-	return selected && candidate.Text == command.Name && !c.commands.arguments(command.Name).Required()
+	return selected, "run", true
 }
 
 func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
@@ -298,15 +353,21 @@ func (c *promptCompletion) acceptKey() string {
 	return firstKey(c.keys, sendPrompt)
 }
 
-// hint names the key that takes the current suggestion and what that does.
-func (c *promptCompletion) hint() keyHint {
-	if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
+// Only distinguish completion from submission when the keys do different things.
+func (c *promptCompletion) hints() []keyHint {
+	token, _ := c.editor.popup.Token()
+	if token.Trigger.Prefix == fileCompletionPrefix {
 		files, _ := c.files()
-		return keyHint{key: c.acceptKey(), label: files.hint}
+		return []keyHint{{key: c.acceptKey(), label: files.hint}}
 	}
-	hint := keyHint{key: firstKey(c.keys, sendPrompt), label: "add arguments"}
-	if c.runsSelection() {
-		hint.label = "run"
+	selected, verb, run := c.commandSelection(token)
+	send := firstKey(c.keys, sendPrompt)
+	hints := []keyHint{{key: send, label: verb}}
+	if !run {
+		return hints
 	}
-	return hint
+	if key := c.acceptKey(); key != send && (selected.Text != token.Query || c.commands.arguments(selected.Text).TakesInput()) {
+		hints = append(hints, keyHint{key: key, label: "complete"})
+	}
+	return hints
 }

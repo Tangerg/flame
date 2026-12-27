@@ -59,6 +59,7 @@ func (p *interruptPrompts) openInterruptSummary() {
 	form.pane = newConfirmationContent(p.theme, p.reviewContent(review), form.Form)
 	summary.sheet = p.newDecisionSheet(decisionSheetConfig{
 		title: "Review decisions", content: form.pane.Element(), form: func() *kit.Form { return form.Form },
+		footer: form.pane.footer, hiddenAnswer: form.hiddenAnswer,
 		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
 		hints: form.pane.hints,
 		leave: func() {

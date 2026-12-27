@@ -174,8 +174,10 @@ func (r *runs) detachBlocker() error {
 	if !r.observing() {
 		return nil
 	}
+	// Leaving cancels the delivery read. The original session settles its
+	// instructions in the background before it can start another Run.
 	if r.sending() || r.session.runID() == "" ||
-		r.tasks.operations.BlocksRunAdmission() {
+		r.tasks.operations.BlocksRunAdmissionExcept(steerReadOperation) {
 		return errors.New("wait for the current run action to finish")
 	}
 	return nil

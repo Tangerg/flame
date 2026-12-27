@@ -99,7 +99,7 @@ func (t *transcriptView) previewTurn(turn turnChoice, width int) kit.Stack {
 			continue
 		}
 		if message, ok := entry.content.(*markdownBlock); ok {
-			last = message.insetBody()
+			last = message.insetBody(width)
 		} else if _, reply := last.(kit.Indent); !reply {
 			last = entry.content
 		}

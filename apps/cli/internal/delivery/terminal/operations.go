@@ -235,10 +235,14 @@ func (o *operationOwner) pending(slot operationSlot) <-chan struct{} {
 }
 
 func (o *operationOwner) BlocksRunAdmission() bool {
+	return o.BlocksRunAdmissionExcept(operationSlot{})
+}
+
+func (o *operationOwner) BlocksRunAdmissionExcept(released operationSlot) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	for _, operation := range o.active {
-		if operation.policy.runAdmission != runAdmissionUnrestricted {
+	for key, operation := range o.active {
+		if key != released.key && operation.policy.runAdmission != runAdmissionUnrestricted {
 			return true
 		}
 	}

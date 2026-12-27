@@ -21,12 +21,12 @@ import (
 func (l *shellLog) document(theme kit.Theme, title, status string, live bool) readerDocument {
 	doc := readerDocument{Title: title, Detail: status, live: live}
 	if lines := l.snapshot(); len(lines) > 0 {
-		doc.Detail += format.Separator + countedNoun(len(lines), "line")
-		doc.body = kit.NewCode(lines)
+		doc.outputLines = len(lines)
+		doc.body = kit.Stack{kit.NewCode(lines)}
 	} else if live {
-		doc.body = kit.NewParagraph("Waiting for command output…", theme.Muted)
+		doc.body = kit.Stack{kit.NewParagraph("Waiting for command output…", theme.Muted)}
 	} else {
-		doc.body = kit.NewParagraph("No command output.", theme.Muted)
+		doc.body = kit.Stack{kit.NewParagraph("No command output.", theme.Muted)}
 	}
 	return doc
 }
@@ -70,7 +70,7 @@ func (a *app) openShell(sh protocol.Shell) {
 	title := statusLineText(sh.Title)
 	r := a.reader
 	loading := readerDocument{Title: title, Detail: "loading", live: true,
-		body: kit.NewParagraph("Reading command output…", r.pane.theme.Muted)}
+		body: kit.Stack{kit.NewParagraph("Reading command output…", r.pane.theme.Muted)}}
 	r.open(nil, loading)
 	r.pane.mode = readerOutput
 	r.returnTo(a.reopenShells)

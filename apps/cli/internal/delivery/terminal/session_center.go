@@ -299,7 +299,7 @@ func (s *sessionCenterPane) hints() []keyHint {
 		return keyHint{key: firstKey(s.keys, action), label: label, action: action}
 	}
 	var hints []keyHint
-	if session, ok := s.picker.List().Current(); ok {
+	if session, ok := s.picker.visibleChoice(); ok {
 		favorite := "favorite"
 		if session.Preferences.Favorite {
 			favorite = "unfavorite"

@@ -151,7 +151,9 @@ func (live *liveText) prepare(snapshot content.SourceSnapshot) error {
 	next := *live.block
 	next.streaming = !snapshot.Final()
 	prepared := snapshot.Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
-		next.setSource(ctx, source)
+		if next.doc == nil || source != next.source || next.streaming != live.block.streaming {
+			next.setSource(ctx, source)
+		}
 		return live.entry.showing(&next), next.diagnostic
 	})
 	if err := live.document.Accept(prepared); err != nil {

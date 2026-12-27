@@ -164,6 +164,14 @@ func TestInteractiveQuestionWaitsWhileAnotherSessionIsOpen(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 waiting")
 	writeTerminalInput(t, session, "\x0echeck the notes\x13")
 	waitForVisibleTerminalText(t, session, "❯ check the notes", "input received", "tab read", "ctrl+\\ 1 session waiting")
+	writeTerminalInput(t, session, "keep this!\x1b[D")
+	waiting := waitForVisibleTerminalText(t, session, "❯ keep this!", "1 session waiting")
+	clickTerminalLabel(t, session, waiting, "1 session waiting")
+	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 waiting")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "❯ keep this!", "1 session waiting")
+	writeTerminalInput(t, session, " draft")
+	waitForVisibleTerminalText(t, session, "❯ keep this draft!")
 	if waiting, err := connection.GetSession(t.Context(), asked.ID); err != nil || len(waiting.Interrupts) != 1 {
 		t.Fatalf("leaving the session settled its question: %+v, %v", waiting.Interrupts, err)
 	}
@@ -206,6 +214,10 @@ func TestInteractiveStopReachesAWaitingRunOnlyFromAnEmptyComposer(t *testing.T) 
 	if waiting := readPTYSession(t, connection); len(waiting.Interrupts) != 1 {
 		t.Fatalf("clearing the draft settled the question: %+v", waiting.Interrupts)
 	}
+	if err := session.Resize(ptytest.Size{Cols: 24, Rows: 16}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "waiting", "ctrl+c stop", "tab question")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "Not answered", "Canceled", "tab read")
 	requireSingleCanceledRun(t, readPTYSession(t, connection).Items.Runs)
@@ -274,6 +286,49 @@ func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 	t.Fatal("default approval did not reject the flagged request")
 }
 
+func TestInteractiveApprovalClicksStayWithTheDisplayedDecision(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 25, Rows: 12}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "exercise the shell branch\r")
+	shown := waitForVisibleTerminalText(t, session, "● 1. Allow once", "High risk", "printf original", "enter submit")
+	writeTerminalInput(t, session, "3"+terminalClickSequence(t, shown, "enter submit"))
+	waitForVisibleTerminalText(t, session, "● 3. Deny once", "enter submit")
+	writeTerminalInput(t, session, "2")
+	shown = waitForVisibleTerminalText(t, session, "● 2. Always allow", "in this session")
+	writeTerminalInput(t, session, "\x1b[C"+terminalClickSequence(t, shown, "enter submit"))
+	waitForVisibleTerminalText(t, session, "● 2. Always allow", "in this workspace")
+	writeTerminalInput(t, session, "\x1b[C")
+	waitForVisibleTerminalText(t, session, "● 2. Always allow", "in every workspace")
+	if err := session.Resize(ptytest.Size{Cols: 16, Rows: 8}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "╭─ shell ", "High risk", "$ printf", "● Allow+save", "global")
+	writeTerminalInput(t, session, strings.Repeat("\x1b[<65;7;6M", 3))
+	waitForVisibleTerminalText(t, session, "enter allow+save", "global", "Deny once")
+	writeTerminalInput(t, session, "4")
+	shown = waitForVisibleTerminalText(t, session, "● Deny+save", "global", "enter submit")
+	const feedback = "仅供本轮"
+	writeTerminalInput(t, session, feedback+terminalClickSequence(t, shown, "enter submit"))
+	waitForVisibleTerminalText(t, session, "● Deny+save", "global", feedback, "enter submit")
+	writeTerminalInput(t, session, "\x1b[A")
+	once := waitForVisibleTerminalText(t, session, "● Deny once", feedback, "enter submit")
+	if strings.Contains(strings.Join(once.Rows(), "\n"), "global") {
+		t.Fatal("a one-time refusal still shows a global rule")
+	}
+	if got := readPTYSession(t, connection).Interrupts; len(got) != 1 {
+		t.Fatalf("a stale click answered the approval: %+v", got)
+	}
+	if err := session.Resize(ptytest.Size{Cols: 104, Rows: 27}); err != nil {
+		t.Fatal(err)
+	}
+	current := waitForVisibleTerminalText(t, session, "● 3. Deny once", feedback, "enter submit")
+	clickTerminalLabel(t, session, current, "enter submit")
+	waitForVisibleTerminalText(t, session, "branch completed", "denied", "❯ "+feedback)
+	quitInteractiveSession(t, session)
+}
+
 func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.remote)
@@ -311,7 +366,8 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	writeTerminalInput(t, session, "5")
 	waitForVisibleTerminalText(t, session, "● 5. Edit arguments again")
 	writeTerminalInput(t, session, "3")
-	denied := waitForVisibleTerminalText(t, session, "Deny original once", "Edited · Review replacement", "printf replacement", "Original · $ printf original", "[1 allow edited once]")
+	denied := waitForVisibleTerminalText(t, session, "Deny original once", "Edited · Review replacement",
+		"printf replacement", "printf final", "Original · Run contract checks", "printf original", "[1 allow edited once]")
 	clickTerminalLabel(t, session, denied, "[1 allow edited once]")
 	waitForVisibleTerminalText(t, session, "● 1. Allow edited once")
 	writeTerminalInput(t, session, "4\x1b[C\x1b[C")

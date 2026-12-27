@@ -30,7 +30,6 @@ type transcriptView struct {
 	reader          *readerSurface
 	headerTurn      turnChoice
 	headerColumns   int
-	rowsBelow       int
 	search          readingSearch
 	retain          int
 	trimmed         bool
@@ -46,6 +45,8 @@ type transcriptView struct {
 	history         transcriptHistory
 	activeToolGroup *toolEntry
 	media           *transcriptMedia
+	// endOffset counts rows past the bottom edge. Negative values are empty rows.
+	endOffset int
 }
 
 const (
@@ -191,23 +192,24 @@ func (t *transcriptView) wheel(event scene.Event) scene.EventResult {
 
 func (t *transcriptView) Draw(frame scene.Frame) {
 	columns, height := frame.Size()
-	// Entries end as far from the edge as they start. The thumb appears in that
-	// margin, so paging never rewraps text.
-	width := columns
-	if width > 2*transcriptEntryInset {
-		width -= transcriptEntryInset
-	}
-	window := t.surface.Draw(frame.Sub(grid.Area(0, 0, width, height)))
-	t.headerTurn, t.headerColumns = t.pinnedTurn(window), width-transcriptEntryInset
-	t.rowsBelow = max(0, window.Content.EndRow()-window.BodyFrom-height)
-	t.search.shown(frame, t.content, window, height)
+	window := t.surface.Draw(frame)
+	t.headerTurn, t.headerColumns = t.pinnedTurn(window), columns
+	t.endOffset = window.Content.EndRow() - window.BodyFrom - height
+	t.search.shown(frame, t.content, window, height, t.theme)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
-		bar := kit.Scrollbar{Total: window.Content.Height(), Window: height,
-			Offset: window.BodyFrom - window.Content.StartRow(), Theme: t.theme}
-		bar.Theme.Glyphs.ScrollTrack, bar.Theme.Muted = kit.CellGlyph{}, t.theme.Divider
-		bar.Draw(frame.View.Sub(grid.Area(columns-1, 0, 1, height)))
+		theme := t.theme
+		theme.Glyphs.ScrollThumb = theme.Glyphs.ScrollTrack
+		drawScrollThumb(frame.View.Sub(grid.Area(columns-1, 0, 1, height)), theme,
+			window.Content.Height(), window.BodyFrom-window.Content.StartRow())
 	}
 	t.paintSelectionMarker(window)
+}
+
+func drawScrollThumb(view grid.View, theme kit.Theme, total, offset int) {
+	_, height := view.Size()
+	theme.Glyphs.ScrollTrack, theme.Muted = kit.CellGlyph{}, theme.Subtle
+	bar := kit.Scrollbar{Total: total, Window: height, Offset: offset, Theme: theme}
+	bar.Draw(view)
 }
 
 func (t *transcriptView) paintSelectionMarker(window base.TranscriptView) {

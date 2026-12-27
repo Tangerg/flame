@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -27,7 +28,21 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 		}
 		next.ServeHTTP(w, req)
 	})
-	remote := httptest.NewServer(http.HandlerFunc(serveAuthorizationFixture))
+	// Keep the first attempt in the server directory while the lost
+	// command is recovered. Its reply and its sign-in finish independently.
+	release := make(chan struct{})
+	resume := sync.OnceFunc(func() { close(release) })
+	defer resume()
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if starts.Load() == 1 {
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		serveAuthorizationFixture(w, r)
+	}))
 	t.Cleanup(remote.Close)
 	const name = "authorization-evidence"
 	candidate := protocol.MCPServerDraft{
@@ -82,7 +97,9 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	host.Shows(t, "could not confirm the request to start the sign-in to "+name)
 	offline.Store(false)
 	command(start)
-	host.Shows(t, "connected")
+	host.Shows(t, "status   pending")
+	resume()
+	host.Shows(t, "status   connected")
 	if starts.Load() != 1 {
 		t.Fatalf("the repeated sign-in started %d authorizations instead of finding the first", starts.Load())
 	}
@@ -91,7 +108,7 @@ func TestTerminalRecoversTheOriginalMCPAuthorization(t *testing.T) {
 	}
 	host.Shows(t, "Ask flame")
 	command(start)
-	host.Shows(t, "connected")
+	host.Shows(t, "status   connected")
 	if starts.Load() != 2 {
 		t.Fatalf("a settled sign-in kept the server from a new one: %d authorizations", starts.Load())
 	}

@@ -336,11 +336,8 @@ func (r *runs) restoreStatusAfterStart() {
 }
 
 func (r *runs) queueSendBlocked() error {
-	if r.tasks.operations.Active(sessionChangeOperation) {
-		return sessionChangeOperation.busy()
-	}
-	if r.session.missing {
-		return errSessionRequiredForPrompt
+	if err := r.promptBlocker(); err != nil {
+		return err
 	}
 	if r.session.Session().Held() {
 		return conversation.ErrSessionHeld

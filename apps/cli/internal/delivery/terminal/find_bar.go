@@ -55,9 +55,11 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *find
 			{Element: footer, Size: layout.Fixed(1)},
 		},
 	})
+	var columns int
 	panel := kit.NewPanel(kit.PanelConfig{
 		Scope: quietFrame(theme).Scope(), Content: body.Element(),
-		Frame: kit.Frame{Title: " " + config.title + " ", Padding: layout.Symmetric(0, 1)},
+		Frame: kit.Frame{Padding: layout.Symmetric(0, 1)},
+		Title: func() string { return p.heading(columns-4, theme) },
 	}).Element()
 	p.layers = config.reader
 	if p.layers == nil {
@@ -74,6 +76,7 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *find
 			if config.bounds != nil {
 				bounds = config.bounds(space.Point)
 			}
+			columns = bounds.Dx()
 			bounds.Max.Y -= pageMargin(space.Y)
 			bounds.Min.Y = max(0, bounds.Max.Y-findBarHeight)
 			return []image.Rectangle{bounds}
@@ -163,43 +166,123 @@ func (p *findBar) do(action keymap.Action) {
 	}
 }
 
+const (
+	noMatchLabel   = "No matches"
+	shortNoMatches = "0/0"
+)
+
+func (d *searchDisplay) position(width int) (string, int) {
+	matches := d.count
+	if matches > 0 {
+		return fmt.Sprintf("%d/%d", d.current+1, matches), matches
+	}
+	if width < text.Width(noMatchLabel) {
+		return shortNoMatches, 0
+	}
+	return noMatchLabel, 0
+}
+
+func (s *readingSearch) countWidth() int {
+	if s.display == nil {
+		return text.Width(shortNoMatches)
+	}
+	label, _ := s.display.position(0)
+	return text.Width(label)
+}
+
+// Keep the controls still while edits change the number of matches.
+func (p *findBar) compact(width int) bool {
+	needed := text.Width(shortNoMatches+"esc") + controlGap
+	if review := p.prompts.shortcut(); review.dialog != nil {
+		needed += text.Width("tab "+review.label) + controlGap
+	}
+	return width < needed
+}
+
+func (p *findBar) heading(width int, theme kit.Theme) string {
+	if !p.compact(width) {
+		return fitPromptLabel(width, " "+p.config.title+" ", " Find ")
+	}
+	search, _ := p.config.target()
+	if search.Query() == "" {
+		return " Find "
+	}
+	count := theme.Glyphs.Ellipsis
+	switch {
+	case search.problem != nil:
+		count = "failed"
+	case search.display != nil:
+		count, _ = search.display.position(0)
+	}
+	return fitPromptLabel(width, " Find  "+count+" ", " Find "+count+" ", "Find "+count, count)
+}
+
 func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
-	search, content := p.config.target()
+	search, _ := p.config.target()
 	shown := footerControls{query: search.Query(), review: p.prompts.shortcut()}
-	width := shown.review.draw(frame.View, theme, &shown.controls)
+
+	keep := keyHint{key: "enter", label: "keep", action: base.Submit}
+	cancel := keyHint{key: "esc", label: "cancel", action: base.Cancel}
+
+	if w, _ := frame.Size(); p.compact(w) {
+		width := shown.review.draw(frame.View, theme, text.Width(cancel.key), &shown.controls)
+		if cancel.line(theme).Width() > width {
+			cancel.label = ""
+		}
+		keys := frame.View.Sub(grid.Area(0, 0, width, 1))
+		shown.controls = append(shown.controls, drawKeyHints(keys, theme, []keyHint{cancel}, keyHint{}, controlGap)...)
+		p.footer.Stage(frame, shown)
+		return
+	}
+	// Leave space for a count before deciding whether to show both actions.
+	needed := search.countWidth()
+	width := shown.review.draw(frame.View, theme, needed+1+text.Width(cancel.key), &shown.controls)
+	edge := width - cancel.line(theme).Width()
+	keepWidth := keep.line(theme).Width() + controlGap
+	room := edge - controlGap
+	if room-keepWidth >= needed {
+		room -= keepWidth
+	}
 	status, style := "", theme.Text
-	view := content.Layout()
 	matches := 0
 	switch {
-	case search.Pending(view):
+	case search.Query() != "" && search.display == nil:
 		status = "Searching" + theme.Glyphs.Ellipsis
+		if text.Width(status) > room {
+			status = theme.Glyphs.Ellipsis
+		}
 	case search.problem != nil:
 		status, style = "could not search: "+statusLineText(search.problem.Error()), theme.Danger
 	case search.Query() != "":
-		matches = content.MatchCount(view)
-		if matches > 0 {
-			status = fmt.Sprintf("%d/%d", content.CurrentMatch(view)+1, matches)
-		} else {
-			status, style = "No matches", theme.Warning
+		status, matches = search.display.position(room)
+		if matches == 0 {
+			style = theme.Warning
 		}
 	}
-	keep := keyHint{key: "enter", label: "keep", action: base.Submit}
-	cancel := keyHint{key: "esc", label: "cancel", action: base.Cancel}
-	hints := []keyHint{keep, cancel}
-	if matches > 1 {
-		hints = append(hints,
-			keyHint{key: theme.Glyphs.Ascending, label: "prev", action: previousMatch},
-			keyHint{key: theme.Glyphs.Descending, label: "next", action: nextMatch})
+
+	// A large count can need the space of either label. Keep Esc reachable.
+	line := text.Of(status, style)
+	if needed+controlGap > edge {
+		cancel.label = ""
+		edge = width - cancel.line(theme).Width()
 	}
-	// The way out stays visible when a problem needs the room.
-	x := text.Of(status, style).Truncate(max(0, width-controlGap-cancel.line(theme).Width()), theme.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
-	if x > 0 {
-		x += controlGap
+	gap := min(controlGap, max(1, edge-needed))
+	used := line.Truncate(max(0, edge-gap), theme.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
+
+	// Stay in place as the count changes. Offer both directions together.
+	cancelX := max(0, min(edge, max(text.Width(noMatchLabel), used)+controlGap+keepWidth))
+	x := cancelX
+	hints := []keyHint{cancel}
+	if cancelX-keepWidth >= max(needed, used)+controlGap {
+		x = cancelX - keepWidth
+		hints = []keyHint{keep, cancel}
+		prev := keyHint{key: theme.Glyphs.Ascending, label: "prev", action: previousMatch}
+		next := keyHint{key: theme.Glyphs.Descending, label: "next", action: nextMatch}
+		if matches > 1 && prev.line(theme).Width()+next.line(theme).Width()+2*controlGap <= edge-cancelX {
+			hints = append(hints, prev, next)
+		}
 	}
-	if x+keep.line(theme).Width()+controlGap+cancel.line(theme).Width() > width {
-		hints = hints[1:]
-	}
-	for _, control := range drawKeyHints(frame.View.Sub(grid.Area(x, 0, width-x, 1)), theme, hints, keyHint{}) {
+	for _, control := range drawKeyHints(frame.View.Sub(grid.Area(x, 0, width-x, 1)), theme, hints, keyHint{}, controlGap) {
 		control.area = control.area.Add(image.Pt(x, 0))
 		shown.controls = append(shown.controls, control)
 	}

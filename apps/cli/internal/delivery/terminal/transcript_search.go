@@ -2,9 +2,11 @@ package terminal
 
 import (
 	"context"
+	"image"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -20,17 +22,130 @@ type readingSearch struct {
 	// Navigation can arrive before the scan. A rescan alone must not
 	// change the selected entry.
 	selectAfterScan bool
-	// asked counts the requests to go to a match.
-	asked  uint64
-	window scene.Snapshot[searchWindow]
+	// Until the first frame of a new request, the last frame may belong
+	// to a different query or to the preview we just canceled.
+	request uint64
+	reveal  bool
+	window  scene.Snapshot[searchWindow]
+	// The footer paints before the window commits and can outlive a hidden body.
+	display *searchDisplay
 }
 
 // searchWindow is what the last frame showed of the content, the last request
 // it knew, and whether the current match belongs in it.
 type searchWindow struct {
 	from, width, rows int
-	asked             uint64
+	request           uint64
 	match             bool
+	display           *searchDisplay
+}
+
+// Keep the last count and the paint of the visible matches together while
+// Oolong scans an update. Neither navigation nor copying reads this cache.
+type searchDisplay struct {
+	current, count int
+	marks          []searchMark
+}
+
+type searchMark struct {
+	rect  image.Rectangle
+	text  string
+	index int
+}
+
+func markedTextAt(body grid.View, rect image.Rectangle) string {
+	var b strings.Builder
+	for x := rect.Min.X; x < rect.Max.X; x++ {
+		cell, ok := body.CellAt(x, rect.Min.Y)
+		if !ok {
+			return ""
+		}
+		if cell.Blank() {
+			b.WriteByte(' ')
+		} else {
+			b.WriteString(cell.Content())
+		}
+	}
+	return b.String()
+}
+
+func (d *searchDisplay) mark(view base.TranscriptView, index int, rect image.Rectangle) {
+	span := rect.Sub(image.Pt(0, view.BodyFrom)).Intersect(view.Body.Visible())
+	if !span.Empty() {
+		d.marks = append(d.marks, searchMark{rect: rect, text: markedTextAt(view.Body, span), index: index})
+	}
+}
+
+// Only Oolong can translate an old cell range through a soft wrap. The
+// temporary range asks for that geometry without touching the user selection.
+func (d *searchDisplay) reflow(old base.TranscriptLayout, view base.TranscriptView) *searchDisplay {
+	next := &searchDisplay{current: d.current, count: d.count}
+	// Join rows of one match before rewrapping. A line break may become
+	// a visible space in the wider view.
+	for marks := d.marks; len(marks) > 0; {
+		first, last := marks[0], marks[0]
+		for len(marks) > 0 && marks[0].index == first.index {
+			last, marks = marks[0], marks[1:]
+		}
+		start, ok := old.Hit(base.Point{Row: first.rect.Min.Y, Col: first.rect.Min.X})
+		end, found := old.Hit(base.Point{Row: last.rect.Min.Y, Col: last.rect.Max.X - 1})
+		var span base.Selection
+		if !ok || !found || !span.Set(view.Content, base.TextRange{Start: start.Start, End: end.End}) {
+			return nil
+		}
+		rects, err := span.RectsIn(view.Content, view.BodyFrom, view.BodyFrom+view.Body.Visible().Max.Y)
+		if err != nil {
+			panic(err)
+		}
+		for _, rect := range rects {
+			next.mark(view, first.index, rect)
+		}
+	}
+	return next
+}
+
+// A progress line can be rewritten in place. Check all spans before
+// restoring any of them so that a wrapped match can never be half stale.
+func (d *searchDisplay) hold(view base.TranscriptView, theme kit.Theme) bool {
+	if d == nil {
+		return false
+	}
+	origin := image.Pt(0, view.BodyFrom)
+	visible := view.Body.Visible()
+	for _, m := range d.marks {
+		rect := m.rect.Sub(origin)
+		if rect.Overlaps(visible) && markedTextAt(view.Body, rect) != m.text {
+			return false
+		}
+	}
+	theme = searchedTheme(theme)
+	for _, m := range d.marks {
+		style := theme.Selection
+		if m.index == d.current {
+			style = theme.Accent
+		}
+		rect := m.rect.Sub(origin).Intersect(visible)
+		for x := rect.Min.X; x < rect.Max.X; x++ {
+			view.Body.MergeStyle(x, rect.Min.Y, style)
+		}
+	}
+	return true
+}
+
+func (s *readingSearch) requestMatch(reveal bool) {
+	s.request++
+	s.display = nil
+	s.reveal = reveal
+}
+
+func (s *readingSearch) keepsMatch(content *base.Transcript) bool {
+	last := s.window.Value()
+	if last.request != s.request {
+		return s.reveal
+	}
+	// A scroll to the start can request a replacement before the next frame.
+	return last.match && !content.Scroll().FollowingEnd() &&
+		last.from == content.Layout().StartRow()+content.Scroll().Offset()
 }
 
 // Step counts the request, because Oolong forgets the match to go to when the
@@ -38,24 +153,40 @@ type searchWindow struct {
 func (s *readingSearch) Step(content *base.Transcript, delta int) bool {
 	stepped := s.TranscriptSearch.Step(content, delta)
 	if stepped {
-		s.asked++
+		s.requestMatch(true)
 	}
 	return stepped
 }
 
-func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view base.TranscriptView, rows int) {
-	window := searchWindow{from: view.BodyFrom, width: view.Content.Width(), rows: rows, asked: s.asked}
+func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view base.TranscriptView, rows int, theme kit.Theme) {
+	window := searchWindow{from: view.BodyFrom, width: view.Content.Width(), rows: rows, request: s.request}
 	if s.Pending(view.Content) {
 		// Matches are unknown until the scan ends. A resize meanwhile must not
 		// cost the match its place, but scrolling away does.
 		last := s.window.Value()
-		resized := last.width != window.width || last.rows != rows
-		window.match = last.asked != s.asked || last.match && (resized || last.from == window.from)
-	} else if current := content.CurrentMatch(view.Content); current >= 0 {
-		for index := range content.MatchesIn(view.Content, window.from, window.from+rows) {
-			window.match = window.match || index == current
+		if last.request != s.request {
+			window.match = s.reveal
+		} else {
+			resized := last.width != window.width || last.rows != rows
+			window.match = last.match && (resized || last.from == window.from)
+			display := last.display
+			if display != nil && last.width != window.width {
+				display = display.reflow(content.Layout(), view)
+			}
+			if display.hold(view, theme) {
+				window.display = display
+			}
 		}
+	} else if s.Query() != "" {
+		current := content.CurrentMatch(view.Content)
+		display := &searchDisplay{current: current, count: content.MatchCount(view.Content)}
+		for index, rect := range content.MatchesIn(view.Content, window.from, window.from+rows) {
+			window.match = window.match || index == current
+			display.mark(view, index, rect)
+		}
+		window.display = display
 	}
+	s.display = window.display
 	s.window.Stage(frame, window)
 }
 
@@ -68,19 +199,27 @@ func (s *readingSearch) holdMatch(content *base.Transcript) {
 	}
 }
 
-func (s *readingSearch) keepsMatch(content *base.Transcript) bool {
-	window := s.window.Value()
-	// A scroll to the start can request a replacement before the next frame.
-	return window.match && !content.Scroll().FollowingEnd() &&
-		window.from == content.Layout().StartRow()+content.Scroll().Offset()
+// Oolong remembers the occurrence and the text at the top of the page.
+// Only the displayed window tells whether the reader had scrolled away.
+type readingPosition struct {
+	state base.ReadingState
+	match bool
+}
+
+func (s *readingSearch) Capture(content *base.Transcript) readingPosition {
+	return readingPosition{state: s.TranscriptSearch.Capture(content), match: s.keepsMatch(content)}
+}
+
+func (s *readingSearch) Restore(content *base.Transcript, position readingPosition, targets map[base.BlockID]base.BlockID) bool {
+	s.requestMatch(position.match)
+	return s.TranscriptSearch.Restore(content, position.state, targets)
 }
 
 // The editor previews results in the real transcript. Only the return point
 // survives cancellation, mapped by the same identities as the visible search.
 type searchBookmark struct {
-	state   base.ReadingState
+	state   readingPosition
 	targets map[base.BlockID]base.BlockID
-	reveal  bool
 }
 
 func (s *readingSearch) bookmark(content *base.Transcript) {
@@ -91,7 +230,7 @@ func (s *readingSearch) bookmark(content *base.Transcript) {
 	for _, id := range content.BlockIDs() {
 		ids[id] = id
 	}
-	s.preview = &searchBookmark{state: s.Capture(content), targets: ids, reveal: s.keepsMatch(content)}
+	s.preview = &searchBookmark{state: s.Capture(content), targets: ids}
 }
 
 func (b *searchBookmark) remap(targets map[base.BlockID]base.BlockID) {
@@ -110,12 +249,7 @@ func (s *readingSearch) cancelPreview(content *base.Transcript) {
 	}
 	s.preview = nil
 	s.problem, s.selectAfterScan = nil, false
-	s.asked = s.window.Value().asked
 	s.Restore(content, before.state, before.targets)
-	// A restored top row can leave the occurrence below a shorter window.
-	if before.reveal {
-		s.Step(content, 0)
-	}
 	if s.folds != nil {
 		s.folds(s.Query() != "")
 	}
@@ -127,7 +261,7 @@ func (s *readingSearch) begin(content *base.Transcript, query string) {
 		s.folds(query != "")
 	}
 	s.problem, s.selectAfterScan = nil, false
-	s.asked++
+	s.requestMatch(query != "")
 	s.Find(content, query)
 }
 
@@ -160,8 +294,14 @@ func (t *transcriptView) currentMatchBlock() (base.BlockID, int) {
 }
 
 func (e *transcriptEntry) searchFolds(active bool) bool {
-	// Oolong indexes displayed rows. Tool output stays in its own reader.
-	switch e.content.(type) {
+	// Oolong indexes displayed rows. Show the full width of each preview
+	// line without opening the tool's details or its output reader.
+	switch block := e.content.(type) {
+	case *toolBlock:
+		if block.wrapPreview != active {
+			block.wrapPreview = active
+			return true
+		}
 	case *markdownBlock, *userMessageBlock:
 		state := e.foldState()
 		if active && state == disclosureStreaming {
@@ -180,7 +320,10 @@ func (e *transcriptEntry) searchFolds(active bool) bool {
 	return false
 }
 
-const searchConversation = "search the conversation"
+const (
+	searchConversation = "search the conversation"
+	clearedSearch      = "cleared"
+)
 
 type liveSearch struct {
 	*findBar
@@ -201,7 +344,7 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, she
 			view := transcript()
 			switch {
 			case view.search.Query() == "":
-				to.tell("search cleared")
+				shell.prompt.showNotice(promptNotice{receipt: clearedSearch, detail: "search cleared"}, noticeReadingTime)
 			case view.search.problem != nil:
 				warnFailed(to, searchConversation, view.search.problem)
 			default:
@@ -224,16 +367,16 @@ func (p *liveSearch) find(query string) {
 func (p *liveSearch) clear() {
 	view := p.transcript()
 	view.search.begin(view.content, "")
-	p.config.notices.tell("search cleared")
+	p.config.accept()
 }
 
 func (p *liveSearch) step(delta int) {
 	view := p.transcript()
-	if !view.search.Step(view.content, delta) {
-		p.config.notices.tell("there are no search matches")
-		return
+	if view.search.Query() == "" {
+		p.show()
+	} else if view.search.Step(view.content, delta) {
+		view.selectSearchMatch()
 	}
-	view.selectSearchMatch()
 }
 
 func (t *transcriptView) selectSearchMatch() {

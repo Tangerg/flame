@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"github.com/Tangerg/oolong/ui/core/grid"
+	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -98,7 +99,7 @@ func (e *transcriptEntry) compact() bool {
 }
 
 func (e *transcriptEntry) disclosure(width int) entryDisclosure {
-	state, room := e.foldState(), max(1, width-e.body(width).Left)
+	state, room := e.foldState(), entryWidth(width, e.subagent.depth)
 	switch block := e.content.(type) {
 	case *userMessageBlock:
 		if !block.folds(room) {
@@ -117,7 +118,7 @@ func (e *transcriptEntry) disclosure(width int) entryDisclosure {
 
 // foldRow is the row that a click opens or closes, or -1.
 func (e *transcriptEntry) foldRow(width int) int {
-	room := max(1, width-e.body(width).Left)
+	room := entryWidth(width, e.subagent.depth)
 	switch block := e.content.(type) {
 	case *userMessageBlock:
 		return block.foldRow(room)
@@ -169,24 +170,37 @@ var (
 	_ text.Projector = (*transcriptEntry)(nil)
 )
 
-func (t *transcriptEntry) body(width int) kit.Indent {
-	inset := transcriptEntryInset + subagentInset*t.subagent.depth
-	if width <= inset {
-		inset = 0
+// The scroll thumb and selection rail occupy the outer columns. They never
+// change the wrap width, and a prompt can tint the space on both sides.
+func entryPadding(width, depth int) layout.Inset {
+	if width <= 2 {
+		return layout.Inset{}
 	}
-	return kit.Indent{Body: t.content, Left: inset}
+	// Leave a column each for the selection and scroll marks. Spend
+	// at most a sixth of wider windows on margins and nesting.
+	room := max(2, width/6)
+	right := min(transcriptEntryInset, room/2)
+	left := min(transcriptEntryInset+subagentInset*depth, room-right)
+	return layout.Inset{Left: left, Right: right}
+}
+
+func entryWidth(width, depth int) int {
+	return max(1, width-entryPadding(width, depth).Size().X)
 }
 
 func (t *transcriptEntry) view(width int) kit.Stack {
-	body := t.body(width)
+	box := kit.Box{Frame: kit.Frame{Border: kit.NoBorder, Padding: entryPadding(width, t.subagent.depth)}}
+	body := kit.Framed{Box: box, Body: t.content}
+	if prompt, ok := t.content.(*userMessageBlock); ok && prompt.speaker == selfSpeaker {
+		body.Box.Theme.Surface = prompt.theme.Sunken
+	}
 	if !t.lead.headed {
 		return kit.Stack{kit.Gap(t.lead.gap), body}
 	}
-	left := body.Left
 	if t.subagent.depth > 0 {
-		left = max(left-subagentInset, 0)
+		box.Padding.Left = max(box.Padding.Left-subagentInset, 0)
 	}
-	heading := kit.Indent{Body: t.heading, Left: left}
+	heading := kit.Framed{Box: box, Body: t.heading}
 	return kit.Stack{kit.Gap(t.lead.gap), heading, body}
 }
 

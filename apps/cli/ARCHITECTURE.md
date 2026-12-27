@@ -51,7 +51,9 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    [terminal](internal/delivery/terminal/steering.go) uses `sessions.watch`
    and the loaded history to determine delivery. Only an input outside the
    view needs `inputs.get`. A watch update or an earlier page can settle
-   it while the lookup is in flight.
+   it while the lookup is in flight. This lookup holds the next Run, but
+   the user can leave the Session. Navigation cancels the lookup and
+   the source Session resolves the instruction from its own history.
    A refusal can arrive before the watch reports a stop. Keep the refusal
    until the original Run decides whether its missed instructions go to
    the draft or the queue. If its history or Run is gone, leave the refused
@@ -76,6 +78,11 @@ secret, which even a digest would make testable offline, so only the process
 that sent it can compare it. A record that cannot be removed does not change how
 its command ended. The process warns when it exits, and a later one that meets
 the record asks for the end again.
+
+An MCP server can already list a pending sign-in when the reply to
+its start was lost. The connection settles any unanswered start for
+that server through the command ledger before following the listed
+attempt. The next sign-in after completion can then start afresh.
 
 [Local state](internal/adapter/localstate) has a folder for each endpoint and
 Runtime store. One terminal at a time holds `terminal/state.db`. All `flame`
@@ -181,6 +188,16 @@ editor. If the user has already written a draft, keep the input in history.
   Runtime waits for the previous execution to release its Session. If a
   competing Run wins admission, the dashboard observes that Run before
   dispatching again. Other refusals keep the prompt for review.
+- [Pickers](internal/delivery/terminal/picker.go) use the rows drawn by
+  Oolong in the current frame to display the visible range and the actions
+  available on the selected row. An action resolves its target with
+  `PresentedCurrent` against the frame the user saw. Scrolling a list
+  leaves the selection unchanged except in the shortcut guides, where
+  Oolong follows the selected hint across scrolling and resizing. On a
+  shorter dashboard the list reveals the agent that was in view before
+  resizing. A selection scrolled out of view stays off screen. The
+  [session preview](internal/delivery/terminal/session_preview.go) reserves
+  a row for each pending request in review order before adding tool details.
 - A queue goes on once after each Run that completed, or when the user asks.
   [Queue progress](internal/delivery/terminal/application_state.go) holds both
   facts and moves with the queue between the attached Session and background
@@ -188,14 +205,21 @@ editor. If the user has already written a draft, keep the input in history.
 - Oolong owns editor elements, completion tokens, undo, reading anchors and
   transcript selection. The [composer](internal/delivery/terminal/composer.go)
   translates edits to authoring values. A completion belongs to its original
-  input and target. The same scoped actions drive key handling and help.
+  input and target. Both composers handle a selection before a completion
+  or submission, including steering and sending from the dashboard. The
+  same scoped actions drive key handling and help. Dashboard shortcuts
+  open a separate picker so searching and accepting a hint cannot activate
+  a session or replace a draft.
   During [history recall](internal/delivery/terminal/prompt_history.go),
   the history cursor retains the original editor for autosave and return.
   Each preview uses a separate editor. Editing or submitting the preview
   commits it without mixing undo histories.
   Drafts and stashes store the selection anchor and caret
-  as logical lines and UTF-8 byte offsets within each line, including inline
-  labels. At a shared soft-wrap offset, `preferRowEnd` keeps the caret on the
+  as logical lines and UTF-8 byte offsets within each line, counting full
+  inline file names. The composer translates both endpoints at save and
+  restore so shortening a label never changes a stored position. The
+  attachment itself remains the value of the Oolong element.
+  At a shared soft-wrap offset, `preferRowEnd` keeps the caret on the
   earlier row when there is space for it.
   A missing position means the end of the prompt.
   Session activation saves position changes but transfers only edited content
@@ -209,12 +233,29 @@ editor. If the user has already written a draft, keep the input in history.
   [Paste summaries](internal/delivery/terminal/prompt_paste.go) project
   the editor's committed replacement range. The draft, clipboard and
   undo history always use the underlying content.
-  Reading a conversation projects a multiline draft into one row without
-  scrolling the editor. Clicking the preview checks the displayed edit
-  target before restoring focus. Each draft keeps the dimensions of its
-  last full editor frame. On resize, the shell uses Oolong's caret layout
-  and scroll controller to keep a previously visible caret in view without
-  starting a new undo group or overriding a manual scroll.
+  Reading a conversation projects any draft into one row without scrolling
+  the editor. Even when the draft fits on one line, clicking the preview
+  checks the displayed edit target and restores focus without moving the
+  caret or changing the selection. The shell caps the editor's height so
+  its natural row count still covers the full draft. Only a visible editor
+  with overflow takes the wheel. Its marker uses the same Oolong scroll
+  controller and fits in the padding, keeping the text width stable as
+  the draft grows. Each [draft viewport](internal/delivery/terminal/draft_viewport.go)
+  keeps the revision and geometry of its last full editor frame. The
+  shell and dashboard measure the available rows before painting. On
+  resize or when a warning takes space, the editor uses Oolong's caret
+  layout to preserve a reading position within the same revision or
+  reveal the caret after a new edit.
+  A command that needs the original draft controls when to consume it.
+  `/attach <path>` checks the file, model capabilities and draft limits
+  before replacing the command. A rejection stays with that version of
+  the draft. Background notices keep their own reading time. The composer
+  briefly confirms a copy or cleared search beside the reading position.
+  If a query occupies that border or the editor has no border, the
+  confirmation can use spare cells between the Run state and its controls.
+  The composer checks a stop reminder against the Run it described on each paint.
+  Clearing a draft can still be acknowledged after that Run ends, even
+  if a queued prompt has already started a new one.
   [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)
   are painted from the attached transcript. Accepting a visible suffix
   checks the prompt origin and caret again before one editor transaction.
@@ -226,33 +267,67 @@ editor. If the user has already written a draft, keep the input in history.
   completed entries outside the live window before requesting older Items.
   Each page extends the current SDK view, so changes received during the read
   take precedence. The terminal keeps the reading position and live previews.
-  Earlier pages stay available across turns. Replacing the watch retires any
-  outstanding page read.
+  A replacement watch cancels outstanding page reads and retires previews.
+  Keep loaded pages from the same history only when the new page reaches
+  the previous settled root and there were no unresolved effects. Open tools
+  can appear beside a page even when there is a gap in the conversation.
 - The [reader](internal/delivery/terminal/reader_surface.go) follows the
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns
   layout, logical selection endpoints, search matches and scrolling.
+  A [tool heading](internal/delivery/terminal/tool_block.go) uses the same
+  rows for drawing and text selection. Its measured height separates clicks
+  on the fold from clicks on the output. Search and whole-entry copies
+  wrap shortened lines without changing the disclosure state.
   The transcript paints before the header and composer so the pinned
   prompt and remaining row count come from the same visible window.
   Opening the reader preserves the selected entry without scrolling the
   conversation. If a different entry arrives during reading, Oolong keeps
   the current page across appends and snapshot replacements.
   Centered readers keep search and pointer targets in that column.
-  The rendered assistant view labels top-level `<language> render` fences
-  as interactive blocks. Markdown source and machine output retain the
-  complete answer.
+  In the full reply, each top-level Markdown block has its own Oolong
+  text coordinates. Rewrapping a table can change its projected text
+  without invalidating a selection or a match in the next code block.
+  The conversation and reader use the same [Markdown layout](internal/delivery/terminal/reader_markdown.go).
+  A top-level grid that splits cell values across padded rows can use
+  Oolong's labeled records instead. For submitted prompts and
+  [CJK prose](internal/delivery/terminal/prose.go), Unicode line breaks
+  are candidates at Oolong cluster boundaries. The resulting rows carry
+  the text and spacing for both drawing and selection. Within lists and
+  quotations the original document still draws the margin on each line
+  and the full width of code blocks. This keeps markers out of copied
+  text. A stream can reuse complete sections within Oolong's shared row
+  prefix at the same width.
+  While a reply streams, the rendered view holds a possible fence marker
+  at the end of the text and waits for code before showing a new top-level
+  code block. A final update releases any remaining literal text even when
+  no more bytes arrive. The same Markdown projection labels top-level
+  `<language> render` fences as interactive blocks. The source reader and
+  machine output retain the complete answer.
   Oolong accepts navigation while a scan is pending and keeps a revealed
-  match in view on resize until the reader scrolls away. The composer
+  match in view on resize until the reader scrolls away. During a rescan
+  the previous count and visible highlights can be painted together for
+  the same request. The view checks the marked cells against the new text
+  and uses Oolong's text ranges to remap soft wraps. Only Oolong's search
+  results can move the cursor or select an entry. The composer
   border shows the current occurrence without replacing the Run status.
   Navigation selects the matching entry. Ending search releases temporary folds.
   The [search bar](internal/delivery/terminal/find_bar.go)
   shares a layer with its opener so typed input and bracketed pastes
   reach the same editor even before the first paint. An Oolong focus
-  bookmark returns focus to the opener. Opening a pending review still
-  requires a displayed target.
+  bookmark returns focus to the opener. With little room the bar puts the
+  count in its heading so the controls stay put as the query changes.
+  The reader reserves its close key and kept match beside the review
+  shortcut. Opening a pending review still requires a displayed target.
   Cancel restores the previous Oolong reading state, mapped through any
-  intervening transcript or reader replacements. Readers for the
-  attached conversation and its retained shells can quote into that session's draft.
+  intervening transcript or reader replacements. The bookmark records
+  whether the match was visible before the preview so a rescan can keep
+  either the match or the page the reader scrolled to in view.
+  Readers for the attached conversation and its retained shells can quote
+  into that session's draft even while a request is waiting. The reader
+  offers the quote action only when it has a destination. A successful
+  copy uses the existing line above the footer for a brief confirmation,
+  so the selected text stays in the viewport. Warnings take precedence.
   Log output and command details retain separate Oolong reading states
   across view changes. Each state refers to logical sections, so the
   hidden view can receive new output without keeping a second transcript.
@@ -266,6 +341,13 @@ editor. If the user has already written a draft, keep the input in history.
   and cancellation.
   The status link checks the displayed Run and live entry again
   before opening that entry independently of the transcript cursor.
+  The transcript reports how many rows extend past the viewport or
+  remain empty in the current frame. The composer uses the overflow
+  for the distance back to the end. While earlier text is in view, the
+  status row identifies the latest Run and omits its duration and cost
+  until the end is visible. With room to spare, the shell places
+  the completed status row under the reply using the same geometry for
+  display and pointer input. This keeps the transcript viewport stable.
 - [Tool presentation](internal/delivery/terminal/tool_presentation.go) uses
   built-in request and result types for inline summaries. Edit previews
   show requested snippets without reading the workspace. The shell preview
@@ -292,9 +374,21 @@ editor. If the user has already written a draft, keep the input in history.
   Only Runtime can enter or exit Plan or persist a default or rule. The
   approval form holds the choice, feedback and argument override until
   submission. The heading shortcut selects a one-time answer through the
-  displayed form after checking the field identity and revision.
+  displayed form after checking the field identity and revision. The
+  [decision sheet](internal/delivery/terminal/decision_sheet.go) binds
+  its clickable hints to the displayed form and the revisions of its
+  controls, including the editor for feedback or a custom answer. The
+  primary action keeps the decision it would submit in view. The return
+  key takes priority over secondary hints and gains a caption in spare space.
   The [decision field](internal/delivery/terminal/approval_choices.go)
   reveals the selection on resize. The wheel scrolls without selecting.
+  Narrow forms place the same editor below the list and use the bottom
+  border for a remembered scope or the question viewport's line range.
+  A custom choice wraps there when its text outgrows the inline field.
+  The form budgets rows for the question, choices and answer. The Oolong
+  editor owns the text, selection and undo history across both layouts.
+  Reflow uses the last displayed editor geometry after panel padding is
+  settled. Pasted line breaks still become spaces in a choice.
   Preview scrolling and restoring the original arguments leave the request
   open. A remembered decision or argument edit requires a Runtime preview.
   Preview errors return to the submitting form. Only its current submission

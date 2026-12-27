@@ -132,7 +132,9 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 		t.Fatal("expected the middle Run to span the snapshot boundary")
 	}
 
-	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
+	hosted := hostedTestRuntime{remote: remote.RemoteConfig, workspace: workspace}
+	link := breakConnection(t, &hosted)
+	environment = append(environment, "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN="+remote.Token)
 	terminal := launchTerminalPTY(t, ptytest.Size{Cols: 96, Rows: 28}, environment, "--mouse=false", "--notifications=false", "--session", sessionID)
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	writeTerminalInput(t, terminal, "/timeline\r")
@@ -174,12 +176,26 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	writeTerminalInput(t, terminal, top)
 	waitForVisibleTerminalText(t, terminal, draft, firstRequest, firstAnswer)
 	const title = "Renamed while reading"
-	if _, err := client.UpdateSession(ctx, protocol.UpdateSessionRequest{
+	renamed, err := client.UpdateSession(ctx, protocol.UpdateSessionRequest{
 		SessionID: sessionID, Version: recent.Info.Version, Title: new(title),
-	}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "fixture-command-rename-while-reading"}); err != nil {
+	}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "fixture-command-rename-while-reading"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	waitForVisibleTerminalText(t, terminal, title, draft, firstRequest, firstAnswer)
+	// The replacement watch starts with the latest page. A title saved
+	// while it is offline proves the terminal has applied that snapshot.
+	watch := link.pause("sessions.watch")
+	link.server.CloseClientConnections()
+	waitForHeldRequest(t, watch)
+	const offlineTitle = "Renamed while offline"
+	if _, err := client.UpdateSession(ctx, protocol.UpdateSessionRequest{
+		SessionID: sessionID, Version: renamed.Version, Title: new(offlineTitle),
+	}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "fixture-command-rename-while-offline"}); err != nil {
+		t.Fatal(err)
+	}
+	close(watch.resume)
+	waitForVisibleTerminalText(t, terminal, offlineTitle, draft, firstRequest, firstAnswer)
 	writeTerminalInput(t, terminal, "\x1b[1;5F")
 	waitForVisibleTerminalText(t, terminal, draft, latestRequest)
 	writeTerminalInput(t, terminal, "\x15")

@@ -97,7 +97,7 @@ func (a *approvalPane) initialize() {
 		}
 		areas := (layout.Flow{Axis: layout.Down}).Rects(space.Point, slots)
 		areas[1].Min.Y += min(a.gap, areas[1].Dy())
-		a.scrolls = a.body.HeightForWidth(space.X) > max(areas[1].Dy()-previewFooterRows, 1)
+		a.scrolls = a.body.HeightForWidth(space.X) > areas[1].Dy()
 		return areas
 	}})
 	a.replacePreview(nil)
@@ -200,8 +200,11 @@ func (a *approvalPane) drawHeading(frame scene.Frame) {
 		return
 	}
 	summary := a.summary
-	if a.merged && a.previewCommand() != "" {
-		summary = text.Of(a.previewCommand(), a.theme.Strong)
+	if a.merged && a.preview.command != "" {
+		summary = a.previewCommand(left - a.risk.Width())
+	}
+	if left-a.risk.Width() <= text.Width(a.theme.Glyphs.Ellipsis) {
+		summary = nil
 	}
 	append(a.risk.Clone(), summary...).Truncate(left, a.theme.Glyphs.Ellipsis).Draw(column, 0, 0)
 }
@@ -272,28 +275,44 @@ func (action approvalAction) heading(theme kit.Theme, edited bool) text.Line {
 	return append(text.Of(verdict, style), text.Of(scope, theme.Warning)...)
 }
 
-func (a *approvalPane) previewCommand() string {
-	if a.edited && a.choice != nil && a.choice.action().decision == protocol.DecisionAllow {
-		return a.preview.replacement
+func (a *approvalPane) previewCommand(width int) text.Line {
+	command := a.preview.command
+	if a.edited && command != "" {
+		version, short := originalRequest, "Orig"
+		if a.choice != nil && a.choice.action().decision == protocol.DecisionAllow {
+			version, short, command = editedRequest, "Edit", a.preview.replacement
+		}
+		if text.Width(version+format.Separator+command) <= width {
+			command = version + format.Separator + command
+		} else {
+			command = short + " " + strings.TrimPrefix(command, "$ ")
+		}
 	}
-	return a.preview.command
+	line := text.Of(command, a.theme.Strong).Display()
+	if total := line.Width(); total > width {
+		// The last argument can be the only difference between two commands.
+		from := line.OffsetAt(total - width/4)
+		return line.WithSuffix(width, a.theme.Glyphs.Ellipsis+line.String()[from:])
+	}
+	return line
 }
 
 func (a *approvalPane) drawPreview(frame scene.Frame) {
 	width, height := frame.Size()
+	// A position indicator must not make an otherwise complete request scroll.
 	rows := height
-	if height > 1 {
+	if a.scrolls && height > 1 {
 		rows -= previewFooterRows
 	}
 	window := a.view.Draw(frame.Sub(grid.Area(0, 0, width, rows)))
 	// With one row, the section title alone would let the tool's description
 	// stand in for the command. Keep the same scroll and inspection target.
-	if command := a.previewCommand(); rows == 1 && command != "" && window.BodyFrom == window.Content.StartRow() {
+	if rows == 1 && a.preview.command != "" && window.BodyFrom == window.Content.StartRow() {
 		row := frame.View.Sub(grid.Area(0, 0, width, 1))
 		row.Fill(row.Bounds(), a.theme.Surface)
-		kit.Label{Text: command, Style: a.theme.Strong, Ellipsis: a.theme.Glyphs.Ellipsis}.Draw(row)
+		a.previewCommand(width).Draw(row, 0, 0)
 	}
-	if height <= 1 {
+	if rows == height {
 		return
 	}
 	footer := frame.View.Sub(grid.Area(0, rows, width, 1))
@@ -304,11 +323,14 @@ func (a *approvalPane) drawPreview(frame scene.Frame) {
 	var original, position text.Line
 	if a.edited && a.choice != nil && a.choice.action().decision == protocol.DecisionDeny && a.preview.command != "" && rows > 1 && total > rows {
 		// The comparison starts with the replacement, but a denial applies to the original.
-		original = text.Of(a.preview.command+" ", a.theme.Strong)
+		original = a.previewCommand(width)
 	}
 	if total > rows {
 		start := window.BodyFrom - window.Content.StartRow()
-		position = text.Of(fmt.Sprintf(" %d–%d/%d", start+1, min(start+rows, total), total), a.theme.Muted)
+		position = text.Of(" "+visibleRows(start, rows, total), a.theme.Muted)
+	}
+	if original.Width()+position.Width() > width {
+		position = nil
 	}
 	kit.Split{Start: original, End: position, Ellipsis: a.theme.Glyphs.Ellipsis}.Draw(footer)
 }
@@ -319,14 +341,14 @@ func (p *interruptPrompts) fitApproval(width, limit int) (complete bool) {
 	const headingRows = 1
 	a := &p.approvalPane
 	request, choices := a.body.HeightForWidth(width), a.choice.Len()
-	spare := limit - headingRows - (a.form.HeightForWidth(width) - a.choice.rows.HeightForWidth(width))
+	spare := limit - headingRows - (a.form.HeightForWidth(width) - a.choice.HeightForWidth(width))
 	complete = spare >= request+choices+previewFooterRows+1
 	a.gap = 0
 	switch preview := min(request, approvalPreviewRows); {
 	case spare >= preview+choices+previewFooterRows+1:
 		a.gap = 1
 	case spare < preview+choices:
-		choices = min(spare, compactApprovalRows)
+		choices = min(max(spare-1, 1), compactApprovalRows)
 	}
 	a.choice.rows.fit(choices)
 	return complete
@@ -445,7 +467,12 @@ func (p *interruptPrompts) setApprovalPreview() {
 			if section.Style == toolSectionChange {
 				style = pane.theme.Text
 			}
-			blocks = append(blocks, section.heading(pane.theme, style))
+			heading := section.heading(pane.theme, style)
+			if section.Language == codeLanguageBash {
+				// A wrapped description can otherwise fill the preview before the command.
+				heading.MaxRows, heading.Ellipsis = 1, pane.theme.Glyphs.Ellipsis
+			}
+			blocks = append(blocks, heading)
 		}
 		blocks = append(blocks, content...)
 	}

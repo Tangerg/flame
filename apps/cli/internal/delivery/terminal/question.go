@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -130,10 +131,14 @@ func (q *questionnaire) Back() bool {
 	return true
 }
 
+func (q *questionnaire) position() string {
+	return fmt.Sprintf("%d/%d", q.current+1, len(q.responses))
+}
+
 func (q *questionnaire) Title() string {
 	title := q.title
 	if len(q.responses) > 1 {
-		title += fmt.Sprintf("%s%d/%d", format.Separator, q.current+1, len(q.responses))
+		title += format.Separator + q.position()
 	}
 	if header := q.Current().field.Header; header != "" {
 		title += format.Separator + header
@@ -246,6 +251,13 @@ func (p *interruptPrompts) prepareQuestionField() {
 	review.form = form
 	review.sheet = p.newDecisionSheet(decisionSheetConfig{
 		title: review.Title(), content: form.pane.Element(), form: func() *kit.Form { return form.Form },
+		shortTitle: func(width int) string {
+			if len(review.responses) > 1 && text.Width(review.title+format.Separator+review.position()) > width {
+				return "Q " + review.position()
+			}
+			return ""
+		},
+		footer: form.pane.footer, hiddenAnswer: form.hiddenAnswer,
 		keys:  func(key input.Key) bool { return p.questionKey(form, key) },
 		hints: func() []keyHint { return p.questionHints(form) },
 		write: func(event input.Event) bool { return p.write(review.sheet.Dialog, form.choices, event) },

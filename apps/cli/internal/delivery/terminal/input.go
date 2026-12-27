@@ -134,17 +134,15 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		return false
 	}
 	switch action {
-	case sendPrompt:
-		if _, _, selected := a.composer.Controller().Selection(); selected {
-			return a.composer.Controller().Do(base.InsertNewline)
-		}
-		if a.completion.submit() {
+	case sendPrompt, steerPrompt:
+		if a.completion.submit(action) {
 			return true
 		}
-		a.submit()
-		return true
-	case steerPrompt:
-		a.steerDraft()
+		if action == steerPrompt {
+			a.steerDraft()
+		} else {
+			a.submit()
+		}
 		return true
 	case insertNewline:
 		return a.composer.Controller().Do(action)
@@ -315,8 +313,7 @@ func (a *app) handleEscape() bool {
 		return true
 	}
 	if a.shell.PromptFocused() {
-		if _, _, selected := a.composer.Controller().Selection(); selected {
-			a.composer.Controller().SelectNone()
+		if a.composer.editSelection(base.Dismiss) {
 			return true
 		}
 		if a.composer.recall != nil {
@@ -341,12 +338,7 @@ func (a *app) handleEscape() bool {
 	}
 	if a.runs.stoppable() {
 		a.confirmation.Reset()
-		stop := formatKeyBindings(a.keys.application, cancelRun, " or ")
-		label := "use " + stop + " to stop"
-		if !a.composer.vacant() && !a.runs.preparingSteer() {
-			label = "use " + stop + " to clear draft, repeat to stop"
-		}
-		a.prompt.flash(label, 2*time.Second)
+		a.prompt.showNotice(a.cancelHint(false), 2*time.Second)
 		return true
 	}
 	if a.composer.Controller().Empty() {
@@ -404,14 +396,36 @@ func (a *app) handleCancelGesture() {
 			warnFailed(a.status, "clear the draft", err)
 			return
 		}
-		label := "draft cleared"
-		if a.runs.stoppable() {
-			label += " · repeat " + formatKeyBindings(a.keys.application, cancelRun, " or ") + " to stop"
-		}
-		a.flashPrompt(label)
+		a.prompt.showNotice(a.cancelHint(true), noticeReadingTime)
 		return
 	}
 	a.runs.cancel()
+}
+
+// The Run may end or give way to a queued prompt while the hint is visible.
+func (a *app) cancelHint(cleared bool) promptNotice {
+	run := a.runs.session.runID()
+	keys := formatKeyBindings(a.keys.application, cancelRun, " or ")
+	key := firstKey(a.keys.application, cancelRun)
+	title := func(room int) string {
+		active := key != "" && a.offersStop() && a.runs.session.runID() == run
+		switch {
+		case cleared:
+			label := "draft cleared"
+			full := label
+			if active {
+				full += " · repeat " + keys + " to stop"
+			}
+			return fitPromptLabel(room, full, label, "cleared", "empty")
+		case !active:
+			return ""
+		case a.cancelClearsDraft():
+			return fitPromptLabel(room, "use "+keys+" to clear draft, repeat to stop", key+" clears draft", key+" clear")
+		default:
+			return fitPromptLabel(room, "use "+keys+" to stop", key+" stop")
+		}
+	}
+	return promptNotice{title: title}
 }
 
 func (a *app) handleSessionAction(action keymap.Action) bool {
@@ -520,7 +534,17 @@ func (a *app) toggleMultiline() {
 	if p.multiline {
 		label = "Multiline on"
 	}
-	a.status.tell(label + " · " + formatKeyBindings(p.keys, sendPrompt, " or ") + " to send")
+	label += " · " + firstKey(p.keys, sendPrompt) + " to send"
+	// A visible draft already shows the new mode and send key. Keep a
+	// second explanation out of the space used by the last reply.
+	switch {
+	case densityForShell(a.loop.Size()).usesMinimalPrompt():
+		a.status.tell(label)
+	case p.composer.Controller().Empty() || p.transcript.Focused() || p.interrupts.parked():
+		a.flashPrompt(label)
+	default:
+		p.clearNotice()
+	}
 }
 
 func (a *app) steerDraft() {

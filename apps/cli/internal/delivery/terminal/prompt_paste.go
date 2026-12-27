@@ -128,22 +128,49 @@ func (p *promptView) drawPaste(frame scene.Frame) {
 	if editor.Element().Focused() {
 		frame.PlaceCursor(x, 0, editor.CursorStyle())
 	}
+	available := width - x - 2
 	if len(right) == 0 {
-		right = p.excerpt(source[start:end])
+		right = p.excerpt(source[start:end], available)
+	} else {
+		right = right.Truncate(available, ellipsis)
 	}
-	right.Truncate(max(width-x-2, 0), ellipsis).Draw(frame.View, x+2, 0)
+	right.Draw(frame.View, x+2, 0)
 }
 
-func (p *promptView) excerpt(source string) text.Line {
-	first, rest, multi := strings.Cut(strings.TrimSpace(source), "\n")
-	if multi {
-		separator := p.theme.Glyphs.Bullet
-		if last := strings.LastIndexByte(rest, '\n'); last >= 0 {
-			separator, rest = p.theme.Glyphs.Ellipsis, rest[last+1:]
-		}
-		first += "  " + separator + "  " + rest
+func (p *promptView) excerpt(source string, width int) text.Line {
+	line := func(s string) text.Line {
+		return text.Of(text.Printable(strings.TrimSpace(s)), p.theme.Muted)
 	}
-	return text.Of(text.Printable(first), p.theme.Muted)
+	first, rest, multi := strings.Cut(strings.TrimSpace(source), "\n")
+	head := line(first)
+	ellipsis := p.theme.Glyphs.Ellipsis
+	if !multi {
+		return head.Truncate(width, ellipsis)
+	}
+	last := strings.LastIndexByte(rest, '\n')
+	tail := line(rest[last+1:])
+	headWidth, tailWidth := head.Width(), tail.Width()
+	separator := "  " + p.theme.Glyphs.Bullet + "  "
+	if last < 0 && headWidth+text.Width(separator)+tailWidth <= width {
+		return head.WithSuffix(width, separator+tail.String())
+	}
+
+	// Read both lines from the start. Clipping the start of the last
+	// instruction could turn "do not run" into "run".
+	gap := " " + ellipsis + " "
+	room := width - text.Width(gap)
+	if room < 4 {
+		return head.WithSuffix(width, ellipsis)
+	}
+	// Keep the shorter line intact when the other can still show a
+	// wide character. Share the space when neither line fits.
+	switch {
+	case headWidth < tailWidth && headWidth+2+text.Width(ellipsis) <= room:
+		tailWidth = room - headWidth
+	case tailWidth+2 > room:
+		tailWidth = room / 2
+	}
+	return head.WithSuffix(width, gap+tail.Truncate(tailWidth, ellipsis).String())
 }
 
 func (p *promptView) expandPaste() {

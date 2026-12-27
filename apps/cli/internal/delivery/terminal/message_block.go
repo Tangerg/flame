@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
+	"github.com/dustin/go-humanize"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
 	goldtext "github.com/yuin/goldmark/text"
@@ -29,9 +30,9 @@ type userMessageBlock struct {
 	name         string
 	marker       text.Line
 	words, files kit.Stack
-	// brief is the text without its blank lines, and start is how it begins.
-	brief, start *kit.Paragraph
-	details      entryDisclosure
+	// brief is the text without blank lines.
+	brief   *promptParagraph
+	details entryDisclosure
 	// margin is the empty part of the surface above and below the prompt.
 	margin int
 	at     time.Time
@@ -80,19 +81,35 @@ func newUserMessageBlock(theme kit.Theme, speaker string, block conversation.Blo
 	}
 	m.dress(theme)
 	if block.Text != "" || len(block.Attachments) == 0 {
-		m.words = kit.Stack{m.paragraph(block.Text, m.theme.Text)}
-		brief := strings.Join(filledLines(block.Text), "\n")
-		m.brief, m.start = m.paragraph(brief, m.theme.Text), m.paragraph(brief, m.theme.Text)
-		m.start.MaxRows, m.start.Ellipsis = promptFoldRows, ""
+		whole := m.promptText(block.Text)
+		m.words = kit.Stack{whole}
+		m.brief = whole
+		if brief := strings.Join(filledLines(block.Text), "\n"); brief != block.Text {
+			m.brief = m.promptText(brief)
+		}
 	}
 	if len(block.Attachments) != 0 {
-		var names []string
-		for _, file := range block.Attachments {
-			names = append(names, "@"+statusLineText(file.Name))
-		}
-		m.files = kit.Stack{m.paragraph(strings.Join(names, "  "), m.theme.Muted)}
+		m.files = kit.Stack{m.paragraph(promptFiles(block), m.theme.Muted)}
 	}
 	return m
+}
+
+// A recorded attachment can have just its basename. Keep the order and
+// distinguish repeated names without retaining the local directory.
+func promptFiles(block conversation.Block) string {
+	names := make([]string, len(block.Attachments))
+	distinct := make(map[string]struct{})
+	for i, file := range block.Attachments {
+		names[i] = "@" + attachmentLabel(file.Name)
+		distinct[names[i]] = struct{}{}
+	}
+	if len(distinct) == len(names) {
+		return strings.Join(names, "  ")
+	}
+	for i, name := range names {
+		names[i] = fmt.Sprintf("%d. %s · %s", i+1, name, humanize.IBytes(uint64(block.Attachments[i].Size)))
+	}
+	return strings.Join(names, "\n")
 }
 
 // promptFoldRows is what a folded prompt keeps of its start and of its end.
@@ -151,7 +168,11 @@ func (m *userMessageBlock) body(width int) kit.Stack {
 	case m.details == disclosureCollapsed:
 		hidden := m.words.HeightForWidth(width) - 2*promptFoldRows
 		// Whoever pastes a log asks about it underneath.
-		return kit.Stack{m.start, m.handle(m.theme.Glyphs.Collapsed, countedNoun(hidden, "more line")), lastRows{m.brief, promptFoldRows}}
+		return kit.Stack{
+			promptEdge{whole: m.brief},
+			m.handle(m.theme.Glyphs.Collapsed, countedNoun(hidden, "more line")),
+			promptEdge{whole: m.brief, last: true},
+		}
 	case m.details == disclosureExpanded:
 		return append(slices.Clone(m.words), m.handle(m.theme.Glyphs.Expanded, "show less"))
 	default:
@@ -193,25 +214,32 @@ func (m *userMessageBlock) Draw(view grid.View) {
 	m.view(width).Draw(view)
 }
 
-// lastRows is the end of a paragraph that has more rows.
-type lastRows struct {
-	whole *kit.Paragraph
-	rows  int
+// Take both ends of the same layout so a soft wrap cannot move the handle.
+type promptEdge struct {
+	whole *promptParagraph
+	last  bool
 }
 
-func (l lastRows) HeightForWidth(int) int { return l.rows }
+func (l promptEdge) HeightForWidth(int) int { return promptFoldRows }
 
-func (l lastRows) Rows(width int) []text.Row {
+func (l promptEdge) Rows(width int) []text.Row {
 	rows := l.whole.Rows(width)
-	rows = rows[len(rows)-l.rows:]
+	if !l.last {
+		return rows[:promptFoldRows]
+	}
+	rows = rows[len(rows)-promptFoldRows:]
 	rows[0].Joined, rows[0].Gap = false, ""
 	return rows
 }
 
-func (l lastRows) Draw(view grid.View) {
+func (l promptEdge) Draw(view grid.View) {
 	width, _ := view.Size()
 	height := l.whole.HeightForWidth(width)
-	l.whole.Draw(view.Sub(grid.Area(0, l.rows-height, width, height)))
+	top := 0
+	if l.last {
+		top = promptFoldRows - height
+	}
+	l.whole.Draw(view.Sub(grid.Area(0, top, width, height)))
 }
 
 // markdownBlock is what an agent wrote.
@@ -220,6 +248,7 @@ type markdownBlock struct {
 	details    entryDisclosure
 	streaming  bool
 	doc        *markdown.Snapshot
+	page       *markdownPage
 	source     string
 	render     markdown.IncrementalRenderer
 	diagnostic error
@@ -230,23 +259,60 @@ func newMarkdownBlock(theme kit.Theme, look markdown.Look) *markdownBlock {
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
-	if m.doc != nil && source == m.source {
-		return
-	}
 	m.source = source
-	m.doc, m.diagnostic = m.render(ctx, assistantMarkdown(source), m.doc)
+	doc, err := m.render(ctx, m.displayMarkdown(), m.doc)
+	m.diagnostic = err
+	m.setDocument(doc)
+}
+
+func (m *markdownBlock) setDocument(doc *markdown.Snapshot) {
+	m.doc = doc
+	previous := m.page
+	m.page = nil
+	// Keep the snapshot's own rendering when there is nothing to reflow.
+	if cjk := containsCJK(m.source); cjk || strings.Contains(m.source, "|") {
+		m.page = m.markdownPage(doc.Blocks())
+		m.page.cjk = cjk
+		// An unmeasured update has no rows to reuse. Do not retain a chain
+		// of earlier snapshots if several deltas arrive before the next draw.
+		if previous != nil && previous.width > 0 && previous.doc != m.doc {
+			m.page.previous = previous
+		}
+	}
 }
 
 var (
 	assistantBlocks = parser.NewParser(parser.WithBlockParsers(parser.DefaultBlockParsers()...))
 	headingMark     = regexp.MustCompile(`^#{1,6}[ \t]+`)
+	bareFenceLine   = regexp.MustCompile("^ {0,3}(`+|~+)$")
 	renderInfo      = regexp.MustCompile(`^([a-z0-9][a-z0-9_+-]*)[ \t]+render$`)
 )
 
+// A split fence would scroll the page for a row of backticks, then scroll
+// back on the next delta. Wait for the rest of a marker-only line. If the
+// last nonblank line could be an opener, let the parser decide below.
+func liveMarkdown(source string) (shown string, possibleOpener int) {
+	start := strings.LastIndexByte(source, '\n') + 1
+	if bareFenceLine.MatchString(source[start:]) {
+		source = source[:start]
+	}
+	tail := strings.TrimRight(source, " \t\r\n")
+	start = strings.LastIndexByte(tail, '\n') + 1
+	line := strings.TrimLeft(tail[start:], " ")
+	if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
+		return source, start
+	}
+	return source, len(source)
+}
+
 // Oolong passes only the first word of the info string to RenderCode.
 // Project the display here so the reader and clipboard keep the full source.
-func assistantMarkdown(source string) string {
-	if !strings.Contains(source, "render") {
+func (m *markdownBlock) displayMarkdown() string {
+	source, opener := m.source, len(m.source)
+	if m.streaming {
+		source, opener = liveMarkdown(source)
+	}
+	if opener == len(source) && !strings.Contains(source, "render") {
 		return source
 	}
 	raw := []byte(source)
@@ -255,7 +321,15 @@ func assistantMarkdown(source string) string {
 	from := 0
 	for node := document.FirstChild(); node != nil; node = node.NextSibling() {
 		fence, ok := node.(*ast.FencedCodeBlock)
-		if !ok || fence.Info == nil {
+		if !ok {
+			continue
+		}
+		// A marker inside a longer code example is literal text.
+		if fence.Pos() >= opener {
+			source = source[:opener]
+			break
+		}
+		if fence.Info == nil {
 			continue
 		}
 		match := renderInfo.FindSubmatch(fence.Info.Segment.Value(raw))
@@ -308,15 +382,18 @@ func (m *markdownBlock) report(err error) {
 	m.diagnostic = errors.Join(m.diagnostic, err)
 }
 
-const messagePreviewRows = 5
+const (
+	messagePreviewRows = 5
+	messageInset       = 2
+)
 
-func (m *markdownBlock) insetBody() kit.Indent {
-	return kit.Indent{Body: m.body(), Left: 2}
+func (m *markdownBlock) insetBody(width int) kit.Indent {
+	return kit.Indent{Body: m.body(), Left: min(messageInset, width/minimalShellWidth)}
 }
 
 func (m *markdownBlock) previewRows(width int) int {
 	if m.details == disclosureStreaming {
-		if rows := m.insetBody().HeightForWidth(width); rows > messagePreviewRows {
+		if rows := m.insetBody(width).HeightForWidth(width); rows > messagePreviewRows {
 			return rows
 		}
 	}
@@ -329,9 +406,9 @@ func (m *markdownBlock) view(width int) kit.Stack {
 	}
 	if rows := m.previewRows(width); rows > 0 {
 		label := fmt.Sprintf("%s %s · latest %d/%d rows", m.theme.Glyphs.Collapsed, m.label(), messagePreviewRows, rows)
-		return kit.Stack{kit.Split{Start: text.Of(label, m.theme.Muted), Ellipsis: m.theme.Glyphs.Ellipsis}, messageTail{body: m.insetBody(), rows: rows}}
+		return kit.Stack{kit.Split{Start: text.Of(label, m.theme.Muted), Ellipsis: m.theme.Glyphs.Ellipsis}, messageTail{body: m.insetBody(width), rows: rows}}
 	}
-	return kit.Stack{m.insetBody()}
+	return kit.Stack{m.insetBody(width)}
 }
 
 // The reply is what the reader came for. It needs no name of its own while it
@@ -365,9 +442,15 @@ func (r messageTail) Rows(width int) []text.Row {
 
 func (m *markdownBlock) body() kit.Stack {
 	var blocks kit.Stack
-	if m.doc != nil {
-		blocks = append(blocks, m.doc)
+	if m.page != nil {
+		blocks = m.page.body
+	} else if m.doc != nil {
+		blocks = kit.Stack{m.doc}
 	}
+	return m.withDiagnostic(blocks)
+}
+
+func (m *markdownBlock) withDiagnostic(blocks kit.Stack) kit.Stack {
 	if m.diagnostic != nil {
 		var lines []text.Line
 		for line := range strings.SplitSeq(m.diagnostic.Error(), "\n") {
@@ -387,8 +470,9 @@ func (m *markdownBlock) Rows(width int) []text.Row { return m.view(width).Rows(w
 
 func markdownLook(appearance terminalAppearance, locale string) markdown.Look {
 	theme := appearance.theme
+	heading := theme.Heading.Merge(theme.Info)
 	look := markdown.Look{
-		Text: theme.Text, Headings: []grid.Style{theme.Heading.Merge(grid.Style{Attr: grid.Underline}), theme.Heading},
+		Text: theme.Text, Headings: []grid.Style{heading.Merge(grid.Style{Attr: grid.Underline}), heading, theme.Heading},
 		Strong: theme.Strong, Emphasis: grid.Style{Attr: grid.Italic},
 		Struck: theme.Muted, Code: theme.Info,
 		Link: theme.Accent, Quote: theme.Text, Rail: theme.Divider,

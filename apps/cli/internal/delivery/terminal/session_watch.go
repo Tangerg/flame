@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"errors"
-	"reflect"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -109,11 +108,15 @@ func (l *sessionLifecycle) presentSessionUpdate(event conversation.SessionUpdate
 		}
 		return nil
 	}
+	view := *event.Snapshot
 	if reset {
 		l.tasks.operations.Cancel(earlierMessagesOperation)
+		if transcript.readingHistory() {
+			view = view.WithLoadedHistory(l.state.View)
+		}
 		transcript = nil
 	}
-	if err := l.presentSessionChange(*event.Snapshot, transcript); err != nil {
+	if err := l.presentSessionChange(view, transcript); err != nil {
 		return err
 	}
 	l.finishRelease()
@@ -132,7 +135,7 @@ func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews
 	// Preserve local notices, the cleared screen and partially filled forms
 	// when only Session metadata changed.
 	if !previous.running() && sameTurn &&
-		(previous.cleared || reflect.DeepEqual(previous.Items, view.Items) && reflect.DeepEqual(previous.Requests, view.Requests)) {
+		(previous.cleared || previous.SamePage(view)) {
 		l.adopt(view)
 		l.runs.drainQueue()
 		return nil

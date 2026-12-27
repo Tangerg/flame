@@ -121,7 +121,7 @@ type MCPManagement interface {
 	DeleteServer(context.Context, protocol.MCPServerTarget) error
 	TestServer(context.Context, protocol.MCPServerDraft) (protocol.MCPStatus, error)
 	ReconnectServer(context.Context, protocol.MCPServerTarget) error
-	StartAuthorization(context.Context, protocol.MCPServerTarget) (mcp.AuthorizationReference, error)
+	OpenAuthorization(context.Context, protocol.MCPServer) (mcp.AuthorizationReference, error)
 	WaitForAuthorization(context.Context, mcp.AuthorizationReference, string) (protocol.MCPAuthDetail, error)
 }
 

@@ -54,7 +54,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 		),
 		commandGroup(commandCategoryComposer,
 			localCommand{Shortcut: promptHistory, Descriptor: extensions.CommandDescriptor{Name: "history", Title: "Search earlier prompts"}, Run: func(a *app, _ string) error { a.showPromptHistory(); return nil }},
-			localCommand{Shortcut: attachFile, Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "Attach a local file", Arguments: extensions.Optional("[path]")}, Run: func(a *app, path string) error { return a.attachFile(path) }},
+			localCommand{Shortcut: attachFile, Descriptor: extensions.CommandDescriptor{Name: "attach", Title: "Attach a local file", Arguments: extensions.Optional("[path]")}, Stage: (*app).attachFile},
 			localCommand{Shortcut: manageAttachments, Descriptor: extensions.CommandDescriptor{Name: "attachments", Title: "See or remove attached files", Aliases: []string{"files"}}, Run: func(a *app, _ string) error { return a.showAttachments() }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "detach", Title: "Remove an attachment", Arguments: extensions.Required("<name|number|all>")}, Run: func(a *app, value string) error { return a.composer.removeAttachment(value) }},
 			localCommand{Shortcut: stashPrompt, Descriptor: extensions.CommandDescriptor{Name: "stash", Title: "Put the draft aside"}, Available: availableWithDraft, Run: func(a *app, _ string) error { return a.composer.stashPrompt() }},
@@ -66,7 +66,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 		commandGroup(commandCategoryAgent,
 			localCommand{Shortcut: chooseModel, Descriptor: extensions.CommandDescriptor{Name: "model", Title: "Choose the model of this session"}, Run: func(a *app, _ string) error { a.screens.options.ChooseModel(); return nil }},
 			localCommand{Shortcut: approvalMode, Descriptor: extensions.CommandDescriptor{Name: "approval", Title: "Choose what needs your approval", Aliases: []string{"mode", "permissions", "permission"}, Arguments: extensions.Optional("[mode]")}, Run: func(a *app, name string) error { return a.screens.approvals.ChooseApprovalMode(name) }},
-			localCommand{StagesDraft: true, Descriptor: extensions.CommandDescriptor{Name: "plan", Title: "Let the agent plan without changing anything", Arguments: extensions.Optional("[task]")}, Available: requiresRuntimeFeature(protocol.FeaturePlan), Run: (*app).enterPlan},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "plan", Title: "Let the agent plan without changing anything", Arguments: extensions.Optional("[task]")}, Available: requiresRuntimeFeature(protocol.FeaturePlan), Stage: func(a *app, task string, _ func()) error { return a.enterPlan(task) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "auto", Title: "Switch between Auto-review and Safe"}, Run: func(a *app, _ string) error {
 				return a.screens.approvals.toggleApprovalMode(protocol.ApprovalModeAuto)
 			}},
@@ -74,7 +74,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 				return a.screens.approvals.toggleApprovalMode(protocol.ApprovalModeYolo)
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rules", Title: "See or forget remembered approvals", Arguments: extensions.Optional("[rule-id]")}, Run: func(a *app, id string) error { return a.screens.approvals.ShowRules(id) }},
-			localCommand{StagesDraft: true, Shortcut: steerPrompt, Descriptor: extensions.CommandDescriptor{Name: "steer", Title: "Add an instruction to the current run", Arguments: extensions.Required("<instruction>")}, Available: availableWithSteer, Run: func(a *app, instruction string) error { return a.steering.steerRun(instruction) }},
+			localCommand{Shortcut: steerPrompt, Descriptor: extensions.CommandDescriptor{Name: "steer", Title: "Add an instruction to the current run", Arguments: extensions.Required("<instruction>")}, Available: availableWithSteer, Stage: func(a *app, instruction string, _ func()) error { return a.steering.steerRun(instruction) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal", Title: "See the goal of this session"}, Available: requiresRuntimeFeature(protocol.FeatureGoals), Run: func(a *app, _ string) error { a.screens.goals.ShowGoal(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-start", Title: "Give the agent a goal to pursue on its own", Arguments: extensions.Required("<objective>")}, Available: availableForGoalStart, Run: func(a *app, objective string) error { return a.screens.goals.StartGoal(objective) }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "goal-update", Title: "Change the goal", Arguments: extensions.Required("<objective>")}, Available: availableForGoal(func(can protocol.GoalActions) bool { return can.Revise }), Run: func(a *app, objective string) error { return a.screens.goals.UpdateGoal(objective) }},

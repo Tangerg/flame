@@ -3,6 +3,7 @@ package conversation
 import (
 	"cmp"
 	"maps"
+	"reflect"
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -36,6 +37,22 @@ func (v View) WithEarlier(earlier HistoryPage) View {
 	return v
 }
 
+// WithLoadedHistory keeps earlier pages across a new watch of the same
+// history. The latest page must reach a settled turn from the old view.
+// An open tool or an unresolved effect can appear outside that page and
+// cannot prove that the intervening items and revisions are present.
+func (v View) WithLoadedHistory(previous View) View {
+	if v.Items.NextCursor == "" || previous.Info.LastRootID == "" || len(previous.Info.Current.Unresolved) > 0 {
+		return v
+	}
+	for _, item := range v.Items.Data {
+		if _, loaded := previous.Blocks[item.ID]; loaded && item.RunID == previous.Info.LastRootID {
+			return v.WithEarlier(HistoryPage{Items: previous.Items, Blocks: previous.Blocks})
+		}
+	}
+	return v
+}
+
 func (v View) Transcript() []Block {
 	blocks := make([]Block, 0, len(v.Items.Data))
 	for _, item := range slices.Backward(v.Items.Data) {
@@ -46,6 +63,21 @@ func (v View) Transcript() []Block {
 
 func (v View) Session() Session {
 	return Session{SessionInfo: v.Info, Workspace: v.Workspace}
+}
+
+// SamePage compares the loaded history and pending requests independently
+// of catalog edits such as a change to the session title.
+func (v View) SamePage(other View) bool {
+	return v.Items.PageContinuation == other.Items.PageContinuation &&
+		sameRecords(v.Items.Data, other.Items.Data) &&
+		sameRecords(v.Items.Runs, other.Items.Runs) &&
+		sameRecords(v.Items.Inputs, other.Items.Inputs) &&
+		sameRecords(v.Requests, other.Requests)
+}
+
+// A watch change may leave an empty collection nil. A snapshot uses an empty array.
+func sameRecords[T any](a, b []T) bool {
+	return len(a) == 0 && len(b) == 0 || reflect.DeepEqual(a, b)
 }
 
 func (v View) RunByID(id string) (protocol.Run, bool) {

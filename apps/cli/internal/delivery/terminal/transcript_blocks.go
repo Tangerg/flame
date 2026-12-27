@@ -118,6 +118,8 @@ func (t *transcriptView) showAnswered() {
 	}
 }
 
+const awaitingApproval = "approval"
+
 // awaitedFromUser names what a tool needs from the user. An approval points at
 // its tool; a question is an item of its own beside the tool that asked it.
 func awaitedFromUser(interrupts []conversation.Interrupt, runID, key string, call conversation.ToolCall) string {
@@ -125,7 +127,7 @@ func awaitedFromUser(interrupts []conversation.Interrupt, runID, key string, cal
 		switch request := interrupt.(type) {
 		case conversation.Approval:
 			if conversation.BlockKey(request.RunID, request.ItemID) == key {
-				return "approval"
+				return awaitingApproval
 			}
 		case conversation.Question:
 			if request.RunID == runID && call.AsksUser() {

@@ -599,17 +599,29 @@ func TestDeletedSessionReturnsOnlyAnUnacceptedSteer(t *testing.T) {
 
 func TestStoppedSteerReturnsToItsOwnSessionWhileAway(t *testing.T) {
 	provider, _, _ := openSteeringModel(t)
-	conn, source := openTerminalIntegrationRuntime(t, provider)
-	host, _, store := openSteeringTurn(t, sessionNavigationConfig(conn, source))
+	conn, source, reads := terminalWithHeldSteerLookup(t, provider)
+	watch := &delayedSessionUpdates{Runtime: conn}
+	host, _, store := openSteeringTurn(t, sessionNavigationConfig(watch, source))
+
+	// Make the receipt arrive before the watch, so leaving has to hand
+	// the instruction off while its delivery is still being checked.
+	release := watch.hold()
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
 	const instruction = "check the tests too"
 	invokeTerminalAction(t, host, "/steer "+instruction)
 	waitForSteerHistory(t, ctx, store(), instruction)
 	host.Shows(t, "steering  "+instruction)
+	read := awaitSessionRead(t, ctx, reads, "the steering delivery")
 	invokeTerminalAction(t, host, "/new")
 	host.Hides(t, "holding the first model call")
 	host.Shows(t, "Ask flame")
+	select {
+	case <-read.Done():
+	case <-ctx.Done():
+		t.Fatal("leaving the session did not cancel its delivery lookup")
+	}
+	release()
 	const draft = "the new draft"
 	if !host.Type(draft) {
 		t.Fatal("terminal refused the new draft")
@@ -702,16 +714,28 @@ func TestSteerReturnedDuringNavigationStaysWithItsOriginalSession(t *testing.T) 
 	}
 }
 
-func TestObservedSteerReleasesTheNextPromptWhileLookupIsUnavailable(t *testing.T) {
-	provider, _, finish := openSteeringModel(t)
-	connection, source := terminalProxy(t, provider, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
+func terminalWithHeldSteerLookup(t *testing.T, provider string) (*runtimebinding.Connection, conversation.Session, <-chan context.Context) {
+	t.Helper()
+	reads := make(chan context.Context, 1)
+	conn, source := terminalProxy(t, provider, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
 		if req.Header.Get("X-Method") == "inputs.get" {
 			next.ServeHTTP(httptest.NewRecorder(), req)
+			select {
+			case reads <- req.Context():
+			case <-req.Context().Done():
+				return
+			}
 			<-req.Context().Done()
 			return
 		}
 		next.ServeHTTP(w, req)
 	})
+	return conn, source, reads
+}
+
+func TestObservedSteerReleasesTheNextPromptWhileLookupIsUnavailable(t *testing.T) {
+	provider, _, finish := openSteeringModel(t)
+	connection, source, reads := terminalWithHeldSteerLookup(t, provider)
 	backend := &delayedSessionUpdates{Runtime: connection}
 	host, _, store := openSteeringTurn(t, sessionNavigationConfig(backend, source))
 
@@ -723,6 +747,7 @@ func TestObservedSteerReleasesTheNextPromptWhileLookupIsUnavailable(t *testing.T
 	host.Shows(t, "steering  also check tests")
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
+	awaitSessionRead(t, ctx, reads, "the steering delivery")
 	waitForTerminalState(t, ctx, "the steering receipt to reach the workbench", func() (bool, error) {
 		_, pending := store().PendingSteer(source.ID)
 		return !pending, nil

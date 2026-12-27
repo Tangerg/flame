@@ -42,7 +42,7 @@ func modelCatalogDocument(models []protocol.ModelInfo) readerDocument {
 	}
 	sections := make([]toolSection, 0, len(models))
 	for _, model := range models {
-		title := model.Provider + "/" + model.Model
+		title := modelID(model)
 		if model.Name != "" && model.Name != model.Model {
 			title += format.Separator + model.Name
 		}

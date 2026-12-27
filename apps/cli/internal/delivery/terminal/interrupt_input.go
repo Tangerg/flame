@@ -190,7 +190,7 @@ func (p *interruptPrompts) write(dialog *base.Dialog, choices *wordedChoices, ev
 			return false
 		}
 		if pasted {
-			choices.words.Insert(paste.Text)
+			choices.words.Insert(text.SingleLine(paste.Text))
 			return true
 		}
 		return choices.words.Bindings().Handle(key)
@@ -242,9 +242,10 @@ func (p *interruptPrompts) showReviewDetails() {
 	if p.approval != nil {
 		summary := toolSection{Title: approvalRisk(p.approval.Risk), Style: toolSectionParagraph, Text: p.approvalSummary()}
 		p.reader.open(&p.details, readerDocument{
-			Title:    p.approvalPane.title,
-			Detail:   "Pending · " + p.approvalPane.decision().String(),
-			Sections: append([]toolSection{summary}, p.approvalPane.preview.sections...),
+			Title:      p.approvalPane.title,
+			Detail:     "Pending · " + p.approvalPane.decision().String(),
+			detailRows: 3,
+			Sections:   append([]toolSection{summary}, p.approvalPane.preview.sections...),
 		})
 		return
 	}

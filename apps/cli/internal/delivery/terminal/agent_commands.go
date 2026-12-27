@@ -21,16 +21,11 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 		paletteCommand: func(string) error { a.showAgentPalette(d); return nil },
 		"history":      func(string) error { return a.showAgentHistory(d) },
 		"voice":        func(string) error { return a.dictateAgentPrompt(d) },
-		"shortcuts": func(string) error {
-			b.pane.focusOverview()
-			d.help = true
-			b.pane.group.Element().Invalidate()
-			return nil
-		},
-		"new":       func(string) error { d.dispatchIn(d.workspace); return nil },
-		"sessions":  func(string) error { b.pane.focusOverview(); b.pane.searchAgents(true); return nil },
-		"workspace": func(argument string) error { return a.chooseAgentWorkspace(d, argument) },
-		"usage":     func(argument string) error { return a.screens.usage.ShowUsage(d.target.sessionID, argument) },
+		"shortcuts":    func(string) error { a.showAgentShortcuts(d); return nil },
+		"new":          func(string) error { d.dispatchIn(d.workspace); return nil },
+		"sessions":     func(string) error { b.pane.focusOverview(); b.pane.searchAgents(true); return nil },
+		"workspace":    func(argument string) error { return a.chooseAgentWorkspace(d, argument) },
+		"usage":        func(argument string) error { return a.screens.usage.ShowUsage(d.target.sessionID, argument) },
 		"vim-mode": func(string) error {
 			a.toggleVimMode()
 			d.vim = a.settings.UI.VimMode
@@ -41,12 +36,6 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 			}
 			return nil
 		},
-		"attach": func(path string) error {
-			if path == "" {
-				return a.chooseAgentAttachment(d)
-			}
-			return d.attachFile(path)
-		},
 		"detach": func(argument string) error {
 			name, err := d.editor.detach(argument)
 			if err != nil {
@@ -55,7 +44,7 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 			if name == "" {
 				d.notices.tell("removed all attachments")
 			} else {
-				d.notices.tell("detached " + name)
+				d.notices.tell("detached " + attachmentLabel(name))
 			}
 			return nil
 		},
@@ -74,6 +63,17 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 	commands := a.selectedAgentCommands(d)
 	for _, command := range builtinCommands(func(*app) string { return d.targetWorkspace() }) {
 		descriptor := &command.Descriptor
+		if descriptor.Name == "attach" {
+			command.Stage = func(a *app, argument string, accept func()) error {
+				if path := strings.TrimSpace(argument); path != "" {
+					return d.editor.attachPath(path, accept, d.notices.tell)
+				}
+				accept()
+				return a.chooseAgentAttachment(d)
+			}
+			commands = append(commands, command)
+			continue
+		}
 		if descriptor.Category == commandCategoryFiles || descriptor.Name == "models" || descriptor.Name == "roles" {
 			commands = append(commands, command)
 			continue

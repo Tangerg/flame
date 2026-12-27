@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -28,6 +29,10 @@ type notices interface {
 type wording struct{ doing, done, do string }
 
 func warnFailed(to notices, action string, err error) {
+	if errors.Is(err, base.ErrStaleSelection) {
+		to.warn(selectionChanged)
+		return
+	}
 	if open, ok := errors.AsType[*journal.Unanswered](err); ok {
 		to.warn("could not confirm the request to " + action + ", repeat it to find out: " + open.Cause.Error())
 		return
@@ -38,12 +43,14 @@ func warnFailed(to notices, action string, err error) {
 const (
 	repeatInSession   = "the session has changed, repeat the command"
 	copiedToClipboard = "copied to the clipboard"
+	selectionChanged  = "text changed · select again"
 )
 
 type notice struct {
 	message string
 	warning bool
 	since   time.Time
+	valid   func() bool
 }
 
 func newNotice(message string) notice { return notice{message: message, since: time.Now()} }
@@ -53,6 +60,22 @@ func newWarning(message string) notice {
 }
 
 func (n notice) empty() bool { return n.message == "" }
+
+// Keep a rejection while the user locates the typo, but do not let it
+// cover a new draft or run result. Background notices are unbound.
+func (n *notice) bindDraft(editor *base.Editor, at base.EditTarget) {
+	if n.warning && at.Current(editor) {
+		mount, revision := editor.Element().Target(), editor.Revision()
+		n.valid = func() bool { return mount.Valid() && editor.Revision() == revision }
+	}
+}
+
+func (n notice) current() notice {
+	if n.valid != nil && !n.valid() {
+		return notice{}
+	}
+	return n
+}
 
 // read reports whether the next key can take the notice away. It can have come
 // from behind while the user was typing.

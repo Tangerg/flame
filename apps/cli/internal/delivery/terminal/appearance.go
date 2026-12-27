@@ -37,6 +37,7 @@ func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
 	theme.Accent.FG = flameOrange
 	if ground.Light() {
 		theme.Accent.FG = grid.RGBColor(175, 62, 12)
+		theme.Info.FG = theme.Info.FG.Blend(ground.FG, 0.2)
 	}
 	appearance := terminalAppearance{syntax: syntax}
 	if ground.FG.Default() || ground.BG.Default() {

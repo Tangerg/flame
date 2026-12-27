@@ -83,20 +83,21 @@ type headerFrame struct {
 // a Run waits for a decision, only that decision lets the Goal go on.
 func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, context string, deciding bool) (shown headerFrame) {
 	width, height := view.Size()
-	if width < headerMinWidth || height <= 0 {
+	margin := textMargin(width)
+	if width-2*margin < headerMinWidth || height <= 0 {
 		return
 	}
 	if height > 1 {
-		s.drawGoal(view.Sub(grid.Area(0, 1, width, 1)), deciding)
+		s.drawGoal(view.Sub(grid.Area(margin, 1, width-2*margin, 1)), deciding)
 	}
 	theme := s.theme
 	if turn.id != 0 {
 		width = min(column, width)
-		view = view.Sub(grid.Area(0, 0, width, 1))
-		view.Fill(view.Bounds(), theme.Sunken)
+		view.Fill(grid.Area(0, 0, width, 1), theme.Sunken)
 		theme = onSurface(theme, theme.Sunken)
 	}
-	available := width
+	available := width - 2*margin
+	view = view.Sub(grid.Area(margin, 0, available, 1))
 	place := func(label string) image.Rectangle {
 		used := text.Width(label)
 		if used == 0 || used+controlGap+headerMinWidth > available {
@@ -105,7 +106,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 		area := grid.Area(available-used, 0, used, 1)
 		view.Text(area.Min.X, 0, label, theme.Muted)
 		available = area.Min.X - controlGap
-		return area
+		return area.Add(image.Pt(margin, 0))
 	}
 	shown.context = place(context)
 	if len(s.changes) > 0 {
@@ -115,7 +116,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 		first, _, _ := strings.Cut(strings.TrimSpace(turn.prompt), "\n")
 		label := append(text.Of(s.theme.Glyphs.Ascending+" ", theme.Accent), text.Of(statusLineText(first), theme.Text)...)
 		label.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
-		shown.pin, shown.origin = grid.Area(0, 0, available, 1), turn.origin
+		shown.pin, shown.origin = grid.Area(0, 0, margin+available, 1), turn.origin
 		return
 	}
 	gap := "  " + s.theme.Glyphs.Bullet + "  "
@@ -435,18 +436,14 @@ func (s *statusView) Reset() {
 	*s = statusView{theme: s.theme, session: s.session, doing: idleActivity, problem: s.problem, offline: s.offline}
 }
 
-// stopControl names the key only while it stops the Run at once. With a draft
-// the same key first clears the text, which leaves the stop to a click.
-func (a *app) stopControl(clickable bool) keyHint {
-	key := firstKey(a.keys.application, cancelRun)
-	switch {
-	case a.runs.stopping(), a.status.stopping():
-	case key != "" && (a.composer.vacant() || a.runs.preparingSteer()):
-		return keyHint{key: key, label: "stop"}
-	case clickable:
-		return keyHint{label: "[stop]"}
-	}
-	return keyHint{}
+func (a *app) offersStop() bool {
+	return a.runs.stoppable() && !a.runs.stopping() && !a.status.stopping()
+}
+
+// The stop key clears a draft first, except while the files of a
+// steering message are being read and the text is still in the editor.
+func (a *app) cancelClearsDraft() bool {
+	return !a.composer.vacant() && !a.runs.preparingSteer()
 }
 
 func (a *app) liveControl() keyHint {
@@ -459,9 +456,34 @@ func (a *app) liveControl() keyHint {
 	return keyHint{}
 }
 
-// The status row speaks only of the Run: its state, then the keys that act on
-// it. The session's facts are in the header and the draft's keys below it.
-func (a *app) statusPanel() scene.Element {
+// Keep notices, live controls and unfinished plans beside the composer.
+func (a *app) completionFollowsReply() bool {
+	if a.status.offline || a.status.outcome().Kind != runoutcome.Completed {
+		return false
+	}
+	_, noticed := a.status.said(a.search.bar.Alive())
+	return !noticed && a.shellPicker.running() == 0 && a.activity.stoppedAt() == ""
+}
+
+// A kept query or a bare editor leaves no border for reading feedback.
+func (a *app) readingStatus() string {
+	label := a.prompt.notice.receipt
+	if label == "" || a.search.bar.Alive() || a.status.offline || a.activity.stoppedAt() != "" {
+		return ""
+	}
+	if _, noticed := a.status.said(false); noticed {
+		return ""
+	}
+	// With an empty draft the one-row reading strip survives even here.
+	bare := densityForShell(a.loop.Size()).usesMinimalPrompt() && a.prompt.readingRows() != 1
+	if bare || a.transcript.search.Query() != "" {
+		return label
+	}
+	return ""
+}
+
+// Run controls keep their place on the right, even during brief feedback.
+func (a *app) statusRow() scene.Element {
 	const openShells, openUsage keymap.Action = "shells", "usage"
 	type statusTarget struct {
 		session        *sessionContextLease
@@ -487,20 +509,32 @@ func (a *app) statusPanel() scene.Element {
 	// keys stand at the right end. The state keeps some cells beside each.
 	keys := func(width int) (placed []keyControl, room int) {
 		room = width
-		place := func(hint keyHint, state int, target statusTarget) {
+		place := func(hint keyHint, state int, target statusTarget) bool {
 			line := hint.line(a.status.theme)
 			used := line.Width()
-			if used == 0 || used+controlGap+state > room {
-				return
+			gap := min(controlGap, room-used-state)
+			if used == 0 || gap < 2 {
+				return false
 			}
 			target.session = a.lifecycle.state.context
 			placed = append(placed, keyControl{statusControl{target, grid.Area(room-used, 0, used, 1)}, line})
-			room -= used + controlGap
+			room -= used + gap
+			return true
 		}
 		current := a.runs.session
-		if a.runs.stoppable() {
-			place(a.stopControl(a.settings.UI.Mouse && canStop()), 12, statusTarget{action: cancelRun, run: current.runID(), condition: current.cancelCondition()})
-			if entry := a.transcript.liveEntry(); entry != nil && !a.prompts.parked() {
+		if a.offersStop() {
+			stop := statusTarget{action: cancelRun, run: current.runID(), condition: current.cancelCondition()}
+			const minimumState = 10
+			shownKey := false
+			if key := firstKey(a.keys.application, cancelRun); key != "" && !a.cancelClearsDraft() {
+				shownKey = place(keyHint{key: key, label: "stop"}, minimumState, stop)
+			}
+			if !shownKey && a.settings.UI.Mouse && canStop() {
+				place(keyHint{label: "[stop]"}, minimumState, stop)
+			}
+		}
+		if a.runs.stoppable() && !a.prompts.parked() {
+			if entry := a.transcript.liveEntry(); entry != nil {
 				place(a.liveControl(), 24, statusTarget{action: showLiveOutput, entry: entry})
 			}
 		}
@@ -522,11 +556,32 @@ func (a *app) statusPanel() scene.Element {
 			}
 			width, _ := frame.Size()
 			placed, room := keys(width)
+			edge := width
 			for _, key := range placed {
+				edge = key.area.Min.X
 				key.line.Draw(frame.View, key.area.Min.X, 0)
 				controls = append(controls, key.statusControl)
 			}
-			used, cost := a.status.draw(frame.View, room, finding(), a.transcript.rowsBelow == 0)
+			receipt := a.readingStatus()
+			atEnd := a.transcript.endOffset <= 0
+			right := edge - text.Width(receipt)
+			if receipt != "" && !a.status.live() {
+				// Only optional detail may give way to the confirmation.
+				available := right - 2
+				if edge < width {
+					available -= 2
+				}
+				if available > 0 && a.status.runState(available, atEnd).Width() <= available {
+					room = min(room, available)
+				}
+			}
+			used, cost := a.status.draw(frame.View, room, finding(), atEnd)
+			if receipt != "" && right-used >= 2 {
+				if edge < width {
+					right -= min(controlGap, (right-used)/2)
+				}
+				frame.Text(right, 0, receipt, a.status.theme.Muted)
+			}
 			add(cost, statusTarget{action: openUsage})
 			if stopped := a.activity.stoppedAt(); stopped != "" && !finding() && !a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
 				at := statusTextColumn
@@ -586,7 +641,7 @@ func (s *statusView) live() bool { return s.offline || s.phase == statusActive }
 // said is the notice, or else the problem that lasts. The search bar reports
 // its own count, so it stands in for a notice as well.
 func (s *statusView) said(finding bool) (markedText, bool) {
-	latest := s.notice
+	latest := s.notice.current()
 	if latest.empty() || finding {
 		latest = newWarning(s.problem)
 	}
@@ -637,14 +692,22 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 		status := s.status
 		status.Theme = s.theme
 		status.Label, status.Elapsed = statusLineText(s.doing), s.elapsed
-		used = min(width, status.Width()+1)
+		n := status.Width()
+		if n > width && status.Elapsed != "" {
+			status.Elapsed = ""
+			n = status.Width()
+		}
+		used = min(width, n+1)
 		status.Draw(view.Sub(grid.Area(0, 0, used, 1)))
 		if label := runningDescendantsLabel(s.session.RunningDescendants()); label != "" && used+controlGap+text.Width(label) <= width {
 			used += controlGap + view.Text(used+controlGap, 0, label, s.theme.Subtle)
 		}
 	case atEnd && (s.outcome().Unanswered() || s.phase == statusFailed):
 	default:
-		used = s.runState().Truncate(width, ellipsis).Draw(view, 0, 0)
+		used = s.runState(width, atEnd).Truncate(width, ellipsis).Draw(view, 0, 0)
+		if !atEnd {
+			break
+		}
 		if summary := s.usageSummary(); summary != "" && used > 0 && used+2+text.Width(summary) <= width {
 			cost = grid.Area(used+2, 0, text.Width(summary), 1)
 			view.Text(cost.Min.X, 0, summary, s.theme.Subtle)
@@ -654,11 +717,16 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 	return used, cost
 }
 
-func (s *statusView) runState() text.Line {
+func (s *statusView) runState(width int, atEnd bool) text.Line {
 	outcome := s.outcome()
 	label := statusLineText(s.doing)
 	if s.phase == statusSettled {
 		label = cmp.Or(conversation.Ending(outcome.Kind), idleActivity)
+		if latest := "Latest run " + label; !atEnd && outcome.Kind != "" && statusTextColumn+text.Width(latest) <= width {
+			label = latest
+		}
+	} else if label == statusWaitingForAnswers && statusTextColumn+text.Width(label) > width {
+		label = "waiting"
 	}
 	var state text.Line
 	switch outcome.Kind {
@@ -676,13 +744,19 @@ func (s *statusView) runState() text.Line {
 		}
 		return text.Of("  "+label, s.theme.Muted)
 	}
+	if !atEnd {
+		return state
+	}
 	run, _ := s.session.currentRun()
 	active, err := conversation.ActiveDuration(run)
 	if err != nil {
 		return text.Of(err.Error(), s.theme.Danger)
 	}
 	if active > 0 {
-		state = append(state, text.Of("  "+format.Duration(active), s.theme.Subtle)...)
+		duration := text.Of("  "+format.Duration(active), s.theme.Subtle)
+		if state.Width()+duration.Width() <= width {
+			state = append(state, duration...)
+		}
 	}
 	return state
 }
@@ -769,6 +843,29 @@ func modelLabel(options authoring.RunOptions) string {
 		label += " · reasoning " + options.ReasoningEffort
 	}
 	return label
+}
+
+// A truncated provider prefix can look the same for every model it serves.
+// Keep the model ID intact even when it contains its own slashes.
+type modelCaption struct {
+	full, compact string
+}
+
+func composerModel(options authoring.RunOptions, missing string) modelCaption {
+	if missing != "" {
+		return modelCaption{full: notConnected(missing), compact: "Not connected"}
+	}
+	return modelCaption{full: modelLabel(options), compact: options.Model}
+}
+
+func (m modelCaption) fit(width int) string {
+	if text.Width(m.full) <= width {
+		return m.full
+	}
+	if text.Width(m.compact) <= width {
+		return m.compact
+	}
+	return ""
 }
 
 func (s *statusView) tick(elapsed time.Duration) {

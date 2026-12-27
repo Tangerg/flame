@@ -66,7 +66,7 @@ func (w *workspaceScene) dialog(config dialogConfig) *dialogFrame {
 			Items: []scene.Item{
 				{Element: config.content},
 				{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { drawNotice(frame.View, d.said()) }})},
-				{Element: newKeyHintRow(w.theme, d.keys, d.note, d.run)},
+				{Element: scene.NewElement(keyHintRow(w.theme, d.keys, d.run))},
 			},
 			Element: scene.ElementConfig{Measure: layout.MeasureRows(d.height), Preview: d.pass},
 			Layout:  d.arrange,
@@ -165,21 +165,19 @@ func (d *dialogFrame) noticeRows(width int) int {
 	return d.said().HeightForWidth(width) + d.gap
 }
 
-func (d *dialogFrame) keys() []keyHint {
+func (d *dialogFrame) keys(int) ([]keyHint, keyHint) {
 	var hints []keyHint
 	if d.config.hints != nil {
 		hints = d.config.hints()
 	}
-	return append(hints, keyHint{
+	hints = append(hints, keyHint{
 		key: firstKey(base.DefaultDialogKeys(), base.Close), label: cmp.Or(d.config.leave, "close"), action: base.Close,
 	})
-}
-
-func (d *dialogFrame) note() keyHint {
-	if d.config.note == nil {
-		return keyHint{}
+	var note keyHint
+	if d.config.note != nil {
+		note.label = d.config.note()
 	}
-	return keyHint{label: d.config.note()}
+	return hints, note
 }
 
 func (d *dialogFrame) run(action keymap.Action) {

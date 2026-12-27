@@ -66,9 +66,7 @@ type shellView struct {
 	transcript *transcriptView
 	prompt     *promptView
 	sidebar    sidebarMode
-	covered    int
-	// drawer is the height of a list that stands in for the composer.
-	drawer int
+	areas      []image.Rectangle
 }
 
 type sidebarMode uint8
@@ -131,12 +129,26 @@ func (a *app) newShellView(version string) *shellView {
 			Preview: a.handlePaste,
 			Handle:  func(event scene.Event) scene.EventResult { return s.transcript.wheel(event) },
 		},
-		Layout: func(space scene.Space, items []scene.Item) []image.Rectangle {
-			return s.layout(space.Point, items, a.search.bar.Alive())
-		},
+		Layout: func(scene.Space, []scene.Item) []image.Rectangle { return s.areas },
 	})
 	s.Element = base.NewShortcuts(base.ShortcutsConfig{Content: s.rows.Element(), Keys: a.prompt.focus}).Element()
 	return s
+}
+
+func (a *app) statusPanel() scene.Element {
+	return scene.NewGroup(scene.GroupConfig{
+		Items: []scene.Item{{Element: a.statusRow()}},
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
+			area := image.Rectangle{Max: space.Point}
+			if chat, ok := space.Area(a.transcript.pane.Element()); ok && chat.Overlaps(area) {
+				area.Min.Y = space.Y - 1
+				if y := chat.Max.Y + a.transcript.endOffset + 1; y < area.Min.Y && a.completionFollowsReply() {
+					area = grid.Area(0, y, min(chat.Max.X, space.X), 1)
+				}
+			}
+			return []image.Rectangle{area}
+		},
+	}).Element()
 }
 
 func (a *app) hintPanel() scene.Element {
@@ -152,20 +164,23 @@ func (a *app) hintPanel() scene.Element {
 			}
 			type hintTarget struct {
 				action keymap.Action
+				guide  bool
 				entry  *transcriptEntry
 			}
 			target, _ := event.Read(&hints, func(shown promptHints) hintTarget {
-				target := hintTarget{action: controlAt(shown.controls, mouse.Pos)}
-				if target.action != "" && target.action != showShortcuts {
-					target.entry = shown.entry
+				action := controlAt(shown.controls, mouse.Pos)
+				if action == shown.guide {
+					return hintTarget{action: action, guide: true}
 				}
-				return target
+				return hintTarget{action: action, entry: shown.entry}
 			})
 			switch t := a.transcript; {
 			case target.action == "":
 				return event.Result(false)
-			case target.action == showShortcuts:
-				a.ShowShortcuts()
+			case target.entry == nil && a.shell.PromptFocused() && a.composer.editSelection(target.action):
+				return event.Result(true)
+			case target.guide:
+				a.handleSessionAction(target.action)
 			case t.Focused() && target.entry == t.entries[t.selectedID()]:
 				a.handleTranscriptAction(target.action)
 			}
@@ -305,26 +320,9 @@ func (s *shellView) bounds(space image.Point) image.Rectangle {
 	return pageColumn(space, columns)
 }
 
-func (s *shellView) reflowDraft(width, height int) {
-	size := s.bounds(image.Pt(width, height)).Size()
-	if !s.TranscriptFocused() && size != s.prompt.viewport.Value().shell {
-		if densityForShell(width, height).usesMinimalPrompt() {
-			size.Y = 1
-		}
-		s.prompt.reflowDraft(size)
-	}
-}
-
-// cover ends the conversation above a request that takes the composer's place,
-// and keeps the status above a drawer.
-func (s *shellView) cover(request, drawer int) {
-	if s.covered != request || s.drawer != drawer {
-		s.covered, s.drawer = request, drawer
-		s.Invalidate()
-	}
-}
-
-func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) []image.Rectangle {
+// A notice or queue can shrink the editor without a terminal resize. Resolve
+// the shell once before painting, while we can still adjust the editor scroll.
+func (s *shellView) prepare(space image.Point, finding bool, covered, drawer int) {
 	const (
 		chat = iota
 		plan
@@ -338,6 +336,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 		history
 		completion
 	)
+	items := s.rows.Items()
 	density := densityForShell(space.X, space.Y)
 	empty := s.transcript.content.Len() == 0
 	wide := !empty && s.sidebar.visible(space)
@@ -350,7 +349,7 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	headerRows, queueRows, planRows := 0, 0, 0
 	if !density.hidesOptionalPanes() {
 		headerRows = items[header].Element.Measure(layout.Down, inner)
-		if s.drawer == 0 {
+		if drawer == 0 {
 			queueRows = items[queue].Element.Measure(layout.Down, inner)
 		}
 		if !wide {
@@ -379,18 +378,19 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 		planRows += gap
 	}
 	budget := space.Y - headerRows - queueRows - hintRows - textGap - 2*gap - chatGap - conversationMinRows
-	// A notice takes the gap below the state, then text, but nothing from the composer.
+	// A live run and a warning each need a row. Keep at least one row
+	// of output and one of input in the smallest windows.
 	stateRows := items[status].Element.Measure(layout.Down, inner)
-	statusRows := max(1+textGap, min(stateRows, budget-max(promptPaneMinRows, s.drawer)))
+	stateRoom := max(min(2, space.Y-2), budget-max(promptPaneMinRows, drawer))
+	statusRows := max(1+gap, min(stateRows, stateRoom))
 	budget -= statusRows
-	covered := s.covered
 	if finding || space.Y-covered < headerRows+gap+textGap+chatGap+conversationMinRows {
 		covered = 0
 	}
 	if covered > 0 {
 		queueRows, planRows, statusRows, hintRows = 0, 0, 0, 0
 	}
-	planRows = max(0, min(planRows, budget-max(promptPaneMinRows, s.drawer)))
+	planRows = max(0, min(planRows, budget-max(promptPaneMinRows, drawer)))
 	var editor layout.Sizing
 	switch {
 	case finding:
@@ -398,11 +398,22 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 	case covered > 0:
 		editor = layout.Fixed(covered - gap)
 	case density.usesMinimalPrompt():
-		editor = layout.Fixed(1)
-	case s.drawer > 0:
-		editor = layout.Fixed(s.drawer)
+		// Keep the last line of output and the status above a bare editor.
+		room := max(1, space.Y-statusRows-1)
+		editor = layout.Fixed(min(room, promptPaneMinRows-1, s.prompt.editorRows(space.X)))
+	case drawer > 0:
+		editor = layout.Fixed(drawer)
 	default:
-		editor = layout.Measured(promptPaneMinRows, min(promptPaneMaxRows, budget-planRows))
+		// A trailing newline can leave a one-row editor looking empty.
+		// Spend a hint row on the preceding line before taking space from chat.
+		limit := budget - planRows
+		if limit <= promptPaneMinRows && hintRows > 0 {
+			if want := s.prompt.HeightForWidth(space.X); want > limit {
+				hintRows--
+				limit = min(want, promptPaneMinRows+1)
+			}
+		}
+		editor = layout.Measured(1, min(promptPaneMaxRows, limit))
 	}
 	slots := []layout.Slot{
 		chat: {Size: layout.Flex(1)},
@@ -437,26 +448,40 @@ func (s *shellView) layout(space image.Point, items []scene.Item, finding bool) 
 		areas[chat].Max.X = split - sidebarGap
 		areas[sidebar] = image.Rect(split, body.Min.Y, body.Max.X, body.Max.Y)
 	}
-	for _, i := range []int{plan, queue, status, hints, header} {
+	for _, i := range []int{plan, queue, status, hints} {
 		areas[i].Min.X += margin
 		areas[i].Max.X -= margin
 	}
+	// Let the final state row sit under a short reply. Its position is
+	// known only after the transcript wraps in this frame.
+	if !empty && queueRows == 0 && planRows == 0 && areas[status].Dy() == 1 && !areas[chat].Empty() {
+		areas[status].Min.Y = areas[chat].Min.Y
+	}
+	s.areas = areas
 	if finding {
-		return areas
+		return
+	}
+	if p := s.prompt; !p.pasteCollapsed() && (!s.TranscriptFocused() || p.composer.Controller().Empty()) {
+		field, _ := p.editorArea(areas[prompt].Size(), p.interrupts.shortcut())
+		prompts := replyPrompts
+		if empty {
+			prompts = startPrompts
+		}
+		p.composer.reflowDraft(field.Size(), p.theme.Glyphs, prompts)
 	}
 	available := image.Rect(bounds.Min.X, 0, bounds.Max.X, areas[prompt].Min.Y)
 	areas[completion] = s.prompt.completion.area(available)
 	if s.prompt.Element().FocusedWithin() && s.prompt.composer.recall != nil {
 		_, total := s.prompt.composer.recall.Position()
 		rows := min(available.Dy(), historyPanelRows+2, total+2)
-		if rows >= 3 {
+		// A single row would only repeat the prompt already in the editor.
+		if rows >= 4 {
 			areas[history] = grid.Area(available.Min.X, available.Max.Y-rows, space.X, rows)
 		}
 	}
 	if empty && areas[completion].Empty() && areas[history].Empty() {
 		areas[welcome] = areas[chat]
 	}
-	return areas
 }
 
 func (s *shellView) PromptFocused() bool     { return s.prompt.Element().FocusedWithin() }

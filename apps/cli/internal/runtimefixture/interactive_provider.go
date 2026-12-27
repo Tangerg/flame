@@ -21,9 +21,17 @@ func StreamReply(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 			http.Error(w, "expected a streaming request", http.StatusBadRequest)
 			return
 		}
-		first := "Inspecting"
+		first, next := "Inspecting", " the changes\n\n"
 		for _, message := range request.Messages {
-			if message.Role == wireRoleUser && strings.Contains(string(message.Content), "trace a long investigation") {
+			if message.Role != wireRoleUser {
+				continue
+			}
+			if strings.Contains(string(message.Content), "show the log command") {
+				first = "Read the log\n\n```sh\ngrep -n 'timeout' inbox.log\n``"
+				next = "`\n\n"
+				break
+			}
+			if strings.Contains(string(message.Content), "trace a long investigation") {
 				first = "Initial evidence\n\n" + strings.Repeat("- Reviewing the previous result and checking 中文换行\n", 12) + "\nInspecting"
 				break
 			}
@@ -42,7 +50,7 @@ func StreamReply(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 		}
 		select {
 		case <-resume:
-			if send(" the changes\n\n") == nil {
+			if send(next) == nil {
 				writeModelTurn(w, request, modelTurn{content: "**All clear**\n\n    pass"})
 			}
 		case <-t.Context().Done():
@@ -160,6 +168,27 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 			case strings.Contains(content, "show the release checklist"):
 				return modelTurn{content: "## Checklist\n\n" + strings.Repeat("Check the release notes.\n\n\n\n", 8) +
 					"```text\nskip first\nitem 你好\nitem two\nskip last\n```"}, true
+			case strings.Contains(content, "逐组核对"):
+				return modelTurn{content: "1. 核验本批。\n\n   > - 甲组记录。\n   > - 乙组归档。\n\n2. 核验结束。"}, true
+			case strings.Contains(content, "如何避免重复写入"):
+				return modelTurn{content: "1. 缓存已经写入的记录编号。\n   - 只保留本次提交成功的编号。\n   - 切换批次时清空缓存。\n" +
+					"2. 检查 `writer.go` 与 **写入流程**，再决定是否执行下一步。\n" +
+					"3. 对比 `cn-east-2` 的结果。请参照《处理手册》（第二版），确认完成。\n\n" +
+					"> 核对时请保留之前的输出，排除重复写入的可能性。\n>\n> 保存校验记录。\n\n" +
+					"```go\nwrite(\"核对编号。\")\n```\n\n最后核验日志。"}, true
+			case strings.Contains(content, "请比较三个阶段的日志"):
+				return modelTurn{content: "查找 `cn-east-2` 时，保留前一批的只读副本，确认**校验服务**已经恢复。" +
+					"若仍有异常，请参照《处理手册》（第二版），再决定是否执行下一步。"}, true
+			case strings.Contains(content, "show the archive log"):
+				return modelTurn{content: "| Stage | Path |\n| --- | --- |\n" +
+					"| Upload | /archive/reports/2026/region/snapshots/last-valid.jsonl |\n\n" +
+					"```text\nfirst record\nretry 上海\nlast record\n```"}, true
+			case strings.Contains(content, "compare the archive targets"):
+				return modelTurn{content: "| 阶段 | 目标 | 结果 |\n| :--- | :--- | ---: |\n" +
+					"| 01 输入 | `data/inbox.log` | 36 行 |\n" +
+					"| 02 校验 | `cn-east-2` | 1 次超时 |\n" +
+					"| 03 归档 | `/volumes/backup/2026-12-27/上海节点/snapshots/logs/requests/last-valid.jsonl` | 35 行 |\n\n" +
+					"```sh\ngrep cn-east-2 data/inbox.log\n```"}, true
 			case strings.Contains(content, "propose a read-only plan"):
 				return modelTurn{calls: []modelCall{{"enter_probe", "enter_plan_mode", "{}"}}}, true
 			case strings.Contains(content, "exercise a long session plan"):

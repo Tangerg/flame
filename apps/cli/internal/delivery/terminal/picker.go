@@ -23,12 +23,14 @@ const (
 	// asideMinColumns is the width below which the details need the whole row.
 	asideMinColumns = 72
 
-	spacedPickerRows   = 10
-	previewPickerRows  = 7
+	spacedPickerRows = 10
+	minPreviewRows   = 2
+	// Keep a search field and two choices above a compact preview.
+	previewPickerRows  = 1 + 2 + minPreviewRows
 	defaultPreviewRows = 4
 )
 
-// candidateRow draws a choice: its label and, muted, what else tells it apart.
+// candidateRow draws the label and the details that distinguish a choice.
 type candidateRow struct {
 	theme kit.Theme
 	// lead stands before the label, for example as a mark of its state.
@@ -37,6 +39,7 @@ type candidateRow struct {
 	// Without it a detail ends at the right edge, which otherwise is for aside.
 	column int
 	aside  text.Line
+	usage  string
 	// paths reports that the labels are places in files. A long one loses its
 	// start, and a detail is what stands there rather than a list of labels.
 	paths bool
@@ -81,6 +84,10 @@ func pathEnd(path text.Line, width int, ellipsis string) text.Line {
 	return append(text.Of(ellipsis, path[0].Style), path.Slice(from, path.ByteLen())...)
 }
 
+func showsAside(width, columns int) bool {
+	return width >= asideMinColumns && columns > 0 && columns <= width/2
+}
+
 func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 	item, look, band := row.Item, view.Look, view.Band(row.Selected)
 	muted, marked := band.Merge(look.Subtle), band.Merge(look.Accent)
@@ -94,7 +101,7 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		r.lead[i].Style = band.Merge(r.lead[i].Style)
 	}
 	left += r.lead.Draw(view.View, left, 0)
-	if aside := r.aside.Width(); aside > 0 && width >= asideMinColumns {
+	if aside := r.aside.Width(); showsAside(width, aside) {
 		for i := range r.aside {
 			r.aside[i].Style = muted.Merge(r.aside[i].Style)
 		}
@@ -110,7 +117,11 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		if !r.paths {
 			shown = fitStatusLabels(shown, width)
 		}
-		return text.Highlight(shown, item.DetailMatches, muted, marked).Truncate(width, look.Ellipsis)
+		style := muted
+		if row.Selected && r.column > 0 && !r.paths {
+			style = band
+		}
+		return text.Highlight(shown, item.DetailMatches, style, marked).Truncate(width, look.Ellipsis)
 	}
 	room := right - left
 	if r.column > 0 {
@@ -118,6 +129,10 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		if r.paths {
 			column = min(r.column, room/2)
 			limit = column - columnGap
+		}
+		// Keep the descriptions aligned as the selection changes.
+		if r.usage != "" && label.Width()+1+text.Width(r.usage)+columnGap <= column {
+			label = append(label, text.Of(" "+r.usage, muted)...)
 		}
 		used := r.shorten(label, limit, look.Ellipsis).Draw(view.View, left, 0)
 		column = left + max(used+columnGap, column)
@@ -141,12 +156,15 @@ type picker[T any] struct {
 	group *scene.Group
 	// window is how many rows the choices have on the screen.
 	window int
+	// first and end bound the rows Oolong painted before the footer, including headings.
+	first, end int
 	// selected is the choice that was current before the last change.
 	selected int
 }
 
 type pickerConfig[T any] struct {
-	placeholder string
+	followSelection bool
+	placeholder     string
 	// source finds the choices for a query. Without it the query filters those
 	// of the list.
 	source func(context.Context, string, func(base.Matches[T]))
@@ -180,7 +198,7 @@ func newPicker[T any](theme kit.Theme, config pickerConfig[T]) *picker[T] {
 		Scope:    theme.Scope(), Prompt: kit.Glyphs.Prompt,
 	})
 	list := base.NewList(base.ListConfig[T]{RowsConfig: base.RowsConfig[T]{
-		Key: config.key, Text: p.text, Row: p.row, Keys: pickerKeys(),
+		Key: config.key, Text: p.text, Row: p.row, Keys: pickerKeys(), FollowSelection: config.followSelection,
 		Act: func(_ context.Context, item T, action keymap.Action) (scene.ActionState, error) {
 			if action != base.Activate {
 				return scene.Unchanged, scene.ErrUnavailable
@@ -283,10 +301,11 @@ func (p *picker[T]) layout(space scene.Space, _ []scene.Item) []image.Rectangle 
 	}
 	list := space.Y - 1 - gap
 	if space.Y >= previewPickerRows && p.previews(space.X) {
-		preview = min(p.previewRows, max(space.Y/3, list-p.List().Len())-gap)
+		preview = min(p.previewRows, max(minPreviewRows, space.Y/3-gap, list-p.List().Len()-gap))
 		list -= preview + gap
 	}
 	p.window = max(list, 0)
+	p.first, p.end = 0, 0
 	choices, absence := grid.Area(0, 1+gap, space.X, p.window), image.Rectangle{}
 	if p.List().Shown() == 0 {
 		absence = grid.Area(0, choices.Min.Y, space.X, min(p.window, 1))
@@ -321,24 +340,38 @@ func (p *picker[T]) paintPreview(frame scene.Frame) {
 	}
 }
 
+// visibleChoice uses the last painted rows for layout and hints. Actions still need PresentedCurrent.
+func (p *picker[T]) visibleChoice() (T, bool) {
+	list := p.List()
+	if row := list.Selected(); p.first <= row && row < p.end {
+		return list.Current()
+	}
+	var zero T
+	return zero, false
+}
+
+func (p *picker[T]) showsEnd() bool { return p.end == p.List().Shown() }
+
 // position tells which choices are in view, unless all of them are.
 func (p *picker[T]) position() string {
 	list := p.List()
-	if p.window == 0 || list.Shown() <= p.window {
+	if p.end == 0 || p.first == 0 && p.showsEnd() {
 		return ""
 	}
-	top := list.Scroll().Resolve(list.Shown(), p.window)
 	var above, shown, total int
 	for row := range list.Shown() {
 		switch {
 		case p.headedAt(row):
 			continue
-		case row < top:
+		case row < p.first:
 			above++
-		case row < top+p.window:
+		case row < p.end:
 			shown++
 		}
 		total++
+	}
+	if shown == 0 {
+		return ""
 	}
 	number := func(count int) string { return format.Thousands(int64(count)) }
 	return number(above+1) + "–" + number(above+shown) + "/" + number(total)
@@ -388,6 +421,10 @@ func withoutCapitals(value string) string {
 }
 
 func (p *picker[T]) row(view base.RowView, row base.Row[T]) {
+	if p.end == 0 {
+		p.first = row.At
+	}
+	p.end = row.At + 1
 	if title, heads := p.headed(row.Item); heads {
 		view.Text(0, 0, title, p.theme.Muted)
 		return
@@ -397,13 +434,22 @@ func (p *picker[T]) row(view base.RowView, row base.Row[T]) {
 	if p.matched != nil {
 		candidate.LabelMatches, candidate.DetailMatches = p.matched(row.Item)
 	}
+	start := len(label) + 1
+	end := start + len(detail)
+	var asideMatches []int
 	for _, at := range row.Match.At {
-		switch start := len(label) + 1; {
+		switch {
 		case at < len(label):
 			candidate.LabelMatches = append(candidate.LabelMatches, at)
-		case at >= start && at < start+len(detail):
+		case at >= start && at < end:
 			candidate.DetailMatches = append(candidate.DetailMatches, at-start)
+		case at > end:
+			asideMatches = append(asideMatches, at-end-1)
 		}
+	}
+	// Keep the distinct styles of structured columns such as added and removed lines.
+	if len(asideMatches) > 0 && len(aside) == 1 {
+		aside = text.Highlight(aside[0].Text, asideMatches, aside[0].Style, p.theme.Accent)
 	}
 	painter := candidateRow{theme: p.theme, column: p.column, aside: aside, paths: p.paths}
 	if p.indicator != nil {

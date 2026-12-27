@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"image"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -52,25 +51,24 @@ func (p *promptView) suggest() promptSuggestion {
 	return promptSuggestion{}
 }
 
-func (p *promptView) drawEditor(frame scene.Frame, shell image.Point) {
+func (p *promptView) drawEditor(frame scene.Frame) {
 	editor := p.composer.Controller()
 	if p.pasteCollapsed() {
 		p.drawPaste(frame)
 		return
 	}
-	// A one-row editor would scroll the draft itself. Project a preview so
-	// returning from a reader restores the same viewport, selection and caret.
+	// Resizing can turn a wrapped draft into a single line. It must stay a
+	// preview so a click still restores the selection instead of moving it.
 	width, _ := frame.Size()
-	if p.transcript.Focused() && editor.HeightForWidth(width) > 1 {
+	if p.transcript.Focused() && !editor.Empty() {
 		p.draftPreview.Stage(frame, editor.Target())
-		p.excerpt(editor.Text()).Truncate(width, p.theme.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
+		p.excerpt(editor.Text(), width).Draw(frame.View, 0, 0)
 		return
 	}
-	p.viewport.Stage(frame, draftViewport{shell: shell, field: frame.Bounds().Size()})
-	editor.Draw(frame)
+	p.composer.drawDraft(frame)
 	suggestion := p.suggest()
 	if suggestion.suffix == "" {
-		p.drawUsage(frame)
+		p.completion.drawUsage(frame)
 		return
 	}
 	// Never accept an invisible tail or split a composed character at the caret.
@@ -97,21 +95,6 @@ func (p *promptView) drawEditor(frame scene.Frame, shell image.Point) {
 	frame.Text(x, 0, suggestion.suffix, p.theme.Muted)
 	frame.Text(line.Width()+1, 0, hint, p.theme.Subtle)
 	p.suggestion.Stage(frame, shownSuggestion{suggestion, x, line.Width() + 1 + text.Width(hint)})
-}
-
-// drawUsage shows what a command expects until its argument begins.
-func (p *promptView) drawUsage(frame scene.Frame) {
-	typed := p.composer.Controller().Text()
-	name, argument, ok := parseSlashCommand(typed)
-	if !ok || p.composer.popup.Open() || strings.TrimSpace(argument) != "" || strings.Contains(typed, "\n") {
-		return
-	}
-	usage := p.completion.commands.arguments(name).Usage()
-	at := text.Width(typed)
-	if !strings.HasSuffix(typed, " ") {
-		at++
-	}
-	text.Of(usage, p.theme.Subtle).Truncate(max(frame.Bounds().Dx()-at, 0), p.theme.Glyphs.Ellipsis).Draw(frame.View, at, 0)
 }
 
 func (p *promptView) acceptSuggestion(key input.Key) bool {

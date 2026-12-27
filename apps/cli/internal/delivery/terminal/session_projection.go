@@ -104,7 +104,7 @@ func (l *sessionLifecycle) renderWithPreviews(view conversation.View, previews *
 // The stream already owns this observation. Keep it alive when replacing
 // the transcript so a later change cannot fall between two watches.
 func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews *transcriptView, ended string) error {
-	transcript, err := l.renderWithPreviews(view, previews, ended, previews != nil && previews.readingHistory())
+	transcript, err := l.renderWithPreviews(view, previews, ended, l.root.currentTranscript().readingHistory())
 	if err != nil {
 		return err
 	}
@@ -179,8 +179,10 @@ func (a *app) presentSession(changed bool) {
 	if a.prompt != nil {
 		if changed {
 			a.prompt.clearNotice()
+			a.presentOptions()
+		} else {
+			a.refreshSessionModel()
 		}
-		a.presentOptions()
 	}
 	a.setWindowTitle()
 }
