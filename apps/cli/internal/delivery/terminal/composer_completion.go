@@ -243,35 +243,30 @@ func (c *promptComposer) attachMention() (fileCompletion, error) {
 	}}, err
 }
 
-// submit resolves the send key while suggestions are open and reports whether
-// that is all it does. A command that needs nothing more is sent right away.
+// submit reports whether the completion consumed the send key.
 func (c *promptCompletion) submit() bool {
-	runs, before := c.runsSelection(), c.editor.Controller().Text()
-	if !c.editor.popup.Submit(c.readyToRun()) {
-		return false
+	popup := c.editor.popup
+	token, _ := popup.Token()
+	selected, ok := popup.Current()
+	if !ok || !c.runsSelection(token, selected) {
+		return popup.Submit(false)
 	}
-	return !runs || c.editor.Controller().Text() == before
+	// An exact command or alias needs no suggestion to run.
+	if command, found := c.commands.lookup(token.Query); found && command.Name == selected.Text {
+		return popup.Submit(true)
+	}
+	// Oolong consumes the key without inserting a candidate that has not
+	// been shown yet. Never run the partial command in that case.
+	before := c.editor.Controller().Text()
+	return popup.Submit(false) && c.editor.Controller().Text() == before
 }
 
-func (c *promptCompletion) runsSelection() bool {
-	token, open := c.editor.popup.Token()
-	selected, ok := c.editor.popup.Current()
-	return open && ok && token.Trigger.Prefix == commandPrefix && token.EndsLine(c.editor.Controller()) &&
+// Editing a command name must leave any text after the caret for review.
+// The end of the command's line may still precede the rest of the draft.
+func (c *promptCompletion) runsSelection(token base.Token, selected base.Candidate) bool {
+	editor := c.editor.Controller()
+	return token.Trigger.Prefix == commandPrefix && editor.Cursor().Compare(draftEnd(editor.Text())) == 0 &&
 		!c.commands.arguments(selected.Text).Required()
-}
-
-// readyToRun reports a command that is already spelled out, perhaps by an alias.
-func (c *promptCompletion) readyToRun() bool {
-	token, open := c.editor.popup.Token()
-	if !open || token.Trigger.Prefix != commandPrefix || token.Query == "" || token.Start+len(token.Query) != token.End {
-		return false
-	}
-	command, found := c.commands.lookup(token.Query)
-	if !found {
-		return false
-	}
-	candidate, selected := c.editor.popup.Current()
-	return selected && candidate.Text == command.Name && !c.commands.arguments(command.Name).Required()
 }
 
 func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
@@ -297,12 +292,13 @@ func (c *promptCompletion) acceptKey() string {
 
 // hint names the key that takes the current suggestion and what that does.
 func (c *promptCompletion) hint() keyHint {
-	if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
+	token, _ := c.editor.popup.Token()
+	if token.Trigger.Prefix == fileCompletionPrefix {
 		files, _ := c.files()
 		return keyHint{key: c.acceptKey(), label: files.hint}
 	}
-	hint := keyHint{key: firstKey(c.keys, sendPrompt), label: "add arguments"}
-	if c.runsSelection() {
+	hint := keyHint{key: firstKey(c.keys, sendPrompt), label: "complete"}
+	if selected, ok := c.editor.popup.Current(); ok && c.runsSelection(token, selected) {
 		hint.label = "run"
 	}
 	return hint

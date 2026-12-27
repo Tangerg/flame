@@ -2461,6 +2461,35 @@ func TestInteractiveQueueOutlivesALostModelReply(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveCommandCompletionProtectsFollowingText(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "/rename Original title\r")
+	waitForVisibleTerminalText(t, s, "Flame  Original title", "Ask flame")
+
+	// Returning to the name of a complete command must not apply its argument.
+	writeTerminalInput(t, s, "/rename staged"+strings.Repeat("\x1b[D", len(" staged")))
+	waitForVisibleTerminalText(t, s, "/rename staged", "Rename this session", "esc dismiss")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "Flame  Original title", "/rename staged", "ctrl+x shortcuts")
+	writeTerminalInput(t, s, "\x1ba\x7f")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+
+	// A name at the end of the first line can still have text after it.
+	writeTerminalInput(t, s, "\x1b[200~/ren\nRevised title\x1b[201~\x1b[A")
+	waitForVisibleTerminalText(t, s, "❯ /ren ", "❯ /rename", "Revised title")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "Flame  Original title", "/rename ", "Revised title", "ctrl+x shortcuts")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "Flame  Revised title", "Ask flame")
+	view := readPTYSession(t, observePTYRuntime(t, hosted.remote))
+	if view.Info.Title != "Revised title" || len(view.Items.Runs) != 0 {
+		t.Fatalf("unexpected title %q or run count %d", view.Info.Title, len(view.Items.Runs))
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
