@@ -303,6 +303,11 @@ never go out by themselves.
   reveals the selection on resize. The wheel scrolls without selecting.
   Narrow forms place the same editor below the list and use the bottom
   border for a remembered scope or the question viewport's line range.
+  A custom choice wraps there when its text outgrows the inline field.
+  The form budgets rows for the question, choices and answer. The Oolong
+  editor owns the text, selection and undo history across both layouts.
+  Reflow uses the last displayed editor geometry after panel padding is
+  settled. Pasted line breaks still become spaces in a choice.
   Preview scrolling and restoring the original arguments leave the request
   open. A remembered decision or argument edit requires a Runtime preview.
   Preview errors return to the submitting form. Only its current submission

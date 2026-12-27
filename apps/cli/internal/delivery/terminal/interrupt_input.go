@@ -190,7 +190,7 @@ func (p *interruptPrompts) write(dialog *base.Dialog, choices *wordedChoices, ev
 			return false
 		}
 		if pasted {
-			choices.words.Insert(paste.Text)
+			choices.words.Insert(text.SingleLine(paste.Text))
 			return true
 		}
 		return choices.words.Bindings().Handle(key)

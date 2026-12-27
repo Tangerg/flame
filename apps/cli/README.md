@@ -602,12 +602,16 @@ When several requests wait together, the frame counts them. A last step
 then pairs each request with your answer and sends nothing until you submit
 it. A request from a subagent names its task.
 
-Select **Other** to write your own answer. You can type on a choice that takes
-text, press `Tab` or click its text field. In a narrow window the field sits
-below the list. While you write, digits are text, and `Up` / `Down` move
-through the choices. Use `PageUp` and `PageDown` to read a long question
-without moving the selection. On a short screen the bottom border shows
-which lines are visible.
+Select **Other** to write your own answer. You can type on the choice,
+press `Tab` or click in the answer. If the text outgrows the space beside
+the choice, it wraps below the list. Arrows beside the text mark more
+lines above or below. Pasted line breaks become spaces.
+
+While you write, digits are text and `Up` / `Down` move through the choices.
+A checked **Other** keeps its answer visible when you move to another
+option or return from an earlier question. Use `PageUp` and `PageDown`
+to read a long question without moving the selection. On a short screen
+the bottom border shows which lines are visible.
 
 Scrolling the list keeps your choices. If you scroll past a selected answer,
 the submit key shows the choice or the total number of checked options.

@@ -169,11 +169,13 @@ func (p *interruptPrompts) fitDecision(width, height int) int {
 	// fit reports whether the whole request is in view.
 	var sheet *decisionSheet
 	var fit func(columns, rows int) bool
+	var choices *wordedChoices
 	switch {
 	case p.approval != nil && p.approvalDialog.Open():
 		sheet, fit = p.approvalDialog, p.fitApproval
 	case p.questionnaire != nil && p.questionnaire.sheet != nil && p.questionnaire.sheet.Open():
 		sheet, fit = p.questionnaire.sheet, p.questionnaire.form.fit
+		choices = p.questionnaire.form.choices
 	case p.summary != nil && p.summary.sheet.Open():
 		sheet, fit = p.summary.sheet, p.summary.form.fit
 	default:
@@ -185,6 +187,9 @@ func (p *interruptPrompts) fitDecision(width, height int) int {
 	if !fit(columns, rows-2*padding) {
 		padding = 0
 		fit(columns, rows)
+	}
+	if choices != nil {
+		choices.reflow(columns)
 	}
 	if frame := sheetFrame(padding); frame.Padding != sheet.panel.Frame().Padding {
 		sheet.panel.SetFrame(frame)

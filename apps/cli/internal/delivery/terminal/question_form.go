@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -48,6 +49,11 @@ func (p *interruptPrompts) newQuestionForm(review *questionnaire) *questionForm 
 		return form
 	case response.field.AllowCustom:
 		line.Placeholder = "Your own answer"
+		line.SingleLine = false
+		line.Keys = base.DefaultEditorKeys()
+		line.Keys.Rebind(base.InsertNewline)
+		line.Clipboard = answerClipboard{p.clipboard}
+		line.Initial = text.SingleLine(line.Initial)
 		form.worded = customQuestionChoice()
 	}
 	if form.worded != (questionChoice{}) {
@@ -57,6 +63,14 @@ func (p *interruptPrompts) newQuestionForm(review *questionnaire) *questionForm 
 	}
 	p.offer(form, *response, review.options())
 	return form
+}
+
+// Let the editor wrap long answers without turning a pasted line break
+// into part of a choice.
+type answerClipboard struct{ base.Clipboard }
+
+func (c answerClipboard) Read(ctx context.Context, receive func(string, error)) error {
+	return c.Clipboard.Read(ctx, func(s string, err error) { receive(text.SingleLine(s), err) })
 }
 
 // promptedAnswer marks where a question without choices is answered.
@@ -87,6 +101,9 @@ func (p *interruptPrompts) offer(form *questionForm, response questionResponse, 
 	if multiple {
 		form.multiple = base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{Initial: response.taken, OptionsConfig: config})
 		rows.choiceRows = form.multiple
+		if form.words != nil {
+			rows.checked = form.customTaken
+		}
 		form.multiple.Subscribe(rows.reveal)
 	} else {
 		form.single = base.NewSelect(base.SelectConfig[questionChoice]{Initial: response.taken[0], OptionsConfig: config})
@@ -173,13 +190,17 @@ func (f *questionForm) adoptWords() {
 	}
 }
 
+func (f *questionForm) customTaken() bool {
+	return slices.Contains(f.multiple.Taken(), f.worded)
+}
+
 // lacksWords reports whether the answer cannot be sent before words are written.
 func (f *questionForm) lacksWords() bool {
 	if f.worded == (questionChoice{}) || strings.TrimSpace(f.words.Text()) != "" {
 		return false
 	}
 	if f.multiple != nil {
-		return slices.Contains(f.multiple.Taken(), f.worded)
+		return f.customTaken()
 	}
 	return f.single.Value() == f.worded
 }
@@ -190,6 +211,20 @@ func (f *questionForm) fit(width, rows int) (complete bool) {
 	if f.choices != nil {
 		shown := f.choices.choiceRows.HeightForWidth(width)
 		wanted += f.choices.Len() - shown
+		if used, total := f.choices.answerHeight(width); used > 0 {
+			wanted += total - used
+			room := rows - wanted + total
+			if wanted > rows {
+				room += contentFooterRows
+			}
+			// A full row can put the caret alone on the next one.
+			// Keep a line of context without hiding the last choice
+			// or the question. A preview leaves the choices visible.
+			if f.choices.takesWords() && rows >= 4 {
+				room = max(2, room)
+			}
+			f.choices.maxAnswerRows = max(1, room)
+		}
 		// On short screens the position can share the border with no
 		// cost to the question, choices or written answer.
 		f.choices.fit(rows - 1 - (f.HeightForWidth(width) - shown))

@@ -4,6 +4,7 @@ import (
 	"image"
 	"strings"
 
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -28,8 +29,6 @@ var startPrompts = []string{
 
 var replyPrompts = []string{"Ask flame", "Ask"}
 
-// Give the editor and its scroll thumb the same target in the new viewport.
-// Moving the caret itself would split the undo group.
 func (e completedEditor) reflowDraft(field image.Point, glyphs kit.Glyphs, prompts []string) {
 	editor := e.Controller()
 	field.X -= text.Width(e.Prompt()(glyphs))
@@ -44,10 +43,15 @@ func (e completedEditor) reflowDraft(field image.Point, glyphs kit.Glyphs, promp
 		editor.SetPlaceholder(label)
 		return
 	}
+	e.viewport.Value().reflow(editor, field)
+}
+
+// Give the editor and its scroll indicator the same target in the new viewport.
+// Moving the caret itself would split the undo group.
+func (view draftViewport) reflow(editor *base.Editor, field image.Point) {
 	if field.X <= 0 || field.Y <= 0 {
 		return
 	}
-	view := e.viewport.Value()
 	if field.X == view.field.X && field.Y >= view.field.Y {
 		return
 	}
