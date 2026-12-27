@@ -104,7 +104,10 @@ when the catalog moves to a different row.
 Stop uses the Run and cancel condition from the displayed view. A command by
 ID or an opening receipt that precedes the first watch update needs a Run
 lookup. Check the journal first so a lost reply still resolves the original
-command even after the Run has ended.
+command even after the Run has ended. The terminal stops waiting when the
+view leaves that Run, even if a new watch starts on its successor.
+The dashboard tracks outstanding stops by Run so a slow reply cannot
+block the next Run in the same Session or release its queue.
 
 When a prompt reaches the front of its queue, capture the history and Start
 condition from that view. A background queue takes them from the same read

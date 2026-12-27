@@ -182,7 +182,7 @@ func (b *sessionBrowser) dispatchWaiting(delivery *agentDelivery, snapshot conve
 	next, waiting := b.workbench.Queue().View(id).Next()
 	switch {
 	case snapshot.Info.Activity != protocol.SessionStatusIdle:
-		if !latest.Stopping && !b.tasks.operations.Active(agentStopOperation.forTarget(id)) {
+		if !latest.Stopping && !b.tasks.operations.Active(agentStopOperation.forTarget(latest.ID)) {
 			delivery.queue.called = ""
 		}
 		b.attachAfterSend(id, delivery)
@@ -302,7 +302,7 @@ func (b *sessionBrowser) checkAgentTransfer(id string) error {
 
 func (a *app) stopAgentRun(request protocol.CancelRunRequest) {
 	b := a.sessions
-	slot := agentStopOperation.forTarget(request.SessionID)
+	slot := agentStopOperation.forTarget(request.RunID)
 	if !b.tasks.application(slot, func(ctx context.Context) (protocol.Cancellation, error) {
 		return a.runs.stopRun(ctx, pendingCancellation{request: request})
 	}, func(receipt protocol.Cancellation, err error) {

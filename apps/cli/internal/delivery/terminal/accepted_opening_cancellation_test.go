@@ -4,14 +4,13 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"net/http/httputil"
-	"net/url"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -72,33 +71,22 @@ func TestTerminalCancelsAnInFlightModelCallBeforeItsFirstEvent(t *testing.T) {
 func delayTerminalCancellation(t *testing.T, provider string) (*runtimebinding.Connection, conversation.Session, <-chan int32, func()) {
 	t.Helper()
 	cancelSent, forward := make(chan int32, 1), make(chan struct{})
-	connection, session := openTerminalThrough(t, provider, func(endpoint string) string {
-		target, err := url.Parse(endpoint)
-		if err != nil {
-			t.Fatal(err)
-		}
-		proxy := httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
-		var reads atomic.Int32
-		sent := sync.OnceFunc(func() { cancelSent <- reads.Load() })
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			switch req.Header.Get("X-Method") {
-			case "runs.get":
-				reads.Add(1)
-			case "runs.cancel":
-				sent()
-				select {
-				case <-forward:
-				case <-req.Context().Done():
-					return
-				}
+	var reads atomic.Int32
+	sent := sync.OnceFunc(func() { cancelSent <- reads.Load() })
+	connection, session := terminalProxy(t, provider, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
+		switch req.Header.Get("X-Method") {
+		case "runs.get":
+			reads.Add(1)
+		case "runs.cancel":
+			sent()
+			select {
+			case <-forward:
+			case <-req.Context().Done():
+				return
 			}
-			proxy.ServeHTTP(w, req)
-		}))
-		t.Cleanup(server.Close)
-		t.Cleanup(server.CloseClientConnections)
-		return server.URL
+		}
+		next.ServeHTTP(w, req)
 	})
-	awaitProviderProgram(t, connection)
 	release := sync.OnceFunc(func() { close(forward) })
 	t.Cleanup(release)
 	return connection, session, cancelSent, release
@@ -114,9 +102,7 @@ func TestTerminalShowsCompletionWhenItWinsAfterTheCancelPreflight(t *testing.T) 
 		t.Fatal(err)
 	}
 	host, runID := startUnobservedTerminalRun(t, connection, session, "finish this turn")
-	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
-		t.Fatal("terminal refused the cancel key")
-	}
+	pressTerminalStop(t, host)
 	select {
 	case reads := <-cancelSent:
 		if reads != 1 {
@@ -160,9 +146,7 @@ func TestTerminalAcceptsTheNextTurnWhenCompletionPrecedesTheStopReply(t *testing
 		t.Fatal("terminal refused the first turn")
 	}
 	host.Shows(t, "Inspecting")
-	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
-		t.Fatal("terminal refused the cancel key")
-	}
+	pressTerminalStop(t, host)
 	select {
 	case reads := <-cancelSent:
 		if reads != 0 {
@@ -186,13 +170,150 @@ func TestTerminalAcceptsTheNextTurnWhenCompletionPrecedesTheStopReply(t *testing
 	host.Hides(t, "Canceled")
 }
 
-func cancelUnobservedTerminalRun(t *testing.T, ctx context.Context, host *uitest.Host, connection *runtimebinding.Connection, key protocol.SessionKey, runID string) {
+func TestTerminalStopsSuccessiveRunsBeforeTheFirstReply(t *testing.T) {
+	for _, route := range []string{"reconnect", "dashboard"} {
+		t.Run(route, func(t *testing.T) {
+			watch, disconnect := context.WithCancel(t.Context())
+			defer disconnect()
+			reconnect := make(chan struct{})
+			connection, session := delayFirstStopReply(t, watch, reconnect)
+			host := openSessionNavigationTerminal(t, connection, session)
+			const title = "First review"
+			invokeTerminalAction(t, host, "/rename "+title)
+			host.Shows(t, "Flame  "+title)
+			invokeTerminalAction(t, host, "first turn")
+			host.Shows(t, "Inspecting")
+
+			stop := func() { pressTerminalStop(t, host) }
+			idle := "tab read"
+			if route == "dashboard" {
+				invokeTerminalAction(t, host, "/new")
+				host.Hides(t, "Inspecting")
+				host.Shows(t, "Ask flame")
+				invokeTerminalAction(t, host, "/dashboard")
+				host.Shows(t, "Agent Dashboard")
+				if !host.Type(title) {
+					t.Fatal("terminal refused the dashboard search")
+				}
+				host.Shows(t, "❯ first turn")
+				stop = func() { stopDashboardRun(t, host) }
+				idle = "2 idle"
+			} else {
+				disconnect()
+				host.Shows(t, "reconnecting")
+			}
+
+			// Another client starts a Run while the first stop still has no reply.
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			target := targetAfterStop(t, ctx, connection, session.ID, stop)
+			opened, err := connection.StartRun(authoring.StartRun{
+				Target: target, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "started elsewhere"}},
+			}).Begin(ctx, connection.NewCommand())
+			if err != nil {
+				t.Fatal(err)
+			}
+			close(reconnect)
+			host.Shows(t, "❯ started elsewhere")
+			stop()
+			host.Shows(t, idle)
+			requireCanceledRun(t, ctx, connection, session.Key(), opened.RootRunID)
+		})
+	}
+}
+
+func delayFirstStopReply(t *testing.T, watch context.Context, reconnect <-chan struct{}) (*runtimebinding.Connection, conversation.Session) {
+	t.Helper()
+	provider := httptest.NewServer(runtimefixture.StreamReply(t, nil))
+	t.Cleanup(provider.Close)
+	var held atomic.Bool
+	return terminalProxy(t, provider.URL, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
+		switch req.Header.Get("X-Method") {
+		case "sessions.watch":
+			if watch.Err() == nil {
+				ctx, cancel := context.WithCancel(req.Context())
+				defer cancel()
+				stop := context.AfterFunc(watch, cancel)
+				defer stop()
+				next.ServeHTTP(w, req.WithContext(ctx))
+				return
+			}
+			select {
+			case <-reconnect:
+			case <-req.Context().Done():
+				return
+			}
+		case "runs.cancel":
+			if held.CompareAndSwap(false, true) {
+				next.ServeHTTP(httptest.NewRecorder(), req)
+				<-req.Context().Done()
+				return
+			}
+		}
+		next.ServeHTTP(w, req)
+	})
+}
+
+func pressTerminalStop(t *testing.T, host *uitest.Host) {
 	t.Helper()
 	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
 		t.Fatal("terminal refused the cancel key")
 	}
+}
+
+func stopDashboardRun(t *testing.T, host *uitest.Host) {
+	t.Helper()
+	host.Shows(t, "ctrl+x stop")
+	if !host.Send(input.Key{Code: input.Character, Rune: 'x', Mods: input.Ctrl}) {
+		t.Fatal("terminal refused the dashboard stop key")
+	}
+	host.Shows(t, "Stop this run?")
+	if !host.Press(input.Down) || !host.Press(input.Enter) {
+		t.Fatal("terminal refused to confirm the stop")
+	}
+}
+
+func targetAfterStop(t *testing.T, ctx context.Context, connection *runtimebinding.Connection, id string, stop func()) protocol.StartTarget {
+	t.Helper()
+	changes, err := connection.Subscribe(ctx, protocol.WatchRuntimeRequest{Topics: []protocol.Topic{{Name: protocol.TopicRuns, SessionID: id}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	for _, err := range changes {
+		if err != nil {
+			t.Fatal(err)
+		}
+		session, err := connection.ReadSessionInfo(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if session.ActiveRootID != "" {
+			continue
+		}
+		if session.LastEnding() != runoutcome.Canceled {
+			t.Fatalf("first turn ended with %q", session.LastEnding())
+		}
+		target, err := session.StartTarget()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return target
+	}
+	t.Fatalf("the first Run did not stop: %v", context.Cause(ctx))
+	return protocol.StartTarget{}
+}
+
+func cancelUnobservedTerminalRun(t *testing.T, ctx context.Context, host *uitest.Host, connection *runtimebinding.Connection, key protocol.SessionKey, runID string) {
+	t.Helper()
+	pressTerminalStop(t, host)
 	host.Shows(t, "Canceled")
 	host.Shows(t, "tab read")
+	requireCanceledRun(t, ctx, connection, key, runID)
+}
+
+func requireCanceledRun(t *testing.T, ctx context.Context, connection *runtimebinding.Connection, key protocol.SessionKey, runID string) {
+	t.Helper()
 	run, err := connection.GetRun(ctx, protocol.GetRunRequest{SessionKey: key, RunID: runID})
 	if err != nil || run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Canceled || run.Run.Outcome.LossReason != "" {
 		t.Fatalf("acknowledged Run after cancellation = %+v, %v", run, err)

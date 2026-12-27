@@ -28,6 +28,11 @@ func (s *sessionState) replacedBy(next conversation.View) bool {
 
 func (l *sessionLifecycle) prepareReplacement(next conversation.View, transcript *transcriptView) {
 	l.state.starting, l.state.cleared = false, false
+	// A coalesced update or a new watch can go straight to the next Run.
+	if pending := l.runs.execution.pendingCancel; pending != nil &&
+		(pending.request.SessionKey != next.Info.Key() || pending.request.RunID != next.Info.ActiveRootID) {
+		l.runs.releaseCancellation(pending)
+	}
 	if l.state.replacedBy(next) {
 		l.retireSessionContext()
 		return
