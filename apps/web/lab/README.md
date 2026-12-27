@@ -59,6 +59,12 @@ captured link:
   page and request refresh. Go back and retry without losing the earlier rows.
   With `&background=partial`, the first project’s background status is unavailable
   once. The second project should show that work is paused before you retry.
+- `/lab/fixture.html?fixture=computer&state=receipt` to run a sample expression
+  twice with the shortcut. Edit it before checking the result. The first lookup
+  fails, the second is pending, and the third should show one original run.
+  End control and try to start again to see a refusal. With `state=answer`,
+  decline the request and look up the answer. Neither scenario runs code
+  or connects to a desktop.
 - `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
   split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
   to open the address from the terminal. Lab cannot start a shell or browser.

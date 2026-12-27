@@ -20,6 +20,7 @@ import { COMPUTER_FIXTURE_VARIANTS, type ComputerFixtureState } from "./computer
 import { COMPUTER_IMAGE_SAMPLES, createComputerFixtureImage } from "./computerFixtureImages";
 import { METHODS as COMPUTER_METHODS } from "../../../../plugins/computer/contracts/methods";
 import { MODEL_TOOLS } from "../../../../plugins/computer/contracts/tools";
+import { VisualLostReply } from "./visualRefusal";
 
 const modules = import.meta.glob("../../../../plugins/computer/package/**/components/component.js");
 const installationId = "55667788-1234-4234-9234-123456789abc";
@@ -175,6 +176,9 @@ function scene(state: ComputerFixtureState): {
     minutesAgo(4),
   );
   switch (state) {
+    case "receipt":
+      return { session: { ...control, ...lease, state: "ready" }, operations: [opened] };
+    case "answer":
     case "form":
     case "url": {
       const running = recorded("recorded-export", EXPORT_CODE, undefined, minutesAgo(1));
@@ -188,7 +192,7 @@ function scene(state: ComputerFixtureState): {
             id: "permission-browser-fixture",
             sessionId: control.id,
             operationId: running.id,
-            requestJSON: JSON.stringify(REQUESTS[state]),
+            requestJSON: JSON.stringify(REQUESTS[state === "answer" ? "form" : state]),
           },
         },
         operations: [opened, running],
@@ -434,6 +438,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
   }
   // The log in the order of its operations.
   const log = new Map(seeded.map((operation) => [operation.id, operation]));
+  const missing = new Map<string, VisualLostReply>();
 
   // An operation of the agent has nobody here who waits for its answer.
   let pending: { key: string; answer?(entry: Operation): void } | undefined =
@@ -557,6 +562,13 @@ export async function createComputerConsoleFixture(requestedState: string | null
         const { key } = params as unknown as { key: string };
         const entry = log.get(key);
         if (!entry) return success({ key, state: "absent" });
+        const lost = missing.get(key);
+        if (lost) {
+          const status = await lost.beforeResult?.(key);
+          if (status) return success(status);
+          missing.delete(key);
+          publish(current);
+        }
         const decision = commandDecision(entry, scope);
         return success({
           key,
@@ -582,6 +594,11 @@ export async function createComputerConsoleFixture(requestedState: string | null
       log.set(key, admitted);
       let result: unknown;
       if (method === COMPUTER_METHODS.open) {
+        if (state === "receipt") {
+          settle(key, { failure: { code: "engine_unavailable", message: "Engine offline" } });
+          publish(current);
+          return commandResponse(admitted);
+        }
         publish({
           host,
           configured: true,
@@ -593,6 +610,12 @@ export async function createComputerConsoleFixture(requestedState: string | null
           },
         });
         result = current.session;
+      } else if (method === COMPUTER_METHODS.execute && state === "receipt") {
+        result = {
+          commandId: key,
+          result: { content: [{ type: "text", text: "Recorded result" }] },
+          cleanup: "ended",
+        };
       } else if (method === COMPUTER_METHODS.execute) {
         publish({
           ...current,
@@ -642,12 +665,16 @@ export async function createComputerConsoleFixture(requestedState: string | null
         }
         const { key: operation, answer } = pending;
         pending = undefined;
-        const done = {
-          content: [
-            { type: "text", text: "Exported 3 pages to export/summary.pdf" },
-            { type: "image", mimeType: "image/png", data: capturedImage },
-          ],
-        };
+        const response = parseJSON(String(input.responseJSON)) as { action: string };
+        const done =
+          response.action === "decline"
+            ? { content: [{ type: "text", text: "The request was declined." }] }
+            : {
+                content: [
+                  { type: "text", text: "Exported 3 pages to export/summary.pdf" },
+                  { type: "image", mimeType: "image/png", data: capturedImage },
+                ],
+              };
         const waiting = log.get(operation)!;
         settle(operation, {
           value:
@@ -656,7 +683,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
               : { commandId: operation, result: done, cleanup: "ended" },
         });
         const { operation: _operation, approval: _approval, ...session } = current.session!;
-        publish({ ...current, session: { ...session, state: "ready" } });
+        current = { ...current, session: { ...session, state: "ready" } };
         answer?.(waiting);
         result = true;
       } else if (method === COMPUTER_METHODS.close || method === COMPUTER_METHODS.stop) {
@@ -673,6 +700,14 @@ export async function createComputerConsoleFixture(requestedState: string | null
         result = current.session;
       } else throw new Error("unsupported computer fixture method");
       settle(key, { value: result });
+      if (
+        (state === "receipt" && method === COMPUTER_METHODS.execute) ||
+        (state === "answer" && method === COMPUTER_METHODS.reply)
+      ) {
+        const lost = VisualLostReply.checking({ output: result });
+        missing.set(key, lost);
+        throw lost;
+      }
       publish(current);
       if (state === "lost") throw new TypeError("the fixture connection is down");
       return commandResponse(admitted);

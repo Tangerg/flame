@@ -60,6 +60,7 @@ export const en = {
   "history.empty": "No operations yet",
   "history.pages": "Pages of operations",
   "history.running": "In progress",
+  "history.manual": "Manual operation",
   "history.unknown": "Result unknown",
   "action.js": "Run code",
   "action.execute": "Run code manually",
@@ -87,6 +88,7 @@ export const en = {
   "manual.hint":
     "It runs on this computer right away, like the agent’s own operations.",
   "manual.run": "Run",
+  "manual.ran": "Previously run code",
   "manual.failed": "It couldn’t run",
   "reset.title": "Reset the environment?",
   "reset.text":

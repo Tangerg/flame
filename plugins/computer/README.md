@@ -62,9 +62,12 @@ features must also be advertised by the engine.
 The console lists by day what reached the computer, whoever asked for it. Each
 operation shows what was asked and returned, also after a lost connection. The
 console restores its connection by itself and looks up an answer that got lost
-instead of sending the command again. **Run code manually** uses the engine as
-the agent does. Check the current surface before acting on an earlier
-observation.
+instead of sending the command again. While a manual run or reset awaits an
+answer, you can edit the next draft or end control. Check the result before
+running again. A changed draft shows the code that ran beside its output.
+Permission requests also wait for the original answer to be confirmed.
+**Run code manually** uses the engine as the agent does. Check the current
+surface before acting on an earlier observation.
 
 When the end of the engine cannot be confirmed, the console offers no new
 control. Follow [recovery and storage](#recovery-and-storage), then disable and

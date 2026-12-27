@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SnapshotStatus, useRuntimeSnapshot } from "@flame/component-sdk";
 import { stringifyJSON } from "@frame/sdk/json";
 import {
@@ -9,6 +9,7 @@ import {
   Disclosure,
   FormActions,
   FormField,
+  isImeKey,
   TextArea,
   vocab,
 } from "@flame/ui";
@@ -70,13 +71,16 @@ export function ManualRun({
   view: View;
 }) {
   const { t } = view;
+  const editor = useRef<HTMLTextAreaElement>(null);
   const [tool, setTool] = useState<EngineTool>("js");
-  const [resetting, setResetting] = useState(false);
+  const [resetting, setResetting] = useState<string>();
   const run = useCommand(view, METHODS.execute, control);
-  const ready = session.state === "ready" && !run.running;
+  const ready = session.state === "ready" && !run.blocked;
   const runnable = ready && code.trim() !== "";
+  const canReset = ready && session.workerId === resetting;
 
   function start(next: EngineTool) {
+    if (next === "js" ? !runnable : !canReset) return;
     setTool(next);
     run.send({
       sessionId: session.id,
@@ -92,6 +96,7 @@ export function ManualRun({
       <Disclosure summary={t("action.execute")}>
         <FormField label={t("code")} hint={t("manual.hint")}>
           <TextArea
+            ref={editor}
             {...stylex.props(vocab.mono)}
             rows={6}
             value={code}
@@ -100,10 +105,14 @@ export function ManualRun({
             autoCapitalize="none"
             onChange={(event) => onCodeChange(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey))
+              if (
+                event.key !== "Enter" ||
+                !(event.metaKey || event.ctrlKey) ||
+                isImeKey(event.nativeEvent)
+              )
                 return;
               event.preventDefault();
-              if (runnable) start("js");
+              if (!event.repeat) start("js");
             }}
           />
         </FormField>
@@ -112,8 +121,8 @@ export function ManualRun({
             variant="ghost"
             disabled={!ready}
             focusableWhenDisabled
-            isPending={run.running && tool === "js_reset"}
-            onClick={() => setResetting(true)}
+            isPending={run.submitting && tool === "js_reset"}
+            onClick={() => setResetting(session.workerId)}
           >
             {t("action.reset")}
           </Button>
@@ -121,18 +130,23 @@ export function ManualRun({
             variant="tertiary"
             disabled={!runnable}
             focusableWhenDisabled
-            isPending={run.running && tool === "js"}
+            isPending={run.submitting && tool === "js"}
             onClick={() => start("js")}
           >
             {t("manual.run")}
           </Button>
         </FormActions>
-        <CommandNotice command={run} failed={t("manual.failed")} t={t} />
+        <CommandNotice
+          command={run}
+          failed={t("manual.failed")}
+          finalFocus={editor}
+          t={t}
+        />
         {run.output && (
           <OperationDetails
             id={run.output.commandId}
             settled
-            withoutCode
+            editorCode={code}
             view={view}
           />
         )}
@@ -147,11 +161,12 @@ export function ManualRun({
             destructive
             title={t("reset.title")}
             description={t("reset.text")}
+            invalidated={!canReset && t("refused.overtaken")}
             confirmLabel={t("action.reset")}
             cancelLabel={t("common.cancel")}
-            onCancel={() => setResetting(false)}
+            onCancel={() => setResetting(undefined)}
             onConfirm={() => {
-              setResetting(false);
+              setResetting(undefined);
               start("js_reset");
             }}
           />

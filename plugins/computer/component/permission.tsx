@@ -218,7 +218,7 @@ export function PermissionCard({
   const [attempts, setAttempts] = useState(0);
   const [answer, setAnswer] = useState<Answer>();
   const reply = useCommand(view, METHODS.reply, control);
-  const busy = reply.running || reply.output === true;
+  const busy = reply.blocked || reply.output === true;
   const refused = permission.refusedFields(contentOf(fields, draft));
   const form = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -229,6 +229,7 @@ export function PermissionCard({
   }, [attempts]);
 
   function respond(next: Answer) {
+    if (busy) return;
     const accepted = next !== "decline";
     if (accepted && refused.size) {
       setAttempts((count) => count + 1);
@@ -297,15 +298,15 @@ export function PermissionCard({
           variant="tertiary"
           disabled={busy}
           focusableWhenDisabled
-          isPending={busy && answer === "decline"}
+          isPending={reply.submitting && answer === "decline"}
           onClick={() => respond("decline")}
         >
           {t("approval.decline")}
         </Button>
         <SplitButton
-          disabled={busy && answer === "decline"}
+          disabled={busy}
           focusableWhenDisabled
-          isPending={busy && answer !== "decline"}
+          isPending={reply.submitting && answer !== "decline"}
           onClick={() => respond("accept")}
           menuLabel={t("approval.more")}
           menu={native?.persist.map((scope) => (

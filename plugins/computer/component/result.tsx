@@ -289,6 +289,8 @@ function requestOf(
   { locale, t }: Pick<View, "locale" | "t">,
 ) {
   const input = parsed(inputJSON);
+  if (method === METHODS.execute && input.tool === "js_reset")
+    return { reset: true };
   if (method === METHODS.open)
     return {
       fact: [
@@ -314,12 +316,12 @@ function requestOf(
 function OperationRecordView({
   record,
   running,
-  withoutCode,
+  editorCode,
   view,
 }: {
   record: OperationRecord;
   running?: boolean;
-  withoutCode?: boolean;
+  editorCode?: string;
   view: View;
 }) {
   const { locale, t } = view;
@@ -341,6 +343,15 @@ function OperationRecordView({
   const unknown = !outcome && !running;
   return (
     <RecordGroup>
+      {request?.reset && <RecordBody>{t("action.reset")}</RecordBody>}
+      {request?.code && request.code !== editorCode && (
+        <Source
+          value={request.code}
+          label={t(editorCode === undefined ? "code" : "manual.ran")}
+          language="javascript"
+          t={t}
+        />
+      )}
       {unknown && <Notice status="warning">{t("result.unknown")}</Notice>}
       {refused && (
         <Notice status="danger" title={t("result.refused")}>
@@ -358,14 +369,6 @@ function OperationRecordView({
         <JSONSource
           value={stringifyJSON(result.structuredContent)}
           label={t("result.data")}
-          t={t}
-        />
-      )}
-      {request?.code && !withoutCode && (
-        <Source
-          value={request.code}
-          label={t("code")}
-          language="javascript"
           t={t}
         />
       )}
@@ -408,8 +411,7 @@ export function OperationDetails({
   settled: boolean;
   /** It may still come to a result. */
   running?: boolean;
-  /** The code stands beside it already. */
-  withoutCode?: boolean;
+  editorCode?: string;
   view: View;
 }) {
   const { context, operations, t } = view;

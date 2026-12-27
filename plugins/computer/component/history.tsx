@@ -27,7 +27,7 @@ const ACTIONS: Record<string, string> = {
   [METHODS.close]: "action.close",
   [METHODS.stop]: "action.stop",
   [METHODS.reply]: "action.reply",
-  [METHODS.execute]: "action.execute",
+  [METHODS.execute]: "history.manual",
 };
 
 /** The newest operations, up to the one that started the control, that a busy control may still finish. */
