@@ -11,11 +11,11 @@ import (
 
 type sessionState struct {
 	conversation.View
-	starting  bool
-	cleared   bool
-	context   *sessionContextLease
-	freshness sessionFreshness
-	change    *sessionChange
+	starting bool
+	cleared  bool
+	context  *sessionContextLease
+	missing  bool
+	change   *sessionChange
 }
 
 func (s *sessionState) busy() bool {
@@ -72,22 +72,6 @@ func (s *sessionState) contextTokens() string {
 	return ""
 }
 
-type sessionFreshness uint8
-
-const (
-	sessionObserved sessionFreshness = iota
-	sessionStale
-	sessionMissing
-)
-
-func (s *sessionState) invalidate() bool {
-	if s.freshness == sessionMissing {
-		return false
-	}
-	s.freshness = sessionStale
-	return true
-}
-
 type openingReceipt struct {
 	RunID  string
 	Prompt authoring.PromptID
@@ -141,8 +125,6 @@ type promptActions struct {
 	deferred, active, preparing, canSteer, held, due, unanswered bool
 }
 
-// A terminal snapshot can arrive before the watch closes or the session
-// refresh settles. Accept drafts into the queue throughout that interval.
 func (r *runs) promptActions() promptActions {
 	current := r.session
 	return promptActions{
@@ -161,5 +143,5 @@ func (r *runs) runAdmissionBlocked() bool {
 }
 
 func (r *runs) runtimeChangeBlocksRunAdmission() bool {
-	return r.session.freshness == sessionMissing || r.tasks.operations.BlocksRunAdmission()
+	return r.session.missing || r.tasks.operations.BlocksRunAdmission()
 }

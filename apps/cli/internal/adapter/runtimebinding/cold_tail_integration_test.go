@@ -96,6 +96,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	var observedPrefix string
 	var completed []conversation.Block
 	nestedStarted := false
+	view := recovered.Snapshot
 	for event, err := range recovered.Updates {
 		if err != nil {
 			t.Fatal(err)
@@ -109,18 +110,22 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 				t.Fatalf("late preview = %q", observedPrefix)
 			}
 		}
-		if event.Snapshot == nil {
+		if event.Change == nil {
 			continue
 		}
-		root, _ = event.Snapshot.RunByID(rootRunID)
-		for _, run := range event.Snapshot.Items.Runs {
+		view, err = event.Change(view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		root, _ = view.RunByID(rootRunID)
+		for _, run := range view.Items.Runs {
 			if run.ParentRunID != "" && run.ParentRunID != rootRunID && !nestedStarted {
 				nestedStarted = true
 				close(allowPreviewTail)
 			}
 		}
 		if root.Status == protocol.RunStatusFinished {
-			completed = event.Snapshot.Transcript()
+			completed = view.Transcript()
 			break
 		}
 

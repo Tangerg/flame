@@ -25,9 +25,12 @@ const transparentPixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQV
 func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	requirePTY(t)
 	const provider, model = "anthropic", "claude-opus-5"
+	resume := make(chan struct{})
+	close(resume)
+	endpoint := serveAssistantTextBlocks(t, resume)
 	environment := terminalTestEnvironment(t, map[string]string{
 		"TERM": "xterm-256color", "FLAME_PROVIDER": provider, "FLAME_MODEL": model,
-		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": "http://127.0.0.1:1", "OTEL_SDK_DISABLED": "true",
+		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": endpoint, "OTEL_SDK_DISABLED": "true",
 		"XDG_CONFIG_HOME": t.TempDir(),
 	})
 	workspace := t.TempDir()
@@ -193,14 +196,22 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 	writeTerminalInput(t, terminal, "/copy-last\r")
 	waitForVisibleTerminalText(t, terminal, "copied the last reply")
+	// A new Run must extend the same loaded history. One trip to the top
+	// reaches the oldest turn without going through the intervening pages.
+	writeTerminalInput(t, terminal, "Continue after paging\r")
+	waitForVisibleTerminalText(t, terminal, "Continue after paging", "Beta", "completed")
+	writeTerminalInput(t, terminal, top)
+	waitForVisibleTerminalText(t, terminal, firstRequest, firstAnswer)
+	writeTerminalInput(t, terminal, "\x1b[1;5F")
+	waitForVisibleTerminalText(t, terminal, "Continue after paging", "Beta")
 	writeTerminalInput(t, terminal, "/rollback\r")
 	waitForVisibleTerminalText(t, terminal, "Go back to before", middleRequest)
 	writeTerminalInput(t, terminal, "long run")
 	waitForVisibleTerminalText(t, terminal, "❯ long run", "❯ "+middleRequest)
 	writeTerminalInput(t, terminal, "\r")
-	waitForVisibleTerminalText(t, terminal, "Go back to before “"+middleRequest, "Remove 2 turns", "returns to your draft")
+	waitForVisibleTerminalText(t, terminal, "Go back to before “"+middleRequest, "Remove 3 turns", "returns to your draft")
 	writeTerminalInput(t, terminal, "\x1b[B\r")
-	waitForVisibleTerminalText(t, terminal, "2 turns removed", "2 attachments restored", "2 attachments · alt+x manage", middleRequest, evidenceLabel)
+	waitForVisibleTerminalText(t, terminal, "3 turns removed", "2 attachments restored", "2 attachments · alt+x manage", middleRequest, evidenceLabel)
 	remaining, err := client.ListRuns(t.Context(), protocol.ListRunsRequest{SessionID: sessionID, IncludeChildren: true})
 	if err != nil {
 		t.Fatal(err)

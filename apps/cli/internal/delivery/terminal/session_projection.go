@@ -104,9 +104,6 @@ func (l *sessionLifecycle) renderWithPreviews(view conversation.View, previews *
 // The stream already owns this observation. Keep it alive when replacing
 // the transcript so a later change cannot fall between two watches.
 func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews *transcriptView, ended string) error {
-	if previews == nil {
-		l.tasks.operations.Cancel(earlierMessagesOperation)
-	}
 	transcript, err := l.renderWithPreviews(view, previews, ended, previews != nil && previews.readingHistory())
 	if err != nil {
 		return err

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -62,24 +63,12 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	}
 	releaseProvider := sync.OnceFunc(func() { close(allowProvider) })
 	defer releaseProvider()
-	waitingReads := make(chan context.Context, 1)
-	releaseRead := make(chan struct{})
-	releaseWaiting := sync.OnceFunc(func() { close(releaseRead) })
-	defer releaseWaiting()
-	var waitingRefresh context.Context
 	backend := &openingObservationFault{
 		Connection:      connection,
 		starts:          make(chan mutation.CommandID, 8),
 		cancellations:   make(chan string, 8),
 		accepted:        make(chan string, 8),
 		releaseProvider: releaseProvider,
-		waitingRead:     heldSessionRead{captured: waitingReads, release: releaseRead},
-		beforeResume: func() {
-			if waitingRefresh == nil || waitingRefresh.Err() == nil {
-				t.Error("the previous Session read was still active when the approval reached Runtime")
-			}
-			releaseWaiting()
-		},
 	}
 	host, stop, store := runUIFromConfig(t, Config{
 		Runtime: backend, Workspace: workspace,
@@ -105,9 +94,6 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	}
 	cancelAcceptance()
 	host.Shows(t, "╭─ Approve ")
-	waiting, cancelWaiting := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancelWaiting()
-	waitingRefresh = awaitSessionRead(t, waiting, waitingReads, "waiting Run snapshot")
 	waitForApprovedOpeningRun(t, connection, session.Key(), accepted, func() {
 		if !host.Press(input.Enter) {
 			t.Fatal("terminal refused the approval")
@@ -118,6 +104,9 @@ func TestTerminalRecoversAnAcceptedRunAfterInvalidOpeningObservation(t *testing.
 	case id := <-backend.cancellations:
 		t.Fatalf("the terminal canceled Run %s without an explicit request", id)
 	default:
+	}
+	if backend.watches.Load() != 1 || backend.reads.Load() != 0 {
+		t.Fatalf("observations through the delegated approval = %d watches, %d snapshot reads", backend.watches.Load(), backend.reads.Load())
 	}
 	if starts := len(backend.starts); starts != 1 {
 		t.Fatalf("Runtime received %d start deliveries", starts)
@@ -172,11 +161,11 @@ type openingObservationFault struct {
 	cancellations   chan string
 	accepted        chan string
 	releaseProvider func()
-	waitingRead     heldSessionRead
-	beforeResume    func()
+	watches, reads  atomic.Int32
 }
 
 func (o *openingObservationFault) ObserveSession(ctx context.Context, request string) (conversation.Observation, error) {
+	o.watches.Add(1)
 	stream, err := o.Connection.ObserveSession(ctx, request)
 	if err == nil {
 		o.releaseProvider()
@@ -185,16 +174,8 @@ func (o *openingObservationFault) ObserveSession(ctx context.Context, request st
 }
 
 func (o *openingObservationFault) GetSession(ctx context.Context, id string) (conversation.View, error) {
-	snapshot, err := o.Connection.GetSession(ctx, id)
-	if err == nil && len(snapshot.Interrupts) != 0 {
-		return o.waitingRead.wait(ctx, snapshot)
-	}
-	return snapshot, err
-}
-
-func (o *openingObservationFault) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[runworkflow.Admission] {
-	o.beforeResume()
-	return o.Connection.RespondRun(decisions)
+	o.reads.Add(1)
+	return o.Connection.GetSession(ctx, id)
 }
 
 func (o *openingObservationFault) StartRun(request authoring.StartRun) mutation.Delivery[runworkflow.Admission] {

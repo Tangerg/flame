@@ -99,7 +99,10 @@ func newSessionsDefaultsCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			updated, err := runtime.SetSessionDefaults(cmd.Context(), request)
+			if _, err := runtime.SetSessionDefaults(cmd.Context(), request); err != nil {
+				return about("session", args[0], err)
+			}
+			updated, err := runtime.GetSession(cmd.Context(), request.SessionID)
 			if err != nil {
 				return about("session", args[0], err)
 			}
@@ -346,7 +349,7 @@ func newSessionsAcknowledgeCommand(provider runtimeProvider) *cobra.Command {
 			if !yes {
 				return errors.New("refusing to continue without --yes")
 			}
-			_, err = runtime.AcknowledgeEffects(cmd.Context(), held)
+			err = runtime.AcknowledgeEffects(cmd.Context(), held)
 			return about("session", args[0], err)
 		},
 	}

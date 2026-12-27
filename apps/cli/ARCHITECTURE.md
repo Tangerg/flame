@@ -72,21 +72,26 @@ refused with the folder to move away.
 
 ## Reattaching to a Run
 
-[Recovery](internal/application/agent/run/recovery.go) follows a Session
-through `sessions.watch`. The [Runtime binding](internal/adapter/runtimebinding/snapshot.go)
-uses the SDK's `SessionView.Apply` to incorporate each change without another
-read. It resolves message content, the workspace and review forms before
-publishing the [view](internal/domain/conversation/view.go). Each surface
-reads the same Run, Item and Request records from that view. Reconnect with
-a new watch. Execution can continue while observation is disconnected.
+The [Runtime binding](internal/adapter/runtimebinding/snapshot.go) resolves
+message content and the workspace before delivering a change. Each reader
+applies that change to its [view](internal/domain/conversation/view.go) with
+the SDK's `SessionView.Apply`. Review forms use the resulting Items.
+[Recovery](internal/application/agent/run/recovery.go) opens a new watch
+after a disconnect. Execution can continue while observation is disconnected.
 
 Command output follows the original Session and root. It reads the full
-transcript when the first page does not hold the whole Run. The terminal
-keeps local state such as an outgoing prompt that has no Run yet, a cleared
-screen and the reading position. Completed Items replace previews by identity.
-Each open Request retains its own Run. Submit the required set to the
-root. The [stream follower](internal/delivery/terminal/run_stream_recovery.go)
-discards work from a retired observation when the user switches Sessions.
+transcript when the first page does not hold the whole Run. The
+[terminal](internal/delivery/terminal/session_watch.go) opens the selected
+Session with `sessions.watch` and keeps that watch through idle periods,
+reviews and new Runs. A catalog notification refreshes lists and previews.
+The attached conversation advances only through its watch and earlier pages.
+During navigation the previous watch stays available until the new Session
+and its draft have opened.
+
+The terminal keeps local state such as an outgoing prompt that has no Run
+yet, a cleared screen and the reading position. Completed Items replace
+previews by identity. Each open Request retains its own Run. Submit the
+required set to the root.
 
 Runtime alone decides whether a command was accepted. A start that an earlier
 visit left without an answer is looked up. Its key is retired when Runtime has
@@ -150,7 +155,8 @@ never go out by themselves.
   completed entries outside the live window before requesting older Items.
   Each page extends the current SDK view, so changes received during the read
   take precedence. The terminal keeps the reading position and live previews.
-  Session replacement retires the outstanding page read.
+  Earlier pages stay available across turns. Replacing the watch retires any
+  outstanding page read.
 - The [reader](internal/delivery/terminal/reader_surface.go) follows the
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns

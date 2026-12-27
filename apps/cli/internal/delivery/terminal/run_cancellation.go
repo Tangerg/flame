@@ -42,7 +42,7 @@ func (r *runs) cancel() {
 		warnFailed(r.status, "stop the run", err)
 		return
 	}
-	r.dropStream()
+	r.tasks.operations.Cancel(runOpeningOperation)
 	r.status.active(statusStopping)
 	r.syncAnimation()
 	r.reconcileCanceledStart(start)
@@ -60,6 +60,7 @@ func (r *runs) reconcileCanceledStart(start workbench.PendingStart) {
 	r.withdrawStart(start, func(admitted runworkflow.Admission, err error) {
 		switch {
 		case err == nil && !admitted.Retired:
+			r.execution.opening = &openingReceipt{RunID: admitted.RootRunID, Prompt: start.Prompt.ID}
 			r.startCancellation(r.openingCancellation(start, admitted.RootRunID))
 		case err == nil:
 			r.fail(r.forgetStart(start.Prompt.ID))
@@ -119,8 +120,8 @@ func (r *runs) startCancellation(pending pendingCancellation) {
 	r.status.active(statusStopping)
 	r.tasks.application(cancelRunOperation, func(ctx context.Context) (protocol.Cancellation, error) {
 		return r.stopRun(ctx, pending)
-	}, func(receipt protocol.Cancellation, err error) {
-		r.handleRuntimeCancellation(&pending, receipt, err)
+	}, func(_ protocol.Cancellation, err error) {
+		r.handleRuntimeCancellation(&pending, err)
 	})
 }
 
@@ -148,14 +149,11 @@ func (r *runs) sendCancellation(ctx context.Context, pending pendingCancellation
 	return r.runtime.CancelOpeningRun(ctx, pending.request, *pending.original)
 }
 
-func (r *runs) handleRuntimeCancellation(
-	pending *pendingCancellation,
-	receipt protocol.Cancellation,
-	err error,
-) {
+func (r *runs) handleRuntimeCancellation(pending *pendingCancellation, err error) {
 	if r.link.terminalClosed() || r.execution.pendingCancel != pending || !r.releaseCancellation(pending) {
 		return
 	}
+	r.releaseObservedOpening()
 	current := r.session
 	active, observed := current.currentRun()
 	if observed && active.ID != pending.request.RunID {
@@ -166,7 +164,6 @@ func (r *runs) handleRuntimeCancellation(
 		r.drainQueue()
 		return
 	}
-	r.execution.opening = nil
 	if err != nil {
 		if current.waiting() {
 			r.awaitAnswers()
@@ -175,16 +172,7 @@ func (r *runs) handleRuntimeCancellation(
 		}
 		warnFailed(r.status, "stop the run", err)
 	}
-	// Only the Runtime's outcome ends observation, including when completion won
-	// the cancellation race. An opening without its first observation needs a
-	// fresh snapshot to attach to the stopping Run or discover its final outcome.
-	if receipt.Outcome != nil || !observed {
-		r.dropStream()
-	}
 	r.syncAnimation()
-	if !r.following() {
-		r.sessions.refreshInvalidatedSession(refreshSettlingRun)
-	}
 }
 
 // A terminal observation also releases the local stop, even when its reply

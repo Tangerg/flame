@@ -53,7 +53,8 @@ func (s operationSlot) superseding() operationSlot {
 }
 
 var (
-	streamOperation               = latestSlot()
+	sessionWatchOperation         = latestSlot()
+	runOpeningOperation           = exclusiveSlot("run command")
 	earlierMessagesOperation      = exclusiveSlot("earlier messages")
 	inputPreparationOperation     = exclusiveSlot("input preparation")
 	pendingRunRecoveryOperation   = exclusiveSlot("")
@@ -91,7 +92,6 @@ var (
 	fileNamesOperation            = latestSlot()
 	runtimeChangesOperation       = latestSlot()
 	gitReadOperation              = latestSlot()
-	sessionInvalidationOperation  = exclusiveSlot("")
 	modelConfigOperation          = exclusiveSlot("model configuration request")
 	providerTestOperation         = latestSlot()
 	goalOperation                 = exclusiveSlot("goal change")
@@ -128,6 +128,7 @@ type operationPolicy struct {
 }
 
 type operationLease struct {
+	done   <-chan struct{}
 	key    operationKey
 	policy operationPolicy
 	cancel context.CancelFunc
@@ -184,7 +185,7 @@ func (o *operationOwner) goWithPolicy(
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	ctx, cancel := context.WithCancel(o.ctx)
-	lease := o.admitLocked(policy, slot, cancel)
+	lease := o.admitLocked(policy, slot, ctx.Done(), cancel)
 	if lease == nil {
 		cancel()
 		return false
@@ -198,7 +199,7 @@ func (o *operationOwner) goWithPolicy(
 
 // A stream must join the wait group in the same critical section as
 // admission, before Close can start waiting for the workers.
-func (o *operationOwner) admitLocked(policy operationPolicy, slot operationSlot, cancel context.CancelFunc) *operationLease {
+func (o *operationOwner) admitLocked(policy operationPolicy, slot operationSlot, done <-chan struct{}, cancel context.CancelFunc) *operationLease {
 	if o.closed || o.ctx.Err() != nil {
 		return nil
 	}
@@ -208,7 +209,7 @@ func (o *operationOwner) admitLocked(policy operationPolicy, slot operationSlot,
 		}
 		previous.cancel()
 	}
-	lease := &operationLease{key: slot.key, policy: policy, cancel: cancel}
+	lease := &operationLease{key: slot.key, policy: policy, done: done, cancel: cancel}
 	o.active[slot.key] = lease
 	return lease
 }
@@ -223,6 +224,17 @@ func (o *operationOwner) Active(slot operationSlot) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.active[slot.key] != nil
+}
+
+func (o *operationOwner) pending(slots ...operationSlot) <-chan struct{} {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for _, slot := range slots {
+		if lease := o.active[slot.key]; lease != nil {
+			return lease.done
+		}
+	}
+	return nil
 }
 
 func (o *operationOwner) BlocksRunAdmission() bool {
@@ -374,7 +386,7 @@ func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, wo
 		return false
 	}
 	r.operations.mu.Lock()
-	lease := r.operations.admitLocked(policy, slot, scope.Close)
+	lease := r.operations.admitLocked(policy, slot, scope.Context().Done(), scope.Close)
 	r.operations.mu.Unlock()
 	if lease == nil {
 		scope.Close()

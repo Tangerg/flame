@@ -115,10 +115,10 @@ type heldSessionActivation struct {
 	read          heldSessionRead
 }
 
-func (r *heldSessionActivation) GetSession(ctx context.Context, id string) (conversation.View, error) {
-	snapshot, err := r.Connection.GetSession(ctx, id)
+func (r *heldSessionActivation) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	observation, err := r.Connection.ObserveSession(ctx, id)
 	if err == nil && id == r.destinationID {
-		return r.read.wait(ctx, snapshot)
+		err = r.read.wait(ctx)
 	}
-	return snapshot, err
+	return observation, err
 }

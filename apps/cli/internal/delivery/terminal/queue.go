@@ -366,7 +366,7 @@ func (r *runs) queueSendBlocked() error {
 	if r.tasks.operations.Active(sessionChangeOperation) {
 		return sessionChangeOperation.busy()
 	}
-	if r.session.freshness == sessionMissing {
+	if r.session.missing {
 		return errSessionRequiredForPrompt
 	}
 	if r.session.Session().Held() {

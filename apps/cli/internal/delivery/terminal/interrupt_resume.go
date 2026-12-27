@@ -40,21 +40,17 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 	r.prompts.restoreDraftFocus()
 	r.transcript().showAnswered()
 	r.status.active(statusWorking)
-	r.followOpening(id, streamOpening{
+	r.sendOpening(streamOpening{
 		send: func(ctx context.Context) (runworkflow.Admission, error) {
 			return runworkflow.Answer(ctx, r.runtime, command, decisions)
 		},
-		accepted: func(admitted runworkflow.Admission) {
+		accepted: func(runworkflow.Admission) {
 			r.prompts.release()
 			r.settleAnswers(command.ID)
-			if r.session.runID() != admitted.RootRunID {
-				r.followRecoveredSession()
-			}
 		},
 		retired: func() error {
 			r.prompts.release()
 			r.settleAnswers(command.ID)
-			r.sessions.refreshInvalidatedSession(refreshAfterChange)
 			return nil
 		},
 		// Giving them again is safe, because the Run takes only one set.
@@ -82,7 +78,6 @@ func (r *runs) reopenReview(review *interruptReview, reason string) {
 		r.fail(err)
 		return
 	}
-	r.sessions.refreshInvalidatedSession(refreshAfterChange)
 }
 
 func (r *runs) settleAnswers(id mutation.CommandID) {

@@ -2,8 +2,8 @@ package run
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"iter"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -15,89 +15,113 @@ type Observer interface {
 	LoadHistory(context.Context, conversation.View) (conversation.View, error)
 }
 
-type Follow struct {
+// Watch starts with an already opened stream or opens one with a fresh
+// view. A lost transport never decides how a Run ended or resends a command.
+type Watch struct {
 	Source       Observer
 	SessionID    string
-	RootRunID    string
-	Update       func(conversation.SessionUpdate) error
-	Reconnecting func(int)
+	Updates      iter.Seq2[conversation.SessionEvent, error]
+	Reconnecting func()
 }
 
-// A watch only transports state. Its EOF never decides the outcome of a run.
-// Reconnect by replacing the committed baseline, without resending the command.
-func (f Follow) UntilBoundary(ctx context.Context) (conversation.View, error) {
-	failures := 0
-	for {
-		watchCtx, cancel := context.WithCancel(ctx)
-		observed, err := f.Source.ObserveSession(watchCtx, f.SessionID)
-		if err == nil {
-			var last conversation.View
-			apply := func(update conversation.SessionUpdate) (bool, error) {
-				done := false
-				if snapshot := update.Snapshot; snapshot != nil {
-					if snapshot.Info.ID != f.SessionID {
-						return false, errors.New("watch returned another session")
+func (w Watch) Events(ctx context.Context) iter.Seq2[conversation.SessionEvent, error] {
+	return func(yield func(conversation.SessionEvent, error) bool) {
+		failures := 0
+		updates := w.Updates
+		for {
+			watchCtx, cancel := context.WithCancel(ctx)
+			var err error
+			if updates == nil {
+				var observed conversation.Observation
+				observed, err = w.Source.ObserveSession(watchCtx, w.SessionID)
+				if err == nil {
+					if !yield(conversation.SessionEvent{Snapshot: &observed.Snapshot}, nil) {
+						cancel()
+						return
 					}
-					if f.RootRunID != "" {
-						current, ok := snapshot.RunByID(f.RootRunID)
-						if !ok && snapshot.Items.NextCursor != "" || ok && current.Status != protocol.RunStatusRunning && !snapshot.HasWhole(current) {
-							full, err := f.Source.LoadHistory(watchCtx, *snapshot)
-							if err != nil {
-								return false, err
-							}
-							snapshot, update.Snapshot = &full, &full
-							current, ok = snapshot.RunByID(f.RootRunID)
-						}
-						if !ok {
-							return false, fmt.Errorf("%w: %s", conversation.ErrNotFound, f.RootRunID)
-						}
-						done = current.Status != protocol.RunStatusRunning
-					} else {
-						active, ok := snapshot.ActiveRun()
-						done = !ok || active.Status != protocol.RunStatusRunning
-					}
-					last = *snapshot
+					updates = observed.Updates
 				}
-				return done, f.Update(update)
-			}
-			done, applyErr := apply(conversation.SessionUpdate{Snapshot: &observed.Snapshot})
-			if done || applyErr != nil {
-				cancel()
-				return last, applyErr
-			}
-			for update, streamErr := range observed.Updates {
-				if streamErr != nil {
-					err = streamErr
-					break
-				}
-				done, applyErr = apply(update)
-				if done || applyErr != nil {
-					cancel()
-					return last, applyErr
-				}
-				failures = 0
 			}
 			if err == nil {
 				err = conversation.ErrDisconnected
+				for event, streamErr := range updates {
+					if streamErr != nil {
+						err = streamErr
+						break
+					}
+					if !yield(event, nil) {
+						cancel()
+						return
+					}
+					failures = 0
+				}
+			}
+			cancel()
+			updates = nil
+			if ctx.Err() != nil {
+				yield(conversation.SessionEvent{}, context.Cause(ctx))
+				return
+			}
+			failures++
+			delay, again, policyErr := retry.ReconnectDelay(failures, err)
+			if policyErr != nil {
+				yield(conversation.SessionEvent{}, policyErr)
+				return
+			}
+			if !again {
+				yield(conversation.SessionEvent{}, err)
+				return
+			}
+			if w.Reconnecting != nil {
+				w.Reconnecting()
+			}
+			if err := retry.Wait(ctx, delay); err != nil {
+				yield(conversation.SessionEvent{}, err)
+				return
 			}
 		}
-		cancel()
-		if ctx.Err() != nil {
-			return conversation.View{}, context.Cause(ctx)
-		}
-		failures++
-		delay, again, policyErr := retry.ReconnectDelay(failures, err)
-		if policyErr != nil {
-			return conversation.View{}, policyErr
-		}
-		if !again {
+	}
+}
+
+// A command follows its own root until that Run ends or asks for input.
+type Follow struct {
+	Source    Observer
+	SessionID string
+	RootRunID string
+	Update    func(conversation.SessionUpdate) error
+}
+
+func (f Follow) UntilBoundary(ctx context.Context) (conversation.View, error) {
+	var view conversation.View
+	watch := Watch{Source: f.Source, SessionID: f.SessionID}
+	for event, err := range watch.Events(ctx) {
+		if err != nil {
 			return conversation.View{}, err
 		}
-		if f.Reconnecting != nil {
-			f.Reconnecting(failures)
+		update, err := event.Resolve(view)
+		if err != nil {
+			return view, err
 		}
-		if err := retry.Wait(ctx, delay); err != nil {
-			return conversation.View{}, err
+		done := false
+		if update.Snapshot != nil {
+			view = *update.Snapshot
+			current, ok := view.RunByID(f.RootRunID)
+			if !ok && view.Items.NextCursor != "" || ok && current.Status != protocol.RunStatusRunning && !view.HasWhole(current) {
+				view, err = f.Source.LoadHistory(ctx, view)
+				if err != nil {
+					return conversation.View{}, err
+				}
+				current, ok = view.RunByID(f.RootRunID)
+				update.Snapshot = &view
+			}
+			if !ok {
+				return view, fmt.Errorf("%w: %s", conversation.ErrNotFound, f.RootRunID)
+			}
+			done = current.Status != protocol.RunStatusRunning
+		}
+		if err := f.Update(update); done || err != nil {
+			return view, err
 		}
 	}
+	return conversation.View{}, conversation.ErrDisconnected
 }

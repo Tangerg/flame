@@ -11,6 +11,20 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
+type heldSessionPreview struct {
+	*runtimebinding.Connection
+	destinationID string
+	read          heldSessionRead
+}
+
+func (r *heldSessionPreview) GetSession(ctx context.Context, id string) (conversation.View, error) {
+	snapshot, err := r.Connection.GetSession(ctx, id)
+	if err == nil && id == r.destinationID {
+		err = r.read.wait(ctx)
+	}
+	return snapshot, err
+}
+
 func TestSessionCatalogKeepsThePreviewWhenAnotherSessionChanges(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
@@ -26,7 +40,7 @@ func TestSessionCatalogKeepsThePreviewWhenAnotherSessionChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	release := make(chan struct{})
-	host := openSessionNavigationTerminal(t, &heldSessionActivation{
+	host := openSessionNavigationTerminal(t, &heldSessionPreview{
 		Connection: connection, destinationID: target.ID, read: heldSessionRead{release: release},
 	}, source)
 	invokeTerminalAction(t, host, "/sessions")

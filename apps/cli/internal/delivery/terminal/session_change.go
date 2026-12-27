@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -16,8 +18,9 @@ var (
 )
 
 type sessionChange struct {
-	baseline workbench.Draft
-	receipt  *sessionChangeReceipt
+	baseline    workbench.Draft
+	stopOpening context.CancelFunc
+	receipt     *sessionChangeReceipt
 }
 
 func (c *sessionChange) acknowledgement() string {
@@ -46,13 +49,6 @@ func (r sessionChangeReceipt) summary() string {
 	return r.action
 }
 
-type sessionOpeningSource uint8
-
-const (
-	readCommittedSession sessionOpeningSource = iota
-	openCreatedSession
-)
-
 type sessionChangeKind uint8
 
 const (
@@ -60,39 +56,51 @@ const (
 	attachSession
 )
 
-func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, source sessionOpeningSource, command func(context.Context) (conversation.Session, error)) {
-	kind := editSession
-	if source == openCreatedSession {
-		kind = attachSession
-	}
+func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, kind sessionChangeKind, command func(context.Context) (conversation.Session, error)) {
 	if !l.beginSessionChange(text.do, kind) {
 		return
 	}
 	l.runSessionChangeStep(text.doing, command, func(committed conversation.Session, err error) {
 		if err != nil {
 			warnFailed(l.status, text.do, err)
-			l.settleSessionChange(err)
+			l.state.change = nil
 			return
 		}
 		receipt := &sessionChangeReceipt{session: committed, action: text.done, evident: text.evident}
 		l.state.change.receipt = receipt
-		if source == openCreatedSession {
-			l.finishSessionOpening(committed.EmptyView(), nil)
-			return
-		}
-		l.runSessionChangeStep(receipt.summary()+" · opening", l.sessionReader(committed.ID), l.finishSessionOpening)
+		l.openSession(committed.ID, receipt.summary()+" · opening")
 	})
 }
 
-func (l *sessionLifecycle) finishSessionOpening(snapshot conversation.View, err error) {
-	if err == nil {
-		err = l.installSnapshot(snapshot)
-	}
-	if err != nil {
-		l.abandonSessionOpening()
-		l.status.warn(l.state.change.receipt.summary() + " · could not open it: " + err.Error())
-	}
-	l.settleSessionChange(err)
+// The pending watch belongs to this navigation until activation succeeds.
+// Then it follows the destination, independent of the task that opened it.
+func (l *sessionLifecycle) openSession(id, doing string) {
+	ctx, stop := context.WithCancel(l.tasks.operations.ctx)
+	l.state.change.stopOpening = stop
+	read := retry.UntilReached(func(ctx context.Context) (openedSession, error) {
+		return openTerminalSession(ctx, l.runtime, l.workbench, id, "")
+	})
+	l.runSessionChangeStep(doing, func(context.Context) (openedSession, error) {
+		return read(ctx)
+	}, func(opened openedSession, err error) {
+		if err == nil {
+			err = l.installSnapshot(opened.Snapshot)
+		}
+		if err != nil {
+			stop()
+			if receipt := l.state.change.receipt; receipt != nil {
+				l.status.warn(receipt.summary() + " · could not open it: " + err.Error())
+			} else {
+				warnFailed(l.status, "open the session", err)
+			}
+		} else {
+			l.watchSession(opened.Observation, stop)
+			if len(opened.unconfirmed) != 0 {
+				l.status.warn(strings.Join(opened.unconfirmed, format.Separator))
+			}
+		}
+		l.state.change = nil
+	})
 }
 
 func (l *sessionLifecycle) runSessionChange[T any](text wording, kind sessionChangeKind, work func(context.Context) (T, error), apply func(T) error) {
@@ -106,7 +114,7 @@ func (l *sessionLifecycle) runSessionChange[T any](text wording, kind sessionCha
 		if err != nil {
 			warnFailed(l.status, text.do, err)
 		}
-		l.settleSessionChange(err)
+		l.state.change = nil
 	})
 }
 
@@ -136,7 +144,6 @@ func (l *sessionLifecycle) beginSessionChange(action string, kind sessionChangeK
 		return false
 	}
 	l.report(workbenchDraft, nil)
-	l.supersedeSessionRefresh()
 	l.state.change = &sessionChange{baseline: baseline}
 	return true
 }
@@ -154,8 +161,7 @@ func (r *runs) detachBlocker() error {
 	if !r.observing() {
 		return nil
 	}
-	// Runtime streams nothing for a waiting Run until it has the decisions.
-	deciding := r.session.waiting() && r.following()
+	deciding := r.session.waiting() && r.sending()
 	if !r.session.busy() || deciding || r.session.runID() == "" ||
 		r.tasks.operations.BlocksRunAdmission() || r.tasks.operations.Active(steerRunOperation) {
 		return errors.New("wait for the current run action to finish")
@@ -178,31 +184,14 @@ func (l *sessionLifecycle) cancelSessionChange() bool {
 	if !l.tasks.operations.Cancel(sessionChangeOperation) {
 		return false
 	}
+	if stop := l.state.change.stopOpening; stop != nil {
+		stop()
+	}
 	if receipt := l.state.change.receipt; receipt == nil {
 		l.status.tell("stopped waiting for the session change")
 	} else {
-		l.abandonSessionOpening()
 		l.status.tell(receipt.summary() + " · not opened")
 	}
-	l.settleSessionChange(nil)
-	return true
-}
-
-// abandonSessionOpening leaves the last snapshot on the page, which a change of
-// the same session has outdated.
-func (l *sessionLifecycle) abandonSessionOpening() {
-	if l.state.change.receipt.session.ID == l.state.Info.ID {
-		l.state.invalidate()
-	}
-}
-
-func (l *sessionLifecycle) settleSessionChange(err error) {
 	l.state.change = nil
-	if errors.Is(err, conversation.ErrRevisionConflict) {
-		l.state.invalidate()
-	}
-	if l.state.freshness == sessionStale && !l.state.running() &&
-		!l.runs.following() && !l.runs.cancelPending() {
-		l.refreshInvalidatedSession(refreshAfterChange)
-	}
+	return true
 }

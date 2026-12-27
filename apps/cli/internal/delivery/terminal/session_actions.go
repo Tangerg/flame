@@ -142,44 +142,24 @@ func (a *app) rollBack(argument string) error {
 	return nil
 }
 
-type rolledBack struct {
-	// unconfirmed is set when nobody knows whether the rollback took effect.
-	unconfirmed error
-	snapshot    conversation.View
-	unread      error
-}
-
 func (l *sessionLifecycle) rollBackSession(text wording, carryOut func(context.Context) error) {
-	read := l.sessionReader(l.state.Info.ID)
-	l.runSessionChange(text, editSession, func(ctx context.Context) (rolledBack, error) {
-		err := carryOut(ctx)
+	if !l.beginSessionChange(text.do, editSession) {
+		return
+	}
+	l.runSessionChangeStep(text.doing, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, carryOut(ctx)
+	}, func(_ struct{}, err error) {
 		switch {
 		case errors.Is(err, mutation.ErrOutcomeUnknown):
-			return rolledBack{unconfirmed: err}, nil
+			l.status.warn(rollbackOutcomeNotice(err))
 		case err != nil:
-			return rolledBack{}, err
+			warnFailed(l.status, text.do, err)
+		default:
+			l.state.change.receipt = &sessionChangeReceipt{session: l.state.Session(), action: "rolled back the session", evident: true}
+			l.openSession(l.state.Info.ID, "opening the rolled back session")
+			return
 		}
-		snapshot, err := read(ctx)
-		return rolledBack{snapshot: snapshot, unread: err}, nil
-	}, func(after rolledBack) error {
-		if after.unconfirmed != nil {
-			l.status.warn(rollbackOutcomeNotice(after.unconfirmed))
-			return nil
-		}
-		var installation sessionInstallation
-		err := after.unread
-		if err == nil {
-			installation, err = l.prepareSessionInstallation(after.snapshot)
-		}
-		if err != nil {
-			l.status.warn("rolled back the session, but could not update this page: " + err.Error())
-			return nil
-		}
-		l.install(installation)
-		if recovery := installation.authoring.Rollback; recovery != nil {
-			l.status.tell(describeRollbackDraft("rolled back", *recovery))
-		}
-		return nil
+		l.state.change = nil
 	})
 }
 

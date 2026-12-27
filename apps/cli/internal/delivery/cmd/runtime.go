@@ -33,9 +33,9 @@ type Runtime interface {
 	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
-	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (conversation.View, error)
+	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error)
 	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
-	AcknowledgeEffects(context.Context, conversation.Session) (conversation.View, error)
+	AcknowledgeEffects(context.Context, conversation.Session) error
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)
 	DeleteSession(context.Context, conversation.DeleteSession) error

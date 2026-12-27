@@ -43,7 +43,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 		}
 	}
 	current := target.sessionID == b.session.Info.ID
-	if current && b.session.freshness == sessionMissing {
+	if current && b.session.missing {
 		return errSessionRequiredForPrompt
 	}
 	place := workbench.BehindWaiting

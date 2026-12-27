@@ -26,7 +26,7 @@ import (
 	"github.com/Tangerg/oolong/ui/uitest"
 )
 
-func TestTerminalForkSupersedesTheSourceSessionRefresh(t *testing.T) {
+func TestTerminalRetiresTheSourceWatchWhenTheForkOpens(t *testing.T) {
 	const forkTitle = "Navigation target"
 	connection, source := openSessionNavigationRuntime(t)
 	gotRefresh := make(chan context.Context, 1)
@@ -58,18 +58,19 @@ func TestTerminalForkSupersedesTheSourceSessionRefresh(t *testing.T) {
 	forkCtx := awaitSessionRead(t, ctx, gotFork, "fork snapshot")
 	select {
 	case <-refreshCtx.Done():
-		close(releaseRefresh)
+		t.Fatal("the source watch ended before the fork opened")
+	case <-forkCtx.Done():
+		t.Fatal("the source watch canceled navigation to the committed fork")
 	default:
-		close(releaseRefresh)
-		select {
-		case <-forkCtx.Done():
-			t.Fatal("the previous Session refresh canceled navigation to the committed fork")
-		case <-ctx.Done():
-			t.Fatal("the previous Session refresh remained active after navigation began")
-		}
 	}
 	close(releaseFork)
 	host.Shows(t, "Flame  "+forkTitle)
+	select {
+	case <-refreshCtx.Done():
+		close(releaseRefresh)
+	case <-ctx.Done():
+		t.Fatal("the previous Session watch remained active after navigation")
+	}
 }
 
 func TestTerminalCanOpenTheCommittedForkAfterOpeningStops(t *testing.T) {
@@ -162,7 +163,9 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	notifications := make(chan struct{})
-	config := sessionNavigationConfig(delayedSessionNotifications{connection, notifications}, source)
+	backend := &delayedSessionUpdates{delayedSessionNotifications: delayedSessionNotifications{connection, notifications}}
+	allowRelocation := backend.hold()
+	config := sessionNavigationConfig(backend, source)
 	host, _, _ := runUIFromConfig(t, config)
 	host.Shows(t, "Ask flame")
 
@@ -178,6 +181,8 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 		t.Fatal(err)
 	}
 	invokeTerminalAction(t, host, "/relocate "+t.TempDir())
+	host.Shows(t, "could not relocate the session:")
+	allowRelocation()
 	host.Shows(t, otherWorkspace)
 	host.Shows(t, "could not relocate the session:")
 	stored, err := connection.GetSession(t.Context(), source.ID)
@@ -190,6 +195,7 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 		t.Fatal("terminal refused to filter the model catalog")
 	}
 	host.Shows(t, "DeepSeek V4 Pro")
+	allowDefaults := backend.hold()
 	other, err = connection.UpdateSession(t.Context(), conversation.UpdateSession{
 		SessionID: source.ID, Title: &title, Version: other.Version,
 	})
@@ -199,13 +205,19 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	defaults, err := connection.SetSessionDefaults(t.Context(), protocol.SetSessionDefaultsRequest{
 		SessionID: source.ID, Version: source.Defaults.Version, MaxModelCalls: protocol.Set(int64(7)),
 	})
-	other = defaults.Session()
-	if err != nil || other.Title != title || other.Version == source.Version || other.Defaults.MaxModelCalls != 7 {
-		t.Fatalf("independent model defaults lost the new metadata: %+v, %v", other, err)
+	if err != nil || defaults.MaxModelCalls != 7 {
+		t.Fatalf("independent model defaults = %+v, %v", defaults, err)
 	}
+	committed, err := connection.GetSession(t.Context(), source.ID)
+	if err != nil || committed.Info.Title != title || committed.Info.Version != other.Version || !reflect.DeepEqual(committed.Info.Defaults, defaults) {
+		t.Fatalf("independent model defaults lost the new metadata: %+v, %v", committed.Session(), err)
+	}
+	other = committed.Session()
 	if !host.Press(input.Enter) {
 		t.Fatal("terminal refused the model selection")
 	}
+	host.Shows(t, "could not change the model:")
+	allowDefaults()
 	host.Shows(t, title)
 	host.Shows(t, "could not change the model:")
 	stored, err = connection.GetSession(t.Context(), source.ID)
@@ -222,6 +234,40 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 	close(notifications)
 	host.Shows(t, title)
 	host.Shows(t, "could not change the model:")
+}
+
+type delayedSessionUpdates struct {
+	delayedSessionNotifications
+	blocked atomic.Pointer[chan struct{}]
+}
+
+func (s *delayedSessionUpdates) hold() func() {
+	gate := make(chan struct{})
+	s.blocked.Store(&gate)
+	return func() { close(gate) }
+}
+
+func (s *delayedSessionUpdates) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	watch, err := s.Connection.ObserveSession(ctx, id)
+	if err != nil {
+		return conversation.Observation{}, err
+	}
+	updates := watch.Updates
+	watch.Updates = func(yield func(conversation.SessionEvent, error) bool) {
+		for event, err := range updates {
+			if gate := s.blocked.Load(); gate != nil {
+				select {
+				case <-*gate:
+				case <-ctx.Done():
+					return
+				}
+			}
+			if !yield(event, err) {
+				return
+			}
+		}
+	}
+	return watch, nil
 }
 
 type delayedSessionNotifications struct {
@@ -348,18 +394,18 @@ type unavailableForkSnapshot struct {
 	injected atomic.Bool
 }
 
-func (r *unavailableForkSnapshot) GetSession(ctx context.Context, id string) (conversation.View, error) {
-	snapshot, err := r.Connection.GetSession(ctx, id)
-	if err == nil && snapshot.Info.Title == r.title && r.injected.CompareAndSwap(false, true) {
+func (r *unavailableForkSnapshot) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	observed, err := r.Connection.ObserveSession(ctx, id)
+	if err == nil && observed.Snapshot.Info.Title == r.title && r.injected.CompareAndSwap(false, true) {
 		r.captured <- id
 		select {
 		case <-r.release:
-			return conversation.View{}, errors.New("snapshot unavailable")
+			return conversation.Observation{}, errors.New("snapshot unavailable")
 		case <-ctx.Done():
-			return conversation.View{}, context.Cause(ctx)
+			return conversation.Observation{}, context.Cause(ctx)
 		}
 	}
-	return snapshot, err
+	return observed, err
 }
 
 type heldNavigationReads struct {
@@ -370,19 +416,28 @@ type heldNavigationReads struct {
 	fork      heldSessionRead
 }
 
-func (r *heldNavigationReads) GetSession(ctx context.Context, id string) (conversation.View, error) {
-	snapshot, err := r.Connection.GetSession(ctx, id)
+func (r *heldNavigationReads) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
+	observed, err := r.Connection.ObserveSession(ctx, id)
 	if err != nil {
-		return snapshot, err
+		return observed, err
 	}
 	switch {
-	case id == r.source.ID && snapshot.Workspace != r.source.Workspace:
-		return r.refresh.wait(ctx, snapshot)
-	case snapshot.Info.Title == r.forkTitle:
-		return r.fork.wait(ctx, snapshot)
-	default:
-		return snapshot, nil
+	case id == r.source.ID:
+		updates := observed.Updates
+		observed.Updates = func(yield func(conversation.SessionEvent, error) bool) {
+			for event, err := range updates {
+				if event.Change != nil && r.refresh.wait(ctx) != nil {
+					return
+				}
+				if !yield(event, err) {
+					return
+				}
+			}
+		}
+	case observed.Snapshot.Info.Title == r.forkTitle:
+		err = r.fork.wait(ctx)
 	}
+	return observed, err
 }
 
 type heldSessionRead struct {
@@ -390,16 +445,16 @@ type heldSessionRead struct {
 	release  <-chan struct{}
 }
 
-func (r heldSessionRead) wait(ctx context.Context, snapshot conversation.View) (conversation.View, error) {
+func (r heldSessionRead) wait(ctx context.Context) error {
 	select {
 	case r.captured <- ctx:
 	default:
 	}
 	select {
 	case <-r.release:
-		return snapshot, nil
+		return nil
 	case <-ctx.Done():
-		return conversation.View{}, context.Cause(ctx)
+		return context.Cause(ctx)
 	}
 }
 

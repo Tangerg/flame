@@ -13,9 +13,29 @@ type SessionUpdate struct {
 	PreviewEnd *protocol.PreviewEnd
 }
 
+// A watch opens with a snapshot. Later changes apply to the reader's view,
+// including any earlier pages it loaded while the stream was open.
+type SessionEvent struct {
+	Snapshot   *View
+	Change     func(View) (View, error)
+	Preview    *protocol.PreviewDelta
+	PreviewEnd *protocol.PreviewEnd
+}
+
+func (e SessionEvent) Resolve(current View) (SessionUpdate, error) {
+	if e.Change != nil {
+		next, err := e.Change(current)
+		if err != nil {
+			return SessionUpdate{}, err
+		}
+		return SessionUpdate{Snapshot: &next}, nil
+	}
+	return SessionUpdate{Snapshot: e.Snapshot, Preview: e.Preview, PreviewEnd: e.PreviewEnd}, nil
+}
+
 type Observation struct {
 	Snapshot View
-	Updates  iter.Seq2[SessionUpdate, error]
+	Updates  iter.Seq2[SessionEvent, error]
 }
 
 type CancelRun struct {

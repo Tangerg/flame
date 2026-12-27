@@ -46,10 +46,13 @@ func runScreen(ctx context.Context, cfg Config, host program.Host) (runErr error
 	if err := cfg.validate(); err != nil {
 		return err
 	}
-	prepared, err := prepareSession(ctx, cfg)
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	defer stopWatch()
+	prepared, err := prepareSession(watchCtx, cfg)
 	if err != nil {
 		return err
 	}
+	prepared.stopWatch = stopWatch
 	defer func() { runErr = errors.Join(runErr, prepared.workbench.Close()) }()
 
 	if cfg.Runtime.SupportsFeature(protocol.FeaturePlugins) {
@@ -95,7 +98,7 @@ func startApp(
 	results []extensions.LifecycleResult,
 	prompts *workbench.Queue,
 ) (*app, error) {
-	selected := prepared.opened.snapshot.Session()
+	selected := prepared.opened.Snapshot.Session()
 	activated, err := prepared.workbench.ActivateSession(workbench.SessionActivation{
 		SessionID: selected.ID, WorkspacePath: selected.Workspace.Path,
 		InitialDraft: flameauthoring.Message{Text: cfg.InitialPrompt},
@@ -106,7 +109,7 @@ func startApp(
 	active, err := newApp(loop, appConfig{
 		context: ctx, runtime: cfg.Runtime,
 		pluginViews: prepared.pluginViews,
-		snapshot:    prepared.opened.snapshot, clientVersion: cfg.ClientVersion,
+		snapshot:    prepared.opened.Snapshot, clientVersion: cfg.ClientVersion,
 		pluginHost: extensionHost, pluginIssues: pluginIssues,
 		settings: prepared.settings,
 		options:  prepared.options, keyBindings: prepared.keyBindings, queue: prompts,
@@ -116,6 +119,7 @@ func startApp(
 	if err != nil {
 		return nil, err
 	}
+	active.lifecycle.watchSession(prepared.opened.Observation, prepared.stopWatch)
 	var rollbackNotice string
 	if activated.Rollback != nil {
 		rollbackNotice = rollbackRecoveryNotice(*activated.Rollback)
@@ -152,6 +156,7 @@ func unconfirmedPluginCallsNotice(service Plugins) string {
 
 type preparedSession struct {
 	opened      openedSession
+	stopWatch   context.CancelFunc
 	keyBindings keyBindings
 	settings    settings.Config
 	pluginViews pluginview.ViewCatalog

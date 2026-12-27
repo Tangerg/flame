@@ -324,9 +324,8 @@ func TestProductionACPAgent(t *testing.T) {
 	})
 }
 
-func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
-	binary := standaloneBinary(t)
-	continueReply := make(chan struct{})
+func serveAssistantTextBlocks(t *testing.T, continueReply <-chan struct{}) string {
+	t.Helper()
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		send := func(kind, data string) { _, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, data) }
@@ -351,9 +350,16 @@ func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
 		send("message_stop", `{"type":"message_stop"}`)
 	}))
 	t.Cleanup(provider.Close)
+	return provider.URL
+}
+
+func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
+	binary := standaloneBinary(t)
+	continueReply := make(chan struct{})
+	provider := serveAssistantTextBlocks(t, continueReply)
 	environment := terminalTestEnvironment(t, map[string]string{
 		"FLAME_PROVIDER": "anthropic", "FLAME_MODEL": "claude-opus-5",
-		"FLAME_BASEURL": provider.URL, "FLAME_APIKEY": "test-key",
+		"FLAME_BASEURL": provider, "FLAME_APIKEY": "test-key",
 		"FLAME_RUNTIME_CONFIG_DIR": t.TempDir(), "FLAME_RUNTIME_TOKEN": "",
 	})
 	remote := runtimefixture.StartService(t, t.TempDir(), environment)

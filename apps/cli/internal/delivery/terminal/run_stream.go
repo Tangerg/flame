@@ -20,8 +20,6 @@ const (
 	animationInterval = 100 * time.Millisecond
 )
 
-var errStreamFollowerUnavailable = errors.New("stream follower ownership is unavailable")
-
 type activeDurationClock struct {
 	carried          time.Duration
 	segmentStartedAt time.Time
@@ -83,7 +81,6 @@ func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 	) {
 		return false
 	}
-	r.sessions.supersedeSessionRefresh()
 	r.transcript().echoPrompt(prompt.Message)
 	r.transcript().Follow()
 	r.status.beginRun("starting")
@@ -102,7 +99,7 @@ func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStar
 	r.session.starting = true
 	// Runtime active time starts with the Run.
 	r.execution.clock = activeDurationClock{}
-	r.followOpening(id, streamOpening{
+	r.sendOpening(streamOpening{
 		send: func(ctx context.Context) (runworkflow.Admission, error) {
 			return runworkflow.Start(ctx, r.runtime, start)
 		},
@@ -141,7 +138,6 @@ func (r *runs) keepUnsent(prompt authoring.PromptID, failure error) {
 	if waits {
 		// It goes out after what the other client has started.
 		r.execution.queue.called = prompt
-		r.session.invalidate()
 	}
 	r.withdrawPrompt()
 	if err != nil {
@@ -182,10 +178,6 @@ func (r *runs) withdrawPrompt() {
 		r.settleCurrentRunStatus()
 	}
 	r.syncAnimation()
-	// A change that came in the meantime waited for the Run.
-	if r.session.freshness == sessionStale {
-		r.sessions.refreshInvalidatedSession(refreshAfterChange)
-	}
 }
 
 // forgetStart drops a prompt whose Run has been removed since.
@@ -193,7 +185,6 @@ func (r *runs) forgetStart(prompt authoring.PromptID) error {
 	if err := r.retirePrompt(prompt); err != nil {
 		return err
 	}
-	r.session.invalidate()
 	r.withdrawPrompt()
 	return nil
 }
@@ -207,10 +198,20 @@ type streamOpening struct {
 	rejected func(error) error
 }
 
-func (r *runs) followOpening(sessionID string, opening streamOpening) {
-	r.startFollowing(func(ctx context.Context, lease *operationLease) {
-		streamFollower{runs: r, ctx: ctx, lease: lease, sessionID: sessionID}.open(opening)
-	})
+func (r *runs) sendOpening(opening streamOpening) {
+	if !r.tasks.session(runOpeningOperation, opening.send, func(admitted runworkflow.Admission, err error) {
+		switch {
+		case err != nil:
+			r.fail(opening.rejected(err))
+		case admitted.Retired:
+			r.fail(opening.retired())
+		default:
+			opening.accepted(admitted)
+		}
+	}) {
+		r.fail(opening.rejected(runOpeningOperation.busy()))
+	}
+	r.syncAnimation()
 }
 
 func (r *runs) showRunProgress(active protocol.Run) {
@@ -223,10 +224,6 @@ func (r *runs) showRunProgress(active protocol.Run) {
 
 func (r *runs) settleObservedRun() {
 	r.link.refreshOpenTimeline()
-	if r.session.freshness == sessionStale {
-		r.sessions.refreshInvalidatedSession(refreshSettlingRun)
-		return
-	}
 	if r.session.busy() || r.session.outcome().Kind == "" || r.steering.undecided() {
 		return
 	}
@@ -273,21 +270,8 @@ func (r *runs) fail(err error) {
 	r.link.raiseAttention(failureAttention())
 }
 
-func (r *runs) dropStream() {
-	r.tasks.operations.Cancel(streamOperation)
-}
-
-func (r *runs) startFollowing(work func(context.Context, *operationLease)) {
-	r.sessions.supersedeSessionRefresh()
-	if r.tasks.operations.GoSession(streamOperation, work) {
-		r.syncAnimation()
-		return
-	}
-	r.fail(errStreamFollowerUnavailable)
-}
-
 func (r *runs) syncAnimation() {
-	running := r.session.running() && r.following()
+	running := r.session.running()
 	switch {
 	case running && r.execution.stopClock == nil:
 		r.execution.stopClock = r.every(animationInterval, func() {

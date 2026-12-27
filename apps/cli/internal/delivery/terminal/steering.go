@@ -232,7 +232,7 @@ func (s *steerDesk) resolve(steers []unreadSteer) {
 
 // goOn finishes the end of a Run that had to wait for its messages.
 func (s *steerDesk) goOn() {
-	if !s.runs.following() {
+	if !s.runs.sending() {
 		s.runs.settleObservedRun()
 	}
 }

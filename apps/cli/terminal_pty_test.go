@@ -2311,7 +2311,7 @@ func startFailingPTYRuntime(t *testing.T) (hosted hostedTestRuntime, fail func()
 	return hosted, func() { close(refused) }
 }
 
-func TestInteractivePromptsDoNotWaitForASessionUpdate(t *testing.T) {
+func TestInteractivePromptsShareTheSessionWatchAcrossRuns(t *testing.T) {
 	hosted, fail := startFailingPTYRuntime(t)
 	connection := observePTYRuntime(t, hosted.remote)
 	link := breakConnection(t, &hosted)
@@ -2330,10 +2330,15 @@ func TestInteractivePromptsDoNotWaitForASessionUpdate(t *testing.T) {
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: current.ID, Title: &title, Version: current.Version}); err != nil {
 		t.Fatal(err)
 	}
-	waitForHeldRequest(t, update)
+	waitForVisibleTerminalText(t, session, title, "enter send now")
 	writeTerminalInput(t, session, "\r")
 	finished := waitForFinishedRuns(t, connection, current.ID, 2)
 	waitForVisibleTerminalText(t, session, title, "❯ then document it", "completed", "tab read")
+	select {
+	case <-update.arrived:
+		t.Fatal("a metadata change or Run triggered another session snapshot read")
+	default:
+	}
 	if prompts := submittedUserTexts(finished); !slices.Equal(prompts, []string{"check the release", "then document it"}) {
 		t.Fatalf("prompts = %q", prompts)
 	}

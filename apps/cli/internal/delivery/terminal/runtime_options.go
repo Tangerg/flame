@@ -131,21 +131,19 @@ func (o *runOptionScreens) isCurrentModel(model protocol.ModelInfo) bool {
 func (o *runOptionScreens) selectSessionModel(model protocol.ModelInfo) {
 	target := o.lifecycle.state.Session()
 	o.lifecycle.runSessionChange(wording{doing: "changing the model", do: "change the model"}, editSession,
-		func(ctx context.Context) (conversation.View, error) {
+		func(ctx context.Context) (protocol.SessionDefaults, error) {
 			return o.service.SetSessionDefaults(ctx, protocol.SetSessionDefaultsRequest{
 				SessionID: target.ID, Version: target.Defaults.Version,
 				Model: protocol.Set(protocol.SessionModel{Provider: model.Provider, Model: model.Model}),
 			})
 		},
-		func(updated conversation.View) error {
+		func(updated protocol.SessionDefaults) error {
 			// The Session now owns the choice. A retained launch override would
 			// outrank it here and follow the user into every other Session.
 			o.options.Provider, o.options.Model, o.options.ReasoningEffort = "", "", ""
-			if err := o.lifecycle.installRefreshedSnapshot(updated); err != nil {
-				return err
+			if selected := updated.Model; selected != nil {
+				o.tell("the model is now " + selected.Provider + "/" + selected.Model)
 			}
-			selected := updated.Session().DefaultModel()
-			o.tell("the model is now " + selected.Provider + "/" + selected.Model)
 			return nil
 		},
 	)

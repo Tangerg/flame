@@ -26,10 +26,6 @@ type HistoryPage struct {
 	Blocks map[string]Block
 }
 
-func (v View) History() HistoryPage {
-	return HistoryPage{Items: v.Items, Blocks: v.Blocks}
-}
-
 // WithEarlier keeps revisions received while the page was in flight.
 func (v View) WithEarlier(earlier HistoryPage) View {
 	v.SessionView = v.SessionView.Extend(earlier.Items)
@@ -50,10 +46,6 @@ func (v View) Transcript() []Block {
 
 func (v View) Session() Session {
 	return Session{SessionInfo: v.Info, Workspace: v.Workspace}
-}
-
-func (s Session) EmptyView() View {
-	return View{SessionView: protocol.SessionView{Info: s.SessionInfo}, Workspace: s.Workspace}
 }
 
 func (v View) RunByID(id string) (protocol.Run, bool) {

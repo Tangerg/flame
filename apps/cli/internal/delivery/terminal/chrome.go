@@ -477,7 +477,7 @@ func (a *app) statusPanel() scene.Element {
 	finding := func() bool { return a.search.bar.Alive() }
 	canStop := func() bool {
 		current := a.runs.session
-		return current.cancelCondition() != "" && (a.runs.following() || current.waiting()) &&
+		return current.cancelCondition() != "" &&
 			!a.runs.stopping() && !a.operations.Active(inputPreparationOperation)
 	}
 	type keyControl struct {

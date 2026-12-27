@@ -123,8 +123,8 @@ func (a *app) followShell(id, title string) {
 	r.shell = shell
 	theme := a.appearance.theme
 	log := shellLog{decoder: text.Decoder{Base: theme.Text}}
-	// A same-session refresh retires Run observers, even when this reader
-	// stays open. Closing or replacing its document cancels this observation.
+	// A shell can outlive its Run. Keep following until the document closes
+	// or the reader replaces it.
 	a.operations.Go(r.documentOperation, func(ctx context.Context, lease *operationLease) {
 		request := protocol.WatchShellRequest{ShellKey: shell.ref}
 		failures := 0

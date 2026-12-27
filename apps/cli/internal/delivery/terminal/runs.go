@@ -18,9 +18,6 @@ type runLink interface {
 }
 
 type runSession interface {
-	supersedeSessionRefresh()
-	refreshInvalidatedSession(sessionRefresh)
-	reconcileRunSnapshot(snapshot conversation.View, previews *transcriptView, ended string) error
 	presentRecorded()
 }
 
@@ -47,11 +44,11 @@ type runs struct {
 	composer    *promptComposer
 }
 
-func (r *runs) observing() bool { return r.session.busy() || r.following() }
+func (r *runs) observing() bool { return r.session.busy() || r.sending() }
 
 func (r *runs) blocksAdmission() bool { return r.observing() || r.execution.pendingCancel != nil }
 
-func (r *runs) following() bool { return r.tasks.operations.Active(streamOperation) }
+func (r *runs) sending() bool { return r.tasks.operations.Active(runOpeningOperation) }
 
 func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
 
@@ -166,7 +163,7 @@ func (r *runs) resumeRestored() {
 		}
 		r.execution.clock.start(duration, time.Now())
 		r.status.active(runActivity(active, statusWorking))
-		r.followRecoveredSession()
+		r.syncAnimation()
 	case r.session.outcome().Kind != "":
 		r.status.settled()
 	}

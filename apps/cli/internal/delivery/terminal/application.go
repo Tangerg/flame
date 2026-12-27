@@ -433,7 +433,6 @@ func (a *app) Close(ctx context.Context) error {
 	a.closed = true
 	a.scope.Close()
 	shutdown := a.runs.planShutdown(closeErr == nil)
-	a.runs.dropStream()
 	a.operations.Close()
 	if a.screens.mcp.form != nil {
 		a.screens.mcp.closeMCPForm(a.screens.mcp.form)
@@ -490,7 +489,7 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		a.status.warn(sessionChangeOperation.busy().Error())
 		return
 	}
-	if a.lifecycle.state.freshness == sessionMissing {
+	if a.lifecycle.state.missing {
 		a.status.warn(errSessionRequiredForPrompt.Error())
 		return
 	}

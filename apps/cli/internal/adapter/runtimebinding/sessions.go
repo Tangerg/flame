@@ -134,26 +134,24 @@ func (r *Connection) SetFavorite(ctx context.Context, sessionID, version string,
 
 // AcknowledgeEffects lets the Session go on without knowing what its unresolved
 // actions did.
-func (r *Connection) AcknowledgeEffects(ctx context.Context, session conversation.Session) (conversation.View, error) {
+func (r *Connection) AcknowledgeEffects(ctx context.Context, session conversation.Session) error {
 	request := protocol.AcknowledgeEffectsRequest{SessionKey: session.Key()}
 	for _, effect := range session.Current.Unresolved {
 		request.EffectIDs = append(request.EffectIDs, effect.ID)
 	}
-	if _, err := r.submit(ctx, "sessions.acknowledgeEffects", request, r.client.AcknowledgeEffects); err != nil {
-		return conversation.View{}, err
-	}
-	return r.GetSession(ctx, session.ID)
+	_, err := r.submit(ctx, "sessions.acknowledgeEffects", request, r.client.AcknowledgeEffects)
+	return err
 }
 
-func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (conversation.View, error) {
+func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error) {
 	saved, err := r.change(ctx, "sessions.setDefaults", request.SessionID, request, r.client.SetSessionDefaults)
 	if err != nil {
-		return conversation.View{}, err
+		return protocol.SessionDefaults{}, err
 	}
 	if saved == nil || saved.Version == "" {
-		return conversation.View{}, runtimeContractViolation("session defaults have no version")
+		return protocol.SessionDefaults{}, runtimeContractViolation("session defaults have no version")
 	}
-	return r.GetSession(ctx, request.SessionID)
+	return *saved, nil
 }
 
 func (r *Connection) refreshSession(ctx context.Context, sessionID, change string) (conversation.Session, error) {

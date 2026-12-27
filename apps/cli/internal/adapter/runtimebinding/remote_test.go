@@ -288,12 +288,17 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 		t.Fatalf("pending cancellation = %+v", pending)
 	}
 	finished := false
+	view := watch.Snapshot
 	for update, err := range watch.Updates {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if update.Snapshot != nil {
-			if run, found := update.Snapshot.RunByID(runID); found && run.Status == protocol.RunStatusFinished {
+		if update.Change != nil {
+			view, err = update.Change(view)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if run, found := view.RunByID(runID); found && run.Status == protocol.RunStatusFinished {
 				finished = true
 				break
 			}

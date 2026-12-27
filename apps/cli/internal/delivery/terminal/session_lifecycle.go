@@ -22,8 +22,9 @@ type sessionRoot interface {
 }
 
 type sessionLifecycle struct {
-	state sessionState
-	root  sessionRoot
+	state        sessionState
+	afterRelease func()
+	root         sessionRoot
 
 	runtime        Runtime
 	workbench      *workbench.Store
@@ -57,14 +58,11 @@ func (l *sessionLifecycle) continueHeld(proceed func()) {
 	admitted := func() bool { return l.state.Session().Held() }
 	l.confirm.askWhile(format.ContinueHeld, "Continue", format.Unresolved(held.Current.Unresolved), admitted, func() {
 		l.runSessionChange(wording{doing: "continuing the session", do: "continue the session"}, editSession,
-			func(ctx context.Context) (conversation.View, error) {
-				return l.runtime.AcknowledgeEffects(ctx, held)
+			func(ctx context.Context) (struct{}, error) {
+				return struct{}{}, l.runtime.AcknowledgeEffects(ctx, held)
 			},
-			func(updated conversation.View) error {
-				if err := l.installRefreshedSnapshot(updated); err != nil {
-					return err
-				}
-				proceed()
+			func(struct{}) error {
+				l.afterRelease = proceed
 				return nil
 			},
 		)
@@ -83,33 +81,22 @@ func (l *sessionLifecycle) forkSessionFromRun(runID, label string) {
 
 func (l *sessionLifecycle) forkSession(request conversation.ForkSession) {
 	text := wording{doing: "forking the session", done: "forked the session", do: "fork the session"}
-	l.runSessionMutation(sessionChangeText{wording: text}, readCommittedSession, func(ctx context.Context) (conversation.Session, error) {
+	l.runSessionMutation(sessionChangeText{wording: text}, editSession, func(ctx context.Context) (conversation.Session, error) {
 		return l.runtime.ForkSession(ctx, request)
 	})
 }
 
 func (l *sessionLifecycle) switchSession(id string) {
-	if id == l.state.Info.ID && l.state.freshness != sessionMissing {
+	if id == l.state.Info.ID && !l.state.missing {
 		return
 	}
 	if err := l.sessions.checkAgentTransfer(id); err != nil {
 		l.status.warn(err.Error())
 		return
 	}
-	l.runSessionChange(wording{doing: "opening the session", do: "open the session"}, attachSession,
-		func(ctx context.Context) (openedSession, error) {
-			return openTerminalSession(ctx, l.runtime, l.workbench, id, "")
-		},
-		func(opened openedSession) error {
-			if err := l.installSnapshot(opened.snapshot); err != nil {
-				return err
-			}
-			if len(opened.unconfirmed) > 0 {
-				l.status.warn(strings.Join(opened.unconfirmed, format.Separator))
-			}
-			return nil
-		},
-	)
+	if l.beginSessionChange("open the session", attachSession) {
+		l.openSession(id, "opening the session")
+	}
 }
 
 type sessionInstallation struct {
@@ -119,7 +106,7 @@ type sessionInstallation struct {
 }
 
 func (l *sessionLifecycle) prepareSessionInstallation(snapshot conversation.View) (sessionInstallation, error) {
-	transcript, err := l.renderTranscript(snapshot, false)
+	transcript, err := l.renderTranscript(snapshot, l.state.Info.Key() == snapshot.Info.Key() && l.root.currentTranscript().readingHistory())
 	if err != nil {
 		return sessionInstallation{}, fmt.Errorf("install session: %w", err)
 	}
@@ -141,7 +128,7 @@ func (l *sessionLifecycle) activateSessionAuthoring(session conversation.Session
 	}
 	activation := workbench.SessionActivation{SessionID: session.ID, WorkspacePath: session.Workspace.Path}
 	if session.ID != l.state.Info.ID {
-		if l.state.freshness == sessionMissing {
+		if l.state.missing {
 			activation = activation.ReplacingDeletedSession(l.state.Info.ID)
 		} else if change := l.state.change; change != nil {
 			activation = activation.TransferringDraftFrom(l.state.Info.ID, change.baseline)
@@ -163,7 +150,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	previous := l.state
 	previousSessionID := previous.Info.ID
 	opened := previous.Info.Key() != s.snapshot.Info.Key()
-	if previousSessionID != "" && previousSessionID != s.snapshot.Info.ID && l.state.freshness != sessionMissing {
+	if previousSessionID != "" && previousSessionID != s.snapshot.Info.ID && !l.state.missing {
 		// An empty editor can still undo a deletion or redo an insertion.
 		l.sessions.promptDrafts[previousSessionID] = l.prompt.currentDraft()
 		l.sessions.leave(previousSessionID)
@@ -172,9 +159,8 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 		}
 	}
 	delete(l.sessions.away, s.snapshot.Info.ID)
-	if previousSessionID != s.snapshot.Info.ID || l.state.freshness == sessionMissing {
-		l.state.freshness = sessionObserved
-	}
+	l.state.missing = false
+	l.afterRelease = nil
 	l.prepareReplacement(s.snapshot, s.transcript)
 	l.tasks.operations.CancelSession()
 	l.adopt(s.snapshot)
@@ -189,7 +175,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	previousTranscript := l.root.presentTranscript(s.transcript)
 	// Refreshing the same session saved this editor's draft immediately before
 	// activation. Replaying it would reset the caret, undo stack and history.
-	if previousSessionID != s.snapshot.Info.ID || previous.freshness == sessionMissing || previous.Workspace != s.snapshot.Workspace || s.authoring.Rollback != nil {
+	if previousSessionID != s.snapshot.Info.ID || previous.missing || previous.Workspace != s.snapshot.Workspace || s.authoring.Rollback != nil {
 		l.installSessionDraft(s.authoring)
 	}
 	l.root.enterSessionHealth()
@@ -200,9 +186,6 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	l.runs.restoreSessionOutbox()
 	if l.state.Workspace != previous.Workspace {
 		l.root.followRuntimeChanges()
-	}
-	if !l.state.busy() && l.state.freshness == sessionStale {
-		l.refreshInvalidatedSession(refreshAfterChange)
 	}
 }
 

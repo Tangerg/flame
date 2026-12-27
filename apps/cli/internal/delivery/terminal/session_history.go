@@ -11,7 +11,7 @@ import (
 // Reveal those before asking the Runtime for another page.
 func (a *app) loadEarlier() {
 	state := &a.lifecycle.state
-	if state.cleared || state.starting {
+	if state.cleared || a.transcript.echoed {
 		return
 	}
 	if a.transcript.trimmed {
@@ -25,7 +25,7 @@ func (a *app) loadEarlier() {
 	a.tasks.session(earlierMessagesOperation, func(ctx context.Context) (conversation.HistoryPage, error) {
 		return a.runtime.ReadEarlier(ctx, key, cursor)
 	}, func(page conversation.HistoryPage, err error) {
-		if state.cleared || state.starting || key != state.Info.Key() || cursor != state.Items.NextCursor {
+		if state.cleared || a.transcript.echoed || key != state.Info.Key() || cursor != state.Items.NextCursor {
 			return
 		}
 		if err != nil {
