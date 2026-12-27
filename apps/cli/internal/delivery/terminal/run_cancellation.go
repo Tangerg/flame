@@ -20,16 +20,24 @@ const (
 	unconfirmedStartCancellationReason = "canceled while start delivery was unconfirmed"
 )
 
-func (r *runs) cancel() {
-	id := r.session.Info.ID
-	steering := r.preparingSteer()
-	if r.tasks.operations.Cancel(inputPreparationOperation) {
-		if prompt := r.queue.View(id).Sending; prompt != nil && !steering {
-			r.takeBack(prompt.ID)
+// Steers stay in the editor during preparation. A prompt has already
+// left it, so withdrawing the upload must also take the prompt back.
+func (r *runs) cancelPreparation() (bool, error) {
+	canceled := r.tasks.operations.Cancel(inputPreparationOperation)
+	if canceled && r.session.starting {
+		if prompt := r.queue.View(r.session.Info.ID).Sending; prompt != nil {
+			return true, r.takeBack(prompt.ID)
 		}
+	}
+	return canceled, nil
+}
+
+func (r *runs) cancel() {
+	if canceled, err := r.cancelPreparation(); canceled {
+		r.fail(err)
 		return
 	}
-	if r.stopping() || !r.session.busy() {
+	if r.session.missing || r.stopping() || !r.session.busy() {
 		return
 	}
 	if runID := r.cancelTarget(); runID != "" {
@@ -37,7 +45,7 @@ func (r *runs) cancel() {
 		r.cancelRuntime(r.session.CancelRequest(runID, "canceled by the terminal user"))
 		return
 	}
-	start, err := r.queue.StageCancellation(id, r.runtime.NewCommand())
+	start, err := r.queue.StageCancellation(r.session.Info.ID, r.runtime.NewCommand())
 	if err != nil {
 		warnFailed(r.status, "stop the run", err)
 		return
@@ -50,31 +58,39 @@ func (r *runs) cancel() {
 
 // withdrawStart finds out what became of a prompt that was sent without an
 // answer, and keeps it from starting later.
-func (r *runs) withdrawStart(start workbench.PendingStart, settle func(runworkflow.Admission, error)) {
-	r.tasks.session(pendingRunRecoveryOperation, retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
+func (r *runs) withdrawStart(start workbench.PendingStart) func(context.Context) (runworkflow.Admission, error) {
+	return retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
 		return runworkflow.WithdrawStart(ctx, r.runtime, start)
-	}), settle)
+	})
 }
 
 func (r *runs) reconcileCanceledStart(start workbench.PendingStart) {
-	r.withdrawStart(start, func(admitted runworkflow.Admission, err error) {
-		switch {
-		case err == nil && !admitted.Retired:
+	r.tasks.session(pendingRunRecoveryOperation.forTarget(r.session.Info.ID), r.withdrawStart(start), func(admitted runworkflow.Admission, err error) {
+		if err == nil && !admitted.Retired {
 			r.execution.opening = &openingReceipt{RunID: admitted.RootRunID, Prompt: start.Prompt.ID}
 			r.startCancellation(r.openingCancellation(start, admitted.RootRunID))
-		case err == nil:
-			r.fail(r.forgetStart(start.Prompt.ID))
-		case errors.Is(err, mutation.ErrOutcomeUnknown):
-			r.fail(err)
-		default:
-			r.takeBack(start.Prompt.ID)
+			return
 		}
+		r.fail(r.finishWithdrawal(start.Prompt.ID, err))
 	})
+}
+
+// A deleted Session and a removed Run both leave nothing to stop.
+// Only a definitive refusal gives the user the prompt back.
+func (r *runs) finishWithdrawal(prompt authoring.PromptID, err error) error {
+	switch {
+	case err == nil:
+		return r.forgetStart(prompt)
+	case errors.Is(err, mutation.ErrOutcomeUnknown):
+		return err
+	default:
+		return r.takeBack(prompt)
+	}
 }
 
 // takeBack returns a prompt that was stopped before it became a Run. The
 // history keeps it when the composer is in use.
-func (r *runs) takeBack(prompt authoring.PromptID) {
+func (r *runs) takeBack(prompt authoring.PromptID) error {
 	returned, err := r.returnToComposer(prompt)
 	if err == nil && !returned {
 		err = r.retirePrompt(prompt)
@@ -85,10 +101,10 @@ func (r *runs) takeBack(prompt authoring.PromptID) {
 	r.syncQueue()
 	r.withdrawPrompt()
 	if err != nil {
-		r.fail(fmt.Errorf("take back the prompt: %w", err))
-		return
+		return fmt.Errorf("take back the prompt: %w", err)
 	}
 	r.drainQueue()
+	return nil
 }
 
 type pendingCancellation struct {

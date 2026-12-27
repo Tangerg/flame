@@ -64,10 +64,21 @@ func (l *sessionLifecycle) continueHeld(proceed func()) {
 			},
 			func(struct{}) error {
 				l.afterRelease = proceed
+				l.finishRelease()
 				return nil
 			},
 		)
 	})
+}
+
+// Either the receipt or the observed release can arrive first.
+func (l *sessionLifecycle) finishRelease() {
+	if l.afterRelease == nil || l.state.Session().Held() {
+		return
+	}
+	proceed := l.afterRelease
+	l.afterRelease = nil
+	proceed()
 }
 
 func (l *sessionLifecycle) ForkSession(title string) {
@@ -150,7 +161,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 		// An empty editor can still undo a deletion or redo an insertion.
 		l.sessions.promptDrafts[previousSessionID] = l.prompt.currentDraft()
 		l.sessions.leave(previousSessionID)
-		if previous.busy() {
+		if previous.busy() || l.runs.nextPromptDue() {
 			l.sessions.goOnBehind(previousSessionID, l.runs.execution.queue)
 		}
 	}
@@ -179,7 +190,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	l.restoreActivity(&previous)
 	l.runs.syncAnimation()
 	l.steering.follow()
-	l.runs.restoreSessionOutbox()
+	l.restoreSessionOutbox()
 	if l.state.Workspace != previous.Workspace {
 		l.root.followRuntimeChanges()
 	}

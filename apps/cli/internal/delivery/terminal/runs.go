@@ -52,13 +52,11 @@ func (r *runs) sending() bool {
 	return r.tasks.operations.Active(startRunOperation) || r.tasks.operations.Active(answerRunOperation)
 }
 
-func (r *runs) cancelPending() bool { return r.execution.pendingCancel != nil }
-
 // stopUnconfirmed reports a stop that the Runtime has not answered, even for a
 // prompt that is not a Run yet.
 func (r *runs) stopUnconfirmed() bool {
 	start, sent := r.queue.PendingStart(r.session.Info.ID)
-	return r.cancelPending() || sent && start.Cancellation != nil
+	return r.execution.pendingCancel != nil || sent && start.Cancellation != nil
 }
 
 // stopping reports a Run that a stop is about to end, whoever asked for it.
@@ -70,11 +68,11 @@ func (r *runs) stopping() bool {
 // preparingSteer reports a message whose files are being read. Its text is
 // still in the composer.
 func (r *runs) preparingSteer() bool {
-	return r.tasks.operations.Active(inputPreparationOperation) && !r.transcript().echoed
+	return r.tasks.operations.Active(inputPreparationOperation) && !r.session.starting
 }
 
 func (r *runs) stoppable() bool {
-	return r.session.busy() || r.tasks.operations.Active(inputPreparationOperation)
+	return !r.session.missing && (r.session.busy() || r.tasks.operations.Active(inputPreparationOperation))
 }
 
 // The start receipt is the only cancellation target between queue retirement

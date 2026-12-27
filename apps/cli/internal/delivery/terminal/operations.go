@@ -226,13 +226,11 @@ func (o *operationOwner) Active(slot operationSlot) bool {
 	return o.active[slot.key] != nil
 }
 
-func (o *operationOwner) pending(slots ...operationSlot) <-chan struct{} {
+func (o *operationOwner) pending(slot operationSlot) <-chan struct{} {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	for _, slot := range slots {
-		if lease := o.active[slot.key]; lease != nil {
-			return lease.done
-		}
+	if lease := o.active[slot.key]; lease != nil {
+		return lease.done
 	}
 	return nil
 }

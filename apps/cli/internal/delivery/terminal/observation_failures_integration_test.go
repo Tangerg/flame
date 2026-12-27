@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"bytes"
+	"context"
 	json "encoding/json/v2"
 	"io"
 	"net/http"
@@ -61,6 +62,56 @@ func loseReply(t *testing.T, next http.Handler, request *http.Request) {
 		t.Errorf("%s was refused at transport: %d", request.Header.Get("X-Method"), reply.Code)
 	}
 	panic(http.ErrAbortHandler)
+}
+
+func TestFailedWatchLeavesAnUploadingPromptAvailableToTakeBack(t *testing.T) {
+	watch, disconnect := context.WithCancel(t.Context())
+	defer disconnect()
+	upload := make(chan struct{})
+	connection, source := terminalWithFault(t, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
+		switch {
+		case req.Header.Get("X-Method") == "sessions.watch":
+			if watch.Err() != nil {
+				http.Error(w, "session observation denied", http.StatusUnauthorized)
+				return
+			}
+			ctx, cancel := context.WithCancel(req.Context())
+			defer cancel()
+			stop := context.AfterFunc(watch, cancel)
+			defer stop()
+			next.ServeHTTP(w, req.WithContext(ctx))
+		case req.Method == http.MethodPost && req.URL.Path == "/content":
+			_, _ = io.Copy(io.Discard, req.Body)
+			close(upload)
+			<-req.Context().Done()
+		default:
+			next.ServeHTTP(w, req)
+		}
+	})
+	host := openSessionNavigationTerminal(t, connection, source)
+	brief := filepath.Join(t.TempDir(), "brief.txt")
+	if err := os.WriteFile(brief, []byte("draft"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !host.Type("/attach "+brief) || !host.Press(input.Enter) {
+		t.Fatal("terminal refused an attachment")
+	}
+	host.Shows(t, "attached brief.txt")
+	if !host.Type("review this") || !host.Press(input.Enter) {
+		t.Fatal("terminal refused the first prompt")
+	}
+	select {
+	case <-upload:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the upload did not begin")
+	}
+	disconnect()
+	host.Shows(t, "transport returned http 401")
+	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
+		t.Fatal("terminal refused to cancel the upload")
+	}
+	host.Shows(t, "❯ @brief.txt review this")
+	host.Shows(t, "enter send")
 }
 
 func TestTerminalOriginalPluginCommandCannotCompleteAnotherForm(t *testing.T) {

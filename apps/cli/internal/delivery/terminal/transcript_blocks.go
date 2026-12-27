@@ -29,8 +29,6 @@ func (t *transcriptView) appendCompleted(block conversation.Block) error {
 	return nil
 }
 
-// echoPrompt shows a prompt from the moment it is sent. The next snapshot
-// replaces it with the Runtime's own record.
 func (t *transcriptView) echoPrompt(message authoring.Message) {
 	block := conversation.Block{Kind: conversation.BlockUser, Text: message.Text, UserPrompt: message.Text, CreatedAt: time.Now()}
 	for _, file := range message.Attachments {
@@ -39,7 +37,6 @@ func (t *transcriptView) echoPrompt(message authoring.Message) {
 	if err := t.appendCompleted(block); err != nil {
 		t.Append(presentError(t.theme, err.Error()))
 	}
-	t.echoed = true
 }
 
 func (t *transcriptView) endTurn(runID string) {

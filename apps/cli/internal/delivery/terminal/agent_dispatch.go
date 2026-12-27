@@ -237,7 +237,7 @@ func (b *sessionBrowser) checkAgentTransfer(id string) error {
 			return slot.busy()
 		}
 	}
-	if delivery := b.deliveries[id]; delivery != nil && b.workbench.Queue().Sending(id) {
+	if delivery := b.deliveries[id]; delivery != nil && b.tasks.operations.Active(delivery.slot) && b.workbench.Queue().Sending(id) {
 		return delivery.slot.busy()
 	}
 	return nil

@@ -11,6 +11,8 @@ import (
 
 type sessionState struct {
 	conversation.View
+	// The prompt is on screen from attachment preparation until its Run
+	// appears in the watch or the prompt is withdrawn.
 	starting bool
 	cleared  bool
 	context  *sessionContextLease
@@ -100,7 +102,8 @@ func (q queueProgress) due(next authoring.PromptID, latest protocol.Run) bool {
 }
 
 func (r *runs) advanceQueue() {
-	r.execution.queue = queueProgress{passed: r.session.runID()}
+	// A local echo can hide the last completed Run from the display.
+	r.execution.queue = queueProgress{passed: r.session.Info.LastRootID}
 }
 
 // The prompts behind a Run still active when a visit starts go on after it.

@@ -107,15 +107,21 @@ unanswered command.
 
 Create, update, fork and import return the Session from the command receipt.
 Its identity and title describe what committed even if opening it fails or
-a later edit has already arrived. During navigation the previous watch stays
-available until the new Session and its draft have opened. Script commands
-that print the current Session read its metadata separately after the write.
+a later edit has already arrived. During navigation the source watch keeps
+showing changes until the new Session and its draft have opened. A prompt
+that comes due during navigation stays with its original Session, whether
+the user leaves or stays. If the source disappears or its history or
+workspace changes, the terminal waits for navigation to finish before
+replacing it. Script commands that print the current Session read its
+metadata separately after the write.
 
-A watch can publish the Run before the Start reply arrives. Match the
-pending prompt by `openingKeyDigest` and replace its echo with the recorded
-message. The user can answer a request or stop the displayed Run while the
-Start is still in flight. Keep the prompt in the workbench until its receipt
-arrives. If the Run has already ended, resume the queue from its outcome.
+Show the outgoing prompt as soon as its turn comes. The watch stays live
+during attachment uploads and can publish the Run before the Start reply
+arrives. Match the prompt by `openingKeyDigest` and replace its echo with the
+recorded message. The user can answer a request or stop the displayed Run
+while Start is still in flight. Keep the prompt in the workbench until its
+receipt arrives. If the Run has already ended, resume the queue from its
+outcome.
 
 The terminal keeps local state such as an outgoing prompt that has no Run
 yet, a cleared screen and the reading position. Completed Items replace
@@ -124,11 +130,18 @@ required set to the root. Pending answers belong to that exact set. When
 the watch replaces or closes it, retire the local answers and stop waiting
 for the reply. Only the recorded resolutions identify who answered.
 
-Runtime alone decides whether a command was accepted. A start that an earlier
-visit left without an answer is looked up. Its key is retired when Runtime has
-no record of it, because the session may have gone on since, and the prompt goes
-out as a new command. Answers of an earlier visit open again in their forms and
-never go out by themselves.
+Runtime alone decides whether a command was accepted. Look up a Start that
+an earlier visit left without an answer. The lookup stays with that Session
+even while the user works elsewhere. Its next prompt waits for the result
+while the watch continues to show the Run. If Runtime has no record of the
+Start, retire its key and requeue the prompt because the Session may have
+moved on. Answers of an earlier visit open again in their forms and never go
+out by themselves.
+
+When a Session disappears, withdraw an upload and settle any unanswered
+Start by its original key before opening a replacement. Only a prompt that
+Runtime did not accept can return to the empty editor. If the user has
+already written a draft, keep the prompt in history.
 
 ## Terminal interaction
 

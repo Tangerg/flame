@@ -83,6 +83,7 @@ func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 	) {
 		return false
 	}
+	r.session.starting = true
 	r.transcript().echoPrompt(prompt.Message)
 	r.transcript().Follow()
 	r.status.beginRun("starting")
@@ -90,7 +91,7 @@ func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 }
 
 func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStart) error {
-	if r.session.busy() {
+	if r.session.Info.ActiveRootID != "" {
 		return conversation.ErrSessionBusy
 	}
 	id := r.session.Info.ID
@@ -98,7 +99,6 @@ func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStar
 	if err != nil {
 		return err
 	}
-	r.session.starting = true
 	// Runtime active time starts with the Run.
 	r.execution.clock = activeDurationClock{}
 	if !r.tasks.session(startRunOperation, func(ctx context.Context) (runworkflow.Admission, error) {
@@ -198,8 +198,8 @@ func (r *runs) returnToComposer(prompt authoring.PromptID) (bool, error) {
 
 // withdrawPrompt takes a prompt that did not become a Run off the page.
 func (r *runs) withdrawPrompt() {
-	r.session.starting = false
-	if r.transcript().echoed {
+	if r.session.starting {
+		r.session.starting = false
 		r.sessions.presentRecorded()
 		r.status.Reset()
 		r.resumeRestored()
@@ -261,9 +261,6 @@ func (r *runs) fail(err error) {
 		return
 	}
 	r.prompts.dismiss()
-	if r.execution.opening == nil {
-		r.session.starting = false
-	}
 	r.transcript().rejectLivePresentation()
 	r.transcript().Append(presentError(r.transcript().theme, err.Error()))
 	blocked := r.runAdmissionBlocked()

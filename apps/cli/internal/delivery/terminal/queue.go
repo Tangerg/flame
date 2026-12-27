@@ -214,16 +214,14 @@ func (r *runs) enqueueDeferredPrompt() {
 }
 
 func (r *runs) drainQueue() bool {
-	if r.link.terminalClosed() {
+	if r.link.terminalClosed() || r.runAdmissionBlocked() {
 		return false
 	}
 	id := r.session.Info.ID
-	if r.queue.Sending(id) && (r.runAdmissionBlocked() || r.execution.opening == nil ||
-		r.tasks.operations.Active(pendingRunRecoveryOperation) || !r.closeStart(r.execution.opening.Prompt)) {
+	if r.queue.Sending(id) && (r.execution.opening == nil || !r.closeStart(r.execution.opening.Prompt)) {
 		return false
 	}
-	if !r.nextPromptDue() || r.runAdmissionBlocked() || r.session.Session().Held() ||
-		r.tasks.operations.Active(pendingRunRecoveryOperation) {
+	if !r.nextPromptDue() || r.session.Session().Held() {
 		return false
 	}
 	prompt, ok := r.queue.BeginDispatch(id)
@@ -250,7 +248,7 @@ func (r *runs) nextPlace() workbench.QueuePlace {
 
 func (r *runs) nextPromptDue() bool {
 	next, waiting := r.queue.View(r.session.Info.ID).Next()
-	latest, _ := r.session.currentRun()
+	latest, _ := r.session.LatestRun()
 	return waiting && r.execution.queue.due(next, latest)
 }
 

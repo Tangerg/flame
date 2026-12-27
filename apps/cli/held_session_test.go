@@ -99,6 +99,7 @@ func requireContinuedSession(t *testing.T, connection *runtimebinding.Connection
 func TestInteractiveSessionContinuesOnceItsUnknownActionIsChecked(t *testing.T) {
 	requirePTY(t)
 	hosted, connection := startUnansweredRuntime(t)
+	link := breakConnection(t, &hosted)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, unansweredPrompt+"\r")
@@ -113,7 +114,13 @@ func TestInteractiveSessionContinuesOnceItsUnknownActionIsChecked(t *testing.T) 
 
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Continue this session?")
+	acknowledgement, release := link.holdReply(t, "sessions.acknowledgeEffects")
 	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForHeldRequest(t, acknowledgement)
+	// The held Session becomes available through its watch before the
+	// command replies. Keep the prompt until both have arrived.
+	waitForVisibleTerminalText(t, session, "❯ "+nextPrompt, "enter queue")
+	release()
 	waitForVisibleTerminalText(t, session, "branch completed", "Ask flame")
 	requireContinuedSession(t, connection)
 	quitInteractiveSession(t, session)

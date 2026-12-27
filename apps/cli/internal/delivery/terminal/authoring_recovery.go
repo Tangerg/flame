@@ -12,41 +12,74 @@ import (
 
 // restoreSessionOutbox settles what an earlier visit sent without an answer.
 // The queue goes on after that.
-func (r *runs) restoreSessionOutbox() {
-	r.steering.deliverSaved()
-	r.restorePendingAnswers()
-	r.restorePendingStart()
-}
-
-func (r *runs) restorePendingStart() {
-	r.syncQueue()
-	start, sent := r.queue.PendingStart(r.session.Info.ID)
+func (l *sessionLifecycle) restoreSessionOutbox() {
+	l.steering.deliverSaved()
+	l.runs.restorePendingAnswers()
+	l.runs.syncQueue()
+	id := l.state.Info.ID
+	start, sent := l.queue.PendingStart(id)
 	switch {
 	case !sent:
-		r.drainQueue()
+		l.runs.drainQueue()
 	case start.Cancellation != nil:
-		r.reconcileCanceledStart(start)
+		l.runs.reconcileCanceledStart(start)
 	default:
-		r.reconcileStart(start)
+		l.reconcileStart(id, start)
 	}
 }
 
-func (r *runs) reconcileStart(start workbench.PendingStart) {
-	r.withdrawStart(start, func(_ runworkflow.Admission, err error) {
-		switch {
-		case err == nil:
-			err = r.retirePrompt(start.Prompt.ID)
-		case !errors.Is(err, mutation.ErrOutcomeUnknown):
-			// Nobody has seen it refused, so it is sent once more.
-			err = r.queue.Requeue(r.session.Info.ID, start.Prompt.ID)
-		}
-		if err != nil {
-			r.fail(err)
+// The lookup belongs to the original queue across visits. Its result can
+// reach the attached terminal or the same queue running in the background.
+func (l *sessionLifecycle) reconcileStart(id string, start workbench.PendingStart) {
+	l.tasks.application(pendingRunRecoveryOperation.forTarget(id), l.runs.withdrawStart(start), func(_ runworkflow.Admission, err error) {
+		if l.state.Info.ID == id && l.state.missing {
+			if err := l.runs.finishWithdrawal(start.Prompt.ID, err); err != nil {
+				l.runs.fail(err)
+				return
+			}
+			l.startSessionInWorkspace(l.state.Workspace.Path)
 			return
 		}
-		r.syncQueue()
-		r.drainQueue()
+		switch {
+		case err == nil:
+			_, err = l.queue.Settle(id, start.Prompt.ID)
+		case !errors.Is(err, mutation.ErrOutcomeUnknown):
+			err = l.queue.Requeue(id, start.Prompt.ID)
+		}
+		if l.state.Info.ID != id {
+			if err != nil {
+				l.sessions.pauseDelivery(id, err)
+			} else if l.sessions.deliveries[id] != nil {
+				l.sessions.checkAgentQueue(id)
+			}
+			return
+		}
+		if err != nil {
+			l.runs.fail(err)
+			return
+		}
+		l.runs.syncQueue()
+		l.runs.drainQueue()
 	})
+}
+
+// Deletion requires an idle Session. It ends any local stop, but does
+// not say whether a Start reached the Runtime before the deletion.
+func (l *sessionLifecycle) replaceDeletedSession() {
+	l.state.missing = true
+	if _, err := l.runs.cancelPreparation(); err != nil {
+		l.runs.fail(err)
+		return
+	}
+	l.tasks.operations.CancelSession()
+	l.tasks.operations.Cancel(cancelRunOperation)
+	l.runs.execution.pendingCancel = nil
+	id := l.state.Info.ID
+	if start, sent := l.queue.PendingStart(id); sent {
+		l.reconcileStart(id, start)
+		return
+	}
+	l.startSessionInWorkspace(l.state.Workspace.Path)
 }
 
 // Saved answers never go out by themselves, because the requests may have been

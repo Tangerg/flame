@@ -22,9 +22,13 @@ func (s *sessionContextLease) current(candidate *sessionContextLease) bool {
 	return s != nil && s == candidate && !s.retired
 }
 
+func (s *sessionState) replacedBy(next conversation.View) bool {
+	return s.Info.Key() != next.Info.Key() || s.Workspace != next.Workspace
+}
+
 func (l *sessionLifecycle) prepareReplacement(next conversation.View, transcript *transcriptView) {
 	l.state.starting, l.state.cleared = false, false
-	if next.Info.Key() != l.state.Info.Key() || next.Workspace != l.state.Workspace {
+	if l.state.replacedBy(next) {
 		l.retireSessionContext()
 		return
 	}

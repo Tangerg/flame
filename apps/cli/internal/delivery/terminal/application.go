@@ -251,7 +251,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.buildScreens(cfg)
 	a.registerCommands()
 	a.lifecycle.restore()
-	a.runs.restoreSessionOutbox()
+	a.lifecycle.restoreSessionOutbox()
 	_ = a.composer.persistDraft()
 	a.followRuntimeChanges()
 	return a, errors.Join(a.runtimeErr, loop.SetFramePreparation(a.prepareFrame))

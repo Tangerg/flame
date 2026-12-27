@@ -33,8 +33,8 @@ func (l *sessionLifecycle) watchSession(observed conversation.Observation, stop 
 	})
 }
 
-// Starts and answers can take effect before their replies arrive. The
-// watch must keep delivering both Run progress and changes of requests.
+// The source stays live until a destination opens. A change that would
+// replace the Session context must wait since installation cancels its tasks.
 func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *operationLease, event conversation.SessionEvent, failure error) bool {
 	for {
 		var pending <-chan struct{}
@@ -42,21 +42,27 @@ func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *opera
 			if !l.tasks.operations.Current(lease) {
 				return
 			}
-			pending = l.tasks.operations.pending(sessionChangeOperation, pendingRunRecoveryOperation)
-			if pending == nil && l.root.currentTranscript().echoed {
-				pending = l.tasks.operations.pending(inputPreparationOperation)
-			}
-			if pending != nil {
-				return
-			}
-			if errors.Is(failure, conversation.ErrNotFound) {
-				l.state.missing = true
-				l.startSessionInWorkspace(l.state.Workspace.Path)
-				return
-			}
+			var update conversation.SessionUpdate
 			if failure == nil {
 				l.status.reached()
-				failure = l.applySessionEvent(event)
+				update, failure = event.Resolve(l.state.View)
+			}
+			missing := errors.Is(failure, conversation.ErrNotFound)
+			replace := update.Snapshot != nil && l.state.replacedBy(*update.Snapshot)
+			if missing || replace {
+				pending = l.tasks.operations.pending(sessionChangeOperation)
+				if pending != nil {
+					return
+				}
+			}
+			switch {
+			case missing:
+				l.replaceDeletedSession()
+				return
+			case replace:
+				failure = l.installSnapshot(*update.Snapshot)
+			case failure == nil:
+				failure = l.presentSessionUpdate(update, event.Snapshot != nil)
 			}
 			if failure != nil {
 				l.runs.fail(failure)
@@ -76,7 +82,7 @@ func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *opera
 	}
 }
 
-func (l *sessionLifecycle) applySessionEvent(event conversation.SessionEvent) error {
+func (l *sessionLifecycle) presentSessionUpdate(event conversation.SessionUpdate, reset bool) error {
 	// Until the watch identifies our Start, another client's previews
 	// cannot belong under the local echo.
 	if l.state.starting && (event.Preview != nil || event.PreviewEnd != nil) {
@@ -103,26 +109,14 @@ func (l *sessionLifecycle) applySessionEvent(event conversation.SessionEvent) er
 		}
 		return nil
 	}
-	update, err := event.Resolve(l.state.View)
-	if err != nil {
-		return err
-	}
-	view := *update.Snapshot
-	if event.Snapshot != nil {
+	if reset {
 		l.tasks.operations.Cancel(earlierMessagesOperation)
 		transcript = nil
 	}
-	if l.state.Info.Key() != view.Info.Key() || l.state.Workspace != view.Workspace {
-		return l.installSnapshot(view)
-	}
-	if err := l.presentSessionChange(view, transcript); err != nil {
+	if err := l.presentSessionChange(*event.Snapshot, transcript); err != nil {
 		return err
 	}
-	if l.afterRelease != nil && !view.Session().Held() {
-		proceed := l.afterRelease
-		l.afterRelease = nil
-		proceed()
-	}
+	l.finishRelease()
 	return nil
 }
 

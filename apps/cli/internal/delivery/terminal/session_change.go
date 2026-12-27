@@ -152,7 +152,13 @@ func (l *sessionLifecycle) beginSessionChange(action string, kind sessionChangeK
 // cancellations and decisions still need the current session's authoring and
 // settlement paths.
 func (r *runs) detachBlocker() error {
-	if r.cancelPending() {
+	if r.session.missing {
+		if r.queue.Sending(r.session.Info.ID) {
+			return errors.New("wait for the last prompt to be accounted for")
+		}
+		return nil
+	}
+	if r.stopUnconfirmed() {
 		return errors.New("wait until the run has stopped")
 	}
 	if r.tasks.operations.Active(inputPreparationOperation) || r.execution.opening != nil {
@@ -173,7 +179,7 @@ func (l *sessionLifecycle) runSessionChangeStep[T any](doing string, work func(c
 		l.status.tell("")
 		apply(result, err)
 	}
-	if !l.tasks.announcing(l.status, doing).sessionFence(sessionChangeOperation, work, settle) {
+	if !l.tasks.announcing(l.status, doing).sessionSettlement(sessionChangeOperation, work, settle) {
 		var zero T
 		settle(zero, sessionChangeOperation.busy())
 	}
@@ -192,5 +198,6 @@ func (l *sessionLifecycle) cancelSessionChange() bool {
 		l.status.tell(receipt.summary() + " · not opened")
 	}
 	l.state.change = nil
+	l.runs.drainQueue()
 	return true
 }
