@@ -227,6 +227,7 @@ export const zhTW = {
   inboxClear: "無需複核",
   inboxReview_other: "{{count}} 項待複核",
   inboxPaused: "背景工作已暫停",
+  inboxBackgroundUnread: "無法讀取背景工作狀態",
   inboxProjects: "專案複核",
   inboxCheckIncomplete: "收件匣檢查尚未完成，可能還有待處理事項。",
   inboxNoProjects: "沒有專案可複核。",

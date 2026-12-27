@@ -14,7 +14,7 @@ import { VISUAL_NOW } from "./agentFixtureFacts";
 import { REPORT } from "./annualReport";
 import { DOCUMENTS } from "./documentArchive";
 import { VISUAL_DOCUMENTS_BINDING, VISUAL_RESEARCH_BINDING } from "./componentSnapshots";
-import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
+import { VisualLostReply, visualPluginRefusal, VisualRefusal } from "./visualRefusal";
 
 const VISUAL_RESEARCH_STATES = [
   "empty",
@@ -625,7 +625,8 @@ export class VisualResearch {
   }
 
   #work(id: string): Work {
-    if (this.state === "unread") throw new Error("the deliverables did not answer");
+    if (this.state === "unread")
+      throw new VisualRefusal("unavailable", "The deliverables did not answer.");
     const work = this.#works.find((work) => work.id === id);
     if (!work) return refuse("not_found", "knowledge base: document not found", METHODS.work);
     const claims = work.claims.map(({ id, revision }) => this.#claim(id, revision));

@@ -266,6 +266,7 @@ export const fr = {
   inboxReview_many: "{{count}} éléments à vérifier",
   inboxReview_other: "{{count}} éléments à vérifier",
   inboxPaused: "Tâches en arrière-plan suspendues",
+  inboxBackgroundUnread: "État des tâches en arrière-plan indisponible",
   inboxProjects: "Vérification des projets",
   inboxCheckIncomplete:
     "La vérification de la boîte de réception est incomplète. Certains éléments peuvent manquer.",

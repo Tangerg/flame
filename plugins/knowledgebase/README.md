@@ -66,8 +66,10 @@ keeps earlier entries that could not be checked and offers a retry. Sessions
 already read replace their previous results, including resolved issues.
 
 Each project shows how many conclusions, PDF pages and deliverables need
-review. Open a project to inspect those items. Accepted deliverables that are
-still current stay in **Project research**.
+review and whether background work is paused. If one check fails, the
+others still run. Retry the incomplete checks from **Project review**.
+Open a project to inspect its items. Accepted deliverables that are still
+current stay in **Project research**.
 
 ## Retrieval and recovery
 

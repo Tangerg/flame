@@ -259,6 +259,7 @@ export const de = {
   inboxReview_one: "{{count}} Eintrag zu prüfen",
   inboxReview_other: "{{count}} Einträge zu prüfen",
   inboxPaused: "Hintergrundaufgaben pausiert",
+  inboxBackgroundUnread: "Status der Hintergrundaufgaben nicht verfügbar",
   inboxProjects: "Projektprüfung",
   inboxCheckIncomplete:
     "Die Prüfung des Posteingangs ist unvollständig. Es können Einträge fehlen.",

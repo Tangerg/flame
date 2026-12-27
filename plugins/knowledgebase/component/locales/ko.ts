@@ -248,6 +248,7 @@ export const ko = {
   inboxClear: "검토할 항목 없음",
   inboxReview_other: "검토 필요 {{count}}건",
   inboxPaused: "백그라운드 작업 일시 중지됨",
+  inboxBackgroundUnread: "백그라운드 작업 상태를 확인할 수 없습니다",
   inboxProjects: "프로젝트 검토",
   inboxCheckIncomplete:
     "받은 편지함 확인을 완료하지 못했습니다. 일부 항목이 누락되었을 수 있습니다.",

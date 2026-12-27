@@ -249,6 +249,7 @@ export const ja = {
   inboxClear: "確認事項なし",
   inboxReview_other: "要確認 {{count}} 件",
   inboxPaused: "バックグラウンド処理を一時停止中",
+  inboxBackgroundUnread: "バックグラウンド処理の状態を確認できません",
   inboxProjects: "プロジェクトの再確認",
   inboxCheckIncomplete:
     "受信トレイの確認が完了していません。未表示の項目がある可能性があります。",

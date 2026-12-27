@@ -226,6 +226,7 @@ export const zh = {
   inboxClear: "无需复核",
   inboxReview_other: "{{count}} 项待复核",
   inboxPaused: "后台任务已暂停",
+  inboxBackgroundUnread: "无法读取后台任务状态",
   inboxProjects: "项目复核",
   inboxCheckIncomplete: "收件箱检查未完成，可能还有待处理事项。",
   inboxNoProjects: "没有项目可复核。",

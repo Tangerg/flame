@@ -265,6 +265,7 @@ export const es = {
   inboxReview_many: "{{count}} elementos por revisar",
   inboxReview_other: "{{count}} elementos por revisar",
   inboxPaused: "Tareas en segundo plano en pausa",
+  inboxBackgroundUnread: "No se pudieron consultar las tareas en segundo plano",
   inboxProjects: "Revisión de proyectos",
   inboxCheckIncomplete:
     "La revisión de la bandeja de entrada no ha terminado. Puede que falten elementos.",

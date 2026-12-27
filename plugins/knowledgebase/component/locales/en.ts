@@ -257,6 +257,7 @@ export const en = {
   inboxReview_one: "{{count}} item to review",
   inboxReview_other: "{{count}} items to review",
   inboxPaused: "Background work paused",
+  inboxBackgroundUnread: "Couldn’t check background work",
   inboxProjects: "Project review",
   inboxCheckIncomplete:
     "The inbox check is incomplete. Some items may be missing.",

@@ -28,6 +28,8 @@ captured link:
   link, `&research=unread` for partial results and `&inbox=empty` for a clear inbox.
   With `&inbox=interrupted`, open the oldest run to interrupt the next session
   page and request refresh. Go back and retry without losing the earlier rows.
+  With `&background=partial`, the first project’s background status is unavailable
+  once. The second project should show that work is paused before you retry.
 - `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
   split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
   to open the address from the terminal. Lab cannot start a shell or browser.

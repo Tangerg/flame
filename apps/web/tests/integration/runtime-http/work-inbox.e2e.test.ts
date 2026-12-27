@@ -1,5 +1,6 @@
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import { expect, it } from "vitest";
+import { readInboxBackground } from "../../../../../plugins/knowledgebase/component/projectChecks";
 import { readWorkInboxRuns } from "../../../../../plugins/knowledgebase/component/workInboxRuns";
 import { createProviderGate } from "./fakeProvider";
 import { useRuntimeFixture } from "./fixture";
@@ -144,3 +145,48 @@ it("keeps pending questions and the latest failure per session across inbox page
     stale: false,
   });
 }, 60_000);
+
+it("keeps each project's last background status only until it can be checked again", async () => {
+  const { client } = fixture;
+  const first = await client.projects.create({ name: "Annual report" });
+  const second = await client.projects.create({ name: "Release checklist" });
+  const projects = [first, second];
+  const signal = new AbortController().signal;
+  async function pauseBoth(paused: boolean) {
+    for (const { id: projectId } of projects) {
+      const { policy } = await client.projects.background({ projectId });
+      await client.projects.setBackground({ projectId, policy: { ...policy, paused } });
+    }
+  }
+  await pauseBoth(true);
+  const interrupted = fixture.createRuntimeClient(async (input, init) => {
+    const request = JSON.parse(String(init?.body)) as {
+      method: string;
+      params: { projectId?: string };
+    };
+    if (request.method === "projects.background" && request.params.projectId === first.id)
+      throw new Error("connection interrupted while reading one project");
+    return fetch(input, init);
+  });
+  try {
+    const partial = await readInboxBackground(interrupted, projects, signal);
+    expect(partial.values).toEqual(new Map([[second.id, true]]));
+    expect([...partial.failures.keys()]).toEqual([first.id]);
+    expect(partial.stale).toBe(false);
+    const complete = await readInboxBackground(client, projects, signal, partial);
+    expect(complete.values.get(first.id)).toBe(true);
+    expect(complete.failures.size).toBe(0);
+
+    await pauseBoth(false);
+    const refresh = await readInboxBackground(interrupted, projects, signal, complete);
+    expect(refresh.values.get(first.id)).toBe(true);
+    expect(refresh.values.get(second.id)).toBe(false);
+    expect(refresh.stale).toBe(true);
+    const current = await readInboxBackground(client, [first], signal, refresh);
+    expect(current.values).toEqual(new Map([[first.id, false]]));
+    expect(current.failures.size).toBe(0);
+    expect(current.stale).toBe(false);
+  } finally {
+    await interrupted.close();
+  }
+});
