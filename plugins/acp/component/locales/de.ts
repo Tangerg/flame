@@ -12,6 +12,10 @@ export const de = {
   "new.more": "Weitere Möglichkeiten",
   "new.draft": "Erste Nachricht fortsetzen",
   agent: "Agent",
+  "agent.choose": "Agent auswählen",
+  "agent.missing":
+    "{{agent}} ist nicht verfügbar. Wähle einen anderen Agenten.",
+  "agents.failed": "Agenten konnten nicht geladen werden",
   folder: "Ordner",
   "folder.placeholder": "Vollständiger Pfad eines Ordners",
   "folder.required": "Wähle den Ordner, in dem gearbeitet wird.",

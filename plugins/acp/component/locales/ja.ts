@@ -12,6 +12,10 @@ export const ja = {
   "new.more": "ほかの始め方",
   "new.draft": "最初のメッセージの続きを書く",
   agent: "エージェント",
+  "agent.choose": "エージェントを選択",
+  "agent.missing":
+    "{{agent}} は利用できません。別のエージェントを選んでください。",
+  "agents.failed": "エージェントの一覧を読み込めませんでした",
   folder: "フォルダー",
   "folder.placeholder": "フォルダーのフルパス",
   "folder.required": "作業するフォルダーを選んでください。",

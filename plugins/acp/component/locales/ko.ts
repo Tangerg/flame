@@ -12,6 +12,10 @@ export const ko = {
   "new.more": "다른 시작 방법",
   "new.draft": "첫 메시지 이어 쓰기",
   agent: "에이전트",
+  "agent.choose": "에이전트 선택",
+  "agent.missing":
+    "사용할 수 없는 에이전트입니다({{agent}}). 다른 에이전트를 선택하세요.",
+  "agents.failed": "에이전트 목록을 불러오지 못했습니다",
   folder: "폴더",
   "folder.placeholder": "폴더의 전체 경로",
   "folder.required": "작업할 폴더를 선택하세요.",

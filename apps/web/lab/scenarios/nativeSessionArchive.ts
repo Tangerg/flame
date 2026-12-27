@@ -6,7 +6,7 @@ import type {
 import { METHODS } from "../../../../plugins/acp/component/methods";
 import { VISUAL_NOW, VISUAL_WORKSPACE_PATH } from "./agentFixtureFacts";
 import { VISUAL_NATIVE_SESSIONS_BINDING } from "./componentSnapshots";
-import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
+import { VisualLostReply, VisualRefusal, visualPluginRefusal } from "./visualRefusal";
 
 type Session = MethodOutputs[typeof METHODS.get];
 type Event = Session["events"][number];
@@ -18,6 +18,7 @@ const VISUAL_NATIVE_SESSION_STATES = [
   "empty",
   // Two agents are set up.
   "agents",
+  "agents-unread",
   // What the first command meets.
   "unavailable",
   "signedOut",
@@ -334,11 +335,17 @@ export class VisualNativeSessions {
   call({ operation, input }: CallPluginRequest): unknown {
     switch (operation) {
       case METHODS.agents:
+        if (this.#mishap === "agents-unread") {
+          this.#mishap = undefined;
+          throw new VisualRefusal("internal", "The agent list could not be read.");
+        }
         return {
           defaultAgentId: "opencode",
           agents: [
             { id: "opencode", name: "OpenCode" },
-            ...(this.state === "agents" ? [{ id: "pi", name: "Pi" }] : []),
+            ...(this.state === "agents" || this.state === "agents-unread"
+              ? [{ id: "pi", name: "Pi" }]
+              : []),
           ],
         } satisfies MethodOutputs[typeof METHODS.agents];
       case METHODS.registered:

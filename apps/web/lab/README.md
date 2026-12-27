@@ -186,6 +186,10 @@ captured link:
   confirms the message. Leave the Session during the third check. Its
   draft marker should clear without moving focus. With `&acp=expired`,
   the result has expired and the message stays in the field.
+  With `&acp=agents`, start a first message for Pi in another folder. Change
+  the folder in **Open an existing session** and reload. Resuming the draft
+  should still show Pi and its original folder. Reload with `&acp=agents-unread`
+  to retry the agent list or without `acp` to choose a replacement for Pi.
 - `/lab/fixture.html?fixture=workspace&state=project-reviews` for PR reviews.
   Open #412. In **Overview**, try recording a finding on line 0 or 1.5. Move to the
   summary and submit. The line should keep its text and take focus. Escape

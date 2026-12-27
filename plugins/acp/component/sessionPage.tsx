@@ -370,7 +370,9 @@ export function SessionPage({
             <MessageField
               ref={field}
               label={t("message")}
-              placeholder={t("message.placeholder", { agent })}
+              placeholder={
+                agent ? t("message.placeholder", { agent }) : t("message")
+              }
               value={draft.text}
               onValueChange={draft.edit}
               sendLabel={t("message.send")}
@@ -399,13 +401,15 @@ export function SessionPage({
       >
         {isNew ? (
           <PanelCenter>
-            <EmptyState
-              icon={Message}
-              title={t(start.isRunning ? "talk.starting" : "talk.ask", {
-                agent,
-              })}
-              style={{ paddingBlockEnd: space.s6 }}
-            />
+            {agent && !isAgentShown && (
+              <EmptyState
+                icon={Message}
+                title={t(start.isRunning ? "talk.starting" : "talk.ask", {
+                  agent,
+                })}
+                style={{ paddingBlockEnd: space.s6 }}
+              />
+            )}
             <Form
               style={{
                 width: "100%",

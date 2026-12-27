@@ -44,7 +44,10 @@ needs. **Changes** shows the uncommitted changes of the folder through the
 Runtime's read-only Git projection.
 
 Unsent messages stay on this device when local storage is available. The
-list marks Sessions with a draft. If a message has no answer yet, you can
+first message keeps its agent and folder together. Looking up other Sessions
+does not change that destination. Choose another agent if the saved one is
+unavailable. Drafts saved without a destination ask for both choices again.
+The list marks Sessions with a draft. If a message has no answer yet, you can
 write the next one. Checking the result clears only the draft tied to that
 command, even after leaving and reopening the Session. Editing the draft
 breaks that link, including when you type the same message again.

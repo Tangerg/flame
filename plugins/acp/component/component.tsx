@@ -96,17 +96,24 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   const agentOf = (origin: Parameters<typeof nameOf>[0]) =>
     nameOf(origin) || t("agent");
 
+  const defaults = { cwd: here ?? "", agentId: catalog.value?.defaultAgentId };
   const [chosen, setChosen] = useState<Origin>();
-  const origin = {
-    cwd: here ?? "",
-    ...chosen,
-    agentId: chosen?.agentId ?? catalog.value?.defaultAgentId,
-  };
+  const [lookup, setLookup] = useState<Origin>();
   const messages = useMessages(context, operations);
   const first = messages.at(NEW);
+  const origin: Origin = first.text
+    ? (first.origin ?? { cwd: "" })
+    : (chosen ?? defaults);
+  const recipient = agents.find(({ id }) => id === origin.agentId);
+  const canStart = catalog.error === undefined && recipient !== undefined;
+  function editFirst(text: string) {
+    if (!text) setChosen(origin);
+    first.edit(text, origin);
+  }
   function created({ id }: { id: string }, key?: string) {
     const stillWriting = shownPlace.current === NEW;
     first.confirmed(key, stillWriting ? id : undefined);
+    setChosen(undefined);
     if (stillWriting) go(id);
   }
   const [isFolderMissing, setFolderMissing] = useState(false);
@@ -118,6 +125,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     created,
   );
   const isFolderRefused = refusalCode(create.error) === "workspace_unavailable";
+  const picker = useRef<HTMLButtonElement>(null);
   const folder = useRef<HTMLInputElement>(null);
   const message = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -126,6 +134,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   }, [isFolderRefused]);
 
   function start() {
+    if (!canStart) return;
     if (!origin.cwd.trim()) {
       setFolderMissing(true);
       folder.current?.focus();
@@ -133,7 +142,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     }
     void create.send(
       {
-        agentId: origin.agentId,
+        agentId: recipient.id,
         cwd: origin.cwd.trim(),
         text: first.text,
       },
@@ -153,7 +162,26 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   const field = useRef<HTMLInputElement>(null);
   const opened =
     talk.value ?? sessions?.find((session) => session.id === sessionId);
-  const agent = agentOf(opened ?? origin);
+  const agent =
+    place === NEW ? (recipient?.name ?? "") : agentOf(opened ?? origin);
+
+  function initialFocus() {
+    if (place === FIND) return;
+    if (place === NEW && !create.busy && first.text) {
+      if (!recipient && agents.length) return picker;
+      if (!origin.cwd.trim()) return folder;
+    }
+    return message;
+  }
+
+  function choose(next: Origin) {
+    if (first.text) first.edit(first.text, next);
+    else setChosen(next);
+    setFolderMissing(false);
+    create.leave();
+    if (!recipient && agents.length === 1 && next.agentId === agents[0]!.id)
+      folder.current?.focus();
+  }
 
   const startButton = (
     <SplitButton
@@ -242,7 +270,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                       : t("title"),
               backLabel: t("back"),
               onBack: () => go(),
-              initialFocus: place === FIND ? undefined : message,
+              initialFocus: initialFocus(),
               children:
                 place === FIND ? (
                   <FindSession
@@ -250,8 +278,8 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                     operations={operations}
                     agents={agents}
                     agentOf={agentOf}
-                    origin={origin}
-                    onOrigin={setChosen}
+                    origin={lookup ?? defaults}
+                    onOrigin={setLookup}
                     onOpen={(id) => go(id)}
                     locale={locale}
                     t={t}
@@ -267,11 +295,8 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                           context={context}
                           agents={agents}
                           value={origin}
-                          onChange={(next) => {
-                            setChosen(next);
-                            setFolderMissing(false);
-                            create.leave();
-                          }}
+                          picker={picker}
+                          onChange={choose}
                           folder={folder}
                           error={
                             isFolderMissing
@@ -284,15 +309,28 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                           t={t}
                         />
                       ),
-                      notice: !isFolderRefused && createNotice,
+                      notice: (
+                        <>
+                          <SnapshotStatus
+                            snapshot={catalog}
+                            failed={t("agents.failed")}
+                            t={t}
+                          />
+                          {!isFolderRefused && createNotice}
+                        </>
+                      ),
                       isRunning: create.running,
-                      isHeld: create.busy,
+                      isHeld: create.busy || !canStart,
                       onStart: start,
                     }}
                     reading={talk}
                     agent={agent}
                     isAgentShown={isAgentShown}
-                    draft={messages.at(place)}
+                    draft={
+                      place === NEW
+                        ? { ...first, edit: editFirst }
+                        : messages.at(place)
+                    }
                     field={message}
                     t={t}
                   />
