@@ -146,7 +146,7 @@ export function SessionRow({
                       </time>
                     </span>
                     {project && <Fact icon="project">{project}</Fact>}
-                    {session.workspacePath && <Fact icon="folder">{session.workspacePath}</Fact>}
+                    {session.workspace.path && <Fact icon="folder">{session.workspace.path}</Fact>}
                   </span>
                 </Tooltip.Content>
               </Tooltip>
@@ -158,7 +158,7 @@ export function SessionRow({
             {title}
           </AgentRow>
           <span id={description} hidden>
-            {[project, session.workspacePath, time].filter(Boolean).join(" — ")}
+            {[project, session.workspace.path, time].filter(Boolean).join(" — ")}
           </span>
         </motion.div>
       )}

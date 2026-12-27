@@ -14,6 +14,7 @@ import { visualFilePage } from "./filePage";
 import type { Source } from "@flame/runtime-client/wire";
 import { mutationResult } from "@/test/runtimeClient";
 import { type VisualClient } from "./client";
+import type { VisualShellSessions } from "./installVisualShellFixture";
 import { type FlameClient } from "@flame/runtime-client";
 import {
   VISUAL_FILE_MENTION_DRAFT,
@@ -237,6 +238,7 @@ function visualSession(
     },
     workspace: {
       id: workspaceId,
+      repositoryId: workspaceId,
       path: VISUAL_WORKSPACE_PATH,
       availability: state === "cwd-missing" ? "unavailable" : "available",
     },
@@ -260,9 +262,11 @@ function visualAgentRuntimeGateway(
     state === "recovery" ? { key: crypto.randomUUID(), draftId: crypto.randomUUID() } : undefined;
   return {
     pendingHistory(sessionId) {
-      if (!rollback || sessionId !== initial.id) return [];
+      const history = gateway.pendingHistory(sessionId);
+      if (!rollback || sessionId !== initial.id) return history;
       const { key, draftId } = rollback;
       return [
+        ...history,
         {
           key,
           kind: "rollback",
@@ -283,8 +287,12 @@ function visualAgentRuntimeGateway(
       ];
     },
     subscribePending(notify) {
+      const stop = gateway.subscribePending(notify);
       pending.addEventListener("change", notify);
-      return () => pending.removeEventListener("change", notify);
+      return () => {
+        stop();
+        pending.removeEventListener("change", notify);
+      };
     },
     setSessionModel: async ({ sessionId, version, model }) => {
       const session = sessions.get(sessionId);
@@ -342,21 +350,7 @@ function visualAgentRuntimeGateway(
     previewSessionFork: (proposal, signal) => gateway.previewSessionFork(proposal, signal),
     listAvailableTaskWorktrees: (source, signal) =>
       gateway.listAvailableTaskWorktrees(source, signal),
-    forkSession: async ({ proposal: { sessionId }, worktree }) => {
-      const session = sessions.get(sessionId);
-      if (!session) throw new Error("Visual Session is unavailable");
-      const id = `${session.id}_fork`;
-      const target = worktree?.plannedRoot;
-      sessions.set(id, {
-        ...session,
-        id,
-        version: "visual_1",
-        workspace: target?.hostPath
-          ? { id: target.id, path: target.hostPath, availability: "available" }
-          : session.workspace,
-      });
-      return id;
-    },
+    forkSession: (review) => gateway.forkSession(review),
     loadSessionMaterial: async () => {
       throw new Error("The visual fixture publishes the session view itself");
     },
@@ -552,8 +546,10 @@ type AgentProjectionStore = ReturnType<VisualClient["agent"]["projection"]["stor
 
 // A recorded view replaces the Session's projection the way a fresh read would.
 function publishVisualView(store: AgentProjectionStore, view: AgentSessionView, failure: string) {
-  const refresh = store.beginViewRefresh(VISUAL_SESSION_ID, "invalidate");
-  if (!refresh || store.commitViewRefresh(VISUAL_SESSION_ID, refresh, view) !== "committed")
+  const id = view.session?.id;
+  if (!id) throw new Error(failure);
+  const refresh = store.beginViewRefresh(id, "invalidate");
+  if (!refresh || store.commitViewRefresh(id, refresh, view) !== "committed")
     throw new Error(failure);
 }
 
@@ -583,6 +579,7 @@ export async function installVisualAgentFixture(
   fileListState?: VisualFileListState,
   arrival?: "question" | "reply" | "search" | "stream",
   withoutPlugins: ReadonlySet<string> = new Set(),
+  shell?: VisualShellSessions,
 ) {
   const waiting =
     arrival === "question"
@@ -611,7 +608,8 @@ export async function installVisualAgentFixture(
   seedCommandOutput(snapshot, commandOutput);
   const projectless = state === "empty" || state === "runtime-down";
   const initial = visualSession(state, snapshot);
-  const sessions = new Map(projectless ? [] : [[initial.id, initial]]);
+  const sessions = shell?.byId ?? new Map<string, AgentSessionSummary>();
+  if (!projectless) sessions.set(initial.id, initial);
   const goalAuthor = {
     installationId: "ed7c6993-768d-454d-adf8-34fbdb263c87",
     release: "f".repeat(64),
@@ -719,6 +717,20 @@ export async function installVisualAgentFixture(
   const store = visual.agent.projection.store.getState();
   store.ensureSession(VISUAL_SESSION_ID);
   publishVisualView(store, view, `Failed to install visual agent state "${state}"`);
+  if (shell) {
+    shell.copied = (session) => {
+      const source = projectRuntimeAgentSnapshot(snapshot);
+      const scope = { sessionId: session.id, historyId: session.historyId };
+      const copy = projectAgentSessionSnapshot({
+        ...source,
+        session,
+        items: source.items.map((item) => ({ ...item, ...scope })),
+        runs: source.runs.map((run) => ({ ...run, ...scope })),
+      });
+      store.ensureSession(session.id);
+      publishVisualView(store, copy, "Failed to publish the copied session");
+    };
+  }
   const rootStopPresentation = new URLSearchParams(location.search).get("root-stop");
   let rootStopInvocations = 0;
   const cancelPresentation = new URLSearchParams(location.search).get("subagent-cancel");

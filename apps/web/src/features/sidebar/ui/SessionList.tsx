@@ -14,7 +14,7 @@ import { type WorkSession } from "@/features/navigation/public/workIndex";
 const VISIBLE_CAP = 5;
 
 function distinctFolderLabels(sessions: readonly WorkSession[]): string[] | undefined {
-  const paths = sessions.map((session) => session.workspacePath);
+  const paths = sessions.map((session) => session.workspace.path);
   const labels = workspaceLabels(paths);
   if (paths.length < 2 || labels.size !== paths.length || paths.some((path) => !path)) {
     return undefined;

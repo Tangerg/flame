@@ -197,6 +197,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
         return [
           {
             kind: "fork",
+            newTask: intent.newTask,
             key: original.idempotencyKey,
             historyId: intent.historyId,
             runId: intent.boundary.runId,

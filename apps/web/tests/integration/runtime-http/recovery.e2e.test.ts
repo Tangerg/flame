@@ -14,6 +14,7 @@ import {
   createFlameClient,
   createHttpTransport,
   createSidecarClient,
+  mutationSettlementIsUnknown,
   type FlameClient,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
@@ -448,6 +449,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       return access.getDraftPlace()?.folder?.workspaceId;
     };
     try {
+      await expect(
+        readRuntimeSessionSummary(fixture.client, session.card.session.id),
+      ).resolves.toMatchObject({
+        workspace: { id: session.card.session.workspaceId, repositoryId: undefined },
+      });
       expect(await nextFolder()).toBe(session.card.session.workspaceId);
       await rename(path, `${path}-moved`);
       const next = await nextFolder();
@@ -1015,6 +1021,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       }),
       { capabilities: () => fixture.discovery, mutationStorage: storage },
     );
+    const web = openWebSession(remote, sessionId);
+    const { access, dependencies } = web.agent;
     try {
       const started = await client.runs.start({
         target: await fixture.startTarget(sessionId),
@@ -1031,7 +1039,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         });
       const first = "First private fork title";
       const next = "Second destination";
-      await expect(remote.history.fork(await preview(first))).rejects.toThrow();
+      await expect(dependencies.runtime.forkSession(await preview(first))).rejects.toSatisfy(
+        mutationSettlementIsUnknown,
+      );
       loseFirst = false;
       const [original] = remote.history.pendingForks(sessionId);
       expect(original?.intent).toMatchObject({
@@ -1046,14 +1056,29 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       const second = await remote.history.fork(await preview(next));
       forks.push(asSessionId(second.session.id));
       expect(second.session.title).toBe(next);
-      const recovered = await original!.recover();
-      forks.push(asSessionId(recovered.session.id));
-      expect(recovered.session.title).toBe(first);
-      expect(recovered.session.id).not.toBe(second.session.id);
+      const pending = access.pendingHistory(sessionId);
+      expect(pending).toMatchObject([
+        {
+          kind: "fork",
+          key: writes[0],
+          newTask: false,
+          runId: started.runId,
+          historyId: session.historyId,
+        },
+      ]);
+      const { forkedId } = await pending[0]!.recover();
+      if (!forkedId) throw new Error("Missing recovered copy");
+      forks.push(asSessionId(forkedId));
+      expect(access.getActiveSessionId()).toBe(forkedId);
+      const { card } = await client.sessions.get(asSessionId(forkedId));
+      expect(card.session.title).toBe(first);
+      expect(card.session.id).not.toBe(second.session.id);
+      expect(access.pendingHistory(sessionId)).toEqual([]);
       expect(writes).toHaveLength(2);
       expect(new Set(writes).size).toBe(2);
       expect(storage.size).toBe(0);
     } finally {
+      web.dispose();
       await remote.close();
       for (const id of forks.reverse())
         await client.sessions.delete(await fixture.deletionTarget(id));
@@ -1073,6 +1098,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       workspaceId: await fixture.resolveWorkspaceId(root),
     });
     const sessionId = asSessionId(session.card.session.id);
+    expect((await readRuntimeSessionSummary(client, sessionId))?.workspace.repositoryId).toBe(
+      session.card.session.workspaceId,
+    );
     const text = "Original rollback text";
     const input = await stageInput(client, [
       { kind: "text", text },

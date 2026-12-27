@@ -531,10 +531,12 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         );
         return <VisualShellFixture state={workIndexState} />;
       }
-      const [{ VisualAgentStateFixture }, { installVisualAgentFixture }] = await Promise.all([
-        import("./VisualAgentStateFixture"),
-        import("./installVisualAgentFixture"),
-      ]);
+      const [{ VisualAgentStateFixture }, { installVisualAgentFixture }, { VisualShellSessions }] =
+        await Promise.all([
+          import("./VisualAgentStateFixture"),
+          import("./installVisualAgentFixture"),
+          import("./installVisualShellFixture"),
+        ]);
       const output = query.has("long-output")
         ? Array.from({ length: 50_000 }, (_, index) =>
             index === 31_415
@@ -574,12 +576,14 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         if (plugin !== "coding-prompts" && plugin !== "goals" && plugin !== "genui")
           throw new Error(`The Agent fixture cannot withdraw "${plugin}"`);
       extendRecordedSource(snapshot);
+      const sessions = new VisualShellSessions("empty", null);
       const runtimeClient = await installVisualRuntimeClient(
         snapshot,
         VISUAL_CAPABILITIES,
         async () => {
           throw new Error("The Agent fixture has no workspace diff read");
         },
+        sessions,
       );
       const { view, delivery } = await installVisualAgentFixture(
         visualClient,
@@ -591,6 +595,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         fileListState,
         questionArrival ? "question" : streamArrival ? "stream" : (evidenceArrival ?? undefined),
         withoutPlugins,
+        sessions,
       );
       visualClient.workspace.layout.setState({
         sidebarCollapsed: !sidebarOpen,

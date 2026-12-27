@@ -89,6 +89,7 @@ export interface RecoveredOpening {
 export interface PendingHistoryAction {
   key: string;
   kind: "fork" | "rollback";
+  newTask?: boolean;
   historyId: string;
   scope?: string;
   runId?: string;

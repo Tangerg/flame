@@ -13,7 +13,7 @@ export interface WorkSession extends SessionListEntry, ObservedSession {
   pendingReviews?: number;
   preferences: AgentSessionSummary["preferences"];
   projectName?: string;
-  workspacePath: string;
+  workspace: AgentSessionSummary["workspace"];
   time: string;
 }
 

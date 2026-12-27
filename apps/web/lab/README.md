@@ -31,7 +31,11 @@ captured link:
   confirmation, so select a destination again. Try `fork=empty` for no
   available worktrees, `fork=unread` for a failed preview or `fork=expired`
   for a rejected confirmation. Choose a new worktree to inspect the full
-  patch, including a rename and a binary file.
+  patch, including a rename and a binary file. Open the menu for “Trace
+  replay recovery” to copy a conversation in a folder without a Git repository.
+- `/lab/fixture.html?fixture=agent&state=idle&fork=lost` to lose the response
+  after creating a copy. Open the original session and resume from the notice
+  above the composer. The copy should open with the same conversation.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
   close a picture with the keyboard. Use `pane=notifications` to check the
   current permission and preview the chime. Enabling system notifications

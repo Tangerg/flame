@@ -634,7 +634,12 @@ export function createVisualRuntimeTransport(
           forkScenario = undefined;
           throw new VisualRefusal("preview_expired", "Preview expired", true);
         }
-        return configuration.shell.fork(forkReview, worktrees);
+        const copy = configuration.shell.fork(forkReview, worktrees);
+        if (forkScenario === "lost") {
+          forkScenario = undefined;
+          throw new VisualLostReply(copy);
+        }
+        return copy;
       }
       if (request.method === "tasks.list") {
         if (forkScenario === "empty") return { items: [], sources: [] };

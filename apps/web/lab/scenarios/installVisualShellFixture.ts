@@ -145,7 +145,8 @@ const SESSIONS: AgentSessionSummary[] = [
 ];
 
 export class VisualShellSessions {
-  rows: AgentSessionSummary[];
+  readonly byId = new Map<string, AgentSessionSummary>();
+  copied?: (copy: SessionCard["session"]) => void;
   private unavailable?: string;
   private version = 7;
 
@@ -153,7 +154,11 @@ export class VisualShellSessions {
     readonly state: VisualWorkIndexState,
     private rename: string | null,
   ) {
-    this.rows = state === "populated" ? SESSIONS : [];
+    if (state === "populated") for (const row of SESSIONS) this.byId.set(row.id, row);
+  }
+
+  get rows() {
+    return Array.from(this.byId.values());
   }
 
   includeWorktrees(trees: VisualWorktrees) {
@@ -163,14 +168,11 @@ export class VisualShellSessions {
       const path = id && trees.workspace(id)?.root.hostPath;
       if (!id || !path) continue;
       for (const { session: row, activity } of trees.sessions(id)) {
-        this.rows = [
-          ...this.rows,
-          {
-            ...session(row.id, row.title, activity, path, row.lastActivityAt),
-            isolated: true,
-            workspace: { id, path, availability: "available" },
-          },
-        ];
+        this.byId.set(row.id, {
+          ...session(row.id, row.title, activity, path, row.lastActivityAt),
+          isolated: true,
+          workspace: { id, path, repositoryId: task.sourceId, availability: "available" },
+        });
       }
     }
   }
@@ -204,7 +206,7 @@ export class VisualShellSessions {
   }
 
   update({ sessionId, version, title }: UpdateSessionRequest) {
-    const row = this.rows.find(({ id }) => id === sessionId);
+    const row = this.byId.get(sessionId);
     if (!row) throw new VisualRefusal("not_found", "Session not found", true);
     const scenario = this.rename;
     this.rename = null;
@@ -226,7 +228,7 @@ export class VisualShellSessions {
   }
 
   fork({ proposal, worktree, preview }: HistoryPreview, trees: VisualWorktrees): Forked {
-    const row = this.rows.find(({ id }) => id === proposal.sessionId);
+    const row = this.byId.get(proposal.sessionId);
     if (!row || row.historyId !== proposal.historyId || row.version !== proposal.sourceVersion)
       throw new VisualRefusal("version_conflict", "The session changed.", true);
     const target = worktree?.plannedRoot;
@@ -238,9 +240,11 @@ export class VisualShellSessions {
       "14:30",
     );
     copy.workspace.id = worktree?.task.workspaceId ?? row.workspace.id;
+    copy.workspace.repositoryId = row.workspace.repositoryId;
     copy.isolated = !!worktree || row.isolated;
     const saved = this.replace(copy);
     if (worktree) trees.registerFork(worktree, saved);
+    this.copied?.(saved.session);
     return {
       source: { sessionId: row.id, historyId: row.historyId },
       session: saved.session,
@@ -256,9 +260,7 @@ export class VisualShellSessions {
 
   private replace(row: AgentSessionSummary) {
     const next = { ...row, version: "visual_" + ++this.version };
-    this.rows = this.rows.some(({ id }) => id === row.id)
-      ? this.rows.map((current) => (current.id === next.id ? next : current))
-      : [next, ...this.rows];
+    this.byId.set(next.id, next);
     queryClient.setQueryData([AGENT_SESSIONS_KEY], this.rows);
     queryClient.setQueryData([AGENT_SESSION_SUMMARY_KEY, next.id], next);
     return this.catalog.find(({ session }) => session.id === next.id)!;
@@ -282,6 +284,7 @@ function session(
     status,
     workspace: {
       id: FOLDERS.find((folder) => folder.path === cwd)?.id,
+      repositoryId: cwd === "/Users/visual/scope" ? VISUAL_WORKSPACE_ID : undefined,
       path: cwd,
       availability: "available",
     },
@@ -326,7 +329,7 @@ function dataProviderPlugin(
         key: AGENT_SESSION_SUMMARY_KEY,
         fetcher: async (params) => {
           const id = requiredParams<string>(AGENT_SESSION_SUMMARY_KEY, params);
-          return sessions.rows.find((session) => session.id === id) ?? null;
+          return sessions.byId.get(id) ?? null;
         },
       });
     },

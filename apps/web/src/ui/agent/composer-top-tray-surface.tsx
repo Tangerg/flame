@@ -23,6 +23,7 @@ const styles = stylex.create({
   fold: { minWidth: 0, minHeight: 0, overflow: "clip" },
   notice: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     minWidth: 0,
@@ -32,6 +33,8 @@ const styles = stylex.create({
   },
   state: {
     display: "flex",
+    flexGrow: 1,
+    flexBasis: "min(100%, 12rem)",
     alignItems: "center",
     minWidth: 0,
     minHeight: "var(--control-height-sm)",
@@ -40,7 +43,7 @@ const styles = stylex.create({
     color: color.muted,
   },
   text: { minWidth: 0, overflowWrap: "anywhere" },
-  action: { flexShrink: 0 },
+  action: { minWidth: 0, maxWidth: "100%", marginInlineStart: "auto" },
 });
 
 export function AgentComposerTray({ children }: { children: ReactNode }) {

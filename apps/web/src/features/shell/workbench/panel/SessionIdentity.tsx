@@ -80,7 +80,6 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
         session={{
           ...session,
           workspaceId: session.workspace.id,
-          workspacePath: session.workspace.path,
         }}
         renderTarget={header}
         renderTrigger={(ref, name) => (

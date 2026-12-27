@@ -16,10 +16,19 @@ import {
 import { useCodeActionLabels } from "@/ui/index";
 import { radius, space } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
-import { isErrorType } from "@flame/runtime-client";
+import {
+  isErrorType,
+  MutationJournalOwnershipError,
+  mutationSettlementIsUnknown,
+} from "@flame/runtime-client";
 import type { ObservedSession } from "@/features/agent/public/sessionView";
-import { useSessionFork, type SessionForkReview } from "@/features/agent/public/session";
+import {
+  useSessionFork,
+  type AgentSessionSummary,
+  type SessionForkReview,
+} from "@/features/agent/public/session";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
+import { useComposer } from "@/features/composer/public/composer";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { useT } from "@/lib/i18n";
@@ -43,13 +52,16 @@ type WorktreeReview =
 
 interface ReviewError {
   message: string;
-  reopen?: boolean;
+  action?: "reopen" | "check";
 }
 
 function reviewError(failure: unknown, fallback: string): ReviewError {
   return {
     message: rpcErrorText(failure) ?? fallback,
-    reopen: isErrorType(failure, "history_changed") || isErrorType(failure, "version_conflict"),
+    action:
+      isErrorType(failure, "history_changed") || isErrorType(failure, "version_conflict")
+        ? "reopen"
+        : undefined,
   };
 }
 
@@ -58,19 +70,24 @@ export function SessionForkDialog({
   close,
   finalFocus,
 }: {
-  session: ObservedSession & { workspacePath: string };
+  session: ObservedSession & Pick<AgentSessionSummary, "workspace">;
   close(): void;
   finalFocus(): HTMLElement | false;
 }) {
   const t = useT();
-  const { workspaceId, workspacePath, projectId } = session;
+  const {
+    workspaceId,
+    workspace: { path: workspacePath, repositoryId },
+    projectId,
+  } = session;
   const title = t("session.fork.title");
   const codeLabels = useCodeActionLabels();
   const selectedLocation = useRef<HTMLButtonElement>(null);
   const { preview, listWorktrees, confirm } = useSessionFork();
   const actions = useWorkIndexActions();
+  const composer = useComposer();
   const available = useRuntimeCommandsAvailable();
-  const canUseWorktrees = useRuntimeCapability("git") && !!workspaceId;
+  const canUseWorktrees = useRuntimeCapability("git") && !!workspaceId && !!repositoryId;
   const [choice, setChoice] = useState<Location>("shared");
   const [open, setOpen] = useState(true);
   const onClosed = useRef<(() => void) | null>(null);
@@ -78,7 +95,8 @@ export function SessionForkDialog({
   const [review, setReview] = useState<WorktreeReview>();
   const [error, setError] = useState<ReviewError>();
   const [submitting, setSubmitting] = useState(false);
-  const reopen = error?.reopen === true;
+  const check = error?.action === "check";
+  const locked = submitting || !!error?.action;
   const location = canUseWorktrees ? choice : "shared";
 
   useEffect(() => {
@@ -137,10 +155,18 @@ export function SessionForkDialog({
   const existingLabels = workspaceLabels(existing?.map((tree) => tree.path) ?? []);
   const loading = available && !!workspaceId && !existing && !proposal && !error;
   const canSubmit =
-    available && Boolean(destination && (selectedWorktree || proposal)) && !submitting && !reopen;
+    check || (available && Boolean(destination && (selectedWorktree || proposal)) && !locked);
 
   const apply = async () => {
     if (!canSubmit) return;
+    if (check) {
+      onClosed.current = () => {
+        actions.selectSession(session.id);
+        composer.focus();
+      };
+      setOpen(false);
+      return;
+    }
     setSubmitting(true);
     setError(undefined);
     try {
@@ -163,17 +189,27 @@ export function SessionForkDialog({
       } else return;
       setOpen(false);
     } catch (failure) {
-      if (isErrorType(failure, "workspace_changed")) {
+      if (
+        proposal &&
+        (mutationSettlementIsUnknown(failure) || failure instanceof MutationJournalOwnershipError)
+      ) {
+        setError({
+          message: t(
+            proposal.kind === "new" ? "session.unfinished.worktree" : "session.unfinished.fork",
+          ),
+          action: "check",
+        });
+      } else if (isErrorType(failure, "workspace_changed")) {
         setReview(undefined);
         setError(
           location === "shared"
-            ? { message: t("session.fork.folderChanged"), reopen: true }
+            ? { message: t("session.fork.folderChanged"), action: "reopen" }
             : { message: t("session.fork.worktreeChanged") },
         );
       } else {
         const problem = reviewError(failure, t("session.error.fork"));
         if (
-          problem.reopen ||
+          problem.action === "reopen" ||
           isErrorType(failure, "preview_changed") ||
           isErrorType(failure, "preview_expired")
         )
@@ -185,40 +221,48 @@ export function SessionForkDialog({
     }
   };
 
-  const failure = !available
-    ? t("rpcError.unreachable")
-    : !workspaceId || (location === "shared" && !workspacePath)
-      ? t("rpcError.workspace_unavailable")
-      : error?.message;
-  const retry = available && error && !reopen && !review;
+  const failure = check
+    ? error.message
+    : !available
+      ? t("rpcError.unreachable")
+      : !workspaceId || (location === "shared" && !workspacePath)
+        ? t("rpcError.workspace_unavailable")
+        : error?.message;
+  const retry = available && error && !error.action && !review;
 
   return (
     <FormDialog
       open={open}
       title={title}
-      initialFocus={selectedLocation}
-      finalFocus={finalFocus}
+      initialFocus={canUseWorktrees ? selectedLocation : undefined}
+      finalFocus={() => (onClosed.current ? false : finalFocus())}
       onClose={() => setOpen(false)}
       onOpenChangeComplete={(visible) => {
         if (visible) return;
         close();
         onClosed.current?.();
       }}
-      submitLabel={t(location === "existing" ? "session.fork.start" : "session.fork.confirm")}
-      cancelLabel={t("common.cancel")}
+      submitLabel={t(
+        check
+          ? "session.fork.returnToSource"
+          : location === "existing"
+            ? "session.fork.start"
+            : "session.fork.confirm",
+      )}
+      cancelLabel={t(check ? "common.close" : "common.cancel")}
       onSubmit={() => void apply()}
       disabled={!canSubmit}
       isPending={submitting}
       feedback={
         failure && (
           <Notice
-            status="danger"
+            status={check ? "warning" : "danger"}
             action={
               retry
                 ? {
                     label: t("common.retry"),
                     onClick: () => setError(undefined),
-                    finalFocus: selectedLocation,
+                    finalFocus: canUseWorktrees ? selectedLocation : undefined,
                   }
                 : undefined
             }
@@ -228,83 +272,93 @@ export function SessionForkDialog({
         )
       }
     >
-      <ChoiceList
-        multiple={false}
-        value={[location]}
-        values={choices.map(({ value }) => value)}
-        aria-label={t("session.directory.path")}
-        pending={submitting || reopen}
-        onValueChange={([value]) => {
-          const next = choices.find((entry) => entry.value === value)?.value;
-          if (next && next !== location) {
-            setChoice(next);
-            setReview(undefined);
-            setError(undefined);
-            setExistingId(null);
-          }
-        }}
-      >
-        {choices.map(({ value, label, description }) => (
-          <ChoiceOption
-            key={value}
-            ref={value === location ? selectedLocation : undefined}
-            multiple={false}
-            value={value}
-            selected={value === location}
-            label={label}
-            description={description}
-            pending={submitting || reopen}
-          />
-        ))}
-      </ChoiceList>
-      <div {...stylex.props(styles.destination)}>
-        {loading && (
-          <SkeletonGroup label={t("common.loading")}>
-            <Skeleton {...stylex.props(styles.pending)} />
-          </SkeletonGroup>
-        )}
-        {existing &&
-          (existing.length > 0 ? (
-            <FormField label={t("session.fork.chooseWorktree")}>
-              <Select
-                placeholder={t("session.fork.chooseWorktree")}
-                disabled={submitting}
-                value={selectedWorktree?.id ?? null}
-                onValueChange={(id) => {
-                  setExistingId(id);
-                  setError(undefined);
-                }}
-                options={existing.map((tree) => {
-                  const folder = existingLabels.get(tree.path) ?? tree.path;
-                  return {
-                    value: tree.id,
-                    label: tree.title ?? folder,
-                    description: tree.title && folder,
-                    title: tree.path,
-                  };
-                })}
-              />
-            </FormField>
-          ) : (
-            <Metadata role="status">{t("session.fork.noWorktrees")}</Metadata>
+      {check ? null : canUseWorktrees ? (
+        <ChoiceList
+          multiple={false}
+          value={[location]}
+          values={choices.map(({ value }) => value)}
+          aria-label={t("session.directory.path")}
+          pending={locked}
+          onValueChange={([value]) => {
+            const next = choices.find((entry) => entry.value === value)?.value;
+            if (next && next !== location) {
+              setChoice(next);
+              setReview(undefined);
+              setError(undefined);
+              setExistingId(null);
+            }
+          }}
+        >
+          {choices.map(({ value, label, description }) => (
+            <ChoiceOption
+              key={value}
+              ref={value === location ? selectedLocation : undefined}
+              multiple={false}
+              value={value}
+              selected={value === location}
+              label={label}
+              description={description}
+              pending={locked}
+            />
           ))}
-        {destination && (
-          <Metadata>
-            <code dir="ltr" {...stylex.props(styles.path)}>
-              {destination}
-            </code>
-          </Metadata>
-        )}
-        {proposal?.kind === "new" && proposal.patch && (
-          <Disclosure summary={t("session.fork.reviewPatch")}>
-            <div {...stylex.props(styles.patch)}>
-              <CodeBlock label={t("session.fork.reviewPatch")} language="diff" labels={codeLabels}>
-                {proposal.patch}
-              </CodeBlock>
-            </div>
-          </Disclosure>
-        )}
-      </div>
+        </ChoiceList>
+      ) : (
+        <p>{t("session.fork.sharedDescription")}</p>
+      )}
+      {!check && (
+        <div {...stylex.props(styles.destination)}>
+          {loading && (
+            <SkeletonGroup label={t("common.loading")}>
+              <Skeleton {...stylex.props(styles.pending)} />
+            </SkeletonGroup>
+          )}
+          {existing &&
+            (existing.length > 0 ? (
+              <FormField label={t("session.fork.chooseWorktree")}>
+                <Select
+                  placeholder={t("session.fork.chooseWorktree")}
+                  disabled={submitting}
+                  value={selectedWorktree?.id ?? null}
+                  onValueChange={(id) => {
+                    setExistingId(id);
+                    setError(undefined);
+                  }}
+                  options={existing.map((tree) => {
+                    const folder = existingLabels.get(tree.path) ?? tree.path;
+                    return {
+                      value: tree.id,
+                      label: tree.title ?? folder,
+                      description: tree.title && folder,
+                      title: tree.path,
+                    };
+                  })}
+                />
+              </FormField>
+            ) : (
+              <Metadata role="status">{t("session.fork.noWorktrees")}</Metadata>
+            ))}
+          {destination && (
+            <Metadata>
+              <code dir="ltr" {...stylex.props(styles.path)}>
+                {destination}
+              </code>
+            </Metadata>
+          )}
+          {proposal?.kind === "new" && proposal.patch && (
+            <Disclosure summary={t("session.fork.reviewPatch")}>
+              <div {...stylex.props(styles.patch)}>
+                <CodeBlock
+                  label={t("session.fork.reviewPatch")}
+                  language="diff"
+                  labels={codeLabels}
+                >
+                  {proposal.patch}
+                </CodeBlock>
+              </div>
+            </Disclosure>
+          )}
+        </div>
+      )}
     </FormDialog>
   );
 }

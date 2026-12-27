@@ -67,7 +67,7 @@ function toWorkSession(
     preferences: session.preferences,
     ...(session.projectId ? { projectId: session.projectId } : {}),
     workspaceId: session.workspace.id,
-    workspacePath: session.workspace.path,
+    workspace: session.workspace,
     time: session.time,
   };
 }

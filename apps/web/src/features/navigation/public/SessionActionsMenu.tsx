@@ -49,7 +49,7 @@ type SessionTarget = CapturedSession &
   SessionListEntry &
   ObservedSession & {
     preferences: AgentSessionSummary["preferences"];
-    workspacePath: string;
+    workspace: AgentSessionSummary["workspace"];
     lastRootId?: string;
   };
 
@@ -112,7 +112,7 @@ export function SessionActionsMenu({
     id,
     version,
     title: rawTitle,
-    workspacePath,
+    workspace: { path: workspacePath },
     preferences: { favorite },
   } = session;
   const title = sessionDisplayTitle(t, rawTitle);
