@@ -229,21 +229,25 @@ func (b *browser) screencast(ctx context.Context, running, enabled bool) error {
 		Format: proto.PageStartScreencastFormatJpeg, Quality: new(88),
 		MaxWidth: new(2560), MaxHeight: new(1920),
 	}
-	// Page.navigate can return before the new renderer attaches. A pane
-	// revealed in that gap has to subscribe on the incoming document.
-	document := b.chrome.document.Load()
-	err := start.Call(page)
-	if !errors.Is(err, cdp.ErrNotAttachedToActivePage) {
-		return err
-	}
-	for document == b.chrome.document.Load() {
+	// A navigation can commit before Chrome attaches the new renderer.
+	// Only the main frame's next default execution context can release a
+	// subscription that Chrome refused during the swap.
+	for {
+		// An earlier notification belongs to a renderer we can try now.
 		select {
-		case <-b.chrome.commits:
+		case <-b.chrome.rendererReady:
+		default:
+		}
+		err := start.Call(page)
+		if !errors.Is(err, cdp.ErrNotAttachedToActivePage) {
+			return err
+		}
+		select {
+		case <-b.chrome.rendererReady:
 		case <-ctx.Done():
 			return errors.Join(err, ctx.Err())
 		}
 	}
-	return start.Call(page)
 }
 
 // Every frame is acknowledged, even one that cannot be described: Chrome stops

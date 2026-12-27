@@ -60,7 +60,7 @@ type chromium struct {
 	client        *cdp.Client
 	frames        chan screencastFrame
 	routes        chan struct{}
-	commits       chan struct{}
+	rendererReady chan struct{}
 	document      atomic.Uint64
 	history       atomic.Uint64
 	diagnostics   browserDiagnostics
@@ -146,7 +146,7 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 	process := &chromium{
 		cmd: cmd, reader: reader, input: input, directory: directory, client: client,
 		exited: make(chan struct{}), frames: make(chan screencastFrame, screencastFramesInFlight),
-		routes: make(chan struct{}, 1), commits: make(chan struct{}, 1),
+		routes: make(chan struct{}, 1), rendererReady: make(chan struct{}, 1),
 	}
 	go func() {
 		defer close(process.frames)
@@ -160,8 +160,16 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 					mainFrame = navigation.Frame.ID
 					unreachable = navigation.Frame.UnreachableURL != ""
 					process.navigated()
+				}
+			case "Runtime.executionContextCreated":
+				var created proto.RuntimeExecutionContextCreated
+				if mainFrame == "" || json.Unmarshal(e.Params, &created) != nil || created.Context == nil {
+					continue
+				}
+				aux := created.Context.AuxData
+				if aux["isDefault"].Bool() && aux["frameId"].Str() == string(mainFrame) {
 					select {
-					case process.commits <- struct{}{}:
+					case process.rendererReady <- struct{}{}:
 					default:
 					}
 				}
