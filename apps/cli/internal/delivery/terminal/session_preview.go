@@ -74,7 +74,7 @@ func previewSession(snapshot conversation.View, unsent authoring.Message, presen
 	if outcomeWarning(conversation.OutcomeOf(latest)) != "" {
 		preview.attention = append(preview.attention, newOutcomeBlock(presentation, history[latest.ID]))
 	}
-	for _, block := range slices.Backward(conversation.Readable(snapshot.Transcript)) {
+	for _, block := range slices.Backward(conversation.Readable(snapshot.Transcript())) {
 		if block.RunID != latest.ID {
 			continue
 		}

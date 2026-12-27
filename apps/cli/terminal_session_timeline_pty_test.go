@@ -148,6 +148,39 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	waitForVisibleTerminalText(t, terminal, "Saved run", middleRequest)
 	writeTerminalInput(t, terminal, "\x1b")
 	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
+	// Scroll from the live window through the middle of a Run and into
+	// the previous one. Each prepend keeps the old first message in view.
+	const draft = "keep this draft while reading"
+	const top = "\x1b[1;5H"
+	writeTerminalInput(t, terminal, draft)
+	waitForVisibleTerminalText(t, terminal, draft)
+	writeTerminalInput(t, terminal, top)
+	size := len(recent.Items.Data)
+	waitForVisibleTerminalText(t, terminal, draft, fmt.Sprintf("earlier messages loaded · %d items", size))
+	for shown := size; shown < len(artifact.Items); shown += size {
+		anchor := artifact.Items[len(artifact.Items)-shown].Body.Blocks[0].Text
+		notice := "start of conversation loaded"
+		if shown+size < len(artifact.Items) {
+			notice = fmt.Sprintf("earlier messages loaded · %d items", shown+size)
+		}
+		writeTerminalInput(t, terminal, top)
+		waitForVisibleTerminalText(t, terminal, draft, anchor, notice)
+	}
+	writeTerminalInput(t, terminal, "\x1b[5~")
+	waitForVisibleTerminalText(t, terminal, draft, middleRequest)
+	writeTerminalInput(t, terminal, top)
+	waitForVisibleTerminalText(t, terminal, draft, firstRequest, firstAnswer)
+	const title = "Renamed while reading"
+	if _, err := client.UpdateSession(ctx, protocol.UpdateSessionRequest{
+		SessionID: sessionID, Version: recent.Info.Version, Title: new(title),
+	}, protocol.CommandOptions{IdempotencyNamespace: discovery.Scope, IdempotencyKey: "fixture-command-rename-while-reading"}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, terminal, title, draft, firstRequest, firstAnswer)
+	writeTerminalInput(t, terminal, "\x1b[1;5F")
+	waitForVisibleTerminalText(t, terminal, draft, latestRequest)
+	writeTerminalInput(t, terminal, "\x15")
+	waitForVisibleTerminalText(t, terminal, "Ask flame", latestRequest)
 	writeTerminalInput(t, terminal, "/feedback {\"rating\":\"positive\"}\r")
 	waitForVisibleTerminalText(t, terminal, "recorded the feedback")
 

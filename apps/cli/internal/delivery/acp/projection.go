@@ -64,7 +64,7 @@ func (p *projection) Update(update conversation.SessionUpdate) error {
 	}
 	snapshot := *update.Snapshot
 	roots := snapshot.Roots()
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		if roots[block.RunID] == p.root {
 			if err := p.block(block, block.RunID == p.root, false); err != nil {
 				return err
@@ -76,7 +76,7 @@ func (p *projection) Update(update conversation.SessionUpdate) error {
 
 func (p *projection) replay(snapshot conversation.View) error {
 	roots := snapshot.Roots()
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		if block.Status == conversation.BlockStatusRunning {
 			continue
 		}

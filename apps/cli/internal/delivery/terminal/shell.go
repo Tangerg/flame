@@ -100,6 +100,9 @@ func (a *app) newShellView(version string) *shellView {
 		FocusChanged: func(has bool) { s.transcript.Focus(has) },
 		Preview: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
+			if ok && mouse.Action == input.WheelUp {
+				return s.transcript.wheel(event)
+			}
 			// A repaint can overtake a press that still targets this pane.
 			// Focus must follow the same press that opens the reader.
 			return scene.EventResult{Focus: ok && mouse.Presses(input.ButtonLeft)}
@@ -126,7 +129,7 @@ func (a *app) newShellView(version string) *shellView {
 		Element: scene.ElementConfig{
 			Enabled: func() bool { return !a.search.bar.Alive() },
 			Preview: a.handlePaste,
-			Handle:  func(event scene.Event) scene.EventResult { return scrollFromMargin(event, s.transcript.content) },
+			Handle:  func(event scene.Event) scene.EventResult { return s.transcript.wheel(event) },
 		},
 		Layout: func(space scene.Space, items []scene.Item) []image.Rectangle {
 			return s.layout(space.Point, items, a.search.bar.Alive())

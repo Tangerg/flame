@@ -393,6 +393,7 @@ func (a *app) buildInterface(appearance terminalAppearance, version string) {
 
 func (a *app) wireTranscript(transcript *transcriptView) {
 	transcript.keys = transcriptKeys(a.settings.UI.VimMode)
+	transcript.earlier = a.loadEarlier
 	transcript.reader = a.reader
 	transcript.openOutput = func(entry *transcriptEntry) {
 		if a.transcript == transcript && !a.stack.hasModal() {
@@ -565,6 +566,10 @@ func (a *app) currentTranscript() *transcriptView { return a.transcript }
 
 func (a *app) presentTranscript(transcript *transcriptView) *transcriptView {
 	a.timeline.dialog.Dismiss()
+	return a.replaceTranscript(transcript)
+}
+
+func (a *app) replaceTranscript(transcript *transcriptView) *transcriptView {
 	previous := a.transcript
 	a.transcript = transcript
 	a.wireTranscript(transcript)

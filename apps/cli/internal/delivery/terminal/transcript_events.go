@@ -12,10 +12,8 @@ import (
 )
 
 func acceptsTextPreview(snapshot conversation.View, runID, itemID string) bool {
-	for _, block := range snapshot.Transcript {
-		if block.ID == itemID {
-			return false
-		}
+	if _, recorded := snapshot.Blocks[itemID]; recorded {
+		return false
 	}
 	run, ok := snapshot.RunByID(runID)
 	return ok && run.Status == protocol.RunStatusRunning

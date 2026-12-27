@@ -43,6 +43,9 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 		}
 	}
 	t.search.Restore(t.content, previous.search.Capture(previous.content), targets)
+	if previous.search.keepsMatch(previous.content) {
+		t.search.Step(t.content, 0)
+	}
 	t.search.selectAfterScan = previous.search.selectAfterScan
 	t.search.preview = previous.search.preview
 	t.search.preview.remap(targets)

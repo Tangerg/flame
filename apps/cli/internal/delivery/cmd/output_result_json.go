@@ -82,7 +82,7 @@ func (r *resultJSONRenderer) Update(update conversation.SessionUpdate) error {
 		r.err = fmt.Errorf("render result snapshot: %w", err)
 		return r.err
 	}
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		if block.RunID == target.ID && block.Status != conversation.BlockStatusRunning && block.Kind == conversation.BlockAssistant {
 			if block.Text != "" {
 				text = append(text, block.Text)

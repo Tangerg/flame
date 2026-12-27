@@ -170,7 +170,7 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 	frame := eventRecord{
 		Type: recordRunSnapshot, RunID: target.ID, SessionID: snapshot.Info.ID, Status: string(target.Status),
 		Stopping: target.Stopping, Recovering: target.Recovering, workJSON: encodeWork(target),
-		Transcript: make([]blockFrame, 0, len(snapshot.Transcript)),
+		Transcript: make([]blockFrame, 0, len(snapshot.Items.Data)),
 		Runs:       make([]runJSONFrame, 0, len(snapshot.Items.Runs)),
 	}
 	for _, run := range snapshot.Items.Runs {
@@ -178,7 +178,7 @@ func (n *ndjsonRenderer) Update(update conversation.SessionUpdate) error {
 			frame.Runs = append(frame.Runs, encodeRun(run))
 		}
 	}
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		if n.roots[block.RunID] == n.rootID {
 			frame.Transcript = append(frame.Transcript, *encodeBlock(block))
 		}

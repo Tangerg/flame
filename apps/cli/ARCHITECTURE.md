@@ -146,6 +146,11 @@ never go out by themselves.
   reusable prose from the original user input blocks, excluding references,
   images and CLI text file blocks. The transcript retains the complete input
   for reading, copying and search.
+- [Scrolling up](internal/delivery/terminal/session_history.go) reveals
+  completed entries outside the live window before requesting older Items.
+  Each page extends the current SDK view, so changes received during the read
+  take precedence. The terminal keeps the reading position and live previews.
+  Session replacement retires the outstanding page read.
 - The [reader](internal/delivery/terminal/reader_surface.go) follows the
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns

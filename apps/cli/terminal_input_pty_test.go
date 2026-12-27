@@ -103,7 +103,7 @@ func TestInteractiveDraftSurvivesFilePickingAndHistorySearch(t *testing.T) {
 
 func submittedUserTexts(snapshot conversation.View) []string {
 	var messages []string
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		if block.Kind == conversation.BlockUser {
 			messages = append(messages, block.Text)
 		}
@@ -541,6 +541,9 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Find in the conversation", "2/2")
 	writeTerminalInput(t, session, "ANCH")
 	waitForVisibleTerminalText(t, session, "1/2", "ANCHOR first")
+	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 20}); err != nil {
+		t.Fatal(err)
+	}
 	env := append(terminalTestEnvironment(t, nil), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN="+hosted.remote.Token)
 	runTestBinary(t, binary, env, "run", "--session", id, "ANCHOR third")
 	waitForVisibleTerminalText(t, session, "Find in the conversation", "1/3", "ANCHOR first")

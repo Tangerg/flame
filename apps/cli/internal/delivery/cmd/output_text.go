@@ -72,7 +72,7 @@ func (t *textRenderer) Update(update conversation.SessionUpdate) error {
 		return t.err
 	}
 	roots := snapshot.Roots()
-	for _, block := range conversation.Readable(snapshot.Transcript) {
+	for _, block := range conversation.Readable(snapshot.Transcript()) {
 		if roots[block.RunID] == t.rootID && block.Status != conversation.BlockStatusRunning {
 			t.finish(block, block.RunID != t.rootID)
 		}

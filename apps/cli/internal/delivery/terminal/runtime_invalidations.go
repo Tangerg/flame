@@ -165,10 +165,14 @@ func (l *sessionLifecycle) failInvalidatedRefresh(err error) {
 
 func (l *sessionLifecycle) installRefreshedSnapshot(view conversation.View) error {
 	// A catalog edit leaves the local page, notices and forms in place.
-	if !l.state.running() && l.state.Info.Key() == view.Info.Key() && l.state.Workspace == view.Workspace &&
-		reflect.DeepEqual(l.state.Items, view.Items) && reflect.DeepEqual(l.state.Requests, view.Requests) {
-		l.adopt(view)
-		return nil
+	if !l.state.running() && l.state.Info.Key() == view.Info.Key() && l.state.Workspace == view.Workspace {
+		if l.root.currentTranscript().readingHistory() && !l.state.busy() && view.Info.ActiveRootID == "" && l.state.Info.LastRootID == view.Info.LastRootID {
+			view = view.WithEarlier(l.state.History())
+		}
+		if reflect.DeepEqual(l.state.Items, view.Items) && reflect.DeepEqual(l.state.Requests, view.Requests) {
+			l.adopt(view)
+			return nil
+		}
 	}
 	return l.installSnapshot(view)
 }

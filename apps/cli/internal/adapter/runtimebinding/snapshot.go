@@ -3,9 +3,10 @@ package runtimebinding
 import (
 	"context"
 	"fmt"
-	"slices"
+	"maps"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -26,21 +27,35 @@ func (r *Connection) ReadSessionTranscript(ctx context.Context, id string) (conv
 }
 
 func (r *Connection) LoadHistory(ctx context.Context, view conversation.View) (conversation.View, error) {
-	if view.Items.NextCursor == "" {
-		return view, nil
-	}
-	request := protocol.ListItemsRequest{
-		SessionKey: view.Info.Key(), Order: protocol.ItemOrderDesc,
-		PageQuery: protocol.PageQuery{Cursor: view.Items.NextCursor, Limit: new(conversation.MaximumPageRows)},
-	}
-	source := view.SessionView
-	for page, err := range r.itemPages(ctx, request) {
+	pages := pagination.FromCursor(view.Items.NextCursor)
+	for pages.Cursor() != "" {
+		page, err := r.earlierPage(ctx, view.Info.Key(), &pages, new(conversation.MaximumPageRows))
 		if err != nil {
 			return conversation.View{}, err
 		}
-		source = source.Extend(*page)
+		view = view.WithEarlier(page)
 	}
-	return r.bindView(ctx, source, view, nil)
+	return view, nil
+}
+
+func (r *Connection) ReadEarlier(ctx context.Context, key protocol.SessionKey, cursor string) (conversation.HistoryPage, error) {
+	pages := pagination.FromCursor(cursor)
+	return r.earlierPage(ctx, key, &pages, nil)
+}
+
+func (r *Connection) earlierPage(ctx context.Context, key protocol.SessionKey, pages *pagination.Traversal, limit *int) (conversation.HistoryPage, error) {
+	page, err := r.readItemPage(ctx, protocol.ListItemsRequest{
+		SessionKey: key, Order: protocol.ItemOrderDesc,
+		PageQuery: protocol.PageQuery{Cursor: pages.Cursor(), Limit: limit},
+	}, pages)
+	if err != nil {
+		return conversation.HistoryPage{}, err
+	}
+	blocks := make(map[string]conversation.Block, len(page.Data))
+	if err := r.bindItems(ctx, key, *page, blocks); err != nil {
+		return conversation.HistoryPage{}, err
+	}
+	return conversation.HistoryPage{Items: *page, Blocks: blocks}, nil
 }
 
 func (r *Connection) openView(ctx context.Context, id string, source *protocol.SessionView) (conversation.View, error) {
@@ -62,47 +77,50 @@ func (r *Connection) bindView(ctx context.Context, source protocol.SessionView, 
 		view.Workspace = bound
 	}
 	key := source.Info.Key()
-	for _, run := range source.Items.Runs {
-		if run.Key() != key {
-			return conversation.View{}, runtimeContractViolation("run %q has the wrong session history", run.ID)
-		}
-	}
-	blocks := make(map[string]conversation.Block, len(source.Items.Data))
-	for _, block := range previous.Transcript {
-		blocks[block.ID] = block
-	}
+	view.Blocks = make(map[string]conversation.Block, len(source.Items.Data))
+	maps.Copy(view.Blocks, previous.Blocks)
 	for _, item := range revised {
-		delete(blocks, item.ID)
+		delete(view.Blocks, item.ID)
 	}
-	for i, item := range slices.Backward(source.Items.Data) {
-		if item.SessionKey != key {
-			return conversation.View{}, runtimeContractViolation("item %s belongs to another session history", item.ID)
-		}
-		block, known := blocks[item.ID]
-		if !known {
-			if err := r.resolveItemBody(ctx, &source.Items.Data[i]); err != nil {
-				return conversation.View{}, err
-			}
-			var err error
-			block, err = r.projectItem(ctx, source.Items.Data[i])
-			if err != nil {
-				return conversation.View{}, err
-			}
-			blocks[item.ID] = block
-		}
-		view.Transcript = append(view.Transcript, block)
+	if err := r.bindItems(ctx, key, source.Items, view.Blocks); err != nil {
+		return conversation.View{}, err
 	}
 	for _, request := range source.Requests {
 		if request.SessionKey != key {
 			return conversation.View{}, runtimeContractViolation("request %s belongs to another session history", request.ID)
 		}
-		prompt, err := projectRequest(request, blocks[request.ItemID])
+		prompt, err := projectRequest(request, view.Blocks[request.ItemID])
 		if err != nil {
 			return conversation.View{}, err
 		}
 		view.Interrupts = append(view.Interrupts, prompt)
 	}
 	return view, nil
+}
+
+func (r *Connection) bindItems(ctx context.Context, key protocol.SessionKey, page protocol.ItemPage, blocks map[string]conversation.Block) error {
+	for _, run := range page.Runs {
+		if run.Key() != key {
+			return runtimeContractViolation("run %q has the wrong session history", run.ID)
+		}
+	}
+	for i, item := range page.Data {
+		if item.SessionKey != key {
+			return runtimeContractViolation("item %s belongs to another session history", item.ID)
+		}
+		if _, known := blocks[item.ID]; known {
+			continue
+		}
+		if err := r.resolveItemBody(ctx, &page.Data[i]); err != nil {
+			return err
+		}
+		block, err := r.projectItem(ctx, page.Data[i])
+		if err != nil {
+			return err
+		}
+		blocks[item.ID] = block
+	}
+	return nil
 }
 
 func (r *Connection) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {

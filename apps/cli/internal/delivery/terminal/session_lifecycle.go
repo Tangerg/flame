@@ -13,7 +13,7 @@ import (
 type sessionRoot interface {
 	presentSession(changed bool)
 	currentTranscript() *transcriptView
-	newTranscript() *transcriptView
+	newTranscript(readingHistory bool) *transcriptView
 	presentTranscript(transcript *transcriptView) *transcriptView
 	enterSessionHealth()
 	dismissModals()
@@ -119,7 +119,7 @@ type sessionInstallation struct {
 }
 
 func (l *sessionLifecycle) prepareSessionInstallation(snapshot conversation.View) (sessionInstallation, error) {
-	transcript, err := l.renderTranscript(snapshot)
+	transcript, err := l.renderTranscript(snapshot, false)
 	if err != nil {
 		return sessionInstallation{}, fmt.Errorf("install session: %w", err)
 	}

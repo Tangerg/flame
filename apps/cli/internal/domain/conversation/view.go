@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -10,12 +11,41 @@ import (
 
 // View shares one Runtime view with all its readers. The binding resolves the
 // workspace, message content and review forms before publishing it. Readers
-// treat the view and its slices as immutable.
+// treat the view and its contents as immutable.
 type View struct {
 	protocol.SessionView
 	Workspace  workspace.Workspace
-	Transcript []Block
+	Blocks     map[string]Block
 	Interrupts []Interrupt
+}
+
+// HistoryPage carries resolved content across the asynchronous page read.
+// Only the SDK determines which Items are present and in what order.
+type HistoryPage struct {
+	Items  protocol.ItemPage
+	Blocks map[string]Block
+}
+
+func (v View) History() HistoryPage {
+	return HistoryPage{Items: v.Items, Blocks: v.Blocks}
+}
+
+// WithEarlier keeps revisions received while the page was in flight.
+func (v View) WithEarlier(earlier HistoryPage) View {
+	v.SessionView = v.SessionView.Extend(earlier.Items)
+	blocks := make(map[string]Block, len(v.Items.Data))
+	maps.Copy(blocks, earlier.Blocks)
+	maps.Copy(blocks, v.Blocks)
+	v.Blocks = blocks
+	return v
+}
+
+func (v View) Transcript() []Block {
+	blocks := make([]Block, 0, len(v.Items.Data))
+	for _, item := range slices.Backward(v.Items.Data) {
+		blocks = append(blocks, v.Blocks[item.ID])
+	}
+	return blocks
 }
 
 func (v View) Session() Session {

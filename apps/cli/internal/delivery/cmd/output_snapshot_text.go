@@ -9,7 +9,7 @@ import (
 func writeSessionTranscript(w io.Writer, snapshot conversation.View) error {
 	renderer := newTextRenderer(w)
 	roots := snapshot.Roots()
-	transcript := conversation.Readable(snapshot.Transcript)
+	transcript := conversation.Readable(snapshot.Transcript())
 	for i, block := range transcript {
 		turn := roots[block.RunID]
 		renderer.finish(block, turn != block.RunID)

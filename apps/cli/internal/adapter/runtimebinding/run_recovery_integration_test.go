@@ -172,12 +172,12 @@ func TestOneShotRecoversADelegatedApprovalBeforeResumingTheRoot(t *testing.T) {
 	if len(snapshot.Items.Runs) != 2 {
 		t.Fatalf("continuation changed the admitted root and child: %+v", snapshot.Items.Runs)
 	}
-	if !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+	if !slices.ContainsFunc(snapshot.Transcript(), func(block conversation.Block) bool {
 		return block.RunID != root.ID && block.Tool != nil && block.Tool.Name == "shell" &&
 			block.Tool.Status == conversation.ToolOK && strings.Contains(block.Tool.Output, "approved") &&
 			block.Tool.ExitCode != nil && *block.Tool.ExitCode == 0
 	}) {
-		t.Fatalf("approved child tool did not complete: %+v", snapshot.Transcript)
+		t.Fatalf("approved child tool did not complete: %+v", snapshot.Transcript())
 	}
 	if !slices.ContainsFunc(renderer.snapshots, func(snapshot conversation.View) bool {
 		current, ok := snapshot.RunByID(root.ID)

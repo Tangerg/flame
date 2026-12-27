@@ -108,7 +108,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	findReceiptItem := func(block conversation.Block) bool {
 		return block.RunID == runID && block.ID == receipt.UserItemID && block.Kind == conversation.BlockUser
 	}
-	if slices.ContainsFunc(accepted.Transcript, findReceiptItem) {
+	if slices.ContainsFunc(accepted.Transcript(), findReceiptItem) {
 		t.Fatal("steer acceptance already claimed application before the model boundary")
 	}
 	boundary.finishFirst.Do(func() { close(boundary.releaseFirst) })
@@ -117,7 +117,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 		waiting := awaitRunBoundary(t, ctx, connection, session.ID, runID)
 		root, active := waiting.ActiveRun()
 		if !active || root.Status != protocol.RunStatusWaiting || len(waiting.Interrupts) != 1 ||
-			slices.ContainsFunc(waiting.Transcript, findReceiptItem) {
+			slices.ContainsFunc(waiting.Transcript(), findReceiptItem) {
 			t.Fatalf("accepted steer crossed the model boundary before approval: %+v", waiting)
 		}
 		mark("waiting snapshot validated; response requested")
@@ -141,7 +141,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(applied.Transcript, func(block conversation.Block) bool {
+	if !slices.ContainsFunc(applied.Transcript(), func(block conversation.Block) bool {
 		return findReceiptItem(block) && block.Status == conversation.BlockStatusCompleted && block.Text == instruction
 	}) {
 		t.Fatalf("applied receipt Item %s is absent from the authoritative transcript", receipt.UserItemID)
@@ -150,7 +150,7 @@ func testSteerReceiptAtModelBoundary(t *testing.T, mode protocol.ApprovalMode, r
 	mark("second provider released; waiting for final stream")
 	awaitRunBoundary(t, ctx, connection, session.ID, runID)
 	finished, err := connection.GetSession(ctx, session.ID)
-	if err != nil || !slices.ContainsFunc(finished.Transcript, findReceiptItem) {
+	if err != nil || !slices.ContainsFunc(finished.Transcript(), findReceiptItem) {
 		t.Fatalf("finished Run lost its applied steer Item: %v", err)
 	}
 	if retired {

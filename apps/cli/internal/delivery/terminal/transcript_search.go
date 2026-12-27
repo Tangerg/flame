@@ -63,9 +63,16 @@ func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view 
 // intent when the entry around the match grows. A match out of sight stays
 // there, and a view that follows the end keeps following it.
 func (s *readingSearch) holdMatch(content *base.Transcript) {
-	if s.window.Value().match && !content.Scroll().FollowingEnd() {
+	if s.keepsMatch(content) {
 		content.RevealMatch(content.CurrentMatch(content.Layout()))
 	}
+}
+
+func (s *readingSearch) keepsMatch(content *base.Transcript) bool {
+	window := s.window.Value()
+	// A scroll to the start can request a replacement before the next frame.
+	return window.match && !content.Scroll().FollowingEnd() &&
+		window.from == content.Layout().StartRow()+content.Scroll().Offset()
 }
 
 // The editor previews results in the real transcript. Only the return point
@@ -73,6 +80,7 @@ func (s *readingSearch) holdMatch(content *base.Transcript) {
 type searchBookmark struct {
 	state   base.ReadingState
 	targets map[base.BlockID]base.BlockID
+	reveal  bool
 }
 
 func (s *readingSearch) bookmark(content *base.Transcript) {
@@ -83,7 +91,7 @@ func (s *readingSearch) bookmark(content *base.Transcript) {
 	for _, id := range content.BlockIDs() {
 		ids[id] = id
 	}
-	s.preview = &searchBookmark{state: s.Capture(content), targets: ids}
+	s.preview = &searchBookmark{state: s.Capture(content), targets: ids, reveal: s.keepsMatch(content)}
 }
 
 func (b *searchBookmark) remap(targets map[base.BlockID]base.BlockID) {
@@ -104,6 +112,10 @@ func (s *readingSearch) cancelPreview(content *base.Transcript) {
 	s.problem, s.selectAfterScan = nil, false
 	s.asked = s.window.Value().asked
 	s.Restore(content, before.state, before.targets)
+	// A restored top row can leave the occurrence below a shorter window.
+	if before.reveal {
+		s.Step(content, 0)
+	}
 	if s.folds != nil {
 		s.folds(s.Query() != "")
 	}

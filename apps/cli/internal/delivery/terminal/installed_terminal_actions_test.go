@@ -123,13 +123,14 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	if _, active := snapshot.ActiveRun(); active {
 		t.Fatal("terminal offered to send before its Run settled")
 	}
-	index := slices.IndexFunc(snapshot.Transcript, func(block conversation.Block) bool {
+	transcript := snapshot.Transcript()
+	index := slices.IndexFunc(transcript, func(block conversation.Block) bool {
 		return block.Kind == conversation.BlockAssistant && block.Text == replyText
 	})
 	if index < 0 {
 		t.Fatal("finished reply is missing from the Session")
 	}
-	reply := snapshot.Transcript[index]
+	reply := transcript[index]
 	const note = "The terminal vote kept its original reply"
 	invokeTerminalAction(t, host, `/feedback {"rating":"positive","text":"`+note+`"}`)
 	host.Shows(t, "recorded the feedback")
