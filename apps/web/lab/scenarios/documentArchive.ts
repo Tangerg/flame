@@ -4,6 +4,7 @@ import type {
   MethodOutputs,
   CommentV1Input,
   ReplyV1Input,
+  ReviewV1Input,
   ResolveV1Input,
   ThreadsV1Input,
   HistoryV1Input,
@@ -13,6 +14,7 @@ import type {
   DownloadV1Input,
 } from "../../../../plugins/deliverables/component/methods.generated";
 import { sha256, encodeChunk } from "../../../../plugins/deliverables/component/transfer";
+import { encodeTarget } from "../../../../plugins/deliverables/component/targets";
 import { FORMATS, emptyProvenance } from "../../../../plugins/deliverables/contracts/content";
 import { LIMITS } from "../../../../plugins/deliverables/contracts/limits";
 import { METHODS } from "../../../../plugins/deliverables/contracts/methods";
@@ -188,7 +190,11 @@ const layouts = {
   } satisfies WorkbookLayout,
 };
 
-async function renderPage(text: string, index: number): Promise<Result<"download">> {
+async function renderPage(
+  text: string,
+  index: number,
+  damaged: boolean,
+): Promise<Result<"download">> {
   const canvas = document.createElement("canvas");
   canvas.width = 960;
   canvas.height = 680;
@@ -217,7 +223,7 @@ async function renderPage(text: string, index: number): Promise<Result<"download
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((value) => (value ? resolve(value) : reject(new Error("No document page")))),
   );
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const bytes = new Uint8Array(await (damaged ? blob.slice(0, 8) : blob).arrayBuffer());
   const id = await sha256(bytes);
   return {
     asset: {
@@ -234,9 +240,59 @@ async function renderPage(text: string, index: number): Promise<Result<"download
   };
 }
 
-export type VisualDocumentState = "empty" | "unread" | "lost" | "conflict";
+const DOCUMENT_STATES = [
+  "empty",
+  "unread",
+  "lost",
+  "conflict",
+  "reviews",
+  "page-failed",
+  "linked",
+] as const;
+export type VisualDocumentState = (typeof DOCUMENT_STATES)[number];
+export const isVisualDocumentState = (value: string | null): value is VisualDocumentState =>
+  DOCUMENT_STATES.includes(value as VisualDocumentState);
+
+type ReviewHeader = Extract<Result<"read">["assessments"][number], { kind: "review" }>;
+const RENDERS = ["c".repeat(64), "8".repeat(64)];
+export const REPORT_TARGET = encodeTarget({
+  document: report.id,
+  revision: report.head,
+  render: { id: RENDERS[1]!, page: 4 },
+});
+
+function reviewed(
+  renderId: string,
+  pages: number[],
+  verdict: ReviewV1Input["verdict"],
+  notes: string,
+  origin: "human" | "model" = "human",
+  age = 0,
+) {
+  const header: ReviewHeader = {
+    id: newId(),
+    revision: report.head,
+    sourceSha256: report.head,
+    createdAt: ago(age),
+    kind: "review",
+    assets: [],
+    review: { renderId, pages, verdict, reviewer: { origin, invocationId: "preview" } },
+  };
+  const { review, ...base } = header;
+  const assessment = {
+    ...base,
+    reportJSON: JSON.stringify({
+      sourceRevision: header.revision,
+      sourceSha256: header.sourceSha256,
+      ...review,
+      notes,
+    }),
+  } satisfies Result<"review">;
+  return { header, assessment };
+}
 
 export class VisualDocuments {
+  #reviews: ReturnType<typeof reviewed>[] = [];
   #pages?: Promise<Result<"download">[]>;
   #threads: Thread[] = [
     {
@@ -261,17 +317,49 @@ export class VisualDocuments {
   constructor(
     private state: VisualDocumentState | undefined,
     private readonly changed: () => void,
-  ) {}
+  ) {
+    if (state === "reviews")
+      this.#reviews = [
+        reviewed(
+          RENDERS[0]!,
+          [1, 2, 5, 6],
+          "changes_requested",
+          "The chart needs a legend for 2024 and 2025.",
+          "human",
+          0.2,
+        ),
+        reviewed(
+          RENDERS[0]!,
+          [2, 3, 4],
+          "accepted",
+          "The totals agree with the source workbook.",
+          "model",
+          0.3,
+        ),
+        reviewed(
+          RENDERS[1]!,
+          [4, 5, 6],
+          "accepted",
+          "The two years are clearly separated in the earlier preview.",
+          "human",
+          1.5,
+        ),
+      ];
+  }
 
   #record(thread: Thread) {
     if (thread.version === 1) this.#threads.unshift(thread);
     else this.#threads = this.#threads.map((entry) => (entry.id === thread.id ? thread : entry));
+    return this.#confirm(thread);
+  }
+
+  #confirm(output: Thread | Result<"review">) {
     this.changed();
     if (this.state === "lost") {
       this.state = undefined;
-      throw new VisualLostReply({ output: thread });
+      throw new VisualLostReply({ output });
     }
-    return thread;
+    return output;
   }
 
   async call({ operation, input }: CallPluginRequest): Promise<unknown> {
@@ -290,6 +378,10 @@ export class VisualDocuments {
           limitsJSON: "{}",
         } satisfies Result<"catalog">;
       case METHODS.list: {
+        if (this.state === "linked") {
+          this.state = undefined;
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+        }
         if (this.state === "unread") {
           return refuse("unavailable", "The document library is unavailable.", operation);
         }
@@ -314,6 +406,10 @@ export class VisualDocuments {
         const page = (await this.#pages)?.find(({ asset }) => asset.id === assetId);
         if (!page || Number(offset) !== 0)
           return refuse("not_found", "This asset is unavailable.", operation);
+        if (this.state === "page-failed" && page.asset.filename === "page-2.png") {
+          this.state = undefined;
+          return refuse("unavailable", "This preview is temporarily unavailable.", operation);
+        }
         return page;
       }
     }
@@ -430,14 +526,35 @@ export class VisualDocuments {
             layoutJSON: JSON.stringify(layouts[doc.format]),
           } satisfies Result<"blocks">;
         break;
+      case METHODS.review: {
+        const { renderId, pages, verdict, notes } = input as ReviewV1Input;
+        if (doc !== report || !RENDERS.includes(renderId))
+          return refuse("render_not_found", "Preview not found.", operation);
+        const selected = pages.map(Number);
+        if (
+          !selected.length ||
+          new Set(selected).size !== selected.length ||
+          selected.some((n) => n < 1 || n > REPORT_PAGES.length)
+        )
+          return refuse("invalid_review", "Choose pages from this preview.", operation);
+        const record = reviewed(renderId, selected, verdict, notes);
+        this.#reviews.push(record);
+        return this.#confirm(record.assessment);
+      }
       case METHODS.read:
       case METHODS.assessment: {
         const pages =
-          doc === report ? await (this.#pages ??= Promise.all(REPORT_PAGES.map(renderPage))) : [];
+          doc === report
+            ? await (this.#pages ??= Promise.all(
+                REPORT_PAGES.map((text, i) =>
+                  renderPage(text, i, this.state === "page-failed" && i === 2),
+                ),
+              ))
+            : [];
         const assessments =
           doc === report
-            ? ["c", "8"].map((render, i) => ({
-                id: render.repeat(64),
+            ? RENDERS.map((id, i) => ({
+                id,
                 revision: revision.id,
                 sourceSha256: revision.sha256,
                 kind: "render" as const,
@@ -449,7 +566,12 @@ export class VisualDocuments {
           return {
             document: doc,
             revision,
-            assessments,
+            assessments:
+              doc === report
+                ? [...assessments, ...this.#reviews.map(({ header }) => header)].sort((a, b) =>
+                    a.createdAt.localeCompare(b.createdAt),
+                  )
+                : [],
             inspectionJSON: JSON.stringify({
               format: doc.format,
               items: [],
@@ -458,9 +580,12 @@ export class VisualDocuments {
               truncated: false,
             }),
           } satisfies Result<"read">;
-        const assessment = assessments.find(
-          (entry) => entry.id === (input as AssessmentV1Input).assessmentId,
+        const { assessmentId } = input as AssessmentV1Input;
+        const record = this.#reviews.find(
+          ({ header }) => header.id === assessmentId && header.revision === revision.id,
         );
+        if (record) return record.assessment;
+        const assessment = assessments.find((entry) => entry.id === assessmentId);
         if (!assessment) return refuse("not_found", "Preview not found.", operation);
         return {
           ...assessment,
@@ -470,7 +595,17 @@ export class VisualDocuments {
             pdfSha256: revision.sha256,
             platform: "darwin",
             engines: [],
-            checks: [],
+            checks:
+              this.state === "reviews" && assessment.id === RENDERS[1]
+                ? [
+                    {
+                      location: "Page 4",
+                      severity: "warning",
+                      code: "ocr_unavailable",
+                      message: "This page has no embedded text. OCR was unavailable.",
+                    },
+                  ]
+                : [],
             fontStatus: "unverified",
             extractedText: REPORT,
             pages: pages.map(({ asset }, index) => ({

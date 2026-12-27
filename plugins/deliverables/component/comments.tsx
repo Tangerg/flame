@@ -302,7 +302,9 @@ function ThreadEntry({
           error={full ? t("comments.full") : undefined}
           auxiliary={actions}
           onChange={(text) =>
-            reply.edit({ text, revision: thread.anchor.revision })
+            reply.edit(
+              text ? { text, revision: thread.anchor.revision } : undefined,
+            )
           }
           onSubmit={(body) =>
             void state.run(
@@ -402,7 +404,7 @@ function NewComment({
             </Button>
           )
         }
-        onChange={(text) => entry.edit({ ...anchor, text })}
+        onChange={(text) => entry.edit(text ? { ...anchor, text } : undefined)}
         onSubmit={(body) =>
           void state.run(
             METHODS.comment,

@@ -24,7 +24,7 @@ import {
   useDeliverableCommands,
 } from "./useDeliverableCommands";
 import { useAssetSave } from "./useAssetSave";
-import { useCommentDrafts } from "./commentDrafts";
+import { useCommentDrafts, useReviewDrafts } from "./annotationDrafts";
 import { DocumentNavigation, type Selection } from "./documentNavigation";
 import { type MethodOutputs } from "./methods.generated";
 
@@ -206,6 +206,8 @@ export function useDeliverables(context: WorkbenchContext) {
 
   const comments = useCommentDrafts(context);
   const confirmComment = comments.confirm;
+  const reviews = useReviewDrafts(context);
+  const confirmReview = reviews.confirm;
   const settle = useCallback(
     (
       method: CommandMethod,
@@ -215,6 +217,7 @@ export function useDeliverables(context: WorkbenchContext) {
     ) => {
       if (method === METHODS.comment || method === METHODS.reply)
         confirmComment(id);
+      if (method === METHODS.review) confirmReview(id);
       const announced = commandNotice(method, result);
       if (announced) tell(announced);
       else
@@ -232,7 +235,7 @@ export function useDeliverables(context: WorkbenchContext) {
       if (reload === "uploads") void query(METHODS.uploads, {});
       else if (reload === "views") refresh();
     },
-    [confirmComment, fail, query, refresh, setNotice, tell],
+    [confirmComment, confirmReview, fail, query, refresh, setNotice, tell],
   );
   const journal = useDeliverableCommands({
     operations,
@@ -252,6 +255,7 @@ export function useDeliverables(context: WorkbenchContext) {
 
   return {
     comments,
+    reviews,
     context,
     signal,
     operations,

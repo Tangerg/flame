@@ -490,13 +490,19 @@ export function RecordSummary({
 }
 export function RecordButton({
   children,
+  recordId,
   styles: extra,
   ...props
 }: Omit<ButtonPrimitiveProps, "className" | "style"> & {
+  recordId?: string;
   styles?: StyleXStyles;
 }) {
   return (
-    <ButtonPrimitive {...props} {...stylex.props(styles.recordButton, extra)}>
+    <ButtonPrimitive
+      {...props}
+      data-record-id={recordId}
+      {...stylex.props(styles.recordButton, extra)}
+    >
       {children}
       <Icon
         glyph={ChevronRight}

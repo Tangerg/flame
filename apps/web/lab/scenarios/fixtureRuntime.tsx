@@ -18,6 +18,7 @@ import { isVisualArchiveState } from "./usageReportArchive";
 import { isVisualScheduleCommand } from "./scheduleSnapshot";
 import { isVisualPullRequestState } from "./pullRequestArchive";
 import { isVisualResearchState } from "./researchArchive";
+import { isVisualDocumentState, REPORT_TARGET } from "./documentArchive";
 import { isVisualNativeSessionState } from "./nativeSessionArchive";
 import { LONG_MODEL_FACTS, SCROLLING_MODEL_FACTS } from "./runtimeSnapshots";
 import { isVisualBackgroundState } from "./backgroundArchive";
@@ -353,13 +354,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
               ? "interrupted"
               : "ready"
             : undefined,
-        documents:
-          documents === "empty" ||
-          documents === "unread" ||
-          documents === "lost" ||
-          documents === "conflict"
-            ? documents
-            : undefined,
+        documents: isVisualDocumentState(documents) ? documents : undefined,
         research: emptyInbox ? "empty" : requestedResearch(),
         background: requestedBackground(),
         modelFacts:
@@ -485,7 +480,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
             sidebarOpen,
             pane: settingsPane,
             fullViewId: requestedFullView,
-            target: query.get("target") ?? undefined,
+            target:
+              query.get("target") ??
+              (workspaceState === "dock-documents" && documents === "linked"
+                ? REPORT_TARGET
+                : undefined),
             directoryState,
           },
         );

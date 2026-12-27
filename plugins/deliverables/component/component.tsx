@@ -285,6 +285,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
   return (
     <RecordPanel
       label={title}
+      listPending={!state.list?.value && state.list?.error === undefined}
       bodyViewportRef={body}
       header={<PanelHeader title={title} />}
       feedback={

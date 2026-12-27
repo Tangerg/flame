@@ -272,7 +272,11 @@ export function Notices({
       {notice?.kind === "command" && (
         <>
           <Metadata>
-            {t("command.complete", { action: commandLabel(notice.method, t) })}
+            {notice.method === METHODS.review
+              ? t("review.recorded")
+              : t("command.complete", {
+                  action: commandLabel(notice.method, t),
+                })}
           </Metadata>
           {notice.asset && (
             <Button

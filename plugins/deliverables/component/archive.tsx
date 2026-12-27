@@ -204,6 +204,7 @@ export function ArchiveList({
         {entries.map((entry) => (
           <RecordButton
             key={entry.id}
+            recordId={entry.id}
             aria-current={state.selection?.id === entry.id ? "true" : undefined}
             onClick={(event) =>
               onOpen(

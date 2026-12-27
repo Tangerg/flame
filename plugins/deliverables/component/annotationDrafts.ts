@@ -1,10 +1,10 @@
 import { useCallback } from "react";
 import { useKeptState, type WorkbenchContext } from "@flame/component-sdk";
 import { z } from "zod/v4";
-import { FIELD_LIMITS } from "../contracts/limits";
+import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
 
 const id = z.string().regex(/^[a-f0-9]{64}$/u);
-const drafts = z.record(
+const comments = z.record(
   z.string(),
   z.strictObject({
     text: z.string().min(1),
@@ -15,18 +15,46 @@ const drafts = z.record(
   }),
 );
 
-type Drafts = z.infer<typeof drafts>;
+const page = z.number().int().min(1).max(LIMITS.renderPages);
+const reviews = z.record(
+  z.string(),
+  z.strictObject({
+    page,
+    pages: z.array(page).max(LIMITS.renderPages),
+    verdict: z.enum(["accepted", "changes_requested"]),
+    notes: z.string(),
+    pending: z.string().optional(),
+  }),
+);
 
-function without(all: Drafts, key: string) {
+export type ReviewDraft = z.infer<typeof reviews>[string];
+
+export function reviewKey(id: string, revision: string, render: string) {
+  return [id, revision, render].join("/");
+}
+
+export function useCommentDrafts(context: WorkbenchContext) {
+  return useAnnotationDrafts(context, "comments", comments);
+}
+
+export function useReviewDrafts(context: WorkbenchContext) {
+  return useAnnotationDrafts(context, "reviews", reviews);
+}
+
+function without<T>(all: Record<string, T>, key: string) {
   const { [key]: _, ...rest } = all;
   return Object.keys(rest).length ? rest : undefined;
 }
 
-export function useCommentDrafts(context: WorkbenchContext) {
+function useAnnotationDrafts<T extends { pending?: string }>(
+  context: WorkbenchContext,
+  name: string,
+  schema: z.ZodType<Record<string, T>>,
+) {
   const [kept, keep] = useKeptState(
     context,
-    "comments",
-    (value) => drafts.safeParse(value).data,
+    name,
+    (value) => schema.safeParse(value).data,
   );
   const confirm = useCallback(
     (pending: string) => {
@@ -52,9 +80,9 @@ export function useCommentDrafts(context: WorkbenchContext) {
       const draft = kept?.[key];
       return {
         draft,
-        edit(next: Drafts[string]) {
+        edit(next: T | undefined) {
           keep((all) =>
-            next.text ? { ...all, [key]: next } : all && without(all, key),
+            next ? { ...all, [key]: next } : all && without(all, key),
           );
         },
         submitted(pending: string) {

@@ -25,6 +25,13 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
 - **Copy research reference** identifies the project document and its open
   revision. For a PDF, choose a preview first to include that rendering. In
   Project research, a page of the imported material leads to the same preview.
+- Opening a document shows its latest preview. A link to an earlier preview
+  takes you there directly. Select the pages covered by one verdict and enter your notes.
+  Each preview keeps its own local draft. **Next to review** skips selected
+  pages and pages already reviewed by a person in this preview. A model
+  review leaves the page open for human review. **Past reviews** opens the
+  original preview at the first page named in a review. Recording a review
+  leaves publication decisions separate.
 - A rendered page, formula result, check or review belongs to one revision and
   source hash. Render again after editing. Saving a file alone records neither
   visual review nor delivery to another person.

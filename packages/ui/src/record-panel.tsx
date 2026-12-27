@@ -12,7 +12,13 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BackButton } from "./back-button";
-import { caretToEnd, handoffFocus, reveal, useFocusReturn } from "./focus";
+import {
+  availableFocusTarget,
+  caretToEnd,
+  handoffFocus,
+  reveal,
+  useFocusReturn,
+} from "./focus";
 import { isImeKey } from "./keyboard";
 import { useSharedRef } from "./shared-ref";
 import {
@@ -127,10 +133,7 @@ export function RecordActions({ children }: { children: ReactNode }) {
 
 export interface OpenedRecord {
   id: string;
-  /**
-   * The row it was opened from, which takes the focus back. The list does when a
-   * link opened the record.
-   */
+  /** The opener. A link can return to a RecordButton with a matching recordId. */
   row?: HTMLElement;
   title: string;
   heading?: ReactNode;
@@ -149,6 +152,7 @@ export interface RecordPanelProps extends Omit<
   "bodyViewportLabelledBy"
 > {
   opened: OpenedRecord | undefined;
+  listPending?: boolean;
   /** What is said above the list and above an opened record alike. */
   feedback?: ReactNode;
   /** The list. */
@@ -164,6 +168,7 @@ export interface RecordPanelProps extends Omit<
 export function RecordPanel({
   view = "",
   opened,
+  listPending = false,
   feedback,
   controls,
   bodyViewportRef,
@@ -174,7 +179,8 @@ export function RecordPanel({
   const title = useId();
   const body = useRef<HTMLDivElement>(null);
   const viewport = useSharedRef(body, bodyViewportRef);
-  const shown = useRef<{ id: string | undefined }>(undefined);
+  const list = useRef<HTMLDivElement>(null);
+  const shown = useRef<{ id?: string; awaiting?: string }>(undefined);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const context = useMemo(() => ({ bar, body }), [bar]);
   const { openedFrom, finalFocus } = useFocusReturn();
@@ -193,18 +199,25 @@ export function RecordPanel({
         place.focus({ preventScroll: true });
         if (place instanceof HTMLTextAreaElement) caretToEnd(place);
       }
-    } else if (before?.id !== undefined) {
-      // An answer can close the record after its reader has gone elsewhere.
-      const { activeElement, body: page } = region.ownerDocument;
-      if (activeElement === page || region.contains(activeElement)) {
-        const place = finalFocus();
-        if (place) {
-          place.focus({ preventScroll: true });
-          if (place !== region && region.contains(place)) reveal(place);
-        }
-      }
+      return;
     }
-  }, [id, row]);
+    const returning = before?.id ?? before?.awaiting;
+    if (returning === undefined) return;
+    const { activeElement, body: page } = region.ownerDocument;
+    if (before?.awaiting !== undefined && activeElement !== region) return;
+    if (activeElement !== page && !region.contains(activeElement)) return;
+    let place = finalFocus();
+    if (!place) return;
+    if (place === region) {
+      const match = list.current?.querySelector<HTMLElement>(
+        `[data-record-id="${CSS.escape(returning)}"]`,
+      );
+      if (availableFocusTarget(match)) place = match;
+      else if (listPending) shown.current.awaiting = returning;
+    }
+    place.focus({ preventScroll: true });
+    if (place !== region && region.contains(place)) reveal(place);
+  }, [id, row, listPending]);
   return (
     <Panel
       {...panel}
@@ -250,7 +263,10 @@ export function RecordPanel({
           {opened.children}
         </OpenedContext>
       )}
-      <div {...stylex.props(styles.list, Boolean(opened) && styles.behind)}>
+      <div
+        ref={list}
+        {...stylex.props(styles.list, Boolean(opened) && styles.behind)}
+      >
         {children}
       </div>
     </Panel>

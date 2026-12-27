@@ -241,6 +241,12 @@ the button and Escape together. A panel that
 keeps its records mounted, so that each stays where it was read, takes the bar
 alone: `RecordBar`.
 
+For a record opened from a link, give its `RecordButton` a `recordId` matching
+`opened.id`. Set `listPending` while the first page is loading. Returning to
+the list then focuses the matching row when it arrives, provided the reader
+has kept focus on the list. Pass the actual `row` when opening from the list
+so a neighboring record can take over if that row disappears.
+
 Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value
 can share the available width independently and wrap when needed.
@@ -390,6 +396,11 @@ Use `data-reading-focus="follow"` on the status that replaces the form.
 Focus on the status preserves automatic scrolling until it leaves the
 viewport, when focus returns to the reader. Focusing a control inside
 the status pauses following as usual.
+
+`EvidenceImage` fits a page or screenshot into the reader and opens it at
+full size. Its `onLoad` and `onError` describe the inline image. Use them to
+enable actions that require seeing the evidence or to offer a retry. Opening
+the zoom view leaves that state alone.
 
 `PassageReader` shows a text exactly as it was written, line by line. Its reader
 chooses a passage by selecting words or by the numbers of the lines. A passage

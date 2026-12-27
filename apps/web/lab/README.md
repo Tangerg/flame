@@ -25,7 +25,8 @@ captured link:
 - `/lab/fixture.html?fixture=workspace&state=dock-work-inbox` for a pending
   question, failed runs and project reviews. Open a run and return with Escape.
   Follow a review into the project and back. Use `&target=run-export` for a direct
-  link, `&research=unread` for partial results and `&inbox=empty` for a clear inbox.
+  link. Escape should return focus to the failed run. Use `&research=unread`
+  for partial results and `&inbox=empty` for a clear inbox.
   With `&inbox=interrupted`, open the oldest run to interrupt the next session
   page and request refresh. Go back and retry without losing the earlier rows.
   With `&background=partial`, the first project’s background status is unavailable
@@ -64,12 +65,20 @@ captured link:
   chart data or writing a new document, narrow the window until the panel
   closes. Widen it and check that the dialog and its values return.
   Use `&documents=empty` for an empty list or `&documents=unread` for a retry.
+  With `&documents=linked`, start on page 4 of the earlier preview. Press
+  Escape and wait for focus to return to the report as the list loads. Try
+  again and Tab into search immediately. Focus should stay in search.
   Reply to the annual report’s comment, resolve it and reopen it from **All**.
+  With `&documents=reviews`, the latest preview has four pages reviewed
+  by a person. Review pages 3 and 4, then jump to the next open page (7).
+  Open a past review and check that each preview keeps its own draft.
+  With `&documents=page-failed`, retry page 2 after the first download fails.
+  Page 3 has a damaged image. Only pages that load can be added to a review.
   With `&documents=lost`, open **Operation details** after the first comment
-  loses its response. Recover it and check that a newer draft survives.
+  or review loses its response. Recover it and check that a newer draft survives.
   With `&documents=conflict`, another reply arrives when you resolve
-  a thread. Comments stay in Lab. Other writes, including document creation,
-  are refused.
+  a thread. Comments and reviews stay in Lab. Other writes, including
+  document creation, are refused.
 - `/lab/fixture.html?fixture=agent&state=form-replies` shows a form reply and a
   follow-up from a tool. Open the original from the summary, search for
   `9007199254740993` and `Source block`, and check the previews in the turn rail.

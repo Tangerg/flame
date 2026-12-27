@@ -138,6 +138,7 @@ export function WorkspaceInbox(props: InboxProps) {
   return (
     <RecordPanel
       label={title}
+      listPending={!runs.value && runs.error === undefined}
       header={<PanelHeader title={title} />}
       opened={
         selected && {
@@ -203,6 +204,7 @@ export function WorkspaceInbox(props: InboxProps) {
             {issues.map(({ id, state, title, at, outcome }) => (
               <RecordButton
                 key={id}
+                recordId={id}
                 ref={bequeathFocus}
                 onClick={({ currentTarget }) => {
                   select({ id, row: currentTarget, title });
