@@ -21,9 +21,17 @@ func StreamReply(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 			http.Error(w, "expected a streaming request", http.StatusBadRequest)
 			return
 		}
-		first := "Inspecting"
+		first, next := "Inspecting", " the changes\n\n"
 		for _, message := range request.Messages {
-			if message.Role == wireRoleUser && strings.Contains(string(message.Content), "trace a long investigation") {
+			if message.Role != wireRoleUser {
+				continue
+			}
+			if strings.Contains(string(message.Content), "show the log command") {
+				first = "Read the log\n\n```sh\ngrep -n 'timeout' inbox.log\n``"
+				next = "`\n\n"
+				break
+			}
+			if strings.Contains(string(message.Content), "trace a long investigation") {
 				first = "Initial evidence\n\n" + strings.Repeat("- Reviewing the previous result and checking 中文换行\n", 12) + "\nInspecting"
 				break
 			}
@@ -42,7 +50,7 @@ func StreamReply(t *testing.T, resume <-chan struct{}) http.HandlerFunc {
 		}
 		select {
 		case <-resume:
-			if send(" the changes\n\n") == nil {
+			if send(next) == nil {
 				writeModelTurn(w, request, modelTurn{content: "**All clear**\n\n    pass"})
 			}
 		case <-t.Context().Done():

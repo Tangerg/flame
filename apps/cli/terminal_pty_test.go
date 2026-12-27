@@ -936,6 +936,41 @@ func TestInteractiveReaderKeepsAQuoteWhenAnEarlierTableReflows(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveQuotingLiveCodeLeavesOutThePartialFence(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "show the log command\r")
+	const command = "grep -n 'timeout' inbox.log"
+	waitForVisibleTerminalText(t, s, command, "f9 live")
+	writeTerminalInput(t, s, "draft!\x1b[D\x1b[20~")
+	waitForVisibleTerminalText(t, s, "live", "r source", command)
+	writeTerminalInput(t, s, "r")
+	waitForVisibleTerminalText(t, s, "Markdown", "```sh", command)
+	writeTerminalInput(t, s, "r")
+	screen := waitForVisibleTerminalText(t, s, "r source", command)
+	clickTerminalLabel(t, s, screen, "grep -n")
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
+	// Extending past the command must stop at the end of the visible code.
+	writeTerminalInput(t, s, "j\r")
+	waitForVisibleTerminalText(t, s, "draft", "> "+command, "enter queue")
+	close(resume)
+	waitForVisibleTerminalText(t, s, "All clear", "enter send")
+	writeTerminalInput(t, s, "继续")
+	waitForVisibleTerminalText(t, s, "继续!")
+	connection := observePTYRuntime(t, hosted.remote)
+	view := submitPTYTurn(t, s, connection, 2)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != "draft\n> "+command+"\n继续!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))

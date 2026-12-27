@@ -246,11 +246,8 @@ func newMarkdownBlock(theme kit.Theme, look markdown.Look) *markdownBlock {
 }
 
 func (m *markdownBlock) setSource(ctx context.Context, source string) {
-	if m.doc != nil && source == m.source {
-		return
-	}
 	m.source = source
-	doc, err := m.render(ctx, assistantMarkdown(source), m.doc)
+	doc, err := m.render(ctx, m.displayMarkdown(), m.doc)
 	m.diagnostic = err
 	m.setDocument(doc)
 }
@@ -267,13 +264,35 @@ func (m *markdownBlock) setDocument(doc *markdown.Snapshot) {
 var (
 	assistantBlocks = parser.NewParser(parser.WithBlockParsers(parser.DefaultBlockParsers()...))
 	headingMark     = regexp.MustCompile(`^#{1,6}[ \t]+`)
+	bareFenceLine   = regexp.MustCompile("^ {0,3}(`+|~+)$")
 	renderInfo      = regexp.MustCompile(`^([a-z0-9][a-z0-9_+-]*)[ \t]+render$`)
 )
 
+// A split fence would scroll the page for a row of backticks, then scroll
+// back on the next delta. Wait for the rest of a marker-only line. If the
+// last nonblank line could be an opener, let the parser decide below.
+func liveMarkdown(source string) (shown string, possibleOpener int) {
+	start := strings.LastIndexByte(source, '\n') + 1
+	if bareFenceLine.MatchString(source[start:]) {
+		source = source[:start]
+	}
+	tail := strings.TrimRight(source, " \t\r\n")
+	start = strings.LastIndexByte(tail, '\n') + 1
+	line := strings.TrimLeft(tail[start:], " ")
+	if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
+		return source, start
+	}
+	return source, len(source)
+}
+
 // Oolong passes only the first word of the info string to RenderCode.
 // Project the display here so the reader and clipboard keep the full source.
-func assistantMarkdown(source string) string {
-	if !strings.Contains(source, "render") {
+func (m *markdownBlock) displayMarkdown() string {
+	source, opener := m.source, len(m.source)
+	if m.streaming {
+		source, opener = liveMarkdown(source)
+	}
+	if opener == len(source) && !strings.Contains(source, "render") {
 		return source
 	}
 	raw := []byte(source)
@@ -282,7 +301,15 @@ func assistantMarkdown(source string) string {
 	from := 0
 	for node := document.FirstChild(); node != nil; node = node.NextSibling() {
 		fence, ok := node.(*ast.FencedCodeBlock)
-		if !ok || fence.Info == nil {
+		if !ok {
+			continue
+		}
+		// A marker inside a longer code example is literal text.
+		if fence.Pos() >= opener {
+			source = source[:opener]
+			break
+		}
+		if fence.Info == nil {
 			continue
 		}
 		match := renderInfo.FindSubmatch(fence.Info.Segment.Value(raw))

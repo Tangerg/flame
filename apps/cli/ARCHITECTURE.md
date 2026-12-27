@@ -183,9 +183,12 @@ never go out by themselves.
   Oolong's labeled records instead. Their soft wraps feed both drawing
   and text projection. Other blocks draw from the whole document to
   preserve nested quotation bars.
-  The rendered assistant view labels top-level `<language> render` fences
-  as interactive blocks. Markdown source and machine output retain the
-  complete answer.
+  While a reply streams, the rendered view holds a possible fence marker
+  at the end of the text and waits for code before showing a new top-level
+  code block. A final update releases any remaining literal text even when
+  no more bytes arrive. The same Markdown projection labels top-level
+  `<language> render` fences as interactive blocks. The source reader and
+  machine output retain the complete answer.
   Oolong accepts navigation while a scan is pending and keeps a revealed
   match in view on resize until the reader scrolls away. The composer
   border shows the current occurrence without replacing the Run status.
