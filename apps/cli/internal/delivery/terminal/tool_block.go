@@ -56,9 +56,10 @@ func (r *toolRow) expandable() bool {
 
 type toolBlock struct {
 	blockPresentation
-	rows     []toolRow
-	expanded bool
-	onChange func()
+	rows        []toolRow
+	expanded    bool
+	wrapPreview bool
+	onChange    func()
 }
 
 var (
@@ -144,52 +145,69 @@ func (t *toolBlock) Draw(view grid.View)          { t.view().Draw(view) }
 func (t *toolBlock) Rows(width int) []text.Row    { return t.view().Rows(width) }
 
 func (t *toolBlock) view() kit.Stack {
+	heading := t.heading()
+	if t.expandable() {
+		heading.Open = t.expanded
+		heading.Details = kit.Stack{}
+		if heading.Open {
+			heading.Details = t.details()
+		}
+	}
+	body := kit.Stack{heading}
+	if !t.expanded {
+		if preview := t.preview(); len(preview) > 0 {
+			body = append(body, kit.Indent{Body: preview, Left: toolContentInset})
+		}
+	}
+	return body
+}
+
+// heading measures the same rows for drawing and for clicks on the fold.
+func (t *toolBlock) heading() kit.Disclosure {
+	var header toolHeader
 	if len(t.rows) == 1 {
-		return t.rowView(&t.rows[0], t.expanded)
+		row := &t.rows[0]
+		header = t.rowHeader(row)
+		if t.expanded && row.call.Builtin() == builtin.Shell && row.call.Command != "" {
+			// The command itself opens the details.
+			header.label = cmp.Or(statusLineText(row.call.Summary), "Shell")
+		}
+	} else {
+		header = t.groupHeader()
+		if !t.expanded {
+			actions := make([]toolAction, len(t.rows))
+			for i := range t.rows {
+				actions[i] = lookup(t.rows[i].call)
+			}
+			if listed := text.Printable(joinActions(actions)); text.Width(listed) <= listedActionColumns {
+				header.label = listed
+			}
+		}
+	}
+	return kit.Disclosure{Theme: t.theme, Summary: t.summary(header, t.expanded)}
+}
+
+func (t *toolBlock) compact() bool {
+	return !t.showingDetails() && len(t.preview()) == 0
+}
+
+func (t *toolBlock) details() kit.Stack {
+	if len(t.rows) == 1 {
+		return t.rowDetails(&t.rows[0])
 	}
 	var details kit.Stack
-	if t.showingDetails() {
-		for i := range t.rows {
-			if i > 0 && t.rows[i-1].expandable() {
-				details = append(details, kit.Gap(1))
-			}
-			details = append(details, t.rowView(&t.rows[i], true)...)
-		}
-	}
-	header := t.groupHeader()
-	if !t.expanded {
-		actions := make([]toolAction, len(t.rows))
-		for i := range t.rows {
-			actions[i] = lookup(t.rows[i].call)
-		}
-		if listed := text.Printable(joinActions(actions)); text.Width(listed) <= listedActionColumns {
-			header.label = listed
-		}
-		for i := range t.rows {
-			if t.rows[i].call.Status == conversation.ToolError {
-				header.preview = t.preview(&t.rows[i])
-				break
-			}
-		}
-	}
-	return t.section(header, details, t.expanded)
-}
-
-// compact reports whether the block is a single row in the transcript.
-func (t *toolBlock) compact() bool {
-	if t.showingDetails() {
-		return false
-	}
 	for i := range t.rows {
-		if (len(t.rows) == 1 || t.rows[i].call.Status == conversation.ToolError) && len(t.preview(&t.rows[i])) > 0 {
-			return false
+		if i > 0 && t.rows[i-1].expandable() {
+			details = append(details, kit.Gap(1))
 		}
+		row := &t.rows[i]
+		details = append(details, t.summary(t.rowHeader(row), true), kit.Indent{Body: t.rowDetails(row), Left: toolContentInset})
 	}
-	return true
+	return details
 }
 
-func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
-	if open && row.expandable() && row.body == nil {
+func (t *toolBlock) rowDetails(row *toolRow) kit.Stack {
+	if row.expandable() && row.body == nil {
 		row.body = renderToolSections(t.blockPresentation, row.sections, inlineToolDetail)
 		if lines := row.log.snapshot(); len(lines) > 0 {
 			lines = truncateLines(lines, func(label string) text.Line { return text.Of(label, t.theme.Subtle) })
@@ -198,24 +216,23 @@ func (t *toolBlock) rowView(row *toolRow, open bool) kit.Stack {
 			row.body = append(row.body, kit.Label{Text: "No output", Style: t.theme.Subtle})
 		}
 	}
-	header := t.rowHeader(row)
-	if len(t.rows) > 1 {
-		return kit.Stack{t.summary(header, true), kit.Indent{Body: row.body, Left: toolContentInset}}
-	}
-	if !open {
-		header.preview = t.preview(row)
-	} else if row.call.Builtin() == builtin.Shell && row.call.Command != "" {
-		// The command itself opens the details.
-		header.label = cmp.Or(statusLineText(row.call.Summary), "Shell")
-	}
-	return t.section(header, row.body, open)
+	return row.body
 }
 
-// preview stays behind its row, whose status alone has the color of a failure.
-func (t *toolBlock) preview(row *toolRow) kit.Stack {
+func (t *toolBlock) preview() kit.Stack {
+	for i := range t.rows {
+		if len(t.rows) == 1 || t.rows[i].call.Status == conversation.ToolError {
+			return t.rowPreview(&t.rows[i])
+		}
+	}
+	return nil
+}
+
+// Only the status above the preview has the color of a failure.
+func (t *toolBlock) rowPreview(row *toolRow) kit.Stack {
 	call := row.call
 	excerpt := func(line text.Line) kit.Stack {
-		return kit.Stack{kit.Split{Start: line, Ellipsis: t.theme.Glyphs.Ellipsis}}
+		return kit.Stack{t.previewLine(line, nil)}
 	}
 	switch {
 	case toolDenied(call):
@@ -260,7 +277,7 @@ func (t *toolBlock) preview(row *toolRow) kit.Stack {
 		lines = lines[hidden:]
 	}
 	for _, line := range lines {
-		preview = append(preview, kit.Split{Start: t.recede(line), Ellipsis: t.theme.Glyphs.Ellipsis})
+		preview = append(preview, t.previewLine(t.recede(line), nil))
 	}
 	return preview
 }
@@ -281,68 +298,83 @@ func (t *toolBlock) summary(header toolHeader, open bool) toolSummary {
 	if header.settled && !open {
 		style = t.theme.Muted
 	}
-	summary := toolSummary{label: text.Of(header.label, style), ellipsis: t.theme.Glyphs.Ellipsis}
+	status := header.extent
 	// Success is the ordinary outcome, so only the others need a word.
-	switch {
-	case header.settled:
-		summary.status = header.extent
-	case header.status != "":
-		summary.status = text.Of(header.status, header.style)
+	if !header.settled && header.status != "" {
+		status = text.Of(header.status, header.style)
 	}
-	return summary
+	return t.previewLine(text.Of(header.label, style), status)
 }
 
-// toolSummary keeps an outcome beside its call and in view when a long command
-// has to be cut.
+func (t *toolBlock) previewLine(label, status text.Line) toolSummary {
+	return toolSummary{label: label, status: status, wrap: t.wrapPreview, ellipsis: t.theme.Glyphs.Ellipsis}
+}
+
 type toolSummary struct {
 	label, status text.Line
+	wrap          bool
 	ellipsis      string
 }
 
-const toolStatusGap = 2
-
-func (s toolSummary) HeightForWidth(int) int { return 1 }
+func (s toolSummary) HeightForWidth(width int) int {
+	if !s.wrap && len(s.status) == 0 {
+		return 1
+	}
+	return len(s.Rows(width))
+}
 
 func (s toolSummary) Draw(view grid.View) {
 	width, _ := view.Size()
-	if status := s.status.Width(); status > 0 && width > status+toolStatusGap {
-		width -= status + toolStatusGap
-	}
-	used := s.label.Truncate(width, s.ellipsis).Draw(view, 0, 0)
-	s.status.Draw(view, used+toolStatusGap, 0)
+	drawRows(view, s.Rows(width))
 }
 
-func (s toolSummary) Rows(int) []text.Row {
-	content := s.label.Display()
-	if len(s.status) > 0 {
-		content = slices.Concat(content, text.Of(strings.Repeat(" ", toolStatusGap), grid.Style{}), s.status.Display())
+// Drawing and selection need identical columns for the status beside
+// a shortened command. Search and whole-entry copies use the full label.
+func (s toolSummary) Rows(width int) []text.Row {
+	const gap = "  "
+	if !s.wrap && len(s.status) == 0 {
+		return []text.Row{{Content: s.label.Truncate(width, s.ellipsis)}}
 	}
-	return []text.Row{{Content: content}}
-}
-
-func (t *toolBlock) section(header toolHeader, details kit.Stack, open bool) kit.Stack {
-	disclosure := kit.Disclosure{Theme: t.theme, Summary: t.summary(header, open), Open: open}
-	if header.expandable {
-		if details == nil {
-			details = kit.Stack{}
+	limit := 0
+	if !s.wrap {
+		// Spend a second row on the command only if it then fits in full.
+		limit = 2
+	}
+	parts, hidden := s.label.WrapLimit(width, limit)
+	var rows []text.Row
+	if hidden {
+		rows = []text.Row{{Content: s.label.Truncate(width, s.ellipsis)}}
+	} else {
+		for _, part := range parts {
+			rows = append(rows, text.Row{Content: part.Line, Joined: part.Joined, Gap: part.Gap})
 		}
-		disclosure.Details = details
 	}
-	body := kit.Stack{disclosure}
-	if len(header.preview) > 0 {
-		body = append(body, kit.Indent{Body: header.preview, Left: toolContentInset})
+	if len(s.status) == 0 {
+		return rows
 	}
-	return body
+	status := s.status.Display()
+	last := &rows[len(rows)-1]
+	if last.Content.Width()+len(gap)+status.Width() <= width {
+		last.Content = slices.Concat(last.Content, text.Of(gap, grid.Style{}), status)
+		return rows
+	}
+	// Keep the outcome together when it fits on its own row.
+	for i, part := range status.Wrap(width) {
+		before := part.Gap
+		if i == 0 {
+			before = gap
+		}
+		rows = append(rows, text.Row{Content: part.Line, Joined: true, Gap: before})
+	}
+	return rows
 }
 
 type toolHeader struct {
 	label, status string
 	// extent is how much a finished edit changed.
-	extent     text.Line
-	preview    kit.Stack
-	style      grid.Style
-	expandable bool
-	settled    bool
+	extent  text.Line
+	style   grid.Style
+	settled bool
 }
 
 func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
@@ -399,7 +431,7 @@ func (t *toolBlock) rowHeader(row *toolRow) toolHeader {
 			status, settled = status+" · /shells", false
 		}
 	}
-	header := toolHeader{label: row.label, status: strings.TrimSpace(status), style: statusStyle, expandable: row.expandable(), settled: settled}
+	header := toolHeader{label: row.label, status: strings.TrimSpace(status), style: statusStyle, settled: settled}
 	if settled {
 		header.extent = t.editExtent(row)
 	}
@@ -468,7 +500,7 @@ func (t *toolBlock) groupHeader() toolHeader {
 	default:
 		label = countedNoun(reads, "read") + fmt.Sprintf(", %d searches", searches)
 	}
-	return toolHeader{label: label, status: strings.Join(states, format.Separator), style: style, expandable: t.expandable(), settled: settled}
+	return toolHeader{label: label, status: strings.Join(states, format.Separator), style: style, settled: settled}
 }
 
 func (t *toolBlock) hasLog() bool {

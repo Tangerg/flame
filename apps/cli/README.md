@@ -401,10 +401,12 @@ Shell calls show up to five recent lines while running and three after
 settlement. The preview combines stdout and stderr, keeps terminal colors
 and updates progress in place, including tools that move up to redraw
 multiple lines. A tool that succeeded shows no status. Running, waiting,
-failed, denied and canceled tools say so next to their name, along with
-nonzero exits and incomplete output. A command that you stop keeps its
-output and reads `stopped`, and the session takes your next prompt. Click a
-preview line to open the output reader. On a folded command with output,
+failed, denied and canceled tools show their status beside the command
+or on the next line. Nonzero exits and incomplete output appear there too.
+A command that you stop keeps its output and reads `stopped`, and the
+session takes your next prompt. Click any line of a foldable heading to
+toggle details or a preview line to open the output reader.
+On a folded command with output,
 `Alt+C` and `Alt+Q` copy or quote the decoded output available in the
 transcript, including hidden lines. A text selection takes precedence.
 
@@ -457,7 +459,9 @@ without clearing the draft or canceling the Run.
 
 `Ctrl+F` or `/find` opens a search bar below the conversation. Type or paste immediately
 after the shortcut to preview matches, including text inside folded prompts
-and replies. The same bar works in the reader. Results update as new text
+and replies. While searching, shortened tool headings and output previews
+wrap to show the full lines. Open the output reader to search earlier lines
+outside the preview. The same bar works in the reader. Results update as new text
 arrives. Resizing keeps a visible match in view. If you have scrolled away,
 you stay where you are. You can step through matches while the text reflows.
 

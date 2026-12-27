@@ -186,6 +186,10 @@ never go out by themselves.
   displayed transcript entry across refreshes by Runtime origin. Rendered
   text and Markdown read the same accepted stream update. Oolong owns
   layout, logical selection endpoints, search matches and scrolling.
+  A [tool heading](internal/delivery/terminal/tool_block.go) uses the same
+  rows for drawing and text selection. Its measured height separates clicks
+  on the fold from clicks on the output. Search and whole-entry copies
+  wrap shortened lines without changing the disclosure state.
   The transcript paints before the header and composer so the pinned
   prompt and remaining row count come from the same visible window.
   Opening the reader preserves the selected entry without scrolling the

@@ -609,6 +609,55 @@ func startPausedInteractiveModel(t *testing.T) (hostedTestRuntime, func()) {
 	return startTestRuntime(t, provider), respond
 }
 
+func TestInteractiveToolSelectionAndSearchFollowTheVisibleCommand(t *testing.T) {
+	hosted, respond := startPausedInteractiveModel(t)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 36, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "exercise the shell branch\r")
+	waitForVisibleTerminalText(t, s, "working", "ctrl+c stop")
+	writeTerminalInput(t, s, "follow up")
+	waitForVisibleTerminalText(t, s, "follow up", "enter queue")
+	respond()
+	row := waitForVisibleTerminalText(t, s, "awaiting approval", "tab approval", "follow up")
+	x, y := terminalLabelCell(t, row, "awaiting approval")
+	x += text.Width("awaiting ")
+	end := x + text.Width("approval") - 1
+	writeTerminalInput(t, s, fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<32;%d;%dM\x1b[<0;%d;%dm", x, y, end, y, end, y))
+	waitForVisibleTerminalText(t, s, "clipboard", "alt+c copy")
+	var channel clipboard.Channel
+	copied, err := channel.Copy(clipboard.System, "approval")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "$ printf original  awaiting approval", "alt+q quote")
+	writeTerminalInput(t, s, "\x1bq")
+	waitForVisibleTerminalText(t, s, "> approval", "follow up", "tab approval")
+	if err := s.Resize(ptytest.Size{Cols: 36, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "> approval", "follow up", "tab approval")
+	writeTerminalInput(t, s, "\x06original")
+	waitForVisibleTerminalText(t, s, "1/1", "$ printf original", "tab approval")
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "1/1", "$ printf original", "awaiting approval")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "follow up", "> approval", "tab approval")
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "printf original", "Allow once", "enter submit")
+	writeTerminalInput(t, s, "\x1b[27u")
+	parked := waitForVisibleTerminalText(t, s, "follow up", "tab approval", "[stop]")
+	clickTerminalLabel(t, s, parked, "[stop]")
+	waitForVisibleTerminalText(t, s, "Canceled", "follow up")
+	requireSingleCanceledRun(t, readPTYSession(t, observePTYRuntime(t, hosted.remote)).Items.Runs)
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	hosted, respond := startPausedInteractiveModel(t)
 	connection := observePTYRuntime(t, hosted.remote)

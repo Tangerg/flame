@@ -57,6 +57,19 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 			t.Fatalf("terminal control data or replaced progress was displayed: %s", rows)
 		}
 	}
+	if err := session.Resize(ptytest.Size{Cols: 24, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "workspace  running", "link ready", "进度 25%")
+	clickTerminalLabel(t, session, screen, "进度 25%")
+	waitForVisibleTerminalText(t, session, "esc close", "stage 36", "进度 25%")
+	writeTerminalInput(t, session, "\x1b[27u")
+	waitForVisibleTerminalText(t, session, "进度 25%", "tab prompt")
+	writeTerminalInput(t, session, "\t")
+	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "Ask flame", "f9 live")
 	writeTerminalInput(t, session, "\x1b[200~检查构建日志\nkeep this context\npreserve my draft!\x1b[201~")
 	waitForVisibleTerminalText(t, session, "检查构建日志", "preserve my draft!", "f9 live")
 	writeTerminalInput(t, session, "\x1b[D\x06")
@@ -475,7 +488,9 @@ func TestInteractiveShellListTracksExit(t *testing.T) {
 	release()
 	waitForVisibleTerminalText(t, session, "watcheR", "No running shells", "ctrl+r show all")
 	writeTerminalInput(t, session, "\x12")
-	waitForVisibleTerminalText(t, session, "watcheR", "exit 9")
+	// The command behind the empty picker can itself contain "exit 9".
+	// Only a finished row offers both reading and discarding its log.
+	waitForVisibleTerminalText(t, session, "watcheR", "exit 9", "enter read log", "alt+d discard")
 	writeTerminalInput(t, session, "\r")
 	screen = waitForVisibleTerminalText(t, session, "watcher finished", "exit 9", "r details", "b list")
 	clickTerminalLabel(t, session, screen, "b list")

@@ -184,8 +184,14 @@ func (t *transcriptView) currentMatchBlock() (base.BlockID, int) {
 }
 
 func (e *transcriptEntry) searchFolds(active bool) bool {
-	// Oolong indexes displayed rows. Tool output stays in its own reader.
-	switch e.content.(type) {
+	// Oolong indexes displayed rows. Show the full width of each preview
+	// line without opening the tool's details or its output reader.
+	switch block := e.content.(type) {
+	case *toolBlock:
+		if block.wrapPreview != active {
+			block.wrapPreview = active
+			return true
+		}
 	case *markdownBlock, *userMessageBlock:
 		state := e.foldState()
 		if active && state == disclosureStreaming {

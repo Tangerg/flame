@@ -32,7 +32,11 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 				}
 			}
 			if state := old.foldState(); !state.automatic() {
-				if current.setDisclosure(state) {
+				changed := current.setDisclosure(state)
+				if _, tool := current.content.(*toolBlock); tool && searching {
+					changed = current.searchFolds(true) || changed
+				}
+				if changed {
 					t.projectEntry(id)
 				}
 				continue

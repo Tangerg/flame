@@ -43,12 +43,21 @@ func (t *transcriptView) handleGesture(g base.TranscriptGesture) {
 	}
 	entry := t.entries[g.Block]
 	row := g.Row - entry.lead.rows()
-	if fold := entry.foldRow(t.content.Layout().Width()); fold >= 0 && row == fold {
-		t.toggleSelected()
-	} else if row > 0 && t.openOutput != nil {
-		if tool, ok := entry.content.(*toolBlock); ok && tool.hasLog() && !tool.expanded && row <= len(tool.preview(&tool.rows[0])) {
+	if row < 0 {
+		return
+	}
+	width := t.content.Layout().Width()
+	if tool, ok := entry.content.(*toolBlock); ok {
+		room := entryWidth(width, entry.subagent.depth)
+		if row < tool.heading().HeightForWidth(room) {
+			t.toggleSelected()
+		} else if !tool.expanded && tool.hasLog() && t.openOutput != nil {
 			t.openOutput(entry)
 		}
+		return
+	}
+	if row == entry.foldRow(width) {
+		t.toggleSelected()
 	}
 }
 
@@ -239,6 +248,9 @@ func (t *transcriptView) selectedText() (string, error) {
 		if changes := block.rows[0].changes(); len(changes) > 0 {
 			return patchText(changes...), nil
 		}
+		full := *block
+		full.wrapPreview = true
+		return strings.TrimRight(text.JoinRows(full.Rows(t.content.Layout().Width())), "\n"), nil
 	}
 	value, _ := t.content.Layout().BlockText(t.selectedID())
 	return strings.TrimRight(value, "\n"), nil
