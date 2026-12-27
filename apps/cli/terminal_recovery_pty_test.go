@@ -72,8 +72,8 @@ func TestProductionTerminalOpensAnotherSessionWithAnExpiredRollback(t *testing.T
 	pending := workbench.PendingRollback{
 		Command: mutation.Command{ID: mutation.NewCommandID(), Until: expired},
 		Request: conversation.RollbackSession{
-			RollbackTarget: conversation.RollbackTarget{SessionID: original.ID, Scope: protocol.RollbackHistory},
-			Preview:        protocol.Preview{ID: "expired", Condition: "expired", ExpiresAt: expired},
+			SessionID: original.ID, Scope: protocol.RollbackHistory,
+			Preview: protocol.Preview{ID: "expired", Condition: "expired", ExpiresAt: expired},
 		},
 	}
 	store := openWorkbench()

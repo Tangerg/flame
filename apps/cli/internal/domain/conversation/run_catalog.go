@@ -8,6 +8,7 @@ import (
 
 type RunQuery struct {
 	SessionID          string
+	HistoryID          string
 	Statuses           []protocol.RunStatus
 	IncludeDescendants bool
 	Cursor             string

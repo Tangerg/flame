@@ -42,7 +42,7 @@ func TestFailedSessionActivationKeepsDraftsAndTheOriginalRollbackReceipt(t *test
 	if err := store.SaveDraft(destination.ID, workbench.Draft{Message: authoring.Message{Text: destinationDraft}}); err != nil {
 		t.Fatal(err)
 	}
-	request, err := connection.ReviewRollback(ctx, conversation.RollbackTarget{SessionID: destination.ID, Scope: protocol.RollbackHistory})
+	request, err := connection.ReviewRollback(ctx, destination.Key(), "", protocol.RollbackHistory)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -65,6 +65,13 @@ func TestTerminalRetiresTheSourceWatchWhenTheForkOpens(t *testing.T) {
 	}
 	close(releaseFork)
 	host.Shows(t, "Flame  "+forkTitle)
+	page, err := connection.ListSessions(ctx, conversation.SessionQuery{Search: forkTitle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].WorkspaceID != source.WorkspaceID {
+		t.Fatalf("fork lost the displayed workspace %s: %+v", source.WorkspaceID, page.Items)
+	}
 	select {
 	case <-refreshCtx.Done():
 		close(releaseRefresh)

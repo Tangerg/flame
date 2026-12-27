@@ -83,9 +83,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := connection.ReviewRollback(ctx, conversation.RollbackTarget{
-		SessionID: created.ID, ToRunID: kept, Scope: protocol.RollbackHistory,
-	})
+	request, err := connection.ReviewRollback(ctx, before.Info.Key(), kept, protocol.RollbackHistory)
 	if err != nil {
 		t.Fatal(err)
 	}

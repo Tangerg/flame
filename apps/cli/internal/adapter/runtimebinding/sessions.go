@@ -200,12 +200,21 @@ func (r *Connection) UpdateSession(ctx context.Context, input conversation.Updat
 }
 
 func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSession) (conversation.Session, error) {
+	return r.fork(ctx, input, nil)
+}
+
+func (r *Connection) ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (conversation.Session, error) {
+	input := conversation.ForkSession{SessionID: source.ID, FromRunID: through, Title: title}
+	return r.fork(ctx, input, &source)
+}
+
+func (r *Connection) fork(ctx context.Context, input conversation.ForkSession, source *protocol.Session) (conversation.Session, error) {
 	if err := input.Validate(); err != nil {
 		return conversation.Session{}, err
 	}
 	const method = "history.fork"
 	forked, err := r.carryOut(ctx, journal.Write{Method: method, Action: input}, r.delivery(func(ctx context.Context, options protocol.CommandOptions) (*protocol.Forked, error) {
-		preview, err := r.previewFork(ctx, input)
+		preview, err := r.previewFork(ctx, input, source)
 		if err != nil {
 			return nil, err
 		}
@@ -217,18 +226,22 @@ func (r *Connection) ForkSession(ctx context.Context, input conversation.ForkSes
 	return r.refreshSession(ctx, forked.Session.ID, "fork session")
 }
 
-func (r *Connection) previewFork(ctx context.Context, input conversation.ForkSession) (protocol.Preview, error) {
-	info, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: input.SessionID})
-	if err != nil {
-		return protocol.Preview{}, err
+func (r *Connection) previewFork(ctx context.Context, input conversation.ForkSession, source *protocol.Session) (protocol.Preview, error) {
+	// Only a command by ID has no observed source. Resolve it after the journal
+	// has had a chance to recover an earlier fork, even if its source is gone.
+	if source == nil {
+		info, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: input.SessionID})
+		if err != nil {
+			return protocol.Preview{}, err
+		}
+		source = &info.Session
 	}
-	source := info.Session
 	boundary := protocol.Boundary{Position: protocol.BoundaryLatest}
 	if input.FromRunID != "" {
 		boundary = protocol.Boundary{Position: protocol.BoundaryThrough, RunID: input.FromRunID}
 	}
 	review, err := r.client.PreviewHistory(ctx, protocol.HistoryProposal{
-		SessionKey: protocol.SessionKey{SessionID: source.ID, HistoryID: source.HistoryID},
+		SessionKey: source.Key(),
 		Boundary:   boundary, Kind: protocol.HistoryFork,
 		Destination: &protocol.SessionDestination{WorkspaceID: source.WorkspaceID, ProjectID: source.ProjectID, Title: input.Title, Isolated: new(source.Isolated)},
 	})

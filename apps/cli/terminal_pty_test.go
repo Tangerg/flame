@@ -2400,7 +2400,8 @@ func TestInteractivePromptsShareTheSessionWatchAcrossRuns(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
-func TestInteractivePromptDoesNotCrossRewrittenHistory(t *testing.T) {
+func holdRewrittenHistory(t *testing.T) (*runtimebinding.Connection, *breakableConnection, *ptytest.Session, protocol.SessionInfo) {
+	t.Helper()
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.remote)
 	link := breakConnection(t, &hosted)
@@ -2409,7 +2410,7 @@ func TestInteractivePromptDoesNotCrossRewrittenHistory(t *testing.T) {
 	writeTerminalInput(t, session, "establish the original history\r")
 	waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
 	previous := readPTYSession(t, connection).Info
-	review, err := connection.ReviewRollback(t.Context(), conversation.RollbackTarget{SessionID: previous.ID, Scope: protocol.RollbackHistory})
+	review, err := connection.ReviewRollback(t.Context(), previous.Key(), "", protocol.RollbackHistory)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2420,6 +2421,32 @@ func TestInteractivePromptDoesNotCrossRewrittenHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForHeldRequest(t, replacement)
+	return connection, link, session, previous
+}
+
+func TestInteractiveHistoryActionsStayWithTheDisplayedHistory(t *testing.T) {
+	connection, link, session, previous := holdRewrittenHistory(t)
+	reads := link.sessionReads.Load()
+	for _, action := range []struct{ command, failure string }{
+		{"/fork Unexpected copy", "could not fork the session"},
+		{"/rollback all", "could not review the rollback"},
+		{"/timeline", "could not read the timeline"},
+	} {
+		writeTerminalInput(t, session, action.command+"\r")
+		waitForVisibleTerminalText(t, session, action.failure, "the conversation has changed in the meantime")
+	}
+	if extra := link.sessionReads.Load() - reads; extra != 0 {
+		t.Fatalf("history actions issued %d additional session reads", extra)
+	}
+	current := readPTYSession(t, connection)
+	if current.Info.ID != previous.ID || current.Info.HistoryID == previous.HistoryID || len(current.Items.Runs) != 0 {
+		t.Fatalf("expected only the empty replacement history, got %+v", current.Info)
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractivePromptDoesNotCrossRewrittenHistory(t *testing.T) {
+	connection, link, session, previous := holdRewrittenHistory(t)
 	const prompt = "belongs to the history I saw"
 	writeTerminalInput(t, session, prompt+"\r")
 	waitForVisibleTerminalText(t, session, "Not sent", "❯ "+prompt, "enter send")
@@ -2733,7 +2760,7 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	writeTerminalInput(t, session, "run after cancellation\r")
 	waitForVisibleTerminalText(t, session, "input received", "tab read")
 	snapshot := readPTYSession(t, connection)
-	runs, err := connection.ReadSessionRuns(t.Context(), snapshot.Info.ID)
+	runs, err := connection.ReadSessionRuns(t.Context(), snapshot.Info.Key())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -51,7 +51,7 @@ type Runtime interface {
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	GetSession(context.Context, string) (conversation.View, error)
 	RecentAssistantReplies(context.Context, protocol.SessionKey) iter.Seq2[conversation.Block, error]
-	ReadSessionRuns(context.Context, string) ([]protocol.Run, error)
+	ReadSessionRuns(context.Context, protocol.SessionKey) ([]protocol.Run, error)
 	ReadOpeningPrompts(context.Context, protocol.SessionKey) (map[string]string, error)
 	ListSessionShells(context.Context, string) ([]protocol.Shell, error)
 	FollowSessionShell(context.Context, protocol.WatchShellRequest) iter.Seq2[conversation.ShellOutput, error]
@@ -64,8 +64,8 @@ type Runtime interface {
 	SetFavorite(context.Context, protocol.SetFavoriteRequest) (protocol.Preferences, error)
 	AcknowledgeEffects(context.Context, conversation.Session) error
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
-	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)
-	ReviewRollback(context.Context, conversation.RollbackTarget) (conversation.RollbackSession, error)
+	ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (conversation.Session, error)
+	ReviewRollback(ctx context.Context, key protocol.SessionKey, through string, scope protocol.RollbackScope) (conversation.RollbackSession, error)
 	RollbackSession(conversation.RollbackSession) mutation.Delivery[conversation.RollbackRestoration]
 	DeleteSession(context.Context, conversation.DeleteSession) error
 	SettleDeletion(context.Context, string) (bool, error)

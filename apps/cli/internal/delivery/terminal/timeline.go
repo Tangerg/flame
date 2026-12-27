@@ -173,9 +173,13 @@ func (a *app) buildTimeline() {
 				a.timeline.dialog.warn(errRunFirst.Error())
 				return
 			}
+			if entry.Run.Key() != a.lifecycle.state.Info.Key() {
+				a.timeline.dialog.warn(repeatInSession)
+				return
+			}
 			a.timeline.dialog.Dismiss()
 			label := text.Of(entry.label(a.prompt.theme.Glyphs), grid.Style{}).Truncate(forkTitleColumns, a.prompt.theme.Glyphs.Ellipsis)
-			a.lifecycle.forkSessionFromRun(entry.Run.ID, label.String())
+			a.lifecycle.forkSession(entry.Run.ID, "Fork from "+label.String())
 		},
 	)
 }
@@ -193,7 +197,7 @@ func (a *app) readTimeline(show func(timelineHistory)) {
 	key := a.lifecycle.state.Info.Key()
 	if !a.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (timelineHistory, error) {
-			runs, err := a.runtime.ReadSessionRuns(ctx, key.SessionID)
+			runs, err := a.runtime.ReadSessionRuns(ctx, key)
 			if err != nil || len(runs) == 0 {
 				return timelineHistory{}, err
 			}

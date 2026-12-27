@@ -701,8 +701,10 @@ session. An answer that never left opens again in its form for you to submit.
   ID. `/rollback` lists the same prompts to go back to before one of them. You
   then choose whether to restore the conversation, the files or both. The first
   removed prompt returns to the draft. `/rollback <run-id|all> [scope]` names
-  the last Run to keep instead. Use `flame sessions show <session-id>` for the
-  complete saved transcript.
+  the last Run to keep instead. If another client replaces the history, wait
+  for the new conversation before browsing, forking or rolling back. A fork
+  uses the workspace and project shown when you request it. Use
+  `flame sessions show <session-id>` for the complete saved transcript.
 - Drafts, stashes, queues, answers and prompt history belong to the exact
   endpoint and Runtime store. History retains up to 1,000 prompts and 16 MiB.
   Entering another Session loads its own draft. One terminal at a time works

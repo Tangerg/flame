@@ -376,7 +376,7 @@ func TestRemoteHistoryRejectsRepeatedContinuation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = connection.ReadSessionRuns(t.Context(), created.ID)
+	_, err = connection.ReadSessionRuns(t.Context(), created.Key())
 	if !errors.Is(err, conversation.ErrIncompatibleRuntime) || requests.Load() != 3 {
 		t.Errorf("run history after %d pages: %v", requests.Load(), err)
 	}

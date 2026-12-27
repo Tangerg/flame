@@ -70,19 +70,14 @@ func (l *sessionLifecycle) continueHeld(proceed func()) {
 }
 
 func (l *sessionLifecycle) ForkSession(title string) {
-	l.forkSession(conversation.ForkSession{SessionID: l.state.Info.ID, Title: strings.TrimSpace(title)})
+	l.forkSession("", strings.TrimSpace(title))
 }
 
-func (l *sessionLifecycle) forkSessionFromRun(runID, label string) {
-	l.forkSession(conversation.ForkSession{
-		SessionID: l.state.Info.ID, FromRunID: runID, Title: "Fork from " + label,
-	})
-}
-
-func (l *sessionLifecycle) forkSession(request conversation.ForkSession) {
+func (l *sessionLifecycle) forkSession(through, title string) {
+	source := l.state.Info.Session
 	text := wording{doing: "forking the session", done: "forked the session", do: "fork the session"}
 	l.runSessionMutation(sessionChangeText{wording: text}, editSession, func(ctx context.Context) (conversation.Session, error) {
-		return l.runtime.ForkSession(ctx, request)
+		return l.runtime.ForkFromSession(ctx, source, through, title)
 	})
 }
 
