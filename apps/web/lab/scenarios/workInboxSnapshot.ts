@@ -65,15 +65,16 @@ export function visualWorkInbox(
     detail: "The runtime restarted during the migration.",
   });
   const root = snapshot.runs.find((value) => !value.parentRunId);
+  const archive = session(lost, "Migrate archived invoices");
   const runs = [failed, copied, timedOut, lost, ...snapshot.runs];
   const sessions = [
     ...(root ? [session(root, "Choose checks for the release", snapshot.requests?.length)] : []),
     copy,
     session(failed, "Extract tables from the annual report"),
     session(timedOut, "Update the weekly usage report"),
-    session(lost, "Migrate archived invoices"),
+    archive,
   ];
-  let interrupt = state === "interrupted";
+  let refresh = state === "interrupted" ? "ready" : "done";
   const unavailable = new Set<string>();
   return {
     sessions,
@@ -86,13 +87,18 @@ export function visualWorkInbox(
     requests() {
       if (unavailable.delete("requests"))
         throw new VisualRefusal("internal", "The requests could not be read.");
+      if (refresh === "reading") {
+        refresh = "done";
+        unavailable.add("sessions");
+        unavailable.add("requests");
+        publish();
+      }
       return { items: snapshot.requests ?? [] };
     },
     run(id: string) {
-      if (interrupt) {
-        interrupt = false;
-        unavailable.add("sessions");
-        unavailable.add("requests");
+      if (refresh === "ready" && id === lost.id) {
+        refresh = "reading";
+        archive.session = { ...archive.session, title: "Migrate archived invoices for July" };
         publish();
       }
       return { items: runs.filter((run) => run.id === id) };

@@ -94,8 +94,9 @@ captured link:
   Follow a review into the project and back. Use `&target=run-export` for a direct
   link. Escape should return focus to the failed run. Use `&research=unread`
   for partial results and `&inbox=empty` for a clear inbox.
-  With `&inbox=interrupted`, open the oldest run to interrupt the next session
-  page and request refresh. Go back and retry without losing the earlier rows.
+  With `&inbox=interrupted`, open the oldest run. Its title gains “for July”
+  during a refresh. A second refresh loses a page and the pending requests.
+  Go back and retry. The new title and question should remain visible throughout.
   With `&background=partial`, the first project’s background status is unavailable
   once. The second project should show that work is paused before you retry.
 - `/lab/fixture.html?fixture=computer&state=receipt` to run a sample expression

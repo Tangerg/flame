@@ -193,7 +193,9 @@ through `context.interaction`. Use `context.message` for the original message.
   Render `<KeptStateNotice issues={[issue]} t={t} />` where the user works.
   A failed write stays in the open view. Retry checks for a different
   stored value before writing and leaves it alone if it has changed.
-- `useRuntimeSnapshot` covers a view's reads. Outside React,
+- `useRuntimeSnapshot` covers a view's reads. If a change arrives during a
+  read, the next read receives the last successful result as `previous`
+  even before the view has rendered it. Outside React,
   `observeRuntimeSnapshot(context, request, read, failed)` subscribes before
   reading and returns a disposer. If opening fails, it still requests a read.
   Both observers subscribe again after a lost connection and read once more;

@@ -938,18 +938,41 @@ export function useRuntimeSnapshot<T>(
   }>(context);
   const [attempt, setAttempt] = useState(0);
   const visible = useContentVisible();
-  const latest = useEffectEvent((signal: AbortSignal) =>
-    read(signal, state?.value),
-  );
+  const displayed = useEffectEvent(() => state?.value);
+  const latest = useEffectEvent(read);
   const watched = JSON.stringify(topics);
   useEffect(() => {
     if (!visible) return;
     let started = false;
     let reading = false;
     let changed = false;
+    const refresh = async (signal: AbortSignal) => {
+      let previous = displayed();
+      do {
+        changed = false;
+        let settled: { value: T } | { unread: unknown };
+        try {
+          previous = await context.track(() => latest(signal, previous));
+          settled = { value: previous };
+        } catch (unread) {
+          settled = { unread };
+        }
+        if (signal.aborted) return;
+        const loading = changed;
+        setState((current) => ({
+          value: current?.value,
+          unwatched: current?.unwatched,
+          loading,
+          ...settled,
+        }));
+      } while (changed);
+      reading = false;
+    };
     const begin = (signal: AbortSignal) => {
-      changed = reading;
-      if (reading) return;
+      if (reading) {
+        changed = true;
+        return;
+      }
       const first = !started;
       started = reading = true;
       // A subscription that could not open says so right after the first read.
@@ -958,23 +981,7 @@ export function useRuntimeSnapshot<T>(
         loading: true,
         unwatched: first ? undefined : current?.unwatched,
       }));
-      context
-        .track(() => latest(signal))
-        .then(
-          (value) => ({ value }),
-          (unread: unknown) => ({ unread }),
-        )
-        .then((settled) => {
-          reading = false;
-          if (signal.aborted) return;
-          setState((current) => ({
-            value: current?.value,
-            unwatched: current?.unwatched,
-            loading: changed,
-            ...settled,
-          }));
-          if (changed) begin(signal);
-        });
+      void refresh(signal);
     };
     setState((current) => ({ ...current, loading: true }));
     const topics = JSON.parse(watched) as Topic[];
