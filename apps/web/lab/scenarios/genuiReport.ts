@@ -354,6 +354,34 @@ decision = Text(result, visible=required($/draft/trips))
 costs = Facts([{label:"Single trips",value:single,unit:"credits"},{label:"Weekly pass",value:18,unit:"credits"},{label:"Savings with the pass",value:saving,unit:"credits"}],layout="rows")
 `;
 
+export const decimal = `root = Column([units, decision, readings, clear])
+$/draft/units = 3
+units = NumberField("Uses today",$/draft/units,0,6)
+cost = multiply(0.1,$/draft/units)
+difference = subtract(cost,0.3)
+conclusion = select(compare(difference,0,"eq"),"Both cost the same.",select(compare(difference,0,"gt"),"The pass costs less.","Pay per use."))
+decision = Sentence(["For ",$/draft/units," uses the cost is ",cost," credits. ",conclusion])
+readings = Facts([{label:"Compared with 0.3",value:difference},{label:"Remainder",value:mod(cost,0.1)},{label:"Halfway",value:round(1.005,2)},{label:"Total",value:aggregate([{n:0.1},{n:0.2}],"sum","n")}])
+clear = Button(resetText,action=Event("resetDraft"))
+resetText = Text("Reset")
+`;
+
+export const journey = `root = Column([trip, position, clear])
+$/draft/step = 2
+trip = Flow("Delivery",[{label:"Order",detail:"The store receives the order."},{label:"Prepare for dispatch",detail:"The courier checks the label."},{label:"In transit",detail:"The parcel is on its way."},{label:"Delivered",detail:"The recipient has the parcel."}],$/draft/step,playback="steps")
+position = Sentence(["Stage ",$/draft/step," of 4."])
+clear = Button(resetText,action=Event("resetDraft"))
+resetText = Text("Reset")
+`;
+
+export const trail = `root = Column([degrees, height])
+$/draft/angle = 0
+$/draft/y = 36
+degrees = Slider("Sweep (degrees)",-360,360,$/draft/angle,steps=24,playback="motion",diagram=tracks)
+tracks = Diagram("Elliptical trail and direction",260,180,[{kind:"arc",x:130,y:90,r:{x:80,y:$/draft/y},start:0,end:$/draft/angle,tone:"accent",marker:"point"},{kind:"arc",x:130,y:90,r:{x:104,y:add(16,$/draft/y)},start:0,end:$/draft/angle,marker:"arrow",tone:"muted"}])
+height = Slider("Vertical radius",20,60,$/draft/y,steps=40)
+`;
+
 export const gears = `root = Column([turn, readings],gap="tight")
 $/draft/angle = 0
 turn = Slider("Input rotation (degrees)",0,360,$/draft/angle,steps=360,playback="motion",diagram=pair)

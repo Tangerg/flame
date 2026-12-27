@@ -21,6 +21,8 @@ const common = [
   "TextField",
   "Metric",
   "Facts",
+  "Sentence",
+  "Flow",
   "Meter",
   "ProgressIndicator",
   "Diff",
@@ -30,6 +32,9 @@ const common = [
   "multiply",
   "divide",
   "round",
+  "floor",
+  "ceil",
+  "mod",
   "min",
   "max",
   "abs",
@@ -42,7 +47,7 @@ const common = [
   "formatNumber",
   "formatCurrency",
 ];
-const math = ["power", "sqrt", "mod"];
+const math = ["power", "sqrt"];
 const angles = ["sinDeg", "cosDeg", "atan2Deg"];
 const selected = ["lookup", "get"];
 const dates = [
@@ -103,7 +108,7 @@ const tasks = {
     ],
   },
   plot: {
-    goal: "Trends, intervals, draggable curves or waveforms",
+    goal: "Data plots, trends, intervals and waveforms",
     entries: [
       ...selected,
       "Plot",
@@ -120,7 +125,7 @@ const tasks = {
     ],
   },
   explain: {
-    goal: "Diagrams, groups, repeating shapes, drags, angles or playback",
+    goal: "Custom geometry, drag handles, angles and motion tracks",
     entries: [
       ...math,
       "Diagram",
@@ -139,7 +144,7 @@ const tasks = {
     ],
   },
   review: {
-    goal: "Recorded images and revisions",
+    goal: "Recorded images or code revisions",
     entries: ["Image", "Switch", "Card", "Dialog", "Disclosure"],
   },
   collect: {
@@ -210,7 +215,7 @@ function section(names) {
 const skill = new SkillGenerator(new ExpressFormat([catalog])).generateSkill({
   name: "flame-genui",
   description:
-    "Answer directly in chat with interactive diagrams, animation, play/pause and manual steps, what-if estimates, adjustable counts, shifting dates, copyable totals, variable costs, filtering and selecting records, plots, checklists, forms, revision review or buttons to query installed plugins. Use this Skill before workspace tools for an interactive reply. A2UI Express needs no code execution or files. Keep fixed answers in Markdown.",
+    "Load first for interactive answers in chat. When readers want to adjust, vary, select, drag, play or try values, give them controls even for a simple calculation. Covers live totals and recommendations, sortable tables, plots, selectable paths, diagrams, playback, checklists, forms, switchable revisions and installed plugin buttons. Write A2UI Express directly without shell or workspace tools. Keep fixed answers in Markdown.",
 });
 
 // The SDK's short signatures omit literal choices. Read them from its JSON

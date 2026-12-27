@@ -37,9 +37,9 @@ shares, progress, playback and text revisions. Row wraps, Grid collapses
 and Column stacks. Use a semantic `gap` to group items. Use one Metric
 for a headline and Facts for related readings with one copy. Entries
 may carry individual units. Choose `layout="rows"` for aligned names or
-the default responsive columns. For changing sentences use the SDK's
-`formatString` with a literal template containing paths. Use ordinary
-Express calls for math.
+the default responsive columns. Use Sentence for a copyable result with
+embedded calculations. For a template containing only literal text and
+paths, use the SDK's `formatString`. Use ordinary Express calls for math.
 
 Keep summaries stable. Put the changing conclusion in the same surface
 as its inputs. Each task page supplies an example and the extra
@@ -84,7 +84,9 @@ and edits. Submission, installed actions and recorded images stay unavailable.
 The summary distinguishes syntax, unsupported options, invalid references,
 policy violations and display limits. Previews show a generation notice.
 Closed blocks with pending external actions explain when submission unlocks.
-The SDK streams partial text, labels and descriptions. Local edits wait for
+The SDK streams partial text, labels and descriptions. A partial parse
+failure stays in the generation state until the fence closes or the reply
+stops. Capacity errors are reported immediately. Local edits wait for
 the complete graph because a later statement can still change the draft,
 its validation or the scope of a list. Finish a focused block early.
 Ordinary previews keep the mounted surface on close. Blocks containing
@@ -122,6 +124,10 @@ command subscription. Rendering and replay never invoke actions.
   and the browser's unfinished edits. Each group names only the inputs it
   needs in the same data scope. A hidden field's declared checks still apply.
   Groups cannot recursively validate themselves. Reset clears unfinished edits.
+- Flow displays ordered choices and the selected explanation. A one-based
+  step binds to a numeric draft field. A null step leaves the group unselected.
+  Click, keyboard selection and optional step playback update the same field.
+  The shared control stacks as available space decreases.
 - A filterable ChoicePicker keeps its selection while narrowing the list.
   It names the selected options outside the results. Search is local to the
   control and only the selected values enter the draft.
@@ -192,8 +198,12 @@ rows or a visible selection as Markdown. Plot exposes the same menu in its
 data panel. Copy uses only displayed columns. A blank cell shows a missing
 value, even in the selection button. A selection key appears in the table
 only in a declared column. Hidden fields, internal source indices and tool
-metadata stay out of the clipboard. Metric and Facts
-offer a direct copy of their current readings. These explicit copies do
+metadata stay out of the clipboard. Metric, Facts and Sentence
+offer a direct copy of their current readings. Sentence interleaves literal
+text with numeric and text bindings or expressions. Spaces, units and punctuation
+belong to the author. A missing operand withholds the sentence and its copy.
+Each live reading stays isolated across writing directions. Values never become
+Markdown, expressions or actions. These explicit copies do
 not change the original message or its source copy.
 
 A selection pairs a unique record field with a matching key under
@@ -212,13 +222,22 @@ An unavailable record aborts that action before dispatch.
 
 Comparisons, thresholds and numeric
 sorting use Frame exact numbers. Chart geometry uses finite estimates.
-Metric, Facts and chart readings localize numbers and mark shortened
+Metric, Facts, Sentence and chart readings localize numbers and mark shortened
 fractions with ≈. Metric shows a signed change from an optional labeled
 baseline. Missing readings omit the unit. The data table
 retains the original values and decimal strings keep their spelling.
 Arithmetic rejects inputs that cannot be projected safely. Missing inputs,
 division by zero and reductions without observations yield no estimate.
 Counting an empty list yields zero.
+
+Finite operands use 34 significant decimal digits for sums, differences,
+products, division, integer powers, positive-divisor remainders, linear
+interpolation and weighted reductions. `round` resolves halfway values
+toward positive infinity. Decimal intermediates stay local to a calculation
+or reduction. A2UI receives numeric estimates, so an expression chain
+can still lose precision. A nonzero decimal that would become zero on
+projection is unavailable. Keep exact source digits as strings for display,
+sorting and comparison. Angles and roots use native numeric functions.
 
 Use `Meter(label, value, max)` for a share or capacity, and
 `ProgressIndicator(label, value, max=total)` for work completed. Both
@@ -276,7 +295,10 @@ requests an indeterminate progress bar.
   nonempty strings unique across the drawing, including literal targets.
   No nested buttons. An edit that produces duplicate keys or invalid
   geometry replaces the figure with an explanation. The inputs remain
-  usable. A trace with one sample is a point. A zero sector is empty.
+  usable. Arc and sector take a radius or a pair of positive radii
+  `r:{x:80,y:40}`. The optional `marker` indicates the live endpoint
+  (`"point"`) or travel direction (`"arrow"`). A zero sweep has no stroke,
+  fill or arrow. A point marker still shows the starting position.
 - Preflight fixed rows against the structural limit across a block.
   Recompute the cost of each bound drawing before expanding it, charging
   every instance, primitive and vertex including trace samples. Resolved
@@ -298,12 +320,13 @@ requests an indeterminate progress bar.
 ## Controlled demonstrations
 
 A Slider with explicit divisions can opt into `playback="steps"` (slow)
-or `playback="motion"` (a continuous demonstration). The surface
+or `playback="motion"` (a continuous demonstration). A Flow can opt
+into `playback="steps"` over its ordered choices. The surface
 owns one active playback. Slow playback visits each division every
 800 ms. Motion samples elapsed time on animation frames, at 100 ms per
 division for short ranges and four seconds per full sweep for denser
 ones. It can skip intermediate samples under load. Both modes write only
-to the slider's draft value. Exact entry and manual steps always address
+to the control's draft value. Exact entry and manual steps always address
 individual stops. An edit, hidden control, background document, preference
 change or unmount interrupts playback. A reduced-motion user can explicitly
 play slow steps. No autoplay, stored clock, action execution or invocation
@@ -326,11 +349,11 @@ slider, exact input, drag and playback write the same draft field. Numeric and t
 selection support horizontal scrubbing. Sampling skips missing observations.
 
 Angles use degrees clockwise on the drawing. The scalar and derived
-operators share abs, sqrt, sinDeg and cosDeg (one operand), min, max,
+operators share abs, floor, ceil, sqrt, sinDeg and cosDeg (one operand), min, max,
 mod with positive divisor and atan2Deg(y,x) (two operands). The origin
 has no direction. Scalar lerp(a,b,t) interpolates for t in [0,1].
-A trace projects ordered rows onto a polyline. It requires two or more
-valid points within the figure budget. Use Plot for measurements with
+A trace projects ordered rows onto a polyline. A single sample shows a
+point. Every row needs valid coordinates within the figure budget. Use Plot for measurements with
 gaps. Keep a computed collection in a named expression. A table, plot
 or trace cannot consume a non-array fixed data source.
 
@@ -353,19 +376,20 @@ source identifiers. Editing, copying and search use that full text.
 
 ## Migration and verification
 
-Publish the 13.0.0 renderer and generated Skill together with catalog v10
-and the matching Host `@flame/ui`. Migrate `dashed:true` to
-`lineStyle:"dashed"`. Name `visible` on Row, Column, Grid and Facts because
-their optional layout parameters precede it. Move expressions out of
-`formatString` and keep its template literal. Rename any reused component
-or calculation IDs.
+Publish the 14.0.0 renderer, generated Skill and catalog v11 with
+the matching Host `@flame/ui`. Install all three together so the host
+can provide Flow. Sentence, Flow and elliptical sweeps use the existing
+A2UI v1 Express fence and bindings. No Runtime or data migration is
+required. Replaying a decimal estimate may now give a corrected result,
+including ties, changes, remainders and halfway rounding.
 Historical Markdown stays unchanged. Replay uses the installed catalog.
 Rejected blocks remain available to read or copy. For a completed answer
 the reader can copy a correction request from the source disclosure.
 Only the category and the SDK's available line and column are copied
 from the failure. Syntax and binding requests also explain path separators
-and unique names. The request excludes the block text, property paths,
-draft, service output and action identifiers.
+and unique names. Catalog requests point to the Skill for the root call,
+argument order and supported options. The request excludes the block
+text, property paths, draft, service output and action identifiers.
 Copying sends nothing. No older catalog or compatibility adapter is installed.
 
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)

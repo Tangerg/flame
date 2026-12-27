@@ -112,6 +112,41 @@ function BoundedReading({
 }
 
 export const readings = {
+  sentence: ({ props, context }) => {
+    const { t, locale } = useDisplay();
+    const parts = props.parts.map((value) => readingText(value, locale));
+    if (parts.includes(undefined)) return <MissingValue />;
+    const source = context.componentModel.properties.parts;
+    return (
+      <div style={resultLayout}>
+        <div
+          dir="auto"
+          style={{ color: token.color.foreground, whiteSpace: "pre-wrap" }}
+        >
+          {parts.map((part, index) =>
+            typeof source[index] === "string" ? (
+              part
+            ) : (
+              <bdi
+                key={index}
+                style={{
+                  fontWeight: token.weight.medium,
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {part}
+              </bdi>
+            ),
+          )}
+        </div>
+        <CopyButton
+          material={parts.join("")}
+          label={t("common.copyDetails")}
+          copiedLabel={t("common.copied")}
+        />
+      </div>
+    );
+  },
   metric: ({ props }) => {
     const { t, locale } = useDisplay();
     const label = text(props.label);

@@ -25,7 +25,7 @@ detail = Facts([{label:"Gate",value:get(current,"gate")}], visible=required(curr
   A missing or ambiguous record stops an action that uses the lookup.
 - Use row-relative fields such as `measurement/value`. Keep identifiers and
   exact decimals as strings. Put units in column and detail labels. Each
-  Facts entry takes only `label` and `value`. Missing values differ from
+  Facts entry takes `label`, `value` and optional `unit`. Missing values differ from
   zero. Match text with `filter(rows,"city","is",$/draft/city)`.
   Use `in` with selected choices. Only numbers and exact decimals support
   `gt`, `gte`, `lt`, `lte`, `eq` and `neq`.

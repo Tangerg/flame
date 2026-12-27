@@ -93,6 +93,7 @@ promise settles.
 | Choose which figure to examine                 | `StatSwitch`                                                                                          | The figures, how they are written and what follows the choice                           |
 | Show a measured share                          | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
 | Show task completion                           | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
+| Choose a step on an ordered path                | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                     |
 | Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Edit a record in place                         | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
@@ -366,6 +367,13 @@ intervals. Use the compact presentation for a small trend. Set `isBare` when
 the view around the plot names it, and show the row from `onPreviewChange`
 there.
 
+Use `Flow` for a controlled, selectable sequence. Wrap it in `FormField`
+with a label or provide `aria-label`. Pass `items` in reading order and
+`value` as a step number starting at 1, or null. `onValueChange` reports
+the chosen number. Only the selected detail is shown. The same radio
+group stacks at narrow widths and large text sizes. Use `connector="line"`
+for stops without a direction. Use `Steps` for work status.
+
 `Diagram` fits a fixed logical view box. Coordinates start at the top left.
 Provide a caption for the relationship. Give each selectable shape a unique
 key and label. Decorations leave underlying targets clickable. Both figures
@@ -383,7 +391,10 @@ Use `lineStyle` for solid, dashed or dotted contours and `stroke` for
 weight. A closed shape can take a soft or solid fill, or an outline
 alone. A curve takes one control point for a quadratic and two for a
 cubic. Arc, angle and sector accept a signed sweep of up to one turn.
-Positive angles advance clockwise from the right. Use a group for parts
+Positive angles advance clockwise from the right. For arc and sector,
+`r` takes either a circle radius or an ellipse's `{x,y}` radii. An optional
+`marker` places a point at the live endpoint or an arrow along its tangent.
+At zero sweep only a point marker is drawn. Use a group for parts
 that scale and turn about a common origin before translation. Line
 widths, points and lettering keep their screen size. A group can be one
 button or contain independently selectable shapes. Keep keys unique and

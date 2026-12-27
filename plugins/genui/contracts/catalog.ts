@@ -33,7 +33,7 @@ import { diagramSchema } from "./diagram.ts";
 import { sliderHandle } from "./slider.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v10";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v11";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -154,6 +154,12 @@ function control<Shape extends z.ZodRawShape>(api: {
 
 const tone = z.enum(["default", "accent", "success", "warning", "danger"]);
 const label = DynamicStringSchema;
+const reading = z
+  .object({
+    value: DynamicValueSchema,
+    unit: label.optional(),
+  })
+  .strict();
 const message = z
   .object({ text: DynamicStringSchema, tone: tone.optional() })
   .strict();
@@ -173,6 +179,30 @@ const iconNames = z.enum([
   "star",
 ]);
 const inputs = {
+  flow: control({
+    name: "Flow",
+    schema: z
+      .object({
+        label,
+        steps: z
+          .array(
+            z
+              .object({
+                label: z.string().trim().min(1),
+                detail: DynamicStringSchema.optional(),
+              })
+              .strict(),
+          )
+          .min(2),
+        value: DynamicNumberSchema.describe(
+          "One-based step number bound below /draft.",
+        ),
+        connector: z.enum(["arrow", "line"]).optional(),
+        playback: z.enum(["steps"]).optional(),
+        ...TextFieldApi.schema.pick({ weight: true, "@checks": true }).shape,
+      })
+      .strict(),
+  }),
   numberField: control({
     name: "NumberField",
     schema: z
@@ -293,20 +323,25 @@ export const trustedComponentApis = {
       .strict(),
   }),
   diagram: view({ name: "Diagram", schema: diagramSchema }),
+  sentence: view({
+    name: "Sentence",
+    schema: z
+      .object({
+        parts: z
+          .array(DynamicStringSchema.or(DynamicNumberSchema))
+          .min(1)
+          .describe(
+            "Ordered text, bindings and numeric or text expressions. Include literal spaces and units.",
+          ),
+      })
+      .strict(),
+  }),
   facts: view({
     name: "Facts",
     schema: z
       .object({
         entries: z
-          .array(
-            z
-              .object({
-                label,
-                value: DynamicValueSchema,
-                unit: label.optional(),
-              })
-              .strict(),
-          )
+          .array(reading.extend({ label }))
           .min(1)
           .describe(
             "Related scalar readings copied together, each with an optional unit.",
@@ -359,8 +394,7 @@ export const trustedComponentApis = {
     schema: z
       .object({
         label,
-        value: DynamicValueSchema,
-        unit: label.optional(),
+        ...reading.shape,
         baseline: z
           .object({ label, value: level })
           .strict()

@@ -22,6 +22,9 @@ import {
   geometry,
   bearings,
   fares,
+  decimal,
+  journey,
+  trail,
   gears,
   stations,
   sweep,
@@ -101,6 +104,9 @@ const examples: Record<string, string> = {
   geometry,
   bearings,
   fares,
+  decimal,
+  journey,
+  trail,
   gears,
   stations,
   sweep,
@@ -108,6 +114,11 @@ const examples: Record<string, string> = {
   expansion,
   orbit,
   images,
+  "invalid-flow":
+    'root = Flow("Stages",[{label:"Open"},{label:"Review"}],$/data/step)\n$/data/step = 1',
+  "invalid-radius": 'root = Diagram("Arc",160,96,[{kind:"arc",x:80,y:48,r:{x:64},start:0,end:90}])',
+  "invalid-preview":
+    'root = UnknownWidget("Example")\n$/data/message = "The rejected preview must keep its source private until the reply stops or the whole block arrives."',
   "invalid-instances":
     'root = Diagram("Duplicate keys",120,100,[{kind:"repeat",rows:[{x:25,id:"a"},{x:90,id:"a"}],xField:"x",keyField:"id",labelField:"id",shapes:[{kind:"circle",x:0,y:50,r:14}]}],selection={value:$/draft/id})\n$/draft/id = "a"',
   "invalid-repeat":
@@ -164,7 +175,7 @@ const appearance = {
   locale: query.get("locale") ?? FIXTURE_DEFAULT_LOCALE,
 };
 const environment = await createLabEnvironment(appearance);
-type Arrival = number | "complete" | "incomplete";
+type Arrival = { length: number; status: "running" | "complete" | "incomplete" };
 function Document({
   arrival,
   setArrival,
@@ -172,8 +183,8 @@ function Document({
   arrival: Arrival;
   setArrival: (next: Arrival) => void;
 }) {
-  const running = typeof arrival === "number";
-  const length = running ? arrival : text.length;
+  const { length, status } = arrival;
+  const running = status === "running";
   const closed = length === text.length;
   const [context, setContext] = useState<SessionComponentContext>();
   useLayoutEffect(() => {
@@ -221,19 +232,28 @@ function Document({
     <>
       {streaming && (
         <>
-          <Button onClick={() => setArrival(Math.min(length + 100, text.length))} disabled={closed}>
+          <Button
+            onClick={() => setArrival({ length: Math.min(length + 100, text.length), status })}
+            disabled={!running || closed}
+          >
             Next chunk
           </Button>
-          <Button onClick={() => setArrival(text.length)} disabled={closed}>
+          <Button
+            onClick={() => setArrival({ length: text.length, status })}
+            disabled={!running || closed}
+          >
             Close block
           </Button>
-          <Button onClick={() => setArrival("complete")} disabled={!running}>
+          <Button
+            onClick={() => setArrival({ length: text.length, status: "complete" })}
+            disabled={!running}
+          >
             Finish
           </Button>
-          <Button onClick={() => setArrival("incomplete")} disabled={!running || !closed}>
+          <Button onClick={() => setArrival({ length, status: "incomplete" })} disabled={!running}>
             Stop reply
           </Button>
-          <Button onClick={() => setArrival(0)}>Replay</Button>
+          <Button onClick={() => setArrival({ length: 0, status: "running" })}>Replay</Button>
         </>
       )}
       <GenUI
@@ -244,7 +264,7 @@ function Document({
           identity,
           language: "a2ui",
           text: text.slice(0, length),
-          status: scenario === "interrupted" ? "incomplete" : running ? "running" : arrival,
+          status: scenario === "interrupted" ? "incomplete" : status,
           closed: closed && scenario !== "interrupted",
         }}
       />
@@ -292,7 +312,9 @@ async function highlightsProbe(worker: boolean): Promise<string> {
   }
 }
 function Fixture() {
-  const [arrival, setArrival] = useState<Arrival>(streaming ? 0 : "complete");
+  const [arrival, setArrival] = useState<Arrival>(
+    streaming ? { length: 0, status: "running" } : { length: text.length, status: "complete" },
+  );
   const ref = useRef<ReadingListHandle>(null);
   const [growth, setGrowth] = useState(0);
   const [visible, setVisible] = useState(true);

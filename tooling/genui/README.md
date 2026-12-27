@@ -99,6 +99,25 @@ and the short interactive tasks. Keep model or provider failures separate
 from geometry that fails after editing. A second attempt after copying a
 repair request belongs in a separate round. Never replace the original.
 
+## Interaction coverage
+
+The 18 cases from `decimal-tie` through `quarter-play` exercise decimal
+decisions, grouped readings, selectable paths, gestures and playback.
+For suites requiring a particular interaction, `capabilityPassed` requires
+an accepted answer with that capability in **each** render block. Edit
+means an input, record or shape selection, or local write button. Playback
+and drag require declared playback and a handle respectively. Literal
+hidden or disabled controls do not count. This structural test catches a
+static table in place of an adjustable count. It cannot prove visibility
+through a binding, a correct calculation, a usable layout or a working
+gesture. Review those in the client.
+
+`firstEditableFenceMs` records arrival of the closing fence for the first
+accepted block declaring an edit. Missing timing on that block remains
+missing. Keep it separate from `firstUsefulMs` measured in a client.
+Regenerate reports from captures with the same scorer before comparing
+capability counts across catalog changes.
+
 ## Review in the client
 
 Open the recorded Session with the matching installation. Use the report's

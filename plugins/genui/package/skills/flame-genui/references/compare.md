@@ -7,6 +7,8 @@ readable even at a tie. A positive change can be a cost increase.
 Use one shared assumption. Savings equal old cost minus new cost.
 Show the live decision including ties. Keep the given rates, units and
 duration. Check zero usage. Omit the unit when none was supplied.
+Use `Text` alone for a changing recommendation. For a recommendation with
+a live amount, put both in one `Sentence`.
 
 ```a2ui render
 root = Column([jobs, costs, recommendation])
@@ -16,7 +18,7 @@ jobs = Slider("Monthly jobs", 0, 50, $/draft/jobs, steps=50)
 metered = multiply(2,$/draft/jobs)
 saving = subtract(metered,$/data/flat)
 costs = Facts([{label:"Metered",value:metered},{label:"Flat fee",value:$/data/flat},{label:"Savings with flat fee",value:saving}])
-recommendation = Text(select(compare(saving,0,"gt"),"Choose the flat fee.",select(compare(saving,0,"lt"),"Pay per job.","Both cost the same.")))
+recommendation = Text(select(compare(saving,0,"gt"),"Choose the flat fee.",select(compare(saving,0,"lt"),"Pay per job.","Both cost the same.")), visible=required(saving))
 ```
 
 For a ranking, derive a new cost per row and sort the savings. Use Plot
@@ -51,14 +53,13 @@ draft key and use lookup on the visible rows for details.
 
 • power(a, b)
 • sqrt(value)
-• mod(a, b)
 • lookup(items, selection)
 • get(record, field)
 • Disclosure(label, child (component ID), expanded?*, visible?)
 • DataTable(label, columns*, rows, selection?*, visible?)
 • Plot(label, xField*, series*, rows, axis?*, selection?*, threshold?, band?*, visible?)  axis="category"|"number"|"time"
 • sequence(start, end, step?)
-• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"sqrt"|"sinDeg"|"cosDeg"
+• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
 • aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
 • sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"

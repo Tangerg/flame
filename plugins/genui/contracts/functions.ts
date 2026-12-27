@@ -16,6 +16,8 @@ import { groupValidation, hasUnfinishedEdit } from "./validation.ts";
 import { validateContentCapacity } from "./capacity.ts";
 import { recordKeys } from "./records.ts";
 import {
+  Estimate,
+  projectEstimate,
   arithmeticOperator,
   calculate,
   unary,
@@ -210,13 +212,8 @@ export const localActions = [
     ({ path, delta, min, max }, context) => {
       const key = target(context, path);
       const current = context.dataModel.get<unknown>(key);
-      const value = numeric(current);
-      const step = numeric(delta);
-      const next =
-        value !== undefined && step !== undefined
-          ? numeric(value + step)
-          : undefined;
-      const result = next === undefined ? null : bounded(next, min, max);
+      const next = calculate("add", current, delta);
+      const result = next === null ? null : bounded(next, min, max);
       if (result === null)
         throw new A2uiExpressionError(
           "cannot adjust an unavailable number",
@@ -267,7 +264,9 @@ export const expressions = [
         f > 1
       )
         return null;
-      return numeric((1 - f) * x + f * y) ?? null;
+      return projectEstimate(
+        Estimate.sub(1, f).times(x).plus(Estimate.mul(f, y)),
+      );
     },
   ),
   createFunctionImplementation(
@@ -285,8 +284,10 @@ export const expressions = [
       const amount = numeric(value);
       const digits = numeric(decimals);
       if (amount === undefined || digits === undefined) return null;
-      const factor = 10 ** Math.min(15, Math.max(0, Math.trunc(digits)));
-      return numeric(Math.round(amount * factor) / factor) ?? null;
+      const places = Math.min(15, Math.max(0, Math.trunc(digits)));
+      return projectEstimate(
+        new Estimate(amount).toDecimalPlaces(places, Estimate.ROUND_HALF_CEIL),
+      );
     },
   ),
   createFunctionImplementation(

@@ -10,7 +10,7 @@ import {
   type CatalogApi,
 } from "@a2ui/agent";
 import { MessageProcessor, STRICT_VALIDATION } from "@a2ui/web_core";
-import { A2UI_VERSION, type catalog } from "./catalog.ts";
+import { A2UI_VERSION, fieldNames, type catalog } from "./catalog.ts";
 import { ExpressSource, InterfaceLimit, InvalidInterface } from "./capacity.ts";
 import { admitSurface, InvalidBinding } from "./policy.ts";
 
@@ -75,7 +75,22 @@ export function validateBlock(source: string, allowed: typeof catalog) {
     admitSurface(surfaces, source);
     // Keep review data structural. Never retain a model, field value or label.
     const surface = surfaces.values().next().value!;
-    return [...surface.componentsModel.values].map(({ type }) => type);
+    const components: string[] = [];
+    const capabilities = new Set<string>();
+    for (const { type, properties } of surface.componentsModel.values) {
+      components.push(type);
+      if (properties.visible === false || properties.disabled === true)
+        continue;
+      if (
+        fieldNames.has(type) ||
+        properties.selection ||
+        properties.action?.functionCall
+      )
+        capabilities.add("edit");
+      if (properties.playback) capabilities.add("playback");
+      if (properties.handle) capabilities.add("drag");
+    }
+    return { components, capabilities };
   } finally {
     processor.dispose();
   }

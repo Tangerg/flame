@@ -1,14 +1,13 @@
 # Interactive replies
 
-Use the reader's language. Keep fixed answers in Markdown and static
-flows in Mermaid. For changing assumptions, records or mechanisms give
-the smallest view that answers the question. Ask for missing facts.
-Preserve values, precision and units.
+Use the reader's language. Choose Markdown for a fixed answer, Mermaid
+for a fixed flow. For exploration preserve the range, initial value, exact
+digits, signs and units. Never invent a currency.
 
-Lead with one short fact or name the starting condition. Put changing
-conclusions inside the view. Show each result once. A control already
-shows its input. Keep related controls and results together. For two
-independent tasks use separate blocks with connecting prose.
+Lead with one short fact or the starting condition. Put changing
+conclusions inside the view. Show each result once. Standard controls
+already show their values and actions. Omit usage instructions.
+Put inputs first, group related results and close the fence early.
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.
 
@@ -26,9 +25,10 @@ readable even at a tie. A positive change can be a cost increase.
 
 ## explore
 
-Give rows a recognizable name. Put search above the records, and show
-only new details below a selection. Count the visible set. An empty
-result should remain searchable.
+Give rows a recognizable name. Preserve the supplied groups. For a
+threshold on group totals, group by the given key before filtering.
+Put search above the records. Count visible results and keep search
+available when none match. Show only new details below a selection.
 
 ## plot
 
@@ -38,8 +38,9 @@ Use a threshold for a decision and a band for an interval.
 
 ## explain
 
-Show one relationship per drawing. Use a quiet reference and one focal
-mark. End connectors at node edges. Put long text outside the drawing.
+Use Flow for an ordered path. Draw custom geometry only for a spatial
+relationship. Use a quiet reference and one focal mark. End connectors
+at node edges. Put long text outside the drawing.
 Keep the first and last states readable when paused and at narrow widths.
 Animate only changes that explain the answer. Use slow steps for discrete
 events.

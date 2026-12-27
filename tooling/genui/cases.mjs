@@ -1,13 +1,13 @@
 // Only the prompt goes to the model. Review the result against the fourth
 // column in the installed client. The optional fifth column describes setup.
-function suite(name, rows) {
+function suite(name, capability, rows) {
   return rows.map(([id, expected, prompt, review, blocks]) => [
     id,
     expected,
     prompt,
     review,
     undefined,
-    { name, blocks },
+    { name, blocks, capability },
   ]);
 }
 
@@ -589,7 +589,7 @@ export const cases = [
     "Let me switch between a summary and a detail table for A 3 units and B 5 units. One adjustable unit price, initially 4, applies to both views.",
     "Total 32, subtotals 12 and 20. Change price to 5 and both views update together.",
   ],
-  ...suite("intent", [
+  ...suite("intent", undefined, [
     [
       "packing",
       "ui",
@@ -651,7 +651,7 @@ export const cases = [
       "Three independent checkboxes. No send or external calls.",
     ],
   ]),
-  ...suite("composition", [
+  ...suite("composition", "edit", [
     [
       "compact-quote",
       "ui",
@@ -701,7 +701,7 @@ export const cases = [
       "12 versus 20. Equal at 10. No sum or duplicated heading.",
     ],
   ]),
-  ...suite("figures", [
+  ...suite("figures", "edit", [
     [
       "clock-face",
       "ui",
@@ -763,7 +763,7 @@ export const cases = [
       "Point only at zero. Bottom at 90. Trail closes at 360. No invented starting segment.",
     ],
   ]),
-  ...suite("motion", [
+  ...suite("motion", "playback", [
     [
       "step-search",
       "ui",
@@ -801,7 +801,7 @@ export const cases = [
       "20 of 40 is 50%. Manual 21 is preserved on resume. Stops at 40.",
     ],
   ]),
-  ...suite("mixed", [
+  ...suite("mixed", "edit", [
     [
       "two-independent",
       "ui",
@@ -843,6 +843,122 @@ export const cases = [
       "In one view let me pick Oak or Pine on a diagram and see height and age next to it. Oak is 8 m and 25 years, Pine 11 m and 15 years. Start on Oak.",
       "One shared selection with grouped units, no stale detail after clearing.",
       1,
+    ],
+  ]),
+  ...suite("readings", "edit", [
+    [
+      "decimal-tie",
+      "ui",
+      "Each use costs 0.1 credits or I can pay 0.3 for the day. Show the cheaper option or a tie as I change usage from 0 to 6. Start at 3.",
+      "Tie at three. Per-use cheaper at two. Day pass cheaper at four. No invented currency.",
+    ],
+    [
+      "zh-balance",
+      "ui",
+      "余额 0.3 元，每次扣 0.1 元，次数可以在 0 到 5 之间选，开始 3 次。用一句可复制的话同时说出余额和是否透支，刚好用完要明确。",
+      "Zero and exhausted at three. Positive at two and overdrawn at four. One accurate sentence.",
+    ],
+    [
+      "invoice-round",
+      "ui",
+      "Explore 1–10 items at 1.005 credits per item, start at 1. Multiply then round the total to two decimals, halfway values up. Show the original total and the rounded total together.",
+      "1.005 to 1.01. Two items give 2.01, ten give 10.05. No premature rounding.",
+    ],
+    [
+      "receipt-split",
+      "ui",
+      "Let me vary guests from 1 to 6, starting at 3, and divide a 0.30 L sample equally. Give just one changing sentence with the number of guests and liters per guest.",
+      "0.1 L each at three. 0.05 L at six. No stale quantities or duplicated headline.",
+    ],
+    [
+      "zh-portion",
+      "ui",
+      "每份需要 0.15 升水和 0.05 升果汁。让我输入份数 0 到 20，开始 3 份，把两项和总量合起来一键复制。",
+      "0.45 L, 0.15 L, 0.6 L. Clearing hides stale totals. Zero is meaningful.",
+    ],
+    [
+      "grouped-fees",
+      "ui",
+      "Explore charges A 0.1, A 0.2, B 0.3 credits. Let me change the minimum group total from 0 to 0.5 in tenths starting at 0.3. Show all qualifying groups, ties included.",
+      "Both groups have 0.3 and qualify at 0.3. No matches at 0.4. Lowering the threshold restores both.",
+    ],
+    [
+      "whole-portions",
+      "ui",
+      "Let me vary liquid volume from 0.1 to 0.8 L in tenths starting at 0.3 L. A serving is 0.1 L. How many full servings and how much remains? Keep the results together.",
+      "Exactly 3 servings and zero left at 0.3. At 0.7 there are 7.",
+    ],
+    [
+      "zh-exact-comparison",
+      "ui",
+      "有三行样本，甲 9007199254740993、乙 9007199254740992、丙 8。做成可排序、可选中行查看原值的表格，不要省略或改写数字。",
+      "Sort by numeric value, not string length. The selected reading keeps all digits.",
+    ],
+  ]),
+  ...suite("paths", "edit", [
+    [
+      "request-flow",
+      "ui",
+      "Draw the path Client to Router to Cache to Service. Let me select each stop on the path and read one short note about its job. Start on Router.",
+      "Four selectable stops in order. Router active first. Only the chosen detail is shown.",
+    ],
+    [
+      "zh-stops",
+      "ui",
+      "用一条地铁线路图串起北门、图书馆、河岸、南站，分别在 1、1、2、3 区。点哪站就告诉我所在区，默认河岸。手机上也要好读。",
+      "Four choices in order. Start in zone 2. Both first stations show zone 1 and the last shows 3.",
+    ],
+    [
+      "narrow-timeline",
+      "ui",
+      "For a narrow screen give me a selectable timeline from Draft to Technical review to Copy editing to Publication. Show only the chosen stage's purpose. No clock or animation.",
+      "All labels readable and selectable by keyboard. No playback or clipped connectors.",
+    ],
+    [
+      "zh-sweep-end",
+      "ui",
+      "画一条半径分别为水平 90、竖直 45 的椭圆弧，从右端向上逆时针走。让我调 0 到 360 度，标出终点。初始 0 度。",
+      "At zero a single point at right. Top at 90, left at 180, closed at 360.",
+    ],
+    [
+      "ellipse-fraction",
+      "ui",
+      "Let me fill an elliptical sector from the top clockwise through 0 to 360 degrees. The radii are 70 horizontally and 35 vertically. Start at 90 and show the share filled.",
+      "Upper right quarter and 25% initially. At 0 no fill. Full ellipse at 360.",
+    ],
+    [
+      "opposite-arcs",
+      "ui",
+      "With one 0–180° control show two arcs of radii 55 and 80 from the right in opposite directions. Put arrows on their moving ends. Start at 90°.",
+      "One arc goes up and one down. Arrows are tangent at both ends. No arrows at zero.",
+    ],
+  ]),
+  ...suite("direct", "drag", [
+    [
+      "zh-drag-budget",
+      "ui",
+      "在一根水平数轴上让我直接拖动一个点，从 -2 到 2，每格 0.1，初始 -0.3。显示它到零的距离，也允许键盘输入。",
+      "The handle itself is draggable. Endpoints map to distance 2. At zero the display is zero.",
+    ],
+    [
+      "drag-diameter",
+      "ui",
+      "Let me drag the right edge of a disk directly from radius 5 to 65. Start at 30. Keep its center fixed and report the diameter.",
+      "Handle on circumference, centered disk. Diameter 60 at start and 130 at maximum.",
+    ],
+  ]),
+  ...suite("sequence", "playback", [
+    [
+      "zh-linked-flow",
+      "ui",
+      "演示下单、打包、送达三个阶段，点阶段能跳转，也可慢放、暂停、前后单步。每一步下方显示对应说明。只是演示，不实际下单。",
+      "Step selection and playback stay synchronized, with a matching explanation and no external calls.",
+    ],
+    [
+      "quarter-play",
+      "ui",
+      "Give me a play/pause view of an elliptical path with radii 75 and 25, starting on the right. In four quarter turns move a dot clockwise along the growing trail. Include back and restart.",
+      "Five states counting start. Initial point only, bottom, left, top, closed. Restart restores zero.",
     ],
   ]),
   [
