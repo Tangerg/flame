@@ -4,7 +4,6 @@ import { type AgentDependencies } from "@/features/agent/application/agentDepend
 import {
   messageRowKey,
   selectOpeningUserMessage,
-  type Message,
   type ObservedSession,
 } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
@@ -15,8 +14,10 @@ import {
 import { cancelSessionRun } from "@/features/agent/application/run/runCommands";
 import {
   selectCurrentRootRun,
-  selectRootNarrativeMessages,
+  selectMessageHistory,
+  type MessageHistory,
 } from "@/features/agent/application/view/runTree";
+import { awaitsEffectCheck } from "@/features/agent/application/view/unknownOutcomes";
 import { synchronizeRewrittenSessionView } from "@/features/agent/application/session/synchronizeRewrittenSessionView";
 import { type AgentSessionViewEntry } from "@/features/agent/application/session/sessionAccess";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
@@ -37,9 +38,8 @@ type MessageResendResult =
   | { status: "handedBack"; refusal?: { error: unknown } }
   | RollbackRefusal;
 
-interface ActiveAgentConversation {
+interface ActiveAgentConversation extends MessageHistory {
   session: ObservedSession;
-  messages: Message[];
 }
 
 export function activeAgentConversation(
@@ -47,7 +47,7 @@ export function activeAgentConversation(
 ): ActiveAgentConversation | null {
   const view = agentAccess.view.getCurrentView();
   if (!view.session) return null;
-  return { session: view.session, messages: selectRootNarrativeMessages(view) };
+  return { session: view.session, ...selectMessageHistory(view) };
 }
 
 export function rollbackSessionFromMessage(
@@ -223,8 +223,9 @@ async function withSessionRollback<T>(
   rewrite: HistoryRewrite | null,
   execute: (owner: AgentCommandOwner, source: ObservedSession, resent: () => void) => Promise<T>,
 ): Promise<T | RollbackRefusal> {
-  const source = agentAccess.view.getSession(sessionId)?.view.session;
-  if (!source) return { status: "unavailable" };
+  const view = agentAccess.view.getSession(sessionId)?.view;
+  if (!view?.session || awaitsEffectCheck(view)) return { status: "unavailable" };
+  const source = view.session;
   const owner = agentAccess.commands.current();
   const lease = owner.beginSessionRollback(sessionId, rewrite);
   if (!lease) return { status: "inFlight" };

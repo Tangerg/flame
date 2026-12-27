@@ -2,7 +2,11 @@ import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { Button, DiffStat, ReviewCounts } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
-import { changedLines, type FileChange } from "@/features/agent/public/messagePresentation";
+import {
+  changedLines,
+  reviewFileName,
+  type FileChange,
+} from "@/features/agent/public/messagePresentation";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { openWorkspaceFile, openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
@@ -84,22 +88,10 @@ export function TurnChanges({
       )}
       <ul {...stylex.props(styles.files, typeStep.uiMd)}>
         {shown.map((change) => {
-          const { path, from, status, added, removed } = change;
+          const { path, added, removed } = change;
           return (
             <li key={path} {...stylex.props(styles.item)}>
-              <AgentFileRow
-                file={{
-                  path,
-                  previous: from ? { path: from, label: t("fileChange.renamedFrom") } : undefined,
-                  status:
-                    status === "added"
-                      ? t("fileChange.added")
-                      : status === "deleted"
-                        ? t("fileChange.deleted")
-                        : undefined,
-                }}
-                onOpen={opener(change)}
-              >
+              <AgentFileRow file={reviewFileName(t, change)} onOpen={opener(change)}>
                 <ReviewCounts path={path} added={added} removed={removed} />
               </AgentFileRow>
             </li>

@@ -53,7 +53,8 @@ export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: P
   const { label, detail } = model.intent;
   const { actions, feedback } = useToolRowActions(tool, detail, summaryId);
   const background = useBackgroundCommand(tool);
-  const approval = settledApproval(t, tool);
+  const approval = settledApproval(tool);
+  const decision = approval && t(`approval.settled.${approval}`);
   const { pathRef, expandedPath } = useExpandedToolPath(
     detail,
     !inlineRenderer && expanded && model.disclosable,
@@ -64,7 +65,7 @@ export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: P
       id={tool.id}
       {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}
       role={approval ? "group" : undefined}
-      aria-label={approval && `${approval.label} · ${tool.fn}`}
+      aria-label={decision && `${decision} · ${tool.fn}`}
       tabIndex={approval ? -1 : undefined}
       data-slot={approval ? SETTLED_APPROVAL_SLOT : undefined}
       data-reading-focus={approval ? "follow" : undefined}
@@ -101,8 +102,8 @@ export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: P
         }
         trailing={
           <>
-            {approval && !approval.asProposed && (
-              <span {...stylex.props(tc.approval)}>{approval.label}</span>
+            {approval && approval !== "approved" && (
+              <span {...stylex.props(tc.approval)}>{decision}</span>
             )}
             {model.counts && <DiffStat {...model.counts} />}
             <ToolMeta items={model.metaItems} />

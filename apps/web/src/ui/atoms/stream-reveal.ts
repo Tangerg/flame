@@ -7,10 +7,10 @@ const CHARACTERS_PER_SECOND = 110;
 const BUFFER_SECONDS = 0.4;
 const RATE_RESPONSE = 5;
 const FINISH_MS = 260;
-export const FADE_MS = 400;
-export const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+export const FADE_MS = 210;
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-export const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 const CLOSING = /^[\p{Pe}\p{Pf}、。，．！？：；…,.!?:;％%]/u;
 const WORD = /^[\p{L}\p{N}\p{M}_'’]/u;
 

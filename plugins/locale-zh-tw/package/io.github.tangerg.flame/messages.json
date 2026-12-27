@@ -143,6 +143,7 @@
   "dock.action.show": "顯示右側面板",
   "dock.action.resize": "調整右側面板寬度",
   "dock.tabs.label": "右側面板",
+  "dock.tabs.switch": "切換分頁",
   "dock.tabs.close": "關閉「{{title}}」面板",
   "dock.tabs.closeAll": "全部關閉",
   "dock.tabs.closeOthers": "關閉其他",
@@ -295,8 +296,10 @@
   "workIndex.row.newSession": "在 {{name}} 中新建工作階段",
   "workIndex.row.projectSessions": "{{name}} 中的會話",
   "toolInspector.arguments": "參數",
+  "toolInspector.originalArguments": "原始參數",
   "toolInspector.details": "工具詳細資料",
   "toolInspector.result": "結果",
+  "toolInspector.unconfirmed": "操作可能已經生效。",
   "toolInspector.noResult": "工具未傳回內容。",
   "toolInspector.readPastEnd": "要求的起始行已超出檔案結尾。",
   "toolInspector.blankReadLine": "讀取到的是空白行。",
@@ -1275,6 +1278,6 @@
   "diff.unknownUnmodifiedLines": "此補丁未包含未變更的上下文。",
   "diff.expandAll": "展開所有可用上下文",
   "diff.noNewline": "檔案末尾沒有換行符號",
-  "unknownOutcomes.title_other": "以下操作可能已經生效，請先查核再繼續。",
-  "unknownOutcomes.action.continue": "繼續"
+  "unknownOutcomes.title_other": "請確認這 {{count}} 項操作是否已生效。",
+  "unknownOutcomes.action.acknowledge": "我已確認"
 }

@@ -3,6 +3,8 @@ import {
   type AgentSessionView,
   type Message,
 } from "@/features/agent/public/sessionView";
+import { awaitsEffectCheck } from "@/features/agent/application/view/unknownOutcomes";
+
 const EMPTY_MESSAGES: Message[] = [];
 
 export interface DelegatedRunNarrative {
@@ -50,6 +52,18 @@ export function selectRootNarrativeMessages(view: AgentSessionView): Message[] {
       : view.runsById.get(message.runId)?.parentRunId === null,
   );
   return messages.length > 0 ? messages : EMPTY_MESSAGES;
+}
+
+export interface MessageHistory {
+  messages: Message[];
+  awaitingEffectCheck: boolean;
+}
+
+export function selectMessageHistory(view: AgentSessionView): MessageHistory {
+  return {
+    messages: selectRootNarrativeMessages(view),
+    awaitingEffectCheck: awaitsEffectCheck(view),
+  };
 }
 
 export function selectDelegatedRunNarratives(

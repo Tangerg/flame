@@ -143,11 +143,10 @@ export function rehypeStreamText(first: number, source: string) {
         }
         if (offset === undefined || offset < 0 || offset + value.length <= first || !value.trim())
           return null;
-        const code = parent.type === "element" && ["code", "th", "td"].includes(parent.tagName);
         const span: Element = {
           type: "element",
           tagName: "span",
-          properties: { dataStreamOffset: offset, dataStreamCode: code ? "" : undefined },
+          properties: { dataStreamOffset: offset },
           children: [node],
         };
         return [span];

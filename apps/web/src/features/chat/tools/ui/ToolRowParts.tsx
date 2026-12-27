@@ -13,6 +13,7 @@ import { failureText } from "@/lib/rpcErrors";
 import { lookupToolViewOpenerOwner, TOOL_VIEW_OPENER } from "@/features/chat/public/tools/types";
 import { reportPluginError } from "@/extensions/errors";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
+import { hasToolArguments } from "@/features/chat/tools/application/toolInspectorModel";
 import { toolCardViewOpener } from "@/features/chat/tools/application/toolCardModel";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
@@ -99,7 +100,7 @@ export function ToolActionFailureLine({
 function rowMaterial(t: Translate, tool: ToolCall, detail: ToolDetail | undefined) {
   if (tool.command) return { label: t("toolAction.copyCommand"), material: tool.command };
   if (detail?.kind === "path") return { label: t("toolAction.copyPath"), material: detail.value };
-  if (builtinToolName(tool) === undefined && tool.args.trim())
+  if (builtinToolName(tool) === undefined && hasToolArguments(tool))
     return { label: t("toolAction.copyArguments"), material: tool.args };
   return undefined;
 }

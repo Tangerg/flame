@@ -10,6 +10,7 @@ import {
 import { sessionPlace } from "@/features/agent/application/session/sessionPlace";
 import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
 import { t } from "@/lib/i18n/index";
+import { changedFiles, changedLines } from "@/features/agent/public/messagePresentation";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { createWorkspaceEventLoop } from "@/features/workspace/application/workspaceEventLoop";
 import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
@@ -824,6 +825,52 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     if (file.text !== "after\n") {
       const toolEvents = await fixture.client.items.list({ ...runKey(started), kind: ["tool"] });
       throw new Error(`agent write did not persist: ${JSON.stringify(toolEvents)}`);
+    }
+  }, 30_000);
+
+  it("reopens a multi-file unified diff with each file's own lines and counts", async () => {
+    const root = join(fixture.root, "workspace-multi-file");
+    await mkdir(root);
+    await writeFile(join(root, "morning.txt"), "-- before\n");
+    await writeFile(join(root, "evening.txt"), "dusk\n");
+    await writeFile(join(root, "noon.txt"), "noon\n");
+    const session = await fixture.client.sessions.create({
+      workspaceId: await fixture.resolveWorkspaceId(root),
+    });
+    const sessionId = asSessionId(session.card.session.id);
+    const started = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_MULTI_FILE_DIFF update the daily schedule." }],
+    });
+    await awaitRun(fixture.client, started);
+    expect(await readFile(join(root, "morning.txt"), "utf8")).toBe("++ after\n");
+    expect(await readFile(join(root, "evening.txt"), "utf8")).toBe("sunset\ntwilight\n");
+    expect(await readFile(join(root, "midday.txt"), "utf8")).toBe("noon\n");
+    expect(await readFile(join(root, "night.txt"), "utf8")).toBe("midnight\n");
+
+    const web = openWebSession(fixture.client, sessionId);
+    try {
+      expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
+      const { toolCalls } = web.agent.dependencies.view.getCurrentView();
+      const changes = Object.values(toolCalls).flatMap((tool) => changedFiles(tool, root));
+      expect(changes).toMatchObject([
+        { path: "morning.txt", added: 1, removed: 1, patch: expect.stringContaining("+++ after") },
+        { path: "evening.txt", added: 2, removed: 1, patch: expect.stringContaining("+twilight") },
+        { path: "midday.txt", status: "moved", from: "noon.txt", added: 0, removed: 0 },
+        {
+          path: "night.txt",
+          status: "added",
+          added: 1,
+          removed: 0,
+          patch: expect.stringContaining("+midnight"),
+        },
+      ]);
+      expect(changes[0]!.patch).not.toContain("twilight");
+      expect(changes[2]!.patch).toBeUndefined();
+      expect(changedLines([changes[2]!])).toBeUndefined();
+      expect(changedLines(changes)).toEqual({ added: 4, removed: 2 });
+    } finally {
+      web.dispose();
     }
   }, 30_000);
 

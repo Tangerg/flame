@@ -281,6 +281,7 @@ export { useFieldVisibility } from "./field-visibility";
 export {
   type DiffFileSummary,
   DiffFilePath,
+  DiffFileTooltip,
   DiffFileList,
   DiffFileHeader,
   diffFileRow,

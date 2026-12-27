@@ -2,6 +2,7 @@ import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -21,6 +22,7 @@ import {
   ArrowRight,
   Bug,
   Camera,
+  ChevronDown,
   Globe,
   Search,
   Crosshair,
@@ -39,7 +41,8 @@ import {
   EmptyState,
   FindBar,
   Form,
-  FormField,
+  Dropdown,
+  SplitButton,
   Notice,
   handoffFocus,
   isImeKey,
@@ -71,27 +74,33 @@ function webAddress(value: string) {
   const url = URL.parse(value);
   return url &&
     ["http:", "https:"].includes(url.protocol) &&
+    !url.hostname.includes("%") &&
     !url.username &&
     !url.password
     ? url
     : null;
 }
 
-function pageAddress(value: string) {
-  if (value.includes("://")) return webAddress(value);
+function typedAddress(value: string) {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return webAddress(value);
   const local = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)/i.test(
     value,
   );
   return webAddress((local ? "http://" : "https://") + value);
 }
 
+type AddressEntry = {
+  value: string;
+  kind: "editing" | "invalid" | "queued" | "submitted";
+};
+
 function BrowserPane({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const visible = useContentVisible();
   const viewport = useRef<HTMLDivElement>(null);
   const address = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
+  const errorId = useId();
+  const [entry, setEntry] = useState<AddressEntry>();
   const [stopping, setStopping] = useState(false);
   const stopButton = useRef<HTMLButtonElement>(null);
   const [frame, setFrame] = useState<Frame>();
@@ -113,7 +122,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       });
     };
   }, []);
-  const pending = useRef<string | null>(null);
   const lastClick = useRef<
     | { x: number; y: number; time: number; button: number; count: number }
     | undefined
@@ -143,7 +151,16 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     address.current?.focus();
     address.current?.select();
   }
+  // The previous document may keep painting during navigation. A commit can
+  // retire the submitted address, but must never overwrite a newer edit.
+  function settleAddress(success: boolean) {
+    setEntry((current) => {
+      if (current?.kind !== "submitted") return current;
+      return success ? undefined : { ...current, kind: "editing" };
+    });
+  }
   const native = useWebKit(context, t, (state) => {
+    if (state.error !== undefined) settleAddress(!state.error);
     if (state.focusAddress) focusAddress();
     if (state.found !== undefined) setNoMatch(!state.found);
     if (state.selection !== undefined) {
@@ -175,13 +192,32 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   });
   const { preview, run } = native;
 
-  const { state, send, open, close, dismissError } = useConsoleChannel(
+  const {
+    state,
+    send,
+    open,
+    close,
+    dismissError: dismissChromeError,
+  } = useConsoleChannel(
     context,
     "browser",
     (message) => {
       if (message.type === "frame") {
+        if (
+          message.document !== frame?.document &&
+          message.url &&
+          message.url !== "about:blank"
+        )
+          settleAddress(true);
         setFrame(message);
       }
+      if (
+        message.type === "error" &&
+        (message.code === "navigation_failed" ||
+          message.code === "navigation_timeout" ||
+          message.code === "input_denied")
+      )
+        settleAddress(false);
       if (message.type === "snapshot") {
         setFeedback(message.data ? "" : t("noContent"));
         setSnapshot(
@@ -203,20 +239,17 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   useLaunchFocus(ready, () => (visible ? address.current : null));
   const connecting = state?.phase === "connecting" || native.opening;
   const page = preview ? native.page : frame;
-  const hasPage = !!page?.url && page.url !== "about:blank";
-  const external = page?.url && webAddress(page.url) ? page.url : undefined;
   const engine = preview ? "WebKit" : "Chrome";
-  const navigate = useCallback(
-    (url: string) => {
-      if (preview) {
-        run(preview.perform("navigate", url));
-        return true;
-      }
-      return chromeReady && send({ type: "navigate", url });
-    },
-    [preview, run, chromeReady, send],
-  );
+  const [stoppedEngine, setStoppedEngine] = useState<typeof engine>();
+  const primary = native.available ? (stoppedEngine ?? "WebKit") : "Chrome";
+  const secondary = primary === "Chrome" ? "WebKit" : "Chrome";
+  const otherBrowser = t(secondary === "Chrome" ? "openChrome" : "openWebKit");
+  function dismissError() {
+    if (preview) native.clearError();
+    else dismissChromeError();
+  }
   function history(action: "back" | "forward" | "reload") {
+    setEntry(undefined);
     if (preview) run(preview.perform(action));
     else send({ type: action });
   }
@@ -228,11 +261,10 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   }, [ready]);
   function stop() {
     setStopping(false);
-    setInvalid(false);
-    pending.current = null;
+    setStoppedEngine(engine);
     if (preview) native.close();
     else close();
-    setDraft(null);
+    setEntry(undefined);
     setFrame(undefined);
     setSnapshot(undefined);
     setFeedback("");
@@ -268,23 +300,11 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       context.views?.subscribeTarget((value) => {
         const url = webAddress(value);
         if (!url) return;
-        setInvalid(false);
-        pending.current = url.href;
-        setDraft(url.href);
+        setEntry({ value: url.href, kind: "queued" });
         context.views?.replaceTarget?.(null);
-        if (visible && navigate(url.href)) {
-          pending.current = null;
-          setDraft(null);
-        }
       }),
-    [context.views, navigate, visible],
+    [context.views],
   );
-  useEffect(() => {
-    if (visible && ready && pending.current && navigate(pending.current)) {
-      pending.current = null;
-      setDraft(null);
-    }
-  }, [visible, ready, navigate]);
   useEffect(() => {
     setNoMatch(false);
     setFeedback("");
@@ -294,13 +314,50 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     lastClick.current = undefined;
     pick(false);
   }, [frame?.document, frame?.width, frame?.height]);
-  const url = draft ?? (ready && hasPage ? page.url : "");
+  const url =
+    entry?.value ??
+    (ready && page?.url !== "about:blank" ? (page?.url ?? "") : "");
+  const loading =
+    ready && entry?.kind === "submitted" && !native.error && !state?.error;
+  function submit(browser: "WebKit" | "Chrome") {
+    if (connecting || loading) return;
+    const value = url.trim();
+    const destination = typedAddress(value);
+    if (value && !destination) {
+      setEntry({ value, kind: "invalid" });
+      address.current?.focus();
+      return;
+    }
+    if (destination) setEntry({ value: destination.href, kind: "queued" });
+    if (ready || !viewport.current) return;
+    setFeedback("");
+    setFrame(undefined);
+    if (browser === "WebKit") {
+      close();
+      void native.open(viewport.current);
+    } else {
+      const size = viewportSize(viewport.current);
+      if (!size) return;
+      native.close();
+      open(size);
+    }
+  }
 
+  useEffect(() => {
+    if (!visible || !ready || entry?.kind !== "queued") return;
+    if (preview) run(preview.perform("navigate", entry.value));
+    else if (!send({ type: "navigate", url: entry.value })) return;
+    setEntry({ ...entry, kind: "submitted" });
+  }, [entry, preview, ready, run, send, visible]);
+
+  const unreachable = chromeReady && frame?.unreachable;
+  const hasPage = !!page?.url && page.url !== "about:blank" && !unreachable;
+  const external = hasPage && webAddress(page.url) ? page.url : undefined;
   const pointer = (
     event: { clientX: number; clientY: number },
     element: HTMLDivElement,
   ) => {
-    if (!frame || !chromeReady) return null;
+    if (!frame || !chromeReady || !hasPage) return null;
     const rect = element.getBoundingClientRect();
     const scale = Math.min(
       rect.width / frame.width,
@@ -318,108 +375,82 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       : null;
   };
 
-  const field = (
-    <FormField
-      label={ready ? undefined : t("address")}
-      error={invalid ? t("invalidAddress") : undefined}
-    >
-      <Input
-        ref={address}
-        fullWidth
-        aria-label={ready ? t("address") : undefined}
-        placeholder={ready ? t("address") : "localhost:3000"}
-        inputMode="url"
-        autoCapitalize="none"
-        autoCorrect="off"
-        autoComplete="off"
-        spellCheck={false}
-        readOnly={connecting}
-        onKeyDown={(event) => {
-          if (connecting || isImeKey(event.nativeEvent)) return;
-          if (event.key === "Escape" && draft !== null) {
-            event.preventDefault();
-            event.stopPropagation();
-            setDraft(null);
-            setInvalid(false);
-          }
-        }}
-        value={url}
-        onChange={(event) => {
-          setInvalid(false);
-          setDraft(event.target.value);
-        }}
-      />
-    </FormField>
+  const addressField = (
+    <Input
+      ref={address}
+      fullWidth
+      aria-label={t("address")}
+      aria-invalid={entry?.kind === "invalid" || undefined}
+      aria-describedby={entry?.kind === "invalid" ? errorId : undefined}
+      style={!ready ? { paddingInlineStart: space.s9 } : undefined}
+      placeholder={t("enterAddress")}
+      inputMode="url"
+      autoCapitalize="none"
+      autoCorrect="off"
+      autoComplete="off"
+      spellCheck={false}
+      readOnly={connecting}
+      onKeyDown={(event) => {
+        if (connecting || isImeKey(event.nativeEvent)) return;
+        if (event.key === "Escape" && entry && entry.kind !== "submitted") {
+          event.preventDefault();
+          event.stopPropagation();
+          dismissError();
+          setEntry(undefined);
+        }
+      }}
+      value={url}
+      onChange={(event) =>
+        setEntry({ value: event.target.value, kind: "editing" })
+      }
+    />
   );
-
-  function submit(preferred: "WebKit" | "Chrome") {
-    if (connecting) return;
-    const value = url.trim();
-    const target = value ? pageAddress(value) : null;
-    if (value && !target) {
-      setInvalid(true);
-      return;
-    }
-    if (ready) {
-      if (target && navigate(target.href)) setDraft(null);
-      return;
-    }
-    const element = viewport.current;
-    if (!element) return;
-    const size = viewportSize(element);
-    if (!size) return;
-    pending.current = target?.href ?? null;
-    setFeedback("");
-    setFrame(undefined);
-    if (preferred === "WebKit") void native.open(element);
-    else {
-      native.close();
-      open(size);
-    }
-  }
-
+  const problem =
+    entry?.kind === "invalid"
+      ? t("invalidAddress")
+      : native.error || (!preview && !unreachable && state?.error);
+  const error = problem && (
+    <p role="alert" id={errorId} style={styles.browserError}>
+      {problem}
+    </p>
+  );
   const launch = (
     <Form
-      style={{ width: "min(100%, 24rem)", marginBlock: "auto", gap: space.s3 }}
+      style={styles.browserLaunch}
       onSubmit={(event) => {
         event.preventDefault();
-        const submitter = (event.nativeEvent as SubmitEvent).submitter;
-        submit(
-          native.available && submitter?.getAttribute("value") !== "Chrome"
-            ? "WebKit"
-            : "Chrome",
-        );
+        submit(primary);
       }}
     >
-      {field}
-      {native.available && (
-        <div style={{ ...styles.toolbar, flexWrap: "nowrap" }}>
-          <Button
-            type="submit"
-            value="WebKit"
-            variant="primary"
-            isPending={native.opening}
-            disabled={connecting}
-          >
-            {native.opening ? t("opening") : t("openWebKit")}
-          </Button>
-          <span style={styles.secondary}>{t("nativeDetail")}</span>
-        </div>
-      )}
-      <div style={{ ...styles.toolbar, flexWrap: "nowrap" }}>
-        <Button
-          type="submit"
-          value="Chrome"
-          variant={native.available ? "tertiary" : "primary"}
-          isPending={state?.phase === "connecting"}
-          disabled={connecting}
-        >
-          {state?.phase === "connecting" ? t("opening") : t("openChrome")}
-        </Button>
-        {native.available && (
-          <span style={styles.secondary}>{t("chromeDetail")}</span>
-        )}
+      <div style={styles.launchField}>
+        {addressField}
+        <Icon glyph={Globe} size="sm" style={styles.browserMark} />
       </div>
+      <SplitButton
+        type="submit"
+        variant="primary"
+        isPending={connecting}
+        disabled={connecting}
+        menuLabel={t("otherBrowser")}
+        menu={
+          native.available && (
+            <Dropdown.Item
+              textValue={otherBrowser}
+              onAfterClose={() => submit(secondary)}
+            >
+              <span style={styles.browserChoice}>
+                {otherBrowser}
+                <span style={styles.secondary}>
+                  {t(secondary === "Chrome" ? "chromeDetail" : "nativeDetail")}
+                </span>
+              </span>
+            </Dropdown.Item>
+          )
+        }
+      >
+        {t(primary === "Chrome" ? "openChrome" : "openWebKit")}
+      </SplitButton>
+      {error && <div style={styles.launchError}>{error}</div>}
     </Form>
   );
 
@@ -452,11 +483,12 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
             variant="ghost"
             isIconOnly
             aria-label={t(native.page?.loading ? "stopLoading" : "reload")}
-            onClick={() =>
-              preview && native.page?.loading
-                ? run(preview.perform("stop"))
-                : history("reload")
-            }
+            onClick={() => {
+              if (preview && native.page?.loading) {
+                settleAddress(false);
+                run(preview.perform("stop"));
+              } else history("reload");
+            }}
           >
             <Icon glyph={native.page?.loading ? X : RotateRight} />
           </Tooltip.Button>
@@ -467,17 +499,17 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               submit(engine);
             }}
           >
-            <div style={styles.addressField}>{field}</div>
-            <Tooltip.Button
+            <div style={styles.addressField}>{addressField}</div>
+            <Button
               type="submit"
-              isIconOnly
               size="sm"
               variant="ghost"
-              aria-label={t("go")}
+              isPending={loading}
               disabled={!url.trim()}
+              style={{ flexShrink: 0, whiteSpace: "nowrap" }}
             >
-              <Icon glyph={ArrowRight} />
-            </Tooltip.Button>
+              {t("go")}
+            </Button>
           </Form>
           <Tooltip.Button
             ref={stopButton}
@@ -506,130 +538,138 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           />
         )}
       </DialogPresence>
-      {native.error && <Notice status="danger">{native.error}</Notice>}
-      {!preview && state?.error && (
-        <Notice
-          status="danger"
-          action={
-            ready
-              ? { label: t("common.close"), onClick: dismissError }
-              : undefined
-          }
-        >
-          {state.error}
-        </Notice>
-      )}
       {ready && (
-        <div style={{ ...styles.toolbar, gap: space.s1 }}>
-          <bdi style={{ ...styles.secondary, marginInlineEnd: "auto" }}>
+        <div style={styles.browserTools}>
+          <bdi style={{ ...styles.secondary, marginInlineEnd: space.s1 }}>
             {engine}
           </bdi>
-          {preview && (
-            <Tooltip.Button
-              size="sm"
-              variant="ghost"
-              isIconOnly
-              disabled={!hasPage}
-              aria-expanded={searching}
-              aria-label={t("find")}
-              onClick={() => setSearching(!searching)}
-            >
-              <Icon glyph={Search} />
-            </Tooltip.Button>
-          )}
-          {chromeReady && (
+          {error && (
             <>
-              <ConsoleToggle
-                glyph={Crosshair}
-                label={t("inspect")}
-                disabled={!hasPage}
-                pressed={picking}
-                onPressedChange={pick}
-              />
+              {error}
+              {entry?.kind !== "invalid" && (
+                <Tooltip.Button
+                  size="sm"
+                  isIconOnly
+                  variant="ghost"
+                  aria-label={t("dismissError")}
+                  onClick={() => {
+                    dismissError();
+                    address.current?.focus();
+                  }}
+                >
+                  <Icon glyph={X} />
+                </Tooltip.Button>
+              )}
+            </>
+          )}
+          {hasPage && (
+            <>
+              {preview && (
+                <Tooltip.Button
+                  size="sm"
+                  variant="ghost"
+                  isIconOnly
+                  aria-expanded={searching}
+                  aria-label={t("find")}
+                  onClick={() => setSearching(!searching)}
+                >
+                  <Icon glyph={Search} />
+                </Tooltip.Button>
+              )}
+              {chromeReady && (
+                <>
+                  <ConsoleToggle
+                    glyph={Crosshair}
+                    label={t("inspect")}
+                    pressed={picking}
+                    onPressedChange={pick}
+                  />
+                  <Tooltip.Button
+                    size="sm"
+                    variant="ghost"
+                    isIconOnly
+                    aria-label={t("diagnostics")}
+                    onClick={(event) => {
+                      snapshotTrigger.current = event.currentTarget;
+                      if (frame)
+                        send({ type: "diagnostics", document: frame.document });
+                    }}
+                  >
+                    <Icon glyph={Bug} />
+                  </Tooltip.Button>
+                </>
+              )}
               <Tooltip.Button
                 size="sm"
                 variant="ghost"
                 isIconOnly
-                aria-label={t("diagnostics")}
-                disabled={!hasPage}
+                aria-label={t("previewSelection")}
                 onClick={(event) => {
                   snapshotTrigger.current = event.currentTarget;
-                  if (frame)
-                    send({ type: "diagnostics", document: frame.document });
+                  if (preview) run(preview.perform("selection"));
+                  else if (frame)
+                    send({ type: "selection", document: frame.document });
                 }}
               >
-                <Icon glyph={Bug} />
+                <Icon glyph={TextSelect} />
               </Tooltip.Button>
-            </>
-          )}
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            disabled={!hasPage}
-            aria-label={t("previewSelection")}
-            onClick={(event) => {
-              snapshotTrigger.current = event.currentTarget;
-              if (preview) run(preview.perform("selection"));
-              else if (frame)
-                send({ type: "selection", document: frame.document });
-            }}
-          >
-            <Icon glyph={TextSelect} />
-          </Tooltip.Button>
-          {context.composer?.addImage && (
-            <Tooltip.Button
-              size="sm"
-              variant="ghost"
-              isIconOnly
-              disabled={!hasPage}
-              aria-label={t("screenshot")}
-              onClick={(event) => {
-                snapshotTrigger.current = event.currentTarget;
-                if (preview) run(preview.perform("screenshot"));
-                else if (frame) {
-                  setFeedback("");
-                  setSnapshot({
-                    label: t("screenshot"),
-                    text: frame.title ?? "",
-                    image: "data:image/jpeg;base64," + frame.data,
-                  });
+              {context.composer?.addImage && (
+                <Tooltip.Button
+                  size="sm"
+                  variant="ghost"
+                  isIconOnly
+                  aria-label={t("screenshot")}
+                  onClick={(event) => {
+                    snapshotTrigger.current = event.currentTarget;
+                    if (preview) run(preview.perform("screenshot"));
+                    else if (frame) {
+                      setFeedback("");
+                      setSnapshot({
+                        label: t("screenshot"),
+                        text: frame.title ?? "",
+                        image: "data:image/jpeg;base64," + frame.data,
+                      });
+                    }
+                  }}
+                >
+                  <Icon glyph={Camera} />
+                </Tooltip.Button>
+              )}
+              <Tooltip.Button
+                size="sm"
+                variant="ghost"
+                isIconOnly
+                nativeButton={false}
+                render={
+                  <a
+                    target="_blank"
+                    href={external}
+                    rel="noreferrer noopener"
+                  />
                 }
-              }}
-            >
-              <Icon glyph={Camera} />
-            </Tooltip.Button>
-          )}
-          <Tooltip.Button
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            nativeButton={false}
-            render={
-              <a target="_blank" href={external} rel="noreferrer noopener" />
-            }
-            disabled={!external}
-            aria-label={t("external")}
-          >
-            <Icon glyph={ExternalLink} />
-          </Tooltip.Button>
-          {chromeReady && context.composer && (
-            <ShareButton
-              key={frame?.document}
-              disabled={!hasPage}
-              label={t("body")}
-              description={t("bodyDetail")}
-              shared={!!state.reference}
-              onShare={(enabled) =>
-                frame &&
-                send({
-                  type: "share",
-                  enabled,
-                  document: frame.document,
-                })
-              }
-              t={t}
-            />
+                disabled={!external}
+                aria-label={t("external")}
+              >
+                <Icon glyph={ExternalLink} />
+              </Tooltip.Button>
+              {chromeReady && context.composer && (
+                <ShareButton
+                  key={frame?.document}
+                  label={t("body")}
+                  description={t("bodyDetail")}
+                  shared={!!state.reference}
+                  onShare={(enabled) =>
+                    frame &&
+                    send({
+                      type: "share",
+                      enabled,
+                      document: frame.document,
+                    })
+                  }
+                  t={t}
+                />
+              )}
+            </>
           )}
         </div>
       )}
@@ -672,8 +712,8 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       <div
         ref={viewport}
         style={{
-          ...(ready ? styles.screen : styles.start),
-          display: visible ? (ready ? "grid" : "flex") : "none",
+          ...styles.screen,
+          display: visible ? "grid" : "none",
           position: "relative",
           cursor: picking ? "crosshair" : "auto",
           touchAction: ready ? "none" : undefined,
@@ -682,7 +722,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         role={chromeReady ? "application" : undefined}
         aria-label={ready ? t("preview") : undefined}
         onContextMenu={(event) => {
-          if (chromeReady) event.preventDefault();
+          if (chromeReady && hasPage) event.preventDefault();
         }}
         onPointerDown={(event) => {
           const position = pointer(event, event.currentTarget);
@@ -768,6 +808,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         }}
         onKeyDown={(event) => {
           if (
+            event.target !== keyboard.current ||
             !chromeReady ||
             !frame ||
             isImeKey(event.nativeEvent) ||
@@ -800,7 +841,8 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           });
         }}
         onPaste={(event) => {
-          if (!chromeReady || !frame) return;
+          if (event.target !== keyboard.current || !chromeReady || !frame)
+            return;
           event.preventDefault();
           sendText(event.clipboardData.getData("text/plain"), (data) =>
             send({ type: "text", document: frame.document, data }),
@@ -808,7 +850,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         }}
       >
         {!ready && launch}
-        {chromeReady && (
+        {chromeReady && hasPage && (
           <textarea
             key={frame?.document}
             ref={attachKeyboard}
@@ -836,16 +878,33 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
             }}
           />
         )}
-        {chromeReady && hasPage && frame ? (
+        {unreachable && (
+          <div role="alert">
+            <EmptyState
+              icon={Globe}
+              title={t("pageFailed")}
+              action={
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  isPending={loading}
+                  disabled={!url.trim()}
+                  onClick={() => submit(engine)}
+                >
+                  {t("common.retry")}
+                </Button>
+              }
+            />
+          </div>
+        )}
+        {chromeReady && hasPage && frame && (
           <img
             src={"data:image/jpeg;base64," + frame.data}
             alt={frame.title || t("preview")}
             draggable={false}
             style={styles.image}
           />
-        ) : chromeReady ? (
-          <EmptyState icon={Globe} title={t("enterAddress")} />
-        ) : null}
+        )}
       </div>
     </section>
   );

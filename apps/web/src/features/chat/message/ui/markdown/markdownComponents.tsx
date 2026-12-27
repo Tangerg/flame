@@ -130,14 +130,7 @@ export const markdownComponents: Components = {
     const stream = use(MarkdownStream);
     const offset = node?.properties.dataStreamOffset;
     if (stream && typeof offset === "number" && typeof props.children === "string") {
-      return (
-        <StreamText
-          text={props.children}
-          offset={offset}
-          view={stream.view}
-          code={node?.properties.dataStreamCode === ""}
-        />
-      );
+      return <StreamText text={props.children} offset={offset} view={stream.view} />;
     }
     return className?.split(/\s+/).includes("katex-display") ? (
       <MarkdownMath className={className} {...props} />

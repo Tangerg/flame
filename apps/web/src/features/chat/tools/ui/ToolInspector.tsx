@@ -1,8 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { Component, createRef, useState, type ReactNode } from "react";
 import { StreamPacer, useStreamReveal } from "@/ui/atoms/stream-reveal";
-import { builtinToolName } from "@/features/agent/public/messagePresentation";
+import { builtinToolName, settledApproval } from "@/features/agent/public/messagePresentation";
 import { type ToolCall } from "@/features/agent/public/sessionView";
+import { useToolSource } from "@/features/plugins/public/tools";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
 import { ButtonPrimitive, Disclosure, vocab, isConcealed } from "@flame/ui";
 import { Icon } from "@/ui/icons/index";
@@ -36,6 +37,14 @@ const ti = stylex.create({
   },
   indicator: { display: "flex", color: color.foregroundFaint },
   section: { paddingBlockStart: space.s1 },
+  notice: {
+    display: "inline-flex",
+    flexWrap: "wrap",
+    columnGap: space.s2,
+    overflowWrap: "anywhere",
+    textAlign: "start",
+  },
+  reason: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
 function InspectorSection({
@@ -43,7 +52,7 @@ function InspectorSection({
   defaultOpen = false,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -72,13 +81,14 @@ function InspectorSection({
 function ToolSource({
   body,
   running,
-  args,
+  label,
+  copyable = false,
 }: {
   body: ToolInspectorBody;
   running: boolean;
-  args?: boolean;
+  label: string;
+  copyable?: boolean;
 }) {
-  const t = useT();
   const [pacer] = useState(() => new StreamPacer(body.text, running));
   const view = useStreamReveal(body.text, running, "letter", pacer);
   const active = running || view.text !== body.text || view.arrivals.length > 0;
@@ -86,10 +96,43 @@ function ToolSource({
     <CodeArtifact
       lang={body.isJson ? "json" : "text"}
       code={view.text}
-      scrollLabel={t(args ? "toolInspector.arguments" : "toolInspector.result")}
+      scrollLabel={label}
       stream={active ? { view, offset: 0 } : undefined}
-      copyable={!args}
+      copyable={copyable}
     />
+  );
+}
+
+function UnconfirmedTool({ tool, children }: { tool: ToolCall; children: ReactNode }) {
+  const t = useT();
+  const source = useToolSource();
+  const origin = tool.source && source(tool.source);
+  const details = t("agent.runOutcome.details");
+  const summary = (
+    <span {...stylex.props(ti.notice, typeStep.uiSm, vocab.ink)}>
+      {origin && <bdi {...stylex.props(vocab.strong)}>{origin}</bdi>}
+      <span>{t("toolInspector.unconfirmed")}</span>
+    </span>
+  );
+  if (!tool.reason && !children) return summary;
+  return (
+    <InspectorSection
+      label={
+        <>
+          {summary}
+          {details}
+        </>
+      }
+    >
+      <div {...stylex.props(ti.body, typeStep.uiSm)}>
+        {tool.reason && (
+          <p data-copyable="" {...stylex.props(ti.reason, vocab.muted)}>
+            {tool.reason}
+          </p>
+        )}
+        {children}
+      </div>
+    </InspectorSection>
   );
 }
 
@@ -158,23 +201,38 @@ export class ToolResultLayout extends Component<
 
 export function ToolInspector({
   tool,
+  preview,
   children,
   collapseResult = false,
 }: {
   tool: ToolCall;
+  preview?: ReactNode;
   collapseResult?: boolean;
   children?: (fallback: ReactNode) => ReactNode;
 }) {
   const t = useT();
   const visible = useContentVisible();
+  const unconfirmed = tool.status === "unknown";
+  if (preview && !unconfirmed) return preview;
+
   const model = toolInspectorModel(tool);
   const hasResult = model.result.text !== "";
-  // The row and the result say all there is to know about a finished call of Flame's own.
-  const settled = builtinToolName(tool) !== undefined && tool.status === "ok";
+  const resultLabel = t("toolInspector.result");
+  const running = tool.status === "running";
+  const edited = settledApproval(tool) === "edited";
+  const showArguments =
+    (edited || builtinToolName(tool) === undefined || tool.status !== "ok") &&
+    model.args.text !== "";
+  const argumentsLabel = t(edited ? "toolInspector.originalArguments" : "toolInspector.arguments");
 
+  const args = showArguments && (
+    <ToolSource body={model.args} running={running} label={argumentsLabel} copyable={unconfirmed} />
+  );
   const result = (
     <>
-      {hasResult && <ToolSource body={model.result} running={tool.status === "running"} />}
+      {hasResult && (
+        <ToolSource body={model.result} running={running} label={resultLabel} copyable />
+      )}
       {model.emptyResult && (
         <p {...stylex.props(ti.empty, vocab.faint, typeStep.uiSm)}>{t(model.emptyResult)}</p>
       )}
@@ -182,24 +240,32 @@ export function ToolInspector({
   );
 
   const resultPanel = (hasResult || model.emptyResult || children !== undefined) && (
-    <ToolResultLayout tool={tool} label={t("toolInspector.result")} visible={visible}>
+    <ToolResultLayout tool={tool} label={resultLabel} visible={visible}>
       {children ? children(result) : result}
     </ToolResultLayout>
   );
+  if (unconfirmed)
+    return (
+      <>
+        <UnconfirmedTool tool={tool}>{args}</UnconfirmedTool>
+        {preview ?? resultPanel}
+      </>
+    );
+  if (!resultPanel && !args) return null;
 
   return (
     <div {...stylex.props(ti.body, typeStep.uiMd)}>
       {collapseResult && resultPanel ? (
-        <InspectorSection label={t("toolInspector.result")}>{resultPanel}</InspectorSection>
+        <InspectorSection label={resultLabel}>{resultPanel}</InspectorSection>
       ) : (
         resultPanel
       )}
-      {!settled && model.args.text && (
+      {args && (
         <InspectorSection
-          label={t("toolInspector.arguments")}
-          defaultOpen={!hasResult && !tool.readWithoutLines && children === undefined}
+          label={argumentsLabel}
+          defaultOpen={!edited && !hasResult && !tool.readWithoutLines && children === undefined}
         >
-          <ToolSource body={model.args} running={tool.status === "running"} args />
+          {args}
         </InspectorSection>
       )}
     </div>

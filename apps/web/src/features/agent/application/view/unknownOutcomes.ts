@@ -10,9 +10,13 @@ export interface UnknownOutcome {
 
 const NONE: readonly UnknownOutcome[] = [];
 
+export function awaitsEffectCheck(view: AgentSessionView): boolean {
+  return view.start?.reason === "effect_unresolved";
+}
+
 /** The actions that keep the Session from taking a new message until the owner has seen them. */
 export function selectUnknownOutcomes(view: AgentSessionView): readonly UnknownOutcome[] {
-  if (view.start?.reason !== "effect_unresolved") return NONE;
+  if (!awaitsEffectCheck(view)) return NONE;
   return view.unresolved.map((effect) => {
     const call = view.toolCalls[effect.id];
     const run = call && view.runsById.get(call.runId);

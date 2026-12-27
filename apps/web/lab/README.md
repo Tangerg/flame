@@ -17,7 +17,30 @@ captured link:
 
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
+- `/lab/fixture.html?fixture=agent&state=waiting&approval-arrival&sidebar=open`
+  Choose **Deliver approval in 3 seconds**. Scroll into the long answer or
+  several turns back. The new request must leave the passage in place.
+  Jump to the approval and edit the command. Check both versions, press
+  Escape to return to the draft, then review again. Use Tab and Enter to
+  confirm. Focus should move to the revised command as the form folds
+  into one line, without pulling the transcript back up. Repeat with the
+  Dock open, with reduced motion, and with a long multiline command.
+- `/lab/fixture.html?fixture=agent&state=unknown-outcome&sidebar=open`
+  Type a draft, then open each action from the tray. Check that focus follows
+  the link and that Details reveals the reason and any arguments. Right-click
+  the user message. Copy and fork should be available. Press Enter on
+  **I’ve checked**. Focus should return to the intact draft. Check that edit,
+  restore and regenerate are available again and both tools still show an
+  unknown result. Repeat with `&motion=off` and the Dock open.
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+  Select some draft text. Switch to the last tab through the overflow menu,
+  scroll it out of sight and choose it again. Check the selection and the
+  full active label. Drag a background tab across the strip and cancel at
+  the edge. Try the context menu from the draft, then with Shift+F10 on
+  the tab. After Escape, typing and arrow keys should resume where they left
+  off. Reorder with the keyboard grip. Widen the Dock until the menu disappears,
+  then narrow it just enough to bring the menu back. Press Delete on the
+  rightmost tab and check that the remaining tabs fit without the menu.
 - `/lab/fixture.html?fixture=shell&overlay=finder&finder=pages` to search
   for `freight`. Go to the second page and open zone 21. Its session
   disappears. The search returns to the same query and page with zone 22
@@ -401,6 +424,9 @@ in a new tab to keep the current scenario in view.
 In the last fixture, choose **Stream a reply in 3 seconds** to review uneven
 delivery of mixed-language prose, a table and code. Set `stream-reveal=typewriter`
 to compare the two reading modes, or `motion=off` to check reduced motion.
+Repeat with `state=long-conversation` to check the same stream beyond the
+reader's first window. Start at the end, scroll up during delivery, then
+return to the newest reply. The last line should remain above the composer.
 
 The Lab compiles shared UI and local StyleX from source. Rebuild icons after
 editing them. After editing an installed component,
