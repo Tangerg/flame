@@ -34,8 +34,8 @@ amounts = Facts([{label:"Items",value:items},{label:"Weight",value:mass,unit:"kg
 ```
 
 - One statement per line. Reach every component from root. Define each
-  name once. Use separate names like `cost` for a number
-  and `costView` for its Metric. Keep linked controls in the same fence.
+  name once. Give a number like `cost` and its Metric `costView`
+  distinct names. Keep linked controls in the same fence.
   For independent views close the first fence, write the connecting
   Markdown, then start a new fence with a fresh `root` and draft.
 - Positional arguments precede named options like `Text("Tip",variant="caption")`.
@@ -53,6 +53,9 @@ amounts = Facts([{label:"Items",value:items},{label:"Weight",value:mass,unit:"kg
   For one copyable sentence mix text and live values with literal spaces
   as in `Sentence(["Total ",cost," credits. ",verdict])`. For a simple
   decision use `Text(select(compare(cost,budget,"gt"),"Over","Within"))`.
+  In `compare` the operator comes last.
+- For numeric labels use `formatNumber(amount,2)`. Only call `formatString`
+  on a literal template with paths, as in `formatString("Day ${/draft/day}")`.
 - A complete selectable route or process takes just
   `root = Flow("Stage",[{label:"Read",detail:"Load data."},{label:"Check",detail:"Verify totals."}],$/draft/step)`
   and `$/draft/step = 1`. It numbers each step and shows its detail once.
@@ -64,7 +67,8 @@ amounts = Facts([{label:"Items",value:items},{label:"Weight",value:mass,unit:"kg
 - `Tabs([{title:"Overview",child:summary},{title:"Details",child:table}])`
   switches views. For supplied revisions `root = Diff("Edit","Old.","New.")`
   already includes changes, originals and copy. Send it directly.
-- Local edits need no submit. To reset use `caption = Text("Reset")` then
+- Local edits need no submit. Button takes a Text or labeled Icon ID.
+  For a reset use `caption = Text("Reset")` then
   `reset = Button(caption,action=Event("resetDraft"))`. Only for a requested
   installed query or command read `references/actions.md` first and prepare
   a button with `genui_operations`. Leave activation to the reader.
