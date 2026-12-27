@@ -43,6 +43,7 @@ import { VisualFoundationFixture } from "./VisualFoundationFixture";
 import {
   RUNTIME_AGENT_SESSION_SNAPSHOTS,
   type RuntimeAgentSessionSnapshot,
+  arrivingApprovalSnapshot,
   delegatedApprovalSnapshot,
 } from "./agentSessionSnapshots";
 import {
@@ -504,12 +505,17 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         : undefined;
       if (query.has("resume-ready") && state !== "delegated")
         throw new Error("Only the delegated fixture has a parked approval tree");
-      const snapshot = query.has("resume-ready")
-        ? delegatedApprovalSnapshot()
-        : structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS[state]);
       const questionArrival = query.has("question-arrival");
       if (questionArrival && state !== "question")
         throw new Error("Question arrival requires the two-question fixture");
+      const approvalArrival = query.has("approval-arrival");
+      if (approvalArrival && state !== "waiting")
+        throw new Error("Approval arrival requires the waiting fixture");
+      const snapshot = query.has("resume-ready")
+        ? delegatedApprovalSnapshot()
+        : approvalArrival
+          ? arrivingApprovalSnapshot()
+          : structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS[state]);
       const evidenceArrival = query.get("evidence-arrival");
       if (
         evidenceArrival !== null &&
@@ -550,7 +556,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         snapshot,
         VISUAL_CAPABILITIES,
         fileListState,
-        questionArrival ? "question" : streamArrival ? "stream" : (evidenceArrival ?? undefined),
+        questionArrival || approvalArrival
+          ? "request"
+          : streamArrival
+            ? "stream"
+            : (evidenceArrival ?? undefined),
         withoutPlugins,
       );
       visualClient.workspace.layout.setState({

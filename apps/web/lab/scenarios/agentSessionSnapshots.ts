@@ -2390,6 +2390,13 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
   },
 };
 
+export function arrivingApprovalSnapshot(): RuntimeAgentSessionSnapshot {
+  return structuredClone({
+    ...RUNTIME_AGENT_SESSION_SNAPSHOTS.waiting,
+    items: [...LONG_CONVERSATION.slice(0, -1), LONG_RESPONSE, PROMPT, PENDING_APPROVAL_TOOL],
+  });
+}
+
 export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
   const snapshot = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.delegated);
   snapshot.runs = snapshot.runs.map((value) => {

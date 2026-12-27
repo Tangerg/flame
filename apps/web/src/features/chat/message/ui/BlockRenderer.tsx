@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
+import type { ReactNode } from "react";
 import { stepEnter } from "@/lib/motion";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
 import { messageRowKey, type ToolCall } from "@/features/agent/public/sessionView";
@@ -43,6 +44,7 @@ import {
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 import { activityLine, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
+import { useStepResize } from "@/ui/atoms/use-step-resize";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
@@ -115,6 +117,11 @@ function renderBlock(
   }
 }
 
+function ApprovalStep({ pending, children }: { pending: boolean; children: ReactNode }) {
+  const surface = useStepResize(pending ? "request" : "activity");
+  return <div ref={surface}>{children}</div>;
+}
+
 function renderUnit(
   messageId: string,
   unit: MessageRenderUnit,
@@ -145,10 +152,12 @@ function renderUnit(
   }
   if (unit.approval) {
     return (
-      <ApprovalCard
-        key={unit.approval.id + ":" + unit.approval.answer.condition}
-        request={unit.approval}
-      />
+      <ApprovalStep pending>
+        <ApprovalCard
+          key={unit.approval.id + ":" + unit.approval.answer.condition}
+          request={unit.approval}
+        />
+      </ApprovalStep>
     );
   }
   const toolId = unit.block.kind === "tool" ? unit.block.itemId : undefined;
@@ -156,7 +165,12 @@ function renderUnit(
     unit.inlineResult && toolId !== undefined
       ? standaloneResults?.get(toolId)?.renderer
       : undefined;
-  return renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer);
+  const result = renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer);
+  return toolId && facts.toolCalls[toolId]?.approvalDecision ? (
+    <ApprovalStep pending={false}>{result}</ApprovalStep>
+  ) : (
+    result
+  );
 }
 
 const SETTLED_APPROVAL_SELECTOR = `[data-slot="${SETTLED_APPROVAL_SLOT}"]`;

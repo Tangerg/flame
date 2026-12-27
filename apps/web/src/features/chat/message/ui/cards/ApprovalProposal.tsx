@@ -10,7 +10,7 @@ import { isMessageKey, useT, type Translate } from "@/lib/i18n/index";
 import { Icon, Well } from "@/ui/index";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
-import { Disclosure, vocab } from "@flame/ui";
+import { Disclosure, ScrollFrame, vocab } from "@flame/ui";
 import { color, face, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { shellApprovalPreview } from "./shellApprovalPreview";
 import { messageStyles as ms } from "../messageStyles";
@@ -21,53 +21,62 @@ const styles = stylex.create({
   risk: { flexWrap: "wrap", overflowWrap: "anywhere" },
   timing: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
   change: {
-    maxHeight: "12lh",
-    overflow: "auto",
+    overflow: "clip",
     borderRadius: radius.sm,
+    fontVariantLigatures: "none",
+    backgroundColor: surface.surfaceTertiary,
     margin: 0,
   },
-  line: {
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
-    alignItems: "baseline",
-    columnGap: space.s3,
-    paddingInline: space.s3,
-    paddingBlock: space.s1_5,
+  line: { display: "flex" },
+  sign: { width: "2.5em", textAlign: "center", paddingBlockStart: space.s1_5 },
+  pane: {
+    display: "flex",
+    flex: 1,
+    minWidth: 0,
+    maxHeight: `calc(8lh + 2 * ${space.s1_5})`,
+    margin: 0,
   },
+  value: { paddingInline: space.s3, paddingBlock: space.s1_5 },
   removed: { backgroundColor: surface.dangerSoft, color: color.dangerSoftForeground },
   added: { backgroundColor: surface.successSoft, color: color.successSoftForeground },
   editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
-function Replacement({ before, after }: { before: string; after?: string }) {
+function ChangeLine({ text, added = false }: { text: string; added?: boolean }) {
   const t = useT();
-  const scroll = useScrollReach();
+  const label = t(added ? "approval.edit.after" : "approval.edit.before");
+  const { props, vertical } = useScrollReach();
   return (
-    <dl dir="ltr" {...scroll.props} {...stylex.props(styles.change, face.mono, typeStep.code)}>
-      <div {...stylex.props(styles.line, styles.removed)}>
-        <dt>
-          <span className="sr-only">{t("approval.edit.before")}</span>
-          <span aria-hidden="true">−</span>
-        </dt>
-        <dd data-copyable="" {...stylex.props(styles.editText, vocab.ink)}>
-          {before}
-        </dd>
-      </div>
-      {after !== undefined && (
-        <div {...stylex.props(styles.line, styles.added)}>
-          <dt>
-            <span className="sr-only">{t("approval.edit.after")}</span>
-            <span aria-hidden="true">+</span>
-          </dt>
-          <dd data-copyable="" {...stylex.props(styles.editText, vocab.ink)}>
-            {after || (
+    <div {...stylex.props(styles.line)}>
+      <dt {...stylex.props(styles.sign, added ? styles.added : styles.removed)}>
+        <span className="sr-only">{label}</span>
+        <span aria-hidden="true">{added ? "+" : "−"}</span>
+      </dt>
+      <dd {...stylex.props(styles.pane)}>
+        <ScrollFrame
+          {...props}
+          role={vertical ? "region" : undefined}
+          aria-label={vertical ? label : undefined}
+        >
+          <div data-copyable="" {...stylex.props(styles.editText, styles.value, vocab.ink)}>
+            {text || (
               <span {...stylex.props(face.text, typeStep.uiSm, vocab.muted)}>
                 {t("approval.edit.empty")}
               </span>
             )}
-          </dd>
-        </div>
-      )}
+          </div>
+        </ScrollFrame>
+      </dd>
+    </div>
+  );
+}
+
+function Replacement({ before, after }: { before: string; after?: string }) {
+  // A long original must never push the proposed command or edit below the fold.
+  return (
+    <dl dir="ltr" {...stylex.props(styles.change, face.mono, typeStep.code)}>
+      <ChangeLine text={before} />
+      {after !== undefined && <ChangeLine text={after} added />}
     </dl>
   );
 }
@@ -118,11 +127,12 @@ export function ApprovalProposal({
       ? args.command
       : undefined;
   const shell = command ? shellApprovalPreview(t, args) : undefined;
-  const oldPurpose =
-    preview &&
-    isJSONObject(original.arguments) &&
-    command !== original.arguments.command &&
-    args.description === original.arguments.description;
+  const submitted = isJSONObject(original.arguments) ? original.arguments : undefined;
+  const previousCommand =
+    preview && command && typeof submitted?.command === "string" && submitted.command !== command
+      ? submitted.command
+      : undefined;
+  const oldPurpose = previousCommand && args.description === submitted?.description;
   const patch =
     builtin === "apply_patch" && typeof args.patch === "string" ? args.patch : undefined;
   const replacement =
@@ -227,10 +237,14 @@ export function ApprovalProposal({
                 {shell.purpose}
               </p>
             )}
-            {command && (
-              <Well as="code" ink="strong" cap="md">
-                {command}
-              </Well>
+            {command && previousCommand ? (
+              <Replacement before={previousCommand} after={command} />
+            ) : (
+              command && (
+                <Well as="code" ink="strong" cap="md">
+                  {command}
+                </Well>
+              )
             )}
             {shell && shell.timing.length > 0 && (
               <div {...stylex.props(styles.timing, vocab.muted, typeStep.uiSm)}>

@@ -65,7 +65,7 @@ import { createProviderCatalogPlugin } from "@/features/providers/index";
 import { queryClient } from "@/lib/queryClient";
 import { loadPluginsForTest } from "@/test/kernel";
 import toolViewOpener from "@/features/workspace/toolViewOpener";
-import { answerVisualRequests } from "./requestAnswers";
+import { visualRequestAnswers } from "./requestAnswers";
 import { SessionPreviews } from "@/features/agent/adapters/sessionPreviews";
 import { openingDraft } from "@/features/agent/adapters/runtimeContent";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
@@ -250,6 +250,7 @@ function visualAgentRuntimeGateway(
   initial: AgentSessionSummary,
   sessions: Map<string, AgentSessionSummary>,
   runtimeClient: () => FlameClient,
+  previewAnswer: AgentRuntimeGateway["previewAnswer"],
   publish: () => void,
 ): AgentRuntimeGateway {
   const pending = new EventTarget();
@@ -396,21 +397,7 @@ function visualAgentRuntimeGateway(
       return mutation;
     },
     isInputReceiptUnknown: () => false,
-    previewAnswer: async (request) => {
-      const pending = snapshot.requests?.find((r) => r.id === request.requestId);
-      if (pending?.kind !== "approval") throw new Error("No matching visual approval");
-      const { proposal } = pending.options;
-      return {
-        conflicts: [],
-        decision: request.decision,
-        proposal: { ...proposal, arguments: request.arguments ?? proposal.arguments },
-        preview: {
-          id: "visual_preview",
-          condition: request.condition,
-          expiresAt: "2027-07-31T08:01:00.000Z",
-        },
-      };
-    },
+    previewAnswer,
     setApprovalMode: (request) => runtimeClient().approval.setMode(request),
     forgetApprovalRule: async (ruleId, version) => {
       await runtimeClient().rules.remove({ ruleId, version });
@@ -570,11 +557,11 @@ export async function installVisualAgentFixture(
   snapshot: RuntimeAgentSessionSnapshot,
   capabilities: ServerCapabilities,
   fileListState?: VisualFileListState,
-  arrival?: "question" | "reply" | "search" | "stream",
+  arrival?: "request" | "reply" | "search" | "stream",
   withoutPlugins: ReadonlySet<string> = new Set(),
 ) {
   const waiting =
-    arrival === "question"
+    arrival === "request"
       ? { runs: snapshot.runs, requests: snapshot.requests, items: snapshot.items }
       : undefined;
   const evidence =
@@ -590,7 +577,9 @@ export async function installVisualAgentFixture(
   if (waiting) {
     snapshot.runs = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.running.runs);
     snapshot.requests = [];
-    snapshot.items = snapshot.items.filter((item) => item.kind !== "question");
+    snapshot.items = snapshot.items.filter(
+      (item) => !waiting.requests?.some((request) => request.itemId === item.id),
+    );
   }
   if (stream) {
     snapshot.runs.push(...stream.before.runs);
@@ -620,14 +609,22 @@ export async function installVisualAgentFixture(
     failures: new Map(),
     failure: null,
   });
+  const requests = visualRequestAnswers(snapshot);
   visual.agent.dependencies = {
     ...visual.agent.dependencies,
-    runtime: visualAgentRuntimeGateway(state, snapshot, initial, sessions, runtimeClient, () =>
-      publishVisualView(
-        store,
-        projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
-        "Failed to publish the acknowledged outcomes",
-      ),
+    runtime: visualAgentRuntimeGateway(
+      state,
+      snapshot,
+      initial,
+      sessions,
+      runtimeClient,
+      requests.previewAnswer,
+      () =>
+        publishVisualView(
+          store,
+          projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
+          "Failed to publish the acknowledged outcomes",
+        ),
     ),
   };
 
@@ -803,10 +800,7 @@ export async function installVisualAgentFixture(
       });
     },
     respond: (submission, onSettled) => {
-      document.documentElement.dataset.visualResumedItem = answerVisualRequests(
-        snapshot,
-        submission,
-      );
+      document.documentElement.dataset.visualResumedItem = requests.answer(submission);
       document.documentElement.dataset.visualResumedRun = submission.rootRunId;
       document.documentElement.dataset.visualResumedResponse = JSON.stringify(
         submission.answers[0] ?? null,
@@ -850,7 +844,8 @@ export async function installVisualAgentFixture(
     view,
     delivery: waiting
       ? {
-          label: "Deliver question in 3 seconds",
+          label:
+            state === "waiting" ? "Deliver approval in 3 seconds" : "Deliver question in 3 seconds",
           cadenceMs: 3000,
           updates: [
             () => {
@@ -860,7 +855,7 @@ export async function installVisualAgentFixture(
               publishVisualView(
                 store,
                 projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
-                "Failed to publish the arriving question",
+                "Failed to publish the arriving request",
               );
             },
           ],

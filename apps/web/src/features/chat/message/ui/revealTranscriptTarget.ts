@@ -44,20 +44,26 @@ export async function revealTranscriptInterrupt(
   const anchor = CSS.escape(itemBlockAnchor(messageId, itemId));
   const selector = `[${BLOCK_ANCHOR_ATTR}="${anchor}"] [data-chrome-focus]`;
   const viewport = list.getScrollableNode();
-  const target = viewport?.querySelector<HTMLElement>(selector);
-  if (!viewport || !target || isConcealed(target))
-    return revealTranscriptTarget(list, messageId, selector, signal);
+  if (!viewport) return false;
+  const focus = viewport.ownerDocument.activeElement;
+  let target = viewport.querySelector<HTMLElement>(selector);
+  if (!target) {
+    await list.scrollToKey({ key: messageId, animated: false, viewOffset: 24 });
+    if (signal.aborted) return false;
+    target = viewport.querySelector<HTMLElement>(selector);
+  }
+  if (!target || isConcealed(target)) return false;
 
   // An approval may follow a long answer in the same row. Move to the
   // request itself, without first showing the start of the answer.
   const offset = requestOffset(viewport, target);
   const distance = Math.abs(offset - viewport.scrollTop);
-  const focus = viewport.ownerDocument.activeElement;
-  if (distance > 1)
-    await list.scrollToOffset({
-      offset,
-      animated: allowMotion && distance <= viewport.clientHeight,
-    });
+  const animated = allowMotion && distance > 1 && distance <= viewport.clientHeight;
+  // An offset would pin the request to its old position as the form folds.
+  // A jump to the end should follow the decision and the reply that follows.
+  if (viewport.scrollHeight - viewport.clientHeight - offset <= 1)
+    await list.scrollToEnd({ animated });
+  else if (distance > 1) await list.scrollToOffset({ offset, animated });
   if (signal.aborted || !target.isConnected || isConcealed(target)) return false;
   // The Dock can reflow during the jump. Recheck the actual request before
   // focusing it so a wheel or touch interruption stays where the reader left it.

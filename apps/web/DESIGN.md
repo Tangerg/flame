@@ -164,7 +164,9 @@ focus to the reading region before it disappears. A paused
 reader returns to the same position after inspecting another surface.
 When a pending decision is out of sight, take the reader directly to it.
 Open the owning agent's conversation when necessary and focus the request
-once it is visible. Leave the main conversation's reading position intact.
+once it is visible. If that jump reaches the end, follow the decision and
+the next reply. An interrupted jump leaves the reader where they stopped.
+Keep the main conversation in place when opening a child.
 
 Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
@@ -185,8 +187,10 @@ Show one activity line per tool at its transcript position. Put the action,
 target and outcome on that line. Open it to inspect the actual arguments,
 reported output, range or failure. A declined proposal and a failed execution
 after approval must read differently. Group citations with the block they
-support. When an approved command differs from the proposal, show the command
-that ran and mark the approval as edited. Keep the original arguments
+support. Let an approval fold into its activity line in place. Before
+confirmation, show the proposed and revised commands together. Long commands
+scroll independently, with the change signs fixed. Show the command that ran
+and mark an edited approval as such. Keep the original arguments
 available for inspection. Exclude time spent waiting for a decision from
 execution time. Display provider-defined targets as text unless their owner
 supplies a safe open action.

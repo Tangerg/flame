@@ -360,12 +360,12 @@ function useFocusedControlVisible({
     };
     const index = list.getState().indexByKey(focused.key);
     const item =
-      focused.mode === "group" && index !== undefined
+      focused.mode !== "anchor" && index !== undefined
         ? list.getState().elementAtIndex(index)
         : undefined;
     const observer = new ResizeObserver((entries) => {
       // Legend normally defers shrinking an item until a later frame.
-      // A closing inline form needs each measured size before paint.
+      // A closing form and the status taking its focus must stay in step.
       if (
         item &&
         item.contains(row) &&

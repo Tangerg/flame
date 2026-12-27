@@ -17,6 +17,14 @@ captured link:
 
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
+- `/lab/fixture.html?fixture=agent&state=waiting&approval-arrival&sidebar=open`
+  Choose **Deliver approval in 3 seconds**. Scroll into the long answer or
+  several turns back. The new request must leave the passage in place.
+  Jump to the approval and edit the command. Check both versions, press
+  Escape to return to the draft, then review again. Use Tab and Enter to
+  confirm. Focus should move to the revised command as the form folds
+  into one line, without pulling the transcript back up. Repeat with the
+  Dock open, with reduced motion, and with a long multiline command.
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
   Select some draft text. Switch to the last tab through the overflow menu,
   scroll it out of sight and choose it again. Check the selection and the
