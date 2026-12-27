@@ -1,5 +1,13 @@
 import { localizedText, type CapturedSession } from "@flame/component-sdk";
-import { type ReactElement, type RefObject, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   useContentVisible,
@@ -87,20 +95,19 @@ export function SessionActionsMenu({
 }) {
   const t = useT();
   const locale = useLocale();
-  const visible = useContentVisible();
+  const open = useContext(DialogOwner);
+  if (!open) throw new Error("SessionDialogHost is required");
   const available = useRuntimeCommandsAvailable();
   const { messages } = useNotifications();
   const contributedActions = useExtensionPoint(SESSION_ACTION);
   const hidden = isSessionHidden(session, useHiddenSessions());
   const setSessionHidden = useSetSessionHidden();
   const toggleFavorite = useToggleFavorite();
-  const remove = useDeleteSession();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [dialog, setDialog] = useState<PendingDialog>();
-  if (!visible && dialog) setDialog(undefined);
-
-  const dismiss = () => setDialog(undefined);
-  const dialogFocus = finalFocus ?? triggerRef;
+  const setDialog = (request: PendingDialog) => {
+    const origin = (finalFocus ?? triggerRef).current;
+    if (origin) open({ ...request, origin });
+  };
   const {
     id,
     version,
@@ -238,16 +245,45 @@ export function SessionActionsMenu({
           <ContextMenu.Menu>{menuItems(ContextMenu)}</ContextMenu.Menu>
         </ContextMenu.Popover>
       </ContextMenu>
+    </>
+  );
+}
+
+type DialogRequest = PendingDialog & { origin: HTMLElement };
+const DialogOwner = createContext<((dialog: DialogRequest) => void) | null>(null);
+
+export function SessionDialogHost({
+  children,
+  covered,
+  returnFocus,
+}: {
+  children: ReactNode;
+  covered?: boolean;
+  returnFocus?(origin: HTMLElement, sessionId: string): HTMLElement | false;
+}) {
+  const t = useT();
+  const remove = useDeleteSession();
+  const visible = useContentVisible();
+  const [dialog, setDialog] = useState<DialogRequest>();
+  if ((!visible || covered) && dialog) setDialog(undefined);
+
+  const dismiss = () => setDialog((current) => (current === dialog ? undefined : current));
+  const finalFocus = () =>
+    dialog ? (returnFocus?.(dialog.origin, dialog.session.id) ?? dialog.origin) : false;
+
+  return (
+    <DialogOwner value={setDialog}>
+      {children}
       {dialog?.kind === "contributed" && (
         <SessionActionDialog
           action={dialog.action}
           session={dialog.session}
-          finalFocus={dialogFocus}
+          finalFocus={finalFocus}
           close={dismiss}
         />
       )}
       {dialog?.kind === "fork" && (
-        <SessionForkDialog session={dialog.session} finalFocus={dialogFocus} close={dismiss} />
+        <SessionForkDialog session={dialog.session} finalFocus={finalFocus} close={dismiss} />
       )}
       <DialogPresence>
         {dialog?.kind === "delete" && (
@@ -260,7 +296,7 @@ export function SessionActionsMenu({
             confirmLabel={t("session.action.delete")}
             cancelLabel={t("common.cancel")}
             destructive
-            finalFocus={dialogFocus}
+            finalFocus={finalFocus}
             onConfirm={() => {
               dismiss();
               void remove(dialog.session);
@@ -269,6 +305,6 @@ export function SessionActionsMenu({
           />
         )}
       </DialogPresence>
-    </>
+    </DialogOwner>
   );
 }

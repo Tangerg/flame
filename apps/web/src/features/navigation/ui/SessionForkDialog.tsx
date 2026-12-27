@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Button,
   FormField,
@@ -61,7 +61,7 @@ export function SessionForkDialog({
 }: {
   session: ObservedSession & { workspacePath: string };
   close(): void;
-  finalFocus: RefObject<HTMLElement | null>;
+  finalFocus(): HTMLElement | false;
 }) {
   const t = useT();
   const { workspaceId, workspacePath, projectId } = session;

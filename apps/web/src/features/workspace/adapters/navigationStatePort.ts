@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useLayoutEffect } from "react";
 import { installedViewProtocol } from "@flame/component-sdk/view-reference";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { isFileBrowser, WORKSPACE_VIEW } from "@/features/workspace/public/views";
@@ -523,6 +524,9 @@ export function createWorkspaceNavigation(
       const compact = useCompactSidebar();
       const collapsed = useShellLayoutStore((state) => state.sidebarCollapsed);
       const compactOpen = useCompactDrawer((state) => state.open);
+      useLayoutEffect(() => {
+        if (!compact) setCompactSidebarOpen(false);
+      }, [compact]);
       return {
         compact,
         collapsed: compact ? !compactOpen : collapsed,
@@ -617,7 +621,10 @@ export function createWorkspaceNavigation(
         navigation.go({ view: visit.view, target: visit.target, source: visit.source });
         return;
       }
-      if (id === WORKSPACE_DOCK_LAUNCHER && useContextDockStore.getState().inspection?.viewId === id)
+      if (
+        id === WORKSPACE_DOCK_LAUNCHER &&
+        useContextDockStore.getState().inspection?.viewId === id
+      )
         useContextDockStore.setState({ inspection: null });
       selectChat();
     },

@@ -1,4 +1,4 @@
-import { createElement, useMemo, useRef, useState, type RefObject } from "react";
+import { createElement, useMemo, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { localizedText, type CapturedSession } from "@flame/component-sdk";
 import { type SessionActionSpec } from "@/features/navigation/public/sessionActions";
@@ -24,7 +24,7 @@ export function SessionActionDialog({
   action: SessionActionSpec;
   session: CapturedSession;
   close(): void;
-  finalFocus: RefObject<HTMLElement | null>;
+  finalFocus(): HTMLElement | false;
 }) {
   const t = useT();
   const title = localizedText(action.title, action.localizedTitles, useLocale());

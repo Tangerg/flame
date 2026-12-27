@@ -118,6 +118,7 @@ export function SessionRow({
           <AgentRow
             ref={rowRef}
             data-work-session={indented ? undefined : session.id}
+            data-group-session={indented ? session.id : undefined}
             onClick={() => onSelect(session.id)}
             aria-current={active ? "page" : undefined}
             aria-describedby={description}
