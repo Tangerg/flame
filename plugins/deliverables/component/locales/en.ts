@@ -20,10 +20,12 @@ export const en = {
   "author.help.xlsx":
     "Paste tab-separated cells, one row per line. Numbers and =formulas become native cells. Advanced authoring adds styles, charts and tables.",
   "author.help.pptx":
-    "Separate slides with a line containing ---. The first line is the slide title; subsequent lines form the body. Advanced authoring adds native charts, shapes and masters.",
+    "Start each slide with its title. Use --- or — on a line of its own between slides.",
   "author.body.docx": "Document text",
   "author.body.xlsx": "Rows and cells",
   "author.body.pptx": "Slide text",
+  "author.slideCount_one": "{{count}} slide",
+  "author.slideCount_other": "{{count}} slides",
   "author.sheet": "Worksheet name",
   "author.content": "Native content specification (JSON)",
   "author.advancedHelp":
@@ -335,6 +337,9 @@ export const en = {
   "slides.chart.category": "Category",
   "slides.chart.categoryNumber": "Category {{number}}",
   "slides.chart.series": "Series {{number}} name",
+  "slides.chart.edit": "Edit chart data",
+  "slides.chart.changed":
+    "The chart changed. Reopen it to edit the latest data.",
   "slides.chart.apply": "Use this data",
   "slides.chart.invalid": "Enter numbers or leave a value empty.",
   "slides.chart.titleRun": "Chart title {{number}}",

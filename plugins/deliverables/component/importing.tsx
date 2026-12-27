@@ -282,6 +282,7 @@ export function ImportForm({
   return (
     <FormDialog
       open
+      resumeOnShow
       finalFocus={finalFocus}
       title={t("import.actions")}
       size="lg"

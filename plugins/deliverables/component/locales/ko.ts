@@ -22,10 +22,12 @@ export const ko = {
   "author.help.xlsx":
     "탭으로 구분한 셀을 줄 단위로 붙여 넣으세요. 숫자와 =수식은 기본 셀로 저장됩니다. 고급 편집에서 스타일, 차트와 표를 추가합니다.",
   "author.help.pptx":
-    "--- 만 있는 줄로 슬라이드를 구분합니다. 첫 줄은 제목, 나머지는 본문입니다. 고급 편집에서 차트, 도형과 마스터를 추가합니다.",
+    "각 슬라이드의 첫 줄은 제목입니다. 한 줄에 --- 또는 — 만 입력하면 슬라이드가 나뉩니다.",
   "author.body.docx": "문서 본문",
   "author.body.xlsx": "행과 셀",
   "author.body.pptx": "슬라이드 내용",
+  "author.slideCount_one": "{{count}}장",
+  "author.slideCount_other": "{{count}}장",
   "author.sheet": "시트 이름",
   "author.content": "원본 내용 정의(JSON)",
   "author.advancedHelp":
@@ -332,6 +334,9 @@ export const ko = {
   "slides.chart.category": "범주",
   "slides.chart.categoryNumber": "범주 {{number}}",
   "slides.chart.series": "계열 {{number}} 이름",
+  "slides.chart.edit": "차트 데이터 편집",
+  "slides.chart.changed":
+    "차트가 변경되었습니다. 다시 열어 최신 데이터를 편집하세요.",
   "slides.chart.apply": "이 데이터 사용",
   "slides.chart.invalid": "숫자를 입력하거나 비워 두세요.",
   "slides.chart.titleRun": "차트 제목 {{number}}",

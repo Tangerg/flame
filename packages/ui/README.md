@@ -145,8 +145,12 @@ several controls that keep their own names. Both take the messages of a
 `FormField`.
 
 Wrap the fields of a page in a `Form` whose primary action is the submit
-button. It takes Enter and the focus as a `FormDialog` does. A view has one
-`primary` action. Its others are `tertiary`, or `ghost` in a toolbar or a row.
+button. It takes Enter and the focus as a `FormDialog` does. For a live editor
+that keeps valid changes on blur, check `refusedControl(editor)` before saving
+the draft. Focus that control if the reader still has a value to correct.
+
+A view has one `primary` action. Its others are `tertiary`, or `ghost` in a
+toolbar or a row.
 
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
@@ -169,6 +173,12 @@ itself. In a `FormGroup` it goes to the control marked `aria-invalid`. Any other
 outcome goes in `feedback`, at the top, and so does that of a `secondaryAction`
 such as a test of what was entered. A `TextEditorDialog` with the `mono` font is
 wide enough for the lines of a log or a table.
+
+For longer drafts held by the caller, pass `resumeOnShow`. When a narrow
+window hides the panel, the dialog leaves without canceling the edit. It
+returns with the panel and focuses the same field. Set `finalFocus` to return
+to the opener even after the window has changed. Cancel and Escape still
+discard the draft.
 
 `ConfirmDialog` asks before a command that cannot be taken back. Name the
 record in the title and the command on its button, and say what it leads to.

@@ -22,10 +22,12 @@ export const de = {
   "author.help.xlsx":
     "Zellen mit Tabulatoren trennen, jede Zeile entspricht einer Tabellenzeile. Zahlen und =Formeln werden native Zellen. Erweiterte Bearbeitung ergänzt Stile und Diagramme.",
   "author.help.pptx":
-    "Folien mit einer Zeile --- trennen. Die erste Zeile ist der Titel, weitere Zeilen der Inhalt. Erweiterte Bearbeitung ergänzt Diagramme, Formen und Master.",
+    "Beginne jede Folie mit ihrem Titel. Trenne die Folien durch eine eigene Zeile mit --- oder —.",
   "author.body.docx": "Dokumenttext",
   "author.body.xlsx": "Zeilen und Zellen",
   "author.body.pptx": "Folieninhalt",
+  "author.slideCount_one": "{{count}} Folie",
+  "author.slideCount_other": "{{count}} Folien",
   "author.sheet": "Blattname",
   "author.content": "Inhaltsdefinition (JSON)",
   "author.advancedHelp":
@@ -343,6 +345,9 @@ export const de = {
   "slides.chart.category": "Kategorie",
   "slides.chart.categoryNumber": "Kategorie {{number}}",
   "slides.chart.series": "Name der Reihe {{number}}",
+  "slides.chart.edit": "Diagrammdaten bearbeiten",
+  "slides.chart.changed":
+    "Das Diagramm hat sich geändert. Öffne es erneut, um die aktuellen Daten zu bearbeiten.",
   "slides.chart.apply": "Diese Daten verwenden",
   "slides.chart.invalid": "Gib Zahlen ein oder lass den Wert leer.",
   "slides.chart.titleRun": "Diagrammtitel {{number}}",

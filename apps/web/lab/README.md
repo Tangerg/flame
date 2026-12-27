@@ -32,6 +32,11 @@ captured link:
 - `/lab/fixture.html?fixture=workspace&state=dock-documents` for documents and
   their editors. Open the annual report, change previews, type a page number and
   return with Escape. The presentation includes a chart and an earlier revision.
+  Select the chart, edit its data and try an invalid number. Check that the field
+  takes focus and that canceling leaves the table unchanged. Change one dimension
+  and leave another blank. Saving should return to that field. While editing
+  chart data or writing a new document, narrow the window until the panel
+  closes. Widen it and check that the dialog and its values return.
   Use `&documents=empty` for an empty list or `&documents=unread` for a retry.
   Only reads are recorded. Commands such as creating a document are refused.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.

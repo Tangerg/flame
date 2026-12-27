@@ -20,11 +20,12 @@ export const zh = {
   "author.help.docx": "空行分隔段落。高级编辑支持表格、图片、引用和页面样式。",
   "author.help.xlsx":
     "粘贴制表符分隔的数据，每行对应一行单元格。数字和 =公式转为原生单元格。高级编辑可添加样式、图表和表格。",
-  "author.help.pptx":
-    "用单独一行 --- 分隔幻灯片。首行是标题，其余是正文。高级编辑支持原生图表、形状和母版。",
+  "author.help.pptx": "每页首行是标题。用单独一行的 --- 或 — 分页。",
   "author.body.docx": "文档正文",
   "author.body.xlsx": "行与单元格",
   "author.body.pptx": "幻灯片内容",
+  "author.slideCount_one": "{{count}} 页",
+  "author.slideCount_other": "{{count}} 页",
   "author.sheet": "工作表名称",
   "author.content": "原生内容定义（JSON）",
   "author.advancedHelp":
@@ -317,6 +318,8 @@ export const zh = {
   "slides.chart.category": "类别",
   "slides.chart.categoryNumber": "类别 {{number}}",
   "slides.chart.series": "系列 {{number}} 名称",
+  "slides.chart.edit": "编辑图表数据",
+  "slides.chart.changed": "图表已更改。请重新打开，编辑最新数据。",
   "slides.chart.apply": "使用这些数据",
   "slides.chart.invalid": "请输入数字，或将该值留空。",
   "slides.chart.titleRun": "图表标题 {{number}}",

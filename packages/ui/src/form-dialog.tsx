@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "./button";
-import { caretToEnd } from "./focus";
+import { useContentVisible } from "./content-visibility";
+import { availableFocusTarget, caretToEnd } from "./focus";
 import {
   FIELD_CONTROL,
   refusedControl,
@@ -22,6 +23,7 @@ const FIRST_FIELD = `[data-slot="form-field"] ${FIELD_CONTROL}`;
 
 export interface FormDialogProps {
   open: boolean;
+  resumeOnShow?: boolean;
   title: ReactNode;
   description?: ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
@@ -59,6 +61,7 @@ export interface FormDialogProps {
  */
 export function FormDialog({
   open,
+  resumeOnShow = false,
   title,
   description,
   size = "md",
@@ -75,7 +78,10 @@ export function FormDialog({
   onClose,
   onOpenChangeComplete,
 }: FormDialogProps) {
+  const visible = useContentVisible();
+  const suspended = resumeOnShow && !visible;
   const body = useRef<HTMLDivElement>(null);
+  const editing = useRef<HTMLElement | null>(null);
   const [attempts, setAttempts] = useState(0);
   const answered = useRef(0);
   const isRunning = isPending || secondaryAction?.isPending === true;
@@ -95,6 +101,13 @@ export function FormDialog({
   }
 
   const firstField = () => {
+    const last = editing.current;
+    if (
+      resumeOnShow &&
+      availableFocusTarget(last) &&
+      body.current?.contains(last)
+    )
+      return last;
     const field = body.current?.querySelector<HTMLElement>(FIRST_FIELD);
     if (field instanceof HTMLInputElement) field.select();
     if (field instanceof HTMLTextAreaElement) caretToEnd(field);
@@ -103,20 +116,23 @@ export function FormDialog({
 
   return (
     <Modal
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
+      open={open && !suspended}
+      onOpenChange={(next, details) => {
+        if (next || (resumeOnShow && details.reason === "imperative-action"))
+          return;
+        onClose();
       }}
       onOpenChangeComplete={onOpenChangeComplete}
     >
       <Modal.Backdrop
+        keepMounted={resumeOnShow && open}
         isDismissable={false}
         isKeyboardDismissDisabled={isPending}
       >
         <Modal.Container
           size={size}
           initialFocus={initialFocus ?? firstField}
-          finalFocus={finalFocus}
+          finalFocus={suspended ? undefined : finalFocus}
         >
           <Modal.Dialog>
             <form
@@ -140,7 +156,17 @@ export function FormDialog({
                   </Modal.Description>
                 )}
               </Modal.Header>
-              <Modal.Body ref={body} {...stylex.props(styles.body)}>
+              <Modal.Body
+                ref={body}
+                onFocusCapture={(event) => {
+                  if (
+                    resumeOnShow &&
+                    event.currentTarget.contains(event.target)
+                  )
+                    editing.current = event.target;
+                }}
+                {...stylex.props(styles.body)}
+              >
                 {feedback}
                 {children}
               </Modal.Body>

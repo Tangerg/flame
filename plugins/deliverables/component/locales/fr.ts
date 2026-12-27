@@ -22,10 +22,13 @@ export const fr = {
   "author.help.xlsx":
     "Collez des cellules séparées par des tabulations, une ligne par rangée. Nombres et =formules deviennent des cellules natives. Le mode avancé ajoute styles et graphiques.",
   "author.help.pptx":
-    "Séparez les diapositives par une ligne ---. La première ligne est le titre, les suivantes le contenu. Le mode avancé ajoute graphiques, formes et masques.",
+    "Commencez chaque diapositive par son titre. Séparez les diapositives par une ligne contenant uniquement --- ou —.",
   "author.body.docx": "Texte du document",
   "author.body.xlsx": "Lignes et cellules",
   "author.body.pptx": "Texte des diapositives",
+  "author.slideCount_one": "{{count}} diapositive",
+  "author.slideCount_many": "{{count}} diapositives",
+  "author.slideCount_other": "{{count}} diapositives",
   "author.sheet": "Nom de feuille",
   "author.content": "Définition du contenu (JSON)",
   "author.advancedHelp":
@@ -338,6 +341,9 @@ export const fr = {
   "slides.chart.category": "Catégorie",
   "slides.chart.categoryNumber": "Catégorie {{number}}",
   "slides.chart.series": "Nom de la série {{number}}",
+  "slides.chart.edit": "Modifier les données du graphique",
+  "slides.chart.changed":
+    "Le graphique a changé. Rouvrez-le pour modifier les dernières données.",
   "slides.chart.apply": "Utiliser ces données",
   "slides.chart.invalid": "Saisissez des nombres ou laissez la valeur vide.",
   "slides.chart.titleRun": "Titre du graphique {{number}}",
@@ -476,4 +482,4 @@ export const fr = {
   "slides.frame.extent":
     "Saisissez une taille valide supérieure ou égale à zéro.",
   more: "Plus",
-} satisfies Record<keyof typeof en, string>;
+} satisfies Record<keyof typeof en | "author.slideCount_many", string>;

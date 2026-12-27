@@ -1,6 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
-import { Button, PanelSection, RecordGroup, Chip } from "@flame/ui";
+import {
+  Button,
+  PanelSection,
+  RecordGroup,
+  Chip,
+  refusedControl,
+} from "@flame/ui";
 import { type Frame } from "../contracts/content";
 import {
   slideLayoutSchema,
@@ -340,6 +346,7 @@ export function SlideStudio({
           <div style={{ flex: "2 1 16rem", minWidth: 0 }}>
             {element ? (
               <ElementInspector
+                key={element.id}
                 t={t}
                 element={element}
                 original={original}
@@ -399,7 +406,11 @@ export function SlideStudio({
           editable={editable}
           onUndo={undo}
           onDiscard={() => setDraft(undefined)}
-          onSave={() => void live.save()}
+          onSave={() => {
+            const invalid = refusedControl(editor.current);
+            if (invalid) invalid.focus();
+            else void live.save();
+          }}
         />
       )}
     </PanelSection>
