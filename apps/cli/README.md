@@ -155,7 +155,8 @@ waits for your next edit or cursor movement before following it again.
 In both composers, `<path>` marks a required argument and `[title]` an
 optional one. These hints stay outside the draft. For example, press
 `Tab` on `/rename` to type a title inline or `Enter` to open the rename
-dialog.
+dialog. A full-width space, tab or line break can also separate the
+command name from its arguments.
 
 The composer selects a combined character or emoji as one unit. When a wide
 character wraps, moving vertically or dragging to the end of the previous
@@ -703,7 +704,8 @@ Relative attachment paths start in the target workspace. They start in the
 current folder if that is inside the workspace or if Runtime is on another
 machine, and in the folder given with `-C` in any case. `/attach @` completes
 paths there. In `/read @` and `/diff @`, the same key completes a path in the
-target Runtime workspace.
+target Runtime workspace. These paths work even with attachments already
+in the draft. Reading a file leaves those attachments in place.
 Queued prompts keep their paths until dispatch. If a new agent cannot read
 a file, restore it and use `Ctrl+Y` in the list to review and retry the
 original prompt. Once a prompt is sent, its captured files go with it.

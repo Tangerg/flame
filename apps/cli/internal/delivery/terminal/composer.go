@@ -216,6 +216,12 @@ func (c *composerContent) message() (authoring.Message, error) {
 	return contentMessage(c.Controller().Snapshot().Content)
 }
 
+// Inline files travel separately from the command text on submission.
+func (c *composerContent) slashCommand() (name, argument string, ok bool) {
+	value, _ := c.Controller().Snapshot().Content.Split()
+	return parseSlashCommand(value)
+}
+
 func newDraftSession(to notices) *base.EditSession {
 	return base.NewEditSession(base.EditSessionConfig{AcceptElements: func(content base.EditContent) bool {
 		if _, err := contentMessage(content); err != nil {

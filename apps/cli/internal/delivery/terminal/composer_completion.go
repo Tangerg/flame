@@ -5,6 +5,7 @@ import (
 	"image"
 	"reflect"
 	"strings"
+	"unicode"
 
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/input"
@@ -176,13 +177,7 @@ func (c *promptCompletion) currentToken(editor *base.Editor) (base.Token, bool) 
 	if token.Line != 0 {
 		return base.Token{}, false
 	}
-	prefix := editor.Session().Capture(0, token.PrefixStart())
-	before := prefix.Project(func(_ base.ElementID, kind base.ElementKind, label string) string {
-		if kind == fileElement {
-			return ""
-		}
-		return label
-	})
+	before, _ := editor.Session().Capture(0, token.PrefixStart()).Split()
 	return token, strings.TrimSpace(before) == ""
 }
 
@@ -214,7 +209,7 @@ func (c *promptCompletion) lookupFiles(token base.Token, deliver func([]base.Can
 }
 
 func (c *promptCompletion) files() (fileCompletion, error) {
-	command, _, _ := parseSlashCommand(c.editor.Controller().Text())
+	command, _, _ := c.editor.slashCommand()
 	switch command {
 	case "attach":
 		folder, err := c.editor.local.folder()
@@ -238,13 +233,13 @@ func (c *promptCompletion) drawUsage(frame scene.Frame) {
 		return
 	}
 	typed := editor.Text()
-	name, argument, ok := parseSlashCommand(typed)
+	name, argument, ok := c.editor.slashCommand()
 	if !ok || strings.TrimSpace(argument) != "" || strings.Contains(typed, "\n") {
 		return
 	}
 	usage := c.commands.arguments(name).Usage()
 	at := text.Width(typed)
-	if !strings.HasSuffix(typed, " ") {
+	if strings.TrimRightFunc(typed, unicode.IsSpace) == typed {
 		at++
 	}
 	text.Of(usage, c.theme.Subtle).Truncate(max(frame.Bounds().Dx()-at, 0), c.theme.Glyphs.Ellipsis).Draw(frame.View, at, 0)
@@ -270,8 +265,8 @@ func (c *promptComposer) attachMention() (fileCompletion, error) {
 func (c *promptCompletion) submit() bool {
 	popup := c.editor.popup
 	token, _ := popup.Token()
-	selected, ok := popup.Current()
-	if !ok || !c.runsSelection(token, selected) {
+	selected, _, run := c.commandSelection(token)
+	if !run {
 		return popup.Submit(false)
 	}
 	// An exact command or alias needs no suggestion to run.
@@ -286,10 +281,16 @@ func (c *promptCompletion) submit() bool {
 
 // Editing a command name must leave any text after the caret for review.
 // The end of the command's line may still precede the rest of the draft.
-func (c *promptCompletion) runsSelection(token base.Token, selected base.Candidate) bool {
+func (c *promptCompletion) commandSelection(token base.Token) (selected base.Candidate, verb string, run bool) {
+	selected, ok := c.editor.popup.Current()
 	editor := c.editor.Controller()
-	return token.Trigger.Prefix == commandPrefix && editor.Cursor().Compare(draftEnd(editor.Text())) == 0 &&
-		!c.commands.arguments(selected.Text).Required()
+	if !ok || token.Trigger.Prefix != commandPrefix || editor.Cursor().Compare(draftEnd(editor.Text())) != 0 {
+		return selected, "complete", false
+	}
+	if c.commands.arguments(selected.Text).Required() {
+		return selected, "add arguments", false
+	}
+	return selected, "run", true
 }
 
 func (c *promptCompletion) area(available image.Rectangle) image.Rectangle {
@@ -320,12 +321,12 @@ func (c *promptCompletion) hints() []keyHint {
 		files, _ := c.files()
 		return []keyHint{{key: c.acceptKey(), label: files.hint}}
 	}
-	selected, ok := c.editor.popup.Current()
+	selected, verb, run := c.commandSelection(token)
 	send := firstKey(c.keys, sendPrompt)
-	if !ok || !c.runsSelection(token, selected) {
-		return []keyHint{{key: send, label: "complete"}}
+	hints := []keyHint{{key: send, label: verb}}
+	if !run {
+		return hints
 	}
-	hints := []keyHint{{key: send, label: "run"}}
 	if key := c.acceptKey(); key != send && (selected.Text != token.Query || c.commands.arguments(selected.Text).TakesInput()) {
 		hints = append(hints, keyHint{key: key, label: "complete"})
 	}

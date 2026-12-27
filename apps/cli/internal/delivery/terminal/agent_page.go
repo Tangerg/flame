@@ -257,7 +257,7 @@ func (s *sessionCenterPane) dashboardHints() []keyHint {
 		case d.editor.popup.Pending():
 			hint(agentBack, "dismiss")
 		case !open:
-			if name, argument, command := parseSlashCommand(d.editor.Controller().Text()); command {
+			if name, argument, command := d.editor.slashCommand(); command {
 				if d.commands.acceptsArguments(name, argument) {
 					hint(sendPrompt, "run")
 				}

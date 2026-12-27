@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/extensions"
 	"github.com/Tangerg/oolong/ui/core/keymap"
@@ -17,12 +18,18 @@ const commandPrefix = "/"
 var errCommandUsage = errors.New("command argument does not match its usage")
 
 func parseSlashCommand(line string) (name, argument string, ok bool) {
-	line = strings.TrimLeftFunc(line, unicode.IsSpace)
-	if !strings.HasPrefix(line, commandPrefix) {
+	line, ok = strings.CutPrefix(strings.TrimLeftFunc(line, unicode.IsSpace), commandPrefix)
+	if !ok {
 		return "", "", false
 	}
-	name, argument, _ = strings.Cut(strings.TrimPrefix(line, commandPrefix), " ")
-	return name, argument, true
+	// Match the editor's token boundary. /steer keeps everything after
+	// the first separator, including any indentation.
+	for offset, r := range line {
+		if unicode.IsSpace(r) {
+			return line[:offset], line[offset+utf8.RuneLen(r):], true
+		}
+	}
+	return line, "", true
 }
 
 func splitCommandArgument(value string) (identity, remainder string, ok bool) {

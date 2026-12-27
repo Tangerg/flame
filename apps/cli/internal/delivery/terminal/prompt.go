@@ -848,7 +848,7 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 	var hints []keyHint
 	action := func(binding keymap.Action, label string) { hints = append(hints, key(binding, label)) }
 	empty := editor.Empty()
-	name, argument, command := parseSlashCommand(editor.Text())
+	name, argument, command := p.composer.slashCommand()
 	parked := p.interrupts.parked()
 	actions := p.actions()
 	switch {

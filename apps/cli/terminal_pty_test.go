@@ -1453,7 +1453,7 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	writeTerminalInput(t, session, "/cd mobile\r")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "New agent in ")
 	writeTerminalInput(t, session, "/rea")
-	waitForVisibleTerminalText(t, session, "❯ /rea ", "❯ /read", "enter complete")
+	waitForVisibleTerminalText(t, session, "❯ /rea ", "❯ /read", "enter add arguments")
 	writeTerminalInput(t, session, "\r")
 	screen := waitForVisibleTerminalText(t, session, "❯ /read <path>[:line]", "tab list")
 	if strings.Contains(strings.Join(screen.Rows(), "\n"), "enter run") {
@@ -1889,6 +1889,42 @@ func TestInteractiveAttachmentCompletionUndoesToTheOriginalQuery(t *testing.T) {
 	writeTerminalInput(t, session, "\x1f!")
 	waitForVisibleTerminalText(t, session, "see @br!")
 	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveReadCompletesAWorkspacePathBesideAnAttachment(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	local := t.TempDir()
+	for file, content := range map[string]string{
+		filepath.Join(local, "brief.md"):           "LOCAL_BRIEF",
+		filepath.Join(local, "plan.md"):            "LOCAL_PLAN",
+		filepath.Join(hosted.workspace, "plan.md"): "WORKSPACE_PLAN",
+	} {
+		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 98, Rows: 24}, nil, "--cwd", local)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "@br")
+	waitForVisibleTerminalText(t, s, "❯ brief.md", "tab attach")
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "attached brief.md", "@brief.md")
+
+	// A full-width space separates the command from its path.
+	writeTerminalInput(t, s, "/read\u3000@pl")
+	screen := waitForVisibleTerminalText(t, s, "@pl", "❯ plan.md")
+	if !strings.Contains(strings.Join(screen.Rows(), "\n"), "tab path") {
+		t.Fatalf("expected a workspace path, got:\n%s", strings.Join(screen.Rows(), "\n"))
+	}
+	writeTerminalInput(t, s, "\t\r")
+	waitForVisibleTerminalText(t, s, "plan.md", "WORKSPACE_PLAN")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "@brief.md", "enter send")
+	writeTerminalInput(t, s, "Review the brief\r")
+	waitForVisibleTerminalText(t, s, "input received", "completed")
+	view := readPTYSession(t, observePTYRuntime(t, hosted.remote))
+	requireStoredAttachments(t, hosted.remote, view.Info.ID, "LOCAL_BRIEF")
+	quitInteractiveSession(t, s)
 }
 
 func TestInteractiveAttachmentsComeFromTheProjectOfTheSession(t *testing.T) {
@@ -2480,7 +2516,7 @@ func TestInteractiveCommandCompletionProtectsFollowingText(t *testing.T) {
 
 	// Returning to the name of a complete command must not apply its argument.
 	writeTerminalInput(t, s, "/rename staged"+strings.Repeat("\x1b[D", len(" staged")))
-	waitForVisibleTerminalText(t, s, "/rename staged", "Rename this session", "esc dismiss")
+	waitForVisibleTerminalText(t, s, "/rename staged", "Rename this session", "enter complete", "esc dismiss")
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "Flame  Original title", "/rename staged", "ctrl+x shortcuts")
 	writeTerminalInput(t, s, "\x1ba\x7f")
