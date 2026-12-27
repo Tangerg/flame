@@ -10,13 +10,14 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
+	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
 const fileCompletionPrefix = "@"
 
-const commandDetailColumn = 20
+const commandDetailColumn = 21
 
 // candidateRow lists commands in columns and leaves the details of files at the
 // right edge.
@@ -24,6 +25,9 @@ func (c *promptCompletion) candidateRow(view base.RowView, row base.Row[base.Can
 	painter := candidateRow{theme: c.theme, paths: true}
 	if name, command := strings.CutPrefix(row.Item.DisplayLabel(), commandPrefix); command {
 		painter.paths, painter.column, painter.aside = false, commandDetailColumn, text.Line{{Text: c.commands.shortcut(name)}}
+		if row.Selected {
+			painter.usage = c.commands.arguments(name).Usage()
+		}
 		// A Run can start or end while the suggestions are open.
 		if detail := c.detail(name); detail != row.Item.Detail {
 			row.Item.Detail, row.Item.DetailMatches = detail, nil
@@ -80,7 +84,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 	c := &promptCompletion{promptCompletionConfig: cfg, choices: base.DefaultCompletionKeys()}
 	c.choices.Bind(base.Accept, input.Chord{Code: input.Enter})
 	c.panel = kit.NewPanel(kit.PanelConfig{
-		Scope: quietFrame(c.theme).Scope(), Frame: kit.Frame{Padding: layout.Symmetric(0, 1)},
+		Scope: quietFrame(c.theme).Scope(), Frame: kit.Frame{Border: topRule, Padding: layout.Symmetric(0, 1)},
 		Title: func() string {
 			if token, ok := c.editor.popup.Token(); ok && token.Trigger.Prefix == fileCompletionPrefix {
 				return " " + c.filesTitle() + " "
@@ -227,6 +231,25 @@ func (c *promptCompletion) insertPath(file string, token base.Token) error {
 	return nil
 }
 
+// Show the expected argument until the user starts typing it.
+func (c *promptCompletion) drawUsage(frame scene.Frame) {
+	editor := c.editor.Controller()
+	if !editor.Element().Focused() || c.editor.popup.Open() {
+		return
+	}
+	typed := editor.Text()
+	name, argument, ok := parseSlashCommand(typed)
+	if !ok || strings.TrimSpace(argument) != "" || strings.Contains(typed, "\n") {
+		return
+	}
+	usage := c.commands.arguments(name).Usage()
+	at := text.Width(typed)
+	if !strings.HasSuffix(typed, " ") {
+		at++
+	}
+	text.Of(usage, c.theme.Subtle).Truncate(max(frame.Bounds().Dx()-at, 0), c.theme.Glyphs.Ellipsis).Draw(frame.View, at, 0)
+}
+
 // filesTitle names the folder unless it is the workspace of the draft.
 func (c *promptCompletion) filesTitle() string {
 	files, err := c.files()
@@ -290,16 +313,21 @@ func (c *promptCompletion) acceptKey() string {
 	return firstKey(c.keys, sendPrompt)
 }
 
-// hint names the key that takes the current suggestion and what that does.
-func (c *promptCompletion) hint() keyHint {
+// Only distinguish completion from submission when the keys do different things.
+func (c *promptCompletion) hints() []keyHint {
 	token, _ := c.editor.popup.Token()
 	if token.Trigger.Prefix == fileCompletionPrefix {
 		files, _ := c.files()
-		return keyHint{key: c.acceptKey(), label: files.hint}
+		return []keyHint{{key: c.acceptKey(), label: files.hint}}
 	}
-	hint := keyHint{key: firstKey(c.keys, sendPrompt), label: "complete"}
-	if selected, ok := c.editor.popup.Current(); ok && c.runsSelection(token, selected) {
-		hint.label = "run"
+	selected, ok := c.editor.popup.Current()
+	send := firstKey(c.keys, sendPrompt)
+	if !ok || !c.runsSelection(token, selected) {
+		return []keyHint{{key: send, label: "complete"}}
 	}
-	return hint
+	hints := []keyHint{{key: send, label: "run"}}
+	if key := c.acceptKey(); key != send && (selected.Text != token.Query || c.commands.arguments(selected.Text).TakesInput()) {
+		hints = append(hints, keyHint{key: key, label: "complete"})
+	}
+	return hints
 }

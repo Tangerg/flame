@@ -136,6 +136,11 @@ func (c *commandCatalog) arguments(name string) extensions.Arguments {
 	return command.arguments
 }
 
+func (c *commandCatalog) acceptsArguments(name, argument string) bool {
+	_, command, found := c.index.Lookup(name)
+	return found && command.arguments.ValidateInvocation(name, argument) == nil
+}
+
 type commandMatches struct {
 	// named holds the commands with a name, or a part of one, that starts with
 	// the query. worded adds those with such a word in their description.

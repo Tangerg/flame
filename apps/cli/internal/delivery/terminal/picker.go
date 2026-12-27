@@ -37,6 +37,7 @@ type candidateRow struct {
 	// Without it a detail ends at the right edge, which otherwise is for aside.
 	column int
 	aside  text.Line
+	usage  string
 	// paths reports that the labels are places in files. A long one loses its
 	// start, and a detail is what stands there rather than a list of labels.
 	paths bool
@@ -118,6 +119,10 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		if r.paths {
 			column = min(r.column, room/2)
 			limit = column - columnGap
+		}
+		// Keep the descriptions aligned as the selection changes.
+		if r.usage != "" && label.Width()+1+text.Width(r.usage)+columnGap <= column {
+			label = append(label, text.Of(" "+r.usage, muted)...)
 		}
 		used := r.shorten(label, limit, look.Ellipsis).Draw(view.View, left, 0)
 		column = left + max(used+columnGap, column)

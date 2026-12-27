@@ -157,6 +157,11 @@ func (s *sessionCenterPane) inputBox() kit.Box {
 
 func (s *sessionCenterPane) agentInput() scene.Element {
 	d := s.dashboard
+	editor := d.editor.Controller()
+	editor.Element().SetPaint(func(frame scene.Frame) {
+		editor.Draw(frame)
+		d.completion.drawUsage(frame)
+	})
 	group := scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: d.editor.Element()}},
 		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
@@ -252,7 +257,11 @@ func (s *sessionCenterPane) dashboardHints() []keyHint {
 		case d.editor.popup.Pending():
 			hint(agentBack, "dismiss")
 		case !open:
-			if !d.editor.Controller().Empty() {
+			if name, argument, command := parseSlashCommand(d.editor.Controller().Text()); command {
+				if d.commands.acceptsArguments(name, argument) {
+					hint(sendPrompt, "run")
+				}
+			} else if !d.editor.Controller().Empty() {
 				hint(sendPrompt, "send")
 				hint(agentOpenAfterSend, "send and open")
 			} else if d.target.workspace == "" {
@@ -263,12 +272,11 @@ func (s *sessionCenterPane) dashboardHints() []keyHint {
 				hint(agentWorktree, "worktree")
 			}
 			hint(agentBack, "back")
-		case token.Trigger.Prefix == fileCompletionPrefix:
-			hints = append(hints, d.completion.hint())
-			hint(agentAttach, "attach local file")
-			hint(agentBack, "dismiss")
 		default:
-			hints = append(hints, d.completion.hint())
+			hints = d.completion.hints()
+			if token.Trigger.Prefix == fileCompletionPrefix {
+				hint(agentAttach, "attach local file")
+			}
 			hint(agentBack, "dismiss")
 		}
 		return hints

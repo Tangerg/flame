@@ -152,6 +152,11 @@ waits for your next edit or cursor movement before following it again.
 | Change the default approval mode | `Alt+P`, `/mode` or `/approval` |
 | Start a new Session | Press `Ctrl+N` twice |
 
+In both composers, `<path>` marks a required argument and `[title]` an
+optional one. These hints stay outside the draft. For example, press
+`Tab` on `/rename` to type a title inline or `Enter` to open the rename
+dialog.
+
 The composer selects a combined character or emoji as one unit. When a wide
 character wraps, moving vertically or dragging to the end of the previous
 row keeps the caret there, even after a dialog, undo or draft restore.
@@ -653,7 +658,7 @@ actions. Press `?` in the list for every shortcut.
 | Isolate a task in Git | Press `Ctrl+W` with an empty input to choose a task worktree, return to the source checkout or confirm a new detached checkout from `HEAD`. |
 | Reply to the selected agent | `Tab`, type a message and press `Enter`. Busy agents take replies in order after the current Run. A reply goes ahead of a queue that waits for you, and the queue follows it. |
 | Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard and keeps your entries. |
-| Send and open the agent | `Ctrl+S` in the dispatch or reply box |
+| Send and open the agent | `Ctrl+S` in the dispatch or reply box. For slash commands this works like `Enter`. |
 | Insert a line break | `Shift+Enter` or `Alt+Enter` |
 | Return to the list with a draft | `Tab` or `Esc`. The dashboard preserves the draft, inline attachment positions and caret for each agent and dispatch workspace until the terminal exits. |
 | Attach local files | Press `Ctrl+O` while writing, run `/attach` to search, or enter `/attach <path>` for a text file or image. Use `/attachments` or `/files` to inspect, and `/detach <number, name or all>` to remove. |

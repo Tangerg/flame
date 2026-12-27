@@ -289,9 +289,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	}
 	if reading {
 		box.Theme.Heading = p.theme.Muted
-		box.Border = func(g kit.Glyphs) kit.Border {
-			return kit.Border{Top: g.Horizontal, TopLeft: g.Horizontal, TopRight: g.Horizontal}
-		}
+		box.Border = topRule
 		box.Draw(frame.View.Sub(grid.Area(0, 0, width, 1)))
 	} else {
 		box.Draw(frame.View)
@@ -653,6 +651,10 @@ func quietFrame(theme kit.Theme) kit.Theme {
 	return theme
 }
 
+func topRule(g kit.Glyphs) kit.Border {
+	return kit.Border{Top: g.Horizontal, TopLeft: g.Horizontal, TopRight: g.Horizontal}
+}
+
 // keyHint names what a key does next. One with an action also answers a click.
 type keyHint struct {
 	key, label string
@@ -838,7 +840,7 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 		return []keyHint{replace, copyHint}, dismiss
 	}
 	if p.composer.popup.Open() {
-		return []keyHint{p.completion.hint()}, key(base.Dismiss, "dismiss")
+		return p.completion.hints(), key(base.Dismiss, "dismiss")
 	}
 	if p.composer.popup.Pending() {
 		return []keyHint{key(base.Dismiss, "dismiss")}, findingFiles
@@ -846,12 +848,14 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 	var hints []keyHint
 	action := func(binding keymap.Action, label string) { hints = append(hints, key(binding, label)) }
 	empty := editor.Empty()
-	_, _, command := parseSlashCommand(editor.Text())
+	name, argument, command := parseSlashCommand(editor.Text())
 	parked := p.interrupts.parked()
 	actions := p.actions()
 	switch {
 	case command:
-		action(sendPrompt, "run")
+		if p.completion.commands.acceptsArguments(name, argument) {
+			action(sendPrompt, "run")
+		}
 	case actions.held:
 		action(sendPrompt, "continue")
 	case !empty && p.missing != "":

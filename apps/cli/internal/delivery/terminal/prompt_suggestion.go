@@ -70,7 +70,7 @@ func (p *promptView) drawEditor(frame scene.Frame, shell image.Point) {
 	editor.Draw(frame)
 	suggestion := p.suggest()
 	if suggestion.suffix == "" {
-		p.drawUsage(frame)
+		p.completion.drawUsage(frame)
 		return
 	}
 	// Never accept an invisible tail or split a composed character at the caret.
@@ -97,21 +97,6 @@ func (p *promptView) drawEditor(frame scene.Frame, shell image.Point) {
 	frame.Text(x, 0, suggestion.suffix, p.theme.Muted)
 	frame.Text(line.Width()+1, 0, hint, p.theme.Subtle)
 	p.suggestion.Stage(frame, shownSuggestion{suggestion, x, line.Width() + 1 + text.Width(hint)})
-}
-
-// drawUsage shows what a command expects until its argument begins.
-func (p *promptView) drawUsage(frame scene.Frame) {
-	typed := p.composer.Controller().Text()
-	name, argument, ok := parseSlashCommand(typed)
-	if !ok || p.composer.popup.Open() || strings.TrimSpace(argument) != "" || strings.Contains(typed, "\n") {
-		return
-	}
-	usage := p.completion.commands.arguments(name).Usage()
-	at := text.Width(typed)
-	if !strings.HasSuffix(typed, " ") {
-		at++
-	}
-	text.Of(usage, p.theme.Subtle).Truncate(max(frame.Bounds().Dx()-at, 0), p.theme.Glyphs.Ellipsis).Draw(frame.View, at, 0)
 }
 
 func (p *promptView) acceptSuggestion(key input.Key) bool {

@@ -1452,7 +1452,14 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "/missing:", "does not exist", "New agent in ")
 	writeTerminalInput(t, session, "/cd mobile\r")
 	waitForVisibleTerminalText(t, session, "Dispatch in mobile", "New agent in ")
-	writeTerminalInput(t, session, "/read @pl")
+	writeTerminalInput(t, session, "/rea")
+	waitForVisibleTerminalText(t, session, "❯ /rea ", "❯ /read", "enter complete")
+	writeTerminalInput(t, session, "\r")
+	screen := waitForVisibleTerminalText(t, session, "❯ /read <path>[:line]", "tab list")
+	if strings.Contains(strings.Join(screen.Rows(), "\n"), "enter run") {
+		t.Fatal("the dashboard offered to run /read before it had a path")
+	}
+	writeTerminalInput(t, session, "@pl")
 	waitForVisibleTerminalText(t, session, "/read @pl", "❯ plan.md", "tab path")
 	writeTerminalInput(t, session, "\t\r")
 	waitForVisibleTerminalText(t, session, "plan.md", "1 line", "MOBILE_VERSION")
@@ -1942,7 +1949,10 @@ func TestInteractiveAgentDashboardEditsLocalFilesAndDictationWithoutSending(t *t
 	writeTerminalInput(t, session, "\t@extra")
 	waitForVisibleTerminalText(t, session, "@extra", "Files in "+filepath.Base(local), "❯ extra.txt", "tab path")
 	writeTerminalInput(t, session, "\t")
-	waitForVisibleTerminalText(t, session, "/attach extra.txt", "enter send")
+	completed := waitForVisibleTerminalText(t, session, "/attach extra.txt", "enter run")
+	if strings.Contains(strings.Join(completed.Rows(), "\n"), "send and open") {
+		t.Fatal("the dashboard offered to send a local command as a message")
+	}
 	writeTerminalInput(t, session, "\x15\x0e/attach\r")
 	waitForVisibleTerminalText(t, session, "Attach local file", "brief notes.md", "extra.txt")
 	writeTerminalInput(t, session, "\x1b")
@@ -2503,7 +2513,7 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "\x13/ren")
 	// /r already offers /rename. Tab accepts only the offer shown for the
 	// current input, so match the end of /ren in the composer as well.
-	waitForVisibleTerminalText(t, session, "❯ /ren ", "❯ /rename", "Rename this session")
+	waitForVisibleTerminalText(t, session, "❯ /ren ", "❯ /rename", "Rename this session", "enter run", "tab complete")
 	writeTerminalInput(t, session, "\tMorning review\r")
 	waitForVisibleTerminalText(t, session, "Flame  Morning review", "Ask flame")
 	writeTerminalInput(t, session, "\x13\r")
