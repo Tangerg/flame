@@ -164,6 +164,12 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{content: "| Stage | Path |\n| --- | --- |\n" +
 					"| Upload | /archive/reports/2026/region/snapshots/last-valid.jsonl |\n\n" +
 					"```text\nfirst record\nretry 上海\nlast record\n```"}, true
+			case strings.Contains(content, "compare the archive targets"):
+				return modelTurn{content: "| 阶段 | 目标 | 结果 |\n| :--- | :--- | ---: |\n" +
+					"| 01 输入 | `data/inbox.log` | 36 行 |\n" +
+					"| 02 校验 | `cn-east-2` | 1 次超时 |\n" +
+					"| 03 归档 | `/volumes/backup/2026-12-27/上海节点/snapshots/logs/requests/last-valid.jsonl` | 35 行 |\n\n" +
+					"```sh\ngrep cn-east-2 data/inbox.log\n```"}, true
 			case strings.Contains(content, "propose a read-only plan"):
 				return modelTurn{calls: []modelCall{{"enter_probe", "enter_plan_mode", "{}"}}}, true
 			case strings.Contains(content, "exercise a long session plan"):

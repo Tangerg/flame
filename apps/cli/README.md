@@ -327,6 +327,9 @@ fewer always hide the sidebar.
 
 In the full reader, rendered Markdown uses a centered column
 up to 120 cells wide. Markdown source, diffs and logs use the full width.
+When a value is too wide for its column, Flame can show the table as
+labeled records. You can search for a full path and copy it across
+wrapped lines without adding line breaks. Press `r` to read the Markdown source.
 You can resize the window while reading or selecting code. A table that
 wraps differently above the code leaves your place and selection intact.
 

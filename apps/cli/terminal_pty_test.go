@@ -33,6 +33,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
+	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
@@ -819,9 +820,71 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveWrappedTableKeepsSearchCopyAndQuoteTogether(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "compare the archive targets\r")
+	waitForVisibleTerminalText(t, s, "grep cn-east-2", "completed")
+	writeTerminalInput(t, s, "draft!\x1b[D\x06last-valid.jsonl")
+	waitForVisibleTerminalText(t, s, "last-valid.jsonl", "1/1", "esc cancel")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "draft!", "enter send")
+	writeTerminalInput(t, s, "\x06cn-east-2")
+	waitForVisibleTerminalText(t, s, "1/2", "esc cancel")
+	if err := s.Resize(ptytest.Size{Cols: 28, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "目标: cn-east-2", "1/2", "esc cancel")
+	writeTerminalInput(t, s, "\x1b[B")
+	waitForVisibleTerminalText(t, s, "grep cn-east-2", "2/2")
+	writeTerminalInput(t, s, "\x1b[A\r")
+	waitForVisibleTerminalText(t, s, "1/2", "draft!")
+	writeTerminalInput(t, s, "\tv")
+	waitForVisibleTerminalText(t, s, "目标: cn-east-2", "esc close", "1/2")
+	writeTerminalInput(t, s, "r")
+	waitForVisibleTerminalText(t, s, "Markdown", "`cn-east-2`", "1/2")
+	if err := s.Resize(ptytest.Size{Cols: 92, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	const target = "/volumes/backup/2026-12-27/上海节点/snapshots/logs/requests/last-valid.jsonl"
+	waitForVisibleTerminalText(t, s, "Markdown", "`"+target+"`")
+	writeTerminalInput(t, s, "r")
+	const field = "目标: " + target
+	waitForVisibleTerminalText(t, s, field, "1/2", "r source")
+	if err := s.Resize(ptytest.Size{Cols: 44, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	screen := waitForVisibleTerminalText(t, s, "目标: /volumes/", "上海节点/snapshots/logs/requests/", "last-valid.jsonl", "esc close")
+	clickTerminalLabel(t, s, screen, "目标: /volumes/")
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
+	writeTerminalInput(t, s, "jj")
+	waitForVisibleTerminalText(t, s, "enter quote", "3 rows")
+	writeTerminalInput(t, s, "y")
+	waitForVisibleTerminalText(t, s, "copied to the clipboard")
+	var channel clipboard.Channel
+	copied, err := channel.Copy(clipboard.System, field)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "draft", "> 目标:", "enter send")
+	connection := observePTYRuntime(t, hosted.remote)
+	view := submitPTYTurn(t, s, connection, 2)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != "draft\n> "+field+"\n!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveReaderKeepsAQuoteWhenAnEarlierTableReflows(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
-	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 20}, nil)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 26}, nil)
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	writeTerminalInput(t, s, "show the archive log\r")
 	waitForVisibleTerminalText(t, s, "last record", "completed")
@@ -829,11 +892,11 @@ func TestInteractiveReaderKeepsAQuoteWhenAnEarlierTableReflows(t *testing.T) {
 	screen := waitForVisibleTerminalText(t, s, "esc close", "retry 上海", "r source")
 	clickTerminalLabel(t, s, screen, "Upload")
 	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
-	if err := s.Resize(ptytest.Size{Cols: 100, Rows: 26}); err != nil {
+	if err := s.Resize(ptytest.Size{Cols: 52, Rows: 20}); err != nil {
 		t.Fatal(err)
 	}
 	// The table row itself has changed. It must not be offered for quoting.
-	screen = waitForVisibleTerminalText(t, s, "/archive/reports/2026/region/snapshots/last-valid.jsonl", "text changed")
+	screen = waitForVisibleTerminalText(t, s, "Stage: Upload", "Path: /archive/reports", "text changed")
 	if footer := strings.Join(screen.Rows(), "\n"); strings.Contains(footer, "enter quote") || strings.Contains(footer, "y copy") {
 		t.Fatal("reader still offered actions on the changed selection")
 	}

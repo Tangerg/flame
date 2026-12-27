@@ -235,6 +235,7 @@ type markdownBlock struct {
 	details    entryDisclosure
 	streaming  bool
 	doc        *markdown.Snapshot
+	sections   kit.Stack
 	source     string
 	render     markdown.IncrementalRenderer
 	diagnostic error
@@ -249,7 +250,18 @@ func (m *markdownBlock) setSource(ctx context.Context, source string) {
 		return
 	}
 	m.source = source
-	m.doc, m.diagnostic = m.render(ctx, assistantMarkdown(source), m.doc)
+	doc, err := m.render(ctx, assistantMarkdown(source), m.doc)
+	m.diagnostic = err
+	m.setDocument(doc)
+}
+
+func (m *markdownBlock) setDocument(doc *markdown.Snapshot) {
+	m.doc = doc
+	m.sections = nil
+	// Keep the snapshot's incremental layout for replies without tables.
+	if strings.Contains(m.source, "|") {
+		m.sections = m.markdownSections(doc.Blocks())
+	}
 }
 
 var (
@@ -379,9 +391,9 @@ func (r messageTail) Rows(width int) []text.Row {
 }
 
 func (m *markdownBlock) body() kit.Stack {
-	var blocks kit.Stack
-	if m.doc != nil {
-		blocks = append(blocks, m.doc)
+	blocks := m.sections
+	if blocks == nil && m.doc != nil {
+		blocks = kit.Stack{m.doc}
 	}
 	return m.withDiagnostic(blocks)
 }

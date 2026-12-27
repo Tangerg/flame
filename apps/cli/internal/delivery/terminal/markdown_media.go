@@ -114,7 +114,7 @@ func (m *transcriptMedia) diagrams(block *markdownBlock, changed func()) (*progr
 			if err != nil {
 				block.report(err)
 			} else {
-				block.doc = next
+				block.setDocument(next)
 			}
 			changed()
 		},

@@ -178,7 +178,11 @@ never go out by themselves.
   In the full reply, each top-level Markdown block has its own Oolong
   text coordinates. Rewrapping a table can change its projected text
   without invalidating a selection or a match in the next code block.
-  Drawing still uses the whole document to preserve nested quotation bars.
+  The conversation and reader use the same [Markdown layout](internal/delivery/terminal/reader_markdown.go).
+  A top-level grid that splits cell values across padded rows can use
+  Oolong's labeled records instead. Their soft wraps feed both drawing
+  and text projection. Other blocks draw from the whole document to
+  preserve nested quotation bars.
   The rendered assistant view labels top-level `<language> render` fences
   as interactive blocks. Markdown source and machine output retain the
   complete answer.
