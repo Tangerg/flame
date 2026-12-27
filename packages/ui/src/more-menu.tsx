@@ -1,5 +1,13 @@
 import { Ellipsis } from "@flame/icons/react";
-import type { ReactNode, Ref } from "react";
+import {
+  createContext,
+  use,
+  useImperativeHandle,
+  useRef,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
 import { Dropdown, type DropdownItemProps } from "./dropdown";
 import { Icon, type IconGlyph } from "./font-scale";
 import { Label } from "./menu-text";
@@ -11,11 +19,17 @@ export interface MoreMenuProps {
   children: ReactNode;
 }
 
+const TriggerContext = createContext<RefObject<HTMLButtonElement | null>>({
+  current: null,
+});
+
 function MoreMenuRoot({ label, ref, children }: MoreMenuProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(ref, () => trigger.current!, []);
   return (
     <Dropdown>
       <Tooltip.Button
-        ref={ref}
+        ref={trigger}
         aria-label={label}
         variant="ghost"
         size="sm"
@@ -24,7 +38,9 @@ function MoreMenuRoot({ label, ref, children }: MoreMenuProps) {
         <Icon glyph={Ellipsis} />
       </Tooltip.Button>
       <Dropdown.Popover placement="bottom end" offset={6}>
-        <Dropdown.Menu aria-label={label}>{children}</Dropdown.Menu>
+        <Dropdown.Menu aria-label={label}>
+          <TriggerContext value={trigger}>{children}</TriggerContext>
+        </Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown>
   );
@@ -33,13 +49,25 @@ function MoreMenuRoot({ label, ref, children }: MoreMenuProps) {
 function MoreMenuItem({
   icon,
   label,
+  onAfterClose,
   ...item
-}: { icon?: IconGlyph; label: string } & Omit<
-  DropdownItemProps,
-  "children" | "textValue"
->) {
+}: {
+  icon?: IconGlyph;
+  label: string;
+  onAfterClose?(opener: HTMLButtonElement): void;
+} & Omit<DropdownItemProps, "children" | "textValue" | "onAfterClose">) {
+  const trigger = use(TriggerContext);
   return (
-    <Dropdown.Item {...item} textValue={label}>
+    <Dropdown.Item
+      {...item}
+      textValue={label}
+      onAfterClose={
+        onAfterClose &&
+        (() => {
+          if (trigger.current) onAfterClose(trigger.current);
+        })
+      }
+    >
       {icon && <Icon glyph={icon} size="md" />}
       <Label>{label}</Label>
     </Dropdown.Item>

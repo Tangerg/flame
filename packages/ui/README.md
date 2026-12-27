@@ -209,7 +209,8 @@ the state that needs a look; the usual state needs no word. A record without a
 name goes by the beginning of its text, cut by `shortName`. The whole row
 opens or leads somewhere. Its other commands sit in a `MoreMenu` at the end.
 Give each `MoreMenu.Item` a label, an icon if it helps, and `onAfterClose` when
-opening a dialog. The trigger takes focus back. Put a risky command last,
+opening a dialog. It receives the trigger, where focus returns when the
+dialog closes. Put a risky command last,
 mark it as `danger` and confirm deletion in a `ConfirmDialog` that names the
 record.
 

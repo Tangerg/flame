@@ -1,20 +1,19 @@
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   problemText,
   useSessionOpener,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { CalendarClock, Ellipsis } from "@flame/icons/react";
+import { CalendarClock } from "@flame/icons/react";
 import {
   Button,
   Disclosure,
-  Dropdown,
   EmptyState,
   Facts,
   formatMoment,
-  Icon,
   ListRow,
+  MoreMenu,
   Notice,
   RecordBody,
   RecordExcerpt,
@@ -88,7 +87,6 @@ function ScheduleRow({
   open,
   t,
 }: ListProps & { item: Schedule }) {
-  const menu = useRef<HTMLButtonElement>(null);
   const session = useSessionOpener(context, t);
   const name = nameOf(item);
   const more = t("actions.more", { name });
@@ -131,38 +129,30 @@ function ScheduleRow({
             disabled={unanswered}
             onCheckedChange={(enabled) => enable(item, enabled)}
           />
-          <Dropdown>
-            <Button ref={menu} aria-label={more} variant="ghost" isIconOnly>
-              <Icon glyph={Ellipsis} />
-            </Button>
-            <Dropdown.Popover placement="bottom end" aria-label={more}>
-              <Dropdown.Menu>
-                <Dropdown.Item disabled={unanswered} onClick={() => run(item)}>
-                  {t("run.now")}
-                </Dropdown.Item>
-                <Dropdown.Item
-                  disabled={unanswered}
-                  onClick={() => open({ kind: "edit", item }, menu.current!)}
-                >
-                  {t("common.edit")}
-                </Dropdown.Item>
-                {latestRun && session.open && (
-                  <Dropdown.Item
-                    onClick={() => session.open?.(latestRun.sessionId)}
-                  >
-                    {t("run.last")}
-                  </Dropdown.Item>
-                )}
-                <Dropdown.Item
-                  variant="danger"
-                  disabled={unanswered}
-                  onClick={() => open({ kind: "delete", item }, menu.current!)}
-                >
-                  {t("common.delete")}
-                </Dropdown.Item>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+          <MoreMenu label={more}>
+            <MoreMenu.Item
+              label={t("run.now")}
+              disabled={unanswered}
+              onClick={() => run(item)}
+            />
+            <MoreMenu.Item
+              label={t("common.edit")}
+              disabled={unanswered}
+              onAfterClose={(opener) => open({ kind: "edit", item }, opener)}
+            />
+            {latestRun && session.open && (
+              <MoreMenu.Item
+                label={t("run.last")}
+                onAfterClose={() => session.open?.(latestRun.sessionId)}
+              />
+            )}
+            <MoreMenu.Item
+              label={t("common.delete")}
+              variant="danger"
+              disabled={unanswered}
+              onAfterClose={(opener) => open({ kind: "delete", item }, opener)}
+            />
+          </MoreMenu>
         </Disclosure.Heading>
         <Disclosure.Content>
           <Disclosure.Body>

@@ -6,12 +6,12 @@ import {
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import type { Probe, Provider } from "@flame/runtime-client/wire";
-import { Ellipsis, Trash } from "@flame/icons/react";
+import { Trash } from "@flame/icons/react";
 import {
   Button,
-  Dropdown,
   Icon,
   ListRow,
+  MoreMenu,
   Notice,
   RecordHeading,
   RecordMeta,
@@ -104,38 +104,28 @@ function ProviderActions({
               }
             />
           )}
-          <Dropdown>
-            <Button ref={control} aria-label={more} variant="ghost" isIconOnly>
-              <Icon glyph={Ellipsis} />
-            </Button>
-            <Dropdown.Popover placement="bottom end" aria-label={more}>
-              <Dropdown.Menu>
-                <Dropdown.Item
-                  disabled={isUnanswered}
-                  onAfterClose={() => open("connect")}
-                >
-                  {t("common.edit")}
-                </Dropdown.Item>
-                {configured && enabled && (
-                  <Dropdown.Item
-                    disabled={isUnanswered}
-                    onClick={() => void settings.test(context, provider)}
-                  >
-                    {t("providers.test")}
-                  </Dropdown.Item>
-                )}
-                {isRemovable(provider) && (
-                  <Dropdown.Item
-                    variant="danger"
-                    disabled={isUnanswered}
-                    onAfterClose={() => open("disconnect")}
-                  >
-                    {t("providers.disconnect")}
-                  </Dropdown.Item>
-                )}
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+          <MoreMenu ref={control} label={more}>
+            <MoreMenu.Item
+              label={t("common.edit")}
+              disabled={isUnanswered}
+              onAfterClose={() => open("connect")}
+            />
+            {configured && enabled && (
+              <MoreMenu.Item
+                label={t("providers.test")}
+                disabled={isUnanswered}
+                onClick={() => void settings.test(context, provider)}
+              />
+            )}
+            {isRemovable(provider) && (
+              <MoreMenu.Item
+                label={t("providers.disconnect")}
+                variant="danger"
+                disabled={isUnanswered}
+                onAfterClose={() => open("disconnect")}
+              />
+            )}
+          </MoreMenu>
         </>
       );
   }

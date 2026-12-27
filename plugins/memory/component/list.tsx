@@ -1,18 +1,17 @@
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   useSessionOpener,
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { Bookmark, Ellipsis } from "@flame/icons/react";
+import { Bookmark } from "@flame/icons/react";
 import {
   Button,
-  Dropdown,
   EmptyState,
   formatDay,
-  Icon,
   ListRow,
+  MoreMenu,
   Notice,
   PanelSection,
   RecordBody,
@@ -115,7 +114,6 @@ function MemoryRow({
   open,
   t,
 }: ListProps & { item: MemoryItem }) {
-  const menu = useRef<HTMLButtonElement>(null);
   const session = useSessionOpener(context, t);
   const openSession = session.open;
   const name = shortName(item.content);
@@ -126,45 +124,36 @@ function MemoryRow({
     <ListRow style={ROW}>
       <RecordBody>{item.content}</RecordBody>
       <span {...stylex.props(vocab.firstLine)}>
-        <Dropdown>
-          <Button ref={menu} aria-label={more} variant="ghost" isIconOnly>
-            <Icon glyph={Ellipsis} />
-          </Button>
-          <Dropdown.Popover placement="bottom end" aria-label={more}>
-            <Dropdown.Menu>
-              <Dropdown.Item
-                disabled={busy}
-                onClick={() =>
-                  open(
-                    { kind: "edit", item, text: item.content },
-                    menu.current!,
-                  )
-                }
-              >
-                {t("common.edit")}
-              </Dropdown.Item>
-              {saved && (
-                <Dropdown.Item disabled={busy} onClick={() => pin(item)}>
-                  {t(item.pinned ? "action.unpin" : "action.pin")}
-                </Dropdown.Item>
-              )}
-              {item.sessionId && openSession && (
-                <Dropdown.Item onClick={() => openSession(item.sessionId)}>
-                  {t("common.openSession")}
-                </Dropdown.Item>
-              )}
-              {saved && (
-                <Dropdown.Item
-                  variant="danger"
-                  disabled={busy}
-                  onClick={() => open({ kind: "delete", item }, menu.current!)}
-                >
-                  {t("common.delete")}
-                </Dropdown.Item>
-              )}
-            </Dropdown.Menu>
-          </Dropdown.Popover>
-        </Dropdown>
+        <MoreMenu label={more}>
+          <MoreMenu.Item
+            label={t("common.edit")}
+            disabled={busy}
+            onAfterClose={(opener) =>
+              open({ kind: "edit", item, text: item.content }, opener)
+            }
+          />
+          {saved && (
+            <MoreMenu.Item
+              label={t(item.pinned ? "action.unpin" : "action.pin")}
+              disabled={busy}
+              onClick={() => pin(item)}
+            />
+          )}
+          {item.sessionId && openSession && (
+            <MoreMenu.Item
+              label={t("common.openSession")}
+              onAfterClose={() => openSession(item.sessionId)}
+            />
+          )}
+          {saved && (
+            <MoreMenu.Item
+              label={t("common.delete")}
+              variant="danger"
+              disabled={busy}
+              onAfterClose={(opener) => open({ kind: "delete", item }, opener)}
+            />
+          )}
+        </MoreMenu>
       </span>
       <div style={FOOT}>
         <RecordMeta>

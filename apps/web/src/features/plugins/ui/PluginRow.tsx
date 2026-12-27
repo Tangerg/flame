@@ -4,9 +4,8 @@ import { isErrorType } from "@flame/runtime-client";
 import {
   Button,
   Disclosure,
-  Dropdown,
-  Icon,
   ListRow,
+  MoreMenu,
   Notice,
   RecordExcerpt,
   RecordMeta,
@@ -25,7 +24,6 @@ import {
 } from "@/features/plugins/adapters/pluginTasks";
 import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
 import { useT } from "@/lib/i18n/index";
-import { iconGlyph } from "@/ui/icons/index";
 import { CommandNotice } from "./CommandNotice";
 import { PluginDetails } from "./PluginDetails";
 import { missingSettings, type ListedPlugin } from "./pluginPresentation";
@@ -180,51 +178,37 @@ export function PluginRow({
               disabled={held}
               onCheckedChange={setEnabled}
             />
-            <Dropdown>
-              <Button ref={menu} aria-label={actions} variant="ghost" isIconOnly>
-                <Icon glyph={iconGlyph("more")} />
-              </Button>
-              <Dropdown.Popover placement="bottom end" aria-label={actions}>
-                <Dropdown.Menu>
-                  {onOpenView && (
-                    <Dropdown.Item onAfterClose={() => onOpenView(menu.current!)}>
-                      {t("plugins.open")}
-                    </Dropdown.Item>
-                  )}
-                  {onOpenSettings && (
-                    <Dropdown.Item onAfterClose={() => onOpenSettings(menu.current!)}>
-                      {t("plugins.openSettings")}
-                    </Dropdown.Item>
-                  )}
-                  {configurable && (
-                    <Dropdown.Item
-                      disabled={held}
-                      onAfterClose={() => onTask("configure", menu.current!)}
-                    >
-                      {t("plugins.configure")}
-                    </Dropdown.Item>
-                  )}
-                  {(backend === "running" || backend === "failed") && (
-                    <Dropdown.Item disabled={held} onAfterClose={restart}>
-                      {t("plugins.restart")}
-                    </Dropdown.Item>
-                  )}
-                  <Dropdown.Item
-                    disabled={held}
-                    onAfterClose={() => onTask("replace", menu.current!)}
-                  >
-                    {t("plugins.replace")}
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    variant="danger"
-                    disabled={held}
-                    onAfterClose={() => onTask("uninstall", menu.current!)}
-                  >
-                    {t("plugins.uninstall")}
-                  </Dropdown.Item>
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
+            <MoreMenu ref={menu} label={actions}>
+              {onOpenView && <MoreMenu.Item label={t("plugins.open")} onAfterClose={onOpenView} />}
+              {onOpenSettings && (
+                <MoreMenu.Item label={t("plugins.openSettings")} onAfterClose={onOpenSettings} />
+              )}
+              {configurable && (
+                <MoreMenu.Item
+                  label={t("plugins.configure")}
+                  disabled={held}
+                  onAfterClose={(opener) => onTask("configure", opener)}
+                />
+              )}
+              {(backend === "running" || backend === "failed") && (
+                <MoreMenu.Item
+                  label={t("plugins.restart")}
+                  disabled={held}
+                  onAfterClose={restart}
+                />
+              )}
+              <MoreMenu.Item
+                label={t("plugins.replace")}
+                disabled={held}
+                onAfterClose={(opener) => onTask("replace", opener)}
+              />
+              <MoreMenu.Item
+                label={t("plugins.uninstall")}
+                variant="danger"
+                disabled={held}
+                onAfterClose={(opener) => onTask("uninstall", opener)}
+              />
+            </MoreMenu>
           </div>
         </Disclosure.Heading>
         {!isInDialog && (

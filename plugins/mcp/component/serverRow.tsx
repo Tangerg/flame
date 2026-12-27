@@ -1,13 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import type { MCPServer } from "@flame/runtime-client/wire";
-import { Ellipsis } from "@flame/icons/react";
 import {
-  Button,
-  Dropdown,
-  Icon,
   ListRow,
+  MoreMenu,
   Notice,
   RecordExcerpt,
   RecordHeading,
@@ -139,7 +136,6 @@ export function ServerRow({
     settings.subscribe,
     settings.getSnapshot,
   );
-  const menu = useRef<HTMLButtonElement>(null);
   const { name, state, enabled, toolCount } = server;
   const isHeld = settings.unanswered(name);
   const more = t("mcp.actions", { server: name });
@@ -175,41 +171,28 @@ export function ServerRow({
                 settings.setEnabled(context, directoryTarget(server), value)
               }
             />
-            <Dropdown>
-              <Button ref={menu} aria-label={more} variant="ghost" isIconOnly>
-                <Icon glyph={Ellipsis} />
-              </Button>
-              <Dropdown.Popover placement="bottom end" aria-label={more}>
-                <Dropdown.Menu>
-                  {enabled && (
-                    <Dropdown.Item
-                      disabled={isHeld}
-                      onClick={() =>
-                        void settings.reconnect(
-                          context,
-                          directoryTarget(server),
-                        )
-                      }
-                    >
-                      {t("mcp.reconnect")}
-                    </Dropdown.Item>
-                  )}
-                  <Dropdown.Item
-                    disabled={isHeld}
-                    onAfterClose={() => open("edit", menu.current!)}
-                  >
-                    {t("common.edit")}
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    variant="danger"
-                    disabled={isHeld}
-                    onAfterClose={() => open("delete", menu.current!)}
-                  >
-                    {t("common.delete")}
-                  </Dropdown.Item>
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
+            <MoreMenu label={more}>
+              {enabled && (
+                <MoreMenu.Item
+                  label={t("mcp.reconnect")}
+                  disabled={isHeld}
+                  onClick={() =>
+                    void settings.reconnect(context, directoryTarget(server))
+                  }
+                />
+              )}
+              <MoreMenu.Item
+                label={t("common.edit")}
+                disabled={isHeld}
+                onAfterClose={(opener) => open("edit", opener)}
+              />
+              <MoreMenu.Item
+                label={t("common.delete")}
+                variant="danger"
+                disabled={isHeld}
+                onAfterClose={(opener) => open("delete", opener)}
+              />
+            </MoreMenu>
           </>
         }
       />
