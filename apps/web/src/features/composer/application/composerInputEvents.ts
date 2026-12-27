@@ -13,7 +13,7 @@ export function composerPasteIntent(
 ): ComposerPasteIntent {
   if (files.length > 0 && acceptsImages) return { kind: "images", files };
   if (files.length > 0 && !text) return { kind: "unsupported-images" };
-  if (isLargePaste(text)) return { kind: "large-text", text };
+  if (isLargePaste(text) && text.trim()) return { kind: "large-text", text };
   return { kind: "native" };
 }
 

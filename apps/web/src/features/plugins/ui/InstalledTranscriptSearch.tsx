@@ -14,7 +14,11 @@ import {
 } from "@/features/chat/public/message/rendering";
 import { useAppearanceProjection } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
-import { useRequestCompleteTranscript, useTranscriptReader } from "@/ui/agent/transcript-reader";
+import {
+  transcriptViewport,
+  useRequestCompleteTranscript,
+  useTranscriptReader,
+} from "@/ui/agent/transcript-reader";
 import { tupleKey } from "@/lib/tupleKey";
 import { RenderingComponent, type InstalledComponentProps } from "./InstalledComponent";
 
@@ -57,7 +61,7 @@ export function InstalledTranscriptSearch(props: InstalledComponentProps) {
   const visible = useContentVisible();
   const reader = useTranscriptReader();
   const list = reader?.list;
-  const scrollport = list?.getScrollableNode();
+  const scrollport = transcriptViewport(list);
   const requestComplete = useRequestCompleteTranscript();
   const input = useMemo<TranscriptSearchInput | null>(
     () =>

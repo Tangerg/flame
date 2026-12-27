@@ -165,6 +165,22 @@ const TranscriptTurn = memo(function TranscriptTurn({
   );
 });
 
+// Mounted readers have already received this text in their layout effects.
+// An offscreen reader should open at the latest snapshot, without replaying
+// the output that arrived while it was outside the list's window.
+function snapshotStreams(rows: readonly TranscriptRow[], streams = new Map<string, StreamPacer>()) {
+  for (const row of rows) {
+    if (row.runOwner.kind === "owned" && row.runOwner.status === "finished") continue;
+    for (const block of row.message.blocks) {
+      if (block.kind !== "text" || block.status !== "running") continue;
+      const id = markdownStreamId(block.itemId, block.assistant);
+      if (id && streams.get(id)?.receivedText !== block.text)
+        streams.set(id, new StreamPacer(block.text, true));
+    }
+  }
+  return streams;
+}
+
 export function MessageTranscript({
   className,
   rows,
@@ -211,22 +227,12 @@ export function MessageTranscript({
     ),
     [ctx, sessionId, isRunning, standaloneToolResult],
   );
-  // Text already present when opening a transcript is a snapshot, even during a run.
-  const [streams] = useState(() => {
-    const initial = new Map<string, StreamPacer>();
-    for (const row of rows) {
-      for (const block of row.message.blocks) {
-        if (block.kind !== "text" || block.status !== "running") continue;
-        const id = markdownStreamId(block.itemId, block.assistant);
-        if (id) initial.set(id, new StreamPacer(block.text, true));
-      }
-    }
-    return initial;
-  });
+  const [streams] = useState(() => snapshotStreams(rows));
   useEffect(() => {
     // An offscreen row can finish without mounting its final text reader.
-    if (!isRunning) streams.clear();
-  }, [isRunning, streams]);
+    if (isRunning) snapshotStreams(rows, streams);
+    else streams.clear();
+  }, [isRunning, rows, streams]);
   const readers = useMemo(
     () => ({ streams, fences: new Map<string, object>() }),
     [sessionId, session?.historyId, streams],

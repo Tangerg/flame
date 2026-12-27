@@ -95,7 +95,8 @@ measure. An icon-only action needs an accessible name on its control.
   the split when space returns. Respect an explicit full-width choice. Keep the
   reading width of a hidden pane and its tab strip during the transition.
   Dragging follows the pointer. A pointer toggle preserves the draft selection
-  unless the newly opened view needs focus for input.
+  unless the newly opened view needs focus for input. Keep the same passage
+  through a width change. A new search jump replaces the old reading position.
 - A plain file open reuses the preview. Pinning reserves the tab and reading
   position. Reopening a pinned path returns to that reader. An explicit line
   jump replaces its position. Keep the visible passage through reflow and
@@ -154,14 +155,21 @@ turn and preview one prompt and reply on hover or keyboard focus. Hide the
 rail when the margin narrows. Leave the title and reading measure in place.
 Animate nearby jumps only when motion is enabled.
 
+Reserve the last line of a folded prompt for **Show more**. Opening it keeps
+the first visible lines in place. Closing a long log brings back its beginning
+under the same control. Remove the fade and the control when the full text
+fits, including after a Dock resize. Reveal search matches immediately.
+
 Follow incoming output while the reader stays at the end. Scrolling up,
 selecting text or working in a row must leave the passage in place. Sending
 takes the reader to the new message: glide to it within a viewport, and go
 there at once from farther away or with reduced motion. Scroll
 text behind the floating jump control down to the composer edge. Keep the
 gap after the last reply inside the transcript. The jump control returns
-focus to the reading region before it disappears. A paused
-reader returns to the same position after inspecting another surface.
+focus to the reading region before it disappears. Glide to a measured
+reply within one viewport. Go directly to a more distant or unmeasured
+reply. A paused reader returns to the same position after inspecting
+another surface.
 When a pending decision is out of sight, take the reader directly to it.
 Open the owning agent's conversation when necessary and focus the request
 once it is visible. If that jump reaches the end, follow the decision and
@@ -171,8 +179,9 @@ Keep the main conversation in place when opening a child.
 Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
 and show corrections or reduced-motion updates immediately. Fade in the
-actual text everywhere, including code and tables. Every digit and symbol
-must be accurate from the first frame. The transcript always retains the
+actual text everywhere, including code and tables. When a reader returns,
+show everything already received and animate only new arrivals. Every digit
+and symbol must be accurate from the first frame. The transcript always retains the
 complete source.
 
 Keep the live Run mark anchored beside the workspace controls. A waiting Run
@@ -232,11 +241,19 @@ restrictions on the current session.
 A narrow or short window gives suggestions and the tray their own
 scrolling space.
 
-Attachments stand above the draft and above the sent message: pictures
-first, then a row of chips, each in authored order. Resting the pointer on a
-chip shows the text it carries. Pressing it goes to where that text came from
-and selects the quoted words again. Name each remove action with its
-attachment. Check two references to different passages of the same file.
+Place attachments above the draft and the sent message. Show pictures first,
+then chips, each in authored order. Hover to read the text. Press a reference
+to return to the quoted passage. Name each remove action with its attachment.
+Check two references to different passages of the same file.
+
+Identify a pasted block by its first line and length. Open long text at the
+top. On Save or Cancel, restore the draft selection for a pointer and focus
+the chip for a keyboard. Accept the next keystroke while the dialog fades.
+Moving the text into the message places the caret at its end.
+Undo each paste, edit, move or removal in one step. Keep the other attachments
+in order, including pictures added while editing. Sending starts a new undo
+history. If delivery fails, restore the original message once and keep any
+new writing.
 
 The model picker marks the exact current selection and retains an unavailable
 model ID. Search across provider, name and ID. Match a whole name or ID

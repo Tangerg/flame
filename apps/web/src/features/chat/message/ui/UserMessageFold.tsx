@@ -1,22 +1,42 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useAppearanceProjection } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { Icon, TextButton } from "@/ui/index";
-import { space } from "@flame/ui/tokens.stylex";
-const FOLDED_LINES = 7;
-const FADE_LINES = 2;
-const FADE_MASK = `linear-gradient(to bottom, #000 calc(100% - ${FADE_LINES}lh), transparent)`;
+import { motion } from "@flame/ui/tokens.stylex";
+
+// Use the last line for the trigger. Finding overflow must not resize the
+// transcript row while the list is measuring that same row.
+const FOLDED_LINES = 8;
+const FOLDED_HEIGHT = `${FOLDED_LINES}lh`;
+const FADE_LINES = 3;
+const FADE_MASK = `linear-gradient(to bottom, #000 calc(100% - ${FADE_LINES}lh), transparent calc(100% - 1lh))`;
 
 const styles = stylex.create({
   frame: { position: "relative" },
+  content: { display: "flow-root" },
   original: { height: 0, overflow: "hidden", contain: "inline-size", userSelect: "none" },
-  folded: { maxHeight: `${FOLDED_LINES}lh`, overflow: "hidden" },
+  folded: { maxHeight: FOLDED_HEIGHT, overflow: "hidden" },
   fade: {
     maskImage: FADE_MASK,
     WebkitMaskImage: FADE_MASK,
+    clipPath: "inset(0 0 1lh)",
+    marginBlockEnd: "-1lh",
   },
-  toggle: { marginTop: space.s1 },
+  toggle: {
+    display: "flex",
+    alignItems: "center",
+    position: "relative",
+    height: "1lh",
+  },
+  caret: {
+    display: "inline-flex",
+    transitionProperty: "rotate",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeState,
+  },
+  up: { rotate: "180deg" },
 });
 
 const revealFold = Symbol();
@@ -39,6 +59,46 @@ export function revealUserMessageFold(element: HTMLElement, range?: Range): bool
   return true;
 }
 
+function resizeFold(
+  element: HTMLElement,
+  closing: boolean,
+  duration: number,
+  running: Animation | null,
+): Animation | null {
+  const start = element.getBoundingClientRect();
+  const reader = element.closest<HTMLElement>(".transcript-edges");
+  const viewport = reader?.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  const timing = { duration, easing: style.getPropertyValue("--ease-state").trim() };
+  let from = start.height;
+  let margin = style.marginBlockEnd;
+  running?.cancel();
+
+  // Bring the first page back under the button. Rewinding every page of a
+  // long log would carry the button off screen. Only animate the distance
+  // left after the reader has reached its scroll limit.
+  if (closing && reader && viewport && start.top < viewport.top) {
+    const line = parseFloat(style.lineHeight);
+    const limit = FOLDED_LINES * line;
+    const travel = Math.min(reader.scrollTop, start.height - limit + line);
+    reader.scrollBy({ top: -travel, behavior: "instant" });
+    from = start.height - travel + line;
+    margin = "-1lh";
+    if (from <= limit + 1) return duration ? element.animate({ opacity: [0.65, 1] }, timing) : null;
+  }
+  if (!duration) return null;
+  const visible = viewport ? viewport.bottom - start.top : element.scrollHeight;
+  const end = Math.min(element.scrollHeight, Math.max(start.height, visible));
+  return element.animate(
+    {
+      maxHeight: [`${from}px`, closing ? FOLDED_HEIGHT : `${end}px`],
+      marginBlockEnd: [margin, closing ? "-1lh" : "0px"],
+      overflow: ["clip", "clip"],
+    },
+    timing,
+  );
+}
+
 export function UserMessageFold({
   children,
   preview,
@@ -47,42 +107,53 @@ export function UserMessageFold({
   preview?: ReactNode;
 }) {
   const t = useT();
+  const appearance = useAppearanceProjection();
   const frameId = useId();
   const frame = useRef<FoldFrame>(null);
+  const content = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const transition = useRef<Animation | null>(null);
   const [long, setLong] = useState(false);
   const hasPreview = preview != null;
   const overflows = hasPreview || long;
   const [expanded, setExpanded] = useState(false);
   const wasExpanded = useRef(expanded);
 
+  function toggleMessage() {
+    const element = frame.current;
+    if (!element) return;
+    // The trigger follows the last line. Leave focus on the first page when opening.
+    if (!expanded) element.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
+    const { motion, motionScale } = appearance.read();
+    if (!hasPreview) {
+      transition.current = resizeFold(
+        element,
+        expanded,
+        motion.mediumMs * motionScale,
+        transition.current,
+      );
+    }
+    setExpanded(!expanded);
+  }
+
   useLayoutEffect(() => {
     const element = frame.current;
-    if (!element || expanded || hasPreview) return;
-    const measure = () => {
-      const nextOverflows = element.scrollHeight > element.clientHeight + 1;
+    const body = content.current;
+    if (!element || !body || hasPreview) return;
+    // The Dock can reflow a message even while it's open. Measure its full
+    // text independently of the frame's animated clipping height.
+    const observer = new ResizeObserver(([entry]) => {
+      const limit = FOLDED_LINES * parseFloat(getComputedStyle(element).lineHeight);
+      const nextOverflows = entry!.contentRect.height > limit + 1;
       const retiring = toggle.current;
       if (!nextOverflows && retiring && retiring === retiring.ownerDocument.activeElement) {
-        // This local measurement can retire the focused toggle without a parent message render.
-        retiring.parentElement?.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
+        element.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
       }
-      setLong(nextOverflows);
-    };
-    // The observer reports after layout and before paint, including on mount, so the fold
-    // settles in its first frame without forcing a layout while the transcript commits.
-    const observer = new ResizeObserver(() => flushSync(measure));
-    const observeChildren = () => {
-      for (const child of element.children) observer.observe(child);
-    };
-    observer.observe(element);
-    observeChildren();
-    const content = new MutationObserver(observeChildren);
-    content.observe(element, { childList: true });
-    return () => {
-      observer.disconnect();
-      content.disconnect();
-    };
-  }, [expanded, hasPreview]);
+      flushSync(() => setLong(nextOverflows));
+    });
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [hasPreview]);
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -102,7 +173,9 @@ export function UserMessageFold({
     const element = frame.current;
     if (!element) return;
     element[revealFold] = (range) => {
-      if (expanded || !overflows || !containsRange(element, range)) return;
+      if (!overflows || !containsRange(element, range)) return;
+      transition.current?.cancel();
+      if (expanded) return;
       if (hasPreview) {
         flushSync(() => setExpanded(true));
         return;
@@ -137,6 +210,7 @@ export function UserMessageFold({
         data-slot="user-message-fold"
         data-folded={folded && overflows ? "" : undefined}
         onFocusCapture={() => {
+          transition.current?.cancel();
           if (folded && overflows) setExpanded(true);
         }}
         {...stylex.props(
@@ -145,27 +219,32 @@ export function UserMessageFold({
           folded && !hasPreview && overflows && styles.fade,
         )}
       >
-        {children}
+        <div ref={content} {...stylex.props(styles.content)}>
+          {children}
+        </div>
       </div>
-      {(overflows || expanded) && (
-        <TextButton
-          ref={toggle}
-          tone="muted"
-          size="sm"
-          aria-expanded={expanded}
-          aria-controls={frameId}
-          onClick={() => setExpanded((value) => !value)}
-          className={stylex.props(styles.toggle).className}
-        >
-          <Icon name={expanded ? "chevron-up" : "chevron-down"} size="xs" />
-          {hasPreview
-            ? expanded
-              ? t("message.user.summary")
-              : t("message.user.original")
-            : expanded
-              ? t("message.user.fold")
-              : t("message.user.unfold")}
-        </TextButton>
+      {overflows && (
+        <div {...stylex.props(styles.toggle)}>
+          <TextButton
+            ref={toggle}
+            tone="muted"
+            size="sm"
+            aria-expanded={expanded}
+            aria-controls={frameId}
+            onClick={toggleMessage}
+          >
+            <span {...stylex.props(styles.caret, expanded && styles.up)}>
+              <Icon name="chevron-down" size="xs" />
+            </span>
+            {hasPreview
+              ? expanded
+                ? t("message.user.summary")
+                : t("message.user.original")
+              : expanded
+                ? t("message.user.fold")
+                : t("message.user.unfold")}
+          </TextButton>
+        </div>
       )}
     </>
   );

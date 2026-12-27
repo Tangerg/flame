@@ -1,6 +1,10 @@
 import type { SessionModel } from "@flame/runtime-client/wire";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
-import type { ComposerAttachment, ComposerDraft } from "@/features/composer/domain/composerDraft";
+import type {
+  ComposerAttachment,
+  ComposerDraft,
+  DraftTextBlocks,
+} from "@/features/composer/domain/composerDraft";
 import {
   type DraftContent,
   type ComposerDraftReference,
@@ -79,7 +83,7 @@ export interface MessageDrafts {
 export interface ComposerEditor {
   readonly draftKey: string;
   readonly element: HTMLElement;
-  restore(content: DraftContent): void;
+  restore(draft: ComposerDraft, newHistory: boolean): void;
   focus(): void;
   restoreFocusWithSelection(): boolean;
   captureFileReferenceInsertion(): () => boolean;
@@ -94,9 +98,9 @@ export interface ComposerStatePort {
   registerFocusTarget(element: HTMLElement | null): () => void;
   registerFocusPresentation(present: ComposerFocusPresentation): () => void;
   useDraftKey(): string;
-  initialContent(): DraftContent;
+  currentDraft(): ComposerDraft;
   registerEditor(editor: ComposerEditor): () => void;
-  checkpoint(content: DraftContent): void;
+  checkpoint(content: DraftContent, blocks?: DraftTextBlocks): void;
   useText(): string;
   captureInsertion(
     insertion:
@@ -132,9 +136,6 @@ export interface ComposerStatePort {
   captureImageIntake(): ComposerImageIntake;
   useImageIntake(): ComposerImageIntake;
   useRemoveAttachment(): (id: string) => void;
-  useAddPaste(): (text: string) => void;
-  useEditTextAttachment(): (id: string, text: string) => boolean;
-  useMoveTextToEditor(): (id: string, text: string) => void;
   recallPreviousHistory(): boolean;
   recallNextHistory(): boolean;
   useUnassignedModel(): SessionModel | undefined;

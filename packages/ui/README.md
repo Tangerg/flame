@@ -191,8 +191,12 @@ the work can outlast the dialog, report it in `feedback` and pass `disabled`
 instead, so the user can leave. A refused `FormField` takes the focus by
 itself. In a `FormGroup` it goes to the control marked `aria-invalid`. Any other
 outcome goes in `feedback`, at the top, and so does that of a `secondaryAction`
-such as a test of what was entered. A `TextEditorDialog` with the `mono` font is
-wide enough for the lines of a log or a table. Use its `inputRef` to resume
+such as a test of what was entered.
+
+A `TextEditorDialog` with the `mono` font gives logs and tables a stable
+reading area. Use `detail` for a line or character count. Keep the field name
+stable as the count changes. A text area that overflows opens at the first
+line. Short text opens with the caret at the end. Use `inputRef` to resume
 writing after a secondary action. Pass `readOnly` while checking a save
 that will close the dialog, so the submitted text stays selectable. If a
 submission leaves the submit button disabled, focus moves from it to Cancel.
@@ -462,6 +466,8 @@ its focused trigger and as much of its content as fits in view. A focused
 invalid field stays visible with its feedback when both fit.
 `maintainScrollAtEndThreshold` is a fraction of viewport height.
 Zero follows only at the edge.
+Use `data-reading-focus="passage"` for text that grows in place. A reader
+who can still see the passage keeps their place as more lines appear.
 Use `data-reading-focus="group"` for an inline form whose controls need to
 stay together while editing. When the form exceeds the available height,
 the list follows the focused control and its validation feedback.

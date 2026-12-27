@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { isConcealed } from "@flame/ui";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
 import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
 import { messageRowKey } from "@/features/agent/public/sessionView";
@@ -34,7 +34,11 @@ import {
   transcriptInterruptMessageId,
   useRevealTranscriptSource,
 } from "@/features/chat/public/message/rendering";
-import { useTranscriptReveal, useTranscriptReader } from "@/ui/agent/transcript-reader";
+import {
+  transcriptViewport,
+  useTranscriptReveal,
+  useTranscriptReader,
+} from "@/ui/agent/transcript-reader";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
@@ -231,55 +235,60 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     markRunOutcomeRead,
   ]);
 
-  useLayoutEffect(() => {
+  const publishInsets = useEffectEvent(() => {
     if (!visible) return;
     const layout = layoutRef.current;
-    const transcript = transcriptRef.current;
     const overlay = composerOverlayRef.current;
     if (!layout || !overlay) return;
     const jump = reader?.atEnd === false && !inlineRequest ? jumpRef.current : null;
-    const edges = reader?.list.getScrollableNode();
+    const edges = transcriptViewport(reader?.list);
 
-    const publish = () => {
-      // Every read precedes every write, so a publish costs at most one layout; a box that
-      // moves in response is observed and published again.
-      const layoutRect = layout.getBoundingClientRect();
-      const footerHeight = composerFooter?.getBoundingClientRect().height;
-      const overlayRect = overlay.getBoundingClientRect();
-      const jumpRect = jump?.getBoundingClientRect();
-      const edgesBottom = jumpRect && edges?.getBoundingClientRect().bottom;
-      const viewportHeight = document.documentElement.clientHeight;
-      // Native hidden reflow can clamp scrolling before cleanup; retain this published frame.
-      // Only the composer reads these, and an inherited property set on the pane would
-      // restyle every transcript row whenever it changes.
-      overlay.style.setProperty("--composer-frame-height", `${layoutRect.height}px`);
-      if (footerHeight !== undefined)
-        overlay.style.setProperty("--composer-footer-height", `${footerHeight}px`);
-      if (edges) {
-        const overlap =
-          jumpRect && edgesBottom !== undefined ? Math.max(0, edgesBottom - jumpRect.top) : 0;
-        edges.style.setProperty("--transcript-jump-overlap", `${overlap}px`);
-      }
-      if (!notificationLayer) return;
-      const insets = notificationInsets(
-        layoutRect.top,
-        Math.min(overlayRect.top, jumpRect?.top ?? overlayRect.top),
-        viewportHeight,
-      );
-      notificationLayer.style.setProperty(NOTIFICATION_TOP_PROPERTY, `${insets.top}px`);
-      notificationLayer.style.setProperty(NOTIFICATION_BOTTOM_PROPERTY, `${insets.bottom}px`);
-    };
+    // Read the frame before setting any of its insets.
+    const layoutRect = layout.getBoundingClientRect();
+    const footerHeight = composerFooter?.getBoundingClientRect().height;
+    const overlayRect = overlay.getBoundingClientRect();
+    const jumpRect = jump?.getBoundingClientRect();
+    const edgesBottom = jumpRect && edges?.getBoundingClientRect().bottom;
+    const viewportHeight = document.documentElement.clientHeight;
+    // Native hidden reflow can clamp scrolling before cleanup; retain this published frame.
+    // Only the composer reads these, and an inherited property set on the pane would
+    // restyle every transcript row whenever it changes.
+    overlay.style.setProperty("--composer-frame-height", `${layoutRect.height}px`);
+    if (footerHeight !== undefined)
+      overlay.style.setProperty("--composer-footer-height", `${footerHeight}px`);
+    if (edges) {
+      const overlap =
+        jumpRect && edgesBottom !== undefined ? Math.max(0, edgesBottom - jumpRect.top) : 0;
+      edges.style.setProperty("--transcript-jump-overlap", `${overlap}px`);
+    }
+    if (!notificationLayer) return;
+    const insets = notificationInsets(
+      layoutRect.top,
+      Math.min(overlayRect.top, jumpRect?.top ?? overlayRect.top),
+      viewportHeight,
+    );
+    notificationLayer.style.setProperty(NOTIFICATION_TOP_PROPERTY, `${insets.top}px`);
+    notificationLayer.style.setProperty(NOTIFICATION_BOTTOM_PROPERTY, `${insets.bottom}px`);
+  });
 
-    publish();
+  useLayoutEffect(() => {
+    publishInsets();
+  }, [visible, notificationLayer, composerFooter, reader?.list, reader?.atEnd, inlineRequest]);
+
+  // The jump button stays mounted. Crossing the end during a row resize
+  // changes the overlap, without starting a second round of observations.
+  useLayoutEffect(() => {
+    if (!visible) return;
     let frame: number | undefined;
     const observer = new ResizeObserver(() => {
       if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
         frame = undefined;
-        publish();
+        publishInsets();
       });
     });
-    for (const node of [layout, transcript, overlay, jump]) if (node) observer.observe(node);
+    for (const ref of [layoutRef, transcriptRef, composerOverlayRef, jumpRef])
+      if (ref.current) observer.observe(ref.current);
     if (composerFooter) observer.observe(composerFooter, { box: "border-box" });
     return () => {
       observer.disconnect();
@@ -287,7 +296,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
       notificationLayer?.style.removeProperty(NOTIFICATION_TOP_PROPERTY);
       notificationLayer?.style.removeProperty(NOTIFICATION_BOTTOM_PROPERTY);
     };
-  }, [visible, notificationLayer, composerFooter, reader?.atEnd, inlineRequest]);
+  }, [visible, notificationLayer, composerFooter]);
 
   return (
     <div ref={paneRef} {...stylex.props(sh.paneAnchored, cst.queryable)}>

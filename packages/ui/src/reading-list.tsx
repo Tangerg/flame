@@ -73,6 +73,7 @@ function elementFor(node: Node | null): Element | null {
   return root instanceof ShadowRoot ? elementFor(root.host) : element;
 }
 const GROUP = '[data-reading-focus="group"]';
+const PASSAGE = '[data-reading-focus="passage"]';
 
 function readingFocus(element: Element) {
   if (element.getAttribute("data-reading-focus") === "follow") return "follow";
@@ -170,9 +171,6 @@ function useScrollEdges(list: ReadingListHandle | null, tracked: boolean) {
     if (!list || !tracked) return;
     const viewport = list.getScrollableNode();
     if (!viewport) return;
-    const native = list.getNativeScrollRef();
-    const content =
-      "getContentNode" in native ? native.getContentNode?.() : null;
     const publishEdges = () => {
       const remaining = viewport.scrollHeight - viewport.clientHeight;
       const top = viewport.scrollTop;
@@ -185,10 +183,25 @@ function useScrollEdges(list: ReadingListHandle | null, tracked: boolean) {
     };
     const observer = new ResizeObserver(publishEdges);
     observer.observe(viewport);
-    if (content) observer.observe(content);
+    // Legend resizes the content inside its row observer. Observing that parent
+    // again creates a resize loop for each frame of an expanding message.
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        publishEdges();
+      });
+    };
+    const { listen } = list.getState();
+    const stopSize = listen("totalSize", schedule);
+    const stopSpace = listen("anchoredEndSpaceSize", schedule);
     publishEdges();
     viewport.addEventListener("scroll", publishEdges, { passive: true });
     return () => {
+      stopSize();
+      stopSpace();
+      cancelAnimationFrame(frame);
       observer.disconnect();
       viewport.removeEventListener("scroll", publishEdges);
       viewport.removeAttribute("data-scroll-before");
@@ -349,10 +362,15 @@ function useFocusedControlVisible({
           return;
         }
       }
-      // Clicking prose focuses the message itself. A message taller than the
-      // viewport already exposes the clicked passage, even in its middle.
+      // A growing passage stays readable where it was opened, even before
+      // the expanding message reaches the full height of the viewport.
       const taller = bounds.bottom - bounds.top > end - start;
-      if (taller && bounds.top < end && bounds.bottom > start) return;
+      if (
+        (taller || active.matches(PASSAGE)) &&
+        bounds.top < end &&
+        bounds.bottom > start
+      )
+        return;
       const delta =
         bounds.top < start || taller
           ? bounds.top - start
@@ -859,11 +877,14 @@ export function ReadingList<T>({
       }}
       onClickCapture={(event) => {
         // Reopening the same control after scrolling need not move focus.
-        if (
+        const trigger =
           event.target instanceof Element &&
-          event.target.closest('[aria-expanded="false"]')
-        )
-          retainFocusVisibility.current = true;
+          event.target.closest('[aria-expanded="false"]');
+        if (!trigger) return;
+        retainFocusVisibility.current = true;
+        // At the end Legend ignores a new anchor until following is interrupted.
+        // Release it on expansion, so tabbing past a disclosure keeps following.
+        if (trigger.closest(PASSAGE)) list?.cancelScroll();
       }}
       onPointerDownCapture={(event) => {
         releaseInitialEnd();

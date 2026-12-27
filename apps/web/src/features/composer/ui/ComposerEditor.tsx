@@ -1,50 +1,34 @@
-import { use, useCallback, useEffect, useRef, type RefObject } from "react";
+import { use, useCallback, useEffect, type Ref, type RefObject } from "react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
-  $getNodeByKey,
   $getPreviousSelection,
   $getRoot,
   $getSelection,
   $isElementNode,
   $isRangeSelection,
-  $isTextNode,
-  $setSelection,
   BLUR_COMMAND,
   COMMAND_PRIORITY_LOW,
   HISTORY_PUSH_TAG,
-  SKIP_SCROLL_INTO_VIEW_TAG,
-  type PointType,
   type RangeSelection,
 } from "lexical";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { useTurnTakesSupplements } from "@/features/agent/public/run";
-import { restoreEditor } from "@/features/composer/adapters/composerDocument";
-import { type DraftContent } from "@/features/composer/domain/draft";
+import {
+  $restoreRange,
+  readRange,
+  restoreEditor,
+  restoreEditorFocus,
+} from "@/features/composer/adapters/composerDocument";
 import { useComposer } from "@/features/composer/public/composer";
 import {
   COMPOSER_KEY_BINDING,
   useSlashCommandSuggestions,
 } from "@/features/composer/public/extensionPoints";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
-import { DraftEditor } from "@/features/composer/ui/DraftEditor";
+import { DraftEditor, type DraftEditorHandle } from "@/features/composer/ui/DraftEditor";
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
 import { workspaceViewOwnsInitialFocus } from "@/features/workspace/public/viewReloadFocus";
 import { useT } from "@/lib/i18n/index";
-
-function $pointStillExists(point: PointType): boolean {
-  const node = $getNodeByKey(point.key);
-  if (!node?.isAttached()) return false;
-  return point.type === "text"
-    ? $isTextNode(node) && point.offset <= node.getTextContentSize()
-    : $isElementNode(node) && point.offset <= node.getChildrenSize();
-}
-
-function $restoreRange(range: RangeSelection | null): RangeSelection | null {
-  if (!range || !$pointStillExists(range.anchor) || !$pointStillExists(range.focus)) return null;
-  const selection = range.clone();
-  $setSelection(selection);
-  return selection;
-}
 
 function $insertFileReferenceTrigger(selection: RangeSelection): void {
   const start = selection.isBackward() ? selection.focus : selection.anchor;
@@ -62,13 +46,7 @@ function $insertFileReferenceTrigger(selection: RangeSelection): void {
 }
 
 /** Hands the mounted editor to the composer. A new revision retires the ranges of the last one. */
-function ComposerBinding({
-  draftKey,
-  revision,
-}: {
-  draftKey: string;
-  revision: RefObject<object>;
-}) {
+function ComposerBinding({ draftKey }: { draftKey: string }) {
   const [editor] = useLexicalComposerContext();
   const access = useComposer();
   useEffect(() => {
@@ -76,16 +54,20 @@ function ComposerBinding({
     const stop = editor.registerRootListener((root) => {
       release();
       if (!root) return;
-      let blurredSelection: { range: RangeSelection; revision: object } | null = null;
+      let revision = 0;
+      let blurredSelection: RangeSelection | null = null;
+      // An attachment-only change leaves the editor's ranges intact.
+      const releaseText = editor.registerTextContentListener(() => {
+        revision++;
+        blurredSelection = null;
+      });
       const releaseBlur = editor.registerCommand(
         BLUR_COMMAND,
         (event) => {
           if (event.target !== root) return false;
           const selection = $getSelection() ?? $getPreviousSelection();
           blurredSelection =
-            $isRangeSelection(selection) && !editor.isComposing()
-              ? { range: selection.clone(), revision: revision.current }
-              : null;
+            $isRangeSelection(selection) && !editor.isComposing() ? selection.clone() : null;
           return false;
         },
         COMMAND_PRIORITY_LOW,
@@ -93,41 +75,17 @@ function ComposerBinding({
       const releaseEditor = access.registerEditor({
         draftKey,
         element: root,
-        restore: (content) => restoreEditor(editor, content),
+        restore: (draft, newHistory) => restoreEditor(editor, draft, newHistory),
         focus: () => editor.focus(),
-        restoreFocusWithSelection: () => {
-          root.focus({ preventScroll: true });
-          if (root.ownerDocument.activeElement !== root) return false;
-          if (!editor.isEditable() || editor.isComposing()) return true;
-          const snapshot = blurredSelection;
-          let restored = false;
-          if (snapshot) {
-            editor.update(
-              () => {
-                if (snapshot.revision === revision.current)
-                  restored = $restoreRange(snapshot.range) !== null;
-              },
-              { discrete: true, tag: SKIP_SCROLL_INTO_VIEW_TAG },
-            );
-          }
-          if (!restored) editor.focus();
-          return true;
-        },
+        restoreFocusWithSelection: () => restoreEditorFocus(editor, blurredSelection),
         captureFileReferenceInsertion: () => {
-          const capturedRevision = revision.current;
+          const capturedRevision = revision;
           const range =
-            blurredSelection?.revision === capturedRevision
-              ? blurredSelection.range
-              : editor.getEditorState().read(() => {
-                  const selection = $getSelection();
-                  return $isRangeSelection(selection) ? selection.clone() : null;
-                });
+            root === root.ownerDocument.activeElement
+              ? readRange(editor)
+              : (blurredSelection ?? readRange(editor));
           return () => {
-            if (
-              !editor.isEditable() ||
-              editor.isComposing() ||
-              capturedRevision !== revision.current
-            )
+            if (!editor.isEditable() || editor.isComposing() || capturedRevision !== revision)
               return false;
             root.focus({ preventScroll: true });
             if (root.ownerDocument.activeElement !== root) return false;
@@ -144,13 +102,14 @@ function ComposerBinding({
         releaseFocus();
         releaseEditor();
         releaseBlur();
+        releaseText();
       };
     });
     return () => {
       stop();
       release();
     };
-  }, [editor, access, draftKey, revision]);
+  }, [editor, access, draftKey]);
   return null;
 }
 
@@ -159,9 +118,9 @@ export function ComposerEditor({
   ...input
 }: {
   draftKey: string;
+  ref: Ref<DraftEditorHandle>;
   inputRef: RefObject<HTMLDivElement | null>;
   onAddImages(files: File[]): void;
-  onAddPaste(text: string): void;
   acceptsImages: boolean;
 }) {
   const t = useT();
@@ -170,14 +129,6 @@ export function ComposerEditor({
   const supplements = useTurnTakesSupplements();
   const commands = useSlashCommandSuggestions();
   const { warningId, waiting } = use(ComposerCapabilities);
-  const revision = useRef<object>({});
-  const onChange = useCallback(
-    (content: DraftContent) => {
-      revision.current = {};
-      access.checkpoint(content);
-    },
-    [access],
-  );
   const onKey = useCallback(
     (key: string, event: KeyboardEvent) => {
       const handler = lookupExtensionByKey(COMPOSER_KEY_BINDING, key)?.handler;
@@ -190,7 +141,7 @@ export function ComposerEditor({
   return (
     <DraftEditor
       {...input}
-      initialContent={access.initialContent}
+      currentDraft={access.currentDraft}
       startsSelected={() => !workspaceViewOwnsInitialFocus()}
       label={t("composer.input.label")}
       placeholder={t(
@@ -202,10 +153,10 @@ export function ComposerEditor({
       )}
       describedBy={warningId}
       commands={commands}
-      onChange={onChange}
+      onChange={access.checkpoint}
       onKey={onKey}
     >
-      <ComposerBinding draftKey={draftKey} revision={revision} />
+      <ComposerBinding draftKey={draftKey} />
     </DraftEditor>
   );
 }

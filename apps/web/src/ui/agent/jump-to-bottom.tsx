@@ -5,7 +5,7 @@ import { corner, layout, motion, space, surface } from "@flame/ui/tokens.stylex"
 import { useMotionScale } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/icons/index";
-import type { TranscriptReader } from "./transcript-reader";
+import { transcriptViewport, type TranscriptReader } from "./transcript-reader";
 
 type JumpDockPlacement = "above-composer" | "reader-footer";
 
@@ -72,7 +72,7 @@ export function AgentJumpToBottom({
   const visible = reader?.atEnd === false;
   useLayoutEffect(() => {
     if (reader?.atEnd && button.current)
-      handoffFocus(button.current, reader.list.getScrollableNode());
+      handoffFocus(button.current, transcriptViewport(reader.list));
   }, [reader]);
 
   const aboveComposer = placement === "above-composer";
@@ -122,8 +122,18 @@ export function AgentJumpToBottom({
                 if (!visible) return;
                 if (request) return request.open(currentTarget);
                 if (!reader) return;
-                reader.list.getScrollableNode()?.focus({ preventScroll: true });
-                void reader.list.scrollToEnd({ animated: motionScale > 0 });
+                const viewport = transcriptViewport(reader.list);
+                if (!viewport) return;
+                viewport.focus({ preventScroll: true });
+                const { data, distanceFromEnd, sizeAtIndex, scrollLength } = reader.list.getState();
+                // A new reply off screen has only an estimated height. Gliding to
+                // that estimate restarts the animation as its blocks appear.
+                const animated =
+                  motionScale > 0 &&
+                  distanceFromEnd <= scrollLength &&
+                  data.length > 0 &&
+                  sizeAtIndex(data.length - 1) > 0;
+                void reader.list.scrollToEnd({ animated });
               }}
               tabIndex={visible ? 0 : -1}
               {...stylex.props(
