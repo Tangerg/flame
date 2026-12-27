@@ -364,25 +364,23 @@ func (p *promptView) escapeClearsSearch() bool {
 func (p *promptView) drawSearchControls(query string, width int, add func(keymap.Action, string, grid.Style)) {
 	t := p.transcript
 	content := t.content.Layout()
-	position := p.theme.Glyphs.Ellipsis
-	matches := 0
-	if !t.search.Pending(content) {
-		matches = t.content.MatchCount(content)
-		position = "No matches"
-		if t.search.problem != nil {
-			position = "Search failed"
-		} else if matches > 0 {
-			position = fmt.Sprintf("%d/%d", t.content.CurrentMatch(content)+1, matches)
-		}
-	}
-	clear := "clear"
-	if p.escapeClearsSearch() {
-		clear = "esc clear"
-	}
 	// Labels have two padding cells and share one intervening border cell.
 	const gap = 3
-	if width < text.Width(position+clear)+2*gap-1 && clear == "esc clear" {
+	clear := "clear"
+	if p.escapeClearsSearch() {
 		clear = "esc"
+	}
+	position := p.theme.Glyphs.Ellipsis
+	matches := 0
+	switch {
+	case t.search.Pending(content):
+	case t.search.problem != nil:
+		position = "Search failed"
+	default:
+		position, matches = matchPosition(t.content, content, width+1-text.Width(clear)-2*gap)
+	}
+	if clear == "esc" && width >= text.Width(position+"esc clear")+2*gap-1 {
+		clear = "esc clear"
 	}
 	room := width + 1 - text.Width(clear) - 2*gap
 	label := position
@@ -702,6 +700,9 @@ func (h keyHint) line(theme kit.Theme) text.Line {
 	}
 	key := theme.Muted
 	key.Attr |= grid.Bold
+	if h.label == "" {
+		return text.Of(h.key, key)
+	}
 	return append(text.Of(h.key, key), text.Of(" "+h.label, theme.Subtle)...)
 }
 

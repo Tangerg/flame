@@ -440,8 +440,9 @@ arrives. Resizing keeps a visible match in view. If you have scrolled away,
 you stay where you are. You can step through matches while the text reflows.
 
 Use `Up` / `Down`, `Shift+F3` / `F3` or `Ctrl+P` / `Ctrl+N` to preview the
-previous or next match. With multiple results you can also click the
-controls below the query.
+previous or next match. With multiple results you can also click **prev**
+and **next** when both fit below the query. In narrow windows, `0/0` means
+there are no matches.
 `Enter` keeps the search and its current match. `Esc` or `Ctrl+C` returns
 to the previous query and reading position without interrupting a Run,
 even if you resized the terminal while previewing another search.
@@ -468,10 +469,11 @@ opens at the tail of its output. Use `r` to review its command and
 execution details.
 The reader follows incoming text and tool output and reads `live` in its
 lower right corner. Scroll up to read earlier lines and see how many rows are
-below the window. Press `End` or click **follow** to resume. While text is
-selected, new output waits behind a `paused` indicator. Clear the selection to
-catch up. In a finished entry that does not fit, the corner shows how much of
-it you have read.
+below the window. Click the count to resume following, even when only a
+down arrow and a number fit. You can also press `End` or click **follow**.
+While text is selected, new output waits behind a `paused` indicator.
+Clear the selection to catch up. In a finished entry that does not fit,
+the corner shows how much of it you have read.
 The footer offers clickable actions. These keys work with either navigation mode.
 
 | Action | Keys |
@@ -479,7 +481,7 @@ The footer offers clickable actions. These keys work with either navigation mode
 | Scroll or jump | `Up` / `Down` or `k` / `j`, `PageUp` / `PageDown`, `Home` / `End` or `g` / `G` |
 | Switch between rendered text and Markdown for a reply | `r` or `Alt+M` reveals the current match in the new view. |
 | Switch between a tool's result or shell output and its recorded details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
-| Find text and step through matches | `/` or `Ctrl+F` opens the search bar. After `Enter`, use `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
+| Find text and step through matches | `/` or `Ctrl+F` opens the search bar. After `Enter`, use `n` / `N` or `F3` / `Shift+F3`. Click the query or match count to edit it. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
 | Return to a selection outside the window | Press `v` or click **show** next to the row count. If the selected text itself changed, clear it with `Esc` and select again. |
 | Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. Quoting is unavailable while a decision is pending. |

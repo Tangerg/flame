@@ -98,6 +98,46 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	screen = waitForVisibleTerminalText(t, session, "/ stage", "stage 01", "end follow", "below")
 	clickTerminalLabel(t, session, screen, "end follow")
 	waitForVisibleTerminalText(t, session, "stage 36", "live", "/ stage")
+	writeTerminalInput(t, session, "\x1b[H")
+	waitForVisibleTerminalText(t, session, "stage 01", "/ stage", "below")
+	if err := session.Resize(ptytest.Size{Cols: 46, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "stage 01", "/ stage ", "below")
+	clickTerminalLabel(t, session, screen, "/ stage ")
+	screen = waitForVisibleTerminalText(t, session, "Find in the reader", "❯ stage", "1/36", "esc cancel")
+	row := strings.Join(screen.Rows(), "\n")
+	if strings.Contains(row, "↑ prev") != strings.Contains(row, "↓ next") {
+		t.Fatalf("offered only one search direction:\n%s", row)
+	}
+	cancelX, cancelY := terminalLabelCell(t, screen, "esc cancel")
+	writeTerminalInput(t, session, "not in this log")
+	screen = waitForVisibleTerminalText(t, session, "No matches", "❯ not in this log", "esc cancel")
+	if x, y := terminalLabelCell(t, screen, "esc cancel"); x != cancelX || y != cancelY {
+		t.Fatal("changing the query moved cancel out from under the pointer")
+	}
+	if err := session.Resize(ptytest.Size{Cols: 24, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "0/0", "esc cancel")
+	clickTerminalLabel(t, session, screen, "esc cancel")
+	screen = waitForVisibleTerminalText(t, session, "stage 01", "esc close", "1/36")
+	clickTerminalLabel(t, session, screen, "1/36")
+	waitForVisibleTerminalText(t, session, "❯ stage", "esc cancel")
+	if err := session.Resize(ptytest.Size{Cols: 20, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "╭─ Find ─", "1/36", "esc")
+	writeTerminalInput(t, session, "\x1b[B")
+	screen = waitForVisibleTerminalText(t, session, "2/36", "esc")
+	clickTerminalLabel(t, session, screen, "esc")
+	waitForVisibleTerminalText(t, session, "stage 01", "esc close")
+	if err := session.Resize(ptytest.Size{Cols: 46, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, session, "stage 01", "/ stage ", "1/36", "below")
+	clickTerminalLabel(t, session, screen, "below")
+	waitForVisibleTerminalText(t, session, "stage 36", "live", "/ stage ", "1/36")
 	writeTerminalInput(t, session, "x\x1b[H")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 23}); err != nil {
@@ -183,10 +223,18 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "stage 01", "below")
 	writeTerminalInput(t, session, "/stage 32\r")
 	waitForVisibleTerminalText(t, session, "/ stage 32", "1/1", "  stage 32")
+	if err := session.Resize(ptytest.Size{Cols: 40, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "/ stage 32", "1/1", "  stage 32")
 	writeTerminalInput(t, session, "\x1b[Hv")
-	waitForVisibleTerminalText(t, session, "  stage 01", "esc clear")
+	waitForVisibleTerminalText(t, session, "  stage 01", "esc clear", "enter quote")
 	advance()
-	waitForVisibleTerminalText(t, session, "  stage 01", "paused")
+	waitForVisibleTerminalText(t, session, "  stage 01", "enter quote", "paused")
+	if err := session.Resize(ptytest.Size{Cols: 64, Rows: 18}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "  stage 01", "stage 13", "paused")
 	// The step ends the selection, so the output it held back arrives with it.
 	writeTerminalInput(t, session, "n")
 	waitForVisibleTerminalText(t, session, "/ stage 32", "1/1", "  stage 32")

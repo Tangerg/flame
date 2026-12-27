@@ -21,7 +21,7 @@ import (
 func (l *shellLog) document(theme kit.Theme, title, status string, live bool) readerDocument {
 	doc := readerDocument{Title: title, Detail: status, live: live}
 	if lines := l.snapshot(); len(lines) > 0 {
-		doc.Detail += format.Separator + countedNoun(len(lines), "line")
+		doc.outputLines = len(lines)
 		doc.body = kit.Stack{kit.NewCode(lines)}
 	} else if live {
 		doc.body = kit.Stack{kit.NewParagraph("Waiting for command output…", theme.Muted)}

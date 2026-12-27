@@ -837,7 +837,15 @@ func TestInteractiveReaderKeepsAQuoteWhenAnEarlierTableReflows(t *testing.T) {
 	if footer := strings.Join(screen.Rows(), "\n"); strings.Contains(footer, "enter quote") || strings.Contains(footer, "y copy") {
 		t.Fatal("reader still offered actions on the changed selection")
 	}
+	if err := s.Resize(ptytest.Size{Cols: 32, Rows: 16}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "esc clear", "text changed")
 	writeTerminalInput(t, s, "j\r\x1b[27u")
+	waitForVisibleTerminalText(t, s, "esc close", "r source")
+	if err := s.Resize(ptytest.Size{Cols: 100, Rows: 26}); err != nil {
+		t.Fatal(err)
+	}
 	screen = waitForVisibleTerminalText(t, s, "esc close", "retry 上海", "r source")
 	clickTerminalLabel(t, s, screen, "retry 上海")
 	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
