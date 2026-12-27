@@ -9,6 +9,7 @@ import {
   type Message,
 } from "@/features/agent/public/sessionView";
 import { type DisplayedSessionProblem } from "@/features/agent/application/view/problemPresentation";
+import { type MessageHistory } from "@/features/agent/application/view/runTree";
 import { type UnknownOutcome } from "@/features/agent/application/view/unknownOutcomes";
 import { type TranscriptRow } from "@/features/agent/application/conversation/transcriptRows";
 import {
@@ -153,7 +154,7 @@ export interface AgentSessionViewPort {
   useMessageUnderWay(): boolean;
   subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;
   useHasPrecedingRootRun(runId: string | null): boolean;
-  useRootNarrativeMessages(): Message[];
+  useMessageHistory(): MessageHistory;
   useUnknownOutcomes(): readonly UnknownOutcome[];
   useSteerInputs(): Message[];
   useTranscriptRows(): readonly TranscriptRow[];

@@ -1,3 +1,4 @@
+import type { MessageHistory } from "@/features/agent/public/conversation";
 import { type Message } from "@/features/agent/public/sessionView";
 import {
   canEditMessage,
@@ -31,7 +32,7 @@ export function messageContextMenuModel({
   msg: Message;
   copyText: string;
   canRestoreFilesBeforeRun: boolean;
-  conversation: readonly Message[];
+  conversation: MessageHistory;
 }): MessageContextMenuModel {
   const canEdit = canEditMessage(msg, conversation);
   const canRollback = canRollbackMessage(msg, conversation);

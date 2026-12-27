@@ -135,6 +135,7 @@
   "dock.action.show": "Seitenbereich einblenden",
   "dock.action.resize": "Breite des Seitenbereichs ändern",
   "dock.tabs.label": "Seitenbereich",
+  "dock.tabs.switch": "Tab wechseln",
   "dock.tabs.close": "{{title}}-Ansicht schließen",
   "dock.tabs.closeAll": "Alle schließen",
   "dock.tabs.closeOthers": "Andere schließen",
@@ -288,8 +289,10 @@
   "workIndex.row.newSession": "Neue Sitzung in {{name}}",
   "workIndex.row.projectSessions": "Sitzungen in {{name}}",
   "toolInspector.arguments": "Argumente",
+  "toolInspector.originalArguments": "Ursprüngliche Argumente",
   "toolInspector.details": "Werkzeugdetails",
   "toolInspector.result": "Ergebnis",
+  "toolInspector.unconfirmed": "Die Aktion wurde möglicherweise ausgeführt.",
   "toolInspector.noResult": "Das Tool hat keinen Inhalt zurückgegeben.",
   "toolInspector.readPastEnd": "Die angeforderte Startzeile liegt hinter dem Dateiende.",
   "toolInspector.blankReadLine": "Die zurückgegebene Zeile ist leer.",
@@ -1300,7 +1303,7 @@
   "diff.unknownUnmodifiedLines": "Unveränderter Kontext ist in diesem Patch nicht enthalten.",
   "diff.expandAll": "Den gesamten verfügbaren Kontext aufklappen",
   "diff.noNewline": "Kein Zeilenumbruch am Dateiende",
-  "unknownOutcomes.title_one": "Diese Aktion wurde möglicherweise ausgeführt. Prüfe sie, bevor du fortfährst.",
-  "unknownOutcomes.title_other": "Diese Aktionen wurden möglicherweise ausgeführt. Prüfe sie, bevor du fortfährst.",
-  "unknownOutcomes.action.continue": "Fortfahren"
+  "unknownOutcomes.title_one": "Prüfe, ob diese Aktion ausgeführt wurde.",
+  "unknownOutcomes.title_other": "Prüfe, ob diese {{count}} Aktionen ausgeführt wurden.",
+  "unknownOutcomes.action.acknowledge": "Geprüft"
 }

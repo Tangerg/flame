@@ -404,6 +404,11 @@ values for people who cannot see the insertions and deletions.
 
 ## Panels and reading
 
+Pair `ReviewPath` with `DiffFileTooltip` around its row or disclosure trigger.
+The full path appears on hover or focus when the row runs out of room. A rename
+keeps both names visible ahead of their shared folder. Show `ReviewCounts`
+only for files with changed lines.
+
 [Panel](src/panel.tsx) sets the measure and responsive gutters. Keep identity
 in `PanelHeader`, filters and actions in `controls`, and scrolling content in
 the body. A hosted panel keeps its accessible heading when the shell presents
@@ -421,9 +426,11 @@ in place of such content stands in a `PanelCenter`.
 [ReadingList](src/reading-list.tsx) delegates virtualization, anchor correction
 and end following to Legend. Use its handle for navigation. Stable keys let
 the list retain selected rows and rows with focus, composition or open portals.
-User scrolling releases automatic reveal. A focused invalid field should stay
-visible with its feedback when both fit. `maintainScrollAtEndThreshold` is a
-fraction of viewport height. Zero follows only at the edge.
+User scrolling releases automatic reveal. An expanded disclosure keeps
+its focused trigger and as much of its content as fits in view. A focused
+invalid field stays visible with its feedback when both fit.
+`maintainScrollAtEndThreshold` is a fraction of viewport height.
+Zero follows only at the edge.
 Use `data-reading-focus="group"` for an inline form whose controls need to
 stay together while editing. When the form exceeds the available height,
 the list follows the focused control and its validation feedback.

@@ -135,6 +135,7 @@
   "dock.action.show": "사이드 패널 표시",
   "dock.action.resize": "사이드 패널 너비 조절",
   "dock.tabs.label": "사이드 패널",
+  "dock.tabs.switch": "탭 전환",
   "dock.tabs.close": "{{title}} 보기 닫기",
   "dock.tabs.closeAll": "모두 닫기",
   "dock.tabs.closeOthers": "다른 항목 닫기",
@@ -286,8 +287,10 @@
   "workIndex.row.newSession": "{{name}}에서 새 세션",
   "workIndex.row.projectSessions": "{{name}}의 세션",
   "toolInspector.arguments": "인수",
+  "toolInspector.originalArguments": "원래 인수",
   "toolInspector.details": "도구 세부 정보",
   "toolInspector.result": "결과",
+  "toolInspector.unconfirmed": "작업이 이미 실행됐을 수 있습니다.",
   "toolInspector.noResult": "도구가 내용을 반환하지 않았습니다.",
   "toolInspector.readPastEnd": "요청한 시작 줄이 파일 끝을 벗어났습니다.",
   "toolInspector.blankReadLine": "읽은 줄은 빈 줄입니다.",
@@ -1271,6 +1274,6 @@
   "diff.unknownUnmodifiedLines": "이 패치에는 변경되지 않은 문맥이 포함되어 있지 않습니다.",
   "diff.expandAll": "사용 가능한 문맥 모두 펼치기",
   "diff.noNewline": "파일 끝에 줄바꿈이 없습니다",
-  "unknownOutcomes.title_other": "다음 작업은 이미 적용되었을 수 있습니다. 확인한 후 계속하세요.",
-  "unknownOutcomes.action.continue": "계속"
+  "unknownOutcomes.title_other": "작업 {{count}}건이 실행됐는지 확인하세요.",
+  "unknownOutcomes.action.acknowledge": "확인 완료"
 }

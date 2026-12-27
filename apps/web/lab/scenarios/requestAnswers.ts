@@ -1,9 +1,48 @@
-import type { RespondRunRequest } from "@flame/runtime-client/wire";
+import type {
+  ApprovalPreview,
+  PreviewRequest,
+  RespondRunRequest,
+} from "@flame/runtime-client/wire";
+import { isJSONObject } from "@frame/sdk/json";
 import { run, type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
 import { VISUAL_NOW } from "./agentFixtureFacts";
-export function answerVisualRequests(
+
+export function visualRequestAnswers(snapshot: RuntimeAgentSessionSnapshot) {
+  const previews = new Map<string, ApprovalPreview>();
+  return {
+    async previewAnswer(request: PreviewRequest) {
+      const pending = snapshot.requests?.find((r) => r.id === request.requestId);
+      if (pending?.kind !== "approval") throw new Error("No matching visual approval");
+      const { proposal } = pending.options;
+      const args = request.arguments ?? proposal.arguments;
+      const targetLabel =
+        proposal.tool.origin === "builtin" &&
+        proposal.tool.name === "shell" &&
+        isJSONObject(args) &&
+        typeof args.command === "string"
+          ? args.command
+          : proposal.targetLabel;
+      const review: ApprovalPreview = {
+        conflicts: [],
+        decision: request.decision,
+        proposal: { ...proposal, arguments: args, targetLabel },
+        preview: {
+          id: crypto.randomUUID(),
+          condition: request.condition,
+          expiresAt: "2027-07-31T08:01:00.000Z",
+        },
+      };
+      previews.set(request.requestId, review);
+      return review;
+    },
+    answer: (submission: RespondRunRequest) => answerVisualRequests(snapshot, submission, previews),
+  };
+}
+
+function answerVisualRequests(
   snapshot: RuntimeAgentSessionSnapshot,
   submission: RespondRunRequest,
+  previews: ReadonlyMap<string, ApprovalPreview>,
 ) {
   const at = new Date(VISUAL_NOW).toISOString();
   const first = snapshot.requests?.[0];
@@ -29,7 +68,15 @@ export function answerVisualRequests(
       reason: "reason" in answer ? answer.reason : undefined,
       values: "values" in answer ? answer.values : undefined,
     };
-    if (answer.decision === "allow") continue;
+    if (answer.decision === "allow") {
+      if (answer.preview && item.body.type === "tool") {
+        const review = previews.get(answer.requestId);
+        if (review?.preview.id !== answer.preview.id) throw new Error("Visual review changed");
+        // The transcript keeps the submitted arguments alongside the approved target.
+        item.body.target = review.proposal.targetLabel;
+      }
+      continue;
+    }
     item.state = answer.decision === "deny" ? "canceled" : "settled";
     item.finishedAt = at;
   }

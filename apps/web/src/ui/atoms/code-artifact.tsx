@@ -111,7 +111,7 @@ export function CodeArtifact({
     >
       {stream ? (
         <code className="stream-code">
-          <StreamText text={code} offset={stream.offset} view={stream.view} code />
+          <StreamText text={code} offset={stream.offset} view={stream.view} />
         </code>
       ) : (
         code

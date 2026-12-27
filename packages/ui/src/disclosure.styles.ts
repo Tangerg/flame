@@ -20,7 +20,7 @@ const styles = stylex.create({
       overflowY: "clip",
       transition: {
         default:
-          "height 200ms var(--ease-out-quad), opacity 200ms var(--ease-out)",
+          "height var(--dur-med) var(--ease-state), opacity var(--dur-fast) var(--ease-out)",
         ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",
@@ -36,7 +36,7 @@ const styles = stylex.create({
       color: "var(--disclosure-indicator, inherit)",
       transition: {
         default:
-          "rotate 250ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms var(--ease-smooth)",
+          "rotate var(--dur-fast) var(--ease-state), color var(--dur-color) var(--ease-state)",
         ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",
@@ -85,18 +85,15 @@ export function disclosureVariants() {
   return {
     base: () => stylex.props(styles.base).className,
     body: () => stylex.props(styles.body).className,
+    // Base UI measures the open height after open becomes false, before ending.
     content: ({
-      open,
       transitionStatus,
     }: {
-      open: boolean;
       transitionStatus?: "starting" | "ending" | "idle";
     }) =>
       stylex.props(
         styles.content,
-        (!open ||
-          transitionStatus === "starting" ||
-          transitionStatus === "ending") &&
+        (transitionStatus === "starting" || transitionStatus === "ending") &&
           styles.collapsed,
       ).className,
     heading: () => stylex.props().className,

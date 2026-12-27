@@ -1,7 +1,7 @@
 import { type Translate } from "@/lib/i18n/index";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
-import { requestedFileChanges } from "@/features/agent/presentation/fileChanges";
+import { toolFileChanges } from "@/features/agent/presentation/fileChanges";
 import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { basename } from "@/lib/path";
 
@@ -151,5 +151,5 @@ export function summarizeActivity(t: Translate, tools: readonly ToolCall[]): str
 }
 
 function changedPaths(tool: ToolCall): string[] {
-  return requestedFileChanges(tool).map(({ path }) => path);
+  return toolFileChanges(tool).map(({ path }) => path);
 }

@@ -78,8 +78,11 @@ measure. An icon-only action needs an accessible name on its control.
   message or, for a goal, at the top of the page.
 - Head the Dock with its tabs, and follow the last one with the button that
   opens another view. An empty Dock lists the views people open every day and
-  keeps the others behind one row. Long tab names give way before the strip
-  scrolls. Enlarging the Dock leaves its tabs and controls in their places.
+  keeps the others behind one row. Shorten long names before scrolling, keeping
+  the directory visible when two files share a name. When the tabs overflow,
+  offer every open tab in order, with the current one marked. Choosing it
+  brings it back into view. Enlarging the Dock leaves its tabs and controls in
+  their places.
   Closing the last tab closes the Dock. A Session comes back with its Dock as
   it was left.
 - Say in the task overview what waits, what runs and where the work stands, one
@@ -109,6 +112,8 @@ measure. An icon-only action needs an accessible name on its control.
   of Escape. Return to the captured origin when possible and respect a newer
   focus choice. Preserve the Dock tab when returning from full-width reading.
   Closing, moving or pinning a background tab keeps the current panel in view.
+  Drag from the label and switch on click. Cancelling a drag restores the
+  strip's position as well as the order.
   Give keyboard users the same resize, pin and close operations as pointer users.
 
 ## Reading a conversation
@@ -159,12 +164,16 @@ focus to the reading region before it disappears. A paused
 reader returns to the same position after inspecting another surface.
 When a pending decision is out of sight, take the reader directly to it.
 Open the owning agent's conversation when necessary and focus the request
-once it is visible. Leave the main conversation's reading position intact.
+once it is visible. If that jump reaches the end, follow the decision and
+the next reply. An interrupted jump leaves the reader where they stopped.
+Keep the main conversation in place when opening a child.
 
 Smooth reveal keeps words together. Typewriter advances by grapheme. Keep
 punctuation attached across stream boundaries, settle the final burst promptly
-and show corrections or reduced-motion updates immediately. The transcript
-always retains the complete source.
+and show corrections or reduced-motion updates immediately. Fade in the
+actual text everywhere, including code and tables. Every digit and symbol
+must be accurate from the first frame. The transcript always retains the
+complete source.
 
 Keep the live Run mark anchored beside the workspace controls. A waiting Run
 needs a decision. For a running Run, use its active tool items, including work
@@ -176,10 +185,14 @@ replace it without painting both over each other.
 
 Show one activity line per tool at its transcript position. Put the action,
 target and outcome on that line. Open it to inspect the actual arguments,
-reported output, range or failure. A declined proposal and a failed execution
+reported output, range or failure. Scroll just enough to show the details
+above the composer. Keep the heading in view for long results.
+A declined proposal and a failed execution
 after approval must read differently. Group citations with the block they
-support. When an approved command differs from the proposal, show the command
-that ran and mark the approval as edited. Keep the original arguments
+support. Let an approval fold into its activity line in place. Before
+confirmation, show the proposed and revised commands together. Long commands
+scroll independently, with the change signs fixed. Show the command that ran
+and mark an edited approval as such. Keep the original arguments
 available for inspection. Exclude time spent waiting for a decision from
 execution time. Display provider-defined targets as text unless their owner
 supplies a safe open action.
@@ -261,7 +274,7 @@ for steer input.
 | A Run is sent again | Keep its message where it is and put the wait for the new reply below it at once. Show none of the steps between. |
 | The Runtime refuses, or a send, rollback or fork stays unconfirmed | One row on the composer's tray: what happened, and at most one thing to do. Never the operation's key, state or JSON. |
 | The connection is lost | Keep the page as it was, half-written answers included, and say so in one row on the composer's tray. Take a message, a supplement, a stop or a regenerate as usual, show it as pressed, and carry it out on the next connection without asking again. |
-| An action may have taken effect | Mark its row in the conversation. Name it on the composer's tray with a link to that row, and take the next message once the user has confirmed that it is checked. |
+| An action may have taken effect | Mark its row in the conversation. Give each action a link on the composer's tray and ask the user to check them together. Keep copying and branching available. Restore sending, editing, rollback and regeneration after confirmation. Keep the original outcome on record. |
 | A Session takes no more messages | Say so on the composer's tray and offer a new Session in the same place, with the draft or the unanswered message in its composer. |
 
 A failure counts as read once it is on screen. Keep diagnostic details

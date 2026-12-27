@@ -1,13 +1,22 @@
-import { Accessibility } from "@dnd-kit/dom";
+import {
+  Accessibility,
+  Feedback,
+  PointerActivationConstraints,
+  PreventSelection,
+  type Transition,
+} from "@dnd-kit/dom";
+import { RestrictToElement } from "@dnd-kit/dom/modifiers";
 import {
   DragDropProvider,
   KeyboardSensor,
   PointerSensor,
+  useDragDropMonitor,
+  useDragOperation,
   type DragOverEvent,
 } from "@dnd-kit/react";
 import { Separator as ResizeHandle } from "react-resizable-panels";
 import { isSortableOperation, useSortable } from "@dnd-kit/react/sortable";
-import { iconGlyph, type IconName } from "@/ui/icons/index";
+import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import {
   useLayoutEffect,
@@ -16,6 +25,7 @@ import {
   type ComponentProps,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from "react";
 import { clsx } from "clsx";
 import { color, font, motion, space, surface, type, weight } from "@flame/ui/tokens.stylex";
@@ -23,10 +33,38 @@ import { Tabs, ContextMenu, Icon, Label, Separator, Tooltip, Button } from "@fla
 import { handoffFocus, isImeKey, vocab, useContentVisible } from "@flame/ui";
 import { reveal } from "@/ui/atoms/reveal";
 import { FilePath } from "@/ui/atoms/file-path";
+import {
+  activeDockTab,
+  type AgentDockTab,
+  DockTabStrip,
+  revealActiveDockTab,
+} from "@/ui/agent/dock-tab-strip";
+import { retainDraftFocus } from "@/ui/agent/composer-surface";
+import { useAppearanceProjection, useMotionScale } from "@/lib/appearance";
 
 const dockSortSensors = [
-  PointerSensor.configure({ activatorElements: ({ element }) => [element] }),
+  PointerSensor.configure({
+    activatorElements: ({ element }) => [element],
+    // The label is a button. Its sibling close action must never start a drag.
+    preventActivation: ({ target }) =>
+      !(target instanceof Element && target.closest('[role="tab"]')),
+    activationConstraints(event, source) {
+      if (event.pointerType === "mouse")
+        return [new PointerActivationConstraints.Distance({ value: 5 })];
+      const defaults = PointerSensor.defaults.activationConstraints;
+      return typeof defaults === "function" ? defaults(event, source) : defaults;
+    },
+  }),
   KeyboardSensor,
+];
+
+const dockSortBounds = [
+  RestrictToElement.configure({
+    element: ({ source, activatorEvent }) =>
+      activatorEvent instanceof PointerEvent
+        ? (source?.element?.closest(".agent-dock-tabs") ?? null)
+        : null,
+  }),
 ];
 
 function SortableTabRow({
@@ -34,6 +72,7 @@ function SortableTabRow({
   index,
   disabled,
   dragging,
+  transition,
   reorderLabel,
   reorderInstructions,
   onClose,
@@ -42,11 +81,17 @@ function SortableTabRow({
   index: number;
   disabled: boolean;
   dragging: boolean;
+  transition: Transition | null;
   reorderLabel: string;
   reorderInstructions?: string;
   onClose(source: HTMLElement): void;
 }) {
-  const { ref, handleRef, isDragging } = useSortable({ id: tab.id, index, disabled });
+  const { ref, handleRef, isDragging, isDragSource } = useSortable({
+    id: tab.id,
+    index,
+    disabled,
+    transition,
+  });
   const showHandle = tab.active && !disabled;
   return (
     <div
@@ -54,7 +99,7 @@ function SortableTabRow({
       role="presentation"
       data-active={tab.active ? "" : undefined}
       data-dock-tab-row={tab.id}
-      data-dragging={isDragging ? "" : undefined}
+      data-dragging={isDragSource ? "" : undefined}
       onMouseDownCapture={(event) => {
         if (event.button === 1) event.preventDefault();
       }}
@@ -64,7 +109,13 @@ function SortableTabRow({
           onClose(event.currentTarget);
         }
       }}
-      {...stylex.props(reveal.host, styles.tab)}
+      {...stylex.props(
+        reveal.host,
+        styles.tab,
+        tab.fileLabel && styles.fileTab,
+        Boolean(tab.fileLabel?.directory) && styles.qualifiedTab,
+        tab.fileLabel?.pinned && styles.pinnedTab,
+      )}
     >
       <DockTab tab={tab} dragging={dragging} onClose={onClose} />
       <Tooltip>
@@ -91,6 +142,7 @@ function SortableTabRow({
           data-reveal="hover"
           aria-label={tab.closeLabel}
           tabIndex={-1}
+          onMouseDown={retainDraftFocus}
           onClick={(event) => onClose(event.currentTarget)}
           variant="ghost"
           isIconOnly
@@ -105,26 +157,11 @@ function SortableTabRow({
   );
 }
 
-export interface AgentDockTab {
-  id: string;
-  title: string;
-  icon?: IconName;
-  fileLabel?: { name: string; directory?: string; path: string; pinned?: boolean };
-  badge?: ReactNode;
-  description?: string;
-  pin?: { label: string; action: () => void };
-  active?: boolean;
-  onClose: () => void;
-  closeLabel: string;
-  onCloseOthers?: () => void;
-  closeOthersLabel?: string;
-  onCloseAll?: () => void;
-  closeAllLabel?: string;
-}
-
 interface AgentDockTabsProps {
   tabs: AgentDockTab[];
   ariaLabel: string;
+  overflowMenu: ReactNode;
+  resumeDraft(): boolean;
   fallbackFocus?: () => HTMLElement | null;
   reorder?: {
     onMove: (id: string, toIndex: number) => string | null;
@@ -151,12 +188,14 @@ const styles = stylex.create({
   },
   tab: {
     "--dock-tab-action-inset": "calc((var(--dock-tab-height) - var(--control-height-xs)) / 2)",
+    "--dock-tab-measure": "6",
+    "--dock-tab-pin": "0px",
     position: "relative",
     display: "flex",
     height: "var(--dock-tab-height)",
     // Long names give way before the strip scrolls. A short name keeps its own width.
     flexBasis:
-      "calc(var(--dock-tab-inset) * 2 + var(--icon-sm) + var(--spacing) + 4 * var(--fs-ui-sm))",
+      "min(100%, var(--dock-tab-inset) * 2 + var(--icon-sm) + var(--spacing) + var(--dock-tab-measure) * var(--fs-ui-sm) + var(--dock-tab-pin))",
     flexGrow: 1,
     flexShrink: 0,
     minWidth: 0,
@@ -173,13 +212,17 @@ const styles = stylex.create({
     },
     backgroundColor: {
       default: null,
-      "@media (hover: hover)": { ":not([data-active]):hover": surface.hover },
+      "@media (hover: hover)": { ":not([data-active], [data-dragging]):hover": surface.hover },
+      ":is([data-dragging])": surface.floating,
     },
-    opacity: { default: null, ":is([data-dragging])": 0.5 },
-    transitionProperty: "background-color, color, opacity",
+    boxShadow: { ":is([data-dragging])": "var(--surface-shadow)" },
+    transitionProperty: { default: "background-color, color", ":is([data-dragging])": "none" },
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
   },
+  fileTab: { "--dock-tab-measure": "8" },
+  qualifiedTab: { "--dock-tab-measure": "10" },
+  pinnedTab: { "--dock-tab-pin": "calc(var(--icon-xs) + var(--spacing))" },
   indicator: {
     position: "absolute",
     insetInlineStart: 0,
@@ -210,9 +253,9 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     color: "inherit",
   },
-  qualifiedFile: { maxWidth: "calc(var(--spacing) * 52)" },
-  fileName: { flexShrink: 0, maxWidth: "60%" },
-  fileDirectory: { minWidth: 0, color: color.muted, fontWeight: weight.regular },
+  qualifiedFile: { maxWidth: "calc(var(--spacing) * 60)" },
+  // On same-name files the directory is the only part that tells the tabs apart.
+  fileDirectory: { flexShrink: 0, maxWidth: "42%", color: color.muted, fontWeight: weight.regular },
   tabAction: {
     "--control-height-sm": "var(--control-height-xs)",
     flexShrink: 0,
@@ -241,6 +284,8 @@ const styles = stylex.create({
   },
   badge: { flexShrink: 0, fontFamily: font.mono, lineHeight: 1, color: color.foregroundFaint },
   list: {
+    position: "relative",
+    userSelect: "none",
     display: "flex",
     alignItems: "center",
     gap: space.s0_5,
@@ -323,6 +368,14 @@ function DockTab({
             aria-label={fileLabel ? tab.title : undefined}
             aria-description={tab.description}
             data-chrome-focus=""
+            onMouseDown={retainDraftFocus}
+            onFocus={(event) => {
+              // A pointer press may turn into a drag. Only a completed click should switch views.
+              if (event.currentTarget.matches(":active")) event.preventBaseUIHandler();
+            }}
+            onClick={({ currentTarget }) => {
+              if (tab.active) revealActiveDockTab(currentTarget);
+            }}
             onKeyDown={(event) => {
               if (event.key !== "Delete" && event.key !== "Backspace") return;
               if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
@@ -333,7 +386,7 @@ function DockTab({
           >
             <Tabs.Indicator {...stylex.props(styles.indicator)} />
             <Icon data-dock-tab-icon="" glyph={iconGlyph(tab.icon ?? "panel-r")} size="sm" />
-            <span ref={label} {...stylex.props(vocab.truncate, qualified && styles.fileName)}>
+            <span ref={label} {...stylex.props(vocab.truncate)}>
               {fileLabel?.name ?? tab.title}
             </span>
             {fileLabel?.directory && (
@@ -381,35 +434,6 @@ export function AgentDockRow({
   );
 }
 
-function reflectDockTabOverflow(element: HTMLElement): void {
-  const maxScrollLeft = Math.max(0, element.scrollWidth - element.clientWidth);
-  element.toggleAttribute("data-overflow-start", element.scrollLeft > 1);
-  element.toggleAttribute("data-overflow-end", maxScrollLeft - element.scrollLeft > 1);
-}
-
-/** The current tab of the Dock that holds the element. */
-export function activeDockTab(element: HTMLElement | null) {
-  return (
-    element
-      ?.closest(".agent-context-dock")
-      ?.querySelector<HTMLElement>('[data-dock-tab-row][data-active] [role="tab"]') ?? null
-  );
-}
-
-function keepActiveDockTabInsideFade(element: HTMLElement): void {
-  if (element.clientWidth === 0) return;
-  const activeRow = element.querySelector<HTMLElement>("[data-dock-tab-row][data-active]");
-  if (!activeRow) return;
-  const stripBox = element.getBoundingClientRect();
-  const activeBox = activeRow.getBoundingClientRect();
-  const edgeHint = Number.parseFloat(getComputedStyle(element).scrollPaddingInlineStart);
-  if (activeBox.left < stripBox.left + edgeHint) {
-    element.scrollLeft -= stripBox.left + edgeHint - activeBox.left;
-  } else if (activeBox.right > stripBox.right - edgeHint) {
-    element.scrollLeft += activeBox.right - (stripBox.right - edgeHint);
-  }
-}
-
 function dockMenuFocusOwner(menu: HTMLElement): HTMLElement | null {
   const document = menu.ownerDocument;
   const focused = document.activeElement;
@@ -442,16 +466,56 @@ function restoreDockReorderFocus(strip: HTMLElement | null, operation: DragOverE
   });
 }
 
-export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: AgentDockTabsProps) {
+function DockTabList({
+  label,
+  viewport,
+  children,
+}: {
+  label: string;
+  viewport: RefObject<HTMLDivElement | null>;
+  children(dragging: boolean): ReactNode;
+}) {
+  const { source } = useDragOperation();
+  const origin = useRef<number | undefined>(undefined);
+  useDragDropMonitor({
+    onDragStart() {
+      origin.current = viewport.current?.scrollLeft;
+    },
+    onDragEnd({ canceled }) {
+      if (!canceled) origin.current = undefined;
+    },
+  });
+  useLayoutEffect(() => {
+    // The last auto-scroll and the removal of the placeholder both happen after dragend.
+    if (source || !viewport.current || origin.current === undefined) return;
+    viewport.current.scrollLeft = origin.current;
+    origin.current = undefined;
+  }, [source, viewport]);
+  return (
+    <Tabs.List aria-label={label} {...stylex.props(styles.list)} activateOnFocus>
+      {children(Boolean(source))}
+    </Tabs.List>
+  );
+}
+
+export function AgentDockTabs({
+  tabs,
+  ariaLabel,
+  overflowMenu,
+  resumeDraft,
+  fallbackFocus,
+  reorder,
+}: AgentDockTabsProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cancelMenuReturn = useRef<(() => void) | null>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const scale = useMotionScale();
+  const { fastMs, easeOut } = useAppearanceProjection().read().motion;
+  const transition = scale
+    ? { duration: fastMs * scale, easing: `cubic-bezier(${easeOut.join(",")})` }
+    : null;
   const [announcement, setAnnouncement] = useState("");
   const visible = useContentVisible();
   const active = useRef(false);
-  const tabStructure = JSON.stringify(
-    tabs.map(({ id, title, active: selected }) => [id, title, selected]),
-  );
   useLayoutEffect(() => {
     active.current = visible;
     return () => {
@@ -460,38 +524,6 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
       cancelMenuReturn.current = null;
     };
   }, [visible]);
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root || root.hidden) return;
-    if (root.ownerDocument.activeElement === root) handoffFocus(root, activeDockTab(root));
-    const reflect = () => {
-      keepActiveDockTabInsideFade(root);
-      reflectDockTabOverflow(root);
-    };
-    const observer = new ResizeObserver(reflect);
-    observer.observe(root);
-    const scrolled = () => reflectDockTabOverflow(root);
-    const wheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
-      if (root.scrollWidth <= root.clientWidth) return;
-      const unit =
-        event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-          ? root.clientWidth
-          : event.deltaMode === WheelEvent.DOM_DELTA_LINE
-            ? root.clientHeight
-            : 1;
-      event.preventDefault();
-      root.scrollLeft += event.deltaY * unit;
-    };
-    root.addEventListener("scroll", scrolled, { passive: true });
-    root.addEventListener("wheel", wheel, { passive: false });
-    reflect();
-    return () => {
-      observer.disconnect();
-      root.removeEventListener("scroll", scrolled);
-      root.removeEventListener("wheel", wheel);
-    };
-  }, [tabStructure]);
   const move = (id: string, index: number) => {
     if (!active.current || !reorder || !tabs.some((tab) => tab.id === id)) return false;
     const message = reorder.onMove(id, index);
@@ -510,6 +542,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
     const doc = root.ownerDocument;
     const focused = doc.activeElement;
     if (focused !== doc.body && !focused?.closest("[data-dock-tab-menu]")) return false;
+    if (resumeDraft()) return false;
     return activeDockTab(root) ?? false;
   };
   const closeFromMenu = (source: HTMLElement, action: () => void) => {
@@ -525,35 +558,38 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
         if (rootRef.current !== root || (menu.isConnected && menu.hasAttribute("data-open")))
           return;
         const owner = dockMenuFocusOwner(menu);
-        if (owner) handoffFocus(owner, activeDockTab(root) ?? fallbackFocus?.() ?? root);
+        if (owner && !resumeDraft())
+          handoffFocus(owner, activeDockTab(root) ?? fallbackFocus?.() ?? root);
       });
       cancelMenuReturn.current = () => view.cancelAnimationFrame(frame);
     }
     action();
   };
   return (
-    // The strip keeps the focus of a closed tab until the Dock settles on the next one.
-    <div
-      ref={rootRef}
-      tabIndex={-1}
-      hidden={tabs.length === 0}
-      className={tabs.length ? "agent-dock-tabs" : undefined}
-    >
+    <DockTabStrip viewport={rootRef} tabs={tabs} overflowMenu={overflowMenu}>
       <span role="status" aria-live="polite" className="sr-only">
         {announcement}
       </span>
       <DragDropProvider
         key={visible ? "active" : "hidden"}
         sensors={dockSortSensors}
-        plugins={(defaults) => defaults.filter((plugin) => plugin !== Accessibility)}
+        modifiers={dockSortBounds}
+        // The strip owns its announcements and text selection. Never clear the editor's selection.
+        plugins={(defaults) =>
+          defaults
+            .filter((plugin) => plugin !== Accessibility && plugin !== PreventSelection)
+            .map((plugin) =>
+              plugin === Feedback
+                ? Feedback.configure({ dropAnimation: transition, keyboardTransition: transition })
+                : plugin,
+            )
+        }
         onDragStart={({ operation }) => {
           const tab = tabs.find(({ id }) => id === operation.source?.id);
-          setDraggingId(tab?.id ?? null);
           if (tab && reorder) setAnnouncement(reorder.liftedLabel(tab.title));
         }}
         onDragOver={({ operation }) => restoreDockReorderFocus(rootRef.current, operation)}
         onDragEnd={(event) => {
-          setDraggingId(null);
           restoreDockReorderFocus(rootRef.current, event.operation);
           if (!active.current || !reorder || !isSortableOperation(event.operation)) return;
           const { source, target } = event.operation;
@@ -563,78 +599,81 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
             setAnnouncement(reorder.unchangedLabel(tab.title));
         }}
       >
-        <Tabs.List aria-label={ariaLabel} {...stylex.props(styles.list)} activateOnFocus>
-          {tabs.map((tab, index) => (
-            <ContextMenu key={tab.id}>
-              <SortableTabRow
-                tab={tab}
-                index={index}
-                disabled={!visible || !reorder || tabs.length < 2}
-                dragging={draggingId !== null}
-                reorderLabel={reorder?.handleLabel(tab.title) ?? tab.title}
-                reorderInstructions={reorder?.instructions}
-                onClose={(source) => close(tab, source)}
-              />
-              <ContextMenu.Popover
-                aria-label={tab.title}
-                data-dock-tab-menu={tab.id}
-                finalFocus={menuReturnFocus}
-              >
-                <ContextMenu.Menu>
-                  {tab.pin && (
-                    <ContextMenu.Item onClick={tab.pin.action}>
-                      <Icon glyph={iconGlyph("pin")} />
-                      <Label>{tab.pin.label}</Label>
-                    </ContextMenu.Item>
-                  )}
-                  {reorder && (
-                    <>
-                      <ContextMenu.Item
-                        onClick={() => move(tab.id, index - 1)}
-                        disabled={index === 0}
-                      >
-                        <Icon glyph={iconGlyph("arrow-left")} />
-                        <Label>{reorder.moveLeftLabel}</Label>
+        <DockTabList label={ariaLabel} viewport={rootRef}>
+          {(dragging) =>
+            tabs.map((tab, index) => (
+              <ContextMenu key={tab.id}>
+                <SortableTabRow
+                  tab={tab}
+                  index={index}
+                  disabled={!visible || !reorder || tabs.length < 2}
+                  dragging={dragging}
+                  transition={transition}
+                  reorderLabel={reorder?.handleLabel(tab.title) ?? tab.title}
+                  reorderInstructions={reorder?.instructions}
+                  onClose={(source) => close(tab, source)}
+                />
+                <ContextMenu.Popover
+                  aria-label={tab.title}
+                  data-dock-tab-menu={tab.id}
+                  finalFocus={menuReturnFocus}
+                >
+                  <ContextMenu.Menu>
+                    {tab.pin && (
+                      <ContextMenu.Item onClick={tab.pin.action}>
+                        <Icon glyph={iconGlyph("pin")} />
+                        <Label>{tab.pin.label}</Label>
                       </ContextMenu.Item>
+                    )}
+                    {reorder && (
+                      <>
+                        <ContextMenu.Item
+                          onClick={() => move(tab.id, index - 1)}
+                          disabled={index === 0}
+                        >
+                          <Icon glyph={iconGlyph("arrow-left")} />
+                          <Label>{reorder.moveLeftLabel}</Label>
+                        </ContextMenu.Item>
+                        <ContextMenu.Item
+                          onClick={() => move(tab.id, index + 1)}
+                          disabled={index === tabs.length - 1}
+                        >
+                          <Icon glyph={iconGlyph("arrow-right")} />
+                          <Label>{reorder.moveRightLabel}</Label>
+                        </ContextMenu.Item>
+                        <Separator />
+                      </>
+                    )}
+                    <ContextMenu.Item
+                      onClick={(event) => closeFromMenu(event.currentTarget, tab.onClose)}
+                    >
+                      <Icon glyph={iconGlyph("x")} />
+                      <Label>{tab.closeLabel}</Label>
+                    </ContextMenu.Item>
+                    {tab.onCloseOthers && (
                       <ContextMenu.Item
-                        onClick={() => move(tab.id, index + 1)}
-                        disabled={index === tabs.length - 1}
+                        onClick={(event) => closeFromMenu(event.currentTarget, tab.onCloseOthers!)}
+                        disabled={tabs.length < 2}
                       >
-                        <Icon glyph={iconGlyph("arrow-right")} />
-                        <Label>{reorder.moveRightLabel}</Label>
+                        <Icon glyph={iconGlyph("close-others")} />
+                        <Label>{tab.closeOthersLabel}</Label>
                       </ContextMenu.Item>
-                      <Separator />
-                    </>
-                  )}
-                  <ContextMenu.Item
-                    onClick={(event) => closeFromMenu(event.currentTarget, tab.onClose)}
-                  >
-                    <Icon glyph={iconGlyph("x")} />
-                    <Label>{tab.closeLabel}</Label>
-                  </ContextMenu.Item>
-                  {tab.onCloseOthers && (
-                    <ContextMenu.Item
-                      onClick={(event) => closeFromMenu(event.currentTarget, tab.onCloseOthers!)}
-                      disabled={tabs.length < 2}
-                    >
-                      <Icon glyph={iconGlyph("close-others")} />
-                      <Label>{tab.closeOthersLabel}</Label>
-                    </ContextMenu.Item>
-                  )}
-                  {tab.onCloseAll && (
-                    <ContextMenu.Item
-                      onClick={(event) => closeFromMenu(event.currentTarget, tab.onCloseAll!)}
-                    >
-                      <Icon glyph={iconGlyph("close-all")} />
-                      <Label>{tab.closeAllLabel}</Label>
-                    </ContextMenu.Item>
-                  )}
-                </ContextMenu.Menu>
-              </ContextMenu.Popover>
-            </ContextMenu>
-          ))}
-        </Tabs.List>
+                    )}
+                    {tab.onCloseAll && (
+                      <ContextMenu.Item
+                        onClick={(event) => closeFromMenu(event.currentTarget, tab.onCloseAll!)}
+                      >
+                        <Icon glyph={iconGlyph("close-all")} />
+                        <Label>{tab.closeAllLabel}</Label>
+                      </ContextMenu.Item>
+                    )}
+                  </ContextMenu.Menu>
+                </ContextMenu.Popover>
+              </ContextMenu>
+            ))
+          }
+        </DockTabList>
       </DragDropProvider>
-    </div>
+    </DockTabStrip>
   );
 }

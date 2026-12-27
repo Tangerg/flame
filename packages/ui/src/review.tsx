@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { ButtonPrimitive } from "./button-primitive";
 import { useCodeWrap } from "./code-block";
+import { DiffFileTooltip } from "./diff-files";
 import { DiffStat } from "./diff-stat";
 import { disclosureVariants } from "./disclosure.styles";
 import { FileIcon } from "./file-icon";
@@ -142,6 +143,12 @@ const styles = stylex.create({
     textAlign: "left",
   },
   previous: { flexShrink: 10, minWidth: 0, color: color.muted },
+  renamed: { flexShrink: 1 },
+  // Two names take precedence over a fragment of their shared folder.
+  sharedFolder: { flex: 1, containerType: "inline-size" },
+  sharedFolderText: {
+    display: { default: "inline", "@container (width < 3.5rem)": "none" },
+  },
   // Until approached they leave their room to the path.
   tools: {
     position: "relative",
@@ -170,6 +177,7 @@ const LOADING_NAMES = ["38%", "52%", "30%"];
 export function ReviewPath({ path, previous, status, done }: ReviewFile) {
   const { name, folder } = splitPath(path);
   const source = previous && splitPath(previous.path);
+  const sameFolder = source?.folder === folder;
   return (
     <>
       <span className="sr-only">
@@ -189,15 +197,17 @@ export function ReviewPath({ path, previous, status, done }: ReviewFile) {
               dir="ltr"
               {...stylex.props(styles.previous, type.uiSm, vocab.truncate)}
             >
-              {source.folder === folder ? source.name : previous.path}
+              {sameFolder ? source.name : previous.path}
             </bdi>
             <span {...stylex.props(styles.status, type.uiSm)}>→</span>
           </>
         )}
         <bdi
           dir="ltr"
+          data-diff-path-part=""
           {...stylex.props(
             styles.file,
+            source && styles.renamed,
             done && styles.doneFile,
             type.uiMd,
             vocab.truncate,
@@ -208,9 +218,20 @@ export function ReviewPath({ path, previous, status, done }: ReviewFile) {
         {folder && (
           <span
             dir="rtl"
-            {...stylex.props(styles.folder, type.uiSm, vocab.truncate)}
+            data-diff-path-part=""
+            {...stylex.props(
+              styles.folder,
+              sameFolder && styles.sharedFolder,
+              type.uiSm,
+              vocab.truncate,
+            )}
           >
-            <bdi dir="ltr">{folder}</bdi>
+            <bdi
+              dir="ltr"
+              {...stylex.props(sameFolder && styles.sharedFolderText)}
+            >
+              {folder}
+            </bdi>
           </span>
         )}
         {status && (
@@ -264,17 +285,19 @@ function ReviewFileHeader({
       {...stylex.props(styles.header, foldable && styles.foldable, type.uiMd)}
     >
       <Tag {...stylex.props(styles.heading)}>
-        {foldable ? (
-          <ButtonPrimitive
-            aria-expanded={!collapsed}
-            onClick={() => onCollapsedChange(path, !collapsed)}
-            {...stylex.props(styles.name, styles.fold)}
-          >
-            {label}
-          </ButtonPrimitive>
-        ) : (
-          <span {...stylex.props(styles.name)}>{label}</span>
-        )}
+        <DiffFileTooltip file={file}>
+          {foldable ? (
+            <ButtonPrimitive
+              aria-expanded={!collapsed}
+              onClick={() => onCollapsedChange(path, !collapsed)}
+              {...stylex.props(styles.name, styles.fold)}
+            >
+              {label}
+            </ButtonPrimitive>
+          ) : (
+            <span {...stylex.props(styles.name)}>{label}</span>
+          )}
+        </DiffFileTooltip>
       </Tag>
       {actions && <span {...stylex.props(styles.tools)}>{actions}</span>}
       {mark && (
