@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
+	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -28,6 +29,10 @@ type notices interface {
 type wording struct{ doing, done, do string }
 
 func warnFailed(to notices, action string, err error) {
+	if errors.Is(err, base.ErrStaleSelection) {
+		to.warn(selectionChanged)
+		return
+	}
 	if open, ok := errors.AsType[*journal.Unanswered](err); ok {
 		to.warn("could not confirm the request to " + action + ", repeat it to find out: " + open.Cause.Error())
 		return
@@ -38,6 +43,7 @@ func warnFailed(to notices, action string, err error) {
 const (
 	repeatInSession   = "the session has changed, repeat the command"
 	copiedToClipboard = "copied to the clipboard"
+	selectionChanged  = "text changed · select again"
 )
 
 type notice struct {

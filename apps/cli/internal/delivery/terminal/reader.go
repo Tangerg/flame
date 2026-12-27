@@ -97,13 +97,30 @@ type readerPane struct {
 
 // readerSelection is what the reader's own actions apply to.
 type readerSelection struct {
-	content    *base.Transcript
-	start, end base.TextPoint
+	content      *base.Transcript
+	start, end   base.TextPoint
+	first, count int
+	hidden       bool
 }
 
 func (r *readerPane) selected() readerSelection {
 	start, end := r.selection.Range()
-	return readerSelection{r.content, start, end}
+	shown := readerSelection{content: r.content, start: start, end: end}
+	if !r.selection.Active() {
+		return shown
+	}
+	content := r.window.Content
+	// Validate the entire range, including tables between two unchanged
+	// endpoints. An empty window asks Oolong for no highlight rectangles.
+	if _, err := r.selection.RectsIn(content, 0, 0); err != nil {
+		return shown
+	}
+	first, _ := content.Caret(start)
+	last, _ := content.Caret(end)
+	shown.first = first.Row - content.StartRow()
+	shown.count = last.Row - first.Row + 1
+	shown.hidden = last.Row < r.window.BodyFrom || first.Row >= r.window.BodyFrom+r.rows
+	return shown
 }
 
 type readerFooter struct {
@@ -345,19 +362,29 @@ func (s reviewShortcut) draw(view grid.View, theme kit.Theme, controls *[]footer
 func (r *readerPane) drawFooter(frame scene.Frame) {
 	shown := readerFooter{footerControls{query: r.search.Query(), review: r.prompts.shortcut()}, r.selected(), r.rows}
 	width := shown.review.draw(frame.View, r.theme, &shown.controls)
-	progress := text.Of(r.progress(shown), r.theme.Subtle).Truncate(width, r.theme.Glyphs.Ellipsis)
-	progress.Draw(frame.View, width-progress.Width(), 0)
+	hints := r.hints(shown, width)
+	room := max(0, width-hints[0].line(r.theme).Width()-controlGap)
+	label := r.progress(shown)
+
+	// Put jumps beside the row count so scrolling never moves Quote or Copy.
+	var jump keyHint
+	switch {
+	case shown.hidden:
+		jump = keyHint{key: firstKey(r.keys, readerSelect), label: "show " + label, action: readerSelect}
+		if jump.line(r.theme).Width() > room {
+			jump.label = "show"
+		}
+		label = ""
+	case r.live && !r.scroll.FollowingEnd() && !r.selection.Active():
+		jump = keyHint{key: firstKey(r.keys, base.ScrollBottom), label: "follow", action: base.ScrollBottom}
+	}
+	progress := text.Of(label, r.theme.Subtle).Truncate(room, r.theme.Glyphs.Ellipsis)
 	if used := progress.Width(); used > 0 {
+		progress.Draw(frame.View, width-used, 0)
 		width -= used + controlGap
 	}
-	keys := frame.View.Sub(grid.Area(0, 0, max(width, 0), 1))
-	// Keep the document controls in place when scrolling. Follow belongs
-	// beside the count of rows below the viewport.
-	var follow keyHint
-	if r.live && !r.scroll.FollowingEnd() && !r.selection.Active() {
-		follow = keyHint{key: firstKey(r.keys, base.ScrollBottom), label: "follow", action: base.ScrollBottom}
-	}
-	shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, r.hints(shown, width), follow)...)
+	keys := frame.View.Sub(grid.Area(0, 0, width, 1))
+	shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, hints, jump)...)
 	r.footer.Stage(frame, shown)
 }
 
@@ -369,11 +396,14 @@ func (r *readerPane) progress(shown readerFooter) string {
 	last := min(r.window.BodyFrom-content.StartRow()+shown.rows, total)
 	switch {
 	case r.selection.Active():
-		label := ""
-		start, fromOK := content.Caret(shown.start)
-		end, toOK := content.Caret(shown.end)
-		if fromOK && toOK {
-			label = countedNoun(end.Row-start.Row+1, "row")
+		label := countedNoun(shown.count, "row")
+		switch {
+		case shown.count == 0:
+			label = selectionChanged
+		case shown.hidden && shown.first >= last:
+			label += " below"
+		case shown.hidden:
+			label += " above"
 		}
 		if r.resume != nil {
 			label = joinStatusLabels(label, "paused")
@@ -396,10 +426,16 @@ func (r *readerPane) hints(shown readerFooter, width int) []keyHint {
 	}
 	if r.selection.Active() {
 		add(base.Close, "clear")
+		if shown.count == 0 {
+			return hints
+		}
 		if r.quote != nil && shown.review.dialog == nil {
 			add(quoteSelection, "quote")
 		}
 		add(base.Copy, "copy")
+		if shown.hidden {
+			return hints
+		}
 		return append(hints, keyHint{key: r.keyPair(base.ScrollUp, base.ScrollDown), label: "extend"})
 	}
 	add(base.Close, "close")

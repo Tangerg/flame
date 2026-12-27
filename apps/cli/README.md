@@ -463,6 +463,7 @@ The footer offers clickable actions. These keys work with either navigation mode
 | Switch between a tool's result or shell output and its recorded details | `r` or `Alt+M`. In the output view, `y` copies the log text and `Y` copies the command. |
 | Find text and step through matches | `/` or `Ctrl+F` opens the search bar. After `Enter`, use `n` / `N` or `F3` / `Shift+F3`. Clear the reader search with `x`. |
 | Select lines | Click a line or press `v` for the visible match or first visible text row. Extend or shrink with the arrows or `j` / `k`. |
+| Return to a selection outside the window | Press `v` or click **show** next to the row count. If the selected text itself changed, clear it with `Esc` and select again. |
 | Quote the selection in the current draft | `Enter` or `Alt+Q` in a transcript entry or session shell. Undo the entire quote with `Ctrl+_`. Quoting is unavailable while a decision is pending. |
 | Copy the selection or the full text | `y` or `Alt+C`. Use `Y` or `Alt+Y` for a transcript command, path or entry IDs. |
 | Clear a selection, then close | `Esc`, `q` or `Ctrl+C` |

@@ -815,12 +815,29 @@ func TestInteractiveReaderKeepsAQuoteWhenAnEarlierTableReflows(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "last record", "completed")
 	writeTerminalInput(t, s, "draft!\x1b[D\tv")
 	screen := waitForVisibleTerminalText(t, s, "esc close", "retry 上海", "r source")
-	clickTerminalLabel(t, s, screen, "retry 上海")
+	clickTerminalLabel(t, s, screen, "Upload")
 	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
 	if err := s.Resize(ptytest.Size{Cols: 100, Rows: 26}); err != nil {
 		t.Fatal(err)
 	}
-	// The path fits on one line only after the new layout has been presented.
+	// The table row itself has changed. It must not be offered for quoting.
+	screen = waitForVisibleTerminalText(t, s, "/archive/reports/2026/region/snapshots/last-valid.jsonl", "text changed")
+	if footer := strings.Join(screen.Rows(), "\n"); strings.Contains(footer, "enter quote") || strings.Contains(footer, "y copy") {
+		t.Fatal("reader still offered actions on the changed selection")
+	}
+	writeTerminalInput(t, s, "j\r\x1b[27u")
+	screen = waitForVisibleTerminalText(t, s, "esc close", "retry 上海", "r source")
+	clickTerminalLabel(t, s, screen, "retry 上海")
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
+	if err := s.Resize(ptytest.Size{Cols: 52, Rows: 7}); err != nil {
+		t.Fatal(err)
+	}
+	screen = waitForVisibleTerminalText(t, s, "v show", "1 row below")
+	clickTerminalLabel(t, s, screen, "v show")
+	waitForVisibleTerminalText(t, s, "retry 上海", "enter quote", "1 row")
+	if err := s.Resize(ptytest.Size{Cols: 100, Rows: 26}); err != nil {
+		t.Fatal(err)
+	}
 	waitForVisibleTerminalText(t, s, "/archive/reports/2026/region/snapshots/last-valid.jsonl", "enter quote")
 	writeTerminalInput(t, s, "\r")
 	waitForVisibleTerminalText(t, s, "draft", "> retry 上海", "enter send")

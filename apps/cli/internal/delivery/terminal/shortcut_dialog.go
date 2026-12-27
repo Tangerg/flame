@@ -142,7 +142,7 @@ func (a *app) shortcutRows() []shortcutRow {
 		{area: "Reader", action: base.ScrollUp, description: "Scroll up or extend the selection", keys: readerKeys},
 		{area: "Reader", action: base.ScrollDown, description: "Scroll down or extend the selection", keys: readerKeys},
 		{area: "Reader", action: base.ScrollBottom, description: "Follow the latest output", keys: readerKeys},
-		{area: "Reader", action: readerSelect, description: "Select from the match or the first line", keys: readerKeys},
+		{area: "Reader", action: readerSelect, description: "Select a line or return to an offscreen selection", keys: readerKeys},
 		{area: "Reader", action: base.Copy, description: "Copy the selection or the whole page", keys: readerKeys},
 		{area: "Reader", action: quoteSelection, description: "Quote the selection in the draft", keys: readerKeys},
 		{area: "Reader", action: copyMetadata, description: "Copy a command, path or entry ID", keys: readerKeys},

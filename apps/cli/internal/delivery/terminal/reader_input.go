@@ -91,6 +91,14 @@ func (r *readerPane) do(action keymap.Action) bool {
 	if r.said.read() {
 		r.tell("")
 	}
+	// The footer already asks for a new selection. Extending from two
+	// intact endpoints must not accept changed text between them.
+	switch action {
+	case base.ScrollUp, base.ScrollDown, base.Copy, quoteSelection:
+		if r.selection.Active() && r.selected().count == 0 {
+			return true
+		}
+	}
 	switch action {
 	case openReview:
 		if shown, ok := r.footer.Presented(r.group.Element()); ok {
@@ -111,10 +119,13 @@ func (r *readerPane) do(action keymap.Action) bool {
 			r.clearSelection()
 		}
 	case readerSelect:
-		if r.selection.Active() {
-			r.clearSelection()
-		} else {
+		switch shown := r.selected(); {
+		case !r.selection.Active():
 			r.selectRow()
+		case shown.hidden:
+			r.scroll.Reveal(shown.first, shown.first+shown.count-1)
+		default:
+			r.clearSelection()
 		}
 	case base.ScrollUp, base.ScrollDown:
 		if !r.selection.Active() {
