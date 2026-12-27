@@ -41,12 +41,6 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 			}
 			return nil
 		},
-		"attach": func(path string) error {
-			if path == "" {
-				return a.chooseAgentAttachment(d)
-			}
-			return d.attachFile(path)
-		},
 		"detach": func(argument string) error {
 			name, err := d.editor.detach(argument)
 			if err != nil {
@@ -55,7 +49,7 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 			if name == "" {
 				d.notices.tell("removed all attachments")
 			} else {
-				d.notices.tell("detached " + name)
+				d.notices.tell("detached " + attachmentLabel(name))
 			}
 			return nil
 		},
@@ -74,6 +68,17 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 	commands := a.selectedAgentCommands(d)
 	for _, command := range builtinCommands(func(*app) string { return d.targetWorkspace() }) {
 		descriptor := &command.Descriptor
+		if descriptor.Name == "attach" {
+			command.Stage = func(a *app, argument string, accept func()) error {
+				if path := strings.TrimSpace(argument); path != "" {
+					return d.editor.attachPath(path, accept, d.notices.tell)
+				}
+				accept()
+				return a.chooseAgentAttachment(d)
+			}
+			commands = append(commands, command)
+			continue
+		}
 		if descriptor.Category == commandCategoryFiles || descriptor.Name == "models" || descriptor.Name == "roles" {
 			commands = append(commands, command)
 			continue

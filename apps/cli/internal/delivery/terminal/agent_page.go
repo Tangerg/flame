@@ -40,7 +40,7 @@ func (s *sessionCenterPane) page() scene.Element {
 			paint(s.drawDashboardHeader), {Element: s.picker.Element()}, paint(s.drawAgent), paint(d.drawNotice), {Element: s.agentInput()},
 			{Element: newKeyHintRow(s.theme, s.dashboardHints, s.dashboardGuideHint, s.clickHint)}, {Element: d.completion.panel.Element()},
 		},
-		Layout: s.layout,
+		Layout: func(scene.Space, []scene.Item) []image.Rectangle { return d.areas },
 		Element: scene.ElementConfig{
 			Paint:    func(frame scene.Frame) { frame.Fill(frame.Bounds(), grid.Style{}) },
 			Shortcut: onKey(s.handleKey),
@@ -55,10 +55,10 @@ func (s *sessionCenterPane) page() scene.Element {
 	return s.group.Element()
 }
 
-func (s *sessionCenterPane) layout(space scene.Space, _ []scene.Item) []image.Rectangle {
+func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	d := s.dashboard
 	margin, gap := textMargin(space.X), rowGap(space.Y)
-	page := pageColumn(space.Point, wideShellColumns)
+	page := pageColumn(space, wideShellColumns)
 	page.Min.Y, page.Max.Y = pageMargin(space.Y), space.Y-pageMargin(space.Y)
 	row := func(y, rows int) image.Rectangle {
 		return image.Rect(page.Min.X+margin, y, page.Max.X-margin, y+max(rows, 0))
@@ -66,11 +66,23 @@ func (s *sessionCenterPane) layout(space scene.Space, _ []scene.Item) []image.Re
 	hintRows := hintHeight(space.X, space.Y)
 	overhead, width := s.inputBox().Overhead(), page.Dx()
 	inputRows := overhead.Y + d.editor.HeightForWidth(max(0, width-overhead.X))
-	headerRows, noticeRows := 1+gap, d.said.paragraph(d.theme, "", d.theme.Text).HeightForWidth(row(0, 1).Dx())
+	headerRows, noticeRows := 1+gap, d.noticeText().HeightForWidth(row(0, 1).Dx())
 	if page.Dy() < headerRows+dashboardMinRows+noticeRows+inputRows+hintRows {
 		headerRows = 0
 	}
-	inputRows = min(inputRows, max(1, page.Dy()-headerRows-dashboardMinRows-noticeRows-hintRows))
+	room := page.Dy() - headerRows - hintRows
+	// Keep the recipient above the draft even when a warning takes the
+	// space of the list. Tab brings the list back.
+	inputMin := overhead.Y + 1
+	if inputRows > inputMin && room > inputMin+1 {
+		inputMin++
+	}
+	noticeRows = min(noticeRows, max(0, room-inputMin))
+	room -= noticeRows
+	if !d.editor.Element().FocusedWithin() || room >= dashboardMinRows+inputMin {
+		room -= dashboardMinRows
+	}
+	inputRows = min(inputRows, max(1, room))
 	inputTop := page.Max.Y - hintRows - inputRows
 	body := row(page.Min.Y+headerRows, inputTop-noticeRows-page.Min.Y-headerRows)
 	list, preview := body, body
@@ -81,13 +93,18 @@ func (s *sessionCenterPane) layout(space scene.Space, _ []scene.Item) []image.Re
 	case d.help:
 		list.Max.Y = min(body.Min.Y+1, body.Max.Y)
 		preview.Min.Y = min(list.Max.Y+gap, body.Max.Y)
+	case body.Dy() < dashboardMinRows+2:
+		// The title alone would only repeat the selected row.
+		preview = image.Rectangle{}
 	default:
 		preview.Min.Y = body.Max.Y - min(stackedPreviewRows, body.Dy()/2)
 		list.Max.Y = max(preview.Min.Y-gap, body.Min.Y)
 	}
-	return []image.Rectangle{
+	input := image.Rect(page.Min.X, inputTop, page.Max.X, inputTop+inputRows)
+	d.editor.reflowDraft(s.agentEditorArea(input.Size()).Size(), d.theme.Glyphs)
+	d.areas = []image.Rectangle{
 		row(page.Min.Y, min(headerRows, 1)), list, preview, row(inputTop-noticeRows, noticeRows),
-		image.Rect(page.Min.X, inputTop, page.Max.X, inputTop+inputRows), row(page.Max.Y-1, min(hintRows, 1)),
+		input, row(page.Max.Y-1, min(hintRows, 1)),
 		d.completion.area(image.Rect(page.Min.X, page.Min.Y+headerRows, page.Max.X, inputTop)),
 	}
 }
@@ -119,8 +136,12 @@ func (s *sessionCenterPane) drawDashboardHeader(view grid.View) {
 	}
 }
 
+func (d *agentDashboard) noticeText() markedText {
+	return d.said.current().paragraph(d.theme, "", d.theme.Text)
+}
+
 func (d *agentDashboard) drawNotice(view grid.View) {
-	drawNotice(view, d.said.paragraph(d.theme, "", d.theme.Text))
+	drawNotice(view, d.noticeText())
 }
 
 // drawAgent shows the current agent, or the keys of the dashboard in its place.
@@ -155,21 +176,24 @@ func (s *sessionCenterPane) inputBox() kit.Box {
 	return kit.Box{Theme: quietFrame(s.theme), Frame: kit.Frame{Padding: layout.Symmetric(0, 1), FooterAlign: layout.End}}
 }
 
+func (s *sessionCenterPane) agentEditorArea(space image.Point) image.Rectangle {
+	box := s.inputBox()
+	if space.Y <= box.Overhead().Y {
+		return image.Rectangle{Max: space}
+	}
+	return box.InnerRect(space)
+}
+
 func (s *sessionCenterPane) agentInput() scene.Element {
 	d := s.dashboard
-	editor := d.editor.Controller()
-	editor.Element().SetPaint(func(frame scene.Frame) {
-		editor.Draw(frame)
+	d.editor.Controller().Element().SetPaint(func(frame scene.Frame) {
+		d.editor.drawDraft(frame)
 		d.completion.drawUsage(frame)
 	})
 	group := scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{{Element: d.editor.Element()}},
 		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
-			box := s.inputBox()
-			if space.Y <= box.Overhead().Y {
-				return []image.Rectangle{{Max: space.Point}}
-			}
-			return []image.Rectangle{box.InnerRect(space.Point)}
+			return []image.Rectangle{s.agentEditorArea(space.Point)}
 		},
 		Element: scene.ElementConfig{Paint: func(frame scene.Frame) {
 			box := s.inputBox()
@@ -180,7 +204,7 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 			if d.editor.Element().FocusedWithin() {
 				box.Theme.Border = box.Theme.Accent
 			}
-			box.Title, box.Footer = s.inputTitle()
+			box.Title, box.Footer = s.inputTitle(frame.Bounds().Dx() - box.Overhead().X - 2)
 			if count := len(d.editor.Controller().Elements()); count != 0 {
 				box.Footer = joinStatusLabels(countedNoun(count, attachmentNoun), box.Footer)
 			}
@@ -196,10 +220,15 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 }
 
 // inputTitle says who gets the draft, and the footer who answers it.
-func (s *sessionCenterPane) inputTitle() (title, footer string) {
+func (s *sessionCenterPane) inputTitle(width int) (title, footer string) {
 	d := s.dashboard
 	if d.target.workspace != "" {
-		return "New agent in " + statusLineText(d.target.workspace), d.model
+		lead := "New agent in "
+		if width < text.Width(lead)+text.Width(workspaceName(d.target.workspace))+2 {
+			lead = "New in "
+		}
+		path := text.Of(statusLineText(d.target.workspace), d.theme.Strong)
+		return lead + pathEnd(path, width-text.Width(lead), d.theme.Glyphs.Ellipsis).String(), d.model
 	}
 	session, ok := s.picker.List().Current()
 	if !ok || session.ID == "" {

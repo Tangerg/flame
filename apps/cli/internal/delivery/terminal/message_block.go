@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
+	"github.com/dustin/go-humanize"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
 	goldtext "github.com/yuin/goldmark/text"
@@ -86,13 +87,27 @@ func newUserMessageBlock(theme kit.Theme, speaker string, block conversation.Blo
 		m.start.MaxRows, m.start.Ellipsis = promptFoldRows, ""
 	}
 	if len(block.Attachments) != 0 {
-		var names []string
-		for _, file := range block.Attachments {
-			names = append(names, "@"+statusLineText(file.Name))
-		}
-		m.files = kit.Stack{m.paragraph(strings.Join(names, "  "), m.theme.Muted)}
+		m.files = kit.Stack{m.paragraph(promptFiles(block), m.theme.Muted)}
 	}
 	return m
+}
+
+// A recorded attachment can have just its basename. Keep the order and
+// distinguish repeated names without retaining the local directory.
+func promptFiles(block conversation.Block) string {
+	names := make([]string, len(block.Attachments))
+	distinct := make(map[string]struct{})
+	for i, file := range block.Attachments {
+		names[i] = "@" + attachmentLabel(file.Name)
+		distinct[names[i]] = struct{}{}
+	}
+	if len(distinct) == len(names) {
+		return strings.Join(names, "  ")
+	}
+	for i, name := range names {
+		names[i] = fmt.Sprintf("%d. %s · %s", i+1, name, humanize.IBytes(uint64(block.Attachments[i].Size)))
+	}
+	return strings.Join(names, "\n")
 }
 
 // promptFoldRows is what a folded prompt keeps of its start and of its end.

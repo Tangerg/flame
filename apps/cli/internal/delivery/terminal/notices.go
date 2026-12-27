@@ -50,6 +50,7 @@ type notice struct {
 	message string
 	warning bool
 	since   time.Time
+	valid   func() bool
 }
 
 func newNotice(message string) notice { return notice{message: message, since: time.Now()} }
@@ -59,6 +60,22 @@ func newWarning(message string) notice {
 }
 
 func (n notice) empty() bool { return n.message == "" }
+
+// Keep a rejection while the user locates the typo, but do not let it
+// cover a new draft or run result. Background notices are unbound.
+func (n *notice) bindDraft(editor *base.Editor, at base.EditTarget) {
+	if n.warning && at.Current(editor) {
+		mount, revision := editor.Element().Target(), editor.Revision()
+		n.valid = func() bool { return mount.Valid() && editor.Revision() == revision }
+	}
+}
+
+func (n notice) current() notice {
+	if n.valid != nil && !n.valid() {
+		return notice{}
+	}
+	return n
+}
 
 // read reports whether the next key can take the notice away. It can have come
 // from behind while the user was typing.

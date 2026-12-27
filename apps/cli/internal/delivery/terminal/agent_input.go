@@ -124,9 +124,12 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 		return
 	}
 	if command {
+		editor := d.editor.Controller()
+		at := editor.Target()
 		d.runCommand(name, argument, func() {
 			d.replaceDraft(message.WithText(""))
 		})
+		d.said.bindDraft(editor, at)
 		return
 	}
 	if err := d.send(target, message, attach); err != nil {

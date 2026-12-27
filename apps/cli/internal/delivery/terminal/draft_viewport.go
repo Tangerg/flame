@@ -1,0 +1,62 @@
+package terminal
+
+import (
+	"image"
+	"strings"
+
+	"github.com/Tangerg/oolong/ui/core/scene"
+	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/kit"
+)
+
+type draftViewport struct {
+	field    image.Point
+	revision uint64
+}
+
+func (e completedEditor) drawDraft(frame scene.Frame) {
+	editor := e.Controller()
+	e.viewport.Stage(frame, draftViewport{field: frame.Bounds().Size(), revision: editor.Revision()})
+	editor.Draw(frame)
+}
+
+// Give the editor and its scroll thumb the same target in the new viewport.
+// Moving the caret itself would split the undo group.
+func (e completedEditor) reflowDraft(field image.Point, glyphs kit.Glyphs) {
+	editor := e.Controller()
+	field.X -= text.Width(e.Prompt()(glyphs))
+	if editor.Empty() || field.X <= 0 || field.Y <= 0 {
+		return
+	}
+	view := e.viewport.Value()
+	if field.X == view.field.X && field.Y >= view.field.Y {
+		return
+	}
+	anchor, rows := editor.Cursor(), 1
+	// Preserve a manual scroll only within the same revision. Expanding
+	// a paste after a resize must reveal the new insertion point.
+	if view.revision == editor.Revision() && view.field.X > 0 && view.field.Y > 0 {
+		first, fromOK := editor.At(0, 0, view.field.X)
+		last, toOK := editor.At(view.field.X-1, view.field.Y-1, view.field.X)
+		if fromOK && toOK && (anchor.Compare(first) < 0 || anchor.Compare(last) > 0) {
+			anchor, rows = first, field.Y
+		}
+	}
+	// A paste normally ends here. Let the editor reveal its own last row
+	// without wrapping the entire paste a second time.
+	value := editor.Text()
+	if anchor.Compare(draftEnd(value)) == 0 {
+		editor.Scroll().ToBottom()
+		return
+	}
+	lines := make([]text.Line, 0, anchor.Line+1)
+	for line := range strings.SplitSeq(value, "\n") {
+		lines = append(lines, text.Line{{Text: line}})
+		if len(lines) > anchor.Line {
+			break
+		}
+	}
+	projection := text.NewLayout(text.LayoutConfig{Lines: lines, Width: field.X, ReserveCaret: true})
+	row := projection.Caret(anchor).Y
+	editor.Scroll().Reveal(row, row+rows-1)
+}

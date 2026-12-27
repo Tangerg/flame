@@ -259,8 +259,12 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 
 func (a *app) prepareFrame(width, height int) (bool, error) {
 	a.transcript.setPage(height)
-	a.shell.reflowDraft(width, height)
-	a.shell.cover(a.prompts.fitDecision(width, height), a.queueEditor.rows())
+	covered := a.prompts.fitDecision(width, height)
+	space := image.Pt(width, height)
+	a.shell.prepare(space, a.search.bar.Alive(), covered, a.queueEditor.rows())
+	if a.sessions.dashboardOpen() {
+		a.sessions.pane.prepareDashboard(space)
+	}
 	if review := a.sessions.review; review != nil {
 		review.fitDecision(width, height)
 	}
@@ -313,7 +317,7 @@ func (a *app) newPromptEditor() completedEditor {
 		Prompt: kit.Glyphs.Prompt,
 	})
 	editor.Controller().Element().SetPaint(func(frame scene.Frame) {
-		a.prompt.drawEditor(frame, a.shell.bounds(image.Pt(a.loop.Size())).Size())
+		a.prompt.drawEditor(frame)
 	})
 	return a.completion.equip(editor)
 }
@@ -472,9 +476,12 @@ func (a *app) submit() {
 		return
 	}
 	if name, arg, command := parseSlashCommand(message.Text); command {
+		editor := a.composer.Controller()
+		target := editor.Target()
 		a.runCommand(name, arg, func() {
 			a.composer.replaceDraft(message.WithText(""))
 		})
+		a.status.notice.bindDraft(editor, target)
 		return
 	}
 	a.dispatchPrompt(message)

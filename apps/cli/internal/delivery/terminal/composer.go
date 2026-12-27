@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -47,45 +49,47 @@ type promptComposer struct {
 	busy    func() bool
 }
 
-type attachmentInsertion struct {
-	item  authoring.Attachment
-	count int
-}
-
-func (c *composerContent) resolveAttachment(path string) (attachmentInsertion, error) {
+func (c *composerContent) resolveAttachment(path string) (authoring.Attachment, error) {
 	files, err := c.local.files()
 	if err != nil {
-		return attachmentInsertion{}, err
+		return authoring.Attachment{}, err
 	}
 	current, err := c.message()
 	if err != nil {
-		return attachmentInsertion{}, err
+		return authoring.Attachment{}, err
 	}
 	item, err := files.Resolve(c.ctx, path)
 	if err != nil {
-		return attachmentInsertion{}, err
+		if file, ok := errors.AsType[*fs.PathError](err); ok {
+			// A long folder name must not push the cause out of a short notice.
+			return authoring.Attachment{}, fmt.Errorf("%w · %s %s", file.Err, file.Op, filepath.Base(file.Path))
+		}
+		return authoring.Attachment{}, err
 	}
 	if err := c.validate(authoring.Message{Attachments: []authoring.PlacedAttachment{{Attachment: item, SpaceAfter: true}}}); err != nil {
-		return attachmentInsertion{}, err
+		return authoring.Attachment{}, err
 	}
 	current.Attachments = append(current.Attachments, authoring.PlacedAttachment{Attachment: item, Offset: len(current.Text), SpaceAfter: true})
-	if err := current.ValidateDraft(); err != nil {
-		return attachmentInsertion{}, err
+	if err := validateEditorDraft(current); err != nil {
+		return authoring.Attachment{}, err
 	}
-	return attachmentInsertion{item: item, count: len(current.Attachments)}, nil
+	return item, nil
 }
 
-func (i attachmentInsertion) notice() string {
-	return fmt.Sprintf("attached %s · %s · %d/%d", i.item.Name, i.item.MimeType, i.count, authoring.MaxMessageAttachments)
+func attachmentNotice(item authoring.Attachment) string {
+	return "attached " + attachmentLabel(filepathBase(item.Name)) + " · " + item.MimeType
 }
 
-func (c *promptComposer) addAttachment(path string, replace *base.Token) error {
-	insertion, err := c.resolveAttachment(path)
+func (c *composerContent) attachPath(path string, accept func(), notify func(string)) error {
+	item, err := c.resolveAttachment(path)
 	if err != nil {
 		return err
 	}
-	c.attach(insertion.item, replace)
-	c.flash(insertion.notice())
+	if accept != nil {
+		accept()
+	}
+	c.Controller().InsertElement(fileSpec(item, true))
+	notify(attachmentNotice(item))
 	return nil
 }
 
@@ -98,22 +102,32 @@ func (c *promptComposer) removeAttachment(argument string) error {
 		c.flash("removed all attachments")
 		return nil
 	}
-	c.flash("detached " + name)
+	c.flash("detached " + attachmentLabel(name))
 	return nil
 }
 
-func (c *composerContent) attach(item authoring.Attachment, replace *base.Token) {
-	editor := c.Controller()
-	spec := fileSpec(item, true)
-	if replace == nil {
-		editor.InsertElement(spec)
-		return
+// An inline file is one cursor step. Keep its label short enough to read
+// beside the request, independent of the terminal width and undo history.
+func attachmentLabel(name string) string {
+	const columns = 48
+	name = text.Printable(text.SingleLine(name))
+	path := text.Line{{Text: name}}
+	if path.Width() <= columns {
+		return name
 	}
-	editor.ReplaceElement(replace.Line, replace.PrefixStart(), replace.End, spec)
+	// Across workspaces and packages the first folder often tells apart
+	// files with the same name and parent. Keep it if the name still fits.
+	if folder, _, ok := strings.Cut(name, "/"); ok && folder != "" {
+		lead := text.Width(folder) + 1
+		if lead <= columns/3 && lead+2+text.Width(filepathBase(name)) <= columns {
+			return folder + "/" + pathEnd(path, columns-lead, "…").String()
+		}
+	}
+	return pathEnd(path, columns, "…").String()
 }
 
 func fileSpec(item authoring.Attachment, space bool) base.ElementSpec {
-	return base.ElementSpec{Kind: fileElement, Text: "@" + item.Name, Value: item, SpaceAfter: space}
+	return base.ElementSpec{Kind: fileElement, Text: "@" + attachmentLabel(item.Name), Value: item, SpaceAfter: space}
 }
 
 func installMessage(editor *base.Editor, message authoring.Message) {
@@ -232,6 +246,16 @@ func newDraftSession(to notices) *base.EditSession {
 	}})
 }
 
+func validateEditorDraft(message authoring.Message) error {
+	err := message.ValidateDraft()
+	if duplicate, ok := errors.AsType[*authoring.AlreadyAttached](err); ok {
+		if name := attachmentLabel(duplicate.Name); name != duplicate.Name {
+			return fmt.Errorf("already attached · %s", name)
+		}
+	}
+	return err
+}
+
 func contentMessage(content base.EditContent) (authoring.Message, error) {
 	value, items := content.Split()
 	message := authoring.Message{Text: value}
@@ -243,7 +267,7 @@ func contentMessage(content base.EditContent) (authoring.Message, error) {
 		message.Attachments = append(message.Attachments, authoring.PlacedAttachment{Attachment: item, Offset: element.At, SpaceAfter: element.Spec.SpaceAfter})
 	}
 	if len(message.Attachments) > 0 {
-		if err := message.ValidateDraft(); err != nil {
+		if err := validateEditorDraft(message); err != nil {
 			return authoring.Message{}, err
 		}
 	}
@@ -285,12 +309,40 @@ func editorDraft(editor *base.Editor) (workbench.Draft, error) {
 		// A missing position already opens at the end, including in older records.
 		return draft, nil
 	}
+	files := composerAttachments(editor.Elements())
 	draft.Selection = &workbench.DraftSelection{
-		Anchor:       workbench.DraftPoint{Line: anchor.Line, Byte: anchor.Byte},
-		Cursor:       workbench.DraftPoint{Line: cursor.Line, Byte: cursor.Byte},
+		Anchor:       savedDraftPoint(anchor, files),
+		Cursor:       savedDraftPoint(cursor, files),
 		PreferRowEnd: cursor.Affinity == text.Backward,
 	}
 	return draft, nil
+}
+
+// Stored positions count full labels. Only the editor sees shortened paths.
+// Elements are atomic, so neither endpoint can fall inside a label.
+func (f composerAttachment) hiddenBytes() int {
+	name := text.Printable(text.SingleLine(f.item.Name))
+	return len("@") + len(name) - len(f.element.Text())
+}
+
+func savedDraftPoint(pos text.Position, files []composerAttachment) workbench.DraftPoint {
+	point := workbench.DraftPoint{Line: pos.Line, Byte: pos.Byte}
+	for _, file := range files {
+		if pos.Line == file.element.Line && pos.Byte >= file.element.End {
+			point.Byte += file.hiddenBytes()
+		}
+	}
+	return point
+}
+
+func editorPosition(point workbench.DraftPoint, files []composerAttachment) text.Position {
+	pos := text.Position{Line: point.Line, Byte: point.Byte}
+	for _, file := range files {
+		if pos.Line == file.element.Line && pos.Byte > file.element.Start {
+			pos.Byte -= file.hiddenBytes()
+		}
+	}
+	return pos
 }
 
 func draftEnd(value string) text.Position {
@@ -307,15 +359,16 @@ func restoreDraftSelection(editor *base.Editor, selection *workbench.DraftSelect
 	if selection == nil {
 		return
 	}
+	files := composerAttachments(editor.Elements())
 	if selection.Anchor != selection.Cursor {
-		editor.SetCursor(text.Position{Line: selection.Anchor.Line, Byte: selection.Anchor.Byte})
+		editor.SetCursor(editorPosition(selection.Anchor, files))
 		editor.Anchor()
 	}
-	affinity := text.Forward
+	cursor := editorPosition(selection.Cursor, files)
 	if selection.PreferRowEnd {
-		affinity = text.Backward
+		cursor.Affinity = text.Backward
 	}
-	editor.SetCursor(text.Position{Line: selection.Cursor.Line, Byte: selection.Cursor.Byte, Affinity: affinity})
+	editor.SetCursor(cursor)
 }
 
 func (c *promptComposer) persistDraft() error {

@@ -1,17 +1,27 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
+	"fmt"
+	"strings"
+	"unicode"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/input"
+	"github.com/Tangerg/oolong/ui/core/keymap"
+	"github.com/Tangerg/oolong/ui/core/text"
+	"github.com/Tangerg/oolong/ui/kit"
 	"github.com/dustin/go-humanize"
 )
 
-func (a *app) attachFile(path string) error {
-	if path != "" {
-		return a.composer.addAttachment(path, nil)
+func (a *app) attachFile(argument string, accept func()) error {
+	if path := strings.TrimLeftFunc(argument, unicode.IsSpace); path != "" {
+		return a.composer.attachPath(path, accept, a.composer.flash)
 	}
+	accept()
 	target := a.composer.Controller().Target()
 	dialog, err := a.attachmentDialog(a.composer.local, func(path string) {
 		if !target.Current(a.composer.Controller()) {
@@ -21,7 +31,7 @@ func (a *app) attachFile(path string) error {
 		if !a.focusPrompt() {
 			return
 		}
-		if err := a.composer.addAttachment(path, nil); err != nil {
+		if err := a.composer.attachPath(path, nil, a.composer.flash); err != nil {
 			a.status.warn(err.Error())
 		}
 	})
@@ -66,13 +76,32 @@ func (a *app) showAttachments() error {
 		a.status.tell("the draft has no attachments")
 		return nil
 	}
-	picker := newPickerDialog(pickerDialogConfig[composerAttachment]{
-		stack: a.stack, title: "Attachments", verb: always[composerAttachment]("detach"),
+	const showPath keymap.Action = "attachment path"
+	const pathPreviewRows = 2
+	var keys keymap.Map
+	keys.Bind(showPath, input.Chord{Code: input.Tab})
+	keys.SetPressOnly(showPath, true)
+	detail := func(file composerAttachment) string {
+		return file.item.MimeType + format.Separator + humanize.IBytes(uint64(file.item.Size))
+	}
+	theme := a.stack.theme
+	var picker *pickerDialog[composerAttachment]
+	picker = newPickerDialog(pickerDialogConfig[composerAttachment]{
+		stack: a.stack, title: fmt.Sprintf("Attachments · %d/%d", len(files), authoring.MaxMessageAttachments),
+		verb: always[composerAttachment]("detach"),
 		pickerConfig: pickerConfig[composerAttachment]{
 			placeholder: "search attached files",
+			paths:       true,
 			label:       func(file composerAttachment) string { return file.item.Name },
-			detail: func(file composerAttachment) string {
-				return file.item.MimeType + format.Separator + humanize.IBytes(uint64(file.item.Size))
+			detail:      detail,
+			previewRows: pathPreviewRows,
+			preview: func(file composerAttachment, width int) kit.Stack {
+				width -= previewInset(theme.Glyphs)
+				path := text.Of(text.SingleLine(file.item.Name), theme.Text)
+				if path.Width()+columnGap+text.Width(detail(file)) <= width {
+					return nil
+				}
+				return previewLines(path.Preview(width, pathPreviewRows, theme.Glyphs.Ellipsis), theme.Glyphs)
 			},
 			choose: func(file composerAttachment) {
 				if !a.focusPrompt() {
@@ -82,8 +111,24 @@ func (a *app) showAttachments() error {
 					a.status.warn("the draft has changed, open the attachments again")
 					return
 				}
-				a.flashPrompt("detached " + file.item.Name)
+				a.flashPrompt("detached " + attachmentLabel(file.item.Name))
 			},
+		},
+		keys: &keys,
+		hints: func() []keyHint {
+			if _, ok := picker.picker.List().Current(); !ok {
+				return nil
+			}
+			return []keyHint{{key: firstKey(&keys, showPath), label: "path", action: showPath}}
+		},
+		do: func(keymap.Action) bool {
+			if file, ok := picker.picker.List().PresentedCurrent(); ok {
+				a.reader.open(nil, readerDocument{
+					Title: "Attachment path", Detail: detail(file),
+					Sections: []toolSection{{Style: toolSectionCode, Text: cmp.Or(file.item.Path, file.item.Name)}},
+				})
+			}
+			return true
 		},
 	})
 	a.inputDialog = picker.dialog

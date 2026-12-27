@@ -26,6 +26,10 @@ type Message struct {
 	Attachments []PlacedAttachment `json:"attachments"`
 }
 
+type AlreadyAttached struct{ Name string }
+
+func (e *AlreadyAttached) Error() string { return e.Name + " is already attached" }
+
 func (m Message) ValidateForSend() error {
 	if !m.HasInput() {
 		return errors.New("message is empty")
@@ -58,7 +62,7 @@ func (m Message) ValidateDraft() error {
 			return fmt.Errorf("message attachment %d: expected one file or restored draft reference", i+1)
 		}
 		if _, duplicate := paths[attachment.SourceKey()]; duplicate {
-			return fmt.Errorf("%s is already attached", attachment.Name)
+			return &AlreadyAttached{Name: attachment.Name}
 		}
 		if _, duplicate := ids[attachment.ID]; duplicate {
 			return fmt.Errorf("message repeats attachment id %q", attachment.ID)

@@ -217,11 +217,7 @@ func (c *commandCatalog) addLocal(command localCommand, shortcut string, host *a
 		return err
 	}
 	return c.add(extensions.HostNamespace, command.Descriptor, shortcut, func(argument string, accept func()) {
-		if !command.StagesDraft {
-			accept()
-			argument = strings.TrimLeftFunc(argument, unicode.IsSpace)
-		}
-		err := runLocalCommandSafely(command, host, argument)
+		err := runLocalCommandSafely(command, host, argument, accept)
 		if errors.Is(err, errCommandUsage) {
 			err = command.Descriptor.Arguments.UsageError(command.Descriptor.Name)
 		}
@@ -289,13 +285,17 @@ func executeCommandSafely(ctx context.Context, command extensions.SlashCommand, 
 	return command.Execute(ctx, request)
 }
 
-func runLocalCommandSafely(command localCommand, host *app, argument string) (err error) {
+func runLocalCommandSafely(command localCommand, host *app, argument string, accept func()) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			err = fmt.Errorf("command /%s panicked: %v", command.Descriptor.Name, recovered)
 		}
 	}()
-	return command.Run(host, argument)
+	if command.Stage != nil {
+		return command.Stage(host, argument, accept)
+	}
+	accept()
+	return command.Run(host, strings.TrimLeftFunc(argument, unicode.IsSpace))
 }
 
 func (c *commandCatalog) invocation(name, argument string, host *app) (registeredCommand, error) {

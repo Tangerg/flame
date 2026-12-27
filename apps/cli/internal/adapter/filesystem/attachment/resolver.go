@@ -49,11 +49,11 @@ func (r *Resolver) Resolve(ctx context.Context, input string) (authoring.Attachm
 	}
 	canonical, info, header, err := r.inspect(input)
 	if err != nil {
-		return authoring.Attachment{}, fmt.Errorf("could not attach %s: %w", input, localfile.Unusable(err))
+		return authoring.Attachment{}, &fs.PathError{Op: "could not attach", Path: input, Err: localfile.Unusable(err)}
 	}
 	file, ok := r.project(canonical, info, header)
 	if !ok {
-		return authoring.Attachment{}, fmt.Errorf("could not attach %s: only text and images can be attached", input)
+		return authoring.Attachment{}, &fs.PathError{Op: "could not attach", Path: input, Err: errors.New("only text and images can be attached")}
 	}
 	return file, nil
 }

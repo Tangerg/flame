@@ -120,8 +120,11 @@ never go out by themselves.
   Each preview uses a separate editor. Editing or submitting the preview
   commits it without mixing undo histories.
   Drafts and stashes store the selection anchor and caret
-  as logical lines and UTF-8 byte offsets within each line, including inline
-  labels. At a shared soft-wrap offset, `preferRowEnd` keeps the caret on the
+  as logical lines and UTF-8 byte offsets within each line, counting full
+  inline file names. The composer translates both endpoints at save and
+  restore so shortening a label never changes a stored position. The
+  attachment itself remains the value of the Oolong element.
+  At a shared soft-wrap offset, `preferRowEnd` keeps the caret on the
   earlier row when there is space for it.
   A missing position means the end of the prompt.
   Session activation saves position changes but transfers only edited content
@@ -140,10 +143,16 @@ never go out by themselves.
   its natural row count still covers the full draft. Only a visible editor
   with overflow takes the wheel. Its marker uses the same Oolong scroll
   controller and fits in the padding, keeping the text width stable as
-  the draft grows. Each draft keeps the revision and geometry of its last
-  full editor frame. On resize the shell uses Oolong's caret layout to
-  preserve a reading position within the same revision or reveal the
-  caret after a new edit.
+  the draft grows. Each [draft viewport](internal/delivery/terminal/draft_viewport.go)
+  keeps the revision and geometry of its last full editor frame. The
+  shell and dashboard measure the available rows before painting. On
+  resize or when a warning takes space, the editor uses Oolong's caret
+  layout to preserve a reading position within the same revision or
+  reveal the caret after a new edit.
+  A command that needs the original draft controls when to consume it.
+  `/attach <path>` checks the file, model capabilities and draft limits
+  before replacing the command. A rejection stays with that version of
+  the draft. Background notices keep their own reading time.
   [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)
   are painted from the attached transcript. Accepting a visible suffix
   checks the prompt origin and caret again before one editor transaction.

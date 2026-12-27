@@ -587,7 +587,7 @@ func (s *statusView) live() bool { return s.offline || s.phase == statusActive }
 // said is the notice, or else the problem that lasts. The search bar reports
 // its own count, so it stands in for a notice as well.
 func (s *statusView) said(finding bool) (markedText, bool) {
-	latest := s.notice
+	latest := s.notice.current()
 	if latest.empty() || finding {
 		latest = newWarning(s.problem)
 	}

@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"cmp"
+	"image"
 	"slices"
 	"strings"
 
@@ -41,6 +42,7 @@ type agentDashboard struct {
 	notices         notices
 
 	theme            kit.Theme
+	areas            []image.Rectangle
 	said             notice
 	previewWorkspace string
 	activeRunID      string

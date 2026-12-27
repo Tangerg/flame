@@ -12,6 +12,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
+	"github.com/Tangerg/oolong/ui/core/clipboard"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/uitest/ptytest"
 )
@@ -982,6 +983,58 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "❯ other+!", "esc deselect")
 	writeTerminalInput(t, s, "O")
 	waitForVisibleTerminalText(t, s, "❯ Other+!")
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveSameNamedAttachmentsKeepTheirIdentity(t *testing.T) {
+	local := t.TempDir()
+	const path = "/2026-12-27/巡检记录/定期任务/每小时/报告/日志/集群核对日志.md"
+	for city, data := range map[string]string{"上海": "FIRST_CITY", "杭州": "SECOND_CITY"} {
+		name := filepath.Join(local, city+path)
+		if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--cwd", local)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "/attach 上海"+path+"\r")
+	waitForVisibleTerminalText(t, s, "@上海/", "1 attachment")
+	writeTerminalInput(t, s, "/attach 杭州"+path+"\r")
+	waitForVisibleTerminalText(t, s, "@上海/", "@杭州/", "2 attachments")
+	writeTerminalInput(t, s, "\x1bx")
+	waitForVisibleTerminalText(t, s, "Attachments", "上海"+path)
+	writeTerminalInput(t, s, "\x1b[B")
+	waitForVisibleTerminalText(t, s, "杭州"+path)
+	writeTerminalInput(t, s, "上海")
+	waitForVisibleTerminalText(t, s, "❯ 上海", "上海"+path)
+	writeTerminalInput(t, s, "\t")
+	waitForVisibleTerminalText(t, s, "Attachment path", "上海", "y copy")
+	writeTerminalInput(t, s, "y")
+	waitForVisibleTerminalText(t, s, "copied to the clipboard")
+	name, err := filepath.EvalSymlinks(filepath.Join(local, "上海"+path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var channel clipboard.Channel
+	copied, err := channel.Copy(clipboard.System, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ptytest.RequireContains(t, s.Transcript().Bytes(), copied)
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "Attachments", "❯ 上海", "上海"+path)
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "detached 上海/", "1 attachment", "@杭州/")
+	writeTerminalInput(t, s, "\x1f")
+	waitForVisibleTerminalText(t, s, "@上海/", "@杭州/", "2 attachments")
+	writeTerminalInput(t, s, "Compare the logs")
+	view := submitPTYTurn(t, s, observePTYRuntime(t, hosted.remote), 1)
+	requireStoredAttachments(t, hosted.remote, view.Info.ID, "FIRST_CITY", "SECOND_CITY")
+	waitForVisibleTerminalText(t, s, "1. @集群核对日志.md · 10 B", "2. @集群核对日志.md · 11 B", "input received")
 	quitInteractiveSession(t, s)
 }
 

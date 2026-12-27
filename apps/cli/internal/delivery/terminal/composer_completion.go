@@ -40,7 +40,8 @@ func (c *promptCompletion) candidateRow(view base.RowView, row base.Row[base.Can
 // completedEditor is an editor with the suggestions for the text at its cursor.
 type completedEditor struct {
 	*kit.Editor
-	popup *base.Completion
+	popup    *base.Completion
+	viewport *scene.Snapshot[draftViewport]
 }
 
 // promptCompletion suggests commands and files to the editors of one composer.
@@ -98,7 +99,7 @@ func newPromptCompletion(cfg promptCompletionConfig) *promptCompletion {
 
 func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 	draft := editor.Controller()
-	return completedEditor{Editor: editor, popup: base.NewCompletion(base.CompletionConfig{
+	popup := base.NewCompletion(base.CompletionConfig{
 		Look: c.theme.Look(), Keys: c.choices, ClickAccept: true, Editor: draft, Source: c.lookup,
 		Row:          c.candidateRow,
 		CurrentToken: func() (base.Token, bool) { return c.currentToken(draft) },
@@ -119,7 +120,8 @@ func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 			}
 			draft.Replace(token.Line, token.Start, token.End, value)
 		},
-	})}
+	})
+	return completedEditor{Editor: editor, popup: popup, viewport: new(scene.Snapshot[draftViewport])}
 }
 
 // present shows the suggestions of the composer's current editor.
@@ -257,7 +259,13 @@ func (c *promptCompletion) filesTitle() string {
 func (c *promptComposer) attachMention() (fileCompletion, error) {
 	folder, err := c.local.folder()
 	return fileCompletion{folder: folder, hint: "attach", accept: func(path string, token base.Token) error {
-		return c.addAttachment(path, &token)
+		item, err := c.resolveAttachment(path)
+		if err != nil {
+			return err
+		}
+		c.Controller().ReplaceElement(token.Line, token.PrefixStart(), token.End, fileSpec(item, true))
+		c.flash(attachmentNotice(item))
+		return nil
 	}}, err
 }
 

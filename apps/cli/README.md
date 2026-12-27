@@ -147,7 +147,7 @@ window, a second line of text takes precedence over the shortcut hints.
 | Search prompt history | `Alt+R` or `/history` opens search. Repeat `Alt+R` to cycle through matches. `Enter` recalls the whole prompt, including files. In a nonempty composer this opens a preview until you edit or send it. |
 | Insert earlier text | In the main composer's history search, `Tab` inserts the selected prompt's text at the caret or replaces your selection. Files from history stay behind. Undo with `Ctrl+_`. |
 | Add files | Type `@`, press `Alt+O` or run `/attach` to search the files of the workspace, except those that Git ignores. Choose one to insert at the caret, or run `/attach <path>`. |
-| Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Enter` to detach one, `Esc` to keep it or `Ctrl+_` in the composer to undo a removal. `/detach` also accepts a number, name or `all`. |
+| Inspect or remove files | `Alt+X`, `/attachments` or `/files` lists names, types and sizes. Filter and press `Tab` to read the path, `Enter` to detach one or `Esc` to leave it in place. `Ctrl+_` in the composer undoes a removal. `/detach` also accepts a number, name or `all`. |
 | Stash a draft with its attachments | `Ctrl+S` or `Alt+S`. On an empty composer the same key restores and removes the newest stash. Use `/stashes` to restore a copy, or `Alt+D` there to delete one. Both restore the caret and selection, even after a restart. |
 | Review queued follow-ups | `Ctrl+;` opens the queue. Point at a prompt to send, edit or remove it with the mouse. When prompts are waiting, `Up` on an empty composer selects the newest one and `Enter` opens it for editing. Each edit starts with fresh undo history. In the editor, `Esc` or `Ctrl+C` discards the edit and keeps the queued prompt and active Run. |
 | Open commands, switch sessions, or choose a model | `Ctrl+P`, `Ctrl+R`, or `Shift+Tab` |
@@ -266,6 +266,14 @@ available key. On terminals that report key transitions, holding a
 shortcut cannot confirm a second action or carry it into a new control.
 Terminals sending identical bytes for repeated presses cannot distinguish
 these gestures.
+
+If `/attach <path>` fails, edit the path in place and try again. This
+also works in Agent Dashboard. The inline label shortens long paths,
+keeping the filename in view. In the main composer, press `Alt+X` and
+filter by any part of the name. Press `Tab` to read the full local path
+or the name of a restored file. Press `y` there to copy it or `Esc` to
+return to the filtered list. When the recorded message has more than
+one file with the same label, the conversation shows their order and sizes.
 
 Stashes, history and queued drafts retain each inline file position.
 Cutting a line with Ctrl+U and restoring it with Ctrl+Y keeps its files in

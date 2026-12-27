@@ -22,7 +22,6 @@ type promptHistoryCursor = base.HistoryCursor[authoring.Message, promptDraft]
 
 type promptDraft struct {
 	editor           completedEditor
-	viewport         *scene.Snapshot[draftViewport]
 	revision         uint64
 	foldedPaste      string
 	suggestionHidden bool
@@ -34,7 +33,6 @@ func (p *promptView) currentDraft() promptDraft {
 	}
 	draft := promptDraft{
 		editor:           p.composer.completedEditor,
-		viewport:         p.viewport,
 		revision:         p.composer.Controller().Revision(),
 		suggestionHidden: p.hiddenSuggestion.Current(p.composer.Controller()),
 	}

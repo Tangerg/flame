@@ -20,11 +20,6 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-type draftViewport struct {
-	shell, field image.Point
-	revision     uint64
-}
-
 type promptView struct {
 	theme      kit.Theme
 	box        kit.Box
@@ -58,15 +53,13 @@ type promptView struct {
 
 	suggestion       scene.Snapshot[shownSuggestion]
 	draftPreview     scene.Snapshot[base.EditTarget]
-	viewport         *scene.Snapshot[draftViewport]
 	hiddenSuggestion base.EditTarget
 	paste            *pastePreview
 }
 
 func newPromptView(theme kit.Theme, router *keyRouter, composer *promptComposer, options authoring.RunOptions) *promptView {
 	p := &promptView{
-		viewport: new(scene.Snapshot[draftViewport]),
-		theme:    theme, composer: composer, keys: router.application, reading: router.reading, pending: &router.pending, focus: base.DefaultFocusKeys(),
+		theme: theme, composer: composer, keys: router.application, reading: router.reading, pending: &router.pending, focus: base.DefaultFocusKeys(),
 		box: kit.Box{Theme: theme, Frame: kit.Frame{Padding: layout.Symmetric(0, 1)}},
 	}
 	p.rows = scene.NewGroup(scene.GroupConfig{
@@ -113,11 +106,6 @@ func (p *promptView) showEditor(draft promptDraft) {
 	p.paste = nil
 	p.hiddenSuggestion = base.EditTarget{}
 	unchanged := draft.revision == c.Controller().Revision()
-	if unchanged && draft.viewport != nil {
-		p.viewport = draft.viewport
-	} else {
-		p.viewport = new(scene.Snapshot[draftViewport])
-	}
 	if unchanged {
 		if draft.foldedPaste != "" {
 			p.paste = &pastePreview{target: c.Controller().Target(), label: draft.foldedPaste}
@@ -136,51 +124,6 @@ func (p *promptView) showEditor(draft promptDraft) {
 }
 
 func (p *promptView) Element() scene.Element { return p.rows.Element() }
-
-// Give the editor and its scroll thumb the same target at the new width.
-// Moving the caret itself would split the undo group.
-func (p *promptView) reflowDraft(space image.Point) {
-	view := p.viewport.Value()
-	editor := p.composer.Controller()
-	if space == view.shell || editor.Empty() || p.pasteCollapsed() {
-		return
-	}
-	anchor, rows := editor.Cursor(), 1
-	// Preserve a manual scroll only within the same revision. Expanding
-	// a paste after a resize must reveal the new insertion point.
-	if view.revision == editor.Revision() && view.field.X > 0 && view.field.Y > 0 {
-		first, fromOK := editor.At(0, 0, view.field.X)
-		last, toOK := editor.At(view.field.X-1, view.field.Y-1, view.field.X)
-		if fromOK && toOK && (anchor.Compare(first) < 0 || anchor.Compare(last) > 0) {
-			anchor, rows = first, composerMaxRows
-		}
-	}
-	// A paste normally ends here. Let the editor reveal its own last row
-	// without wrapping the entire paste a second time.
-	value := editor.Text()
-	if anchor.Compare(draftEnd(value)) == 0 {
-		editor.Scroll().ToBottom()
-		return
-	}
-	if densityForShell(space.X, space.Y).usesMinimalPrompt() {
-		space.Y = 1
-	}
-	field, _ := p.editorArea(space, p.interrupts.shortcut())
-	width := field.Dx() - text.Width(p.theme.Glyphs.Prompt())
-	if width <= 0 {
-		return
-	}
-	lines := make([]text.Line, 0, anchor.Line+1)
-	for line := range strings.SplitSeq(value, "\n") {
-		lines = append(lines, text.Line{{Text: line}})
-		if len(lines) > anchor.Line {
-			break
-		}
-	}
-	projection := text.NewLayout(text.LayoutConfig{Lines: lines, Width: width, ReserveCaret: true})
-	row := projection.Caret(anchor).Y
-	editor.Scroll().Reveal(row, row+rows-1)
-}
 
 func (p *promptView) HeightForWidth(width int) int {
 	if rows := p.readingRows(); rows > 0 {

@@ -37,16 +37,6 @@ func (a *app) showAgentHistory(d *agentDashboard) error {
 	return err
 }
 
-func (d *agentDashboard) attachFile(path string) error {
-	insertion, err := d.editor.resolveAttachment(path)
-	if err != nil {
-		return err
-	}
-	d.editor.attach(insertion.item, nil)
-	d.notices.tell(insertion.notice())
-	return nil
-}
-
 func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 	current := a.agentDraftCurrent(d)
 	dialog, err := a.attachmentDialog(d.editor.local, func(path string) {
@@ -55,7 +45,7 @@ func (a *app) chooseAgentAttachment(d *agentDashboard) error {
 			return
 		}
 		if d.focusEditor() {
-			if err := d.attachFile(path); err != nil {
+			if err := d.editor.attachPath(path, nil, d.notices.tell); err != nil {
 				d.notices.warn(err.Error())
 			}
 		}

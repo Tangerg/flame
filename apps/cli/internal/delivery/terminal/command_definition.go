@@ -45,19 +45,20 @@ func splitCommandArgument(value string) (identity, remainder string, ok bool) {
 }
 
 type localCommand struct {
-	Shortcut    keymap.Action
-	StagesDraft bool
-	Descriptor  extensions.CommandDescriptor
-	Available   func(*app) extensions.CommandAvailability
-	Run         func(*app, string) error
+	Shortcut   keymap.Action
+	Descriptor extensions.CommandDescriptor
+	Available  func(*app) extensions.CommandAvailability
+	Run        func(*app, string) error
+	// Stage sees the original draft and decides when to consume the command.
+	Stage func(*app, string, func()) error
 }
 
 func (l localCommand) validate() error {
 	if err := l.Descriptor.Validate(); err != nil {
 		return err
 	}
-	if l.Run == nil {
-		return fmt.Errorf("slash command %q has no handler", l.Descriptor.Name)
+	if (l.Run == nil) == (l.Stage == nil) {
+		return fmt.Errorf("slash command %q needs exactly one handler", l.Descriptor.Name)
 	}
 	return nil
 }

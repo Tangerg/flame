@@ -224,12 +224,17 @@ func TestInteractiveLongFailureLeavesTheComposerUsable(t *testing.T) {
 	}
 	missing := strings.Repeat("a-folder-that-is-not-there/", 6)
 	writeTerminalInput(t, session, "/attach "+missing+"notes.txt\r")
-	waitForVisibleTerminalText(t, session, "could not attach", "no such file or directory", "ctrl+c stop")
+	waitForVisibleTerminalText(t, session, "could not attach", "no such file or directory", "/attach ", "[stop]")
 	for _, size := range []ptytest.Size{{Cols: 60, Rows: 9}, {Cols: 24, Rows: 5}, {Cols: 60, Rows: 9}} {
 		if err := session.Resize(size); err != nil {
 			t.Fatal(err)
 		}
-		waitForVisibleTerminalText(t, session, "❯")
+		waitForVisibleTerminalText(t, session, "❯", "no such file", "[stop]", "notes.txt")
+	}
+	writeTerminalInput(t, session, "\x03")
+	cleared := waitForVisibleTerminalText(t, session, "Ask flame", "ctrl+c stop")
+	if strings.Contains(strings.Join(cleared.Rows(), "\n"), "could not attach") {
+		t.Fatal("the cleared command still obscures the run")
 	}
 	writeTerminalInput(t, session, "\x15follow up")
 	waitForVisibleTerminalText(t, session, "❯ follow up")
@@ -1281,10 +1286,27 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	// The command can already be offered for "/a". Tab accepts only the
 	// selection presented for the editor's current query.
 	waitForVisibleTerminalText(t, session, "/att ", "/attach", "enter run")
-	writeTerminalInput(t, session, "\tbrief.txt\r")
+	writeTerminalInput(t, session, "\tbrief.txz\r")
+	waitForVisibleTerminalText(t, session, "/attach brief.txz", "no such file or directory")
+	if err := session.Resize(ptytest.Size{Cols: 24, Rows: 5}); err != nil {
+		t.Fatal(err)
+	}
+	target := "in …/" + filepath.Base(source.Workspace.Path)
+	waitForVisibleTerminalText(t, session, "New ", target, "/attach brief.txz", "no such file")
+	writeTerminalInput(t, session, "\x7ft\r")
+	waitForVisibleTerminalText(t, session, "New ", target, "@brief.txt", "1 attachment")
+	if err := session.Resize(ptytest.Size{Cols: 105, Rows: 27}); err != nil {
+		t.Fatal(err)
+	}
 	waitForVisibleTerminalText(t, session, "attached brief.txt", "@brief.txt")
 	writeTerminalInput(t, session, "/attach brief.txt\r")
-	waitForVisibleTerminalText(t, session, "already attached", "@brief.txt")
+	waitForVisibleTerminalText(t, session, "already attached", "@brief.txt", "/attach brief.txt")
+	// Undo the rejected command without removing the original attachment.
+	writeTerminalInput(t, session, "\x1f")
+	restored := waitForVisibleTerminalText(t, session, "@brief.txt", "enter send")
+	if strings.Contains(strings.Join(restored.Rows(), "\n"), "already attached") {
+		t.Fatal("the rejected command still covers the restored draft")
+	}
 	writeTerminalInput(t, session, "/files\r")
 	waitForVisibleTerminalText(t, session, "Attachments", "1. brief.txt")
 	writeTerminalInput(t, session, "\x1b")
@@ -1925,6 +1947,34 @@ func terminalLabelCell(t *testing.T, screen *ptytest.Screen, label string) (x, y
 	}
 	t.Fatalf("no visible cell for %q", label)
 	return 0, 0
+}
+
+func TestInteractiveAttachmentRetryKeepsThePathInReach(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	local := t.TempDir()
+	folder := strings.Repeat("archive-current-directory/", 14)
+	if err := os.MkdirAll(filepath.Join(local, folder), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(local, folder, "核对日志-末尾.md"), []byte("LOCAL_LOG"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 65, Rows: 13}, nil, "--cwd", local)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "\x1b[200~/attach "+folder+"核对日志-末尾.mz\x1b[201~")
+	waitForVisibleTerminalText(t, s, "/核对日志-末尾.mz", "enter run")
+	writeTerminalInput(t, s, "\r")
+	// The warning takes another row. The path must stay visible in the editor.
+	waitForVisibleTerminalText(t, s, "no such file or directory", "/核对日志-末尾.mz", "enter run")
+	writeTerminalInput(t, s, "\x7fd\r")
+	waitForVisibleTerminalText(t, s, "@…/archive-current-directory/核对日志-末尾.md", "1 attachment", "enter send")
+	writeTerminalInput(t, s, "Verify filed\x1b[1;2D\x13")
+	waitForVisibleTerminalText(t, s, "1 stashed", "Ask flame")
+	writeTerminalInput(t, s, "\x13s")
+	waitForVisibleTerminalText(t, s, "核对日志-末尾.md Verify files", "1 attachment")
+	view := submitPTYTurn(t, s, observePTYRuntime(t, hosted.remote), 1)
+	requireStoredAttachments(t, hosted.remote, view.Info.ID, "LOCAL_LOG")
+	quitInteractiveSession(t, s)
 }
 
 func TestInteractiveAttachmentCompletionUndoesToTheOriginalQuery(t *testing.T) {
