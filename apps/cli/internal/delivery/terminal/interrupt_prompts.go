@@ -3,6 +3,8 @@ package terminal
 import (
 	"errors"
 	"fmt"
+	"image"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -12,6 +14,7 @@ import (
 	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/program"
+	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -85,6 +88,24 @@ func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p.approvalDialog = p.newDecisionSheet(decisionSheetConfig{
 		title: "Approval", content: p.approvalPane.Element(), keys: p.approvalKey, hints: p.approvalHints,
 		form: func() *kit.Form { return p.approvalPane.form },
+		shortTitle: func(width int) string {
+			if a := p.approval; a != nil && a.Tool != nil && text.Width(a.Title) > width {
+				return statusLineText(a.Tool.Name)
+			}
+			return ""
+		},
+		hiddenAnswer: func(width int) string {
+			if c := p.approvalPane.choice; c != nil && !c.rows.shows(c.Selected()) {
+				return strings.ToLower(c.action().compact(c.edited, width))
+			}
+			return ""
+		},
+		footer: func(space image.Point) string {
+			if c := p.approvalPane.choice; c != nil {
+				return c.scopeLabel(space.X, p.theme.Glyphs.Taken)
+			}
+			return ""
+		},
 		write: func(event input.Event) bool {
 			return p.approval != nil && p.write(p.approvalDialog.Dialog, p.approvalPane.choice.rows, event)
 		},

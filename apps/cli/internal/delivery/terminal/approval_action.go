@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	"github.com/Tangerg/oolong/ui/core/text"
 )
 
 // Editing leaves the verdict open, so it carries neither decision nor scope.
@@ -29,9 +30,7 @@ func approvalOptions(approval *conversation.Approval, scope int) []approvalActio
 	return options
 }
 
-// label keeps the scope apart, so that a caller can stress how far a lasting
-// verdict reaches.
-func (action approvalAction) label(edited bool) (verdict, scope string) {
+func (action approvalAction) verb(edited bool) (verdict string) {
 	switch action.decision {
 	case protocol.DecisionAllow:
 		verdict = "Allow"
@@ -45,14 +44,47 @@ func (action approvalAction) label(edited bool) (verdict, scope string) {
 		}
 	default:
 		if edited {
-			return "Edit arguments again", ""
+			return "Edit arguments again"
 		}
-		return "Edit arguments first", ""
+		return "Edit arguments first"
+	}
+	return verdict
+}
+
+// label keeps the scope apart, so that a caller can stress how far a lasting
+// verdict reaches.
+func (action approvalAction) label(edited bool) (verdict, scope string) {
+	verdict = action.verb(edited)
+	if action.decision == "" {
+		return verdict, ""
 	}
 	if action.remember == "" {
 		return verdict + " once", ""
 	}
 	return "Always " + strings.ToLower(verdict), " " + rememberedSpan(action.remember)
+}
+
+func (action approvalAction) compact(edited bool, width int) string {
+	if action.decision == "" {
+		label := "Edit arguments"
+		if edited {
+			label = "Edit again"
+		}
+		if text.Width(label) > width {
+			return "Edit"
+		}
+		return label
+	}
+	if label, _ := action.label(edited); text.Width(label) <= width {
+		return label
+	}
+	if label, _ := action.label(false); text.Width(label) <= width {
+		return label
+	}
+	if action.remember != "" {
+		return action.verb(false) + "+save"
+	}
+	return action.verb(false)
 }
 
 func rememberedSpan(scope protocol.ApprovalRuleScope) string {

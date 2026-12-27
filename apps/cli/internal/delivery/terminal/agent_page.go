@@ -39,7 +39,7 @@ func (s *sessionCenterPane) page() scene.Element {
 	s.group = scene.NewGroup(scene.GroupConfig{
 		Items: []scene.Item{
 			paint(s.drawDashboardHeader), {Element: s.picker.Element()}, paint(s.drawAgent), paint(d.drawNotice), {Element: s.agentInput()},
-			{Element: newKeyHintRow(s.theme, s.dashboardHints, s.clickHint)}, {Element: d.completion.panel.Element()},
+			{Element: scene.NewElement(keyHintRow(s.theme, s.dashboardHints, s.clickHint))}, {Element: d.completion.panel.Element()},
 		},
 		Layout: func(scene.Space, []scene.Item) []image.Rectangle { return d.areas },
 		Element: scene.ElementConfig{

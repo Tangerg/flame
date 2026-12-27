@@ -66,7 +66,7 @@ func (w *workspaceScene) dialog(config dialogConfig) *dialogFrame {
 			Items: []scene.Item{
 				{Element: config.content},
 				{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { drawNotice(frame.View, d.said()) }})},
-				{Element: newKeyHintRow(w.theme, d.keys, d.run)},
+				{Element: scene.NewElement(keyHintRow(w.theme, d.keys, d.run))},
 			},
 			Element: scene.ElementConfig{Measure: layout.MeasureRows(d.height), Preview: d.pass},
 			Layout:  d.arrange,

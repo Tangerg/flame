@@ -641,7 +641,15 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 
 func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	hosted, respond := startPausedInteractiveModel(t)
-	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 94, Rows: 24}, nil)
+	full := ptytest.Size{Cols: 94, Rows: 24}
+	compact := ptytest.Size{Cols: 16, Rows: 8}
+	session := startTerminalPTY(t, hosted, full, nil)
+	resize := func(size ptytest.Size) {
+		t.Helper()
+		if err := session.Resize(size); err != nil {
+			t.Fatal(err)
+		}
+	}
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "exercise the question branch\r")
 	waitForVisibleTerminalText(t, session, "working", "ctrl+c stop")
@@ -673,9 +681,33 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "exercise the question branch", "Question · 1/3", "Review the proposal")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Choose platform", "● 1. Linux", "Your own answer")
-	writeTerminalInput(t, session, "\tFreeBSD\r")
+	writeTerminalInput(t, session, "\tFreeBS")
+	answer := waitForVisibleTerminalText(t, session, "● 3. Other", "FreeBS", "enter submit")
+	writeTerminalInput(t, session, "D"+terminalClickSequence(t, answer, "enter submit"))
+	waitForVisibleTerminalText(t, session, "● 3. Other", "FreeBSD")
+	resize(compact)
+	waitForVisibleTerminalText(t, session, "Q 2/3", "● 3. Other", "❯ FreeBSD", "enter submit")
+	writeTerminalInput(t, session, "\r")
+	waitForVisibleTerminalText(t, session, "Q 3/3", "Unit")
+	resize(ptytest.Size{Cols: 16, Rows: 5})
+	waitForVisibleTerminalText(t, session, "[ ] 1. Unit", "1/2 pgdn")
+	writeTerminalInput(t, session, "1")
+	waitForVisibleTerminalText(t, session, "[x] 1. Unit")
+	writeTerminalInput(t, session, "\x1b[<65;8;4M")
+	waitForVisibleTerminalText(t, session, "[ ] 3. Other")
+	writeTerminalInput(t, session, " ")
+	waitForVisibleTerminalText(t, session, "[ ] 1. Unit")
+	resize(full)
 	waitForVisibleTerminalText(t, session, "Choose checks", "Unit", "Integration", "Your own answer")
-	writeTerminalInput(t, session, "\tLoad\r")
+	writeTerminalInput(t, session, "\tLoad")
+	waitForVisibleTerminalText(t, session, "[x] 3. Other", "Load")
+	resize(compact)
+	waitForVisibleTerminalText(t, session, "Choose", "1/2 pgdn", "[ ] 1. Unit", "[x] 3. Other", "❯ Load")
+	writeTerminalInput(t, session, "\x1b[6~")
+	waitForVisibleTerminalText(t, session, "checks", "2/2 pgup", "[ ] 1. Unit", "[x] 3. Other", "❯ Load")
+	resize(full)
+	waitForVisibleTerminalText(t, session, "Choose checks", "[x] 3. Other", "Load")
+	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "❯ FreeBSD", "❯ Load", "branch completed", "enter send", "keep draft 2!")
 	writeTerminalInput(t, session, " here")
 	waitForVisibleTerminalText(t, session, "keep draft 2 here!")

@@ -266,9 +266,14 @@ never go out by themselves.
   Only Runtime can enter or exit Plan or persist a default or rule. The
   approval form holds the choice, feedback and argument override until
   submission. The heading shortcut selects a one-time answer through the
-  displayed form after checking the field identity and revision.
+  displayed form after checking the field identity and revision. The
+  [decision sheet](internal/delivery/terminal/decision_sheet.go) binds
+  its clickable hints to the displayed form and the revisions of its
+  controls, including the editor for feedback or a custom answer.
   The [decision field](internal/delivery/terminal/approval_choices.go)
   reveals the selection on resize. The wheel scrolls without selecting.
+  Narrow forms place the same editor below the list and use the bottom
+  border for a remembered scope or the question viewport's line range.
   Preview scrolling and restoring the original arguments leave the request
   open. A remembered decision or argument edit requires a Runtime preview.
   Preview errors return to the submitting form. Only its current submission

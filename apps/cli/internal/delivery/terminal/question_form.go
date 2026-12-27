@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -24,9 +25,8 @@ type questionForm struct {
 	choices  *wordedChoices
 	single   *base.Select[questionChoice]
 	multiple *base.MultiSelect[questionChoice]
-	// words is a free answer, or what the user adds to a choice. They stand on
-	// the row of the worded choice and take it, so they are never typed and
-	// then left behind. The remarked choice can carry them too.
+	// words is a free answer, or what the user adds to a choice. Typing
+	// selects the worded choice. The remarked choice can carry words too.
 	words            *base.Editor
 	worded, remarked questionChoice
 }
@@ -87,11 +87,12 @@ func (p *interruptPrompts) offer(form *questionForm, response questionResponse, 
 	if multiple {
 		form.multiple = base.NewMultiSelect(base.MultiSelectConfig[questionChoice]{Initial: response.taken, OptionsConfig: config})
 		rows.choiceRows = form.multiple
+		form.multiple.Subscribe(rows.reveal)
 	} else {
 		form.single = base.NewSelect(base.SelectConfig[questionChoice]{Initial: response.taken[0], OptionsConfig: config})
 		rows.choiceRows = form.single
 	}
-	rows.mount()
+	rows.mount(p.theme)
 	form.options, form.choices, form.field = options, rows, base.NewField(base.FieldConfig{Control: rows})
 }
 
@@ -114,6 +115,29 @@ func (p *interruptPrompts) questionRow(rows *wordedChoices, options []questionOp
 		}
 		text.Of(mark+" "+row.Item.Label, style).Truncate(room, theme.Glyphs.Ellipsis).Draw(view.View, 0, 0)
 	}
+}
+
+func (f *questionForm) hiddenAnswer(width int) string {
+	rows := f.choices
+	if rows == nil || rows.MaxRows() >= rows.Len() {
+		return ""
+	}
+	if f.single != nil && !rows.shows(rows.Selected()) {
+		label := statusLineText(f.options[rows.Selected()].label)
+		if numbered := numberedLabel(rows.Selected(), label); text.Width(numbered) <= width || text.Width(label) > width {
+			label = numbered
+		}
+		return text.Of(label, f.pane.theme.Text).Truncate(width, f.pane.theme.Glyphs.Ellipsis).String()
+	}
+	if f.multiple != nil {
+		taken := f.multiple.Taken()
+		for index, item := range f.options {
+			if slices.Contains(taken, item.value) && !rows.shows(index) {
+				return fmt.Sprintf("submit (%d)", len(taken))
+			}
+		}
+	}
+	return ""
 }
 
 func (f *questionForm) choosing() bool {
@@ -163,15 +187,13 @@ func (f *questionForm) lacksWords() bool {
 // fit leaves a row for the question itself before it hides choices.
 func (f *questionForm) fit(width, rows int) (complete bool) {
 	wanted := f.pane.HeightForWidth(width)
-	if f.choices == nil {
-		return wanted <= rows
+	if f.choices != nil {
+		shown := f.choices.choiceRows.HeightForWidth(width)
+		wanted += f.choices.Len() - shown
+		// On short screens the position can share the border with no
+		// cost to the question, choices or written answer.
+		f.choices.fit(rows - 1 - (f.HeightForWidth(width) - shown))
 	}
-	shown := f.choices.HeightForWidth(width)
-	if wanted-shown+f.choices.Len() <= rows {
-		f.choices.fit(f.choices.Len())
-		return true
-	}
-	const question = 1 + contentFooterRows
-	f.choices.fit(rows - question - (f.HeightForWidth(width) - shown))
-	return false
+	f.pane.positionOnFrame = wanted > rows
+	return wanted <= rows
 }

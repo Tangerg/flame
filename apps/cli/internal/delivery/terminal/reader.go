@@ -26,6 +26,7 @@ type readerDocument struct {
 	live        bool
 	alternate   string
 	outputLines int
+	detailRows  int
 	shellAction keymap.Action
 	start       readingStart
 }
@@ -76,6 +77,7 @@ type readerPane struct {
 	mode         readerMode
 	title        func() string
 	detail       string
+	detailRows   int
 	outputLines  int
 	prose        bool
 	live         bool
@@ -170,6 +172,7 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 	if placement != nil {
 		r.said = notice{}
 	}
+	r.detailRows = max(document.detailRows, 2)
 	r.detail, r.outputLines = strings.TrimSpace(document.Detail), document.outputLines
 	r.prose, r.live, r.alternate = document.prose, document.live, document.alternate
 	r.shellAction = document.shellAction
@@ -338,7 +341,7 @@ func (r *readerPane) heading(width int) kit.Stack {
 	}
 	name, detail := kit.NewParagraph(r.title(), r.theme.Strong), kit.NewParagraph(r.detail, r.theme.Subtle)
 	name.MaxRows, name.Ellipsis = 2, ellipsis
-	detail.MaxRows, detail.Ellipsis = 2, ellipsis
+	detail.MaxRows, detail.Ellipsis = r.detailRows, ellipsis
 	return kit.Stack{name, detail}
 }
 

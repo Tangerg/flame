@@ -75,12 +75,12 @@ func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, t
 			return scene.Applied, nil
 		},
 	}})
-	hints := newKeyHintRow(theme, func(int) ([]keyHint, keyHint) { return drawer.keyHints(), keyHint{} }, func(action keymap.Action) {
+	hints := keyHintRow(theme, func(int) ([]keyHint, keyHint) { return drawer.keyHints(), keyHint{} }, func(action keymap.Action) {
 		drawer.handleAction(action)
 	})
 	drawer.group = scene.NewGroup(scene.GroupConfig{
 		Element: scene.ElementConfig{Paint: drawer.draw},
-		Items:   []scene.Item{{Element: drawer.list.Element()}, {Element: hints}},
+		Items:   []scene.Item{{Element: drawer.list.Element()}, {Element: scene.NewElement(hints)}},
 		Layout: func(scene.Space, []scene.Item) []image.Rectangle {
 			return []image.Rectangle{drawer.box().InnerRect(drawer.frame.Size()).Add(drawer.frame.Min), drawer.hints}
 		},

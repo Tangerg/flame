@@ -581,9 +581,16 @@ several requests wait together, the frame counts them. A last step then pairs
 each request with your answer and sends nothing until you submit it. A request
 from a subagent names its task.
 
-A choice that takes words has room for them on its own row. Select it and type,
-press `Tab` or click there. While you write, digits are text, and `Up` / `Down`
-go on through the choices. Under Other you write your own answer to a question.
+Select **Other** to write your own answer. You can type on a choice that takes
+text, press `Tab` or click its text field. In a narrow window the field sits
+below the list. While you write, digits are text, and `Up` / `Down` move
+through the choices. Use `PageUp` and `PageDown` to read a long question
+without moving the selection. On a short screen the bottom border shows
+which lines are visible.
+
+Scrolling the list keeps your choices. If you scroll past a selected answer,
+the submit key shows the choice or the total number of checked options.
+Changing a check or editing the text brings that row back into view.
 
 A plan review lists the steps above the decision. To request changes, select
 that choice and describe them. A reason is optional when you reject the plan.
@@ -593,8 +600,8 @@ When Runtime flags a catastrophic command, the form starts on Deny once,
 even if you configured a broader remember scope. You can change the choice.
 The approval shows the command or proposed changes above the decision. If
 only one preview row fits, it shows the first nonblank line of the shell
-command. After an edit, the
-short preview follows the choice between allowing the replacement and
+command. A shortened command keeps its ending. After an edit, the short
+preview follows the choice between allowing the replacement and
 denying the original. In a scrollable comparison, selecting Deny also
 shows the original command next to the choices. The form leaves out raw
 arguments that the preview already shows. Press `Ctrl+F` or click the preview
@@ -603,9 +610,11 @@ Use `PageUp` / `PageDown` or `Ctrl+Home` / `Ctrl+End` to scroll the preview
 without moving the choice. You can allow or deny the request once, or always.
 On an Always row, `Left` and `Right` narrow or widen the rule between this
 session, this workspace and every workspace.
-If the window is too short to list the selected decision, the heading shows
-it with its scope. When the opposite decision is out of sight, click it in
-the heading to select it for this request only.
+In a narrow window, **Allow+save** and **Deny+save** are remembered
+decisions. Look for the selected scope on the bottom border when it does
+not fit beside the choice. If the selected row scrolls out of sight, the
+submit key names the decision. When the heading offers the opposite
+decision, click it to select that choice for this request only.
 Press `Enter` to submit. Before a remembered decision or an edit applies,
 confirm what the rule covers or the arguments that will run.
 **Edit arguments first** opens the tool arguments. Save with

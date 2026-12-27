@@ -32,17 +32,18 @@ func newApprovalChoices(
 	c.List = base.NewList(base.ListConfig[approvalAction]{RowsConfig: base.RowsConfig[approvalAction]{
 		Items: options, Keys: keys, Look: theme,
 		Row: func(view base.RowView, row base.Row[approvalAction]) {
+			width, _ := view.Size()
 			view = c.rows.labelView(view, row.At)
 			style, mark := view.Band(row.Selected), theme.Glyphs.Free
 			if row.Selected {
 				mark = theme.Glyphs.Taken
 			}
-			verdict, scope := row.Item.label(c.edited)
+			verdict, scope := c.caption(row.At, width, mark)
 			reach := style
 			if row.Selected && row.Item.remember == protocol.ApprovalRuleScopeGlobal {
 				reach.FG = theme.Warning.FG
 			}
-			line := append(text.Of(mark+" "+numberedLabel(row.At, verdict), style), text.Of(scope, reach)...)
+			line := append(text.Of(verdict, style), text.Of(scope, reach)...)
 			kit.Split{Start: line, Ellipsis: theme.Glyphs.Ellipsis}.Draw(view.View)
 		},
 	}})
@@ -52,8 +53,48 @@ func newApprovalChoices(
 		verdict, scope := option.label(c.edited)
 		return text.Width(theme.Glyphs.Taken + " " + numberedLabel(row, verdict) + scope)
 	}}
-	c.rows.mount()
+	c.rows.mount(theme)
 	return c
+}
+
+// caption keeps the numbers aligned across the choices. Once the full
+// labels no longer fit, the selected scope moves to the frame.
+func (c *approvalChoices) caption(row, width int, mark string) (string, string) {
+	item, _ := c.At(row)
+	verdict, scope := item.label(c.edited)
+	prefix := mark + " " + numberedLabel(row, "")
+	whole, numbered := true, true
+	for _, option := range c.Items() {
+		label, span := option.label(c.edited)
+		whole = whole && text.Width(prefix+label+span) <= width
+		if option.decision != "" {
+			numbered = numbered && text.Width(prefix+label) <= width
+		}
+	}
+	if column, shown := c.rows.wordsColumn(row, width); shown {
+		width = column - 1
+	}
+	if whole && text.Width(prefix+verdict+scope) <= width {
+		return prefix + verdict, scope
+	}
+	if !numbered || text.Width(prefix+item.verb(false)) > width && item.decision != "" {
+		prefix = mark + " "
+	}
+	return prefix + item.compact(c.edited, width-text.Width(prefix)), ""
+}
+
+func (c *approvalChoices) scopeLabel(width int, mark string) string {
+	action := c.action()
+	if action.remember == "" {
+		return ""
+	}
+	if _, scope := c.caption(c.Selected(), width, mark); scope != "" && c.rows.shows(c.Selected()) {
+		return ""
+	}
+	if span := " " + rememberedSpan(action.remember) + " "; text.Width(span) <= width {
+		return span
+	}
+	return " " + string(action.remember) + " "
 }
 
 // feedbackRow is the denial in force, or the one that feedback already written

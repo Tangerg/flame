@@ -771,11 +771,11 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 	return controls
 }
 
-// newKeyHintRow shows what the keys do next. A click on a hint with an action
+// keyHintRow shows what the keys do next. A click on a hint with an action
 // runs it. The last hint can reserve space for the way back.
-func newKeyHintRow(theme kit.Theme, hints func(int) ([]keyHint, keyHint), act func(keymap.Action)) scene.Element {
+func keyHintRow(theme kit.Theme, hints func(int) ([]keyHint, keyHint), act func(keymap.Action)) scene.ElementConfig {
 	var shown scene.Snapshot[[]footerControl]
-	return scene.NewElement(scene.ElementConfig{
+	return scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
 			keys, last := hints(frame.Bounds().Dx())
 			shown.Stage(frame, drawKeyHints(frame.View, theme, keys, last))
@@ -794,7 +794,7 @@ func newKeyHintRow(theme kit.Theme, hints func(int) ([]keyHint, keyHint), act fu
 			act(action)
 			return event.Result(true)
 		},
-	})
+	}
 }
 
 // readingHints leads with what only the selected entry offers. The shortcut
