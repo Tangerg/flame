@@ -95,8 +95,10 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    replaces the temporary blocks without dropping focus in a live answer.
 5. Keep an approval at its tool Item. Review the Request proposal. Preview
    changes to arguments or remembered rules and send the full answer set
-   with its condition to `runs.respond`. Stop requests cancellation. Keep the
-   command pending until the bound Session shows the Run stopping or finished.
+   with its condition to `runs.respond`. Stop sends the observed Run's cancel
+   condition. Reconnect to the same store with the original command and key.
+   Keep the button held until the bound Session shows the Run stopping or finished.
+   Resolve the original receipt even if the Run has already ended.
    A successful receipt never restarts that read. Only the recorded outcome
    establishes how the Run ended.
 

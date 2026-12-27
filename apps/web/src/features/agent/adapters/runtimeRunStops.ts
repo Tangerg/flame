@@ -1,35 +1,57 @@
-import { isErrorType, type FlameClient } from "@flame/runtime-client";
+import {
+  isErrorType,
+  RunHistoryRemovedError,
+  type Cancellation,
+  type CancelRunRequest,
+  type FlameClient,
+  type MutationPromise,
+} from "@flame/runtime-client";
 import { lineWentDown } from "@/features/agent/application/acrossConnections";
-import { type RunAddress, type RunStops } from "@/features/agent/application/run/runStops";
-import { type RuntimeStream } from "@/features/connection/public/services";
+import type { RunStops } from "@/features/agent/application/run/runStops";
+import type { AgentSessionViewPort } from "@/features/agent/application/session/sessionAccess";
+import type { RuntimeStream } from "@/features/connection/public/services";
 
 // The Run ended or was stopped just before, or it left with its Session or its history.
 const NOTHING_TO_STOP = ["run_finished", "run_stopping", "not_found", "history_changed"] as const;
 
+interface Stop {
+  readonly target: CancelRunRequest;
+  delivery:
+    | "queued"
+    | "accepted"
+    | {
+        client: FlameClient;
+        namespace: string;
+        command: MutationPromise<Cancellation>;
+      };
+}
+
 export class RuntimeRunStops implements RunStops {
+  readonly #pending = new Map<string, Stop>();
+  readonly #listeners = new Set<() => void>();
+  readonly #unsubscribe: () => void;
+  #connection = new AbortController();
+
   constructor(
     private readonly runtimeClient: () => FlameClient,
     private readonly stream: Pick<RuntimeStream, "connectionGeneration" | "reportConnectionLoss">,
+    private readonly view: Pick<AgentSessionViewPort, "getSession" | "subscribeSessions">,
     private readonly onRefused: (sessionId: string, error: unknown) => void,
-  ) {}
+  ) {
+    this.#unsubscribe = view.subscribeSessions(() => this.#releaseObserved());
+  }
 
-  // The Runtime carries an accepted stop out until its Run has ended, so only a refusal ends one.
-  readonly #requested = new Set<string>();
-  readonly #unanswered = new Map<string, RunAddress>();
-  readonly #listeners = new Set<() => void>();
-  #connection = new AbortController();
-
-  request(run: RunAddress): boolean {
-    if (this.#requested.has(run.runId)) return false;
-    this.#requested.add(run.runId);
-    this.#unanswered.set(run.runId, run);
+  request(target: CancelRunRequest): boolean {
+    if (this.#pending.has(target.runId)) return false;
+    const stop: Stop = { target, delivery: "queued" };
+    this.#pending.set(target.runId, stop);
+    void this.#ask(stop);
     this.#notify();
-    void this.#ask(run);
     return true;
   }
 
   isRequested(runId: string): boolean {
-    return this.#requested.has(runId);
+    return this.#pending.has(runId);
   }
 
   readonly subscribe = (listener: () => void) => {
@@ -37,48 +59,79 @@ export class RuntimeRunStops implements RunStops {
     return () => this.#listeners.delete(listener);
   };
 
-  /** Asks a new connection for what the last one left open. */
   resume(): void {
     this.#connection.abort();
     this.#connection = new AbortController();
-    for (const run of this.#unanswered.values()) void this.#ask(run);
+    for (const stop of this.#pending.values()) void this.#ask(stop);
   }
 
-  /** Another store has none of these Runs. */
   forget(): void {
     this.#connection.abort();
     this.#connection = new AbortController();
-    this.#requested.clear();
-    this.#unanswered.clear();
+    this.#pending.clear();
     this.#notify();
   }
 
   dispose(): void {
     this.#connection.abort();
+    this.#unsubscribe();
   }
 
-  async #ask(run: RunAddress): Promise<void> {
+  async #ask(stop: Stop): Promise<void> {
     const generation = this.stream.connectionGeneration();
-    if (!generation) return;
+    const { target, delivery } = stop;
+    if (!generation || delivery === "accepted") return;
     const { signal } = this.#connection;
-    const client = this.runtimeClient();
     try {
-      // Another Runtime process does not know the conditions of the last one.
-      const { condition } = (await client.runs.get(run, signal)).run.actions.cancel;
-      if (condition) await client.runs.cancel({ ...run, condition });
-      this.#unanswered.delete(run.runId);
+      const client = this.runtimeClient();
+      const namespace =
+        delivery === "queued" ? generation.process.storeNamespace : delivery.namespace;
+      let command: MutationPromise<Cancellation>;
+      if (delivery === "queued") command = client.runs.cancel(target, signal);
+      else if (delivery.client === client) command = delivery.command.retry({ signal });
+      else {
+        const identity = { idempotencyKey: delivery.command.idempotencyKey, namespace };
+        command = client.runtime.retryCommand("runs.cancel", identity, target, signal);
+      }
+      stop.delivery = { client, namespace, command };
+      await command;
     } catch (error) {
       if (signal.aborted) return;
       if (lineWentDown(error)) {
         this.stream.reportConnectionLoss(generation);
         return;
       }
-      this.#unanswered.delete(run.runId);
-      this.#requested.delete(run.runId);
+      this.#pending.delete(target.runId);
       this.#notify();
+      if (error instanceof RunHistoryRemovedError) return;
       if (!NOTHING_TO_STOP.some((type) => isErrorType(error, type)))
-        this.onRefused(run.sessionId, error);
+        this.onRefused(target.sessionId, error);
+      return;
     }
+    if (signal.aborted) return;
+    stop.delivery = "accepted";
+    this.#releaseObserved();
+  }
+
+  // Either the receipt or the watch can arrive first. Keep the original command
+  // until confirmed and the Stop button held until the view catches up.
+  #releaseObserved(): void {
+    let changed = false;
+    for (const [id, { target, delivery }] of this.#pending) {
+      if (delivery !== "accepted") continue;
+      const view = this.view.getSession(target.sessionId)?.view;
+      const run = view?.runsById.get(id);
+      if (
+        view?.session?.historyId === target.historyId &&
+        run &&
+        !run.stopping &&
+        run.status !== "finished"
+      )
+        continue;
+      this.#pending.delete(id);
+      changed = true;
+    }
+    if (changed) this.#notify();
   }
 
   #notify(): void {

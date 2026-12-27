@@ -22,5 +22,10 @@ export function cancelSessionRun(
   const session = observed?.session;
   const run = observed?.runsById.get(runId);
   if (!session || run?.sessionId !== sessionId || !run.actions.cancel.condition) return false;
-  return stops.request({ sessionId, historyId: session.historyId, runId });
+  return stops.request({
+    sessionId,
+    historyId: session.historyId,
+    runId,
+    condition: run.actions.cancel.condition,
+  });
 }

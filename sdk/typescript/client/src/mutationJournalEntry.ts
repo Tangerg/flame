@@ -46,7 +46,7 @@ export interface PendingRuntimeCommand extends MutationKey {
   readonly method: RuntimeCommandMethod;
 }
 
-function isRuntimeCommandMethod(value: unknown): value is RuntimeCommandMethod {
+export function isRuntimeCommandMethod(value: unknown): value is RuntimeCommandMethod {
   return (
     typeof value === "string" &&
     Object.hasOwn(WIRE_METHOD_POLICY, value) &&

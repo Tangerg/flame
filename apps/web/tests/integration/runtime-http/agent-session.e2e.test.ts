@@ -25,6 +25,7 @@ import { createSystemNotifier } from "@/features/notifications/systemNotifier";
 import { startSystemNotificationRouting } from "@/features/notifications/systemNotificationRouting";
 import { createProviderGate } from "./fakeProvider";
 import { rpcCommandKey, useRuntimeFixture } from "./fixture";
+import { faultUnaryResponse } from "./transportFaults";
 import { MemoryMutationStorage } from "./mutationStorage";
 import {
   awaitRun,
@@ -105,6 +106,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       });
       void rollback.catch(() => {});
       await expect(finished).resolves.toMatchObject({ outcome: { kind: "canceled" } });
+      await expect.poll(() => client.runtime.pendingCommands()).toEqual([]);
+      expect(dependencies.stops.isRequested(active.runId)).toBe(true);
       const replaced = await fixture.client.history.rollback(
         await fixture.client.history.preview({
           ...sessionKey(active),
@@ -119,6 +122,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       delayed = false;
       await access.synchronizeRewrittenSessionView(sessionId, restored);
       await expect(rollback).rejects.toMatchObject({ data: { code: "history_changed" } });
+      expect(dependencies.stops.isRequested(active.runId)).toBe(false);
       expect(rollbacks).toBe(0);
       const kept = (await fixture.client.runs.list({ sessionId })).items;
       expect(kept).toMatchObject([{ id: first.runId, historyId: restored }]);
@@ -255,8 +259,10 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const gate = createProviderGate("E2E_LIVE_CANCEL", { textChunks, finishAfter: finish.promise });
     fixture.providerGate = gate;
     const releaseReceipt = Promise.withResolvers<void>();
+    const calls: string[] = [];
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "runs.get" || method === "runs.cancel") calls.push(method);
       const response = await fetch(url, init);
       if (method === "runs.cancel") await releaseReceipt.promise;
       return response;
@@ -297,6 +303,8 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       await within(retired.promise, "the committed terminal state replacing the preview");
       releaseReceipt.resolve();
       expect((await awaitRun(fixture.client, opening)).outcome?.kind).toBe("canceled");
+      await expect.poll(() => web.agent.dependencies.stops.isRequested(opening.runId)).toBe(false);
+      expect(calls).toEqual(["runs.cancel"]);
       const messages = store.getState().sessions[sessionId]!.view.messages;
       const answers = messages.filter((message) => message.role === "assistant");
       expect(answers).toHaveLength(1);
@@ -332,6 +340,55 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       await client.close();
     }
   }, 30_000);
+
+  it.each(["beforeCommit", "afterCommit"] as const)(
+    "recovers the same Stop command when the connection breaks %s",
+    async (loss) => {
+      const { card } = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+      const sessionId = asSessionId(card.session.id);
+      const gate = createProviderGate("E2E_STOP_RECOVERY");
+      fixture.providerGate = gate;
+      const fault = faultUnaryResponse("runs.cancel", loss);
+      const keys: string[] = [];
+      const client = fixture.createRuntimeClient((url, init) => {
+        if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.cancel") {
+          const key = rpcCommandKey(init?.body);
+          if (!key) throw new Error("Stop did not carry a command key");
+          keys.push(key);
+        }
+        return fault.fetch(url, init);
+      });
+      const web = await openWebConversation(fixture.baseUrl, client, sessionId);
+      try {
+        const opening = await fixture.client.runs.start({
+          target: await fixture.startTarget(sessionId),
+          input: [{ kind: "text", text: gate.marker }],
+        });
+        await within(gate.arrived.promise, "the model request");
+        const { stops, view } = web.agent.dependencies;
+        const live = () => view.getSession(sessionId)?.view.runsById.get(opening.runId);
+        await expect.poll(() => live()?.status).toBe("running");
+        expect(web.agent.access.stopCurrentRootRun()).toBe(true);
+        await within(gate.closed.promise, "the provider observing the Stop");
+        await expect.poll(() => live()?.outcome?.type).toBe("canceled");
+        await expect
+          .poll(() => ({
+            requested: stops.isRequested(opening.runId),
+            pending: client.runtime.pendingCommands().map(({ method }) => method),
+          }))
+          .toEqual({ requested: false, pending: [] });
+        expect(fault.lookups()).toEqual([keys[0]]);
+        expect(keys).toHaveLength(loss === "beforeCommit" ? 2 : 1);
+        expect(new Set(keys).size).toBe(1);
+      } finally {
+        gate.release.resolve();
+        fixture.providerGate = undefined;
+        web.dispose();
+        await client.close();
+      }
+    },
+    30_000,
+  );
 
   it("stops a Run after a reconnect when Stop was pressed without a connection", async () => {
     const gate = createProviderGate("E2E_HELD_STOP");

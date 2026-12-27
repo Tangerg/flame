@@ -173,6 +173,13 @@ lists after reservations and settlements.
 | Task handoff or release                     | Use `retry()` on the entry in `tasks.pendingCommands()` to send its captured task and any approved digest.                                                                                                                                                                                                               |
 | Installed plugin                            | Check `plugins.commands()`. Only a recoverable entry offers `recover()` and `retire()`. Recovery uses the original route and receipt. Retirement requires confirmation of non-dispatch.                                                                                                                                  |
 
+Pass the displayed Run's cancel condition to `runs.cancel`. On reconnect to
+the same store, retry the original command with `handle.retry()`. A replacement
+client can use `runtime.retryCommand` with the same request and pending identity.
+A retry checks for an existing receipt before sending anything again.
+If the command was accepted but its Run was removed, the retry settles
+with `RunHistoryRemovedError` and leaves no pending Stop.
+
 A watch may publish a Start before its reply. Compare a Run's
 `openingKeyDigest` with `await openingKeyDigest(command.idempotencyKey)`
 to keep the pending message on the row of its `openingItemId`. Use this match

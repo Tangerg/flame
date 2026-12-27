@@ -8,15 +8,16 @@ import type { Receipt, Started, Delivery, Responded } from "@flame/runtime-clien
 import { readMethodResult } from "./client";
 import { inspectCommand, decisionValue } from "./commandResult";
 import { checkRequest, contentDigest } from "./request";
-import {
-  MutationLookupError,
-  mutationSettlementIsUnknown,
-  observedMutation,
-  type MutationPromise,
-} from "./mutation";
+import { mutationSettlementIsUnknown, observedMutation, type MutationPromise } from "./mutation";
 import type { WireCallPath } from "./wireCallPath";
 import type { PendingRunCommand, MutationJournal } from "./mutationJournal";
-import { RpcCancellationError, RpcProtocolError, OperationFailure } from "./errors";
+import { RpcCancellationError } from "./errors";
+import {
+  readRunAdmission,
+  checkRunDelivery,
+  RunHistoryRemovedError,
+  type RunAdmission,
+} from "./runAdmission";
 
 type Operation = PendingRunCommand["operation"];
 type Method = `runs.${Operation}`;
@@ -24,30 +25,6 @@ type Method = `runs.${Operation}`;
 /** Matches a published opening to the local Start while its receipt is still in flight. */
 export function openingKeyDigest(idempotencyKey: string): Promise<string> {
   return contentDigest(new TextEncoder().encode("start:" + idempotencyKey));
-}
-
-/** A verified command can outlive the history in which its Run was admitted. */
-export interface RunAdmission {
-  readonly status: "accepted" | "retired";
-  readonly sessionId: string;
-  readonly runId: string;
-  readonly userItemId?: string;
-}
-
-export class RunHistoryRemovedError extends OperationFailure {
-  override readonly name = "RunHistoryRemovedError";
-
-  constructor(
-    readonly admission: RunAdmission,
-    receipt: Receipt,
-  ) {
-    super(
-      "result_unavailable",
-      "The run was accepted but its history has been removed.",
-      undefined,
-      receipt,
-    );
-  }
 }
 
 type Observation =
@@ -71,61 +48,6 @@ type Lookup<M extends Method> = {
   value?: WireResult<M>;
 };
 
-function mismatch(path: string): never {
-  throw new RpcProtocolError("commands.get", [
-    { path, detail: "does not prove the original run command" },
-  ]);
-}
-
-function readAdmission(
-  method: Method,
-  params: WireParams<Method>,
-  receipt: Receipt,
-  value?: Started | Responded | Delivery,
-): RunAdmission {
-  const ref = (type: string) => {
-    const refs = receipt.refs.filter((entry) => entry.type === type);
-    if (refs.length > 1) mismatch("receipt.refs");
-    return refs[0]?.id;
-  };
-  const sessionId = ref("Session");
-  const runId = ref("Run");
-  const itemId = ref("Item");
-  if (!sessionId || !runId) mismatch("receipt.refs");
-  if ("target" in params) {
-    if (params.target.kind === "existing" && params.target.sessionId !== sessionId)
-      mismatch("receipt.refs");
-    if (!itemId) mismatch("receipt.refs");
-    if (
-      value &&
-      (!("runId" in value) ||
-        value.sessionId !== sessionId ||
-        value.runId !== runId ||
-        value.userItemId !== itemId ||
-        (params.target.kind === "existing" && value.historyId !== params.target.historyId))
-    )
-      mismatch("decision.value");
-  } else if (
-    sessionId !== params.sessionId ||
-    runId !== params.rootRunId ||
-    Boolean(itemId) !== Boolean(params.input?.length)
-  ) {
-    mismatch("receipt.refs");
-  }
-  const identity = { sessionId, runId, userItemId: itemId };
-  if (!value) return { status: "retired", ...identity };
-  if ("resolutions" in value && value.rootRunId !== runId) mismatch("decision.value.rootRunId");
-  const delivery = "origin" in value ? value : value.delivery;
-  const expectedOrigin =
-    method === "runs.start" ? "opening" : method === "runs.respond" ? "response" : "steer";
-  if (
-    delivery?.userItemId !== itemId ||
-    (delivery && (delivery.rootRunId !== runId || delivery.origin !== expectedOrigin))
-  )
-    mismatch("decision.value.delivery");
-  return { status: "accepted", ...identity };
-}
-
 export function createRunCommands(
   { callDirect, dispatchCommand, openMutation }: WireCallPath,
   journal: MutationJournal,
@@ -139,20 +61,17 @@ export function createRunCommands(
   ): Promise<Lookup<M> | undefined> {
     const result = await inspectCommand(callDirect, method, key, scope, signal);
     if (result.state === "absent") return;
-    const { receipt, decision } = result;
-    if (!receipt) mismatch("receipt");
-    if (result.body?.state === "expired" && result.outcome === "done") {
-      return { receipt, admission: readAdmission(method, params, receipt) };
-    }
-    if (!decision) throw MutationLookupError.observed(result);
+    const { receipt, admission } = readRunAdmission(params, result);
+    if (!result.decision) return { receipt, admission };
     const value = readMethodResult(
       method,
-      decisionValue(decision),
+      decisionValue(result.decision),
       wireAcknowledgementCheck(method, params),
       "value",
       receipt.requestId,
     ) as WireResult<M> & (Started | Responded | Delivery);
-    return { receipt, admission: readAdmission(method, params, receipt, value), value };
+    checkRunDelivery(method, params, admission, value);
+    return { receipt, admission, value };
   }
 
   function accepted<M extends Method>(record: Lookup<M>): WireResult<M> {
