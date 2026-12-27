@@ -91,7 +91,10 @@ export function SessionList({
       key={session.id}
       session={session}
       qualifier={qualifiers.get(session.id)}
-      active={session.id === activeSessionId && !(indented && session.favorite && pinnedVisible)}
+      active={
+        session.id === activeSessionId &&
+        !(indented && session.preferences.favorite && pinnedVisible)
+      }
       indented={indented}
       order={order}
       onSelect={actions.selectSession}

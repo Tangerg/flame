@@ -92,7 +92,7 @@ async function summary(
   known?: Workspace,
   signal?: AbortSignal,
 ): Promise<AgentSessionSummary> {
-  const { session, activity, favorite, lastRootId, lastRootOutcome } = card;
+  const { session, activity, preferences, lastRootId, lastRootOutcome } = card;
   const workspace =
     known ??
     (session.workspaceId ? await getWorkspace(client, session.workspaceId, signal) : undefined);
@@ -112,7 +112,7 @@ async function summary(
     version: session.version,
     title: session.title,
     status: activity,
-    favorite,
+    preferences,
     ...(outcome && { lastRootOutcome: outcome }),
     ...(childFailures.length && { childFailures }),
     workspace: {

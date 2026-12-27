@@ -35,7 +35,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     });
     await fixture.client.sessions.setFavorite({
       sessionId: first.card.session.id,
-      version: first.preferences.version,
+      version: first.card.preferences.version,
       favorite: true,
     });
     const laterPath = await mkdtemp(join(fixture.root, "recent-"));

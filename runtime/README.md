@@ -402,12 +402,13 @@ configuration. Replace or explicitly clear the affected slot before reusing it.
 `sessions.list` returns cards ordered by favorite, descending
 `lastActivityAt` and descending Session ID. Activity starts at creation
 and follows committed work in the tree. Title edits and pinning leave
-activity unchanged. Each card distinguishes the latest root outcome,
+activity unchanged. Each card carries the favorite flag and its version in
+`preferences`. It also distinguishes the latest root outcome,
 current activity, open requests and child failure. Continue with `next`
 and the original filters. A moved row can disappear from a continuation.
 Refresh from the first page to include new or reordered Sessions.
 
-`sessions.get` returns the card, current state, defaults and preferences.
+`sessions.get` returns the card, current state and defaults.
 A new Session accepts a `model` in `sessions.create` or in the `opening`
 of `runs.start`. It is admitted and committed with the Session. The composer
 only keeps a choice locally while a draft has no Session. Forks inherit
@@ -442,8 +443,8 @@ request. A request that an adapter proves never left the client has no record.
 the Run. Archive restore keeps the historical usage and active time. It imports
 no provider charges. Read `usage.report` for the local accounting ledger.
 
-`sessions.setFavorite` takes `sessionId`, `preferences.version` as `version`
-and the desired `favorite` boolean. The preference and command receipt
+`sessions.setFavorite` takes `sessionId`, the observed card’s `preferences.version`
+as `version` and the desired `favorite` boolean. The preference and command receipt
 commit together. A stale version fails with `version_conflict`. The choice
 is included in a Session archive.
 

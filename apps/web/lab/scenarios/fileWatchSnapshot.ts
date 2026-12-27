@@ -59,7 +59,7 @@ export const VISUAL_FOLLOWED_SESSION: SessionCard = {
     isolated: false,
   },
   activity: "idle",
-  favorite: false,
+  preferences: { version: "visual-preferences", favorite: false },
   openRequests: 0,
   hasFailedChild: false,
 };

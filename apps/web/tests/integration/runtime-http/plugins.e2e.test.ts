@@ -83,7 +83,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
       expect(before).toEqual(expect.arrayContaining([...removed]));
       const [initial] = await bindings.roles({ role }).autoPagingToArray();
       if (!initial?.resolved) throw new Error("missing selected role " + role);
-      const { card, preferences } = await sessions.create({ workspaceId: fixture.workspaceId });
+      const { card } = await sessions.create({ workspaceId: fixture.workspaceId });
       const names: TopicName[] = [
         "bindings",
         "plugins",
@@ -114,7 +114,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: selection changes", () => {
         );
         await sessions.setFavorite({
           sessionId: card.session.id,
-          version: preferences.version,
+          version: card.preferences.version,
           favorite: true,
         });
         const observed = await catalogBeforeSessionChange(events, card.session.id);

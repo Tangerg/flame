@@ -32,10 +32,11 @@ type Runtime interface {
 	pluginRuntime
 	Resolve(context.Context, string) (workspace.Workspace, error)
 	CaptureAttachments(context.Context, authoring.Message, retry.Mode) ([]protocol.InputBlock, error)
+	ReadSessionInfo(context.Context, string) (conversation.Session, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
 	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error)
-	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
+	SetFavorite(context.Context, protocol.SetFavoriteRequest) (protocol.Preferences, error)
 	AcknowledgeEffects(context.Context, conversation.Session) error
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)

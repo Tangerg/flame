@@ -1490,10 +1490,10 @@ func TestInteractiveAgentDashboardCommandsFollowTheSelectedAgent(t *testing.T) {
 			t.Fatal(err)
 		}
 		if item.ID == source.ID {
-			if item.Title != source.Title || item.Favorite || len(snapshot.Items.Runs) != 0 {
+			if item.Title != source.Title || item.Preferences.Favorite || len(snapshot.Items.Runs) != 0 {
 				t.Fatalf("dashboard command changed foreground session: %+v", snapshot)
 			}
-		} else if item.Title != "Phone QA" || !item.Favorite || len(snapshot.Items.Runs) != 1 {
+		} else if item.Title != "Phone QA" || !item.Preferences.Favorite || len(snapshot.Items.Runs) != 1 {
 			t.Fatalf("agent command missed its target: %+v", snapshot)
 		}
 	}
@@ -1527,7 +1527,7 @@ func TestInteractiveAgentDashboardActionsDoNotWaitForEachOther(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "● * ")
 	writeTerminalInput(t, session, "then the tablet\r")
 	finished := waitForFinishedRuns(t, connection, page.Items[agent].ID, 2)
-	if prompts := submittedUserTexts(finished); !finished.Info.Favorite || !slices.Equal(prompts, []string{"Check the phone", "then the tablet"}) {
+	if prompts := submittedUserTexts(finished); !finished.Info.Preferences.Favorite || !slices.Equal(prompts, []string{"Check the phone", "then the tablet"}) {
 		t.Fatalf("agent after a pin and a reply = %+v, prompts %q", finished.Session(), prompts)
 	}
 	writeTerminalInput(t, session, "\x1c")

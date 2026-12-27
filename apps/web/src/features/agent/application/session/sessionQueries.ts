@@ -1,4 +1,4 @@
-import type { SessionDefaults } from "@flame/runtime-client/wire";
+import type { Preferences, SessionDefaults } from "@flame/runtime-client/wire";
 import { type SessionStatus } from "@/foundation/protocolValues.generated";
 import {
   createDataQuery,
@@ -36,7 +36,7 @@ export interface AgentSessionSummary {
   defaults?: SessionDefaults;
   workspace: AgentSessionWorkspace;
   projectId?: string;
-  favorite: boolean;
+  preferences: Preferences;
   time: string;
 }
 

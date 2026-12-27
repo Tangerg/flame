@@ -34,10 +34,12 @@ flame --runtime-url https://agent.example/flame -C ./local-context \
 `--workspace` names a folder on the Runtime host. With a Runtime on this
 machine, a relative path starts from the folder of `-C` or the current one. Any
 other Runtime needs an absolute path. The CLI resolves the folder through Runtime
-and sends its ID. Use `--version` for Session metadata, `--preferences-version`
-for favorites and `--defaults-version` for defaults.
+and sends its ID. Use `--version` for Session metadata. For favorites, pass the
+`preferencesVersion` from `sessions ls --json` to `--preferences-version`. For
+defaults, pass `session.defaultsVersion` from `sessions show --json` to
+`--defaults-version`. Refresh after a version conflict before deciding again.
 Keep the full opaque value for each edit. A new Session uses the
-Runtime's default workspace when that flag is omitted. `-C` selects the CLI's
+Runtime's default workspace when `--workspace` is omitted. `-C` selects the CLI's
 local configuration and the folder that attachments, imports and exports start
 from, in place of the current one.
 Commands, the Workbench and ACP use the same Runtime Protocol client. If the
@@ -62,8 +64,8 @@ Runtime process settings, model credentials, and its data directory belong to
 
 ```sh
 flame run --max-model-calls 8 "review the current changes"
-flame sessions ls
-flame sessions show ses_example
+flame sessions ls --json
+flame sessions show ses_example --json
 flame sessions favorite ses_example on --preferences-version "$preferencesVersion"
 flame sessions defaults ses_example --model "$provider/$model" --max-model-calls 8 --defaults-version "$defaultsVersion"
 ```

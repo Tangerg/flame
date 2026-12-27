@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.37d4ee13e253c8f13d7e39bac0cd9f2abae9b4c6fb396e4d4ca17c1cc447fc4a` · 131 methods
+Protocol `flame.rpc.111c961c13cbc782fce1afd663bdef08852dc0adf88e16ec542af1f06e380111` · 131 methods
 
 ## Methods
 

@@ -82,6 +82,8 @@ session. Refresh both on `protocol.TopicPolicy`.
   verified `Evidence` of a recorded decision including processing and
   unconfirmed results. Use the typed problem kind or `errors.Is` for control
   flow. Human-readable messages may change.
+- To pin or unpin a Session, use the preference version from the card you
+  displayed. `ListSessions` and `WatchSession` both carry it in `Preferences.Version`.
 - `WatchSession` returns the Session view and a stream of its changes. Use
   `SessionView.Apply` for each change and `SessionView.Extend` for an earlier
   page of `ListItems`. A changed history needs a new watch. On deletion,

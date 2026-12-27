@@ -19,6 +19,7 @@ import {
   useHiddenSessions,
   useSetSessionHidden,
   useToggleFavorite,
+  type AgentSessionSummary,
   type SessionListEntry,
 } from "@/features/agent/public/session";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
@@ -37,7 +38,7 @@ import { type IconName } from "@/ui/icons/index";
 
 interface SessionTarget extends CapturedSession, Omit<SessionListEntry, "id"> {
   projectId?: string;
-  favorite: boolean;
+  preferences: AgentSessionSummary["preferences"];
   workspaceId?: string;
   workspacePath: string;
   historyId: string;
@@ -101,14 +102,20 @@ export function SessionActionsMenu({
 
   const dismiss = () => setDialog(undefined);
   const dialogFocus = finalFocus ?? triggerRef;
-  const { id, version, title: rawTitle, workspacePath, favorite } = session;
+  const {
+    id,
+    version,
+    title: rawTitle,
+    workspacePath,
+    preferences: { favorite },
+  } = session;
   const title = sessionDisplayTitle(t, rawTitle);
   const actions: MenuAction[] = [
     {
       id: "pin",
       icon: favorite ? "pin-off" : "pin",
       label: t(favorite ? "session.action.unpin" : "session.action.pin"),
-      run: () => void toggleFavorite(id, !favorite),
+      run: () => void toggleFavorite(session),
     },
     ...contributedActions.map((action): MenuAction => ({
       id: action.id,

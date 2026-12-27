@@ -4453,13 +4453,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   SessionCard: object({
     activeRootId: text(),
     activity: ref(() => CHECKS.SessionStatus),
-    favorite: flag(),
     hasFailedChild: flag(),
     lastRootId: text(),
     lastRootOutcome: ref(() => CHECKS.Outcome),
     openRequests: integer(),
+    preferences: ref(() => CHECKS.Preferences),
     session: ref(() => CHECKS.Session),
-  }, ["activity", "favorite", "hasFailedChild", "openRequests", "session"]),
+  }, ["activity", "hasFailedChild", "openRequests", "preferences", "session"]),
   SessionDefaults: object({
     maxModelCalls: integer(),
     model: ref(() => CHECKS.SessionModel),
@@ -4482,8 +4482,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     card: ref(() => CHECKS.SessionCard),
     current: ref(() => CHECKS.Current),
     defaults: ref(() => CHECKS.SessionDefaults),
-    preferences: ref(() => CHECKS.Preferences),
-  }, ["annotationCount", "card", "current", "defaults", "preferences"]),
+  }, ["annotationCount", "card", "current", "defaults"]),
   SessionKey: object({
     historyId: text(),
     sessionId: text(),

@@ -66,6 +66,8 @@ and principal that returned it.
   Identical topic requests can share a connection. Subscribe before reading
   the catalog. Refresh affected projections on invalidation, resync and
   reconnect. Abort or return the iterator to unsubscribe.
+- `sessions.list` returns the favorite flag and its version in `card.preferences`.
+  Pass that version to `sessions.setFavorite` when the user acts on the card.
 - `sessions.watch({ sessionId }, signal)` returns the Session view as `result`
   and its changes as `events`. `applySessionChange(view, event.change)` returns
   the next view and `withEarlierHistory(view, page)` adds an earlier page of

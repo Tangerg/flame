@@ -124,7 +124,7 @@ export function SessionRow({
             aria-label={[
               title,
               qualifier,
-              session.favorite ? t("session.status.pinned") : undefined,
+              session.preferences.favorite ? t("session.status.pinned") : undefined,
               status,
             ]
               .filter((part) => part !== undefined)

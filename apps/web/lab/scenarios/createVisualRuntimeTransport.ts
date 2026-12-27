@@ -257,7 +257,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
             isolated: false,
           },
           activity: root.status === "finished" ? "idle" : root.status,
-          favorite: false,
+          preferences: { version: "visual-preference-" + id, favorite: false },
           openRequests: snapshot.requests?.length ?? 0,
           hasFailedChild: false,
         } satisfies SessionCard));
@@ -277,7 +277,6 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
           session.activity === "idle" ? { condition: "visual-start" } : { reason: "session_busy" },
         unresolved: unresolvedEffects(snapshot.items),
       },
-      preferences: { version: "visual-preference-" + id, favorite: session.favorite },
       defaults: { version: "visual-defaults-" + id },
     } satisfies SessionInfo;
   },

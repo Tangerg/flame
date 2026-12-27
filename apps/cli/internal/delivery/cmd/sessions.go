@@ -50,16 +50,26 @@ func newSessionsFavoriteCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			updated, err := runtime.SetFavorite(cmd.Context(), args[0], version, args[1] == "on")
-			if err != nil {
+			request := protocol.SetFavoriteRequest{
+				SessionID: args[0], Preferences: protocol.Preferences{Version: version, Favorite: args[1] == "on"},
+			}
+			if _, err := runtime.SetFavorite(cmd.Context(), request); err != nil {
 				return about("session", args[0], err)
 			}
-			return writeSessionJSON(cmd.OutOrStdout(), updated)
+			return writeSavedSession(cmd, runtime, request.SessionID)
 		},
 	}
-	cmd.Flags().StringVar(&version, "preferences-version", "", "Use the preferencesVersion from the session listing")
+	cmd.Flags().StringVar(&version, "preferences-version", "", "Use preferencesVersion from sessions ls --json")
 	cmd.ValidArgsFunction = completeFirstSessionArgument(provider)
 	return cmd
+}
+
+func writeSavedSession(cmd *cobra.Command, runtime Runtime, id string) error {
+	current, err := runtime.ReadSessionInfo(cmd.Context(), id)
+	if err != nil {
+		return fmt.Errorf("change saved, read session %s: %w", id, err)
+	}
+	return writeSessionJSON(cmd.OutOrStdout(), current)
 }
 
 func newSessionsDefaultsCommand(provider runtimeProvider) *cobra.Command {
@@ -102,14 +112,10 @@ func newSessionsDefaultsCommand(provider runtimeProvider) *cobra.Command {
 			if _, err := runtime.SetSessionDefaults(cmd.Context(), request); err != nil {
 				return about("session", args[0], err)
 			}
-			updated, err := runtime.GetSession(cmd.Context(), request.SessionID)
-			if err != nil {
-				return about("session", args[0], err)
-			}
-			return writeSessionJSON(cmd.OutOrStdout(), updated.Session())
+			return writeSavedSession(cmd, runtime, request.SessionID)
 		},
 	}
-	cmd.Flags().StringVar(&version, "defaults-version", "", "Use defaultsVersion from the session listing")
+	cmd.Flags().StringVar(&version, "defaults-version", "", "Use session.defaultsVersion from sessions show --json")
 	cmd.Flags().StringVar(&model, modelFlag, "", "Set the session model in provider/model form")
 	cmd.Flags().Int64Var(&calls, "max-model-calls", 0, "Limit model calls in a new run tree")
 	cmd.Flags().BoolVar(&clearModel, "clear-model", false, "Use the runtime model")

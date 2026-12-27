@@ -167,7 +167,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       if (!favorite) return imported;
       await client.sessions.setFavorite({
         sessionId: id,
-        version: imported.preferences.version,
+        version: imported.card.preferences.version,
         favorite,
       });
       return client.sessions.get(id);
@@ -235,6 +235,35 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     ).toBeUndefined();
   }, 30_000);
 
+  it("refuses a favorite change from a superseded catalog even when the flag has changed back", async () => {
+    const client = fixture.client;
+    const { card } = await client.sessions.create({
+      workspaceId: fixture.workspaceId,
+      title: "Pin from the catalog",
+    });
+    const sessionId = asSessionId(card.session.id);
+    const web = openWebSession(client, sessionId);
+    try {
+      const listed = (await readRuntimeSessionSummaries(client)).find(({ id }) => id === sessionId);
+      if (!listed) throw new Error("created Session is absent from the catalog");
+      expect(listed.preferences).toEqual(card.preferences);
+      const pin = { sessionId, version: listed.preferences.version, favorite: true };
+      const pinned = await client.sessions.setFavorite(pin);
+      const current = await client.sessions.setFavorite({
+        sessionId,
+        version: pinned.version,
+        favorite: false,
+      });
+      await expect(web.agent.dependencies.runtime.setFavorite(pin)).rejects.toMatchObject({
+        data: { code: "version_conflict" },
+      });
+      expect((await client.sessions.get(sessionId)).card.preferences).toEqual(current);
+    } finally {
+      web.dispose();
+      await client.sessions.delete(await fixture.deletionTarget(sessionId));
+    }
+  });
+
   it("keeps the latest Session list when an older edit acknowledgement arrives", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
     const sessionId = asSessionId(session.card.session.id);
@@ -251,9 +280,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const web = openWebSession(client, sessionId);
     const { commands, runtime } = web.agent.dependencies;
     const queryKey = [AGENT_SESSIONS_KEY];
-    const edit = commands
-      .current()
-      .serializeSessionEdit(sessionId, () => runtime.setFavorite({ sessionId, favorite: true }));
+    const edit = commands.current().serializeSessionEdit(sessionId, () =>
+      runtime.setFavorite({
+        sessionId,
+        version: session.card.preferences.version,
+        favorite: true,
+      }),
+    );
     try {
       await within(recorded.promise, "recording the first Session edit");
       const saved = await fixture.client.sessions.get(sessionId);

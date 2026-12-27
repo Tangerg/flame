@@ -84,7 +84,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 // terminal starts with. Without a current session, one of them can be its
 // replacement.
 func (b *sessionBrowser) untouched(session conversation.Session) bool {
-	if b.session.missing || session.LastRootID != "" || session.Title != "" || session.Favorite || session.Activity != protocol.SessionStatusIdle ||
+	if b.session.missing || session.LastRootID != "" || session.Title != "" || session.Preferences.Favorite || session.Activity != protocol.SessionStatusIdle ||
 		session.ID == b.session.Info.ID || b.deliveries[session.ID] != nil {
 		return false
 	}
@@ -131,15 +131,10 @@ func (b *sessionBrowser) place() notices {
 }
 
 func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
-	b.updateSessionFromCenter(sessionFavoriteOperation.forTarget(session.ID), func(ctx context.Context) (conversation.Session, error) {
-		current, err := b.runtime.GetSession(ctx, session.ID)
-		if err != nil {
-			return conversation.Session{}, err
-		}
-		if current.Info.Favorite != session.Favorite {
-			return current.Session(), nil
-		}
-		return b.runtime.SetFavorite(ctx, session.ID, current.Info.Preferences.Version, !session.Favorite)
+	request := protocol.SetFavoriteRequest{SessionID: session.ID, Preferences: session.Preferences}
+	request.Favorite = !request.Favorite
+	b.updateSessionFromCenter(sessionFavoriteOperation.forTarget(session.ID), func(ctx context.Context) (protocol.Preferences, error) {
+		return b.runtime.SetFavorite(ctx, request)
 	}, "change the favorite", nil)
 }
 
@@ -222,9 +217,9 @@ func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
 	b.confirm.ask("Delete this session permanently?", "Delete", b.pane.title(session), func() { b.deleteSessionFromCenter(session) })
 }
 
-func (b *sessionBrowser) updateSessionFromCenter(slot operationSlot, write func(context.Context) (conversation.Session, error), action string, settled func(error)) bool {
+func (b *sessionBrowser) updateSessionFromCenter[T any](slot operationSlot, write func(context.Context) (T, error), action string, settled func(error)) bool {
 	started := b.tasks.application(slot, write,
-		func(_ conversation.Session, err error) {
+		func(_ T, err error) {
 			if err != nil {
 				if settled != nil {
 					settled(err)

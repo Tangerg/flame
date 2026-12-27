@@ -75,10 +75,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
   }
 
   async setFavorite(input: Parameters<AgentRuntimeGateway["setFavorite"]>[0]) {
-    const client = this.runtimeClient();
-    const { preferences } = await client.sessions.get(asSessionId(input.sessionId));
-    if (preferences.favorite !== input.favorite)
-      await client.sessions.setFavorite({ ...input, version: preferences.version });
+    await this.runtimeClient().sessions.setFavorite(input);
   }
 
   async acknowledgeEffects(input: Parameters<AgentRuntimeGateway["acknowledgeEffects"]>[0]) {

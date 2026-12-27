@@ -14,7 +14,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 function PinnedSection() {
   const { activeSessionId, recents } = useSidebar().index;
   const actions = useWorkIndexActions();
-  const pinned = recents.filter((session) => session.favorite);
+  const pinned = recents.filter((session) => session.preferences.favorite);
 
   if (pinned.length === 0) return null;
 
@@ -31,7 +31,7 @@ function RecentSection() {
   const runtime = useRuntimePresence();
   const { activeSessionId, recents } = useSidebar().index;
   const actions = useWorkIndexActions();
-  const sessions = recents.filter((session) => !session.favorite);
+  const sessions = recents.filter((session) => !session.preferences.favorite);
 
   if (catalog.data !== undefined && sessions.length === 0) return null;
   if (runtime === "missing") return null;

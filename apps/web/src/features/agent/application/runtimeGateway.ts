@@ -3,6 +3,7 @@ import type {
   SessionView,
   SessionModel,
   SetApprovalModeRequest,
+  SetFavoriteRequest,
   Policy,
   HistoryPreview,
   InputBlock,
@@ -109,7 +110,7 @@ export interface AgentRuntimeGateway {
   deleteSession(
     target: Pick<AgentSessionSummary, "id" | "version" | "historyId" | "lastRootId">,
   ): Promise<void>;
-  setFavorite(input: { sessionId: string; favorite: boolean }): Promise<void>;
+  setFavorite(input: SetFavoriteRequest): Promise<void>;
   acknowledgeEffects(input: {
     sessionId: string;
     historyId: string;

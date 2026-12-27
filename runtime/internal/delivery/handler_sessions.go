@@ -339,7 +339,7 @@ func presentSession(entry sessions.CatalogEntry) protocol.Session {
 }
 
 func presentCard(entry sessions.CatalogEntry) protocol.SessionCard {
-	card := protocol.SessionCard{Session: presentSession(entry), Favorite: entry.Preferences.Favorite, Activity: protocol.SessionStatus(entry.Activity), HasFailedChild: entry.HasFailedChild}
+	card := protocol.SessionCard{Session: presentSession(entry), Preferences: protocol.Preferences(entry.Preferences), Activity: protocol.SessionStatus(entry.Activity), HasFailedChild: entry.HasFailedChild}
 	if active := entry.ActiveRoot; active != nil {
 		card.ActiveRootID = active.ID().String()
 		card.OpenRequests = entry.OpenRequests

@@ -61,7 +61,7 @@ type Runtime interface {
 	ReadRunTranscript(context.Context, protocol.SessionKey, string) ([]conversation.Block, error)
 	CreateSession(context.Context, string) (conversation.Session, error)
 	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error)
-	SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error)
+	SetFavorite(context.Context, protocol.SetFavoriteRequest) (protocol.Preferences, error)
 	AcknowledgeEffects(context.Context, conversation.Session) error
 	UpdateSession(context.Context, conversation.UpdateSession) (conversation.Session, error)
 	ForkSession(context.Context, conversation.ForkSession) (conversation.Session, error)

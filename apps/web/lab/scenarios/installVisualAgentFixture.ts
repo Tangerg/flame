@@ -224,7 +224,7 @@ function visualSession(
     id: VISUAL_SESSION_ID,
     historyId: VISUAL_HISTORY_ID,
     version: "visual_7",
-    favorite: false,
+    preferences: { version: "visual-preferences", favorite: false },
     title: snapshot.projectSession?.title ?? `Agent · ${state}`,
     projectId: snapshot.projectSession?.projectId,
     status: root && root.status !== "finished" ? root.status : "idle",
@@ -313,10 +313,14 @@ function visualAgentRuntimeGateway(
     deleteSession: async ({ id }) => {
       sessions.delete(id);
     },
-    setFavorite: async ({ sessionId, favorite }) => {
+    setFavorite: async ({ sessionId, version, favorite }) => {
       const session = sessions.get(sessionId);
       if (!session) throw new Error("visual session not found");
-      sessions.set(sessionId, { ...session, favorite });
+      if (session.preferences.version !== version) throw new Error("Visual preferences changed");
+      sessions.set(sessionId, {
+        ...session,
+        preferences: { version: crypto.randomUUID(), favorite },
+      });
     },
     acknowledgeEffects: async ({ effectIds }) => {
       snapshot.items = snapshot.items.map((item) =>

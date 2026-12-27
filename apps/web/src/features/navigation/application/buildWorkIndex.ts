@@ -31,7 +31,7 @@ interface BuildWorkIndexInput {
 }
 
 function pinnedFirst(a: WorkSession, b: WorkSession): number {
-  return Number(Boolean(b.favorite)) - Number(Boolean(a.favorite));
+  return Number(b.preferences.favorite) - Number(a.preferences.favorite);
 }
 
 function toWorkSession(
@@ -63,7 +63,7 @@ function toWorkSession(
     }),
     ...(childFailures.length > 0 && { childFailures }),
     ...(pendingReviews && { pendingReviews }),
-    favorite: session.favorite,
+    preferences: session.preferences,
     ...(session.projectId ? { projectId: session.projectId } : {}),
     workspaceId: session.workspace.id,
     workspacePath: session.workspace.path,

@@ -1,5 +1,6 @@
 import {
   type AgentSessionChildFailure,
+  type AgentSessionSummary,
   type SessionListEntry,
 } from "@/features/agent/public/session";
 
@@ -11,7 +12,7 @@ export interface WorkSession extends SessionListEntry {
   unreadOutcome?: { runId: string; kind: "result" | "failure" };
   childFailures?: readonly AgentSessionChildFailure[];
   pendingReviews?: number;
-  favorite: boolean;
+  preferences: AgentSessionSummary["preferences"];
   projectId?: string;
   projectName?: string;
   workspaceId?: string;

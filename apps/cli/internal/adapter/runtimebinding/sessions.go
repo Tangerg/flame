@@ -119,17 +119,15 @@ func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (c
 	return r.projectSession(ctx, *created)
 }
 
-func (r *Connection) SetFavorite(ctx context.Context, sessionID, version string, favorite bool) (conversation.Session, error) {
-	saved, err := r.change(ctx, "sessions.setFavorite", sessionID, protocol.SetFavoriteRequest{
-		SessionID: sessionID, Preferences: protocol.Preferences{Version: version, Favorite: favorite},
-	}, r.client.SetFavorite)
+func (r *Connection) SetFavorite(ctx context.Context, request protocol.SetFavoriteRequest) (protocol.Preferences, error) {
+	saved, err := r.change(ctx, "sessions.setFavorite", request.SessionID, request, r.client.SetFavorite)
 	if err != nil {
-		return conversation.Session{}, err
+		return protocol.Preferences{}, err
 	}
-	if saved == nil || saved.Version == "" || saved.Favorite != favorite {
-		return conversation.Session{}, runtimeContractViolation("set favorite returned invalid preferences")
+	if saved == nil || saved.Version == "" || saved.Favorite != request.Favorite {
+		return protocol.Preferences{}, runtimeContractViolation("set favorite returned invalid preferences")
 	}
-	return r.refreshSession(ctx, sessionID, "favorite")
+	return *saved, nil
 }
 
 // AcknowledgeEffects lets the Session go on without knowing what its unresolved
@@ -155,9 +153,17 @@ func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.Se
 }
 
 func (r *Connection) refreshSession(ctx context.Context, sessionID, change string) (conversation.Session, error) {
+	current, err := r.ReadSessionInfo(ctx, sessionID)
+	if err != nil {
+		return conversation.Session{}, fmt.Errorf("%s saved, refresh session: %w", change, err)
+	}
+	return current, nil
+}
+
+func (r *Connection) ReadSessionInfo(ctx context.Context, sessionID string) (conversation.Session, error) {
 	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: sessionID})
 	if err != nil {
-		return conversation.Session{}, fmt.Errorf("%s saved, refresh session: %w", change, classifyError(err))
+		return conversation.Session{}, classifyError(err)
 	}
 	if current == nil || current.ID != sessionID {
 		return conversation.Session{}, runtimeContractViolation("session lookup did not return %q", sessionID)

@@ -187,7 +187,7 @@ function visualTree(record: RecordedTree): VisualTree {
           isolated: true,
         },
         activity: "idle",
-        favorite: false,
+        preferences: { version: "visual-preferences", favorite: false },
         openRequests: 0,
         hasFailedChild: false,
       },

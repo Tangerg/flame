@@ -130,23 +130,25 @@ const SESSIONS: AgentSessionSummary[] = [
 
 export function visualShellSessionCatalog(state: VisualWorkIndexState): SessionCard[] {
   if (state !== "populated") return [];
-  return SESSIONS.map(({ time, workspace, favorite, id, title, status, version, historyId }) => ({
-    session: {
-      id,
-      title,
-      version,
-      historyId,
-      isolated: false,
-      workspaceId: workspace.id,
-      lastActivityAt: time,
-      createdAt: time,
-      updatedAt: time,
-    },
-    activity: status,
-    favorite,
-    openRequests: 0,
-    hasFailedChild: false,
-  }));
+  return SESSIONS.map(
+    ({ time, workspace, preferences, id, title, status, version, historyId }) => ({
+      session: {
+        id,
+        title,
+        version,
+        historyId,
+        isolated: false,
+        workspaceId: workspace.id,
+        lastActivityAt: time,
+        createdAt: time,
+        updatedAt: time,
+      },
+      activity: status,
+      preferences,
+      openRequests: 0,
+      hasFailedChild: false,
+    }),
+  );
 }
 
 function session(
@@ -168,7 +170,7 @@ function session(
       path: cwd,
       availability: "available",
     },
-    favorite,
+    preferences: { version: "visual-preference-" + id, favorite },
     time: time.includes("T") ? time : `2026-07-31T${time}:00Z`,
   };
 }

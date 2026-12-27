@@ -151,8 +151,8 @@ func (s *sessionCenterPane) sortAgents(rows []conversation.Session) {
 		if left, right := s.standing(a), s.standing(b); left != right {
 			return cmp.Compare(dashboardPriority(left), dashboardPriority(right))
 		}
-		if a.Favorite != b.Favorite {
-			if a.Favorite {
+		if a.Preferences.Favorite != b.Preferences.Favorite {
+			if a.Preferences.Favorite {
 				return -1
 			}
 			return 1
