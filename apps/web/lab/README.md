@@ -190,6 +190,13 @@ captured link:
   the folder in **Open an existing session** and reload. Resuming the draft
   should still show Pi and its original folder. Reload with `&acp=agents-unread`
   to retry the agent list or without `acp` to choose a replacement for Pi.
+  In **Open an existing session**, turn to Pi's second page. Edit the folder
+  and check that the rows and page controls disappear. Restore the path to
+  get that page back, or submit `/Users/visual/projects/billing-service`
+  to see the invoices. Press Escape as a Session opens and stay on the
+  list when it arrives. With `&acp=unlisted`, enter `ses_7f20` in the
+  default folder. Switching from OpenCode to Pi clears the ID. Enter it
+  again to open the warehouse receipts instead of the orders query.
 - `/lab/fixture.html?fixture=workspace&state=project-reviews` for PR reviews.
   Open #412. In **Overview**, try recording a finding on line 0 or 1.5. Move to the
   summary and submit. The line should keep its text and take focus. Escape

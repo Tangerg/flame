@@ -166,7 +166,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     place === NEW ? (recipient?.name ?? "") : agentOf(opened ?? origin);
 
   function initialFocus() {
-    if (place === FIND) return;
+    if (place === FIND) return folder;
     if (place === NEW && !create.busy && first.text) {
       if (!recipient && agents.length) return picker;
       if (!origin.cwd.trim()) return folder;
@@ -234,7 +234,13 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
       feedback={
         <>
           <KeptStateNotice issues={[messages.issue]} t={t} />
-          {place ? (
+          {place === FIND ? (
+            <SnapshotStatus
+              snapshot={catalog}
+              failed={t("agents.failed")}
+              t={t}
+            />
+          ) : place ? (
             talk.value && (
               <SnapshotStatus
                 snapshot={talk}
@@ -278,9 +284,12 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                     operations={operations}
                     agents={agents}
                     agentOf={agentOf}
-                    origin={lookup ?? defaults}
-                    onOrigin={setLookup}
-                    onOpen={(id) => go(id)}
+                    folder={folder}
+                    asked={lookup ?? defaults}
+                    onAsk={setLookup}
+                    onOpen={(id) => {
+                      if (shownPlace.current === FIND) go(id);
+                    }}
                     locale={locale}
                     t={t}
                   />

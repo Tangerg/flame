@@ -25,6 +25,9 @@ export const ko = {
   "find.none": "이 폴더에는 {{agent}} 세션이 없습니다",
   "find.noMore": "세션이 더 없습니다",
   "find.id": "세션 ID",
+  "find.checkId": "이 에이전트와 폴더의 세션 ID를 확인하세요.",
+  "find.checkOrigin":
+    "세션을 열 수 없습니다. 처음 사용한 에이전트와 폴더를 확인하세요.",
   "find.noList":
     "{{agent}}에서는 세션 목록을 볼 수 없습니다. 세션 ID를 입력하세요.",
   "find.noRestore": "{{agent}}에서는 이전 세션을 이어갈 수 없습니다",

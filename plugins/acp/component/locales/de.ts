@@ -25,6 +25,9 @@ export const de = {
   "find.none": "{{agent}} hat in diesem Ordner keine Sitzungen",
   "find.noMore": "Keine weiteren Sitzungen",
   "find.id": "Sitzungs-ID",
+  "find.checkId": "Prüfe die Sitzungs-ID für diesen Agenten und diesen Ordner.",
+  "find.checkOrigin":
+    "Die Sitzung lässt sich nicht öffnen. Prüfe, mit welchem Agenten und in welchem Ordner sie gestartet wurde.",
   "find.noList":
     "{{agent}} kann seine Sitzungen nicht auflisten. Gib die ID einer Sitzung ein.",
   "find.noRestore": "{{agent}} kann frühere Sitzungen nicht fortsetzen",

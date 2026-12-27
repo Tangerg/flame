@@ -1,9 +1,11 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   CommandStatus,
@@ -54,7 +56,7 @@ function useNativeSessions(
     () =>
       new CursorPager<Page>(
         context.signal,
-        cwd
+        agentId && cwd.trim()
           ? async (cursor, signal) => {
               const page = await operations.query(
                 METHODS.list,
@@ -74,14 +76,17 @@ function useNativeSessions(
   return { pager, page: useSyncExternalStore(pager.subscribe, pager.snapshot) };
 }
 
-/** Takes up a session that was started in the agent's own program. */
+const sameOrigin = (a: Origin, b: Origin) =>
+  a.agentId === b.agentId && a.cwd === b.cwd;
+
 export function FindSession({
   context,
   operations,
   agents,
   agentOf,
-  origin,
-  onOrigin,
+  folder,
+  asked,
+  onAsk,
   onOpen,
   locale,
   t,
@@ -90,52 +95,85 @@ export function FindSession({
   operations: Operations;
   agents: readonly Agent[];
   agentOf(origin: Origin): string;
-  origin: Origin;
-  onOrigin(origin: Origin): void;
+  folder: RefObject<HTMLInputElement | null>;
+  asked: Origin;
+  onAsk(origin: Origin): void;
   onOpen(id: string): void;
   locale: string;
   t: Translate;
 }) {
-  // A folder is asked about once it is written out.
-  const [asked, setAsked] = useState(origin);
+  const [edit, setEdit] = useState<Origin>();
+  const origin = edit ?? asked;
   const { pager, page } = useNativeSessions(context, operations, asked);
-  const open = useCommand(context, operations, METHODS.open, "find");
+  const open = useCommand(context, operations, METHODS.open, "find", ({ id }) =>
+    onOpen(id),
+  );
   const [opening, setOpening] = useState<string>();
   const [nativeId, setNativeId] = useState("");
+  const first = useRef<HTMLButtonElement>(null);
   const agent = agentOf(asked);
-  const { value, error, loading, cursors = [] } = page ?? {};
+  const {
+    value,
+    error,
+    loading,
+    cursors = [],
+  } = (edit ? undefined : page) ?? {};
   const { rows = [], capabilities } = value ?? {};
   const canRestore = capabilities?.load || capabilities?.resume;
+  const blocked = open.busy || !!loading;
 
   function ask(next: Origin) {
+    if (open.busy || !next.agentId || !next.cwd.trim()) return;
+    setEdit(undefined);
     open.leave();
-    if (next.cwd === asked.cwd && next.agentId === asked.agentId)
-      void pager.refresh();
-    else setAsked(next);
+    if (sameOrigin(next, asked)) void pager.refresh();
+    else {
+      setNativeId("");
+      onAsk(next);
+    }
+  }
+
+  function change(next: Origin) {
+    if (
+      next.agentId !== origin.agentId &&
+      next.cwd === asked.cwd &&
+      next.cwd.trim()
+    )
+      return ask(next);
+    open.leave();
+    setEdit(sameOrigin(next, asked) ? undefined : next);
   }
 
   function take(id: string) {
+    if (edit || blocked || !value) return;
     setOpening(id);
     void open.send({ ...asked, nativeId: id }, ({ id }) => onOpen(id));
   }
 
-  const isFolderRefused = refusalCode(error) === "workspace_unavailable";
+  const refused = refusalCode(open.error);
+  const isFolderRefused =
+    refusalCode(error) === "workspace_unavailable" ||
+    refused === "workspace_unavailable";
+  const checkId =
+    refused === "session_unavailable" && capabilities?.list === false;
   let found: ReactNode;
-  if (error !== undefined)
-    found = !isFolderRefused && (
+  if (edit || !page || isFolderRefused) found = null;
+  else if (error !== undefined)
+    found = (
       <Notice
         status="danger"
         action={{
           label: t("common.retry"),
           onClick: () => void pager.refresh(),
           isPending: loading,
+          finalFocus: () => first.current ?? folder.current,
         }}
       >
         {refusalText(error, t, agent)}
       </Notice>
     );
   else if (!value)
-    found = asked.cwd && <SkeletonList label={t("talk.starting", { agent })} />;
+    found = <SkeletonList label={t("talk.starting", { agent })} />;
   else if (!canRestore)
     found = <EmptyState icon={Search} title={t("find.noRestore", { agent })} />;
   else if (!capabilities?.list)
@@ -147,10 +185,18 @@ export function FindSession({
           if (id) take(id);
         }}
       >
-        <FormField label={t("find.id")} hint={t("find.noList", { agent })}>
+        <FormField
+          label={t("find.id")}
+          hint={t("find.noList", { agent })}
+          error={checkId ? t("find.checkId") : undefined}
+        >
           <Input
             value={nativeId}
-            onChange={({ target }) => setNativeId(target.value)}
+            readOnly={blocked}
+            onChange={({ target }) => {
+              open.leave();
+              setNativeId(target.value);
+            }}
             {...stylex.props(vocab.mono)}
           />
         </FormField>
@@ -158,7 +204,8 @@ export function FindSession({
           <Button
             type="submit"
             variant="primary"
-            disabled={!nativeId.trim() || open.busy}
+            disabled={!nativeId.trim() || blocked}
+            focusableWhenDisabled
             isPending={open.running}
           >
             {t("find.open")}
@@ -176,10 +223,11 @@ export function FindSession({
   else
     found = (
       <RecordGroup variant="list">
-        {rows.map((session: NativeSession) => (
+        {rows.map((session: NativeSession, index) => (
           <RecordButton
             key={session.id}
-            disabled={open.busy}
+            ref={index === 0 ? first : undefined}
+            disabled={blocked}
             focusableWhenDisabled
             onClick={() => take(session.id)}
           >
@@ -207,8 +255,13 @@ export function FindSession({
   return (
     <>
       <CommandStatus
-        command={open}
-        explain={(error, t) => refusalText(error, t, agent)}
+        command={checkId || isFolderRefused ? undefined : open}
+        finalFocus={folder}
+        explain={(error, t) =>
+          refused === "session_unavailable"
+            ? t("find.checkOrigin")
+            : refusalText(error, t, agent)
+        }
         t={t}
       />
       <Form
@@ -221,33 +274,35 @@ export function FindSession({
           context={context}
           agents={agents}
           value={origin}
-          onChange={(next) => {
-            onOrigin(next);
-            if (next.agentId !== origin.agentId) ask(next);
-          }}
+          folder={folder}
+          onChange={change}
           error={isFolderRefused ? t("refused.folder") : undefined}
-          disabled={open.running}
+          disabled={open.busy || !agents.length}
           t={t}
         />
         <FormActions label={t("find")}>
           <Button
             type="submit"
             variant="tertiary"
-            disabled={!origin.cwd.trim()}
-            isPending={loading && asked.cwd !== ""}
+            disabled={open.busy || !origin.agentId || !origin.cwd.trim()}
+            isPending={loading}
           >
             {t("find.look")}
           </Button>
         </FormActions>
       </Form>
       {found}
-      {capabilities?.list && (
+      {capabilities?.list && !isFolderRefused && (
         <PageControls
           label={t("find.pages")}
           previous={cursors.length > 0}
           next={value?.next !== undefined}
-          loading={loading}
-          onMove={(direction) => void pager.move(direction)}
+          loading={blocked}
+          start={{ page: cursors.length, first }}
+          onMove={(direction) => {
+            open.leave();
+            void pager.move(direction);
+          }}
           t={t}
         />
       )}

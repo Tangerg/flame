@@ -25,6 +25,10 @@ export const ja = {
   "find.none": "このフォルダーに {{agent}} のセッションはありません",
   "find.noMore": "これ以上セッションはありません",
   "find.id": "セッション ID",
+  "find.checkId":
+    "このエージェントとフォルダーのセッション ID を確認してください。",
+  "find.checkOrigin":
+    "このセッションを開けません。開始時のエージェントとフォルダーを確認してください。",
   "find.noList":
     "{{agent}} はセッションを一覧にできません。セッション ID を入力してください。",
   "find.noRestore": "{{agent}} は以前のセッションを再開できません",

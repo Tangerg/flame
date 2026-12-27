@@ -24,6 +24,9 @@ export const en = {
   "find.none": "{{agent}} has no sessions in this folder",
   "find.noMore": "No more sessions",
   "find.id": "Session ID",
+  "find.checkId": "Check the session ID for this agent and folder.",
+  "find.checkOrigin":
+    "Couldn’t open this session. Check which agent and folder it started in.",
   "find.noList": "{{agent}} can’t list its sessions, so enter the ID of one.",
   "find.noRestore": "{{agent}} can’t continue earlier sessions",
   "find.open": "Open",

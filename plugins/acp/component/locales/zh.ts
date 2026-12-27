@@ -23,6 +23,8 @@ export const zh = {
   "find.none": "{{agent}} 在这个文件夹里没有会话",
   "find.noMore": "没有更多会话",
   "find.id": "会话 ID",
+  "find.checkId": "请检查会话 ID 是否属于当前智能体和文件夹。",
+  "find.checkOrigin": "无法打开这个会话。请核对创建会话时用的智能体和文件夹。",
   "find.noList": "{{agent}} 不能列出会话，请填写会话 ID。",
   "find.noRestore": "{{agent}} 不支持继续以前的会话",
   "find.open": "打开",

@@ -211,7 +211,8 @@ export function RecordPanel({
         openedFrom(row && !("current" in row) ? row : region);
       // Whoever opened the panel with the record decides where the focus goes.
       if (before && before.id !== id) {
-        const place = opened.initialFocus?.current ?? region;
+        const target = opened.initialFocus?.current;
+        const place = availableFocusTarget(target) ? target : region;
         place.focus({ preventScroll: true });
         if (place instanceof HTMLTextAreaElement) caretToEnd(place);
       }

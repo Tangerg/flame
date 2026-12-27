@@ -24,6 +24,9 @@ export const fr = {
   "find.none": "{{agent}} n’a aucune session dans ce dossier",
   "find.noMore": "Aucune autre session",
   "find.id": "ID de session",
+  "find.checkId": "Vérifiez l’ID de session pour cet agent et ce dossier.",
+  "find.checkOrigin":
+    "Impossible d’ouvrir cette session. Vérifiez l’agent et le dossier utilisés au démarrage.",
   "find.noList":
     "{{agent}} ne peut pas lister ses sessions : saisissez l’ID de l’une d’elles.",
   "find.noRestore": "{{agent}} ne peut pas reprendre d’anciennes sessions",

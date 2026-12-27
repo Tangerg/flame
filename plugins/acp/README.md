@@ -38,7 +38,10 @@ including the approved arguments. Reopening requires that original binding. [ACP
 The view lists the Sessions opened in Flame, the latest first. **New session**
 starts one with its first message, in the folder and with the agent chosen
 above the message field. **Open an existing session** lists what the agent
-keeps for a folder. For an agent without listing, enter the original ID.
+keeps for a folder. Submit a changed folder to see its Sessions. For an
+agent without listing, enter the original ID after choosing the agent and
+folder. Leaving during an open lets the list update without taking you back
+to the Session.
 **Chat** shows what was said and done and asks for the permissions the agent
 needs. **Changes** shows the uncommitted changes of the folder through the
 Runtime's read-only Git projection.

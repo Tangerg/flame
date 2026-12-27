@@ -24,6 +24,9 @@ export const es = {
   "find.none": "{{agent}} no tiene sesiones en esta carpeta",
   "find.noMore": "No hay más sesiones",
   "find.id": "ID de sesión",
+  "find.checkId": "Comprueba el ID de sesión de este agente y esta carpeta.",
+  "find.checkOrigin":
+    "No se pudo abrir la sesión. Comprueba con qué agente y en qué carpeta se inició.",
   "find.noList": "{{agent}} no puede listar sus sesiones: indica el ID de una.",
   "find.noRestore": "{{agent}} no puede continuar sesiones anteriores",
   "find.open": "Abrir",

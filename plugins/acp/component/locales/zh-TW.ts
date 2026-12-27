@@ -23,6 +23,8 @@ export const zhTW = {
   "find.none": "{{agent}} 在這個資料夾裡沒有工作階段",
   "find.noMore": "沒有更多工作階段",
   "find.id": "工作階段 ID",
+  "find.checkId": "請確認這個代理在此資料夾中的工作階段 ID。",
+  "find.checkOrigin": "無法開啟此工作階段。請確認建立時使用的代理和資料夾。",
   "find.noList": "{{agent}} 無法列出工作階段，請填寫工作階段 ID。",
   "find.noRestore": "{{agent}} 不支援繼續先前的工作階段",
   "find.open": "開啟",
