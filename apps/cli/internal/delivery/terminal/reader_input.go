@@ -111,6 +111,10 @@ func (r *readerPane) do(action keymap.Action) bool {
 	case searchTranscript:
 		r.find.show()
 	case nextMatch, previousMatch:
+		if r.search.Query() == "" {
+			r.find.show()
+			return true
+		}
 		delta := 1
 		if action == previousMatch {
 			delta = -1

@@ -465,8 +465,24 @@ func (a *app) completionFollowsReply() bool {
 	return !noticed && a.shellPicker.running() == 0 && a.activity.stoppedAt() == ""
 }
 
-// The status row speaks only of the Run: its state, then the keys that act on
-// it. The session's facts are in the header and the draft's keys below it.
+// A kept query or a bare editor leaves no border for reading feedback.
+func (a *app) readingStatus() string {
+	label := a.prompt.notice.receipt
+	if label == "" || a.search.bar.Alive() || a.status.offline || a.activity.stoppedAt() != "" {
+		return ""
+	}
+	if _, noticed := a.status.said(false); noticed {
+		return ""
+	}
+	// With an empty draft the one-row reading strip survives even here.
+	bare := densityForShell(a.loop.Size()).usesMinimalPrompt() && a.prompt.readingRows() != 1
+	if bare || a.transcript.search.Query() != "" {
+		return label
+	}
+	return ""
+}
+
+// Run controls keep their place on the right, even during brief feedback.
 func (a *app) statusRow() scene.Element {
 	const openShells, openUsage keymap.Action = "shells", "usage"
 	type statusTarget struct {
@@ -540,11 +556,32 @@ func (a *app) statusRow() scene.Element {
 			}
 			width, _ := frame.Size()
 			placed, room := keys(width)
+			edge := width
 			for _, key := range placed {
+				edge = key.area.Min.X
 				key.line.Draw(frame.View, key.area.Min.X, 0)
 				controls = append(controls, key.statusControl)
 			}
-			used, cost := a.status.draw(frame.View, room, finding(), a.transcript.endOffset <= 0)
+			receipt := a.readingStatus()
+			atEnd := a.transcript.endOffset <= 0
+			right := edge - text.Width(receipt)
+			if receipt != "" && !a.status.live() {
+				// Only optional detail may give way to the confirmation.
+				available := right - 2
+				if edge < width {
+					available -= 2
+				}
+				if available > 0 && a.status.runState(available, atEnd).Width() <= available {
+					room = min(room, available)
+				}
+			}
+			used, cost := a.status.draw(frame.View, room, finding(), atEnd)
+			if receipt != "" && right-used >= 2 {
+				if edge < width {
+					right -= min(controlGap, (right-used)/2)
+				}
+				frame.Text(right, 0, receipt, a.status.theme.Muted)
+			}
 			add(cost, statusTarget{action: openUsage})
 			if stopped := a.activity.stoppedAt(); stopped != "" && !finding() && !a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
 				at := statusTextColumn

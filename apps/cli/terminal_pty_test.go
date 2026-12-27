@@ -623,7 +623,12 @@ func TestInteractiveToolSelectionAndSearchFollowTheVisibleCommand(t *testing.T) 
 	x += text.Width("awaiting ")
 	end := x + text.Width("approval") - 1
 	writeTerminalInput(t, s, fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<32;%d;%dM\x1b[<0;%d;%dm", x, y, end, y, end, y))
-	waitForVisibleTerminalText(t, s, "clipboard", "alt+c copy")
+	after := waitForVisibleTerminalText(t, s, "copied", "alt+c copy", "alt+q quote", "tab approval", "[stop]")
+	stopX, stopY := terminalLabelCell(t, row, "[stop]")
+	afterX, afterY := terminalLabelCell(t, after, "[stop]")
+	if stopX != afterX || stopY != afterY || !strings.Contains(after.Rows()[afterY-1], "waiting") {
+		t.Fatalf("copy displaced the waiting state or stop control: %v", after.Rows())
+	}
 	var channel clipboard.Channel
 	copied, err := channel.Copy(clipboard.System, "approval")
 	if err != nil {
@@ -800,6 +805,34 @@ func TestInteractiveQuestionReturnsToTheDraftAndFollowsTheReply(t *testing.T) {
 	writeTerminalInput(t, session, "\t\x1bm")
 	waitForVisibleTerminalText(t, session, "esc close", "branch completed")
 	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveRepeatFindKeepsRunStatusAndDraft(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "check the notes\r")
+	waitForVisibleTerminalText(t, s, "input received", "completed", "tab read")
+	writeTerminalInput(t, s, "next!\x1b[D\x1bOR")
+	waitForVisibleTerminalText(t, s, "Find in the conversation", "Search text", "esc cancel")
+	writeTerminalInput(t, s, "missing-42\r")
+	waitForVisibleTerminalText(t, s, "No matches", "esc clear", "next!", "completed")
+	writeTerminalInput(t, s, "\x1bOR\x1b[27u")
+	waitForVisibleTerminalText(t, s, "search cleared", "next!", "completed")
+
+	writeTerminalInput(t, s, "\tv")
+	waitForVisibleTerminalText(t, s, "esc close", "input received")
+	writeTerminalInput(t, s, "n")
+	waitForVisibleTerminalText(t, s, "Find in the reader", "Search text")
+	writeTerminalInput(t, s, "input\r")
+	waitForVisibleTerminalText(t, s, "/ input  1/1", "esc close")
+	writeTerminalInput(t, s, "xN")
+	waitForVisibleTerminalText(t, s, "Find in the reader", "Search text")
+	writeTerminalInput(t, s, "\x1b[27u\x1b[27u")
+	waitForVisibleTerminalText(t, s, "tab prompt", "next!")
+	writeTerminalInput(t, s, "\t step")
+	waitForVisibleTerminalText(t, s, "next step!", "completed", "enter send")
+	quitInteractiveSession(t, s)
 }
 
 func TestInteractiveSearchRevealsFinishedReplyAndPromptReusePreservesDraft(t *testing.T) {

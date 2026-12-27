@@ -320,7 +320,10 @@ func (e *transcriptEntry) searchFolds(active bool) bool {
 	return false
 }
 
-const searchConversation = "search the conversation"
+const (
+	searchConversation = "search the conversation"
+	clearedSearch      = "cleared"
+)
 
 type liveSearch struct {
 	*findBar
@@ -341,7 +344,7 @@ func newLiveSearch(stack *workspaceScene, theme kit.Theme, tasks taskRunner, she
 			view := transcript()
 			switch {
 			case view.search.Query() == "":
-				to.tell("search cleared")
+				shell.prompt.showNotice(promptNotice{receipt: clearedSearch, detail: "search cleared"}, noticeReadingTime)
 			case view.search.problem != nil:
 				warnFailed(to, searchConversation, view.search.problem)
 			default:
@@ -364,16 +367,16 @@ func (p *liveSearch) find(query string) {
 func (p *liveSearch) clear() {
 	view := p.transcript()
 	view.search.begin(view.content, "")
-	p.config.notices.tell("search cleared")
+	p.config.accept()
 }
 
 func (p *liveSearch) step(delta int) {
 	view := p.transcript()
-	if !view.search.Step(view.content, delta) {
-		p.config.notices.tell("there are no search matches")
-		return
+	if view.search.Query() == "" {
+		p.show()
+	} else if view.search.Step(view.content, delta) {
+		view.selectSearchMatch()
 	}
-	view.selectSearchMatch()
 }
 
 func (t *transcriptView) selectSearchMatch() {

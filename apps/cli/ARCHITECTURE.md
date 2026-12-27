@@ -172,7 +172,10 @@ never go out by themselves.
   `/attach <path>` checks the file, model capabilities and draft limits
   before replacing the command. A rejection stays with that version of
   the draft. Background notices keep their own reading time. The composer
-  checks a stop reminder against the Run it described on each paint.
+  briefly confirms a copy or cleared search beside the reading position.
+  If a query occupies that border or the editor has no border, the
+  confirmation can use spare cells between the Run state and its controls.
+  The composer checks a stop reminder against the Run it described on each paint.
   Clearing a draft can still be acknowledged after that Run ends, even
   if a queued prompt has already started a new one.
   [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)

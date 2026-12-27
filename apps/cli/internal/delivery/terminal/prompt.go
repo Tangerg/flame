@@ -166,8 +166,25 @@ func fitPromptLabel(room int, options ...string) string {
 }
 
 type promptNotice struct {
-	title        func(int) string
-	modelChanged bool
+	title           func(int) string
+	modelChanged    bool
+	receipt, detail string
+}
+
+// Preserve the reading position whenever it fits next to a brief confirmation.
+func (n promptNotice) readingLabel(position string, room int) string {
+	line := n.receipt
+	if n.detail != "" && text.Width(n.detail) <= room {
+		line = n.detail
+	}
+	if position == "" {
+		return fitPromptLabel(room, line)
+	}
+	if line == "" {
+		return fitPromptLabel(room, "Reading "+position, position)
+	}
+	both := position + format.Separator + line
+	return fitPromptLabel(room, "Reading "+both, both, position+" "+line, line, position)
 }
 
 func (p *promptView) flash(label string, duration time.Duration) {
@@ -230,21 +247,22 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		// Two border cells and a space flank each end of the title.
 		box.Title = p.notice.title(width - 6)
 	}
-	showSearch := false
+	position := ""
+	t := p.transcript
 	switch {
 	case box.Title != "":
-	case p.transcript.search.Query() != "":
-		showSearch = true
-	case p.transcript.Focused() && p.transcript.selectedID() != 0:
-		t := p.transcript
-		box.Title = fmt.Sprintf("Reading %d/%d", t.content.BlockIndex(t.selectedID())+1, t.content.Len())
+	case t.search.Query() != "":
+		footer.query = t.search.Query()
+	case t.Focused() && t.selectedID() != 0:
+		position = fmt.Sprintf("%d/%d", t.content.BlockIndex(t.selectedID())+1, t.content.Len())
+	case p.notice.receipt != "":
+		// Fit the confirmation beside the reading controls below.
 	case p.composer.recall != nil:
 		offset, total := p.composer.recall.Position()
 		box.Title = fmt.Sprintf("History %d/%d", total-offset+1, total)
 	case p.queue.heading() != "" && p.queueHidden():
 		box.Title = p.queue.heading()
-	}
-	if !showSearch && box.Title == "" && p.composer.Controller().Empty() {
+	case p.composer.Controller().Empty():
 		if count := p.composer.workbench.StashCount(); count > 0 {
 			box.Title = countedNoun(count, "stashed prompt")
 		}
@@ -265,7 +283,7 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		drawScrollThumb(frame.View.Sub(grid.Area(editor.Max.X, editor.Min.Y, 1, editor.Dy())), p.theme, total, offset)
 	}
 	if width >= 5 {
-		staged.Set(p.drawFooter(frame, box.Title, showSearch, footer))
+		staged.Set(p.drawFooter(frame, box.Title, position, footer))
 	}
 }
 
@@ -446,7 +464,7 @@ func (p *promptView) attachmentControl(count, width int) string {
 	return label
 }
 
-func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool, footer promptFooter) promptFooter {
+func (p *promptView) drawFooter(frame scene.Frame, title, position string, footer promptFooter) promptFooter {
 	width, height := frame.Size()
 	const inset = 2
 	top := grid.Area(inset, 0, width-2*inset, 1)
@@ -469,16 +487,20 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 	}
 	parked := footer.review.dialog != nil
 	t := p.transcript
-	if showSearch {
-		footer.query = t.search.Query()
+	reading := title == "" && footer.query == "" && (position != "" || p.notice.receipt != "")
+	switch {
+	case footer.query != "":
 		p.drawSearchControls(footer.query, top.Dx(), func(action keymap.Action, label string, style grid.Style) {
 			add(&top, action, label, style)
 		})
-	} else if title != "" {
+	case title != "":
 		top.Min.X += text.Width(title) + 1
+	case reading:
+		// Save space for a short confirmation even before one arrives.
+		top.Min.X += max(text.Width(position), text.Width(clearedSearch)) + 3
 	}
 	if parked {
-		if t.Focused() && !showSearch {
+		if t.Focused() && footer.query == "" {
 			footer.controls = append(footer.controls, footerControl{action: openReview, area: grid.Area(0, 0, width, 1)})
 		}
 		add(&bottom, openReview, p.reviewLabel(footer.review, bottom.Dx()-2), reviewShortcutStyle(p.theme))
@@ -489,7 +511,11 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 			label += "  " + key
 		}
 		latest := p.theme.Glyphs.Descending + " latest"
-		if height < promptPaneMinRows && text.Width(label)+2 > top.Dx() {
+		space := top.Dx()
+		if position != "" {
+			space = top.Max.X - inset - text.Width("Reading "+position) - 3
+		}
+		if height < promptPaneMinRows && text.Width(label)+2 > space {
 			label = latest
 		}
 		if x := top.Max.X - text.Width(label) - 2; !parked && x >= top.Min.X {
@@ -500,6 +526,13 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 		} else if height >= promptPaneMinRows {
 			add(&bottom, scrollBottom, latest, p.theme.Accent)
 		}
+	}
+	if reading {
+		line := p.notice.readingLabel(position, top.Max.X-inset-2)
+		if line != "" {
+			frame.Text(inset, 0, " "+line+" ", p.theme.Muted)
+		}
+		top.Min.X = inset + text.Width(line) + 3
 	}
 	if height < promptPaneMinRows {
 		return footer

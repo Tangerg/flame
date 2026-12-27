@@ -405,7 +405,7 @@ func (a *app) wireTranscript(transcript *transcriptView) {
 			warnFailed(a.status, "copy", err)
 			return
 		}
-		a.status.tell(copiedToClipboard)
+		a.prompt.showNotice(promptNotice{receipt: "copied"}, noticeReadingTime)
 	})
 }
 
