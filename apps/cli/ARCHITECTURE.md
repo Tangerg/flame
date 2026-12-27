@@ -51,7 +51,9 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    [terminal](internal/delivery/terminal/steering.go) uses `sessions.watch`
    and the loaded history to determine delivery. Only an input outside the
    view needs `inputs.get`. A watch update or an earlier page can settle
-   it while the lookup is in flight.
+   it while the lookup is in flight. This lookup holds the next Run, but
+   the user can leave the Session. Navigation cancels the lookup and
+   the source Session resolves the instruction from its own history.
    A refusal can arrive before the watch reports a stop. Keep the refusal
    until the original Run decides whether its missed instructions go to
    the draft or the queue. If its history or Run is gone, leave the refused
