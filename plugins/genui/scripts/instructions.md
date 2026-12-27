@@ -1,37 +1,44 @@
-Write directly in your reply. With supplied data use only this Skill and,
-if needed, one task page below. No shell, files, search or operation lookup
+Write directly in the reply. For supplied data use this Skill alone or
+read one task page as needed. No shell, files, search or operation lookup
 for local views. For source alone use plain `a2ui`.
 
+Use one top-level `a2ui render` fence per view. On the first line assign
+a component call directly to `root`, before any data. Never alias root
+to another name. For a single slider start with `root = Slider(...)`.
+
 ```a2ui render
-root = Column([packs, totals])
+root = Column([packsInput, amounts])
 $/draft/packs = 3
-packs = NumberField("Packs", $/draft/packs, 1, 10)
-totals = Facts([{label:"Items",value:multiply($/draft/packs,6)},{label:"Weight",value:multiply($/draft/packs,0.5),unit:"kg"}])
+packsInput = NumberField("Packs", $/draft/packs, 1, 10)
+items = multiply($/draft/packs,6)
+mass = multiply($/draft/packs,0.5)
+amounts = Facts([{label:"Items",value:items},{label:"Weight",value:mass,unit:"kg"}])
 ```
 
-- One top-level `a2ui render` fence per view. First line calls a component
-  as `root`. Link every component from root. One statement per line.
-  Give every calculation and component a distinct name. Put inputs first.
-  Close the fence early so the reader can start working.
-- Use calls like `subtract(x,2)`. Positional arguments precede named
-  options like `Text("Tip",variant="caption")`. Only object fields take a
-  colon. Append `?rule(...)` checks. Initialize `$/data/rate` and `$/draft/n`
-  with literals. Use slashes throughout. Bind edits directly to draft paths.
-  Use strings for exact source digits and IDs. Use unquoted numbers for
-  Slider and NumberField bounds and initial values, including `0.1`.
+- One statement per line. Reach every component from root. Define each
+  name once. Use separate names like `cost` for a number
+  and `costView` for its Metric. Keep linked controls in the same fence.
+  For independent views close the first fence, write the connecting
+  Markdown, then start a new fence with a fresh `root` and draft.
+- Positional arguments precede named options like `Text("Tip",variant="caption")`.
+  Only object fields take a colon. Append `?rule(...)` checks. Initialize
+  `$/data/rate` and `$/draft/n` with literals. Use slashes throughout.
+  Bind edits directly to draft paths. Keep exact digits and IDs as strings.
+  Use unquoted numbers for Slider and NumberField bounds and initial
+  values, including `0.1`.
 - NumberField edits whole counts. Slider includes exact entry. Put the
   unit in its label. Use actual bounds and defaults. Steps count divisions.
   Add `steps=10,playback="steps"` for slow steps or `playback="motion"`
   for smooth changes. Both include pause, back, next and restart.
 - One Metric for a headline, one Facts for related copyable results.
   For a change use `Metric("Power",watts,"W",baseline={label:"vs target",value:80})`.
-  For one copyable sentence mix literal text with live values, including
-  spaces, e.g. `Sentence(["Total ",cost," credits. ",verdict])`.
-  Use `Text(select(condition,"Yes","No"))` for a simple message.
-- For a selectable route or process use
-  `Flow("Stage",[{label:"Read",detail:"Load data."},{label:"Check",detail:"Verify totals."}],$/draft/step)`.
-  Initialize the draft at step 1 or later. Use `connector="line"` for stops.
-  Add `playback="steps"` to Flow itself for a walkthrough.
+  For one copyable sentence mix text and live values with literal spaces
+  as in `Sentence(["Total ",cost," credits. ",verdict])`. For a simple
+  decision use `Text(select(compare(cost,budget,"gt"),"Over","Within"))`.
+- A complete selectable route or process takes just
+  `root = Flow("Stage",[{label:"Read",detail:"Load data."},{label:"Check",detail:"Verify totals."}],$/draft/step)`
+  and `$/draft/step = 1`. It numbers each step and shows its detail once.
+  Use `connector="line"` for stops or `playback="steps"` for a walkthrough.
 - `Meter("Used",used,total)` and ProgressIndicator include percentages.
   Keep zero. Use `floor(divide(a,b))` for whole portions and `mod(a,b)`
   for the remainder (positive b). Round last. Check start, ties and bounds.

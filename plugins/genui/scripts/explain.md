@@ -1,9 +1,9 @@
 # Illustrate a relationship
 
-For ordered stages or a transit line use Flow with details, no coordinates.
-For geometric relationships use Diagram with fixed dimensions. The origin is top left. Leave
-room around the edges. Units are logical, including distances on a drag
-track. Use a Slider and a readout alone for a changing number.
+Use Flow alone for a selectable path. It numbers the stops and displays
+the chosen detail. For geometry use Diagram with fixed dimensions and
+a top-left origin. Leave room around the edges. Units are logical,
+including distances on a drag track.
 
 A Slider can own a `diagram`. Add `handle` only to drag directly on it.
 Include only the Slider in the layout. Put the initial value in the
@@ -37,7 +37,7 @@ area = Metric("Area", round(multiply(3.141593,multiply($/draft/r,$/draft/r)),2),
 
 Use lowercase kinds in a literal array. Bind coordinates and text.
 To highlight a step use `emphasis:equals($/draft/n,2)` and a caption.
-To reveal a mark or a group only at that step use `visible:equals($/draft/n,2)`.
+To reveal a group from that step use `visible:compare($/draft/n,2,"gte")`.
 Keep `tone`, `stroke`, `lineStyle` and `fill` literal. Never bind or call
 `select` on them. Keep the entire drawing in bounds at every stop.
 
@@ -70,9 +70,11 @@ Repeat takes `rows` and a fixed `shapes` array. Map at least one
 field with `xField,yField,rotateField,scaleField`. These set translation,
 clockwise rotation and positive scale at the local origin. Keep local
 coordinates explicit, even for `{kind:"point",x:0,y:0}`. Use group
-around repeat for a moving wheel. Keep groups at the top level. Never
-repeat groups, traces or other repeats. Avoid duplicate end samples.
-For eight spokes offset half a step use `sequence(22.5,337.5,45)`.
+around repeat for a rotating object. Draw one spoke, tooth or blade
+and repeat it with `rotateField:"value"`. For 12 copies use
+`sequence(0,330,30)`. For eight copies with half a step of offset use
+`sequence(22.5,337.5,45)`. Omit duplicate end samples. Keep groups
+at the top level. Never repeat groups, traces or other repeats.
 
 ```a2ui render
 root = Column([turn, note],gap="tight")
@@ -104,8 +106,9 @@ Use sinDeg and cosDeg for degrees. For signed direction use
 at the origin. To draw positive y upward, use `subtract(centerY,dy)`.
 Use mod with a positive divisor and lerp(a,b,t) for t from 0 to 1.
 
-For a marked arc, set the end directly. Start at -90 and subtract 90
-from the sweep for a clockwise dial from the top.
+For a clockwise dial from the top use `start:-90,end:subtract($/draft/sweep,90)`.
+Keep the full turn at 360. For multiple revolutions, rotate the group by
+the actual angle and use a separate readout for the total.
 
 ```a2ui render
 root = Slider("Sweep (°)",0,360,$/draft/end,steps=36,playback="motion",diagram=path)

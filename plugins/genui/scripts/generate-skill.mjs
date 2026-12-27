@@ -125,7 +125,7 @@ const tasks = {
     ],
   },
   explain: {
-    goal: "Custom diagrams, drag handles, angles, tracks and playback",
+    goal: "Custom geometry, drag handles, angles and motion tracks",
     entries: [
       ...math,
       "Diagram",
@@ -215,7 +215,7 @@ function section(names) {
 const skill = new SkillGenerator(new ExpressFormat([catalog])).generateSkill({
   name: "flame-genui",
   description:
-    "Answer in chat with adjustable estimates, changing totals or recommendations, sortable exact data, plots, selectable paths, interactive diagrams, drag, play/pause and manual steps, checklists, forms, switchable revisions or buttons for installed plugins. Load this Skill first for interactive answers. Write A2UI Express directly. No workspace, shell or UI tool needed. Keep fixed answers in Markdown.",
+    "Load first for interactive answers in chat. When readers want to adjust, vary, select, drag, play or try values, give them controls even for a simple calculation. Covers live totals and recommendations, sortable tables, plots, selectable paths, diagrams, playback, checklists, forms, switchable revisions and installed plugin buttons. Write A2UI Express directly without shell or workspace tools. Keep fixed answers in Markdown.",
 });
 
 // The SDK's short signatures omit literal choices. Read them from its JSON

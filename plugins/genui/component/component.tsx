@@ -44,9 +44,11 @@ function repairRequest(
   const request = t("block.repairRequest", {
     reason: [failure.kind, failure.position].filter(Boolean).join(" · "),
   });
-  return failure.kind === "syntax" || failure.kind === "binding"
-    ? `${request}\n${t("block.checkExpress")}`
-    : request;
+  if (failure.kind === "catalog")
+    return `${request}\n${t("block.checkCatalog")}`;
+  if (failure.kind === "syntax" || failure.kind === "binding")
+    return `${request}\n${t("block.checkExpress")}`;
+  return request;
 }
 
 export const GenUIBlock = defineComponent<

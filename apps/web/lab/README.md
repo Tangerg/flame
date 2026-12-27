@@ -203,6 +203,8 @@ captured link:
   source. Never show a final price of `lowest USD`. The copied request
   should explain unique names without revealing `lowest`. In `invalid-syntax`
   check the location and path guidance without copying the example string.
+  In `invalid-catalog` check that the repair request mentions the root
+  call, argument order and the Skill without including the unknown widget.
 - In `signed&stream`, check the inert preview and close it. Drag across
   zero or use the exact field, arrows and slow playback. The seven stops
   from −0.3 to 0.3 should agree, with no accumulated rounding. The vertical

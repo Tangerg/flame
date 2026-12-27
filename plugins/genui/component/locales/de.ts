@@ -48,6 +48,8 @@ export const de: Record<string, string> = {
     "Gib nur den korrigierten A2UI-Block mit dem Fehler ({{reason}}) zurück. Behalte Daten und Einheiten bei, vereinfache die Ansicht und prüfe Anfangs- und Grenzwerte. Führe keine Aktionen aus.",
   "block.checkExpress":
     "Trenne alle Teile eines Datenpfads mit / und vermeide Punkte. Gib jeder Berechnung und jeder Komponente einen eigenen Namen.",
+  "block.checkCatalog":
+    "Weise root in der ersten Zeile direkt einen Komponentenaufruf zu. Prüfe die Reihenfolge der Argumente und die unterstützten Optionen im Skill flame-genui.",
   "block.source": "Quelltext anzeigen",
   "data.noTotal": "Kein Anteil bei einer Summe von null",
   "data.outOfRange":

@@ -38,6 +38,8 @@ export const zh: Record<string, string> = {
     "请只重新生成上一条回复中出错的 A2UI 区块（{{reason}}）。保留原始数据和单位，简化界面并核对初始值与边界值。请勿执行操作。",
   "block.checkExpress":
     "数据路径的每一级都用 / 分隔，不能用点号。每个计算和组件都要有独立的名称。",
+  "block.checkCatalog":
+    "第一行直接把组件调用赋给 root。请查阅 flame-genui 技能，核对参数顺序和支持的选项。",
   "block.source": "查看原文",
   "data.noTotal": "总量为零，无法计算比例",
   "data.outOfRange": "总量须大于零，数值须在零与总量之间。",

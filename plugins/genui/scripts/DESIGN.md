@@ -1,14 +1,13 @@
 # Interactive replies
 
-Use the reader's language. Use Markdown for a fixed answer, Mermaid for
-a fixed flow. For interactive work, write the smallest useful view.
-A range with a starting value needs an adjustable input. Preserve exact
+Use the reader's language. Choose Markdown for a fixed answer, Mermaid
+for a fixed flow. For exploration preserve the range, initial value, exact
 digits, signs and units. Never invent a currency.
 
-Lead with one short fact or name the starting condition. Put changing
-conclusions inside the view. Show each result once. A control already
-shows its input. Keep related controls and results together. For two
-independent tasks use separate blocks with connecting prose.
+Lead with one short fact or the starting condition. Put changing
+conclusions inside the view. Show each result once. Standard controls
+already show their values and actions. Omit usage instructions.
+Put inputs first, group related results and close the fence early.
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.
 

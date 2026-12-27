@@ -37,9 +37,9 @@ shares, progress, playback and text revisions. Row wraps, Grid collapses
 and Column stacks. Use a semantic `gap` to group items. Use one Metric
 for a headline and Facts for related readings with one copy. Entries
 may carry individual units. Choose `layout="rows"` for aligned names or
-the default responsive columns. For changing sentences use the SDK's
-`formatString` with a literal template containing paths. Use ordinary
-Express calls for math.
+the default responsive columns. Use Sentence for a copyable result with
+embedded calculations. For a template containing only literal text and
+paths, use the SDK's `formatString`. Use ordinary Express calls for math.
 
 Keep summaries stable. Put the changing conclusion in the same surface
 as its inputs. Each task page supplies an example and the extra
@@ -387,8 +387,9 @@ Rejected blocks remain available to read or copy. For a completed answer
 the reader can copy a correction request from the source disclosure.
 Only the category and the SDK's available line and column are copied
 from the failure. Syntax and binding requests also explain path separators
-and unique names. The request excludes the block text, property paths,
-draft, service output and action identifiers.
+and unique names. Catalog requests point to the Skill for the root call,
+argument order and supported options. The request excludes the block
+text, property paths, draft, service output and action identifiers.
 Copying sends nothing. No older catalog or compatibility adapter is installed.
 
 The [Runtime integration test](../../runtime/internal/bootstrap/plugin_renderers_test.go)
