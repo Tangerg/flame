@@ -1,6 +1,7 @@
-import type { Outcome, Run, SessionCard } from "@flame/runtime-client/wire";
+import type { ListSessionsRequest, Outcome, Run, SessionCard } from "@flame/runtime-client/wire";
 import { VISUAL_NOW, VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
 import { run, type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
+import { VisualRefusal } from "./visualRefusal";
 
 function session(root: Run, title: string, openRequests = 0): SessionCard {
   const at = root.finishedAt ?? root.createdAt;
@@ -39,7 +40,11 @@ function ended(id: string, hoursAgo: number, outcome: Outcome) {
   });
 }
 
-export function visualWorkInbox(snapshot: RuntimeAgentSessionSnapshot) {
+export function visualWorkInbox(
+  snapshot: RuntimeAgentSessionSnapshot,
+  state: "ready" | "interrupted",
+  publish: () => void,
+) {
   const failed = ended("run-export", 1, {
     kind: "failed",
     problem: {
@@ -55,13 +60,36 @@ export function visualWorkInbox(snapshot: RuntimeAgentSessionSnapshot) {
     detail: "The runtime restarted during the migration.",
   });
   const root = snapshot.runs.find((value) => !value.parentRunId);
+  const runs = [failed, timedOut, lost, ...snapshot.runs];
+  const sessions = [
+    ...(root ? [session(root, "Choose checks for the release", snapshot.requests?.length)] : []),
+    session(failed, "Extract tables from the annual report"),
+    session(timedOut, "Update the weekly usage report"),
+    session(lost, "Migrate archived invoices"),
+  ];
+  let interrupt = state === "interrupted";
+  const unavailable = new Set<string>();
   return {
-    runs: [failed, timedOut, lost, ...snapshot.runs],
-    sessions: [
-      ...(root ? [session(root, "Choose checks for the release", snapshot.requests?.length)] : []),
-      session(failed, "Extract tables from the annual report"),
-      session(timedOut, "Update the weekly usage report"),
-      session(lost, "Migrate archived invoices"),
-    ],
+    sessions,
+    page({ cursor }: ListSessionsRequest = {}) {
+      if (!cursor) return { items: sessions.slice(0, 2), next: "older" };
+      if (unavailable.delete("sessions"))
+        throw new VisualRefusal("internal", "The next page of sessions could not be read.");
+      return { items: sessions.slice(2) };
+    },
+    requests() {
+      if (unavailable.delete("requests"))
+        throw new VisualRefusal("internal", "The requests could not be read.");
+      return { items: snapshot.requests ?? [] };
+    },
+    run(id: string) {
+      if (interrupt) {
+        interrupt = false;
+        unavailable.add("sessions");
+        unavailable.add("requests");
+        publish();
+      }
+      return { items: runs.filter((run) => run.id === id) };
+    },
   };
 }

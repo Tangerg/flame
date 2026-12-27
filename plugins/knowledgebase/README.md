@@ -61,8 +61,9 @@ for typed requests. A shared text import can use the following input.
 **Work inbox** shows open requests and the latest failed, timed-out or lost
 root Run of each idle Session. Starting new work takes the previous issue
 out of the inbox. Open a request to answer in its Session or child transcript.
-Open a Run to see its timing, model and failure details. A partial read keeps
-the entries already found and offers a retry.
+Open a Run to see its timing, model and failure details. An interrupted refresh
+keeps earlier entries that could not be checked and offers a retry. Sessions
+already read replace their previous results, including resolved issues.
 
 Each project shows how many conclusions, PDF pages and deliverables need
 review. Open a project to inspect those items. Accepted deliverables that are

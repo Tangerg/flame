@@ -457,7 +457,7 @@ export function createVisualRuntimeTransport(
     scheduleCommand?: VisualScheduleCommand;
     pullRequests?: VisualPullRequestState;
     nativeSessions?: VisualNativeSessionState;
-    workInbox?: boolean;
+    workInbox?: "ready" | "interrupted";
     research?: VisualResearchState;
     documents?: VisualDocumentState;
     consoleUnavailable?: string;
@@ -475,6 +475,7 @@ export function createVisualRuntimeTransport(
   const publish = (
     name:
       | "workspace"
+      | "sessions"
       | "projects"
       | "contribution"
       | "tasks"
@@ -532,7 +533,9 @@ export function createVisualRuntimeTransport(
   const nativeSessions = new VisualNativeSessions(configuration.nativeSessions, () =>
     publish("contribution", VISUAL_NATIVE_SESSIONS_BINDING),
   );
-  const inbox = configuration.workInbox ? visualWorkInbox(snapshot) : undefined;
+  const inbox = configuration.workInbox
+    ? visualWorkInbox(snapshot, configuration.workInbox, () => publish("sessions"))
+    : undefined;
   const research = new VisualResearch(configuration.research, () =>
     publish("contribution", VISUAL_RESEARCH_BINDING),
   );
@@ -608,10 +611,13 @@ export function createVisualRuntimeTransport(
       if (!backend) throw new Error(`Visual plugin has no response for "${call.operation}"`);
       return { output: await backend.call(call) };
     }
+    if (inbox && request.method === "sessions.list")
+      return inbox.page(request.params as ListSessionsRequest);
+    if (inbox && request.method === "requests.list") return inbox.requests();
     if (inbox && request.method === "runs.list") {
       const { rootRunId } = request.params as ListRunsRequest;
       if (!rootRunId) throw new Error("The inbox records only individual run reads");
-      return { items: inbox.runs.filter((run) => run.id === rootRunId) };
+      return inbox.run(rootRunId);
     }
     if (fileWatch && request.method === "runs.list") {
       const { sessionId } = request.params as ListRunsRequest;

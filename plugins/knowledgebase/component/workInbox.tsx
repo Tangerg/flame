@@ -29,7 +29,11 @@ import {
   RecordSummary,
 } from "@flame/ui";
 import { ResearchInbox } from "./researchInbox";
-import { readWorkInboxRuns, runAttention } from "./workInboxRuns";
+import {
+  readWorkInboxRuns,
+  runAttention,
+  type InboxRuns,
+} from "./workInboxRuns";
 
 type InboxProps = { context: WorkbenchContext; locale: string; t: Translate };
 
@@ -121,10 +125,10 @@ export function WorkspaceInbox(props: InboxProps) {
     [views],
   );
 
-  const runs = useRuntimeSnapshot(
+  const runs = useRuntimeSnapshot<InboxRuns>(
     context,
     [{ name: "sessions" }, { name: "runs" }, { name: "requests" }],
-    (signal) => readWorkInboxRuns(context.runtime, signal),
+    (signal, previous) => readWorkInboxRuns(context.runtime, signal, previous),
   );
   const { requests = [], issues = [], failures = [] } = runs.value ?? {};
   const listed = issues.find(({ id }) => id === selected?.id);
@@ -165,7 +169,9 @@ export function WorkspaceInbox(props: InboxProps) {
       {failures.length > 0 && (
         <Notice
           status="warning"
-          title={t("inboxCheckIncomplete")}
+          title={t(
+            runs.value?.stale ? "common.outOfDate" : "inboxCheckIncomplete",
+          )}
           action={{
             label: t("common.retry"),
             onClick: runs.reload,

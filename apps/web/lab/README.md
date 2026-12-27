@@ -26,6 +26,8 @@ captured link:
   question, failed runs and project reviews. Open a run and return with Escape.
   Follow a review into the project and back. Use `&target=run-export` for a direct
   link, `&research=unread` for partial results and `&inbox=empty` for a clear inbox.
+  With `&inbox=interrupted`, open the oldest run to interrupt the next session
+  page and request refresh. Go back and retry without losing the earlier rows.
 - `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
   split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
   to open the address from the terminal. Lab cannot start a shell or browser.

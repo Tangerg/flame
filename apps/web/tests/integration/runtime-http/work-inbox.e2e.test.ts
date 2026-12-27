@@ -14,6 +14,7 @@ it("keeps pending questions and the latest failure per session across inbox page
     requests: [],
     issues: [],
     failures: [],
+    stale: false,
   });
 
   const title = "Older session needing attention";
@@ -75,10 +76,12 @@ it("keeps pending questions and the latest failure per session across inbox page
   });
   const set = await waitingSet(runtime, waiting);
   const question = { title: "Release review", request: set.requests[0] };
-  await expect(readWorkInboxRuns(runtime, signal)).resolves.toMatchObject({
+  const before = await readWorkInboxRuns(runtime, signal);
+  expect(before).toMatchObject({
     requests: [question],
     issues: [{ id: failed.runId }],
     failures: [],
+    stale: false,
   });
 
   const sessionPage = await runtime.sessions.list({}, signal);
@@ -86,13 +89,16 @@ it("keeps pending questions and the latest failure per session across inbox page
   expect(sessionPage.items.some(({ session: { id } }) => id === session.card.session.id)).toBe(
     false,
   );
+  let interruptRequests = false;
   const disconnectedPage = fixture.createRuntimeClient(async (input, init) => {
     const request = JSON.parse(String(init?.body)) as {
       method: string;
       params: { cursor?: string };
     };
-    if (request.method === "sessions.list" && request.params.cursor === sessionPage.next)
+    if (request.method === "sessions.list" && request.params.cursor)
       throw new Error("connection interrupted on the next session page");
+    if (request.method === "requests.list" && interruptRequests)
+      throw new Error("connection interrupted while reading requests");
     return fetch(input, init);
   });
   try {
@@ -100,20 +106,41 @@ it("keeps pending questions and the latest failure per session across inbox page
     expect(partial.requests).toMatchObject([question]);
     expect(partial.issues).toEqual([]);
     expect(partial.failures).toHaveLength(1);
+    expect(partial.stale).toBe(false);
+
+    const pageLost = await readWorkInboxRuns(disconnectedPage, signal, before);
+    expect(pageLost.issues).toEqual(before.issues);
+    expect(pageLost.requests).toEqual(before.requests);
+    expect(pageLost.failures).toHaveLength(1);
+    expect(pageLost.stale).toBe(true);
+
+    interruptRequests = true;
+    const offline = await readWorkInboxRuns(disconnectedPage, signal, pageLost);
+    expect(offline.issues).toEqual(before.issues);
+    expect(offline.requests).toEqual(before.requests);
+    expect(offline.failures).toHaveLength(2);
+    expect(offline.stale).toBe(true);
+    await expect(readWorkInboxRuns(runtime, signal, offline)).resolves.toEqual(before);
+
+    await runtime.runs.respond(answerText(set, "Yes"));
+    await awaitRun(runtime, waiting);
+    const answered = await readWorkInboxRuns(disconnectedPage, signal, offline);
+    expect(answered.requests).toEqual([]);
+    expect(answered.issues).toEqual(before.issues);
+    expect(answered.failures).toHaveLength(2);
   } finally {
     await disconnectedPage.close();
   }
 
-  await runtime.runs.respond(answerText(set, "Yes"));
-  await awaitRun(runtime, waiting);
   const retry = await runtime.runs.start({
     target: await fixture.startTarget(asSessionId(session.card.session.id)),
     input: [{ kind: "text", text: "Retry the earlier task." }],
   });
   await awaitRun(runtime, retry);
-  await expect(readWorkInboxRuns(runtime, signal)).resolves.toEqual({
+  await expect(readWorkInboxRuns(runtime, signal, before)).resolves.toEqual({
     requests: [],
     issues: [],
     failures: [],
+    stale: false,
   });
 }, 60_000);

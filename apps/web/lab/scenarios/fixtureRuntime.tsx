@@ -347,7 +347,12 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         scheduleCommand: requestedScheduleCommand(),
         pullRequests: requestedPullRequests(),
         nativeSessions: requestedNativeSessions(),
-        workInbox: inbox && !emptyInbox,
+        workInbox:
+          inbox && !emptyInbox
+            ? query.get("inbox") === "interrupted"
+              ? "interrupted"
+              : "ready"
+            : undefined,
         documents: documents === "empty" || documents === "unread" ? documents : undefined,
         research: emptyInbox ? "empty" : requestedResearch(),
         background: requestedBackground(),
