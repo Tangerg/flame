@@ -1,6 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ComponentPropsWithoutRef, type ReactNode } from "react";
-import { ButtonPrimitive, FileIcon, ReviewPath, vocab, type ReviewFile } from "@flame/ui";
+import {
+  ButtonPrimitive,
+  DiffFileTooltip,
+  FileIcon,
+  ReviewPath,
+  vocab,
+  type ReviewFile,
+} from "@flame/ui";
 import { color, motion, radius, space, surface } from "@flame/ui/tokens.stylex";
 
 export const fileRow = stylex.create({
@@ -47,18 +54,19 @@ export function AgentFileRow({
       {children}
     </>
   );
-  return onOpen ? (
-    <ButtonPrimitive
-      {...props}
-      title={file.path}
-      onClick={({ currentTarget }) => onOpen(currentTarget)}
-      {...stylex.props(fileRow.row, fileRow.action)}
-    >
-      {content}
-    </ButtonPrimitive>
-  ) : (
-    <div title={file.path} {...stylex.props(fileRow.row)}>
-      {content}
-    </div>
+  return (
+    <DiffFileTooltip file={file}>
+      {onOpen ? (
+        <ButtonPrimitive
+          {...props}
+          onClick={({ currentTarget }) => onOpen(currentTarget)}
+          {...stylex.props(fileRow.row, fileRow.action)}
+        >
+          {content}
+        </ButtonPrimitive>
+      ) : (
+        <div {...stylex.props(fileRow.row)}>{content}</div>
+      )}
+    </DiffFileTooltip>
   );
 }

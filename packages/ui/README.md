@@ -283,6 +283,11 @@ exceeded.
 
 ## Panels and reading
 
+Pair `ReviewPath` with `DiffFileTooltip` around its row or disclosure trigger.
+The full path appears on hover or focus when the row runs out of room. A rename
+keeps both names visible ahead of their shared folder. Show `ReviewCounts`
+only for files with changed lines.
+
 [Panel](src/panel.tsx) sets the measure and responsive gutters. Keep identity
 in `PanelHeader`, filters and actions in `controls`, and scrolling content in
 the body. A hosted panel keeps its accessible heading when the shell presents

@@ -12,7 +12,7 @@ export type {
 export {
   changedLines,
   type FileChange,
-  requestedFileChanges,
+  toolFileChanges,
   toolArguments,
 } from "@/features/agent/presentation/fileChanges";
 export {
@@ -22,6 +22,7 @@ export {
 } from "@/features/agent/presentation/activitySummary";
 export {
   changedFiles,
+  reviewFileName,
   settledApproval,
   toolGroupNeedsAttention,
   toolIntent,

@@ -5,8 +5,8 @@ import { fileRangeText, fmtDuration } from "@/lib/format";
 import { toolActionLabel, type ToolDetail } from "@/features/agent/presentation/toolLabel";
 import { toolActivity } from "@/features/agent/presentation/activitySummary";
 import {
-  recordedFileChanges,
-  requestedFileChanges,
+  recordedPath,
+  toolFileChanges,
   toolArguments,
   type FileChange,
 } from "@/features/agent/presentation/fileChanges";
@@ -36,26 +36,31 @@ export function settledApproval(tool: ToolCall): "approved" | "declined" | "edit
 
 /** What a finished call changed, with paths as the workspace knows them. */
 export function changedFiles(tool: ToolCall, workspacePath?: string): FileChange[] {
-  return recordedFileChanges(tool).map((change) => ({
+  if (tool.status !== "ok") return [];
+  return toolFileChanges(tool).map((change) => ({
     ...change,
     path: recordedPath(change.path, workspacePath),
+    from: change.from && recordedPath(change.from, workspacePath),
   }));
 }
 
-function recordedPath(path: string, workspacePath?: string): string {
-  const absolute = path.startsWith("/");
-  const parts: string[] = [];
-  for (const part of path.split("/")) {
-    if (part === "..") {
-      if (parts.length === 0 && !absolute) return path;
-      parts.pop();
-    } else if (part !== "" && part !== ".") {
-      parts.push(part);
-    }
-  }
-  const clean = `${absolute ? "/" : ""}${parts.join("/")}`;
-  const prefix = workspacePath && workspacePath.replace(/\/*$/, "/");
-  return (prefix && clean.startsWith(prefix) ? clean.slice(prefix.length) : clean) || path;
+export function reviewFileName(
+  t: Translate,
+  { path, from, status }: FileChange,
+  workspacePath?: string,
+) {
+  return {
+    path: recordedPath(path, workspacePath),
+    previous: from
+      ? { path: recordedPath(from, workspacePath), label: t("fileChange.renamedFrom") }
+      : undefined,
+    status:
+      status === "added"
+        ? t("fileChange.added")
+        : status === "deleted"
+          ? t("fileChange.deleted")
+          : undefined,
+  };
 }
 
 const CHANGE_LABEL = {
@@ -77,7 +82,7 @@ export function toolIntent(t: Translate, tool: ToolCall, workspacePath?: string)
       detail: { kind: "path", value: changed.path },
     };
   const tense = tool.status === "running" ? "doing" : tool.status === "ok" ? "done" : "action";
-  const [requested, ...more] = requestedFileChanges(tool);
+  const [requested, ...more] = toolFileChanges(tool);
   if (more.length > 0)
     return {
       label: {

@@ -1,43 +1,110 @@
 import * as stylex from "@stylexjs/stylex";
-import { CodeFrame, DiffBody, DiffStat, FileIcon, ReviewPath, vocab } from "@flame/ui";
-import { font, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
-import { type FileChange } from "@/features/agent/public/messagePresentation";
+import {
+  ButtonPrimitive,
+  CodeFrame,
+  DiffBody,
+  DiffFileTooltip,
+  Disclosure,
+  FileIcon,
+  ReviewCounts,
+  ReviewPath,
+  vocab,
+} from "@flame/ui";
+import { edge, motion, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
+import { reviewFileName, type FileChange } from "@/features/agent/public/messagePresentation";
 import { resultFrame } from "@/features/chat/tools/ui/resultFrame";
+import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
 import { useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({
-  files: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: layout.contentGap },
+  file: {
+    minWidth: 0,
+    borderBlockStartWidth: { default: 0, ":not(:first-child)": edge.control },
+    borderBlockStartStyle: "solid",
+    borderBlockStartColor: surface.border,
+  },
   heading: {
     display: "flex",
-    flexShrink: 0,
     alignItems: "center",
+    width: "100%",
+    minWidth: 0,
     gap: space.s2,
     paddingInline: space.s3,
     paddingBlock: space.s2,
-    fontFamily: font.sans,
   },
+  toggle: {
+    textAlign: "start",
+    backgroundColor: { default: "transparent", ":hover": surface.hover },
+    transitionProperty: "background-color",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
+  },
+  diff: { display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 },
 });
 
-/** The lines a call changed. One file is named by the row that holds it. */
-export function ToolFileChanges({ changes }: { changes: readonly FileChange[] }) {
+function FileSection({ change }: { change: FileChange }) {
   const t = useT();
+  const { patch, added, removed, excerpt } = change;
+  const file = reviewFileName(t, change, useToolPathRoot());
+  const { path } = file;
+  const label = (
+    <>
+      <FileIcon path={path} size="md" {...stylex.props(vocab.muted, vocab.hold)} />
+      <ReviewPath {...file} />
+      <ReviewCounts path={path} added={added} removed={removed} />
+    </>
+  );
+
+  // A rename can have no changed lines. It still belongs beside the other files.
+  if (!patch)
+    return (
+      <DiffFileTooltip file={file}>
+        <div {...stylex.props(styles.file, styles.heading, typeStep.uiMd)}>{label}</div>
+      </DiffFileTooltip>
+    );
+
   return (
-    <div {...stylex.props(styles.files)}>
-      {changes.map(({ path, from, patch, excerpt, added, removed }) => (
-        <CodeFrame key={path} bounded styles={resultFrame.size}>
-          {changes.length > 1 && (
-            <div {...stylex.props(styles.heading, typeStep.uiMd)}>
-              <FileIcon path={path} size="md" {...stylex.props(vocab.muted, vocab.hold)} />
-              <ReviewPath
-                path={path}
-                previous={from ? { path: from, label: t("fileChange.renamedFrom") } : undefined}
-              />
-              <DiffStat added={added} removed={removed} styles={typeStep.uiSm} />
-            </div>
-          )}
-          {patch && <DiffBody patch={patch} layout="unified" label={path} excerpt={excerpt} />}
-        </CodeFrame>
+    <Disclosure defaultOpen className={stylex.props(styles.file).className}>
+      <Disclosure.Heading>
+        <DiffFileTooltip file={file}>
+          <Disclosure.Trigger
+            render={<ButtonPrimitive />}
+            type="button"
+            data-focus-inset=""
+            className={stylex.props(styles.heading, styles.toggle, typeStep.uiMd).className}
+          >
+            {label}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </DiffFileTooltip>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <div {...stylex.props(styles.diff, typeStep.code, resultFrame.size)}>
+          <DiffBody patch={patch} layout="unified" label={path} excerpt={excerpt} />
+        </div>
+      </Disclosure.Content>
+    </Disclosure>
+  );
+}
+
+export function ToolFileChanges({ changes }: { changes: readonly FileChange[] }) {
+  const single = changes.length === 1 ? changes[0] : undefined;
+  if (single?.patch)
+    return (
+      <CodeFrame bounded styles={resultFrame.size}>
+        <DiffBody
+          patch={single.patch}
+          layout="unified"
+          label={single.path}
+          excerpt={single.excerpt}
+        />
+      </CodeFrame>
+    );
+  return (
+    <CodeFrame>
+      {changes.map((change) => (
+        <FileSection key={change.path} change={change} />
       ))}
-    </div>
+    </CodeFrame>
   );
 }
