@@ -2126,19 +2126,6 @@ func breakConnection(t *testing.T, hosted *hostedTestRuntime) *breakableConnecti
 	}
 	proxy := httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) }}
 	connection := &breakableConnection{}
-	proxy.ModifyResponse = func(reply *http.Response) error {
-		held := connection.holding.Load()
-		if held == nil || held.release == nil || held.method != reply.Request.Header.Get("X-Method") || !connection.holding.CompareAndSwap(held, nil) {
-			return nil
-		}
-		close(held.arrived)
-		select {
-		case <-held.release:
-			return nil
-		case <-reply.Request.Context().Done():
-			return reply.Request.Context().Err()
-		}
-	}
 	connection.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		method := r.Header.Get("X-Method")
 		if r.Method == http.MethodPost && r.URL.Path == "/content" {
@@ -2150,11 +2137,26 @@ func breakConnection(t *testing.T, hosted *hostedTestRuntime) *breakableConnecti
 		case "runs.get":
 			connection.runReads.Add(1)
 		}
-		if held := connection.holding.Load(); held != nil && held.release == nil && held.method == method && connection.holding.CompareAndSwap(held, nil) {
-			// The server notices a client that leaves only once the body is read.
-			_, _ = io.Copy(io.Discard, r.Body)
+		if held := connection.holding.Load(); held != nil && held.method == method && connection.holding.CompareAndSwap(held, nil) {
+			if held.release == nil {
+				// The server notices a client that leaves only once the body is read.
+				_, _ = io.Copy(io.Discard, r.Body)
+				close(held.arrived)
+				<-r.Context().Done()
+				return
+			}
+			// The watch can close the request before the reply reaches this proxy.
 			close(held.arrived)
-			<-r.Context().Done()
+			delayed := proxy
+			delayed.ModifyResponse = func(reply *http.Response) error {
+				select {
+				case <-held.release:
+					return nil
+				case <-reply.Request.Context().Done():
+					return reply.Request.Context().Err()
+				}
+			}
+			delayed.ServeHTTP(w, r)
 			return
 		}
 		lost := connection.losing.Load()
@@ -2306,6 +2308,57 @@ func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 			if prompts := submittedUserTexts(finished); !slices.Equal(prompts, want) {
 				t.Fatalf("prompts sent after the connection returned = %q, want %q", prompts, want)
 			}
+			quitInteractiveSession(t, session)
+		})
+	}
+}
+
+func TestInteractiveClosedRequestsReleaseTheNextReview(t *testing.T) {
+	for _, outcome := range []runoutcome.Kind{runoutcome.Completed, runoutcome.Canceled} {
+		t.Run(string(outcome), func(t *testing.T) {
+			hosted := startPTYRuntime(t, runtimefixture.ServeDelegatedApproval)
+			observer := observePTYRuntime(t, hosted.remote)
+			link := breakConnection(t, &hosted)
+			session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 100, Rows: 28}, nil, "--notifications=false")
+			waitForVisibleTerminalText(t, session, "Ask flame")
+			id := readPTYSession(t, observer).Info.ID
+			writeTerminalInput(t, session, runtimefixture.ChildApprovalProbe+"\r")
+			waitForVisibleTerminalText(t, session, "╭─ Approve ", "● 1. Allow once")
+			var held *heldRequest
+			var release func()
+			if outcome == runoutcome.Completed {
+				held, release = link.holdReply(t, "runs.respond")
+			} else {
+				held = &heldRequest{method: "runs.respond", arrived: make(chan struct{})}
+				link.holding.Store(held)
+			}
+			writeTerminalInput(t, session, "\r")
+			waitForHeldRequest(t, held)
+			if outcome == runoutcome.Completed {
+				waitForVisibleTerminalText(t, session, "child complete", "completed", "tab read")
+			} else {
+				writeTerminalInput(t, session, "\x03")
+				waitForVisibleTerminalText(t, session, "Canceled", "tab read")
+			}
+			first := readPTYSession(t, observer)
+			if root, ok := first.LatestRun(); !ok || root.Outcome == nil || root.Outcome.Kind != outcome {
+				t.Fatalf("first Run with a delayed response = %+v", root)
+			}
+			const second = "another " + runtimefixture.ChildApprovalProbe
+			writeTerminalInput(t, session, second+"\r")
+			waitForVisibleTerminalText(t, session, "╭─ Approve ", "● 1. Allow once")
+			if release != nil {
+				release()
+			}
+			writeTerminalInput(t, session, "\r")
+			finished := waitForFinishedRuns(t, observer, id, 2)
+			if root, ok := finished.LatestRun(); !ok || root.Outcome == nil || root.Outcome.Kind != runoutcome.Completed {
+				t.Fatalf("next Run after the delayed response = %+v", root)
+			}
+			if got := submittedUserTexts(finished); !slices.Equal(got, []string{runtimefixture.ChildApprovalProbe, second}) {
+				t.Fatalf("messages after the delayed response = %q", got)
+			}
+			waitForVisibleTerminalText(t, session, "❯ "+second, "completed", "tab read")
 			quitInteractiveSession(t, session)
 		})
 	}
@@ -2671,7 +2724,7 @@ func TestInteractiveCommandsProtectTheDraft(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "/relocate needs arguments, stash or send the draft first", "saved draft")
 	writeTerminalInput(t, session, "\x13/ren")
-	waitForVisibleTerminalText(t, session, "/rename", "Rename this session")
+	waitForVisibleTerminalText(t, session, "❯ /ren ", "/rename", "Rename this session")
 	writeTerminalInput(t, session, "\tMorning review\r")
 	waitForVisibleTerminalText(t, session, "Flame  Morning review", "Ask flame")
 	writeTerminalInput(t, session, "\x13\r")

@@ -307,11 +307,11 @@ func (r *runs) presentRetired(retired bool, err error) error {
 	return err
 }
 
-func (r *runs) retryCanceledRuntimeOwnership(runID string, opening authoring.PromptID) {
+func (r *runs) retryCanceledStart(runID string, opening authoring.PromptID) {
 	r.retryAuthoringSettlement(
-		ownershipSettlementOperation,
-		func() error { return r.retireCanceledRuntimeOwnership(runID, opening) },
-		func() { r.finishCanceledRuntimeOwnershipRecovery(runID, opening) },
+		stopSettlementOperation,
+		func() error { return r.retirePrompt(opening) },
+		func() { r.finishCanceledStartRecovery(runID, opening) },
 	)
 }
 
@@ -342,14 +342,12 @@ func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error,
 	})
 }
 
-// A canceled ownership retry may outlive the queue drain that starts the next
-// run. It must only clear the opening identity it originally owned; otherwise
-// a late local disk recovery could detach the successor's lifecycle.
-func (r *runs) finishCanceledRuntimeOwnershipRecovery(runID string, opening authoring.PromptID) {
+// A late disk recovery may release only the Start it was retrying.
+func (r *runs) finishCanceledStartRecovery(runID string, opening authoring.PromptID) {
 	if current := r.execution.opening; current != nil && *current == (openingReceipt{RunID: runID, Prompt: opening}) {
 		r.execution.opening = nil
 	}
-	r.report(workbenchCancellationOwnership, nil)
+	r.report(workbenchCanceledStart, nil)
 	r.finishAuthoringSettlementRecovery()
 }
 

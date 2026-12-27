@@ -40,30 +40,41 @@ func (r *runs) resumeInterrupts(review *interruptReview) {
 	r.prompts.restoreDraftFocus()
 	r.transcript().showAnswered()
 	r.status.active(statusWorking)
-	r.sendOpening(answerRunOperation, streamOpening{
-		send: func(ctx context.Context) (runworkflow.Admission, error) {
-			return runworkflow.Answer(ctx, r.runtime, command, decisions)
-		},
-		accepted: func(runworkflow.Admission) {
-			r.prompts.release()
-			r.settleAnswers(command.ID)
-		},
-		retired: func() error {
-			r.prompts.release()
-			r.settleAnswers(command.ID)
-			return nil
-		},
-		// Giving them again is safe, because the Run takes only one set.
-		rejected: func(failure error) error {
-			r.settleAnswers(command.ID)
-			reason := "Not sent: "
-			if errors.Is(failure, mutation.ErrOutcomeUnknown) {
-				reason = "It is not known whether they arrived: "
-			}
-			r.reopenReview(review, reason+failure.Error())
-			return nil
-		},
-	})
+	finish := func(_ runworkflow.Admission, failure error) {
+		r.settleAnswers(command.ID)
+		if failure == nil {
+			// Keep the completed review until the watch closes its requests.
+			return
+		}
+		reason := "Not sent: "
+		if errors.Is(failure, mutation.ErrOutcomeUnknown) {
+			reason = "It is not known whether they arrived: "
+		}
+		r.reopenReview(review, reason+failure.Error())
+	}
+	if !r.tasks.session(answerRunOperation, func(ctx context.Context) (runworkflow.Admission, error) {
+		return runworkflow.Answer(ctx, r.runtime, command, decisions)
+	}, finish) {
+		finish(runworkflow.Admission{}, answerRunOperation.busy())
+	}
+	r.syncAnimation()
+}
+
+// Closed requests cannot take these answers again. Stop waiting for the
+// old reply without assuming who resolved them.
+func (r *runs) retireClosedAnswers(requests []conversation.Interrupt) {
+	if !r.tasks.operations.Active(answerRunOperation) {
+		return
+	}
+	pending, sent := r.workbench.PendingAnswers(r.session.Info.ID)
+	if !sent {
+		return
+	}
+	if _, current := pending.Decisions(requests); current {
+		return
+	}
+	r.tasks.operations.Cancel(answerRunOperation)
+	r.settleAnswers(pending.ID)
 }
 
 // reopenReview returns answers that did not reach the Run to the user. The
@@ -101,6 +112,11 @@ func (r *runs) awaitAnswers() {
 	if r.stopping() {
 		r.prompts.suspend()
 		r.status.active(statusStopping)
+		return
+	}
+	if r.prompts.review.completed() && r.prompts.sheet() == nil {
+		r.transcript().showAnswered()
+		r.status.active(statusWorking)
 		return
 	}
 	if r.prompts.review == nil {

@@ -101,30 +101,31 @@ func (r *runs) startPreparedRun(prompt authoring.PromptID, prepared preparedStar
 	r.session.starting = true
 	// Runtime active time starts with the Run.
 	r.execution.clock = activeDurationClock{}
-	r.sendOpening(startRunOperation, streamOpening{
-		send: func(ctx context.Context) (runworkflow.Admission, error) {
-			return runworkflow.Start(ctx, r.runtime, start)
-		},
-		accepted: func(admitted runworkflow.Admission) {
+	if !r.tasks.session(startRunOperation, func(ctx context.Context) (runworkflow.Admission, error) {
+		return runworkflow.Start(ctx, r.runtime, start)
+	}, func(admitted runworkflow.Admission, err error) {
+		switch {
+		case errors.Is(err, mutation.ErrOutcomeUnknown):
+			r.fail(err)
+		case err != nil:
+			r.keepUnsent(prompt, err)
+			if overtaken(err) && r.session.Info.Current.Start.Condition != prepared.target.Condition {
+				// The competing turn may have finished before this refusal arrived.
+				r.drainQueue()
+			}
+		case admitted.Retired:
+			r.fail(r.forgetStart(prompt))
+		default:
 			r.execution.opening = &openingReceipt{RunID: admitted.RootRunID, Prompt: prompt}
 			if r.closeStart(prompt) && !r.session.busy() {
 				// The watch may have already delivered the final outcome.
 				r.drainQueue()
 			}
-		},
-		retired: func() error { return r.forgetStart(prompt) },
-		rejected: func(failure error) error {
-			if errors.Is(failure, mutation.ErrOutcomeUnknown) {
-				return failure
-			}
-			r.keepUnsent(prompt, failure)
-			if overtaken(failure) && r.session.Info.Current.Start.Condition != prepared.target.Condition {
-				// The competing turn may have finished before this refusal arrived.
-				r.drainQueue()
-			}
-			return nil
-		},
-	})
+		}
+	}) {
+		return startRunOperation.busy()
+	}
+	r.syncAnimation()
 	return nil
 }
 
@@ -213,31 +214,6 @@ func (r *runs) forgetStart(prompt authoring.PromptID) error {
 	}
 	r.withdrawPrompt()
 	return nil
-}
-
-// streamOpening is a command that a Run goes on from.
-type streamOpening struct {
-	send     func(context.Context) (runworkflow.Admission, error)
-	accepted func(runworkflow.Admission)
-	// retired takes a Run that has been removed since.
-	retired  func() error
-	rejected func(error) error
-}
-
-func (r *runs) sendOpening(slot operationSlot, opening streamOpening) {
-	if !r.tasks.session(slot, opening.send, func(admitted runworkflow.Admission, err error) {
-		switch {
-		case err != nil:
-			r.fail(opening.rejected(err))
-		case admitted.Retired:
-			r.fail(opening.retired())
-		default:
-			opening.accepted(admitted)
-		}
-	}) {
-		r.fail(opening.rejected(slot.busy()))
-	}
-	r.syncAnimation()
 }
 
 func (r *runs) showRunProgress(active protocol.Run) {

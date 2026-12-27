@@ -56,18 +56,21 @@ func (r *runs) restorePendingAnswers() {
 	if !found {
 		return
 	}
-	r.tasks.session(resumeRecoveryOperation, retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
+	decisions, current := pending.Decisions(r.session.Interrupts)
+	if !current {
+		r.settleAnswers(pending.ID)
+		return
+	}
+	r.tasks.session(answerRunOperation, retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
 		return runworkflow.WithdrawAnswers(ctx, r.runtime, pending)
 	}), func(_ runworkflow.Admission, err error) {
 		r.settleAnswers(pending.ID)
-		if err == nil {
-			return
-		}
-		current := r.session
-		if decisions, asked := pending.Decisions(current.Interrupts); asked {
-			r.reopenReview(answeredReview(decisions), "Not sent yet")
-		} else if current.waiting() {
-			r.awaitAnswers()
+		if err != nil {
+			reason := "Not sent yet"
+			if errors.Is(err, mutation.ErrOutcomeUnknown) {
+				reason = "It is not known whether they arrived: " + err.Error()
+			}
+			r.reopenReview(answeredReview(decisions), reason)
 		}
 	})
 }

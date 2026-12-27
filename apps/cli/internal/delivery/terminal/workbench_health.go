@@ -3,7 +3,7 @@ package terminal
 type workbenchConcern uint8
 
 const (
-	workbenchCancellationOwnership workbenchConcern = iota
+	workbenchCanceledStart workbenchConcern = iota
 	workbenchResumeOutbox
 	workbenchRunOutbox
 	workbenchSteerOutbox
@@ -13,11 +13,11 @@ const (
 
 // unsaved names what a crash of this terminal would lose.
 var unsaved = [workbenchConcernCount]string{
-	workbenchCancellationOwnership: "record that the run was stopped",
-	workbenchResumeOutbox:          "record your answers",
-	workbenchRunOutbox:             "record your prompt",
-	workbenchSteerOutbox:           "record your message to the run",
-	workbenchDraft:                 "save the draft",
+	workbenchCanceledStart: "save the stopped prompt to history",
+	workbenchResumeOutbox:  "record your answers",
+	workbenchRunOutbox:     "record your prompt",
+	workbenchSteerOutbox:   "record your message to the run",
+	workbenchDraft:         "save the draft",
 }
 
 type workbenchHealth struct {

@@ -33,8 +33,8 @@ func (l *sessionLifecycle) watchSession(observed conversation.Observation, stop 
 	})
 }
 
-// A Start can publish its Run while the reply is still in flight. Keep
-// consuming that watch while the command journal waits for the receipt.
+// Starts and answers can take effect before their replies arrive. The
+// watch must keep delivering both Run progress and changes of requests.
 func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *operationLease, event conversation.SessionEvent, failure error) bool {
 	for {
 		var pending <-chan struct{}
@@ -42,7 +42,7 @@ func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *opera
 			if !l.tasks.operations.Current(lease) {
 				return
 			}
-			pending = l.tasks.operations.pending(sessionChangeOperation, answerRunOperation, pendingRunRecoveryOperation)
+			pending = l.tasks.operations.pending(sessionChangeOperation, pendingRunRecoveryOperation)
 			if pending == nil && l.root.currentTranscript().echoed {
 				pending = l.tasks.operations.pending(inputPreparationOperation)
 			}

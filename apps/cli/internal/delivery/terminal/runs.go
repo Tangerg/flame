@@ -139,7 +139,9 @@ func (r *runs) finishShutdown(ctx context.Context, plan runShutdown) error {
 		if err := r.cancelRuntimeNow(ctx, plan.cancellation); err != nil {
 			return unconfirmedStop(err)
 		}
-		return r.retireCanceledRuntimeOwnership(plan.cancellation.request.RunID, plan.cancellation.opening)
+		if plan.cancellation.opening != "" {
+			return r.retirePrompt(plan.cancellation.opening)
+		}
 	case shutdownCancelsStart:
 		if err := r.cancelOpeningRunNow(ctx, plan.pendingStart); err != nil {
 			return unconfirmedStop(err)

@@ -118,7 +118,9 @@ arrives. If the Run has already ended, resume the queue from its outcome.
 The terminal keeps local state such as an outgoing prompt that has no Run
 yet, a cleared screen and the reading position. Completed Items replace
 previews by identity. Each open Request retains its own Run. Submit the
-required set to the root.
+required set to the root. Pending answers belong to that exact set. When
+the watch replaces or closes it, retire the local answers and stop waiting
+for the reply. Only the recorded resolutions identify who answered.
 
 Runtime alone decides whether a command was accepted. A start that an earlier
 visit left without an answer is looked up. Its key is retired when Runtime has

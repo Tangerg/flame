@@ -182,25 +182,16 @@ func (r *runs) releaseCancellation(pending *pendingCancellation) bool {
 	if pending.request.SessionKey != r.session.Info.Key() {
 		return false
 	}
-	if err := r.retireCanceledRuntimeOwnership(pending.request.RunID, pending.opening); err != nil {
-		r.report(workbenchCancellationOwnership, err)
-		r.retryCanceledRuntimeOwnership(pending.request.RunID, pending.opening)
+	if pending.opening == "" {
+		return true
+	}
+	if err := r.retirePrompt(pending.opening); err != nil {
+		r.report(workbenchCanceledStart, err)
+		r.retryCanceledStart(pending.request.RunID, pending.opening)
 	} else {
-		r.report(workbenchCancellationOwnership, nil)
+		r.report(workbenchCanceledStart, nil)
 	}
 	return true
-}
-
-func (r *runs) retireCanceledRuntimeOwnership(runID string, opening authoring.PromptID) error {
-	id := r.session.Info.ID
-	var err error
-	if answers, found := r.workbench.PendingAnswers(id); found && answers.RunID == runID {
-		err = r.workbench.RetireAnswers(id, answers.ID)
-	}
-	if opening != "" {
-		err = errors.Join(err, r.retirePrompt(opening))
-	}
-	return err
 }
 
 // Closing the terminal leaves one attempt to stop what the user has stopped.

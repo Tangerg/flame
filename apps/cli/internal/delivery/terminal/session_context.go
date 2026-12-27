@@ -28,8 +28,8 @@ func (l *sessionLifecycle) prepareReplacement(next conversation.View, transcript
 		l.retireSessionContext()
 		return
 	}
-	if l.prompts.review == nil || l.state.Info.ActiveRootID != next.Info.ActiveRootID ||
-		!conversation.InterruptsEqual(l.state.Interrupts, next.Interrupts) {
+	if l.state.Info.ActiveRootID != next.Info.ActiveRootID || !conversation.InterruptsEqual(l.state.Interrupts, next.Interrupts) {
+		l.runs.retireClosedAnswers(next.Interrupts)
 		l.prompts.dismiss()
 	}
 	l.reader.restoreSource(transcript.restoreReading(l.root.currentTranscript(), l.reader.source))
