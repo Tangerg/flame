@@ -161,7 +161,8 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 		// An empty editor can still undo a deletion or redo an insertion.
 		l.sessions.promptDrafts[previousSessionID] = l.prompt.currentDraft()
 		l.sessions.leave(previousSessionID)
-		if previous.busy() || l.runs.nextPromptDue() {
+		queued := previous.busy() && l.queue.WaitingCount(previousSessionID) != 0 || l.runs.nextPromptDue()
+		if queued || l.workbench.HasSteers(previousSessionID) {
 			l.sessions.goOnBehind(previousSessionID, l.runs.execution.queue)
 		}
 	}

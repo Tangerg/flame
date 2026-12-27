@@ -188,9 +188,7 @@ func dispatchSteerWithoutLocalSettlement(t *testing.T, ctx context.Context, conn
 	t.Helper()
 	directory := t.TempDir()
 	store := openTestWorkbench(t, directory)
-	pending := workbench.PendingSteer{
-		Command: mutation.Command{ID: mutation.NewCommandID(), Until: time.Now()}, Target: target, Message: message,
-	}
+	pending := workbench.NewSteer(mutation.Command{ID: mutation.NewCommandID(), Until: time.Now()}, target, message, authoring.RunOptions{}, nil)
 	if err := store.StageSteer(pending); err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +228,7 @@ func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Cont
 	if retired && len(following) != 0 || !retired && (len(following) != 1 || following[0].UserItemID != want.UserItemID) {
 		t.Fatalf("recovered steering instructions = %+v", following)
 	}
-	if history := reopened.History(); len(history) != 1 || !history[0].Equal(s.pending.Message) {
+	if history := reopened.History(); len(history) != 1 || !history[0].Equal(s.pending.Prompt.Message) {
 		t.Fatalf("recovered steer history = %+v; want exactly the original instruction", history)
 	}
 }

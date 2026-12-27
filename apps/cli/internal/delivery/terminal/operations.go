@@ -357,6 +357,28 @@ func (r taskRunner) deliver(ctx context.Context, apply func()) error {
 	return err
 }
 
+// The lease keeps a failed local write in the scope of its owner. The
+// session or application may release it while the workbench recovers.
+func (r taskRunner) retryCommit(commit func() error, finish func()) func(context.Context, *operationLease) {
+	return func(ctx context.Context, lease *operationLease) {
+		for failures := 1; ; failures++ {
+			if err := runtimeRecoveryBackoff.Wait(ctx, failures); err != nil {
+				return
+			}
+			completed := false
+			if err := r.deliver(ctx, func() {
+				if !r.operations.Current(lease) || commit() != nil || !r.operations.Release(lease) {
+					return
+				}
+				completed = true
+				finish()
+			}); err != nil || completed {
+				return
+			}
+		}
+	}
+}
+
 func (r taskRunner) session[T any](slot operationSlot, work func(context.Context) (T, error), apply func(T, error)) bool {
 	return runTask(r, operationPolicy{scope: sessionOperationScope}, slot, work, apply)
 }

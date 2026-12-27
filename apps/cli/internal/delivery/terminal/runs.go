@@ -39,7 +39,6 @@ type runs struct {
 	status      *statusView
 	activity    *activityView
 	prompts     *interruptPrompts
-	steering    *steerDesk
 	queueEditor *queueEditor
 	composer    *promptComposer
 }

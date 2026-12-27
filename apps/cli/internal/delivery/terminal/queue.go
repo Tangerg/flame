@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -317,27 +316,7 @@ func (r *runs) retryAuthoringSettlement(slot operationSlot, settle func() error,
 	if r.tasks.operations.Active(slot) {
 		return
 	}
-	sessionID := r.session.Info.ID
-	r.tasks.operations.GoSessionSettlement(slot, func(ctx context.Context, lease *operationLease) {
-		for failures := 1; ; failures++ {
-			if err := runtimeRecoveryBackoff.Wait(ctx, failures); err != nil {
-				return
-			}
-			completed := false
-			if err := r.tasks.deliver(ctx, func() {
-				if !r.tasks.operations.Current(lease) || r.link.terminalClosed() || r.session.Info.ID != sessionID {
-					return
-				}
-				if settle() != nil || !r.tasks.operations.Release(lease) {
-					return
-				}
-				completed = true
-				finish()
-			}); err != nil || completed {
-				return
-			}
-		}
-	})
+	r.tasks.operations.GoSessionSettlement(slot, r.tasks.retryCommit(settle, finish))
 }
 
 // A late disk recovery may release only the Start it was retrying.

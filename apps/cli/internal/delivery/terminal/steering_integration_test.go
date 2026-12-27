@@ -149,10 +149,29 @@ func stopSteeredRun(t *testing.T, ctx context.Context, conn *runtimebinding.Conn
 	if _, err := conn.CancelRun(ctx, active.CancelRequest(active.Info.ActiveRootID, "stopped elsewhere")); err != nil {
 		t.Fatal(err)
 	}
-	waitForTerminalState(t, ctx, "the original Run to stop", func() (bool, error) {
+	waitForSteeredRunEnd(t, ctx, conn, id)
+}
+
+func waitForSteeredRunEnd(t *testing.T, ctx context.Context, conn Runtime, id string) {
+	t.Helper()
+	waitForTerminalState(t, ctx, "the original Run to finish", func() (bool, error) {
 		view, err := conn.GetSession(ctx, id)
 		return view.Info.ActiveRootID == "", err
 	})
+}
+
+func refuseSteerWrite(t *testing.T, ctx context.Context, directory, write string) func() {
+	t.Helper()
+	database := inspectSessionWorkbench(t, directory)
+	if _, err := database.ExecContext(ctx, "CREATE TRIGGER refuse_steer BEFORE "+write+" ON steers BEGIN SELECT RAISE(ABORT, 'steer write refused'); END"); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		t.Helper()
+		if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_steer"); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func TestStoppedSteerSurvivesAWorkbenchWriteFailure(t *testing.T) {
@@ -177,14 +196,11 @@ func TestStoppedSteerSurvivesAWorkbenchWriteFailure(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal("Runtime did not accept the steering instruction")
 			}
-			database := inspectSessionWorkbench(t, directory)
 			write := "UPDATE"
 			if step == "return" {
 				write = "DELETE"
 			}
-			if _, err := database.ExecContext(ctx, "CREATE TRIGGER refuse_steer BEFORE "+write+" ON steers BEGIN SELECT RAISE(ABORT, 'steer write refused'); END"); err != nil {
-				t.Fatal(err)
-			}
+			resumeWrites := refuseSteerWrite(t, ctx, directory, write)
 			close(release)
 			const warning = "could not record your message"
 			if step == "receipt" {
@@ -203,9 +219,7 @@ func TestStoppedSteerSurvivesAWorkbenchWriteFailure(t *testing.T) {
 				}
 				host.Shows(t, "❯ "+want)
 			}
-			if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_steer"); err != nil {
-				t.Fatal(err)
-			}
+			resumeWrites()
 			host.Hides(t, warning)
 			host.Hides(t, "steering  "+instruction)
 			host.Shows(t, "❯ "+want)
@@ -288,16 +302,13 @@ func TestStoppedRunReturnsItsInstructionsTogetherAcrossALateReply(t *testing.T) 
 		t.Run(order, func(t *testing.T) {
 			provider, _, _ := openSteeringModel(t)
 			conn, source := openTerminalIntegrationRuntime(t, provider)
-			notifications := make(chan struct{})
-			close(notifications)
-			watch := &delayedSessionUpdates{delayedSessionNotifications: delayedSessionNotifications{conn, notifications}}
-			requests := make(chan authoring.SteerRun, 1)
+			watch := &delayedSessionUpdates{Runtime: conn}
+			dispatch := holdSteerDispatch(watch)
+			dispatch.release <- struct{}{} // Let the first command through.
 			replies := make(chan runworkflow.Admission, 1)
-			release := make(chan struct{}, 1)
-			release <- struct{}{} // Let the first command through.
-			var backend Runtime = &heldTerminalSteerDispatch{Runtime: watch, arrived: requests, refused: make(chan error, 2), release: release}
+			var backend Runtime = dispatch
 			if order == "late acceptance" {
-				backend = &heldTerminalSteerReceipt{Connection: conn, accepted: replies, release: release}
+				backend = &heldTerminalSteerReceipt{Connection: conn, accepted: replies, release: dispatch.release}
 			}
 			config := sessionNavigationConfig(backend, source)
 			config.OpenWorkbench = persistentTestWorkbench(t.TempDir())
@@ -309,7 +320,7 @@ func TestStoppedRunReturnsItsInstructionsTogetherAcrossALateReply(t *testing.T) 
 				invokeTerminalAction(t, host, "/steer "+instruction)
 				select {
 				case <-replies:
-				case <-requests:
+				case <-dispatch.arrived:
 				case <-ctx.Done():
 					t.Fatal("steer did not reach the expected side of the command")
 				}
@@ -325,7 +336,7 @@ func TestStoppedRunReturnsItsInstructionsTogetherAcrossALateReply(t *testing.T) 
 			if resume == nil {
 				host.Shows(t, "Canceled")
 			}
-			close(release)
+			close(dispatch.release)
 			if resume != nil {
 				waitForTerminalState(t, ctx, "the second command to settle", func() (bool, error) {
 					_, pending := store().PendingSteer(source.ID)
@@ -421,7 +432,7 @@ func TestSteeringAnotherRunDoesNotClaimAnEarlierInstruction(t *testing.T) {
 	if draft, _ := store().Draft(source.ID); draft.Text != first {
 		t.Fatalf("first draft = %q", draft.Text)
 	}
-	if pending := store().Steers(source.ID); len(pending) != 1 || pending[0].Target.RunID != opened.RootRunID || pending[0].Message.Text != second {
+	if pending := store().Steers(source.ID); len(pending) != 1 || pending[0].Target.RunID != opened.RootRunID || pending[0].Prompt.Message.Text != second {
 		t.Fatalf("other instructions = %+v", pending)
 	}
 }
@@ -499,6 +510,198 @@ func TestReopenedTerminalReturnsUnreadSteersWhenTheRunStops(t *testing.T) {
 	}
 }
 
+func TestDeletedSessionReturnsOnlyAnUnacceptedSteer(t *testing.T) {
+	for _, state := range []string{"before delivery", "writing", "accepted"} {
+		t.Run(state, func(t *testing.T) {
+			provider, _, _ := openSteeringModel(t)
+			conn, source := openTerminalIntegrationRuntime(t, provider)
+			accepted := make(chan runworkflow.Admission, 1)
+			dispatch := holdSteerDispatch(conn)
+			var backend Runtime = dispatch
+			if state == "accepted" {
+				backend = &heldTerminalSteerReceipt{Connection: conn, accepted: accepted, release: dispatch.release}
+			}
+			config := sessionNavigationConfig(backend, source)
+			directory := t.TempDir()
+			config.OpenWorkbench = persistentTestWorkbench(directory)
+			host, stop, store := openSteeringTurn(t, config)
+			ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+			defer cancel()
+			const instruction = "keep the unanswered instruction"
+			invokeTerminalAction(t, host, "/steer "+instruction)
+			select {
+			case <-accepted:
+			case <-dispatch.arrived:
+			case <-ctx.Done():
+				t.Fatal("the instruction did not reach the held request")
+			}
+			pending, ok := store().PendingSteer(source.ID)
+			if !ok {
+				t.Fatal("the terminal did not retain the pending command")
+			}
+			var resumeWrites func()
+			if state == "writing" {
+				resumeWrites = refuseSteerWrite(t, ctx, directory, "DELETE")
+			}
+			stopSteeredRun(t, ctx, conn, source.ID)
+			host.Shows(t, "Canceled")
+			current, err := conn.GetSession(ctx, source.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := conn.DeleteSession(ctx, current.Session().Deletion()); err != nil {
+				t.Fatal(err)
+			}
+			want := instruction
+			switch state {
+			case "writing":
+				host.Shows(t, "could not record your message")
+				want = "keep this newer draft"
+				if !host.Type(want) {
+					t.Fatal("terminal refused the new draft")
+				}
+				host.Shows(t, "❯ "+want)
+				resumeWrites()
+			case "accepted":
+				want = ""
+			}
+			host.Shows(t, "created another session")
+			if want == "" {
+				host.Shows(t, "Ask flame")
+			} else {
+				host.Shows(t, "❯ "+want)
+			}
+			host.Hides(t, "steering  "+instruction)
+			list, err := conn.ListSessions(ctx, conversation.SessionQuery{})
+			if err != nil || len(list.Items) != 1 || list.Items[0].ID == source.ID {
+				t.Fatalf("replacement sessions = %+v, %v", list.Items, err)
+			}
+			receipt, err := conn.GetCommand(ctx, protocol.GetCommandRequest{Key: string(pending.ID)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if state == "accepted" && receipt.Outcome != protocol.DecisionDone || state != "accepted" && receipt.State != protocol.LookupRetired {
+				t.Errorf("original steering command after deletion = %s, %s", receipt.State, receipt.Outcome)
+			}
+			stop()
+			reopened, err := openTestWorkbench(t, directory)
+			if err != nil {
+				t.Fatal(err)
+			}
+			draft, _ := reopened.Draft(list.Items[0].ID)
+			last, _ := reopened.LastPrompt()
+			if draft.Text != want || last.Text != instruction || reopened.HasSteers(source.ID) {
+				t.Fatalf("replacement draft %q, history %q, pending %t", draft.Text, last.Text, reopened.HasSteers(source.ID))
+			}
+		})
+	}
+}
+
+func TestStoppedSteerReturnsToItsOwnSessionWhileAway(t *testing.T) {
+	provider, _, _ := openSteeringModel(t)
+	conn, source := openTerminalIntegrationRuntime(t, provider)
+	host, _, store := openSteeringTurn(t, sessionNavigationConfig(conn, source))
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+	defer cancel()
+	const instruction = "check the tests too"
+	invokeTerminalAction(t, host, "/steer "+instruction)
+	waitForSteerHistory(t, ctx, store(), instruction)
+	host.Shows(t, "steering  "+instruction)
+	invokeTerminalAction(t, host, "/new")
+	host.Hides(t, "holding the first model call")
+	host.Shows(t, "Ask flame")
+	const draft = "the new draft"
+	if !host.Type(draft) {
+		t.Fatal("terminal refused the new draft")
+	}
+	host.Shows(t, "❯ "+draft)
+	stopSteeredRun(t, ctx, conn, source.ID)
+	waitForTerminalState(t, ctx, "the original session to recover its instruction", func() (bool, error) {
+		return len(store().Steers(source.ID)) == 0, nil
+	})
+	if restored, _ := store().Draft(source.ID); restored.Text != instruction || store().Queue().WaitingCount(source.ID) != 0 {
+		t.Fatalf("the stopped Run left draft %q and queue %+v", restored.Text, store().Queue().View(source.ID))
+	}
+	host.Shows(t, "❯ "+draft)
+	host.Hides(t, instruction)
+}
+
+func TestSteerReturnedDuringNavigationStaysWithItsOriginalSession(t *testing.T) {
+	for _, step := range []string{"open", "edit", "cancel"} {
+		t.Run(step, func(t *testing.T) {
+			provider, _, _ := openSteeringModel(t)
+			conn, source := openTerminalIntegrationRuntime(t, provider)
+			ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+			defer cancel()
+			destination, err := conn.CreateSession(ctx, source.Workspace.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const title = "Another conversation"
+			if _, err := conn.UpdateSession(ctx, conversation.UpdateSession{
+				SessionID: destination.ID, Version: destination.Version, Title: new(title),
+			}); err != nil {
+				t.Fatal(err)
+			}
+			captured := make(chan context.Context, 1)
+			release := make(chan struct{})
+			backend := &heldSessionActivation{
+				Connection: conn, destinationID: destination.ID,
+				read: heldSessionRead{captured: captured, release: release},
+			}
+			host, _, store := openSteeringTurn(t, sessionNavigationConfig(backend, source))
+			const instruction = "check the tests too"
+			invokeTerminalAction(t, host, "/steer "+instruction)
+			waitForSteerHistory(t, ctx, store(), instruction)
+			host.Shows(t, "steering  "+instruction)
+			if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
+				t.Fatal("terminal refused to open Sessions")
+			}
+			host.Shows(t, "search sessions")
+			openSessionByTitle(t, host, title, "No runs yet")
+			awaitSessionRead(t, ctx, captured, "destination snapshot")
+			stopSteeredRun(t, ctx, conn, source.ID)
+			host.Shows(t, "Canceled")
+			var targetDraft string
+			switch step {
+			case "edit":
+				targetDraft = "use the other session"
+				if !host.Type(targetDraft) {
+					t.Fatal("terminal refused edits during navigation")
+				}
+				host.Shows(t, targetDraft)
+				fallthrough
+			case "open":
+				close(release)
+				host.Shows(t, "Flame  "+title)
+			case "cancel":
+				if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
+					t.Fatal("terminal refused to cancel navigation")
+				}
+				host.Shows(t, "stopped waiting for the session change")
+			}
+			waitForTerminalState(t, ctx, "the original session to recover its instruction", func() (bool, error) {
+				return len(store().Steers(source.ID)) == 0, nil
+			})
+			origin, _ := store().Draft(source.ID)
+			other, _ := store().Draft(destination.ID)
+			if origin.Text != instruction || other.Text != targetDraft {
+				t.Fatalf("after navigation: source draft %q, destination draft %q, wanted %q and %q", origin.Text, other.Text, instruction, targetDraft)
+			}
+			if step == "cancel" {
+				host.Shows(t, "❯ "+instruction)
+			} else {
+				host.Hides(t, instruction)
+				if step == "edit" {
+					host.Shows(t, "❯ "+targetDraft)
+				} else {
+					host.Shows(t, "Ask flame")
+				}
+			}
+		})
+	}
+}
+
 func TestObservedSteerReleasesTheNextPromptWhileLookupIsUnavailable(t *testing.T) {
 	provider, _, finish := openSteeringModel(t)
 	connection, source := terminalProxy(t, provider, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
@@ -509,9 +712,7 @@ func TestObservedSteerReleasesTheNextPromptWhileLookupIsUnavailable(t *testing.T
 		}
 		next.ServeHTTP(w, req)
 	})
-	notifications := make(chan struct{})
-	close(notifications)
-	backend := &delayedSessionUpdates{delayedSessionNotifications: delayedSessionNotifications{connection, notifications}}
+	backend := &delayedSessionUpdates{Runtime: connection}
 	host, _, store := openSteeringTurn(t, sessionNavigationConfig(backend, source))
 
 	// Let the command receipt get ahead of the watch this time.

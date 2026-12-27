@@ -35,7 +35,8 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    identity from the queue to its Run. A waiting prompt can still refer to a
    path. Each upload reads the local file once. Reconnecting retries only
    the interrupted transfer with those bytes. Uploaded references belong to
-   the prompt across attempts, including a steer that missed its Run. Each
+   the prompt across attempts. A steer that missed its Run joins the
+   queue as the original prompt, with its files and launch overrides. Each
    Start records the target and command for that attempt. Returning to the
    draft or editing the prompt gives the author the original paths again.
 3. [Journal](internal/application/journal) records every other command before it
@@ -146,10 +147,10 @@ Start, retire its key and requeue the prompt because the Session may have
 moved on. Answers of an earlier visit open again in their forms and never go
 out by themselves.
 
-When a Session disappears, withdraw an upload and settle any unanswered
-Start by its original key before opening a replacement. Only a prompt that
-Runtime did not accept can return to the empty editor. If the user has
-already written a draft, keep the prompt in history.
+When a Session disappears, withdraw an upload and settle unanswered Starts
+and steering instructions by their original keys before opening a
+replacement. Only input that Runtime did not accept can return to the empty
+editor. If the user has already written a draft, keep the input in history.
 
 ## Terminal interaction
 
@@ -161,7 +162,11 @@ already written a draft, keep the prompt in history.
   ask the user for something. The dashboard can observe other Sessions and
   submit to their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
   advances queues that the user wrote to from the dashboard or left behind a
-  Run. Runtime waits for the previous execution to release its Session. If a
+  Run. A steering command follows its Session across visits. Background
+  dispatch settles the same instructions against its view before taking
+  the next prompt. Only the original Session's draft can receive an
+  instruction from a canceled Run.
+  Runtime waits for the previous execution to release its Session. If a
   competing Run wins admission, the dashboard observes that Run before
   dispatching again. Other refusals keep the prompt for review.
 - A queue goes on once after each Run that completed, or when the user asks.
@@ -182,7 +187,9 @@ already written a draft, keep the prompt in history.
   earlier row when there is space for it.
   A missing position means the end of the prompt.
   Session activation saves position changes but transfers only edited content
-  when typing continues during navigation. A detached Oolong editor retains
+  when typing continues during navigation. Settle unread instructions after
+  the switch or its cancellation so an automatic return cannot travel with
+  edits to a different Session. A detached Oolong editor retains
   undo and redo for the same draft in this process. Restarting, merging
   different drafts or restoring a stash starts a new undo history.
   History search also supports inserting just the selected text. It

@@ -26,10 +26,7 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	connection, source := openTerminalIntegrationRuntime(t, provider)
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
-	arrived := make(chan authoring.SteerRun, 1)
-	refused := make(chan error, 1)
-	release := make(chan struct{})
-	backend := &heldTerminalSteerDispatch{Runtime: connection, arrived: arrived, refused: refused, release: release}
+	backend := holdSteerDispatch(connection)
 	directory := t.TempDir()
 	config := sessionNavigationConfig(backend, source)
 	config.OpenWorkbench = persistentTestWorkbench(directory)
@@ -58,12 +55,7 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	submit("/attach " + attachment)
 	host.Shows(t, "attached "+name)
 	submit("/steer keep the rejected input")
-	var original authoring.SteerRun
-	select {
-	case original = <-arrived:
-	case <-ctx.Done():
-		t.Fatal("the original steer was not ready for dispatch", context.Cause(ctx))
-	}
+	original := backend.waitForDispatch(t, ctx)
 	if len(original.Input) != 2 || original.Input[1].Kind != protocol.InputAttachment || original.Input[1].Ref == "" || original.Input[1].SHA256 != protocol.ContentDigest([]byte(content)) {
 		t.Fatalf("original steer input = %+v", original.Input)
 	}
@@ -74,7 +66,7 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	if !found {
 		t.Fatal("held steer disappeared from the Workbench")
 	}
-	attachments := pending.Message.Attachments
+	attachments := pending.Prompt.Message.Attachments
 	if len(attachments) != 1 || attachments[0].Name != name {
 		t.Fatalf("pending steer attachments = %+v", attachments)
 	}
@@ -89,20 +81,8 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	}
 	host.Shows(t, "esc restore")
 	finishModel()
-	waitForTerminalState(t, ctx, "the original run to finish", func() (bool, error) {
-		snapshot, err := connection.GetSession(ctx, source.ID)
-		_, active := snapshot.ActiveRun()
-		return !active, err
-	})
-	close(release)
-	select {
-	case err := <-refused:
-		if err == nil {
-			t.Fatal("Runtime accepted steering on a finished run")
-		}
-	case <-ctx.Done():
-		t.Fatal("Runtime did not answer the original steering request", context.Cause(ctx))
-	}
+	waitForSteeredRunEnd(t, ctx, connection, source.ID)
+	backend.expectRefusal(t, ctx)
 	waitForTerminalState(t, ctx, "the late instruction to become the next prompt", func() (bool, error) {
 		snapshot, err := connection.GetSession(ctx, source.ID)
 		_, active := snapshot.ActiveRun()
@@ -156,10 +136,7 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 func TestMissedSteerKeepsItsPlaceUntilTheWorkbenchCanSaveIt(t *testing.T) {
 	provider, _, finish := openSteeringModel(t)
 	conn, source := openTerminalIntegrationRuntime(t, provider)
-	arrived := make(chan authoring.SteerRun, 1)
-	refused := make(chan error, 1)
-	release := make(chan struct{})
-	backend := &heldTerminalSteerDispatch{Runtime: conn, arrived: arrived, refused: refused, release: release}
+	backend := holdSteerDispatch(conn)
 	directory := t.TempDir()
 	config := sessionNavigationConfig(backend, source)
 	config.OpenWorkbench = persistentTestWorkbench(directory)
@@ -167,33 +144,16 @@ func TestMissedSteerKeepsItsPlaceUntilTheWorkbenchCanSaveIt(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
 	invokeTerminalAction(t, host, "/steer check the tests")
-	select {
-	case <-arrived:
-	case <-ctx.Done():
-		t.Fatal("steering instruction never left the terminal")
-	}
+	backend.waitForDispatch(t, ctx)
 	invokeTerminalAction(t, host, "then review the comments")
 	host.Shows(t, "1 queued")
-	database := inspectSessionWorkbench(t, directory)
-	if _, err := database.ExecContext(ctx, "CREATE TRIGGER refuse_steer BEFORE DELETE ON steers BEGIN SELECT RAISE(ABORT, 'steer write refused'); END"); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites := refuseSteerWrite(t, ctx, directory, "DELETE")
 	finish()
 	host.Shows(t, "completed")
-	close(release)
-	select {
-	case err := <-refused:
-		if err == nil {
-			t.Fatal("Runtime accepted the late instruction")
-		}
-	case <-ctx.Done():
-		t.Fatal("Runtime never replied to the late instruction")
-	}
+	backend.expectRefusal(t, ctx)
 	const warning = "could not record your message"
 	host.Shows(t, warning)
-	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_steer"); err != nil {
-		t.Fatal(err)
-	}
+	resumeWrites()
 	waitForSteeringOrder(t, ctx, conn, source.ID, []string{"review now", "check the tests", "then review the comments"})
 	host.Hides(t, warning)
 	if len(store().Steers(source.ID)) != 0 {
@@ -221,15 +181,214 @@ func waitForSteeringOrder(t *testing.T, ctx context.Context, conn Runtime, id st
 	})
 }
 
+func TestBackgroundQueueWaitsForAnEarlierSteer(t *testing.T) {
+	for _, delay := range []string{"receipt", "watch", "local reply", "local transfer", "watch without queue", "return before receipt"} {
+		t.Run(delay, func(t *testing.T) {
+			provider, _, finish := openSteeringModel(t)
+			conn, source := openTerminalIntegrationRuntime(t, provider)
+			const title = "A pending instruction"
+			if delay == "return before receipt" {
+				if _, err := conn.UpdateSession(t.Context(), conversation.UpdateSession{
+					SessionID: source.ID, Title: new(title), Version: source.Version,
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			watch := &delayedSessionUpdates{Runtime: conn}
+			backend := holdSteerDispatch(watch)
+			directory := t.TempDir()
+			config := sessionNavigationConfig(backend, source)
+			config.OpenWorkbench = persistentTestWorkbench(directory)
+			host, _, store := openSteeringTurn(t, config)
+			ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+			defer cancel()
+
+			want := []string{"review now", "check the tests"}
+			invokeTerminalAction(t, host, "/steer "+want[1])
+			backend.waitForDispatch(t, ctx)
+			if delay != "watch without queue" {
+				want = append(want, "then review the comments")
+				invokeTerminalAction(t, host, want[2])
+				host.Shows(t, "1 queued")
+			}
+			var afterSwitch func()
+			switch delay {
+			case "receipt":
+				finish()
+				host.Shows(t, "completed")
+				afterSwitch = func() { backend.expectRefusal(t, ctx) }
+			case "return before receipt":
+				afterSwitch = func() {
+					finish()
+					waitForSteeredRunEnd(t, ctx, conn, source.ID)
+					if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
+						t.Fatal("terminal refused to open Sessions")
+					}
+					host.Shows(t, "search sessions")
+					if !host.Type("a:" + title) {
+						t.Fatal("terminal refused the session search")
+					}
+					host.Shows(t, "❯ ● "+title)
+					host.Shows(t, "❯ review now")
+					if !host.Press(input.Enter) {
+						t.Fatal("terminal refused to reopen the original session")
+					}
+					host.Shows(t, "Flame  "+title)
+					host.Shows(t, "steering  "+want[1])
+					backend.expectRefusal(t, ctx)
+				}
+			case "local reply", "local transfer":
+				write := "UPDATE"
+				if delay == "local transfer" {
+					write = "DELETE"
+				}
+				resumeWrites := refuseSteerWrite(t, ctx, directory, write)
+				finish()
+				host.Shows(t, "completed")
+				backend.expectRefusal(t, ctx)
+				host.Shows(t, "could not record your message")
+				afterSwitch = resumeWrites
+			default:
+				afterSwitch = watch.hold()
+				finish()
+				waitForSteeredRunEnd(t, ctx, conn, source.ID)
+				backend.expectRefusal(t, ctx)
+				waitForSteerHistory(t, ctx, store(), want[1])
+			}
+			invokeTerminalAction(t, host, "/new")
+			host.Hides(t, "holding the first model call")
+			host.Shows(t, "Ask flame")
+			const draft = "draft in the new session"
+			if !host.Type(draft) {
+				t.Fatal("terminal refused the new draft")
+			}
+			host.Shows(t, "❯ "+draft)
+			afterSwitch()
+			waitForSteeringOrder(t, ctx, conn, source.ID, want)
+			if len(backend.arrived) != 0 || len(store().Steers(source.ID)) != 0 {
+				t.Fatal("the terminal repeated the command or left it pending")
+			}
+			if delay == "return before receipt" {
+				host.Shows(t, "❯ "+want[2])
+				host.Hides(t, draft)
+			} else {
+				host.Shows(t, "❯ "+draft)
+				host.Hides(t, "check the tests")
+			}
+		})
+	}
+}
+
+func TestReopenedMissedSteerKeepsTheModelChoiceOfItsQueue(t *testing.T) {
+	for _, route := range []string{"resume", "dashboard"} {
+		t.Run(route, func(t *testing.T) {
+			provider, _, finish := openSteeringModel(t)
+			conn, source := openTerminalIntegrationRuntime(t, provider)
+			const title = "Original review"
+			if route == "dashboard" {
+				if _, err := conn.UpdateSession(t.Context(), conversation.UpdateSession{
+					SessionID: source.ID, Version: source.Version, Title: new(title),
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			watch := &delayedSessionUpdates{Runtime: conn}
+			backend := holdSteerDispatch(watch)
+			config := sessionNavigationConfig(backend, source)
+			config.OpenWorkbench = persistentTestWorkbench(t.TempDir())
+			const original = "deepseek-chat"
+			config.Settings.Provider, config.Settings.Model = "deepseek", original
+			host, stop, store := openSteeringTurn(t, config)
+			ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+			defer cancel()
+
+			const missed = "check the tests"
+			invokeTerminalAction(t, host, "/steer "+missed)
+			backend.waitForDispatch(t, ctx)
+			const following = "then review the comments"
+			invokeTerminalAction(t, host, following)
+			host.Shows(t, "1 queued")
+			// Leave the refusal in the workbench until the next visit.
+			resume := watch.hold()
+			finish()
+			waitForSteeredRunEnd(t, ctx, conn, source.ID)
+			backend.expectRefusal(t, ctx)
+			waitForSteerHistory(t, ctx, store(), missed)
+			stop()
+			resume()
+
+			config.Runtime = conn
+			const replacement = "deepseek-v4-pro"
+			config.Settings.Model = replacement
+			const fresh = "start another review"
+			want := []string{"review now", missed}
+			if route == "dashboard" {
+				other, err := conn.CreateSession(ctx, source.Workspace.Path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				config.SessionID = other.ID
+				host, _, _ = runUIFromConfig(t, config)
+				host.Shows(t, "Ask flame")
+				invokeTerminalAction(t, host, "/dashboard")
+				host.Shows(t, "Agent Dashboard")
+				if !host.Type(title) {
+					t.Fatal("terminal refused the dashboard search")
+				}
+				host.Shows(t, "❯ "+title)
+				host.Shows(t, "❯ review now")
+				if !host.Press(input.Tab) {
+					t.Fatal("terminal refused to select the agent")
+				}
+				host.Shows(t, "Reply to "+title)
+				if !host.Type(fresh) {
+					t.Fatal("terminal refused the dashboard reply")
+				}
+				host.Shows(t, "enter send")
+				if !host.Press(input.Enter) {
+					t.Fatal("terminal refused to send the reply")
+				}
+				// A dashboard reply precedes the waiting queue but follows the missed steer.
+				want = append(want, fresh, following)
+			} else {
+				host, _, _ = runUIFromConfig(t, config)
+				host.Shows(t, "2 queued")
+				if !host.Press(input.Enter) {
+					t.Fatal("terminal refused to resume the queue")
+				}
+				want = append(want, following)
+				waitForSteeringOrder(t, ctx, conn, source.ID, want)
+				invokeTerminalAction(t, host, fresh)
+				want = append(want, fresh)
+			}
+			waitForSteeringOrder(t, ctx, conn, source.ID, want)
+			view, err := conn.GetSession(ctx, source.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, block := range view.Transcript() {
+				if block.Kind != conversation.BlockUser {
+					continue
+				}
+				want := original
+				if block.Text == fresh {
+					want = replacement
+				}
+				run, ok := view.RunByID(block.RunID)
+				if !ok || run.Model.Provider != "deepseek" || run.Model.Model != want {
+					t.Fatalf("%q used %s/%s, want the submitted model deepseek/%s", block.Text, run.Model.Provider, run.Model.Model, want)
+				}
+			}
+		})
+	}
+}
+
 func TestStoppedRunKeepsALateSteerOutOfTheNextTurn(t *testing.T) {
 	for _, history := range []string{"retained", "replaced"} {
 		t.Run(history, func(t *testing.T) {
 			provider, _, _ := openSteeringModel(t)
 			connection, source := openTerminalIntegrationRuntime(t, provider)
-			arrived := make(chan authoring.SteerRun, 1)
-			refused := make(chan error, 1)
-			release := make(chan struct{})
-			backend := &heldTerminalSteerDispatch{Runtime: connection, arrived: arrived, refused: refused, release: release}
+			backend := holdSteerDispatch(connection)
 			host, _, store := openSteeringTurn(t, sessionNavigationConfig(backend, source))
 			const late = "check the tests too"
 			if !host.Type("/steer "+late) || !host.Press(input.Enter) {
@@ -237,12 +396,7 @@ func TestStoppedRunKeepsALateSteerOutOfTheNextTurn(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 			defer cancel()
-			var original authoring.SteerRun
-			select {
-			case original = <-arrived:
-			case <-ctx.Done():
-				t.Fatal("the instruction never left the terminal")
-			}
+			original := backend.waitForDispatch(t, ctx)
 			host.Shows(t, "steering  "+late)
 			active, err := connection.GetSession(ctx, source.ID)
 			if err != nil {
@@ -280,15 +434,7 @@ func TestStoppedRunKeepsALateSteerOutOfTheNextTurn(t *testing.T) {
 				t.Fatal(err)
 			}
 			host.Shows(t, "❯ a different turn")
-			close(release)
-			select {
-			case err := <-refused:
-				if err == nil {
-					t.Fatal("the stopped Run accepted the instruction")
-				}
-			case <-ctx.Done():
-				t.Fatal("the original instruction did not settle")
-			}
+			backend.expectRefusal(t, ctx)
 			waitForTerminalState(t, ctx, "the original instruction to return to its writer", func() (bool, error) {
 				return len(store().Steers(source.ID)) == 0, nil
 			})
@@ -330,9 +476,42 @@ func openSteeringModel(t *testing.T) (string, <-chan struct{}, func()) {
 
 type heldTerminalSteerDispatch struct {
 	Runtime
-	arrived chan<- authoring.SteerRun
-	refused chan<- error
-	release <-chan struct{}
+	arrived chan authoring.SteerRun
+	result  chan error
+	release chan struct{}
+}
+
+func holdSteerDispatch(runtime Runtime) *heldTerminalSteerDispatch {
+	return &heldTerminalSteerDispatch{
+		Runtime: runtime,
+		arrived: make(chan authoring.SteerRun, 1),
+		result:  make(chan error, 2),
+		release: make(chan struct{}, 1),
+	}
+}
+
+func (r *heldTerminalSteerDispatch) waitForDispatch(t *testing.T, ctx context.Context) authoring.SteerRun {
+	t.Helper()
+	select {
+	case request := <-r.arrived:
+		return request
+	case <-ctx.Done():
+		t.Fatal("the instruction never left the terminal", context.Cause(ctx))
+		return authoring.SteerRun{}
+	}
+}
+
+func (r *heldTerminalSteerDispatch) expectRefusal(t *testing.T, ctx context.Context) {
+	t.Helper()
+	close(r.release)
+	select {
+	case err := <-r.result:
+		if err == nil {
+			t.Fatal("Runtime accepted a steer for a finished Run")
+		}
+	case <-ctx.Done():
+		t.Fatal("Runtime did not answer the steering request", context.Cause(ctx))
+	}
 }
 
 func (r *heldTerminalSteerDispatch) SteerRun(request authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
@@ -346,7 +525,7 @@ func (r *heldTerminalSteerDispatch) SteerRun(request authoring.SteerRun) mutatio
 			return runworkflow.Admission{}, context.Cause(ctx)
 		}
 		receipt, err := send(ctx, id)
-		r.refused <- err
+		r.result <- err
 		return receipt, err
 	}
 	return delivery

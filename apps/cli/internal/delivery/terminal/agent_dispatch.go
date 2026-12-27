@@ -90,10 +90,18 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 	return nil
 }
 
-// goOnBehind keeps a queue going when the user leaves its session during a Run.
+// An instruction left with a Run can become the first prompt even when
+// there are no others waiting.
 func (b *sessionBrowser) goOnBehind(id string, queue queueProgress) {
-	if b.workbench.Queue().WaitingCount(id) != 0 {
-		b.deliveries[id] = newAgentDelivery(queue)
+	b.deliveries[id] = newAgentDelivery(queue)
+	b.checkAgentQueue(id)
+}
+
+// An outstanding receipt can outlive the visit that requested it.
+func (b *sessionBrowser) resumeDelivery(id string, err error) {
+	if err != nil {
+		b.pauseDelivery(id, err)
+	} else if b.deliveries[id] != nil {
 		b.checkAgentQueue(id)
 	}
 }
@@ -106,37 +114,86 @@ func (b *sessionBrowser) advanceAgentQueues(event protocol.CatalogEvent) {
 	}
 }
 
+type agentQueueView struct {
+	conversation.View
+	steers workbench.SteerSettlement
+}
+
+func (b *sessionBrowser) readAgentQueue(ctx context.Context, id string) (agentQueueView, error) {
+	view, err := b.runtime.GetSession(ctx, id)
+	if err != nil {
+		return agentQueueView{}, err
+	}
+	steers := b.workbench.ResolveSteers(view, nil)
+	if len(steers.Missing) != 0 {
+		found, err := readSteerDeliveries(ctx, b.runtime, steers.Missing)
+		if err != nil {
+			return agentQueueView{}, err
+		}
+		steers = b.workbench.ResolveSteers(view, found)
+	}
+	return agentQueueView{view, steers}, nil
+}
+
 func (b *sessionBrowser) checkAgentQueue(id string) {
 	queue := b.workbench.Queue()
-	if queue.Sending(id) {
+	if _, pending := b.workbench.PendingSteer(id); pending || queue.Sending(id) {
 		return
 	}
 	delivery := b.deliveries[id]
 	// A change supersedes a pending status read, never an admitted Start.
-	b.tasks.application(delivery.slot.superseding(), func(ctx context.Context) (conversation.View, error) {
-		return b.runtime.GetSession(ctx, id)
-	}, func(snapshot conversation.View, err error) {
+	b.tasks.application(delivery.slot.superseding(), func(ctx context.Context) (agentQueueView, error) {
+		return b.readAgentQueue(ctx, id)
+	}, func(snapshot agentQueueView, err error) {
 		if err != nil {
 			b.pauseDelivery(id, err)
 			return
 		}
-		latest, _ := snapshot.LatestRun()
-		next, waiting := queue.View(id).Next()
-		switch {
-		case snapshot.Info.Activity != protocol.SessionStatusIdle:
-			if !latest.Stopping && !b.tasks.operations.Active(agentStopOperation.forTarget(id)) {
-				delivery.queue.called = ""
+		resume := func() { b.dispatchWaiting(delivery, snapshot.View) }
+		if result := snapshot.steers; result.Ready() {
+			commit := func() error { return b.finishSteers(id, result) }
+			if err := commit(); err != nil {
+				warnFailed(b, "save an agent's steering instructions", err)
+				b.tasks.operations.Go(delivery.slot, b.tasks.retryCommit(commit, resume))
+				return
 			}
-			b.attachAfterSend(id, delivery)
-		case !waiting:
-			b.restQueue(id)
-		case delivery.queue.due(next, latest):
-			b.startAgentTurn(id, snapshot.Session())
-		default:
-			b.restQueue(id)
-			b.awaited([]conversation.Session{snapshot.Session()})
 		}
+		resume()
 	})
+}
+
+func (b *sessionBrowser) finishSteers(id string, result workbench.SteerSettlement) error {
+	draft, combineErr := result.ReturnedDraft()
+	if _, occupied := b.workbench.Draft(id); occupied {
+		draft = nil
+	}
+	if err := b.workbench.FinishSteers(result, draft); err != nil {
+		return err
+	}
+	if combineErr != nil {
+		warnUncombinedSteers(b, combineErr)
+	}
+	return nil
+}
+
+func (b *sessionBrowser) dispatchWaiting(delivery *agentDelivery, snapshot conversation.View) {
+	id := snapshot.Info.ID
+	latest, _ := snapshot.LatestRun()
+	next, waiting := b.workbench.Queue().View(id).Next()
+	switch {
+	case snapshot.Info.Activity != protocol.SessionStatusIdle:
+		if !latest.Stopping && !b.tasks.operations.Active(agentStopOperation.forTarget(id)) {
+			delivery.queue.called = ""
+		}
+		b.attachAfterSend(id, delivery)
+	case !waiting:
+		b.restQueue(id)
+	case delivery.queue.due(next, latest):
+		b.startAgentTurn(id, snapshot.Session())
+	default:
+		b.restQueue(id)
+		b.awaited([]conversation.Session{snapshot.Session()})
+	}
 }
 
 func (b *sessionBrowser) startAgentTurn(id string, session conversation.Session) {

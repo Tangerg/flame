@@ -236,10 +236,9 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.steering = &steerDesk{
 		runtime: a.runtime, workbench: a.workbench,
 		composer: a.composer, session: &a.lifecycle.state, runs: a.runs, tasks: a.tasks, view: a.queueView,
-		options: func() authoring.RunOptions { return a.options },
+		options: func() authoring.RunOptions { return a.options }, away: a.sessions.resumeDelivery,
 		notices: a.status, report: a.reportWorkbenchIssue,
 	}
-	a.runs.steering = a.steering
 	*a.lifecycle = sessionLifecycle{
 		state: a.lifecycle.state, root: a, runtime: a.runtime,
 		workbench: a.workbench, queue: a.queue, localDirectory: a.localDirectory.Path, tasks: a.tasks,

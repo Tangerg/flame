@@ -48,6 +48,11 @@ func checkStart(key string, start PendingStart) error {
 func (q *Queue) BeginDispatch(key string) (authoring.Prompt, bool) {
 	var next authoring.Prompt
 	err := q.store.update(func(c *change) error {
+		// An unread instruction may still come before the first prompt,
+		// whether this session is open or running in the background.
+		if len(q.store.steers.rows[key]) != 0 {
+			return ErrPromptNotFound
+		}
 		waiting := q.store.queues.rows[key]
 		if _, sent := q.store.starts.rows[key]; sent || len(waiting) == 0 || q.store.claims[waiting[0].ID] != unclaimedPrompt {
 			return ErrPromptNotFound

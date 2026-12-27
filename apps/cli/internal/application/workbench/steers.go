@@ -15,12 +15,18 @@ import (
 type PendingSteer struct {
 	mutation.Command `json:"command"`
 	Target           authoring.SteerTarget `json:"target"`
-	Message          authoring.Message     `json:"message"`
-	Uploaded         []protocol.InputBlock `json:"uploaded,omitempty"`
+	Prompt           authoring.Prompt      `json:"prompt"`
+}
+
+// NewSteer keeps the entire prompt in case the Run ends before reading it.
+func NewSteer(command mutation.Command, target authoring.SteerTarget, message authoring.Message, options authoring.RunOptions, uploaded []protocol.InputBlock) PendingSteer {
+	prompt := newPrompt(nil, message, options)
+	prompt.Uploaded = uploaded
+	return PendingSteer{Command: command, Target: target, Prompt: prompt}
 }
 
 func (p PendingSteer) Request() authoring.SteerRun {
-	return authoring.SteerRun{SteerTarget: p.Target, Input: p.Message.Input(p.Uploaded)}
+	return authoring.SteerRun{SteerTarget: p.Target, Input: p.Prompt.Message.Input(p.Prompt.Uploaded)}
 }
 
 func (s PendingSteer) Key() protocol.SessionKey {
@@ -70,11 +76,18 @@ func checkSteers(sessionID string, steers []Steer) error {
 				return err
 			}
 		}
-		if err := errors.Join(steer.Command.Validate(), steer.Target.Validate(), steer.Message.ValidateForSend(), steer.Message.ValidateInput(steer.Uploaded)); err != nil {
+		if steer.Prompt.Opening != nil || steer.Prompt.NeedsUpload() {
+			return errors.New("steering requires a prepared prompt for an existing session")
+		}
+		if err := errors.Join(steer.Command.Validate(), steer.Target.Validate(), steer.Prompt.Validate()); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (s *Store) HasSteers(sessionID string) bool {
+	return s.read(func() bool { return len(s.steers.rows[sessionID]) != 0 })
 }
 
 func (s *Store) Steers(sessionID string) []Steer {
@@ -119,7 +132,7 @@ func (s *Store) RecordSteerReply(sessionID string, id mutation.CommandID, reply 
 		if !found || pending.ID != id {
 			return nil
 		}
-		if err := s.remember(c, pending.Message); err != nil {
+		if err := s.remember(c, pending.Prompt.Message); err != nil {
 			return err
 		}
 		if reply == nil {
@@ -234,7 +247,7 @@ func (s *Store) ResolveSteers(view conversation.View, found map[string]protocol.
 		if waiting[steer.Target.RunID] && (action == queueSteer || action == returnSteer) {
 			delete(result.actions, steer.ID)
 		} else if action == returnSteer {
-			result.returned = append(result.returned, steer.Message)
+			result.returned = append(result.returned, steer.Prompt.Message)
 		}
 	}
 	return result
@@ -242,7 +255,7 @@ func (s *Store) ResolveSteers(view conversation.View, found map[string]protocol.
 
 // FinishSteers moves each instruction directly from its Run to its next
 // destination. The author may already have another draft.
-func (s *Store) FinishSteers(result SteerSettlement, draft *authoring.Message, options authoring.RunOptions) error {
+func (s *Store) FinishSteers(result SteerSettlement, draft *authoring.Message) error {
 	sessionID := result.sessionID
 	return s.update(func(c *change) error {
 		steers := s.steers.rows[sessionID]
@@ -254,9 +267,7 @@ func (s *Store) FinishSteers(result SteerSettlement, draft *authoring.Message, o
 			case !settled:
 				remaining = append(remaining, steer)
 			case action == queueSteer:
-				prompt := newPrompt(nil, steer.Message, options)
-				prompt.Uploaded = steer.Uploaded
-				prompts = append(prompts, prompt)
+				prompts = append(prompts, steer.Prompt)
 			}
 		}
 		if len(steers)-len(remaining) != len(result.actions) {

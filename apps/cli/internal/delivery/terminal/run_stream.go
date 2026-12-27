@@ -226,11 +226,14 @@ func (r *runs) showRunProgress(active protocol.Run) {
 
 func (r *runs) settleObservedRun() {
 	r.link.refreshOpenTimeline()
-	if r.session.busy() || r.session.outcome().Kind == "" || r.steering.undecided() {
+	if r.session.busy() || r.session.outcome().Kind == "" {
 		return
 	}
 	if pending := r.execution.pendingCancel; pending != nil && pending.request.RunID == r.session.runID() {
 		r.releaseCancellation(pending)
+	}
+	if r.workbench.HasSteers(r.session.Info.ID) {
+		return
 	}
 	if !r.queue.Sending(r.session.Info.ID) {
 		r.execution.opening = nil

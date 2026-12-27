@@ -37,7 +37,7 @@ func (l *sessionLifecycle) reconcileStart(id string, start workbench.PendingStar
 				l.runs.fail(err)
 				return
 			}
-			l.startSessionInWorkspace(l.state.Workspace.Path)
+			l.settleDeletedSteer()
 			return
 		}
 		switch {
@@ -47,11 +47,7 @@ func (l *sessionLifecycle) reconcileStart(id string, start workbench.PendingStar
 			err = l.queue.Requeue(id, start.Prompt.ID)
 		}
 		if l.state.Info.ID != id {
-			if err != nil {
-				l.sessions.pauseDelivery(id, err)
-			} else if l.sessions.deliveries[id] != nil {
-				l.sessions.checkAgentQueue(id)
-			}
+			l.sessions.resumeDelivery(id, err)
 			return
 		}
 		if err != nil {
@@ -64,7 +60,7 @@ func (l *sessionLifecycle) reconcileStart(id string, start workbench.PendingStar
 }
 
 // Deletion requires an idle Session. It ends any local stop, but does
-// not say whether a Start reached the Runtime before the deletion.
+// not say whether a Start or steer reached Runtime before the deletion.
 func (l *sessionLifecycle) replaceDeletedSession() {
 	l.state.missing = true
 	if _, err := l.runs.cancelPreparation(); err != nil {
@@ -75,11 +71,37 @@ func (l *sessionLifecycle) replaceDeletedSession() {
 	l.tasks.operations.Cancel(cancelRunOperation)
 	l.runs.execution.pendingCancel = nil
 	id := l.state.Info.ID
+	l.tasks.operations.Cancel(steerRunOperation.forTarget(id))
 	if start, sent := l.queue.PendingStart(id); sent {
 		l.reconcileStart(id, start)
 		return
 	}
-	l.startSessionInWorkspace(l.state.Workspace.Path)
+	l.settleDeletedSteer()
+}
+
+func (l *sessionLifecycle) settleDeletedSteer() {
+	id := l.state.Info.ID
+	steer, pending := l.workbench.PendingSteer(id)
+	if !pending {
+		l.startSessionInWorkspace(l.state.Workspace.Path)
+		return
+	}
+	l.tasks.application(steerRunOperation.forTarget(id), retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
+		return runworkflow.WithdrawSteer(ctx, l.runtime, steer)
+	}), func(_ runworkflow.Admission, err error) {
+		if errors.Is(err, mutation.ErrOutcomeUnknown) {
+			l.runs.fail(err)
+			return
+		}
+		// Only the command receipt can distinguish a missed message from
+		// one that was accepted and then removed with its Session.
+		l.steering.record(steer, nil, func() {
+			if err != nil && l.composer.vacant() {
+				l.composer.replaceDraft(steer.Prompt.Message)
+			}
+			l.startSessionInWorkspace(l.state.Workspace.Path)
+		})
+	})
 }
 
 // Saved answers never go out by themselves, because the requests may have been

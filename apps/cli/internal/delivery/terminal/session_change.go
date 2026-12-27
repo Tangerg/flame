@@ -63,7 +63,7 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, kind sessi
 	l.runSessionChangeStep(text.doing, command, func(committed protocol.Session, err error) {
 		if err != nil {
 			warnFailed(l.status, text.do, err)
-			l.state.change = nil
+			l.finishSessionChange()
 			return
 		}
 		receipt := &sessionChangeReceipt{title: committed.Title, action: text.done, evident: text.evident}
@@ -99,7 +99,7 @@ func (l *sessionLifecycle) openSession(id, doing string) {
 				l.status.warn(strings.Join(opened.unconfirmed, format.Separator))
 			}
 		}
-		l.state.change = nil
+		l.finishSessionChange()
 	})
 }
 
@@ -114,7 +114,7 @@ func (l *sessionLifecycle) runSessionChange[T any](text wording, kind sessionCha
 		if err != nil {
 			warnFailed(l.status, text.do, err)
 		}
-		l.state.change = nil
+		l.finishSessionChange()
 	})
 }
 
@@ -144,16 +144,23 @@ func (l *sessionLifecycle) beginSessionChange(action string, kind sessionChangeK
 		return false
 	}
 	l.report(workbenchDraft, nil)
+	// Only user edits may move to the destination. A returned instruction
+	// belongs to the source, even if it arrives while the draft is empty.
+	l.tasks.operations.Cancel(steerReadOperation)
 	l.state.change = &sessionChange{baseline: baseline}
 	return true
 }
 
-// Only the observation and the queue behind the Run can move. Starts,
-// cancellations and decisions still need the current session's authoring and
-// settlement paths.
+func (l *sessionLifecycle) finishSessionChange() {
+	l.state.change = nil
+	l.steering.follow()
+}
+
+// The queue and its instructions can follow a Run in the background.
+// Starts, cancellations and decisions still need the attached session.
 func (r *runs) detachBlocker() error {
 	if r.session.missing {
-		if r.queue.Sending(r.session.Info.ID) {
+		if _, steering := r.workbench.PendingSteer(r.session.Info.ID); steering || r.queue.Sending(r.session.Info.ID) {
 			return errors.New("wait for the last prompt to be accounted for")
 		}
 		return nil
@@ -168,7 +175,7 @@ func (r *runs) detachBlocker() error {
 		return nil
 	}
 	if r.sending() || r.session.runID() == "" ||
-		r.tasks.operations.BlocksRunAdmission() || r.tasks.operations.Active(steerRunOperation) {
+		r.tasks.operations.BlocksRunAdmission() {
 		return errors.New("wait for the current run action to finish")
 	}
 	return nil
@@ -197,7 +204,7 @@ func (l *sessionLifecycle) cancelSessionChange() bool {
 	} else {
 		l.status.tell(receipt.summary() + " · not opened")
 	}
-	l.state.change = nil
+	l.finishSessionChange()
 	l.runs.drainQueue()
 	return true
 }

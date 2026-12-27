@@ -157,7 +157,7 @@ func (l *sessionLifecycle) rollBackSession(text wording, carryOut func(context.C
 			l.openSession(l.state.Info.ID, "opening the rolled back session")
 			return
 		}
-		l.state.change = nil
+		l.finishSessionChange()
 	})
 }
 

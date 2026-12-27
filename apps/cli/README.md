@@ -222,6 +222,11 @@ exceed one draft's attachment limit, find each instruction with its
 files in the input history. A local save failure holds the queue until the
 terminal can record what happened.
 
+If another client deletes the session during a send, the terminal checks
+the original command before opening a replacement. An unaccepted message
+returns to an empty draft. If you have started another draft, look for
+the earlier message in input history.
+
 Search history and stashes by prompt text or any attachment name.
 The preview follows the match in long drafts. In these lists and other
 picker dialogs, `Ctrl+P` and `Ctrl+N` move up and down like the arrow keys,
@@ -620,7 +625,9 @@ then its latest prompt and reply as the conversation shows them. `Alt+R`,
 `Alt+F` and `Alt+D` rename, favorite and delete it. `Esc` returns to the draft.
 You can browse while a Run is active. Switching sessions leaves accepted work
 running in Runtime and a pending decision waiting there. Prompts queued behind
-that Run follow it while the terminal is open.
+that Run follow it while the terminal is open. Steering instructions stay
+with their original session. A missed instruction still comes before the
+queue, and stopping the Run returns unread text to that session.
 
 When a session you have left or an agent you have dispatched needs a decision,
 or its queue waits after a Run that did not complete, the row below the
@@ -702,6 +709,9 @@ Queued prompts keep their paths until dispatch. If a new agent cannot read
 a file, restore it and use `Ctrl+Y` in the list to review and retry the
 original prompt. Once uploaded, the same files go with the prompt even
 if another client starts a Run first or a steer becomes the next prompt.
+A prompt keeps the model override in effect when you wrote it, even
+when you reopen the queue with a different override. Without one the
+session chooses its model when the Run starts.
 If the upload expires, review the files and edit the prompt to send them
 again. Sending from the draft reads the files again.
 

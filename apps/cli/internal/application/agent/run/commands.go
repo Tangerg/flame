@@ -53,6 +53,11 @@ func Steer(ctx context.Context, runtime Commands, steer workbench.PendingSteer) 
 	return begin(ctx, runtime.SteerRun(steer.Request()), steer.Command)
 }
 
+// WithdrawSteer closes the original command when the Session is gone.
+func WithdrawSteer(ctx context.Context, runtime Commands, steer workbench.PendingSteer) (Admission, error) {
+	return admitted(runtime.SteerRun(steer.Request()).Withdraw(ctx, steer.Command))
+}
+
 // ResumeSteer goes on with a message that an earlier visit sent.
 func ResumeSteer(ctx context.Context, runtime Commands, steer workbench.PendingSteer) (Admission, error) {
 	delivery := runtime.SteerRun(steer.Request())

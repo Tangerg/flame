@@ -170,7 +170,7 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T) {
 	connection, source := openSessionNavigationRuntime(t)
 	notifications := make(chan struct{})
-	backend := &delayedSessionUpdates{delayedSessionNotifications: delayedSessionNotifications{connection, notifications}}
+	backend := &delayedSessionUpdates{Runtime: delayedSessionNotifications{connection, notifications}}
 	allowRelocation := backend.hold()
 	config := sessionNavigationConfig(backend, source)
 	host, _, _ := runUIFromConfig(t, config)
@@ -247,7 +247,7 @@ func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T
 }
 
 type delayedSessionUpdates struct {
-	delayedSessionNotifications
+	Runtime
 	blocked atomic.Pointer[chan struct{}]
 }
 
@@ -258,7 +258,7 @@ func (s *delayedSessionUpdates) hold() func() {
 }
 
 func (s *delayedSessionUpdates) ObserveSession(ctx context.Context, id string) (conversation.Observation, error) {
-	watch, err := s.Connection.ObserveSession(ctx, id)
+	watch, err := s.Runtime.ObserveSession(ctx, id)
 	if err != nil {
 		return conversation.Observation{}, err
 	}
