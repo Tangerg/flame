@@ -84,7 +84,7 @@ func (b *brandBanner) HeightForWidth(width int) int {
 func (b *brandBanner) element(a *app) scene.Element {
 	var banner scene.Element
 	banner = scene.NewElement(scene.ElementConfig{
-		Paint: b.paint,
+		Paint: func(frame scene.Frame) { b.paint(frame, a.composer.Controller().Empty()) },
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
 			if !ok {
@@ -110,7 +110,8 @@ func (b *brandBanner) element(a *app) scene.Element {
 	return banner
 }
 
-func (b *brandBanner) paint(frame scene.Frame) {
+func (b *brandBanner) paint(frame scene.Frame, idle bool) {
+	menu := b.menu.Stage(frame, welcomeMenu{})
 	view := frame.View
 	width, height := view.Size()
 	if width <= 0 || height <= 0 {
@@ -122,7 +123,12 @@ func (b *brandBanner) paint(frame scene.Frame) {
 	menuWidth := min(welcomeMenuWidth, width)
 	menuX := (width - menuWidth) / 2
 	menuY := max((height-b.HeightForWidth(width))/2, 0)
-	if width >= markWidth+welcomeGap+menuWidth && height >= len(brandMark)+2 {
+	wide := width >= markWidth+welcomeGap+menuWidth && height >= len(brandMark)+2
+	if !wide && !idle && !b.noModel() {
+		title.Truncate(width, b.theme.Glyphs.Ellipsis).Draw(view, max((width-title.Width())/2, 0), height/2)
+		return
+	}
+	if wide {
 		left := (width - markWidth - welcomeGap - menuWidth) / 2
 		for i, line := range brandMark {
 			brand.FG = b.theme.Accent.FG.Blend(b.theme.Warning.FG, 0.6*float64(i)/float64(len(brandMark)-1))
@@ -143,7 +149,7 @@ func (b *brandBanner) paint(frame scene.Frame) {
 		return
 	}
 	actions := b.actions()
-	b.menu.Stage(frame, welcomeMenu{grid.Area(menuX, menuY, menuWidth, len(actions)).Intersect(view.Bounds()), actions})
+	menu.Set(welcomeMenu{grid.Area(menuX, menuY, menuWidth, len(actions)).Intersect(view.Bounds()), actions})
 	for i, action := range actions {
 		if menuY+i >= height {
 			break

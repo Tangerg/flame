@@ -363,11 +363,8 @@ func (r *runs) finishAuthoringSettlementRecovery() {
 }
 
 func (r *runs) queueSendBlocked() error {
-	if r.tasks.operations.Active(sessionChangeOperation) {
-		return sessionChangeOperation.busy()
-	}
-	if r.session.freshness == sessionMissing {
-		return errSessionRequiredForPrompt
+	if err := r.promptBlocker(); err != nil {
+		return err
 	}
 	if r.session.Session().Held() {
 		return conversation.ErrSessionHeld

@@ -120,6 +120,8 @@ area first. Search by key, action or area. Press `Enter` to show a brief hint
 in the composer, including alternative keys. Choosing a hint leaves the
 action for you to perform.
 On an empty transcript, click a welcome action or use the key printed beside it.
+In a small window the welcome actions step aside while you write. If your
+model needs a connection, the setup action stays available.
 Both `/` and the command palette show the configured shortcuts. A command that
 cannot run now says why and comes last when you search.
 
@@ -170,14 +172,19 @@ Older terminals can show only part of a compound emoji. Editing, copying
 from the composer and sending use the original text.
 
 Click the approval mode, model, attachment count or Multiline label on
-the lower edge of the composer to use that action.
+the composer frame to use that action. In a narrow window, the model may
+appear without its provider, the attachment count may say **1 file** and
+**Multiline** can move to the top edge. The shortcuts still work when a
+label does not fit.
 Terminals that forward the Super modifier also support macOS-style `Cmd+A`,
 `Cmd+C`, `Cmd+X`, `Cmd+V`, `Cmd+Z` and `Cmd+Shift+Z` for select all, copy,
 cut, paste, undo and redo. `Cmd+Left` and `Cmd+Right` move to the start
 and end of the line. Add `Shift` to extend a selection.
 
-The model chooser marks the current provider and model and previews the
-selected catalog entry when there is room.
+The model chooser marks the current provider and model. Search by name or
+ID. In a narrow list, the selected ID moves to the preview when there is
+room. You can keep editing while the session changes models. The send hint
+returns when the session is ready. Use `/status` to see the full model ID.
 
 `/providers` connects a model provider. It asks for the API key and, for a
 gateway or proxy, the base URL. The Runtime tests both before it saves them, so

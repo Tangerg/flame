@@ -492,12 +492,8 @@ func (a *app) dispatchPrompt(message authoring.Message) {
 		a.status.warn(err.Error())
 		return
 	}
-	if a.operations.Active(sessionChangeOperation) {
-		a.status.warn(sessionChangeOperation.busy().Error())
-		return
-	}
-	if a.lifecycle.state.freshness == sessionMissing {
-		a.status.warn(errSessionRequiredForPrompt.Error())
+	if err := a.runs.promptBlocker(); err != nil {
+		a.status.warn(err.Error())
 		return
 	}
 	if a.lifecycle.state.Session().Held() {

@@ -29,7 +29,7 @@ type runOptionScreens struct {
 
 	observing      func() bool
 	displayOptions func() authoring.RunOptions
-	presentOptions func()
+	modelChanged   func()
 	catalog        *models.Catalog
 	refreshModels  func()
 	showProviders  func()
@@ -47,12 +47,12 @@ func (o *runOptionScreens) buildModelPicker() {
 		pickerConfig: pickerConfig[protocol.ModelInfo]{
 			placeholder: "search models",
 			label:       func(model protocol.ModelInfo) string { return cmp.Or(model.Name, model.Model) },
+			aside:       func(model protocol.ModelInfo) text.Line { return text.Line{{Text: modelID(model)}} },
 			detail: func(model protocol.ModelInfo) string {
-				detail := model.Provider + "/" + model.Model
 				if model.Deprecated {
-					detail = joinStatusLabels("deprecated", detail)
+					return "deprecated"
 				}
-				return detail
+				return ""
 			},
 			key: func(model protocol.ModelInfo) string { return model.Provider + "\x00" + model.Model },
 			indicator: func(model protocol.ModelInfo) text.Line {
@@ -70,7 +70,7 @@ func (o *runOptionScreens) buildModelPicker() {
 				return ""
 			},
 			preview: func(model protocol.ModelInfo, width int) kit.Stack {
-				return previewLines(factLines(theme, modelFacts(model), width-previewInset(theme.Glyphs)), theme.Glyphs)
+				return modelPreview(theme, model, width)
 			},
 			choose: o.selectSessionModel,
 		},
@@ -84,6 +84,31 @@ func (o *runOptionScreens) buildModelPicker() {
 			return true
 		},
 	})
+}
+
+func modelID(model protocol.ModelInfo) string { return model.Provider + "/" + model.Model }
+
+func modelPreview(theme kit.Theme, model protocol.ModelInfo, width int) kit.Stack {
+	room := width - previewInset(theme.Glyphs)
+	facts := previewLines(factLines(theme, modelFacts(model), room), theme.Glyphs)
+	id := text.Of(modelID(model), theme.Strong)
+	if showsAside(width, id.Width()) {
+		return facts
+	}
+	// Put the model on a line of its own when splitting the name would
+	// obscure the difference between two variants.
+	var heading kit.Stack
+	if id.Width() > width && text.Width(model.Provider+"/") <= width && text.Width(model.Model) <= width {
+		heading = kit.Stack{
+			kit.Split{Start: text.Of(model.Provider+"/", theme.Muted)},
+			kit.Split{Start: text.Of(model.Model, theme.Strong)},
+		}
+	} else {
+		for _, row := range id.Preview(width, minPreviewRows, theme.Glyphs.Ellipsis) {
+			heading = append(heading, kit.Split{Start: row})
+		}
+	}
+	return append(heading, facts...)
 }
 
 // chosenMark stands before the choice in force and keeps its column free
@@ -130,6 +155,7 @@ func (o *runOptionScreens) isCurrentModel(model protocol.ModelInfo) bool {
 
 func (o *runOptionScreens) selectSessionModel(model protocol.ModelInfo) {
 	target := o.lifecycle.state.Session()
+	previous := o.displayOptions()
 	o.lifecycle.runSessionChange(wording{doing: "changing the model", do: "change the model"}, editSession,
 		func(ctx context.Context) (conversation.View, error) {
 			return o.service.SetSessionDefaults(ctx, protocol.SetSessionDefaultsRequest{
@@ -144,11 +170,20 @@ func (o *runOptionScreens) selectSessionModel(model protocol.ModelInfo) {
 			if err := o.lifecycle.installRefreshedSnapshot(updated); err != nil {
 				return err
 			}
-			selected := updated.Session().DefaultModel()
-			o.tell("the model is now " + selected.Provider + "/" + selected.Model)
+			if !previous.Equal(o.displayOptions()) {
+				o.modelChanged()
+			}
 			return nil
 		},
 	)
+}
+
+func (a *app) modelChanged() {
+	if densityForShell(a.loop.Size()).usesMinimalPrompt() {
+		a.status.tell("Using " + a.displayOptions().Model)
+		return
+	}
+	a.prompt.showNotice(promptNotice{modelChanged: true}, noticeReadingTime)
 }
 
 func (o *runOptionScreens) ChooseModel() {

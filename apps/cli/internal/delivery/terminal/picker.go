@@ -23,8 +23,10 @@ const (
 	// asideMinColumns is the width below which the details need the whole row.
 	asideMinColumns = 72
 
-	spacedPickerRows   = 10
-	previewPickerRows  = 7
+	spacedPickerRows = 10
+	minPreviewRows   = 2
+	// Keep a search field and two choices above a compact preview.
+	previewPickerRows  = 1 + 2 + minPreviewRows
 	defaultPreviewRows = 4
 )
 
@@ -82,6 +84,10 @@ func pathEnd(path text.Line, width int, ellipsis string) text.Line {
 	return append(text.Of(ellipsis, path[0].Style), path.Slice(from, path.ByteLen())...)
 }
 
+func showsAside(width, columns int) bool {
+	return width >= asideMinColumns && columns > 0 && columns <= width/2
+}
+
 func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 	item, look, band := row.Item, view.Look, view.Band(row.Selected)
 	muted, marked := band.Merge(look.Subtle), band.Merge(look.Accent)
@@ -95,7 +101,7 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		r.lead[i].Style = band.Merge(r.lead[i].Style)
 	}
 	left += r.lead.Draw(view.View, left, 0)
-	if aside := r.aside.Width(); aside > 0 && width >= asideMinColumns {
+	if aside := r.aside.Width(); showsAside(width, aside) {
 		for i := range r.aside {
 			r.aside[i].Style = muted.Merge(r.aside[i].Style)
 		}
@@ -288,7 +294,7 @@ func (p *picker[T]) layout(space scene.Space, _ []scene.Item) []image.Rectangle 
 	}
 	list := space.Y - 1 - gap
 	if space.Y >= previewPickerRows && p.previews(space.X) {
-		preview = min(p.previewRows, max(space.Y/3, list-p.List().Len())-gap)
+		preview = min(p.previewRows, max(minPreviewRows, space.Y/3-gap, list-p.List().Len()-gap))
 		list -= preview + gap
 	}
 	p.window = max(list, 0)
@@ -402,13 +408,22 @@ func (p *picker[T]) row(view base.RowView, row base.Row[T]) {
 	if p.matched != nil {
 		candidate.LabelMatches, candidate.DetailMatches = p.matched(row.Item)
 	}
+	start := len(label) + 1
+	end := start + len(detail)
+	var asideMatches []int
 	for _, at := range row.Match.At {
-		switch start := len(label) + 1; {
+		switch {
 		case at < len(label):
 			candidate.LabelMatches = append(candidate.LabelMatches, at)
-		case at >= start && at < start+len(detail):
+		case at >= start && at < end:
 			candidate.DetailMatches = append(candidate.DetailMatches, at-start)
+		case at > end:
+			asideMatches = append(asideMatches, at-end-1)
 		}
+	}
+	// Keep the distinct styles of structured columns such as added and removed lines.
+	if len(asideMatches) > 0 && len(aside) == 1 {
+		aside = text.Highlight(aside[0].Text, asideMatches, aside[0].Style, p.theme.Accent)
 	}
 	painter := candidateRow{theme: p.theme, column: p.column, aside: aside, paths: p.paths}
 	if p.indicator != nil {

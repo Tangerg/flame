@@ -520,7 +520,17 @@ func (a *app) toggleMultiline() {
 	if p.multiline {
 		label = "Multiline on"
 	}
-	a.status.tell(label + " · " + formatKeyBindings(p.keys, sendPrompt, " or ") + " to send")
+	label += " · " + firstKey(p.keys, sendPrompt) + " to send"
+	// A visible draft already shows the new mode and send key. Keep a
+	// second explanation out of the space used by the last reply.
+	switch {
+	case densityForShell(a.loop.Size()).usesMinimalPrompt():
+		a.status.tell(label)
+	case p.composer.Controller().Empty() || p.transcript.Focused() || p.interrupts.parked():
+		a.flashPrompt(label)
+	default:
+		p.clearNotice()
+	}
 }
 
 func (a *app) steerDraft() {

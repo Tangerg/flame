@@ -138,7 +138,19 @@ func (r *runs) cancelTarget() string {
 }
 
 type promptActions struct {
-	deferred, active, preparing, canSteer, held, due, unanswered bool
+	blocked, deferred, active, preparing, canSteer, held, due, unanswered bool
+}
+
+// A draft can wait behind a Run, but it cannot enter the queue while
+// the session it would belong to is missing or changing.
+func (r *runs) promptBlocker() error {
+	if r.tasks.operations.Active(sessionChangeOperation) {
+		return sessionChangeOperation.busy()
+	}
+	if r.session.freshness == sessionMissing {
+		return errSessionRequiredForPrompt
+	}
+	return nil
 }
 
 // A terminal snapshot can arrive before the watch closes or the session
@@ -146,6 +158,7 @@ type promptActions struct {
 func (r *runs) promptActions() promptActions {
 	current := r.session
 	return promptActions{
+		blocked:    r.promptBlocker() != nil,
 		deferred:   r.runAdmissionBlocked(),
 		active:     current.busy(),
 		preparing:  r.tasks.operations.Active(inputPreparationOperation),

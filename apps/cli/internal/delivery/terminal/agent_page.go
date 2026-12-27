@@ -204,10 +204,13 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 			if d.editor.Element().FocusedWithin() {
 				box.Theme.Border = box.Theme.Accent
 			}
-			box.Title, box.Footer = s.inputTitle(frame.Bounds().Dx() - box.Overhead().X - 2)
-			if count := len(d.editor.Controller().Elements()); count != 0 {
-				box.Footer = joinStatusLabels(countedNoun(count, attachmentNoun), box.Footer)
+			width := frame.Bounds().Dx() - box.Overhead().X - 2
+			title, model := s.inputTitle(width)
+			files := attachmentCount(len(d.editor.Controller().Elements()), width)
+			if files != "" {
+				width -= text.Width(files + statusLabelGap)
 			}
+			box.Title, box.Footer = title, joinStatusLabels(files, model.fit(width))
 			for _, label := range []*string{&box.Title, &box.Footer} {
 				if *label != "" {
 					*label = " " + *label + " "
@@ -220,7 +223,7 @@ func (s *sessionCenterPane) agentInput() scene.Element {
 }
 
 // inputTitle says who gets the draft, and the footer who answers it.
-func (s *sessionCenterPane) inputTitle(width int) (title, footer string) {
+func (s *sessionCenterPane) inputTitle(width int) (title string, footer modelCaption) {
 	d := s.dashboard
 	if d.target.workspace != "" {
 		lead := "New agent in "
@@ -232,9 +235,9 @@ func (s *sessionCenterPane) inputTitle(width int) (title, footer string) {
 	}
 	session, ok := s.picker.List().Current()
 	if !ok || session.ID == "" {
-		return "", ""
+		return "", footer
 	}
-	footer = session.DefaultModel().Model
+	footer.full = session.DefaultModel().Model
 	switch session.Activity {
 	case protocol.SessionStatusWaiting:
 		return "Waiting for you", footer

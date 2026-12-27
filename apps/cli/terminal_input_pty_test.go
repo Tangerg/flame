@@ -986,6 +986,80 @@ func TestInteractiveSessionDraftsKeepSelectionAndSeparateUndo(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveCompactDraftKeepsModeAndFileActions(t *testing.T) {
+	local := t.TempDir()
+	if err := os.WriteFile(filepath.Join(local, "log.txt"), []byte("LOG_DATA"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 38, Rows: 10}, nil, "--cwd", local)
+	waitForVisibleTerminalText(t, s, "Ask flame", "Balanced")
+	writeTerminalInput(t, s, "/attach log.txt\r")
+	waitForVisibleTerminalText(t, s, "@log.txt", "1 attachment", "Balanced")
+	writeTerminalInput(t, s, "Check!\x1b[D")
+	draft := waitForVisibleTerminalText(t, s, "Check!", "Balanced", "enter send")
+	clickTerminalLabel(t, s, draft, "Balanced")
+	waitForVisibleTerminalText(t, s, "Approval mode", "● Balanced")
+	writeTerminalInput(t, s, "\x1b[27u\x1bOQ")
+	draft = waitForVisibleTerminalText(t, s, "Check!", "1 file", "Balanced", "shift+enter send")
+	clickTerminalLabel(t, s, draft, "1 file")
+	waitForVisibleTerminalText(t, s, "Attachments", "log.txt", "enter detach")
+	writeTerminalInput(t, s, "\x1b[27u")
+	draft = waitForVisibleTerminalText(t, s, "Check!", "Multiline", "shift+enter send")
+	clickTerminalLabel(t, s, draft, "Multiline")
+	waitForVisibleTerminalText(t, s, "1 attachment", "enter send")
+	if err := s.Resize(ptytest.Size{Cols: 46, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	draft = waitForVisibleTerminalText(t, s, "Check!", "deepseek-flash")
+	clickTerminalLabel(t, s, draft, "deepseek-flash")
+	waitForVisibleTerminalText(t, s, "search models", "deepseek/deepseek-flash")
+	writeTerminalInput(t, s, "deepseek/deepseek-flash")
+	waitForVisibleTerminalText(t, s, "❯ deepseek/deepseek-flash", "enter choose")
+	writeTerminalInput(t, s, "\x1b[27u again")
+	waitForVisibleTerminalText(t, s, "@log.txt Check again!", "enter send")
+	view := submitPTYTurn(t, s, observePTYRuntime(t, hosted.remote), 1)
+	requireStoredAttachments(t, hosted.remote, view.Info.ID, "LOG_DATA")
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveDraftWaitsForTheChosenModel(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 46, Rows: 12}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame", "deepseek-flash")
+	writeTerminalInput(t, s, "review the notes\r")
+	waitForVisibleTerminalText(t, s, "input received", "completed", "Ask flame")
+	writeTerminalInput(t, s, "Check!\x1b[D\x06notes\r")
+	waitForVisibleTerminalText(t, s, "Find notes", "1/1", "Check!")
+	writeTerminalInput(t, s, "\x1b[Z")
+	waitForVisibleTerminalText(t, s, "search models")
+	writeTerminalInput(t, s, "v4-pro")
+	waitForVisibleTerminalText(t, s, "deepseek/deepseek-v4-pro", "enter choose")
+	change := link.pause("sessions.setDefaults")
+	writeTerminalInput(t, s, "\r")
+	waitForHeldRequest(t, change)
+	pending := waitForVisibleTerminalText(t, s, "changing the model", "Check!")
+	if rows := strings.Join(pending.Rows(), "\n"); strings.Contains(rows, "enter queue") || strings.Contains(rows, "enter send") {
+		t.Fatalf("offered to submit a draft during the session change:\n%s", rows)
+	}
+	writeTerminalInput(t, s, " again\r")
+	waitForVisibleTerminalText(t, s, "wait for the current session change", "Check again!")
+	close(change.resume)
+	waitForVisibleTerminalText(t, s, "input received", "completed", "Find notes", "Check again!", "deepseek/deepseek-v4-pro", "enter send")
+	writeTerminalInput(t, s, " now")
+	waitForVisibleTerminalText(t, s, "Check again now!", "completed")
+	view := submitPTYTurn(t, s, connection, 2)
+	if model := view.Session().DefaultModel(); model.Provider != "deepseek" || model.Model != "deepseek-v4-pro" {
+		t.Fatalf("session model = %+v", model)
+	}
+	if prompts := submittedUserTexts(view); !slices.Equal(prompts, []string{"review the notes", "Check again now!"}) {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveSameNamedAttachmentsKeepTheirIdentity(t *testing.T) {
 	local := t.TempDir()
 	const path = "/2026-12-27/巡检记录/定期任务/每小时/报告/日志/集群核对日志.md"

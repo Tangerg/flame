@@ -34,7 +34,7 @@ type promptView struct {
 	reading    *keymap.Map
 	pending    *keymap.Matcher
 	focus      *keymap.Map
-	model      string
+	model      modelCaption
 	// missing is the provider that the model needs and that is not connected.
 	missing   string
 	footer    scene.Snapshot[promptFooter]
@@ -48,7 +48,7 @@ type promptView struct {
 	queueHidden func() bool
 	// waitingBehind counts the sessions behind this one that wait for the user.
 	waitingBehind func() int
-	notice        string
+	notice        promptNotice
 	stopNotice    func()
 
 	suggestion       scene.Snapshot[shownSuggestion]
@@ -153,14 +153,23 @@ func (p *promptView) readingRows() int {
 }
 
 func (p *promptView) SetOptions(options authoring.RunOptions, missingProvider string) {
-	p.model, p.missing = modelLabel(options), missingProvider
+	p.model, p.missing = composerModel(options, missingProvider), missingProvider
+}
+
+type promptNotice struct {
+	title        string
+	modelChanged bool
 }
 
 func (p *promptView) flash(label string, duration time.Duration) {
+	p.showNotice(promptNotice{title: label}, duration)
+}
+
+func (p *promptView) showNotice(n promptNotice, duration time.Duration) {
 	p.clearNotice()
-	p.notice = label
+	p.notice = n
 	p.stopNotice = p.composer.after(duration, func() {
-		p.notice, p.stopNotice = "", nil
+		p.notice, p.stopNotice = promptNotice{}, nil
 		p.Element().Invalidate()
 	})
 	p.Element().Invalidate()
@@ -169,7 +178,7 @@ func (p *promptView) flash(label string, duration time.Duration) {
 func (p *promptView) clearNotice() {
 	if p.stopNotice != nil {
 		p.stopNotice()
-		p.notice, p.stopNotice = "", nil
+		p.notice, p.stopNotice = promptNotice{}, nil
 		p.Element().Invalidate()
 	}
 }
@@ -211,8 +220,8 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	showSearch := false
 	switch {
 	case box.Title != "":
-	case p.notice != "":
-		box.Title = p.notice
+	case p.notice.title != "":
+		box.Title = p.notice.title
 	case p.transcript.search.Query() != "":
 		showSearch = true
 	case p.transcript.Focused() && p.transcript.selectedID() != 0:
@@ -403,75 +412,124 @@ func (p *promptView) drawSearchControls(query string, width int, add func(keymap
 	add(clearSearch, clear, p.theme.Muted)
 }
 
+func attachmentCount(count, width int) string {
+	if count == 0 {
+		return ""
+	}
+	for _, noun := range []string{attachmentNoun, "file"} {
+		if label := countedNoun(count, noun); text.Width(label) <= width {
+			return label
+		}
+	}
+	return ""
+}
+
+func (p *promptView) attachmentControl(count, width int) string {
+	label := attachmentCount(count, width)
+	if label == "" {
+		return ""
+	}
+	if key := firstKey(p.keys, manageAttachments); key != "" {
+		guide := label + format.Separator + key + " manage"
+		if text.Width(guide+format.Separator+p.model.full) <= width {
+			return guide
+		}
+	}
+	return label
+}
+
 func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool, footer promptFooter) promptFooter {
 	width, height := frame.Size()
 	const inset = 2
-	left, right := inset, width-inset
-	row := height - 1
-	add := func(action keymap.Action, label string, style grid.Style) {
+	top := grid.Area(inset, 0, width-2*inset, 1)
+	margin := max(1, textMargin(width))
+	bottom := grid.Area(margin, height-1, width-2*margin, 1)
+
+	add := func(edge *image.Rectangle, action keymap.Action, label string, style grid.Style) bool {
 		if action == openReview {
-			label = text.Of(label, style).Truncate(max(0, right-left-2), p.theme.Glyphs.Ellipsis).String()
+			label = text.Of(label, style).Truncate(max(0, edge.Dx()-2), p.theme.Glyphs.Ellipsis).String()
 		}
 		line := text.Of(" "+label+" ", style)
-		if label == "" || line.Width() > right-left {
-			return
+		if label == "" || line.Width() > edge.Dx() {
+			return false
 		}
-		area := grid.Area(left, row, line.Width(), 1)
-		line.Draw(frame.View, left, row)
+		area := grid.Area(edge.Min.X, edge.Min.Y, line.Width(), 1)
+		line.Draw(frame.View, area.Min.X, area.Min.Y)
 		footer.controls = append(footer.controls, footerControl{action: action, area: area})
-		left = area.Max.X + 1
+		edge.Min.X = area.Max.X + 1
+		return true
 	}
 	parked := footer.review.dialog != nil
 	t := p.transcript
 	if showSearch {
-		row = 0
 		footer.query = t.search.Query()
-		p.drawSearchControls(footer.query, right-left, add)
+		p.drawSearchControls(footer.query, top.Dx(), func(action keymap.Action, label string, style grid.Style) {
+			add(&top, action, label, style)
+		})
+	} else if title != "" {
+		top.Min.X += text.Width(title) + 1
 	}
-	titleEnd := max(left, inset+text.Width(title)+1)
-	row, left = height-1, inset
 	if parked {
 		if t.Focused() && !showSearch {
 			footer.controls = append(footer.controls, footerControl{action: openReview, area: grid.Area(0, 0, width, 1)})
 		}
-		add(openReview, p.reviewLabel(footer.review), reviewShortcutStyle(p.theme))
+		add(&bottom, openReview, p.reviewLabel(footer.review), reviewShortcutStyle(p.theme))
 	}
 	if !t.scroll.FollowingEnd() && t.rowsBelow > 0 {
 		label := fmt.Sprintf("%s %d below", p.theme.Glyphs.Descending, t.rowsBelow)
 		if key := firstKey(p.keys, scrollBottom); key != "" {
 			label += "  " + key
 		}
-		if height < promptPaneMinRows && text.Width(label)+2 > right-titleEnd {
-			label = p.theme.Glyphs.Descending + " latest"
+		latest := p.theme.Glyphs.Descending + " latest"
+		if height < promptPaneMinRows && text.Width(label)+2 > top.Dx() {
+			label = latest
 		}
-		if x := right - text.Width(label) - 2; !parked && x >= titleEnd {
-			row, left = 0, x
-			add(scrollBottom, label, p.theme.Accent)
-			row, left = height-1, inset
+		if x := top.Max.X - text.Width(label) - 2; !parked && x >= top.Min.X {
+			end := top
+			end.Min.X = x
+			add(&end, scrollBottom, label, p.theme.Accent)
+			top.Max.X = x - 1
 		} else if height >= promptPaneMinRows {
-			add(scrollBottom, p.theme.Glyphs.Descending+" latest", p.theme.Accent)
+			add(&bottom, scrollBottom, latest, p.theme.Accent)
 		}
 	}
 	if height < promptPaneMinRows {
 		return footer
 	}
+	mode := p.approvals.current.label()
+	modeWidth := text.Width(" " + mode + " ")
 	if parked {
-		add(openReview, p.interrupts.requestLabel(), p.theme.Text)
+		add(&bottom, openReview, p.interrupts.requestLabel(), p.theme.Text)
+	} else if !t.Focused() {
+		// The mode decides what may run without another question. Reserve
+		// its label and a border cell before fitting the draft controls.
+		draft := bottom
+		draft.Max.X -= modeWidth + 1
+		count := len(p.composer.Controller().Elements())
+		if p.multiline {
+			const label = "Multiline"
+			room := draft.Dx() - text.Width(" "+label+" ")
+			together := room >= 0 && (count == 0 || attachmentCount(count, room-3) != "")
+			if together || !add(&top, toggleMultiline, label, p.theme.Accent) {
+				add(&draft, toggleMultiline, label, p.theme.Accent)
+			}
+		}
+		add(&draft, manageAttachments, p.attachmentControl(count, draft.Dx()-2), p.theme.Context)
+		bottom.Min = draft.Min
 	}
-	if !parked && !t.Focused() && p.multiline {
-		add(toggleMultiline, "Multiline", p.theme.Accent)
+	var model string
+	if !parked {
+		model = p.model.fit(bottom.Dx() - modeWidth - text.Width(format.Separator))
+		// A change can borrow spare space, never the search or draft controls.
+		if model == "" && p.notice.modelChanged {
+			add(&top, chooseModel, p.model.fit(top.Dx()-2), p.theme.Strong)
+		}
 	}
-	if count := len(p.composer.Controller().Elements()); count > 0 && !parked && !t.Focused() {
-		add(manageAttachments, countedNoun(count, attachmentNoun)+format.Separator+firstKey(p.keys, manageAttachments)+" manage", p.theme.Context)
-	}
-	footer.controls = append(footer.controls, p.drawRunOptions(frame.View, grid.Area(left, row, right-left, 1), !parked)...)
+	footer.controls = append(footer.controls, p.drawRunOptions(frame.View, bottom, mode, model)...)
 	return footer
 }
 
-// The approval mode outlives the model when both do not fit: it decides what
-// may run without another question.
-func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, showModel bool) []footerControl {
-	const modelMinWidth = 8
+func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, label, model string) []footerControl {
 	style := p.theme.Muted
 	switch p.approvals.current.selected() {
 	case "plan", string(protocol.ApprovalModeAuto):
@@ -479,25 +537,27 @@ func (p *promptView) drawRunOptions(view grid.View, area image.Rectangle, showMo
 	case string(protocol.ApprovalModeYolo):
 		style = p.theme.Warning
 	}
-	mode := text.Of(" "+p.approvals.current.label(), style)
+	mode := text.Of(" "+label, style)
 	separator := text.Of(format.Separator, p.theme.Subtle)
-	room := area.Dx() - 1
-	if mode.Width() > room {
+	if mode.Width()+1 > area.Dx() {
 		return nil
 	}
-	line, model := mode, text.Of(p.model, p.theme.Muted)
-	if p.missing != "" {
-		model = text.Of(notConnected(p.missing), p.theme.Warning)
-	}
-	if space := room - mode.Width() - separator.Width(); showModel && space >= min(modelMinWidth, model.Width()) {
+	line := mode
+	if model != "" {
+		modelStyle := p.theme.Muted
+		if p.missing != "" {
+			modelStyle = p.theme.Warning
+		} else if p.notice.modelChanged {
+			modelStyle = p.theme.Strong
+		}
 		line = append(append(text.Line{}, mode...), separator...)
-		line = append(line, model.Truncate(space, p.theme.Glyphs.Ellipsis)...)
+		line = append(line, text.Of(model, modelStyle)...)
 	}
 	line = append(line, text.Of(" ", style)...)
 	x := area.Max.X - line.Width()
 	line.Draw(view, x, area.Min.Y)
 	controls := []footerControl{{action: approvalMode, area: grid.Area(x, area.Min.Y, mode.Width()+1, 1)}}
-	if line.Width() > mode.Width()+1 {
+	if model != "" {
 		controls = append(controls, footerControl{action: chooseModel, area: image.Rect(x+mode.Width()+separator.Width(), area.Min.Y, area.Max.X, area.Min.Y+1)})
 	}
 	return controls
@@ -822,6 +882,7 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 		if p.completion.commands.acceptsArguments(name, argument) {
 			action(sendPrompt, "run")
 		}
+	case actions.blocked:
 	case actions.held:
 		action(sendPrompt, "continue")
 	case !empty && p.missing != "":
@@ -852,7 +913,7 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 		action(base.Dismiss, "read")
 	}
 	switch {
-	case command:
+	case command, actions.blocked:
 	case empty && len(p.queue.prompts.Waiting) > 0 && p.queueHidden():
 		action(manageQueue, "queue")
 	case parked:

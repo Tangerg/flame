@@ -23,7 +23,7 @@ type agentDashboard struct {
 	help        bool
 
 	workspace       string
-	model           string
+	model           modelCaption
 	editor          composerContent
 	completion      *promptCompletion
 	target          agentTarget
@@ -53,10 +53,7 @@ type agentDashboard struct {
 func (a *app) showDashboard() {
 	b := a.sessions
 	starting := a.startingOptions()
-	model := modelLabel(starting)
-	if provider := a.unconnected(starting); provider != "" {
-		model = notConnected(provider)
-	}
+	model := composerModel(starting, a.unconnected(starting))
 	d := &agentDashboard{
 		theme: b.theme, currentID: b.session.Info.ID, workspace: b.session.Workspace.Path, model: model,
 		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,

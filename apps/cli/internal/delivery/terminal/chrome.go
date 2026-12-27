@@ -772,6 +772,29 @@ func modelLabel(options authoring.RunOptions) string {
 	return label
 }
 
+// A truncated provider prefix can look the same for every model it serves.
+// Keep the model ID intact even when it contains its own slashes.
+type modelCaption struct {
+	full, compact string
+}
+
+func composerModel(options authoring.RunOptions, missing string) modelCaption {
+	if missing != "" {
+		return modelCaption{full: notConnected(missing), compact: "Not connected"}
+	}
+	return modelCaption{full: modelLabel(options), compact: options.Model}
+}
+
+func (m modelCaption) fit(width int) string {
+	if text.Width(m.full) <= width {
+		return m.full
+	}
+	if text.Width(m.compact) <= width {
+		return m.compact
+	}
+	return ""
+}
+
 func (s *statusView) tick(elapsed time.Duration) {
 	s.status.Tick()
 	if elapsed == 0 {
