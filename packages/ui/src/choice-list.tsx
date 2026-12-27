@@ -18,6 +18,8 @@ import { Check } from "@flame/icons/react";
 import { checkmarkClass } from "./control.styles";
 import { CHOICE_SURFACE } from "./control-surface";
 import { ButtonPrimitive } from "./button-primitive";
+import { FieldOption } from "./form";
+import { allowRadioSubmit } from "./form-attempt";
 import { RecordSummary } from "./records";
 import { Icon } from "./font-scale";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
@@ -328,13 +330,21 @@ export function ChoiceOption({
     </>
   );
 
-  return multiple ? (
-    <CheckboxPrimitive.Root {...common} className={className}>
-      {content}
-    </CheckboxPrimitive.Root>
-  ) : (
-    <RadioPrimitive.Root {...common} className={className}>
-      {content}
-    </RadioPrimitive.Root>
+  return (
+    <FieldOption>
+      {multiple ? (
+        <CheckboxPrimitive.Root {...common} className={className}>
+          {content}
+        </CheckboxPrimitive.Root>
+      ) : (
+        <RadioPrimitive.Root
+          {...common}
+          className={className}
+          onKeyDown={allowRadioSubmit}
+        >
+          {content}
+        </RadioPrimitive.Root>
+      )}
+    </FieldOption>
   );
 }

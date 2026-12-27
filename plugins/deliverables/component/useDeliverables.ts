@@ -30,7 +30,7 @@ import {
   COMMAND_EFFECTS,
   useDeliverableCommands,
 } from "./useDeliverableCommands";
-import { useAssetSave } from "./useAssetSave";
+import { preparedFile, useAssetSave } from "./useAssetSave";
 import {
   useCommentDrafts,
   useReviewDrafts,
@@ -66,11 +66,12 @@ function distinguishVersions(known: Map<string, RevisionSummary>) {
 function commandNotice(
   method: CommandMethod,
   result: unknown,
+  document?: DocumentRead,
 ): Notice | undefined {
   const notice = COMMAND_EFFECTS[method].notice;
   if (!notice) return undefined;
   if (notice === "asset")
-    return { kind: "command", message: "export.ready", asset: result as Asset };
+    return { kind: "asset", ...preparedFile(result as Asset, document) };
   if (notice === "revision") {
     const revision = result as Revision;
     return {
@@ -190,6 +191,9 @@ export function useDeliverables(context: WorkbenchContext) {
     historyPager.snapshot,
   );
   const [notice, setNotice] = useContextState<Notice>(context);
+  useLayoutEffect(() => {
+    setNotice((current) => (current?.kind === "save" ? undefined : current));
+  }, [archiveOpen, selectedDocument, selection?.revision, setNotice]);
   const tell = useCallback(
     (value: Notice) => {
       if (!signal.aborted) setNotice(value);
@@ -285,7 +289,7 @@ export function useDeliverables(context: WorkbenchContext) {
       if (method === METHODS.comment || method === METHODS.reply)
         confirmComment(id);
       if (method === METHODS.review) confirmReview(id);
-      const announced = commandNotice(method, result);
+      const announced = commandNotice(method, result, shown);
       if (announced) tell(announced);
       else
         setNotice((previous) =>
@@ -302,7 +306,16 @@ export function useDeliverables(context: WorkbenchContext) {
       if (reload === "uploads") void query(METHODS.uploads, {});
       else if (reload === "views") refresh();
     },
-    [confirmComment, confirmReview, fail, query, refresh, setNotice, tell],
+    [
+      confirmComment,
+      confirmReview,
+      fail,
+      query,
+      refresh,
+      setNotice,
+      shown,
+      tell,
+    ],
   );
   const journal = useDeliverableCommands({
     operations,

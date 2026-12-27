@@ -14,6 +14,7 @@ import type {
   ReadV1Input,
   AssessmentV1Input,
   DownloadV1Input,
+  ExportV1Input,
 } from "../../../../plugins/deliverables/component/methods.generated";
 import { sha256, encodeChunk } from "../../../../plugins/deliverables/component/transfer";
 import { encodeTarget } from "../../../../plugins/deliverables/component/targets";
@@ -223,6 +224,18 @@ const layouts = {
           }),
         ),
       },
+      {
+        id: "forecast",
+        name: "Forecast",
+        rows: 2,
+        columns: 2,
+        frozen: { rows: 1, columns: 0 },
+        locked: [],
+        cells: ["Region", "2026", "Europe", "52.4"].map((value, i) => {
+          const shown = { type: "string" as const, value };
+          return { ref: ["A1", "B1", "A2", "B2"][i]!, expect: value, shown, input: shown };
+        }),
+      },
     ],
   } satisfies WorkbookLayout,
 };
@@ -372,6 +385,7 @@ async function renderPage(
   text: string,
   index: number,
   damaged: boolean,
+  reportPage = true,
 ): Promise<Result<"download">> {
   const canvas = document.createElement("canvas");
   canvas.width = 960;
@@ -381,7 +395,7 @@ async function renderPage(
   context.fillRect(0, 0, 960, 680);
   context.fillStyle = "#216452";
   context.font = "600 19px system-ui";
-  context.fillText("NORTHWIND     /     2025", 60, 70);
+  context.fillText(reportPage ? "NORTHWIND     /     2025" : "NORTHWIND     /     2027", 60, 70);
   context.fillText(String(index + 1).padStart(2, "0"), 866, 70);
   const [heading, ...body] = text.split("\n");
   context.fillStyle = "#152925";
@@ -389,15 +403,17 @@ async function renderPage(
   context.fillText(heading || "Our offices", 60, 169);
   context.font = "18px monospace";
   body.forEach((line, i) => context.fillText(line, 60, 204 + 30 * i, 840));
-  const amounts = [41.2, 48.9, 28.5, 27.9, 9.8, 14.3];
-  amounts.forEach((n, i) => {
-    context.fillStyle = i % 2 ? "#216452" : "#b2d5c7";
-    context.fillRect(60 + Math.floor(i / 2) * 285 + 104 * (i % 2), 590 - 3 * n, 97, 3 * n);
-  });
-  context.font = "18px system-ui";
-  ["Europe", "North America", "Asia"].forEach((label, i) =>
-    context.fillText(label, 60 + i * 285, 625),
-  );
+  if (reportPage) {
+    const amounts = [41.2, 48.9, 28.5, 27.9, 9.8, 14.3];
+    amounts.forEach((n, i) => {
+      context.fillStyle = i % 2 ? "#216452" : "#b2d5c7";
+      context.fillRect(60 + Math.floor(i / 2) * 285 + 104 * (i % 2), 590 - 3 * n, 97, 3 * n);
+    });
+    context.font = "18px system-ui";
+    ["Europe", "North America", "Asia"].forEach((label, i) =>
+      context.fillText(label, 60 + i * 285, 625),
+    );
+  }
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((value) => (value ? resolve(value) : reject(new Error("No document page")))),
   );
@@ -419,6 +435,7 @@ async function renderPage(
 }
 
 const DOCUMENT_STATES = [
+  "exports",
   "empty",
   "unread",
   "lost",
@@ -436,6 +453,17 @@ export const isVisualDocumentState = (value: string | null): value is VisualDocu
 
 type ReviewHeader = Extract<Result<"read">["assessments"][number], { kind: "review" }>;
 const RENDERS = ["c".repeat(64), "8".repeat(64)];
+const OFFICE_PREVIEWS = ["6".repeat(64), "7".repeat(64)];
+const OFFER_TEXT = layouts.docx.blocks.map(({ runs }) => runs[0]!.text).join("\n");
+
+async function exportFile(filename: string, mime: string, source: string) {
+  const bytes = new TextEncoder().encode(source);
+  const id = await sha256(bytes);
+  return { asset: { id, filename, mime, size: bytes.length, sha256: id }, bytes };
+}
+
+const offerPDF = (id: string) =>
+  exportFile("Hosting offers 2027.pdf", ASSET_MIME.pdf, [id, OFFER_TEXT].join("\n"));
 export const REPORT_TARGET = encodeTarget({
   document: report.id,
   revision: report.head,
@@ -476,6 +504,9 @@ export class VisualDocuments {
   #suggestions: Suggestion[] = [];
   #reviews: ReturnType<typeof reviewed>[] = [];
   #pages?: Promise<Result<"download">[]>;
+  #offerPage?: Promise<Result<"download">>;
+  #exports = new Map<string, Awaited<ReturnType<typeof exportFile>>>();
+  #interrupted = false;
   #threads: Thread[] = [
     {
       id: "6".repeat(64),
@@ -537,7 +568,7 @@ export class VisualDocuments {
     return this.#confirm(thread);
   }
 
-  #confirm(output: Thread | Result<"review"> | Result<"settle">) {
+  #confirm(output: Thread | Result<"review"> | Result<"settle"> | Result<"export">) {
     this.changed();
     if (this.state === "lost") {
       this.state = undefined;
@@ -592,7 +623,30 @@ export class VisualDocuments {
         return [];
       case METHODS.download: {
         const { assetId, offset } = input as DownloadV1Input;
-        const page = (await this.#pages)?.find(({ asset }) => asset.id === assetId);
+        const file = this.#exports.get(assetId);
+        if (file) {
+          const { asset, bytes } = file;
+          const start = Number(offset);
+          const bundle = this.state === "exports" && asset.mime === ASSET_MIME.zip;
+          if (bundle && !this.#interrupted) {
+            this.#interrupted = true;
+            return refuse("unavailable", "The download was interrupted.", operation);
+          }
+          if (bundle && start) await new Promise((resolve) => setTimeout(resolve, 4000));
+          const next = bundle && !start ? Math.floor(bytes.length / 2) : bytes.length;
+          return {
+            asset,
+            offset: start,
+            next,
+            base64: encodeChunk(bytes.slice(start, next)),
+            done: next === bytes.length,
+          } satisfies Result<"download">;
+        }
+        const offer = await this.#offerPage;
+        const page =
+          offer?.asset.id === assetId
+            ? offer
+            : (await this.#pages)?.find(({ asset }) => asset.id === assetId);
         if (!page || Number(offset) !== 0)
           return refuse("not_found", "This asset is unavailable.", operation);
         if (this.state === "page-failed" && page.asset.filename === "page-2.png") {
@@ -769,8 +823,27 @@ export class VisualDocuments {
         this.#reviews.push(record);
         return this.#confirm(record.assessment);
       }
+      case METHODS.export: {
+        const { kind, renderId, sheetPart } = input as ExportV1Input;
+        const sheet = layouts.xlsx.sheets.find(({ id }) => id === sheetPart);
+        if (kind === "csv" && !sheet)
+          return refuse("invalid_csv_source", "Select a worksheet.", operation);
+        const title = doc.title.replace(/\.(docx|pptx|xlsx)$/i, "");
+        const source = JSON.stringify({ id, revision: revision.id, renderId, sheetPart, kind });
+        const file =
+          kind === "pdf" && renderId
+            ? await offerPDF(renderId)
+            : kind === "bundle"
+              ? await exportFile(title + ".zip", ASSET_MIME.zip, source)
+              : kind === "csv" && sheet
+                ? await exportFile(sheet.name + ".csv", ASSET_MIME.csv, source)
+                : await exportFile(revision.native.filename, revision.native.mime, source);
+        this.#exports.set(file.asset.id, file);
+        return this.#confirm(file.asset);
+      }
       case METHODS.read:
       case METHODS.assessment: {
+        const offer = this.state === "exports" && doc === DOCUMENTS[1] && revision.id === doc.head;
         const pages =
           doc === report
             ? await (this.#pages ??= Promise.all(
@@ -778,31 +851,39 @@ export class VisualDocuments {
                   renderPage(text, i, this.state === "page-failed" && i === 2),
                 ),
               ))
-            : [];
-        const assessments =
-          doc === report
-            ? RENDERS.map((id, i) => ({
-                id,
-                revision: revision.id,
-                sourceSha256: revision.sha256,
-                kind: "render" as const,
-                createdAt: ago(i + 1),
-                assets: pages.map((page) => page.asset),
-              }))
-            : [];
+            : offer
+              ? [await (this.#offerPage ??= renderPage(OFFER_TEXT, 0, false, false))]
+              : [];
+        const previews = doc === report ? RENDERS : offer ? OFFICE_PREVIEWS : [];
+        const assessments = await Promise.all(
+          previews.map(async (id, i) => ({
+            id,
+            revision: revision.id,
+            sourceSha256: revision.sha256,
+            kind: "render" as const,
+            createdAt: ago(i + 1),
+            assets: [
+              ...(offer ? [(await offerPDF(id)).asset] : []),
+              ...pages.map((page) => page.asset),
+            ],
+          })),
+        );
         if (operation === METHODS.read)
           return {
             document: doc,
             revision,
-            assessments:
-              doc === report
-                ? [...assessments, ...this.#reviews.map(({ header }) => header)].sort((a, b) =>
-                    a.createdAt.localeCompare(b.createdAt),
-                  )
-                : [],
+            assessments: [
+              ...assessments,
+              ...this.#reviews
+                .map(({ header }) => header)
+                .filter((review) => review.revision === revision.id),
+            ].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
             inspectionJSON: JSON.stringify({
               format: doc.format,
-              items: [],
+              items:
+                doc.format === "xlsx"
+                  ? layouts.xlsx.sheets.map(({ id, name }) => ({ kind: "sheet", id, text: name }))
+                  : [],
               facts: {},
               checks: [],
               truncated: false,
@@ -820,7 +901,9 @@ export class VisualDocuments {
           reportJSON: JSON.stringify({
             sourceRevision: revision.id,
             sourceSha256: revision.sha256,
-            pdfSha256: revision.sha256,
+            pdfSha256:
+              assessment.assets.find(({ mime }) => mime === ASSET_MIME.pdf)?.sha256 ??
+              revision.sha256,
             platform: "darwin",
             engines: [],
             checks:
@@ -835,7 +918,7 @@ export class VisualDocuments {
                   ]
                 : [],
             fontStatus: "unverified",
-            extractedText: REPORT,
+            extractedText: offer ? OFFER_TEXT : REPORT,
             pages: pages.map(({ asset }, index) => ({
               number: index + 1,
               assetId: asset.id,

@@ -216,16 +216,16 @@ export const de = {
   "remove.deleted": "Dokument gelöscht.",
   "import.discarded": "Unvollständiger Upload verworfen.",
   "export.ready": "Die Datei kann jetzt gespeichert werden.",
-  "export.actions": "Genaue Revision exportieren",
-  "export.native": "Native Datei speichern",
-  "export.pdf": "Gerendertes PDF speichern",
-  "export.bundle": "Übergabepaket speichern",
-  "export.help":
-    "Das Paket enthält native Bytes, abgeleitete Dateien und quellengebundene Nachweise. Speichern ändert keinen Prüfstatus.",
+  "export.action": "Exportieren",
+  "export.title": "„{{title}}“ exportieren",
+  "export.needsPreview":
+    "Erstellen Sie zuerst unter „Vorschau und Prüfungen“ eine Vorschau.",
+  "export.withPreview": "Originaldatei, Vorschau, Prüfungen und Rückmeldungen",
+  "export.withoutPreview": "Originaldatei und Prüfungen",
+  "export.unsaved": "Ungespeicherte Änderungen werden nicht exportiert.",
   "export.prepare": "Download vorbereiten",
-  "export.savePrepared": "Vorbereitete Datei speichern",
   "save.requested":
-    "Download für {{filename}} angefordert. Der Browser kann das Schreiben auf Datenträger nicht bestätigen.",
+    "Der Download von {{filename}} wurde angefordert. Prüfen Sie die Downloads im Browser.",
   "save.saved": "{{filename}} wurde am gewählten Ziel gespeichert.",
   "save.canceled": "Speichern von {{filename}} wurde abgebrochen.",
   "remove.help":
@@ -430,7 +430,7 @@ export const de = {
   "link.failed": "Der Link konnte nicht kopiert werden.",
   "link.unavailable": "Dieser Link kann nicht geöffnet werden.",
   "link.result": "Ergebnis",
-  "revision.tools": "Export und weitere Aktionen",
+  "revision.tools": "Vorschau und Prüfungen",
   "viewed.done": "Angesehen",
   "viewed.pending": "Noch anzusehen",
   "viewed.failed": "Der Lesestatus konnte nicht gespeichert werden.",

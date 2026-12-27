@@ -150,6 +150,10 @@ captured link:
   by a person. Review pages 3 and 4, then jump to the next open page (7).
   Open a past review and check that each preview keeps its own draft.
   With `&documents=page-failed`, retry page 2 after the first download fails.
+  With `&documents=exports`, choose the earlier preview of the hosting offer,
+  then export a PDF or ZIP. Retry the interrupted ZIP and cancel it halfway
+  through. Export the Forecast sheet of the workbook as CSV. These transfers
+  stay inside the fixture and do not write files.
   Page 3 has a damaged image. Only pages that load can be added to a review.
   With `&documents=suggestions`, deselect the second paragraph in the hosting
   offers, close and reopen the document, then add the selection to the draft.

@@ -201,6 +201,8 @@ function SheetActions({
 export function WorkbookStudio({
   state,
   document,
+  sheetId,
+  setSheetId,
   draft,
   onDraft,
   link,
@@ -209,6 +211,8 @@ export function WorkbookStudio({
 }: {
   state: LiveState;
   document: DocumentRead;
+  sheetId?: string;
+  setSheetId(id: string): void;
   draft: Draft<CellOperation> | undefined;
   onDraft(update: DraftUpdate<CellOperation>): void;
   link?: Focus;
@@ -227,7 +231,6 @@ export function WorkbookStudio({
   const { head, editedDraft, editable, dirty, apply, undo } = live;
   const handoff = useHandoff(state, t);
   const layout = live.read?.value;
-  const [sheetId, setSheetId] = useState<string>();
   const [missingCell, setMissingCell] = useState(false);
   const [anchor, setAnchor] = useState<Point>({ row: 1, column: 1 });
   const [focus, setFocus] = useState<Point>({ row: 1, column: 1 });

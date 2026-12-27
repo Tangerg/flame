@@ -91,7 +91,7 @@
     "name": "flame.deliverables/export.v1",
     "kind": "command",
     "target": "installation",
-    "description": "Prepare the exact native revision, its existing rendered PDF, one XLSX sheet as CSV (sheetPart required), or a delivery ZIP with native source, current derivatives and evidence manifest. CSV refuses missing/error formula caches and protects formula-like strings. This never sends or publishes a file.",
+    "description": "Prepare the exact native revision, its existing rendered PDF, one XLSX sheet as CSV (sheetPart required), or a ZIP with source, preview and evidence manifest. For an Office PDF or a ZIP, renderId selects a preview of this revision (default latest). CSV refuses missing/error formula caches and protects formula-like strings. This never sends or publishes a file.",
     "input": "schema.json#/$defs/ExportV1Input",
     "output": "schema.json#/$defs/ExportV1Output"
   },

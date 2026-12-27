@@ -1,4 +1,11 @@
-import { Copy, History, Plus, Trash, Upload } from "@flame/icons/react";
+import {
+  Copy,
+  Download,
+  History,
+  Plus,
+  Trash,
+  Upload,
+} from "@flame/icons/react";
 import { useMemo, useRef, useState } from "react";
 import {
   KeptStateNotice,
@@ -24,6 +31,7 @@ import {
   useFocusReturn,
 } from "@flame/ui";
 import { DocumentDialog } from "./documentDialog";
+import { ExportDialog } from "./exportDialog";
 import { CreateForm } from "./authoring";
 import {
   ArchiveList,
@@ -44,7 +52,11 @@ import { Notices, PendingCommands } from "./notices";
 import { RevisionActivity } from "./activity";
 import { Comments } from "./comments";
 import { Inspector } from "./inspector";
-import { EvidencePanel, ResearchReference } from "./evidence";
+import {
+  EvidencePanel,
+  ResearchReference,
+  useRenderSelection,
+} from "./evidence";
 import { useDocumentDraft } from "./draft-storage";
 import { useViewedRevision } from "./viewed-revision";
 
@@ -66,9 +78,11 @@ function Workspace({ context, locale }: PluginComponentProps) {
   const { openedFrom, finalFocus } = useFocusReturn();
   const [dialog, setDialog] = useState<
     | { action: "new" | "import" }
+    | { action: "export"; revision: string }
     | { action: "copy" | "remove" | "restore"; revision: string }
   >();
   const menu = useRef<HTMLButtonElement>(null);
+  const exportButton = useRef<HTMLButtonElement>(null);
   if (state.archiveOpen && !dialog && origin) setOrigin(undefined);
   function startDocument(action: "new" | "import", trigger: HTMLElement) {
     openedFrom(trigger);
@@ -90,6 +104,8 @@ function Workspace({ context, locale }: PluginComponentProps) {
     [state.catalog?.value],
   );
   const document = state.shown;
+  const [sheet, setSheet] = useState<{ documentId: string; id: string }>();
+  if (sheet && sheet.documentId !== document?.document.id) setSheet(undefined);
   const switching = document && document.revision.id !== selection?.revision;
   if (
     dialog &&
@@ -118,16 +134,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
   );
   const catalogError = state.catalog?.error ?? catalog?.error;
   const renderTarget = focus?.render;
+  const view = useRenderSelection(document, renderTarget);
   const preview = document && (
     <EvidencePanel
-      key={JSON.stringify([
-        document.revision.id,
-        renderTarget?.id,
-        renderTarget?.page,
-      ])}
+      key={view.key}
       state={state}
       document={document}
-      target={renderTarget}
+      view={view}
       dateTime={dateTime}
       t={t}
     />
@@ -159,6 +172,19 @@ function Workspace({ context, locale }: PluginComponentProps) {
       )}
       {document && !switching && (
         <RecordActions>
+          <Button
+            ref={exportButton}
+            size="sm"
+            variant="ghost"
+            disabled={!!state.transfer}
+            focusableWhenDisabled
+            onClick={() =>
+              setDialog({ action: "export", revision: document.revision.id })
+            }
+          >
+            <Icon glyph={Download} />
+            {t("export.action")}
+          </Button>
           {historical && (
             <Button
               onClick={() =>
@@ -280,6 +306,10 @@ function Workspace({ context, locale }: PluginComponentProps) {
           key={document.document.id}
           state={state}
           document={document}
+          sheetId={sheet?.id}
+          setSheetId={(id) =>
+            setSheet({ documentId: document.document.id, id })
+          }
           {...drafts.xlsx.editor}
           link={focus}
           dateTime={dateTime}
@@ -438,17 +468,35 @@ function Workspace({ context, locale }: PluginComponentProps) {
             t={t}
           />
         )}
-        {dialog && "revision" in dialog && document && (
-          <DocumentDialog
-            action={dialog.action}
+        {dialog?.action === "export" && document && (
+          <ExportDialog
             version={version}
             state={state}
             document={document}
-            menu={menu}
+            hasDraft={!!local?.editor.draft?.operations.length}
+            inspection={inspection.value}
+            sheetId={sheet?.id}
+            view={view}
+            dateTime={dateTime}
+            finalFocus={exportButton}
             onClose={closeDialog}
             t={t}
           />
         )}
+        {dialog &&
+          "revision" in dialog &&
+          dialog.action !== "export" &&
+          document && (
+            <DocumentDialog
+              action={dialog.action}
+              version={version}
+              state={state}
+              document={document}
+              menu={menu}
+              onClose={closeDialog}
+              t={t}
+            />
+          )}
       </DialogPresence>
     </RecordPanel>
   );

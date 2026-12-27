@@ -10,6 +10,8 @@ import {
   type Ref,
 } from "react";
 import { ButtonPrimitive } from "./button-primitive";
+import { FieldOption } from "./form";
+import { allowRadioSubmit } from "./form-attempt";
 import { ItemHighlight } from "./item-highlight";
 import {
   color,
@@ -172,31 +174,41 @@ function SegmentedControlItem<Value extends SegmentValue>({
   value,
   ref,
   children,
+  onKeyDown,
   ...props
 }: SegmentedControlItemProps<Value>) {
   const track = use(TrackContext);
   if (!track) throw new Error("a segment must render inside SegmentedControl");
   return (
-    <Radio.Root
-      data-slot="segmented-control-item"
-      {...props}
-      value={value}
-      nativeButton
-      render={
-        <ButtonPrimitive ref={ref} aria-labelledby={props["aria-labelledby"]} />
-      }
-      {...stylex.props(
-        styles.segment,
-        track.size === "sm" ? type.uiSm : type.uiMd,
-        track.fullWidth && styles.stretch,
-        track.disabled && styles.inTrack,
-      )}
-    >
-      {Object.is(track.value, value) && (
-        <ItemHighlight layoutId={track.layoutId} styles={styles.thumb} />
-      )}
-      {children}
-    </Radio.Root>
+    <FieldOption>
+      <Radio.Root
+        data-slot="segmented-control-item"
+        {...props}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          allowRadioSubmit(event);
+        }}
+        value={value}
+        nativeButton
+        render={
+          <ButtonPrimitive
+            ref={ref}
+            aria-labelledby={props["aria-labelledby"]}
+          />
+        }
+        {...stylex.props(
+          styles.segment,
+          track.size === "sm" ? type.uiSm : type.uiMd,
+          track.fullWidth && styles.stretch,
+          track.disabled && styles.inTrack,
+        )}
+      >
+        {Object.is(track.value, value) && (
+          <ItemHighlight layoutId={track.layoutId} styles={styles.thumb} />
+        )}
+        {children}
+      </Radio.Root>
+    </FieldOption>
   );
 }
 

@@ -16,6 +16,7 @@ import {
   RecordBody,
   DialogPresence,
   Modal,
+  ProgressBar,
   RecordGroup,
   Toolbar,
 } from "@flame/ui";
@@ -253,9 +254,24 @@ export function Notices({
   locale: string;
   t: Translate;
 }) {
-  const notice = state.notice;
-  if (!notice && !state.transfer) return null;
-  if (notice?.kind === "error" && !state.transfer)
+  const { notice, transfer } = state;
+  if (!notice && !transfer) return null;
+  if (notice?.kind === "asset" && !transfer) {
+    const failed = "error" in notice;
+    return (
+      <Notice
+        status={failed ? "danger" : "default"}
+        title={notice.filename}
+        action={{
+          label: t(failed ? "common.retry" : "common.save"),
+          onClick: () => void state.save(notice),
+        }}
+      >
+        {failed ? failureText(notice.error, t) : t("export.ready")}
+      </Notice>
+    );
+  }
+  if (notice?.kind === "error" && !transfer)
     return <Notice status="danger">{commandError(notice.error, t)}</Notice>;
   return (
     <RecordGroup aria-live="polite">
@@ -275,17 +291,6 @@ export function Notices({
       {notice?.kind === "command" && (
         <>
           <Metadata>{t(notice.message)}</Metadata>
-          {notice.asset && (
-            <Button
-              disabled={!!state.transfer}
-              onClick={() => {
-                if (notice.asset) void state.save(notice.asset);
-              }}
-              variant="ghost"
-            >
-              {t("export.savePrepared")}
-            </Button>
-          )}
           {notice.revision &&
             state.selection?.revision !== notice.revision.id && (
               <Button
@@ -303,23 +308,29 @@ export function Notices({
             )}
         </>
       )}
-      {state.transfer && (
-        <Toolbar label={t("transfer.title")}>
-          <Metadata>
-            {state.transfer.filename} ·{" "}
-            {t("transfer.progress", {
-              received: formatBytes(locale, state.transfer.received),
-              total: formatBytes(locale, state.transfer.total),
-            })}
-          </Metadata>
-          <Button
-            disabled={state.transfer.received >= state.transfer.total}
-            onClick={state.cancelTransfer}
-            variant="ghost"
-          >
-            {t("transfer.cancel")}
-          </Button>
-        </Toolbar>
+      {transfer && (
+        <Notice
+          title={transfer.filename}
+          aria-live="off"
+          action={
+            transfer.received < transfer.total
+              ? {
+                  label: t("transfer.cancel"),
+                  onClick: state.cancelTransfer,
+                }
+              : undefined
+          }
+        >
+          {t("transfer.progress", {
+            received: formatBytes(locale, transfer.received),
+            total: formatBytes(locale, transfer.total),
+          })}
+          <ProgressBar
+            aria-label={t("transfer.title")}
+            value={transfer.received}
+            max={transfer.total}
+          />
+        </Notice>
       )}
     </RecordGroup>
   );

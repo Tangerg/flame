@@ -209,16 +209,16 @@ export const ja = {
   "remove.deleted": "ドキュメントを削除しました。",
   "import.discarded": "途中のアップロードを破棄しました。",
   "export.ready": "ファイルを保存できます。",
-  "export.actions": "正確な版を書き出す",
-  "export.native": "ネイティブファイルを保存",
-  "export.pdf": "レンダリング済み PDF を保存",
-  "export.bundle": "納品パッケージを保存",
-  "export.help":
-    "パッケージには元のバイト列・派生物・版に紐づく証跡を含みます。保存は確認状態を変えません。",
+  "export.action": "エクスポート",
+  "export.title": "「{{title}}」をエクスポート",
+  "export.needsPreview":
+    "先に「プレビューとチェック」でプレビューを作成してください。",
+  "export.withPreview": "元のファイル、プレビュー、チェックとレビューの記録",
+  "export.withoutPreview": "元のファイルとチェックの記録",
+  "export.unsaved": "未保存の変更は含まれません。",
   "export.prepare": "ダウンロードの準備",
-  "export.savePrepared": "準備済みファイルを保存",
   "save.requested":
-    "{{filename}} のダウンロードを要求しました。ブラウザーはディスクへの保存を確認できません。",
+    "{{filename}} のダウンロードをリクエストしました。ブラウザのダウンロード履歴をご確認ください。",
   "save.saved": "{{filename}} を選択した場所に保存しました。",
   "save.canceled": "{{filename}} の保存をキャンセルしました。",
   "remove.help":
@@ -417,7 +417,7 @@ export const ja = {
   "link.failed": "リンクをコピーできませんでした。",
   "link.unavailable": "このリンクは開けません。",
   "link.result": "成果物の結果",
-  "revision.tools": "書き出しとその他の操作",
+  "revision.tools": "プレビューとチェック",
   "viewed.done": "確認済み",
   "viewed.pending": "未確認",
   "viewed.failed": "確認状態を保存できませんでした。",

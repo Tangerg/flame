@@ -422,7 +422,7 @@ export const modelTools = {
     title: "Export a document",
     description: [
       "Export a revision in its original format, as a PDF or ZIP bundle, or as a CSV for one sheet.",
-      "`native` returns the DOCX, XLSX, PPTX or PDF file itself. `pdf` returns the PDF from this revision's latest render, so run deliverables_render first; a PDF document returns itself. `csv` exports the XLSX sheet named by sheet_part and needs calculated formula results without errors; values that look like formulas are escaped. `bundle` is a ZIP with the native file, the latest render and a manifest of the revision's checks, renders and reviews.",
+      "`native` returns the DOCX, XLSX, PPTX or PDF file itself. `pdf` returns a PDF from an existing render of an Office file, so run deliverables_render first; a PDF document returns itself. `csv` exports the XLSX sheet named by sheet_part and needs calculated formula results without errors; values that look like formulas are escaped. `bundle` is a ZIP with the native file, a preview if available and a manifest of the revision's checks, renders and reviews.",
       "The result is the file's asset id, filename, size and SHA-256. Exporting does not send, publish or save the file anywhere.",
     ].join("\n\n"),
     input: schemas.export.extend({
@@ -431,6 +431,9 @@ export const modelTools = {
         "The revision id to export.",
       ),
       kind: schemas.export.shape.kind.describe("What to produce."),
+      renderId: schemas.export.shape.renderId.describe(
+        "For an Office PDF or bundle, select a render id from this revision. Defaults to the latest render.",
+      ),
       sheetPart: schemas.export.shape.sheetPart.describe(
         "For csv, the sheet id from deliverables_read_sheets. Omit it for other kinds.",
       ),

@@ -65,7 +65,7 @@ export function ResearchReference({
   );
 }
 
-function assessmentChoices(
+export function assessmentChoices(
   entries: DocumentRead["assessments"],
   dateTime: Intl.DateTimeFormat,
 ) {
@@ -248,27 +248,47 @@ function ReviewHistory({
   );
 }
 
+type Preview = { id: string; page?: number };
+
+export function useRenderSelection(
+  document?: DocumentRead,
+  target?: RenderTarget,
+) {
+  const entries = useMemo(
+    () => (document ? revisionAssessments(document).reverse() : []),
+    [document],
+  );
+  const renders = entries.filter((entry) => entry.kind === "render");
+  const reviews = entries.filter((entry) => entry.kind === "review");
+  const key = JSON.stringify([document?.revision.id, target?.id, target?.page]);
+  const initial = target ?? (renders[0] && { id: renders[0].id });
+  const [view, setView] = useState<{ key: string; selection?: Preview }>({
+    key,
+    selection: initial,
+  });
+  if (view.key !== key || (!view.selection && initial))
+    setView({ key, selection: initial });
+  const setSelection = (selection: Preview) =>
+    setView((current) => (current.key === key ? { key, selection } : current));
+  return { key, renders, reviews, selection: view.selection, setSelection };
+}
+
 export function EvidencePanel({
   state,
   dateTime,
   document,
-  target,
+  view,
   t,
 }: {
   state: EvidenceState;
   document: DocumentRead;
-  target?: RenderTarget;
+  view: ReturnType<typeof useRenderSelection>;
   dateTime: Intl.DateTimeFormat;
   t: Translate;
 }) {
-  const newestFirst = revisionAssessments(document).reverse();
-  const renders = newestFirst.filter((entry) => entry.kind === "render");
-  const reviews = newestFirst.filter((entry) => entry.kind === "review");
+  const { renders, reviews, selection, setSelection } = view;
   const preview = useRef<HTMLElement>(null);
-  const [selection, setSelection] = useState<
-    { id: string; page?: number } | undefined
-  >(target ?? (renders[0] && { id: renders[0].id }));
-  const renderId = selection?.id ?? renders[0]?.id;
+  const renderId = selection?.id;
   const read = useAssessment(state, document, renderId);
   const parsed = useMemo(
     () => read?.value && renderReport(read.value, document.revision),

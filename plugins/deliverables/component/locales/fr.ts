@@ -213,16 +213,16 @@ export const fr = {
   "remove.deleted": "Document supprimé.",
   "import.discarded": "Envoi incomplet supprimé.",
   "export.ready": "Fichier prêt à être enregistré.",
-  "export.actions": "Exporter la révision exacte",
-  "export.native": "Enregistrer le fichier natif",
-  "export.pdf": "Enregistrer le PDF rendu",
-  "export.bundle": "Enregistrer le dossier de livraison",
-  "export.help":
-    "Le dossier contient l’original, les dérivés et les preuves liées à la source. Enregistrer ne modifie pas l’état de vérification.",
+  "export.action": "Exporter",
+  "export.title": "Exporter « {{title}} »",
+  "export.needsPreview":
+    "Générez d’abord un aperçu dans « Aperçu et vérifications ».",
+  "export.withPreview": "Fichier d’origine, aperçu, vérifications et avis",
+  "export.withoutPreview": "Fichier d’origine et vérifications",
+  "export.unsaved": "Les modifications non enregistrées sont exclues.",
   "export.prepare": "Préparer le téléchargement",
-  "export.savePrepared": "Enregistrer le fichier préparé",
   "save.requested":
-    "Téléchargement demandé : {{filename}}. Le navigateur ne peut pas confirmer l’écriture sur disque.",
+    "Le téléchargement de {{filename}} a été demandé. Vérifiez les téléchargements de votre navigateur.",
   "save.saved": "{{filename}} a été écrit à l’emplacement choisi.",
   "save.canceled": "L’enregistrement de {{filename}} a été annulé.",
   "remove.help":
@@ -427,7 +427,7 @@ export const fr = {
   "link.failed": "Impossible de copier le lien.",
   "link.unavailable": "Impossible d’ouvrir ce lien.",
   "link.result": "Résultat du livrable",
-  "revision.tools": "Exportation et autres actions",
+  "revision.tools": "Aperçu et vérifications",
   "viewed.done": "Consulté",
   "viewed.pending": "À consulter",
   "viewed.failed": "Impossible d’enregistrer l’état de consultation.",

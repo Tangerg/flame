@@ -211,16 +211,17 @@ export const es = {
   "remove.deleted": "Se ha eliminado el documento.",
   "import.discarded": "Se ha descartado la carga incompleta.",
   "export.ready": "El archivo está listo para guardar.",
-  "export.actions": "Exportar revisión exacta",
-  "export.native": "Guardar archivo nativo",
-  "export.pdf": "Guardar PDF renderizado",
-  "export.bundle": "Guardar paquete de entrega",
-  "export.help":
-    "El paquete incluye el original, derivados y evidencias vinculadas. Guardar no cambia el estado de revisión.",
+  "export.action": "Exportar",
+  "export.title": "Exportar «{{title}}»",
+  "export.needsPreview":
+    "Primero genera una vista previa en «Vista previa y comprobaciones».",
+  "export.withPreview":
+    "Archivo original, vista previa, comprobaciones y revisiones",
+  "export.withoutPreview": "Archivo original y comprobaciones",
+  "export.unsaved": "Los cambios sin guardar quedan fuera de la exportación.",
   "export.prepare": "Preparar descarga",
-  "export.savePrepared": "Guardar archivo preparado",
   "save.requested":
-    "Descarga solicitada: {{filename}}. El navegador no puede confirmar la escritura en disco.",
+    "Se solicitó la descarga de {{filename}}. Comprueba las descargas del navegador.",
   "save.saved": "{{filename}} se escribió en el destino seleccionado.",
   "save.canceled": "Se canceló guardar {{filename}}.",
   "remove.help":
@@ -422,7 +423,7 @@ export const es = {
   "link.failed": "No se pudo copiar el enlace.",
   "link.unavailable": "No se puede abrir este enlace.",
   "link.result": "Resultado del entregable",
-  "revision.tools": "Exportar y más acciones",
+  "revision.tools": "Vista previa y comprobaciones",
   "viewed.done": "Visto",
   "viewed.pending": "Por ver",
   "viewed.failed": "No se pudo guardar el estado de lectura.",

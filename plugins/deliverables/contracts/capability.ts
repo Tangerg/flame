@@ -332,6 +332,7 @@ export const schemas = Object.freeze({
   }),
   export: selected.extend({
     kind: z.enum(["native", "pdf", "bundle", "csv"]),
+    renderId: id.optional(),
     sheetPart: z.string().min(1).max(240).optional(),
   }),
   download: z.strictObject({
@@ -550,7 +551,7 @@ export const definitions = [
   method(
     "export",
     "command",
-    "Prepare the exact native revision, its existing rendered PDF, one XLSX sheet as CSV (sheetPart required), or a delivery ZIP with native source, current derivatives and evidence manifest. CSV refuses missing/error formula caches and protects formula-like strings. This never sends or publishes a file.",
+    "Prepare the exact native revision, its existing rendered PDF, one XLSX sheet as CSV (sheetPart required), or a ZIP with source, preview and evidence manifest. For an Office PDF or a ZIP, renderId selects a preview of this revision (default latest). CSV refuses missing/error formula caches and protects formula-like strings. This never sends or publishes a file.",
     schemas.export,
     asset,
     "model",

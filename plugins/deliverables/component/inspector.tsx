@@ -11,12 +11,10 @@ import {
   RecordGroup,
   RecordSummary,
   SearchField,
-  Select,
   Toolbar,
   ListRow,
 } from "@flame/ui";
 import { type FormatCatalog, type Inspection } from "../contracts/content";
-import { METHODS } from "../contracts/methods";
 import { RevisionEditor } from "./revisionEditor";
 import { formatTimestamp } from "./archive";
 import { Findings } from "./renderedPages";
@@ -189,11 +187,7 @@ export function Inspector({
   preview?: ReactNode;
   t: Translate;
 }) {
-  const [csvSheet, setCSVSheet] = useState<string>();
   const provenance = document.revision.provenance;
-  const sheets =
-    inspection.value?.items.filter((item) => item.kind === "sheet") ?? [];
-  const sheetPart = csvSheet ?? sheets[0]?.id;
   return (
     <Disclosure summary={t("revision.tools")} keepMounted>
       <Facts
@@ -209,64 +203,6 @@ export function Inspector({
           [t("file.size"), formatBytes(locale, Number(document.revision.size))],
         ]}
       />
-      <Toolbar label={t("export.actions")}>
-        {(["native", "pdf", "bundle"] as const).map((kind) => (
-          <Button
-            key={kind}
-            disabled={
-              state.blocked ||
-              !!state.transfer ||
-              (kind === "pdf" &&
-                !document.assessments.some((entry) => entry.kind === "render"))
-            }
-            onClick={() => {
-              const captured = {
-                id: document.document.id,
-                revision: document.revision.id,
-                kind,
-              };
-              void state.run(METHODS.export, captured).then((asset) => {
-                if (asset) void state.save(asset);
-              });
-            }}
-            variant="ghost"
-          >
-            {t(`export.${kind}`)}
-          </Button>
-        ))}
-        {document.revision.format === "xlsx" && (
-          <>
-            <Select
-              aria-label={t("author.sheet")}
-              placeholder={t("author.sheet")}
-              value={sheetPart ?? null}
-              onValueChange={setCSVSheet}
-              options={sheets.map((sheet) => ({
-                value: sheet.id,
-                label: sheet.text,
-              }))}
-            />
-            <Button
-              disabled={state.blocked || !!state.transfer || !sheetPart}
-              onClick={() => {
-                const captured = {
-                  id: document.document.id,
-                  revision: document.revision.id,
-                  kind: "csv" as const,
-                  sheetPart,
-                };
-                void state.run(METHODS.export, captured).then((asset) => {
-                  if (asset) void state.save(asset);
-                });
-              }}
-              variant="ghost"
-            >
-              CSV
-            </Button>
-          </>
-        )}
-      </Toolbar>
-      <Metadata>{t("export.help")}</Metadata>
       {catalogError !== undefined && (
         <Callout kind="warning">{failureText(catalogError, t)}</Callout>
       )}

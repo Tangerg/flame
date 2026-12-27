@@ -32,9 +32,9 @@ export type Notice =
   | {
       kind: "command";
       message: keyof typeof en;
-      asset?: Asset;
       revision?: Revision;
     }
+  | { kind: "asset"; asset: Asset; filename: string; error?: unknown }
   | { kind: "canceled"; method: CommandMethod }
   | { kind: "error"; error: unknown; method?: CommandMethod }
   | {

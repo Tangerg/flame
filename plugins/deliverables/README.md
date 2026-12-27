@@ -165,8 +165,13 @@ backend is quiescent. Activation never downloads or repairs tools.
 
 ## Export and recovery
 
-Uploads check offsets, total bytes and SHA-256. Export the native file, rendered
-PDF or a ZIP with available derivatives and an evidence manifest. A browser
+Uploads check offsets, total bytes and SHA-256. Export the native file, an Office
+preview as PDF, a worksheet as CSV or a ZIP with the source, preview and evidence
+manifest. The export dialog uses the preview being viewed. For Office PDF and
+ZIP exports, `renderId` must belong to the selected revision and identify a render.
+Omitting it selects the latest render. The ZIP's `evidence.json` lists all
+assessments and identifies the included preview in `includedRenderId` (null if
+there is none). A PDF source is always exported unchanged as PDF. A browser
 download request, a confirmed native save and user cancellation are distinct
 results of `WorkbenchContext.saveFile`.
 
