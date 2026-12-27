@@ -833,6 +833,18 @@ func TestInteractiveNarrowShortcutsFollowFocusAndPreserveTheDraft(t *testing.T) 
 	waitForVisibleTerminalText(t, s, "tab prompt", "f5 shortcuts")
 	writeTerminalInput(t, s, "\t通过")
 	waitForVisibleTerminalText(t, s, "❯ 检查通过!", "enter send", "f5 shortcuts")
+	writeTerminalInput(t, s, "\x1b[15~")
+	waitForVisibleTerminalText(t, s, "Shortcuts", "search keys")
+	writeTerminalInput(t, s, "\x1b[1;5F")
+	waitForVisibleTerminalText(t, s, "❯ esc", "Clear the selection")
+	if err := s.Resize(ptytest.Size{Cols: 32, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "❯ esc", "Clear the", "enter show hint")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "esc / q", "selection or close", "page", "❯ 检查通过!")
+	writeTerminalInput(t, s, "了")
+	waitForVisibleTerminalText(t, s, "❯ 检查通过了!", "enter send")
 	if prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote))); len(prompts) != 1 || prompts[0] != "南桥 east · 南桥 west" {
 		t.Fatalf("unexpected submissions while using the guide and search: %q", prompts)
 	}

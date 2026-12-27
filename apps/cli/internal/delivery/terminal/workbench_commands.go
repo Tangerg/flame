@@ -151,6 +151,9 @@ func (a *app) promptHistoryDialog(draft promptDraft, choose func(historyEntry), 
 			choose: choose,
 		},
 		hints: func() []keyHint {
+			if entry, ok := picker.picker.visibleChoice(); !ok || !entry.message.HasTextInput() {
+				return nil
+			}
 			return []keyHint{{key: firstKey(&keys, insertPromptText), label: "insert text", action: insertPromptText}}
 		},
 		keys: &keys,
@@ -197,6 +200,9 @@ func (a *app) newStashPicker() *pickerDialog[workbench.Stash] {
 			},
 		},
 		hints: func() []keyHint {
+			if _, ok := picker.picker.visibleChoice(); !ok {
+				return nil
+			}
 			return []keyHint{{key: firstKey(&keys, deleteStash), label: "delete", action: deleteStash}}
 		},
 		keys: &keys,

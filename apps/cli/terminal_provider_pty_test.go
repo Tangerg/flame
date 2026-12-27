@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
@@ -57,5 +59,26 @@ func TestInteractiveFirstPromptConnectsItsProvider(t *testing.T) {
 	waitForVisibleTerminalText(t, terminal, "deepseek is connected", "run after cancellation", "deepseek/deepseek-flash")
 	writeTerminalInput(t, terminal, "\r")
 	waitForVisibleTerminalText(t, terminal, "input received")
+
+	if err := terminal.Resize(ptytest.Size{Cols: 80, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, terminal, "/providers\r")
+	providers := waitForVisibleTerminalText(t, terminal, "Model providers", "❯ ● deepseek", "alt+d remove", "alt+t test")
+	x, y := terminalLabelCell(t, providers, "❯ ● deepseek")
+	writeTerminalInput(t, terminal, fmt.Sprintf("\x1b[<65;%d;%dM", x, y))
+	scrolled := waitForVisibleTerminalText(t, terminal, "Model providers", "2–", "esc close")
+	if visible := strings.Join(scrolled.Rows(), "\n"); strings.Contains(visible, "alt+d remove") || strings.Contains(visible, "alt+t test") {
+		t.Fatalf("actions for an offscreen provider are still offered:\n%s", visible)
+	}
+	// Alt+D must leave the search field active until its target is visible.
+	writeTerminalInput(t, terminal, "\x1b[100;3udeepseek")
+	waitForVisibleTerminalText(t, terminal, "❯ deepseek", "❯ ● deepseek", "alt+d remove")
+	writeTerminalInput(t, terminal, "\x1b[100;3u")
+	waitForVisibleTerminalText(t, terminal, "Remove the connection to deepseek?")
+	writeTerminalInput(t, terminal, "\x1b[27u")
+	waitForVisibleTerminalText(t, terminal, "Model providers", "❯ ● deepseek", "alt+t test")
+	writeTerminalInput(t, terminal, "\x1b[116;3u")
+	waitForVisibleTerminalText(t, terminal, "deepseek is reachable")
 	quitInteractiveSession(t, terminal)
 }

@@ -116,7 +116,7 @@ func (a *app) showAttachments() error {
 		},
 		keys: &keys,
 		hints: func() []keyHint {
-			if _, ok := picker.picker.List().Current(); !ok {
+			if _, ok := picker.picker.visibleChoice(); !ok {
 				return nil
 			}
 			return []keyHint{{key: firstKey(&keys, showPath), label: "path", action: showPath}}

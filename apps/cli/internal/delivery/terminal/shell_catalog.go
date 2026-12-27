@@ -97,7 +97,7 @@ func (d *shellCatalog) hints() []keyHint {
 		return keyHint{key: firstKey(&d.keys, action), label: label, action: action}
 	}
 	var hints []keyHint
-	if sh, selected := d.picker.List().Current(); selected {
+	if sh, selected := d.picker.visibleChoice(); selected {
 		if shellAction(sh) == stopShell {
 			hints = append(hints, hint(stopShell, "stop"))
 		} else {

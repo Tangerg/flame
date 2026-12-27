@@ -106,7 +106,7 @@ func newTimelineDialog(stack *workspaceScene, jump, fork func(timelineEntry)) *t
 			choose:      jump,
 		},
 		hints: func() []keyHint {
-			if t.live {
+			if _, ok := t.picker.visibleChoice(); !ok || t.live {
 				return nil
 			}
 			return []keyHint{{key: firstKey(&t.keys, forkRun), label: "fork", action: forkRun}}

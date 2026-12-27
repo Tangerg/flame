@@ -118,9 +118,11 @@ work stay by the composer.
 
 Press `Ctrl+X`, use `/shortcuts` or click **shortcuts** when it appears at
 the right of the footer. The guide lists the controls for the focused
-area first. Search by key, action or area. Press `Enter` to show a brief hint
-in the composer, including alternative keys. Choosing a hint leaves the
-action for you to perform.
+area first. Search by key, action or area. The mouse wheel moves the
+selection, which stays in view when you resize the terminal. Press
+`Enter` to show the shortcut and its alternatives by the composer.
+Long hints wrap above the draft. Choosing a hint leaves the action for
+you to perform.
 On an empty transcript, click a welcome action or use the key printed beside it.
 In a small window the welcome actions step aside while you write. If your
 model needs a connection, the setup action stays available.
@@ -191,8 +193,9 @@ returns when the session is ready. Use `/status` to see the full model ID.
 `/providers` connects a model provider. It asks for the API key and, for a
 gateway or proxy, the base URL. The Runtime tests both before it saves them, so
 a key that the provider rejects never replaces one that works. If nothing
-answers at the address, a second `Enter` saves them anyway. `Alt+T` tests a
-saved connection and `Alt+D` removes it. While the provider of the current
+answers at the address, a second `Enter` saves them anyway. With the selected
+provider in view, `Alt+T` tests its connection and `Alt+D` asks before
+removing a saved connection. While the provider of the current
 model is not connected, the lower edge of the composer says so, and a prompt
 opens this page and stays in the draft.
 

@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"cmp"
+	"image"
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -30,7 +31,7 @@ func (a *app) ShowShortcuts() {
 	guide = newPickerDialog(pickerDialogConfig[shortcutRow]{
 		stack: a.stack, title: "Shortcuts", verb: always[shortcutRow]("show hint"),
 		pickerConfig: pickerConfig[shortcutRow]{
-			placeholder: "search keys or actions", column: shortcutDetailColumn,
+			placeholder: "search keys or actions", column: shortcutDetailColumn, followSelection: true,
 			label: func(row shortcutRow) string { return row.key },
 			detail: func(row shortcutRow) string {
 				if guide.picker.Query().Empty() {
@@ -45,12 +46,22 @@ func (a *app) ShowShortcuts() {
 				if row.others != "" {
 					keys += " / " + row.others
 				}
-				a.flashPrompt(keys + format.Separator + row.description)
+				a.showShortcutHint(keys + format.Separator + row.description)
 			},
 		},
 	})
 	a.inputDialog = guide.dialog
 	guide.show(a.shortcutRows())
+}
+
+func (a *app) showShortcutHint(label string) {
+	space := image.Pt(a.loop.Size())
+	width := a.shell.bounds(space).Dx() - a.prompt.box.Overhead().X
+	if densityForShell(space.X, space.Y).usesMinimalPrompt() || text.Width(label)+2 > width {
+		a.status.tell(label)
+		return
+	}
+	a.flashPrompt(label)
 }
 
 const shortcutDetailColumn = 18

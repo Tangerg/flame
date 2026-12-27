@@ -152,12 +152,15 @@ type picker[T any] struct {
 	group *scene.Group
 	// window is how many rows the choices have on the screen.
 	window int
+	// first and end bound the rows Oolong painted before the footer, including headings.
+	first, end int
 	// selected is the choice that was current before the last change.
 	selected int
 }
 
 type pickerConfig[T any] struct {
-	placeholder string
+	followSelection bool
+	placeholder     string
 	// source finds the choices for a query. Without it the query filters those
 	// of the list.
 	source func(context.Context, string, func(base.Matches[T]))
@@ -191,7 +194,7 @@ func newPicker[T any](theme kit.Theme, config pickerConfig[T]) *picker[T] {
 		Scope:    theme.Scope(), Prompt: kit.Glyphs.Prompt,
 	})
 	list := base.NewList(base.ListConfig[T]{RowsConfig: base.RowsConfig[T]{
-		Key: config.key, Text: p.text, Row: p.row, Keys: pickerKeys(),
+		Key: config.key, Text: p.text, Row: p.row, Keys: pickerKeys(), FollowSelection: config.followSelection,
 		Act: func(_ context.Context, item T, action keymap.Action) (scene.ActionState, error) {
 			if action != base.Activate {
 				return scene.Unchanged, scene.ErrUnavailable
@@ -298,6 +301,7 @@ func (p *picker[T]) layout(space scene.Space, _ []scene.Item) []image.Rectangle 
 		list -= preview + gap
 	}
 	p.window = max(list, 0)
+	p.first, p.end = 0, 0
 	choices, absence := grid.Area(0, 1+gap, space.X, p.window), image.Rectangle{}
 	if p.List().Shown() == 0 {
 		absence = grid.Area(0, choices.Min.Y, space.X, min(p.window, 1))
@@ -332,24 +336,38 @@ func (p *picker[T]) paintPreview(frame scene.Frame) {
 	}
 }
 
+// visibleChoice is for painting the footer. Actions still need PresentedCurrent.
+func (p *picker[T]) visibleChoice() (T, bool) {
+	list := p.List()
+	if row := list.Selected(); p.first <= row && row < p.end {
+		return list.Current()
+	}
+	var zero T
+	return zero, false
+}
+
+func (p *picker[T]) showsEnd() bool { return p.end == p.List().Shown() }
+
 // position tells which choices are in view, unless all of them are.
 func (p *picker[T]) position() string {
 	list := p.List()
-	if p.window == 0 || list.Shown() <= p.window {
+	if p.end == 0 || p.first == 0 && p.showsEnd() {
 		return ""
 	}
-	top := list.Scroll().Resolve(list.Shown(), p.window)
 	var above, shown, total int
 	for row := range list.Shown() {
 		switch {
 		case p.headedAt(row):
 			continue
-		case row < top:
+		case row < p.first:
 			above++
-		case row < top+p.window:
+		case row < p.end:
 			shown++
 		}
 		total++
+	}
+	if shown == 0 {
+		return ""
 	}
 	number := func(count int) string { return format.Thousands(int64(count)) }
 	return number(above+1) + "–" + number(above+shown) + "/" + number(total)
@@ -399,6 +417,10 @@ func withoutCapitals(value string) string {
 }
 
 func (p *picker[T]) row(view base.RowView, row base.Row[T]) {
+	if p.end == 0 {
+		p.first = row.At
+	}
+	p.end = row.At + 1
 	if title, heads := p.headed(row.Item); heads {
 		view.Text(0, 0, title, p.theme.Muted)
 		return

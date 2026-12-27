@@ -107,6 +107,12 @@ never go out by themselves.
   Run. Runtime waits for the previous execution to release its Session. If a
   competing Run wins admission, the dashboard observes that Run before
   dispatching again. Other refusals keep the prompt for review.
+- [Pickers](internal/delivery/terminal/picker.go) use the rows drawn by
+  Oolong in the current frame to display the visible range and the actions
+  available on the selected row. An action resolves its target with
+  `PresentedCurrent` against the frame the user saw. Scrolling a list
+  leaves the selection unchanged except in the shortcut guide, where
+  Oolong follows the selected hint across scrolling and resizing.
 - A queue goes on once after each Run that completed, or when the user asks.
   [Queue progress](internal/delivery/terminal/application_state.go) holds both
   facts and moves with the queue between the attached Session and background

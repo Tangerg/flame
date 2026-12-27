@@ -68,7 +68,7 @@ func newPickerDialog[T any](config pickerDialogConfig[T]) *pickerDialog[T] {
 
 // hints name the key that chooses, while there is a choice.
 func (p *picker[T]) hints(verb func(T) string) []keyHint {
-	item, ok := p.List().Current()
+	item, ok := p.visibleChoice()
 	if !ok {
 		return nil
 	}
