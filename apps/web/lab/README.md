@@ -33,8 +33,15 @@ captured link:
   instructions, rename, archive and restore the project. Use
   `&agent-state=question` to follow a pending question into the session and
   `&target=project-agent` for a project without sessions. Changes stay in Lab.
+- `/lab/fixture.html?fixture=workspace&state=dock-schedules` to start a monthly
+  schedule. Enter 32 as the day and try to create it. Narrow the window until
+  the panel closes. Widen it again and correct the entry without losing the
+  instructions. Changing the repeat setting to daily removes the day field.
 - `/lab/fixture.html?fixture=workspace&state=project-reviews` for PR reviews.
-  Open #412 and start a finding from a line in **Changes**. Return to the
+  Open #412. In **Overview**, try recording a finding on line 0 or 1.5. Move to the
+  summary and submit. The line should keep its text and take focus. Escape
+  there undoes the invalid entry without closing the dialog.
+  Start a finding from a line in **Changes**. Return to the
   list or reload the page. Open the draft in **Overview** to return to that
   line. With a draft still open, load `&reviews=moved` and check that the
   earlier version keeps it. Use `&reviews=conflict` or `&reviews=lost` on

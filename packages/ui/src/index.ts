@@ -48,7 +48,12 @@ export { SearchField, type SearchFieldProps } from "./search-field";
 export { MoreMenu, type MoreMenuProps } from "./more-menu";
 export { FilterMenu, type FilterMenuProps } from "./filter-menu";
 export { BarField, FindBar, type FindBarProps } from "./find-bar";
-export { NumberField, type NumberFieldProps } from "./number-field";
+export {
+  NumberField,
+  QuantityField,
+  type NumberFieldProps,
+  type QuantityFieldProps,
+} from "./number-field";
 export {
   SuggestField,
   type SuggestFieldProps,

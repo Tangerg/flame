@@ -21,6 +21,7 @@ export const fr: Record<string, string> = {
   "common.filtersActive": "Filtres · {{n}} actifs",
   "common.clearFilters": "Effacer les filtres",
   "common.chooseFile": "Choisir un fichier…",
+  "common.integerRange": "Saisissez un nombre entier entre {{min}} et {{max}}.",
   "common.removeFile": "Retirer le fichier",
   "common.page": "Page {{page}}",
   "common.previousPage": "Page précédente",

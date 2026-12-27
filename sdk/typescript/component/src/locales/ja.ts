@@ -21,6 +21,7 @@ export const ja: Record<string, string> = {
   "common.filtersActive": "絞り込み · {{n}} 件有効",
   "common.clearFilters": "絞り込みをクリア",
   "common.chooseFile": "ファイルを選択…",
+  "common.integerRange": "{{min}} から {{max}} までの整数を入力してください。",
   "common.removeFile": "ファイルを外す",
   "common.page": "{{page}} ページ",
   "common.previousPage": "前のページ",

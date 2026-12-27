@@ -135,7 +135,7 @@ function McpServersPane({
     close();
     setSaid(outcome);
   };
-  const dialog = { context, settings, finalFocus, t, onClose: close };
+  const dialog = { context, settings, locale, finalFocus, t, onClose: close };
 
   return (
     <PinnedList

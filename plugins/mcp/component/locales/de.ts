@@ -76,6 +76,8 @@ export const de: Record<string, string> = {
   "mcp.form.description": "Beschreibung",
   "mcp.form.handshakeMs": "Verbindungs-Timeout (Sekunden)",
   "mcp.form.handshakeMs.missing": "Gib die Anzahl der Sekunden ein.",
+  "mcp.form.handshakeMs.invalid":
+    "Gib eine positive Dauer bis {{max}} Sekunden mit höchstens 3 Nachkommastellen ein.",
   "mcp.form.handshakeMs.decrease": "Timeout verkürzen",
   "mcp.form.handshakeMs.increase": "Timeout verlängern",
   "mcp.test": "Verbindung testen",

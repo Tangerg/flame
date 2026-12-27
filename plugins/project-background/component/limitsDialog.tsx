@@ -7,9 +7,8 @@ import {
 } from "@flame/runtime-client/wire";
 import {
   FormDialog,
-  FormField,
   FormRow,
-  NumberField,
+  QuantityField,
   type FormDialogProps,
 } from "@flame/ui";
 
@@ -40,11 +39,9 @@ export function LimitsDialog({
   onClose(): void;
   t: Translate;
 }) {
-  const [{ maxActive, maxDailyRuns }, setEntered] = useState<{
+  const [entered, setEntered] = useState<{
     [K in keyof Limits]: number | null;
   }>(limits);
-  const [sent, setSent] = useState(false);
-  const entered = { maxActive, maxDailyRuns };
   return (
     <FormDialog
       open
@@ -58,7 +55,7 @@ export function LimitsDialog({
       disabled={disabled}
       finalFocus={finalFocus}
       onSubmit={() => {
-        setSent(true);
+        const { maxActive, maxDailyRuns } = entered;
         if (maxActive !== null && maxDailyRuns !== null)
           onSave({ maxActive, maxDailyRuns });
       }}
@@ -66,26 +63,21 @@ export function LimitsDialog({
     >
       <FormRow>
         {LIMITS.map(([name, label, most]) => (
-          <FormField
+          <QuantityField
             key={name}
             label={t(label)}
             hint={t("limits.most", { most })}
-            error={
-              sent && entered[name] === null ? t("limits.missing") : undefined
+            invalidMessage={t("common.integerRange", { min: 1, max: most })}
+            value={entered[name]}
+            min={1}
+            max={most}
+            disabled={isPending}
+            decreaseLabel={t(`${label}.fewer`)}
+            increaseLabel={t(`${label}.more`)}
+            onValueChange={(value) =>
+              setEntered((entered) => ({ ...entered, [name]: value }))
             }
-          >
-            <NumberField
-              value={entered[name]}
-              min={1}
-              max={most}
-              disabled={isPending}
-              decreaseLabel={t("limits.fewer")}
-              increaseLabel={t("limits.more")}
-              onValueChange={(value) =>
-                setEntered((entered) => ({ ...entered, [name]: value }))
-              }
-            />
-          </FormField>
+          />
         ))}
       </FormRow>
     </FormDialog>

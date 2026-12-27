@@ -63,6 +63,7 @@ export const fr = {
   "finding.path.missing": "Saisissez le chemin du fichier dans le dépôt.",
   "finding.line": "Ligne",
   "finding.line.missing": "Saisissez un numéro de ligne.",
+  "finding.line.invalid": "Saisissez un numéro de ligne entier à partir de 1.",
   "finding.line.previous": "Ligne précédente",
   "finding.line.next": "Ligne suivante",
   "finding.side": "Version du fichier",

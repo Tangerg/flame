@@ -21,6 +21,7 @@ export const ko: Record<string, string> = {
   "common.filtersActive": "필터 · {{n}}개 적용",
   "common.clearFilters": "필터 지우기",
   "common.chooseFile": "파일 선택…",
+  "common.integerRange": "{{min}}~{{max}} 사이의 정수를 입력하세요.",
   "common.removeFile": "파일 제거",
   "common.page": "{{page}}페이지",
   "common.previousPage": "이전 페이지",

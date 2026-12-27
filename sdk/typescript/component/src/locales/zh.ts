@@ -19,6 +19,7 @@ export const zh: Record<string, string> = {
   "common.filtersActive": "筛选 · {{n}} 项生效",
   "common.clearFilters": "清除筛选",
   "common.chooseFile": "选择文件…",
+  "common.integerRange": "请输入 {{min}} 到 {{max}} 之间的整数。",
   "common.removeFile": "移除文件",
   "common.page": "第 {{page}} 页",
   "common.previousPage": "上一页",

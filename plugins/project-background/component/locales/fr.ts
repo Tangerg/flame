@@ -17,9 +17,10 @@ export const fr = {
   "limits.description":
     "Une fois une limite atteinte, les nouvelles exécutions attendent leur tour.",
   "limits.most": "{{most}} au maximum",
-  "limits.fewer": "Moins",
-  "limits.more": "Plus",
-  "limits.missing": "Saisissez un nombre.",
+  "limits.active.fewer": "Réduire la limite d’exécutions simultanées",
+  "limits.active.more": "Augmenter la limite d’exécutions simultanées",
+  "limits.daily.fewer": "Réduire la limite quotidienne d’exécutions",
+  "limits.daily.more": "Augmenter la limite quotidienne d’exécutions",
   "limits.changed":
     "Les limites ont changé ailleurs pendant votre modification. Enregistrer à nouveau remplace ce changement.",
   "limits.saved": "Limites enregistrées.",

@@ -20,6 +20,7 @@ export const en: Record<string, string> = {
   "common.filtersActive": "Filters · {{n}} active",
   "common.clearFilters": "Clear filters",
   "common.chooseFile": "Choose a file…",
+  "common.integerRange": "Enter a whole number from {{min}} to {{max}}.",
   "common.removeFile": "Remove file",
   "common.page": "Page {{page}}",
   "common.previousPage": "Previous page",

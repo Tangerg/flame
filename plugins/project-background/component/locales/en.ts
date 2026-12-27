@@ -17,9 +17,10 @@ export const en = {
   "limits.description":
     "Once a limit is reached, new runs wait for their turn.",
   "limits.most": "{{most}} at most",
-  "limits.fewer": "Fewer",
-  "limits.more": "More",
-  "limits.missing": "Enter a number.",
+  "limits.active.fewer": "Decrease the concurrent run limit",
+  "limits.active.more": "Increase the concurrent run limit",
+  "limits.daily.fewer": "Decrease the daily run limit",
+  "limits.daily.more": "Increase the daily run limit",
   "limits.changed":
     "The limits changed while you were editing. Saving again replaces that change.",
   "limits.saved": "Limits saved.",

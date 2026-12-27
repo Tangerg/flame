@@ -100,6 +100,7 @@ export function ScheduleEditor({
   locale: string;
 }) {
   const [entered, setEntered] = useState<Partial<Fields>>({});
+  const [missingDay, setMissingDay] = useState(false);
   const saved =
     task.kind === "add" ? task.initial : fieldsOf(latest ?? task.item);
   const shown = { ...saved, ...entered };
@@ -120,6 +121,7 @@ export function ScheduleEditor({
   return (
     <FormDialog
       open
+      resumeOnShow
       size="lg"
       title={
         task.kind === "add" ? t("new") : t("edit", { name: nameOf(task.item) })
@@ -144,7 +146,9 @@ export function ScheduleEditor({
       isPending={running}
       disabled={busy}
       finalFocus={finalFocus}
-      onSubmit={() => save({ ...saved, ...trimmed(entered) })}
+      onSubmit={() => {
+        if (!missingDay) save({ ...saved, ...trimmed(entered) });
+      }}
       onClose={close}
     >
       <FormField label={t("field.title")}>
@@ -169,6 +173,8 @@ export function ScheduleEditor({
       <FormRow>
         <RepeatFields
           cron={shown.cron}
+          missingDay={missingDay}
+          onMissingDayChange={setMissingDay}
           error={refusal("cron")}
           disabled={disabled}
           onChange={(cron) => enter({ cron })}

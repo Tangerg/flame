@@ -19,6 +19,7 @@ export const zhTW: Record<string, string> = {
   "common.filtersActive": "篩選 · {{n}} 項生效",
   "common.clearFilters": "清除篩選",
   "common.chooseFile": "選擇檔案…",
+  "common.integerRange": "請輸入 {{min}} 到 {{max}} 之間的整數。",
   "common.removeFile": "移除檔案",
   "common.page": "第 {{page}} 頁",
   "common.previousPage": "上一頁",

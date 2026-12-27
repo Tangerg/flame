@@ -61,6 +61,7 @@ export const ja = {
   "finding.path.missing": "リポジトリ内のファイルのパスを入力してください。",
   "finding.line": "行",
   "finding.line.missing": "行番号を入力してください。",
+  "finding.line.invalid": "行番号は 1 以上の整数で入力してください。",
   "finding.line.previous": "前の行",
   "finding.line.next": "次の行",
   "finding.side": "ファイルのバージョン",

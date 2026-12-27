@@ -17,9 +17,10 @@ export const es = {
   "limits.description":
     "Cuando se alcanza un límite, las ejecuciones nuevas esperan su turno.",
   "limits.most": "{{most}} como máximo",
-  "limits.fewer": "Menos",
-  "limits.more": "Más",
-  "limits.missing": "Escribe un número.",
+  "limits.active.fewer": "Reducir el límite de ejecuciones simultáneas",
+  "limits.active.more": "Aumentar el límite de ejecuciones simultáneas",
+  "limits.daily.fewer": "Reducir el límite diario de ejecuciones",
+  "limits.daily.more": "Aumentar el límite diario de ejecuciones",
   "limits.changed":
     "Los límites cambiaron en otro lugar mientras los editabas. Si vuelves a guardar, se reemplaza ese cambio.",
   "limits.saved": "Límites guardados.",

@@ -16,9 +16,10 @@ export const ja = {
   "limits.change": "上限を変更",
   "limits.description": "上限に達すると、新しい実行は順番を待ちます。",
   "limits.most": "最大 {{most}}",
-  "limits.fewer": "減らす",
-  "limits.more": "増やす",
-  "limits.missing": "数値を入力してください。",
+  "limits.active.fewer": "同時実行数の上限を下げる",
+  "limits.active.more": "同時実行数の上限を上げる",
+  "limits.daily.fewer": "1 日の実行数の上限を下げる",
+  "limits.daily.more": "1 日の実行数の上限を上げる",
   "limits.changed":
     "編集中に上限が別の場所で変更されました。もう一度保存すると、その変更は上書きされます。",
   "limits.saved": "上限を保存しました。",

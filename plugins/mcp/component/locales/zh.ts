@@ -68,6 +68,8 @@ export const zh: Record<string, string> = {
   "mcp.form.description": "描述",
   "mcp.form.handshakeMs": "连接超时（秒）",
   "mcp.form.handshakeMs.missing": "请填写秒数。",
+  "mcp.form.handshakeMs.invalid":
+    "请输入大于 0 且不超过 {{max}} 的秒数，最多 3 位小数。",
   "mcp.form.handshakeMs.decrease": "缩短超时",
   "mcp.form.handshakeMs.increase": "延长超时",
   "mcp.test": "测试连接",

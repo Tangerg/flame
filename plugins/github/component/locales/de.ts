@@ -62,6 +62,7 @@ export const de = {
   "finding.path.missing": "Gib den Pfad der Datei im Repository ein.",
   "finding.line": "Zeile",
   "finding.line.missing": "Gib eine Zeilennummer ein.",
+  "finding.line.invalid": "Gib als Zeilennummer eine ganze Zahl ab 1 ein.",
   "finding.line.previous": "Vorherige Zeile",
   "finding.line.next": "Nächste Zeile",
   "finding.side": "Version der Datei",

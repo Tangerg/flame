@@ -63,6 +63,7 @@ export const es = {
   "finding.path.missing": "Escribe la ruta del archivo en el repositorio.",
   "finding.line": "Línea",
   "finding.line.missing": "Escribe un número de línea.",
+  "finding.line.invalid": "Introduce un número de línea entero a partir de 1.",
   "finding.line.previous": "Línea anterior",
   "finding.line.next": "Línea siguiente",
   "finding.side": "Versión del archivo",

@@ -74,6 +74,8 @@ export const en: Record<string, string> = {
   "mcp.form.description": "Description",
   "mcp.form.handshakeMs": "Connection timeout (seconds)",
   "mcp.form.handshakeMs.missing": "Enter the number of seconds.",
+  "mcp.form.handshakeMs.invalid":
+    "Enter a positive time up to {{max}} seconds with at most 3 decimal places.",
   "mcp.form.handshakeMs.decrease": "Shorter timeout",
   "mcp.form.handshakeMs.increase": "Longer timeout",
   "mcp.test": "Test connection",

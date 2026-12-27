@@ -8,7 +8,7 @@ import {
   Input,
   Markdown,
   Notice,
-  NumberField,
+  QuantityField,
   SegmentedControl,
   TextArea,
   TextEditorDialog,
@@ -87,18 +87,16 @@ function FindingDialog({
         />
       </FormField>
       <FormRow>
-        <FormField
+        <QuantityField
           label={t("finding.line")}
           error={sent && line === null ? t("finding.line.missing") : undefined}
-        >
-          <NumberField
-            value={line}
-            min={1}
-            decreaseLabel={t("finding.line.previous")}
-            increaseLabel={t("finding.line.next")}
-            onValueChange={setLine}
-          />
-        </FormField>
+          invalidMessage={t("finding.line.invalid")}
+          value={line}
+          min={1}
+          decreaseLabel={t("finding.line.previous")}
+          increaseLabel={t("finding.line.next")}
+          onValueChange={setLine}
+        />
         <FormField label={t("finding.side")}>
           <SegmentedControl value={side} onValueChange={setSide}>
             {SIDES.map((value) => (
