@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
@@ -30,7 +29,7 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	arrived := make(chan authoring.SteerRun, 1)
 	refused := make(chan error, 1)
 	release := make(chan struct{})
-	backend := &heldTerminalSteerDispatch{Connection: connection, arrived: arrived, refused: refused, release: release}
+	backend := &heldTerminalSteerDispatch{Runtime: connection, arrived: arrived, refused: refused, release: release}
 	directory := t.TempDir()
 	config := sessionNavigationConfig(backend, source)
 	config.OpenWorkbench = persistentTestWorkbench(directory)
@@ -154,6 +153,74 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	}
 }
 
+func TestMissedSteerKeepsItsPlaceUntilTheWorkbenchCanSaveIt(t *testing.T) {
+	provider, _, finish := openSteeringModel(t)
+	conn, source := openTerminalIntegrationRuntime(t, provider)
+	arrived := make(chan authoring.SteerRun, 1)
+	refused := make(chan error, 1)
+	release := make(chan struct{})
+	backend := &heldTerminalSteerDispatch{Runtime: conn, arrived: arrived, refused: refused, release: release}
+	directory := t.TempDir()
+	config := sessionNavigationConfig(backend, source)
+	config.OpenWorkbench = persistentTestWorkbench(directory)
+	host, _, store := openSteeringTurn(t, config)
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+	defer cancel()
+	invokeTerminalAction(t, host, "/steer check the tests")
+	select {
+	case <-arrived:
+	case <-ctx.Done():
+		t.Fatal("steering instruction never left the terminal")
+	}
+	invokeTerminalAction(t, host, "then review the comments")
+	host.Shows(t, "1 queued")
+	database := inspectSessionWorkbench(t, directory)
+	if _, err := database.ExecContext(ctx, "CREATE TRIGGER refuse_steer BEFORE DELETE ON steers BEGIN SELECT RAISE(ABORT, 'steer write refused'); END"); err != nil {
+		t.Fatal(err)
+	}
+	finish()
+	host.Shows(t, "completed")
+	close(release)
+	select {
+	case err := <-refused:
+		if err == nil {
+			t.Fatal("Runtime accepted the late instruction")
+		}
+	case <-ctx.Done():
+		t.Fatal("Runtime never replied to the late instruction")
+	}
+	const warning = "could not record your message"
+	host.Shows(t, warning)
+	if _, err := database.ExecContext(ctx, "DROP TRIGGER refuse_steer"); err != nil {
+		t.Fatal(err)
+	}
+	waitForSteeringOrder(t, ctx, conn, source.ID, []string{"review now", "check the tests", "then review the comments"})
+	host.Hides(t, warning)
+	if len(store().Steers(source.ID)) != 0 {
+		t.Fatal("steering instruction remained pending")
+	}
+}
+
+func waitForSteeringOrder(t *testing.T, ctx context.Context, conn Runtime, id string, want []string) {
+	t.Helper()
+	waitForTerminalState(t, ctx, "the prompts in their original order", func() (bool, error) {
+		view, err := conn.GetSession(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		var got []string
+		for _, block := range view.Transcript() {
+			if block.Kind == conversation.BlockUser {
+				got = append(got, block.Text)
+			}
+		}
+		if len(got) > len(want) || !slices.Equal(got, want[:len(got)]) {
+			return false, fmt.Errorf("prompts out of order: got %q, want %q", got, want)
+		}
+		return len(got) == len(want) && view.Info.ActiveRootID == "", nil
+	})
+}
+
 func TestStoppedRunKeepsALateSteerOutOfTheNextTurn(t *testing.T) {
 	for _, history := range []string{"retained", "replaced"} {
 		t.Run(history, func(t *testing.T) {
@@ -162,14 +229,8 @@ func TestStoppedRunKeepsALateSteerOutOfTheNextTurn(t *testing.T) {
 			arrived := make(chan authoring.SteerRun, 1)
 			refused := make(chan error, 1)
 			release := make(chan struct{})
-			backend := &heldTerminalSteerDispatch{Connection: connection, arrived: arrived, refused: refused, release: release}
-			host, stop, store := runUIFromConfig(t, sessionNavigationConfig(backend, source))
-			defer stop()
-			host.Shows(t, "Ask flame")
-			if !host.Type("review this") || !host.Press(input.Enter) {
-				t.Fatal("terminal refused the opening prompt")
-			}
-			host.Shows(t, "holding the first model call")
+			backend := &heldTerminalSteerDispatch{Runtime: connection, arrived: arrived, refused: refused, release: release}
+			host, _, store := openSteeringTurn(t, sessionNavigationConfig(backend, source))
 			const late = "check the tests too"
 			if !host.Type("/steer "+late) || !host.Press(input.Enter) {
 				t.Fatal("terminal refused the steering instruction")
@@ -228,9 +289,8 @@ func TestStoppedRunKeepsALateSteerOutOfTheNextTurn(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal("the original instruction did not settle")
 			}
-			waitForTerminalState(t, ctx, "the original command to leave the workbench", func() (bool, error) {
-				_, pending := store().PendingSteer(source.ID)
-				return !pending, nil
+			waitForTerminalState(t, ctx, "the original instruction to return to its writer", func() (bool, error) {
+				return len(store().Steers(source.ID)) == 0, nil
 			})
 			host.Hides(t, "steering  "+late)
 			if draft, _ := store().Draft(source.ID); draft.Text != late || store().Queue().WaitingCount(source.ID) != 0 {
@@ -269,14 +329,14 @@ func openSteeringModel(t *testing.T) (string, <-chan struct{}, func()) {
 }
 
 type heldTerminalSteerDispatch struct {
-	*runtimebinding.Connection
+	Runtime
 	arrived chan<- authoring.SteerRun
 	refused chan<- error
 	release <-chan struct{}
 }
 
 func (r *heldTerminalSteerDispatch) SteerRun(request authoring.SteerRun) mutation.Delivery[runworkflow.Admission] {
-	delivery := r.Connection.SteerRun(request)
+	delivery := r.Runtime.SteerRun(request)
 	send := delivery.Send
 	delivery.Send = func(ctx context.Context, id mutation.CommandID) (runworkflow.Admission, error) {
 		r.arrived <- request

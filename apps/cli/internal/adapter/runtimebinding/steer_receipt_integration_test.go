@@ -219,11 +219,11 @@ func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Cont
 	if err != nil || accepted != want || runtime.dispatches != 0 {
 		t.Fatalf("recovered steer = %+v, %v; want %+v with no dispatch (got %d)", accepted, err, want, runtime.dispatches)
 	}
-	item := accepted.UserItemID
+	reply := &workbench.SteerReply{UserItemID: accepted.UserItemID}
 	if accepted.Retired {
-		item = ""
+		reply = nil
 	}
-	if err := reopened.AcknowledgeSteer(sessionID, saved.ID, item); err != nil {
+	if err := reopened.RecordSteerReply(sessionID, saved.ID, reply); err != nil {
 		t.Fatal(err)
 	}
 	following := reopened.Steers(sessionID)

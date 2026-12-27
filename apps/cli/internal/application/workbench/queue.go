@@ -155,22 +155,6 @@ func (q *Queue) EnqueueIndependent(to authoring.Destination, message authoring.M
 	})
 }
 
-// EnqueueUnread moves the instructions a Run missed to the front of the
-// queue together, in their original order.
-func (q *Queue) EnqueueUnread(sessionID string, steers []Steer, options authoring.RunOptions) error {
-	return q.store.update(func(c *change) error {
-		if err := q.store.removeSteers(c, sessionID, steers); err != nil {
-			return err
-		}
-		prompts := make([]authoring.Prompt, len(steers))
-		for i, steer := range steers {
-			prompts[i] = newPrompt(nil, steer.Message, options)
-			prompts[i].Uploaded = steer.Uploaded
-		}
-		return q.insert(c, sessionID, AheadOfWaiting, prompts...)
-	})
-}
-
 func (q *Queue) insert(c *change, key string, place QueuePlace, prompts ...authoring.Prompt) error {
 	waiting := q.store.queues.rows[key]
 	at := len(waiting)

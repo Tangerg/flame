@@ -234,7 +234,7 @@ func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
 	a.prompt.bindEditor()
 	a.runs.prompts, a.runs.queueEditor, a.runs.composer = a.prompts, a.queueEditor, a.composer
 	a.steering = &steerDesk{
-		runtime: a.runtime, workbench: a.workbench, queue: a.queue,
+		runtime: a.runtime, workbench: a.workbench,
 		composer: a.composer, session: &a.lifecycle.state, runs: a.runs, tasks: a.tasks, view: a.queueView,
 		options: func() authoring.RunOptions { return a.options },
 		notices: a.status, report: a.reportWorkbenchIssue,

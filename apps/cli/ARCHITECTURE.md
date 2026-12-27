@@ -45,15 +45,18 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    [Run commands](internal/application/agent/run/commands.go), a
    [rollback](internal/application/agent/session/rollback.go) and each
    [write of the journal](internal/application/journal/submit.go) go through it.
-5. A [steer](internal/delivery/terminal/steering.go) is accepted before the
-   model reads it. The workbench saves the receipt's user Item ID with
-   the instruction until its delivery is settled, even between visits.
-   Match that ID to the current Session view. Only an input outside that
-   view needs `inputs.get`. A watch update or an earlier page can settle it
-   while the lookup is in flight. What the Run did not read becomes the
-   next prompt, or returns to its writer after a stop. A late refusal
-   follows the original Run. Leave it with the writer if the history was
-   replaced or the view no longer shows that Run.
+5. The [workbench](internal/application/workbench/steers.go) keeps steering
+   instructions in submission order. A receipt names the user Item. The
+   [terminal](internal/delivery/terminal/steering.go) uses `sessions.watch`
+   and the loaded history to determine delivery. Only an input outside the
+   view needs `inputs.get`. A watch update or an earlier page can settle
+   it while the lookup is in flight.
+   A refusal can arrive before the watch reports a stop. Keep the refusal
+   until the original Run decides whether its missed instructions go to
+   the draft or the queue. If its history or Run is gone, leave the refused
+   input with the writer. Settle each Run's unread instructions together,
+   even across visits. A failed local commit holds the queue while the
+   workbench retries the write. It does not repeat the Runtime command.
 
 A connection failure says nothing about whether a command took effect. Delivery
 asks `commands.get` in the original scope. It sends the same request again only

@@ -216,8 +216,11 @@ whatever you write instead goes first, also while the Run is still stopping.
 The terminal keeps track of your steering instructions when you reopen a
 Session. If a Run ends before it reads an instruction, the instruction
 becomes the next prompt, ahead of the queue. If you stop the Run, the
-instruction returns to an empty composer. If you are already writing
-something else, find the instruction in the input history.
+unread instructions return together to an empty composer in the order
+you sent them. If you are already writing something else or the files
+exceed one draft's attachment limit, find each instruction with its
+files in the input history. A local save failure holds the queue until the
+terminal can record what happened.
 
 Search history and stashes by prompt text or any attachment name.
 The preview follows the match in long drafts. In these lists and other

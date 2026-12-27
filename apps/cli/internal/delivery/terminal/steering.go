@@ -11,15 +11,12 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type steerDesk struct {
 	runtime   Runtime
 	workbench *workbench.Store
-	queue     *workbench.Queue
 	composer  *promptComposer
 	session   *sessionState
 	runs      *runs
@@ -108,127 +105,79 @@ func (s *steerDesk) deliver(pending workbench.PendingSteer, send func(context.Co
 }
 
 func (s *steerDesk) settle(steer workbench.PendingSteer, admitted runworkflow.Admission, err error) {
-	switch {
-	case err == nil:
-		item := admitted.UserItemID
-		if admitted.Retired {
-			item = ""
-		}
-		err = s.workbench.AcknowledgeSteer(steer.Target.SessionID, steer.ID, item)
-		s.report(workbenchSteerOutbox, err)
-		if err == nil {
-			// The Run may have read it, or ended, before this answer came.
-			s.follow()
-		}
-	case errors.Is(err, mutation.ErrOutcomeUnknown):
+	if errors.Is(err, mutation.ErrOutcomeUnknown) {
 		s.notices.warn("it is not known whether the run got your message: " + err.Error())
-	default:
-		refused := []workbench.Steer{{PendingSteer: steer}}
-		if errors.Is(err, protocol.ErrRunStopping) || !s.canQueue(steer) {
-			s.takeBack(refused)
-		} else {
-			s.enqueue(refused)
-		}
-		s.present()
+		s.goOn()
+		return
 	}
-	s.goOn()
+	var reply *workbench.SteerReply
+	switch {
+	case err != nil:
+		reply = &workbench.SteerReply{Refused: true}
+	case !admitted.Retired:
+		reply = &workbench.SteerReply{UserItemID: admitted.UserItemID}
+	}
+	if s.record(steerRunOperation, func() error {
+		return s.workbench.RecordSteerReply(steer.Target.SessionID, steer.ID, reply)
+	}) {
+		s.follow()
+		s.goOn()
+	}
 }
 
-// A rejection can arrive after another client has started the next Run
-// or replaced the history. Only the original Run can release this input.
-func (s *steerDesk) canQueue(steer workbench.PendingSteer) bool {
-	if steer.Key() != s.session.Info.Key() {
-		return false
+// Keep the operation's place while the workbench is unavailable.
+// Only the local commit needs to be repeated.
+func (s *steerDesk) record(slot operationSlot, commit func() error) bool {
+	err := commit()
+	s.report(workbenchSteerOutbox, err)
+	if err == nil {
+		return true
 	}
-	run, found := s.session.RunByID(steer.Target.RunID)
-	if !found || run.Stopping || conversation.OutcomeOf(run).Kind == runoutcome.Canceled {
-		return false
-	}
-	return run.ID != s.session.Info.ActiveRootID || !s.runs.stopUnconfirmed()
-}
-
-type steerDelivery struct {
-	steer    workbench.Steer
-	delivery protocol.Delivery
-}
-
-// follow reports whether the view settled an outstanding lookup. A watch
-// may already include an input by the time its command returns the item ID.
-func (s *steerDesk) follow() bool {
-	var known []steerDelivery
-	var missing []workbench.Steer
-	for _, steer := range s.workbench.Steers(s.session.Info.ID) {
-		if steer.UserItemID == "" {
-			continue
-		}
-		if steer.Key() != s.session.Info.Key() {
-			// A replacement history cannot receive a previous Run's input.
-			s.finish([]workbench.Steer{steer}, nil)
-			continue
-		}
-		if delivery, ok := s.session.Delivery(steer.UserItemID); ok {
-			known = append(known, steerDelivery{steer, delivery})
-		} else {
-			missing = append(missing, steer)
-		}
-	}
-	s.decide(known)
-	if len(missing) == 0 {
-		return s.tasks.operations.Cancel(steerReadOperation)
-	}
-	s.resolve(missing)
+	s.runs.retryAuthoringSettlement(slot, commit, func() {
+		s.report(workbenchSteerOutbox, nil)
+		s.follow()
+		s.goOn()
+	})
 	return false
 }
 
-func (s *steerDesk) decide(results []steerDelivery) {
-	var read, stopped, missed []workbench.Steer
-	for _, result := range results {
-		switch result.delivery.Disposition {
-		case protocol.InputApplied:
-			read = append(read, result.steer)
-		case protocol.InputNotApplied:
-			if result.delivery.Reason == stoppedBeforeReading {
-				stopped = append(stopped, result.steer)
-			} else {
-				missed = append(missed, result.steer)
-			}
+// follow reports whether the view settled an outstanding lookup.
+func (s *steerDesk) follow() bool { return s.reconcile(nil) }
+
+func (s *steerDesk) reconcile(found map[string]protocol.Delivery) bool {
+	defer s.present()
+	replaced := s.tasks.operations.Cancel(steerReadOperation)
+	result := s.workbench.ResolveSteers(s.session.View, found)
+	if result.Ready() {
+		options := s.options()
+		if !s.record(steerReadOperation, func() error { return s.finish(result, options) }) {
+			return false
 		}
 	}
-	if len(read) > 0 {
-		s.finish(read, nil)
+	if len(result.Missing) == 0 {
+		return replaced
 	}
-	if len(stopped) > 0 {
-		s.takeBack(stopped)
-	}
-	if len(missed) > 0 {
-		s.enqueue(missed)
-	}
-	s.present()
-}
-
-// resolve holds the next prompt back until it is known which messages go first.
-func (s *steerDesk) resolve(steers []workbench.Steer) {
-	s.tasks.sessionSettlement(steerReadOperation, func(ctx context.Context) ([]steerDelivery, error) {
-		deliveries := make([]steerDelivery, len(steers))
-		for i, steer := range steers {
+	s.tasks.sessionSettlement(steerReadOperation, func(ctx context.Context) (map[string]protocol.Delivery, error) {
+		deliveries := make(map[string]protocol.Delivery, len(result.Missing))
+		for _, request := range result.Missing {
 			delivery, err := retry.UntilReached(func(ctx context.Context) (protocol.Delivery, error) {
-				return s.runtime.ReadInputDelivery(ctx, protocol.GetInputRequest{SessionKey: steer.Key(), UserItemID: steer.UserItemID})
+				return s.runtime.ReadInputDelivery(ctx, request)
 			})(ctx)
 			if err != nil {
 				return nil, err
 			}
-			deliveries[i] = steerDelivery{steer, delivery}
+			deliveries[request.UserItemID] = delivery
 		}
 		return deliveries, nil
-	}, func(deliveries []steerDelivery, err error) {
+	}, func(deliveries map[string]protocol.Delivery, err error) {
 		if err != nil {
 			warnFailed(s.notices, "find out whether the run read your message", err)
-			s.goOn()
-			return
+		} else {
+			s.reconcile(deliveries)
 		}
-		s.decide(deliveries)
 		s.goOn()
 	})
+	return false
 }
 
 // goOn finishes the end of a Run that had to wait for its messages.
@@ -238,48 +187,33 @@ func (s *steerDesk) goOn() {
 	}
 }
 
-// stoppedBeforeReading is the Runtime's reason for a message whose Run the
-// user has stopped.
-const stoppedBeforeReading = "cancelled"
-
 // undecided reports a message that can still turn out to be the next prompt.
 func (s *steerDesk) undecided() bool {
 	return s.tasks.operations.Active(steerRunOperation) || s.tasks.operations.Active(steerReadOperation)
 }
 
-func (s *steerDesk) enqueue(steers []workbench.Steer) {
-	s.report(workbenchSteerOutbox, s.queue.EnqueueUnread(s.session.Info.ID, steers, s.options()))
-	s.runs.syncQueue()
-}
-
-func (s *steerDesk) takeBack(steers []workbench.Steer) {
-	if !s.composer.vacant() {
-		if s.finish(steers, nil) == nil {
+func (s *steerDesk) finish(result workbench.SteerSettlement, options authoring.RunOptions) error {
+	// A draft may have appeared since a previous write failed.
+	draft, combineErr := result.ReturnedDraft()
+	if draft != nil && s.composer.vacant() {
+		if err := s.composer.commitAuthoring(func() error {
+			return s.workbench.FinishSteers(result, draft, options)
+		}); err != nil {
+			return err
+		}
+		s.composer.replaceDraft(*draft)
+	} else {
+		if err := s.workbench.FinishSteers(result, nil, options); err != nil {
+			return err
+		}
+		if combineErr != nil {
+			s.notices.warn("unread instructions are in the input history (" + combineErr.Error() + ")")
+		} else if draft != nil {
 			s.notices.tell("the agent did not read your last message, it is in the history")
 		}
-		return
 	}
-	messages := make([]authoring.Message, len(steers))
-	for i, steer := range steers {
-		messages[i] = steer.Message
-	}
-	draft := authoring.Join(messages...)
-	if s.finish(steers, &draft) == nil {
-		s.composer.replaceDraft(draft)
-	}
-}
-
-func (s *steerDesk) finish(steers []workbench.Steer, draft *authoring.Message) error {
-	id := s.session.Info.ID
-	apply := func() error { return s.workbench.FinishSteers(id, steers, draft) }
-	var err error
-	if draft == nil {
-		err = apply()
-	} else {
-		err = s.composer.commitAuthoring(apply)
-	}
-	s.report(workbenchSteerOutbox, err)
-	return err
+	s.runs.syncQueue()
+	return nil
 }
 
 func (s *steerDesk) present() {
