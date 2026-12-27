@@ -123,7 +123,11 @@ func TestInteractiveFoldedPasteKeepsOneEditAndSendsOriginalText(t *testing.T) {
 	writeTerminalInput(t, s, "earlier note\x03")
 	waitForVisibleTerminalText(t, s, "draft cleared", "Ask flame")
 	writeTerminalInput(t, s, "before !\x1b[D"+paste)
-	screen := waitForVisibleTerminalText(t, s, "before", "Pasted 7 lines", "right expand")
+	waitForVisibleTerminalText(t, s, "before", "Pasted 7 lines", "right expand")
+	// During a terminal write, a click must hit the same target in both
+	// frames. The stash prompt leaves the folded edit in place.
+	writeTerminalInput(t, s, "\x1b[27u")
+	screen := waitForVisibleTerminalText(t, s, "press Esc again to stash", "before", "Pasted 7 lines", "right expand")
 	clickTerminalLabel(t, s, screen, "Pasted 7 lines")
 	waitForVisibleTerminalText(t, s, "第四行", "last!")
 	writeTerminalInput(t, s, "\x1f")
