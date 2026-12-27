@@ -598,6 +598,46 @@ func TestInteractiveSearchFollowsOccurrenceOnSessionRefresh(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveCancelSearchReturnsToThePageBeingRead(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	prompt := "ANCHOR first\n" + strings.Repeat("padding row\n", 23) +
+		"review this paragraph\n" + strings.Repeat("padding row\n", 20) + "ANCHOR second"
+	writeTerminalInput(t, s, "\x1b[200~"+prompt+"\x1b[201~")
+	waitForVisibleTerminalText(t, s, "Pasted 46 lines")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "input received", "tab read")
+	writeTerminalInput(t, s, "\x06ANCHOR")
+	waitForVisibleTerminalText(t, s, "Find in the conversation", "1/2", "ANCHOR first")
+	writeTerminalInput(t, s, "\r\x1bOR")
+	waitForVisibleTerminalText(t, s, "Find ANCHOR  2/2", "ANCHOR second")
+
+	// A match in the preview must not pull the reader away from this paragraph.
+	writeTerminalInput(t, s, "\x1b[5~")
+	waitForVisibleTerminalText(t, s, "Find ANCHOR  2/2", "review this paragraph")
+	writeTerminalInput(t, s, "\x06ANCH")
+	waitForVisibleTerminalText(t, s, "Find in the conversation", "1/2", "ANCHOR first")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "Find ANCHOR  2/2", "review this paragraph")
+
+	// Once the reader returns to the match, shrinking a preview without
+	// results must not leave that match below the restored window.
+	writeTerminalInput(t, s, "\x1bOR")
+	waitForVisibleTerminalText(t, s, "Find ANCHOR  1/2", "ANCHOR first")
+	writeTerminalInput(t, s, "\x1bOR")
+	waitForVisibleTerminalText(t, s, "Find ANCHOR  2/2", "ANCHOR second")
+	writeTerminalInput(t, s, "\x06unmatched")
+	waitForVisibleTerminalText(t, s, "unmatched", "No matches")
+	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 12}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, s, "unmatched", "No matches")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "Find ANCHOR  2/2", "ANCHOR second")
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveCommandAliasesAndDashboardEditingScopes(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	config := filepath.Join(t.TempDir(), "keys.yaml")

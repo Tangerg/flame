@@ -131,7 +131,7 @@ func newReaderPane(presentation blockPresentation, clipboard base.Clipboard) *re
 }
 
 type readerPlacement struct {
-	state    base.ReadingState
+	state    readingPosition
 	sections map[readerSectionKey]base.BlockID
 }
 

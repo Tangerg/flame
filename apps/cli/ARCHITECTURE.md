@@ -171,8 +171,11 @@ never go out by themselves.
   bookmark returns focus to the opener. Opening a pending review still
   requires a displayed target.
   Cancel restores the previous Oolong reading state, mapped through any
-  intervening transcript or reader replacements. Readers for the
-  attached conversation and its retained shells can quote into that session's draft.
+  intervening transcript or reader replacements. The bookmark records
+  whether the match was visible before the preview so a rescan can keep
+  either the match or the page the reader scrolled to in view.
+  Readers for the attached conversation and its retained shells can quote
+  into that session's draft.
   Log output and command details retain separate Oolong reading states
   across view changes. Each state refers to logical sections, so the
   hidden view can receive new output without keeping a second transcript.

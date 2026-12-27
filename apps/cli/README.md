@@ -411,7 +411,8 @@ Use `Up` / `Down`, `Shift+F3` / `F3` or `Ctrl+P` / `Ctrl+N` to preview the
 previous or next match. With multiple results you can also click the
 controls below the query.
 `Enter` keeps the search and its current match. `Esc` or `Ctrl+C` returns
-to the previous query and reading position without interrupting a Run.
+to the previous query and reading position without interrupting a Run,
+even if you resized the terminal while previewing another search.
 
 After closing the bar, use `F3` and `Shift+F3` or click **next** and **prev**
 above the draft to select the matching entry. The arrow keys return to the
