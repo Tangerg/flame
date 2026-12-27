@@ -1011,12 +1011,16 @@ func TestInteractiveCompactDraftKeepsModeAndFileActions(t *testing.T) {
 	if err := s.Resize(ptytest.Size{Cols: 46, Rows: 12}); err != nil {
 		t.Fatal(err)
 	}
-	draft = waitForVisibleTerminalText(t, s, "Check!", "deepseek-flash")
+	waitForVisibleTerminalText(t, s, "Check!", "deepseek-flash")
+	// Select the suffix in the resized editor. A pointer arriving during
+	// the resize write cannot safely be aimed at either layout.
+	writeTerminalInput(t, s, "\x1b[1;2C")
+	draft = waitForVisibleTerminalText(t, s, "Check!", "esc deselect", "deepseek-flash")
 	clickTerminalLabel(t, s, draft, "deepseek-flash")
 	waitForVisibleTerminalText(t, s, "search models", "deepseek/deepseek-flash")
 	writeTerminalInput(t, s, "deepseek/deepseek-flash")
 	waitForVisibleTerminalText(t, s, "❯ deepseek/deepseek-flash", "enter choose")
-	writeTerminalInput(t, s, "\x1b[27u again")
+	writeTerminalInput(t, s, "\x1b[27u again!")
 	waitForVisibleTerminalText(t, s, "@log.txt Check again!", "enter send")
 	view := submitPTYTurn(t, s, observePTYRuntime(t, hosted.remote), 1)
 	requireStoredAttachments(t, hosted.remote, view.Info.ID, "LOG_DATA")
