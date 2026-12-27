@@ -52,6 +52,7 @@ import {
 export type LiveState = Pick<
   DeliverablesState,
   | "blocked"
+  | "comments"
   | "context"
   | "history"
   | "open"

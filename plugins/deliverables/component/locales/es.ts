@@ -218,7 +218,7 @@ export const es = {
   "command.running": "Esperando confirmación…",
   "command.unknown": "Resultado sin confirmar",
   "command.help":
-    "La recuperación puede continuar la misma operación. Solo se cancela si se comprueba que nunca se envió. Confirma el resultado antes de iniciar otros cambios.",
+    "La recuperación puede completar la operación original. Solo se puede cancelar si se confirma que nunca se envió.",
   "command.complete": "{{action}} completado.",
   "command.openRevision": "Abrir revisión resultante",
   "capabilities.title": "Formatos admitidos y renderizado",
@@ -417,6 +417,15 @@ export const es = {
   "comments.on": "Comentar en {{target}}",
   "comments.onDocument": "Comentar el documento",
   "comments.add": "Añadir comentario",
+  "comments.continue": "Continuar el borrador",
+  "comments.changed":
+    "La conversación ha cambiado. Revisa las últimas respuestas antes de cambiar su estado.",
+  "comments.missing": "Esta conversación ya no está disponible.",
+  "comments.useSelection": "Mover a la selección",
+  "comments.useDocument": "Aplicar a todo el documento",
+  "comments.tooLong": "Escribe un máximo de {{max}} caracteres.",
+  "comments.full":
+    "Este hilo está lleno. Para continuar, inicia otro comentario.",
   "comments.filter": "Filtro de comentarios",
   "comments.open": "Abiertos",
   "comments.all": "Todos",

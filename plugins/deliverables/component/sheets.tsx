@@ -272,7 +272,7 @@ export function WorkbookStudio({
   const [anchor, setAnchor] = useState<Point>({ row: 1, column: 1 });
   const [focus, setFocus] = useState<Point>({ row: 1, column: 1 });
   const entry = useRef<Entry | undefined>(undefined);
-  const editor = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const sheet =
     layout?.sheets.find((entry) => entry.id === sheetId) ?? layout?.sheets[0];
   const edits = useMemo(() => {
@@ -333,7 +333,7 @@ export function WorkbookStudio({
     setSheetId(cell.sheet.id);
     edit(undefined);
     select(cell.point, false);
-    editor.current?.scrollIntoView({ block: "nearest" });
+    grid.current?.scrollIntoView({ block: "nearest" });
   };
   useFocus(link, layout && live.viewed, locate);
   const range = bounds(anchor, focus);
@@ -397,17 +397,16 @@ export function WorkbookStudio({
       {layout && sheet && (
         <Comments
           state={state}
+          editor={grid}
           document={live.document}
           selection={cellComment(sheet, focusRef, t)}
           describe={(object) => describeCell(layout, object, t)}
-          handoff={handoff}
           dateTime={dateTime}
           t={t}
         />
       )}
       {layout && sheet && (
         <div
-          ref={editor}
           style={{
             display: "flex",
             flexDirection: "column",
@@ -449,6 +448,7 @@ export function WorkbookStudio({
           />
           {focusLock && <Metadata>{t(`sheets.locked.${focusLock}`)}</Metadata>}
           <Grid
+            grid={grid}
             sheet={sheet}
             edits={edits}
             anchor={anchor}

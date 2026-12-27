@@ -2,6 +2,10 @@ import type { CallPluginRequest } from "@flame/runtime-client/wire";
 import type { JSONNumber } from "@frame/sdk/json";
 import type {
   MethodOutputs,
+  CommentV1Input,
+  ReplyV1Input,
+  ResolveV1Input,
+  ThreadsV1Input,
   HistoryV1Input,
   ListV1Input,
   ReadV1Input,
@@ -10,6 +14,7 @@ import type {
 } from "../../../../plugins/deliverables/component/methods.generated";
 import { sha256, encodeChunk } from "../../../../plugins/deliverables/component/transfer";
 import { FORMATS, emptyProvenance } from "../../../../plugins/deliverables/contracts/content";
+import { LIMITS } from "../../../../plugins/deliverables/contracts/limits";
 import { METHODS } from "../../../../plugins/deliverables/contracts/methods";
 import { MIME, ASSET_MIME } from "../../../../plugins/deliverables/contracts/media";
 import type {
@@ -20,7 +25,7 @@ import type {
 import { VISUAL_NOW } from "./agentFixtureFacts";
 import { REPORT, REPORT_PAGES } from "./annualReport";
 import { VISUAL_DOCUMENTS_BINDING } from "./componentSnapshots";
-import { visualPluginRefusal } from "./visualRefusal";
+import { VisualLostReply, visualPluginRefusal } from "./visualRefusal";
 
 type Plain<T> = T extends JSONNumber
   ? number
@@ -30,8 +35,10 @@ type Plain<T> = T extends JSONNumber
 type Result<M extends keyof typeof METHODS> = Plain<MethodOutputs[(typeof METHODS)[M]]>;
 type Document = Result<"read">["document"];
 type Revision = Result<"read">["revision"];
+type Thread = Result<"comment">;
 
 const refuse = visualPluginRefusal(VISUAL_DOCUMENTS_BINDING);
+const newId = () => crypto.randomUUID().replaceAll("-", "").repeat(2);
 const ago = (hours: number) => new Date(VISUAL_NOW - hours * 3_600_000).toISOString();
 const PROJECT = "project-reports";
 const report: Document = {
@@ -227,11 +234,45 @@ async function renderPage(text: string, index: number): Promise<Result<"download
   };
 }
 
-export type VisualDocumentState = "empty" | "unread";
+export type VisualDocumentState = "empty" | "unread" | "lost" | "conflict";
 
 export class VisualDocuments {
   #pages?: Promise<Result<"download">[]>;
-  constructor(private readonly state: VisualDocumentState | undefined) {}
+  #threads: Thread[] = [
+    {
+      id: "6".repeat(64),
+      documentId: report.id,
+      anchor: { revision: report.head },
+      status: "open",
+      version: 1,
+      createdAt: ago(2),
+      updatedAt: ago(2),
+      messages: [
+        {
+          id: "7".repeat(64),
+          author: { origin: "human", invocationId: "review" },
+          body: "Can we separate new customers from renewals on page 5?",
+          createdAt: ago(2),
+        },
+      ],
+    },
+  ];
+
+  constructor(
+    private state: VisualDocumentState | undefined,
+    private readonly changed: () => void,
+  ) {}
+
+  #record(thread: Thread) {
+    if (thread.version === 1) this.#threads.unshift(thread);
+    else this.#threads = this.#threads.map((entry) => (entry.id === thread.id ? thread : entry));
+    this.changed();
+    if (this.state === "lost") {
+      this.state = undefined;
+      throw new VisualLostReply({ output: thread });
+    }
+    return thread;
+  }
 
   async call({ operation, input }: CallPluginRequest): Promise<unknown> {
     switch (operation) {
@@ -259,7 +300,9 @@ export class VisualDocuments {
               ? []
               : DOCUMENTS.filter((doc) => !project || doc.project === project).map((doc) => ({
                   ...doc,
-                  openThreads: doc === report ? 1 : 0,
+                  openThreads: this.#threads.filter(
+                    (thread) => thread.documentId === doc.id && thread.status === "open",
+                  ).length,
                   pendingSuggestions: 0,
                 })),
         } satisfies Result<"list">;
@@ -292,31 +335,88 @@ export class VisualDocuments {
         return {
           entries: revisions.slice(0, Number((input as HistoryV1Input).limit)),
         } satisfies Result<"history">;
-      case METHODS.threads:
+      case METHODS.threads: {
+        const { status, limit, before } = input as ThreadsV1Input;
+        const matching = this.#threads.filter(
+          (thread) => thread.documentId === id && (!status || thread.status === status),
+        );
+        const start = Number(before ?? 0);
+        const end = start + Number(limit);
         return {
-          entries:
-            doc === report && (input as { status?: string }).status !== "resolved"
-              ? [
-                  {
-                    id: "6".repeat(64),
-                    documentId: id,
-                    anchor: { revision: doc.head },
-                    status: "open",
-                    version: 1,
-                    createdAt: ago(2),
-                    updatedAt: ago(2),
-                    messages: [
-                      {
-                        id: "7".repeat(64),
-                        author: { origin: "human", invocationId: "review" },
-                        body: "Can we separate new customers from renewals on page 5?",
-                        createdAt: ago(2),
-                      },
-                    ],
-                  },
-                ]
-              : [],
+          entries: matching.slice(start, end),
+          ...(end < matching.length && { next: String(end) }),
         } satisfies Result<"threads">;
+      }
+      case METHODS.comment: {
+        const { body, id: documentId, ...anchor } = input as CommentV1Input;
+        return this.#record({
+          id: newId(),
+          documentId,
+          anchor,
+          status: "open",
+          version: 1,
+          createdAt: ago(0),
+          updatedAt: ago(0),
+          messages: [
+            {
+              id: newId(),
+              body,
+              createdAt: ago(0),
+              author: { origin: "human", invocationId: "review" },
+            },
+          ],
+        });
+      }
+      case METHODS.reply:
+      case METHODS.resolve:
+      case METHODS.reopen: {
+        const target = input as ReplyV1Input | ResolveV1Input;
+        const thread = this.#threads.find(
+          (entry) => entry.id === target.thread && entry.documentId === id,
+        );
+        if (!thread) return refuse("thread_not_found", "Thread not found.", operation);
+        const next = { ...thread, version: thread.version + 1, updatedAt: ago(0) };
+        if ("body" in target) {
+          if (thread.messages.length >= LIMITS.threadMessages)
+            return refuse("thread_capacity", "Thread is full.", operation);
+          return this.#record({
+            ...next,
+            messages: [
+              ...thread.messages,
+              {
+                id: newId(),
+                body: target.body,
+                createdAt: ago(0),
+                author: { origin: "human", invocationId: "review" },
+                ...(target.revision && { revision: target.revision }),
+              },
+            ],
+          });
+        }
+        if (this.state === "conflict") {
+          this.state = undefined;
+          this.#record({
+            ...next,
+            messages: [
+              ...thread.messages,
+              {
+                id: newId(),
+                body: "The split is ready for review in the updated report.",
+                author: { origin: "model", invocationId: "report" },
+                createdAt: ago(0),
+                revision: doc.head,
+              },
+            ],
+          });
+          return refuse("thread_conflict", "A reply arrived during review.", operation);
+        }
+        if (Number(target.expectedVersion) !== thread.version)
+          return refuse("thread_conflict", "Thread changed.", operation);
+        return this.#record({
+          ...next,
+          status: operation === METHODS.resolve ? "resolved" : "open",
+        });
+      }
       case METHODS.suggestions:
         return { entries: [] };
       case METHODS.blocks:

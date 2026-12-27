@@ -217,7 +217,7 @@ export const en = {
   "command.running": "Waiting for confirmation…",
   "command.unknown": "Outcome unconfirmed",
   "command.help":
-    "Continuing may finish the same operation. Cancellation succeeds only after verifying it was never sent. Wait for confirmation before making another change.",
+    "Recovery may finish the original operation. You can cancel it only if it was never sent.",
   "command.complete": "{{action}} completed.",
   "command.openRevision": "Open resulting revision",
   "capabilities.title": "Supported formats and rendering setup",
@@ -415,6 +415,14 @@ export const en = {
   "comments.on": "Comment on {{target}}",
   "comments.onDocument": "Comment on the document",
   "comments.add": "Add comment",
+  "comments.continue": "Continue draft",
+  "comments.changed":
+    "This discussion changed. Read the latest replies before changing its status.",
+  "comments.missing": "This discussion is no longer available.",
+  "comments.useSelection": "Move to selection",
+  "comments.useDocument": "Apply to whole document",
+  "comments.tooLong": "Use at most {{max}} characters.",
+  "comments.full": "This thread is full. Start a new comment to continue.",
   "comments.filter": "Comment filter",
   "comments.open": "Open",
   "comments.all": "All",

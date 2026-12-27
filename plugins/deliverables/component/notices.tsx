@@ -1,5 +1,10 @@
-import { useState, type RefObject } from "react";
-import { codeLabels, failureText, type Translate } from "@flame/component-sdk";
+import { useRef, useState, type RefObject } from "react";
+import {
+  codeLabels,
+  failureText,
+  OperationFailure,
+  type Translate,
+} from "@flame/component-sdk";
 import {
   Button,
   Notice,
@@ -9,13 +14,29 @@ import {
   handoffFocus,
   Metadata,
   RecordBody,
-  PanelSection,
+  DialogPresence,
+  Modal,
   RecordGroup,
   Toolbar,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type { CommandMethod } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
+
+function commandError(error: unknown, t: Translate) {
+  if (error instanceof OperationFailure) {
+    switch (error.code) {
+      case "thread_capacity":
+        return t("comments.full");
+      case "thread_conflict":
+      case "thread_state":
+        return t("comments.changed");
+      case "thread_not_found":
+        return t("comments.missing");
+    }
+  }
+  return failureText(error, t);
+}
 
 // The label of the control that starts each command.
 const COMMAND_LABELS: Record<CommandMethod, string> = {
@@ -61,117 +82,182 @@ export function DialogNotice({
   return null;
 }
 
-export function PendingCommands({
+type RecoveryState = Pick<DeliverablesState, "commands" | "recover" | "retire">;
+
+function CommandRecovery({
   state,
-  feedback,
+  command,
+  content,
   t,
 }: {
-  state: Pick<DeliverablesState, "commands" | "recover" | "retire">;
-  feedback: RefObject<HTMLElement | null>;
+  state: RecoveryState;
+  command: RecoveryState["commands"][number];
+  content: RefObject<HTMLElement | null>;
   t: Translate;
 }) {
-  if (!state.commands.length) return null;
-  const hasUnconfirmed = state.commands.some(
+  const action = commandLabel(command.method, t);
+  return (
+    <RecordGroup aria-label={action}>
+      <RecordBody>
+        {action}
+        {command.title && (
+          <>
+            {" "}
+            · <bdi>{command.title}</bdi>
+          </>
+        )}
+      </RecordBody>
+      <Metadata role="status">
+        {t(
+          command.state === "active"
+            ? "command.running"
+            : command.error?.action === "retire"
+              ? "command.notCanceled"
+              : command.error?.action === "recover"
+                ? "command.recoveryFailed"
+                : "command.unknown",
+        )}
+      </Metadata>
+      {command.state === "recoverable" && (
+        <>
+          <Toolbar label={t("command.actions")}>
+            <Button
+              onClick={(event) => {
+                handoffFocus(event.currentTarget, content.current);
+                void state.recover(command.id, command.method);
+              }}
+              variant="tertiary"
+              size="sm"
+            >
+              {t("command.recover")}
+            </Button>
+            <Button
+              onClick={(event) => {
+                handoffFocus(event.currentTarget, content.current);
+                void state.retire(command.id, command.method);
+              }}
+              variant="ghost"
+              size="sm"
+            >
+              {t("command.retire")}
+            </Button>
+          </Toolbar>
+          <Disclosure summary={t("common.technicalDetails")}>
+            <CodeBlock
+              label={t("common.technicalDetails")}
+              labels={codeLabels(t, t("common.copyDetails"))}
+            >
+              {JSON.stringify(
+                {
+                  idempotencyKey: command.id,
+                  method: command.method,
+                  error: command.error && failureText(command.error.cause, t),
+                },
+                null,
+                2,
+              )}
+            </CodeBlock>
+          </Disclosure>
+        </>
+      )}
+    </RecordGroup>
+  );
+}
+
+export function PendingCommands({
+  state,
+  body,
+  t,
+}: {
+  state: RecoveryState;
+  body: RefObject<HTMLElement | null>;
+  t: Translate;
+}) {
+  const [opener, setOpener] = useState<HTMLElement>();
+  const content = useRef<HTMLDivElement>(null);
+  if (opener && !state.commands.length) setOpener(undefined);
+  const unconfirmed = state.commands.filter(
     ({ state }) => state === "recoverable",
   );
   return (
-    <PanelSection
-      title={t(hasUnconfirmed ? "command.title" : "command.actions")}
-      description={hasUnconfirmed ? t("command.help") : undefined}
-    >
-      {state.commands.map((command) => {
-        const action = commandLabel(command.method, t);
-        return (
-          <RecordGroup key={command.id} aria-label={action}>
-            <RecordBody>
-              {action}
-              {command.title && (
-                <>
-                  {" "}
-                  · <bdi>{command.title}</bdi>
-                </>
-              )}
-            </RecordBody>
-            <Metadata role="status">
-              {t(
-                command.state === "active"
-                  ? "command.running"
-                  : command.error?.action === "retire"
-                    ? "command.notCanceled"
-                    : command.error?.action === "recover"
-                      ? "command.recoveryFailed"
-                      : "command.unknown",
-              )}
-            </Metadata>
-            {command.state === "recoverable" && (
-              <>
-                <Toolbar label={t("command.actions")}>
-                  <Button
-                    onClick={(event) => {
-                      handoffFocus(event.currentTarget, feedback.current);
-                      void state.recover(command.id, command.method);
-                    }}
-                    variant="tertiary"
-                    size="sm"
-                  >
-                    {t("command.recover")}
-                  </Button>
-                  <Button
-                    onClick={(event) => {
-                      handoffFocus(event.currentTarget, feedback.current);
-                      void state.retire(command.id, command.method);
-                    }}
-                    variant="ghost"
-                    size="sm"
-                  >
-                    {t("command.retire")}
-                  </Button>
-                </Toolbar>
-                <Disclosure summary={t("command.details")}>
-                  <CodeBlock
-                    label={t("command.details")}
-                    labels={codeLabels(t, t("common.copyDetails"))}
-                  >
-                    {JSON.stringify(
-                      {
-                        idempotencyKey: command.id,
-                        method: command.method,
-                        error:
-                          command.error && failureText(command.error.cause, t),
-                      },
-                      null,
-                      2,
-                    )}
-                  </CodeBlock>
-                </Disclosure>
-              </>
-            )}
-          </RecordGroup>
-        );
-      })}
-    </PanelSection>
+    <>
+      {unconfirmed.length ? (
+        <Notice
+          status="warning"
+          action={{
+            label: t("command.details"),
+            onClick: (event) => setOpener(event.currentTarget),
+          }}
+        >
+          {unconfirmed.length === 1 &&
+            commandLabel(unconfirmed[0]!.method, t) + " · "}
+          {t("command.unknown")}
+        </Notice>
+      ) : state.commands.length ? (
+        <Metadata role="status">{t("command.running")}</Metadata>
+      ) : null}
+      <DialogPresence>
+        {opener && state.commands.length > 0 && (
+          <Modal
+            open
+            onOpenChange={(open) => {
+              if (!open) setOpener(undefined);
+            }}
+          >
+            <Modal.Backdrop>
+              <Modal.Container
+                size="md"
+                initialFocus={content}
+                finalFocus={() =>
+                  opener.isConnected ? opener : (body.current ?? false)
+                }
+              >
+                <Modal.Dialog>
+                  <Modal.CloseTrigger aria-label={t("common.close")} />
+                  <Modal.Header>
+                    <Modal.Heading>{t("command.title")}</Modal.Heading>
+                  </Modal.Header>
+                  <Modal.Body ref={content} tabIndex={0}>
+                    <RecordGroup>
+                      <RecordBody>{t("command.help")}</RecordBody>
+                      {state.commands.map((command) => (
+                        <CommandRecovery
+                          key={command.id}
+                          state={state}
+                          command={command}
+                          content={content}
+                          t={t}
+                        />
+                      ))}
+                    </RecordGroup>
+                  </Modal.Body>
+                </Modal.Dialog>
+              </Modal.Container>
+            </Modal.Backdrop>
+          </Modal>
+        )}
+      </DialogPresence>
+    </>
   );
 }
 
 export function Notices({
   state,
-  feedback,
   locale,
   t,
 }: {
   state: DeliverablesState;
-  feedback: RefObject<HTMLElement | null>;
   locale: string;
   t: Translate;
 }) {
   const notice = state.notice;
-  if (!notice && !state.transfer && !state.commands.length) return null;
-  if (notice?.kind === "error" && !state.transfer && !state.commands.length)
-    return <Notice status="danger">{failureText(notice.error, t)}</Notice>;
+  if (!notice && !state.transfer) return null;
+  if (notice?.kind === "error" && !state.transfer)
+    return <Notice status="danger">{commandError(notice.error, t)}</Notice>;
   return (
-    <RecordGroup ref={feedback} tabIndex={-1} aria-live="polite">
+    <RecordGroup aria-live="polite">
       {notice?.kind === "error" && (
-        <Notice status="danger">{failureText(notice.error, t)}</Notice>
+        <Notice status="danger">{commandError(notice.error, t)}</Notice>
       )}
       {notice?.kind === "canceled" && (
         <Metadata>

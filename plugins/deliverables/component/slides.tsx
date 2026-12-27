@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -145,6 +145,7 @@ export function SlideStudio({
   const [elementId, setElementId] = useState<string>();
   const handoff = useHandoff(state, t);
   const editor = useRef<HTMLDivElement>(null);
+  const selectedControl = useRef<HTMLButtonElement>(null);
   const savedLayout = live.read?.value;
   const layout = useMemo(
     () =>
@@ -208,6 +209,16 @@ export function SlideStudio({
     editor.current?.scrollIntoView({ block: "nearest" });
   };
   useFocus(link, savedLayout && live.viewed, locate);
+  const selected = element?.id ?? slide?.id;
+  useLayoutEffect(() => {
+    const region = editor.current;
+    if (
+      region &&
+      region.ownerDocument.activeElement === region &&
+      link?.object === selected
+    )
+      selectedControl.current?.focus();
+  }, [link, selected]);
   const reference = (
     <SelectionActions
       state={state}
@@ -261,10 +272,10 @@ export function SlideStudio({
       {savedLayout && savedSlide && (
         <Comments
           state={state}
+          editor={editor}
           document={live.document}
           selection={slideComment(savedSlide, element?.id, t)}
           describe={(object) => describeSlideObject(savedLayout, object, t)}
-          handoff={handoff}
           dateTime={dateTime}
           t={t}
         />
@@ -272,6 +283,9 @@ export function SlideStudio({
       {layout && slide && (
         <div
           ref={editor}
+          tabIndex={-1}
+          role="group"
+          aria-label={t("slides.elements")}
           onKeyDown={(event) => {
             if (
               (event.metaKey || event.ctrlKey) &&
@@ -297,6 +311,7 @@ export function SlideStudio({
               {layout.slides.map((entry) => (
                 <Button
                   key={entry.id}
+                  ref={entry.id === selected ? selectedControl : undefined}
                   aria-current={entry.id === slide.id ? "page" : undefined}
                   onClick={() => {
                     setSlideId(entry.id);
@@ -329,6 +344,7 @@ export function SlideStudio({
               {slide.elements.map((entry) => (
                 <Button
                   key={entry.id}
+                  ref={entry.id === selected ? selectedControl : undefined}
                   aria-pressed={entry.id === element?.id}
                   onClick={() => {
                     setElementId(entry.id);

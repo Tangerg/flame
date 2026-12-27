@@ -353,7 +353,13 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
               ? "interrupted"
               : "ready"
             : undefined,
-        documents: documents === "empty" || documents === "unread" ? documents : undefined,
+        documents:
+          documents === "empty" ||
+          documents === "unread" ||
+          documents === "lost" ||
+          documents === "conflict"
+            ? documents
+            : undefined,
         research: emptyInbox ? "empty" : requestedResearch(),
         background: requestedBackground(),
         modelFacts:

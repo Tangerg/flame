@@ -218,7 +218,7 @@ export const ja = {
   "command.running": "確認を待っています…",
   "command.unknown": "結果未確認",
   "command.help":
-    "復旧を続けると、同じ操作が実行される場合があります。未送信と確認できた場合のみ取り消せます。 結果を確認してから次の変更を行ってください。",
+    "復旧すると元の操作が完了する場合があります。送信していないことを確認できた場合のみキャンセルできます。",
   "command.complete": "{{action}}が完了しました。",
   "command.openRevision": "結果の版を開く",
   "capabilities.title": "対応形式とレンダリング設定",
@@ -415,6 +415,15 @@ export const ja = {
   "comments.on": "{{target}} へのコメント",
   "comments.onDocument": "ドキュメント全体へのコメント",
   "comments.add": "コメントを追加",
+  "comments.continue": "下書きを続ける",
+  "comments.changed":
+    "コメントが更新されました。最新の返信を確認してから状態を変更してください。",
+  "comments.missing": "このコメントはもうありません。",
+  "comments.useSelection": "選択範囲に移動",
+  "comments.useDocument": "文書全体に変更",
+  "comments.tooLong": "{{max}} 文字以内で入力してください。",
+  "comments.full":
+    "返信数が上限に達しました。新しいコメントを作成してください。",
   "comments.filter": "コメントの絞り込み",
   "comments.open": "未解決",
   "comments.all": "すべて",

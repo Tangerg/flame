@@ -569,7 +569,12 @@ export function createVisualRuntimeTransport(
         },
       },
     ],
-    [VISUAL_DOCUMENTS_BINDING.installationId, new VisualDocuments(configuration.documents)],
+    [
+      VISUAL_DOCUMENTS_BINDING.installationId,
+      new VisualDocuments(configuration.documents, () =>
+        publish("contribution", VISUAL_DOCUMENTS_BINDING),
+      ),
+    ],
     [VISUAL_RESEARCH_BINDING.installationId, research],
     [VISUAL_USAGE_REPORTS_BINDING.installationId, usageReports],
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),

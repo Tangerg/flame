@@ -38,6 +38,7 @@ import { catalogs } from "./catalogs";
 import { Capabilities, inspectRevision, readCatalog } from "./capabilities";
 import { Notices, PendingCommands } from "./notices";
 import { RevisionActivity } from "./activity";
+import { Comments } from "./comments";
 import { Inspector } from "./inspector";
 import { EvidencePanel, ResearchReference } from "./evidence";
 import type { DraftFormat, DraftOperation } from "../contracts/content";
@@ -76,7 +77,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
     setDialog((current) => (current === dialog ? undefined : current));
     state.dismissError();
   }
-  const feedback = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const selection = state.selection;
   const openFromArchive: OpenForReading = (value, origin) => {
     setOrigin(origin);
@@ -205,6 +206,15 @@ function Workspace({ context, locale }: PluginComponentProps) {
         t={t}
       />
       {previewFirst && preview}
+      {document?.revision.format === "pdf" && (
+        <Comments
+          key={document.document.id}
+          state={state}
+          document={document}
+          dateTime={dateTime}
+          t={t}
+        />
+      )}
       {studioDocument?.revision.format === "pptx" && (
         <SlideStudio
           key={studioDocument.document.id}
@@ -275,13 +285,14 @@ function Workspace({ context, locale }: PluginComponentProps) {
   return (
     <RecordPanel
       label={title}
+      bodyViewportRef={body}
       header={<PanelHeader title={title} />}
       feedback={
         <>
           {(!dialog || state.notice?.kind !== "error") && (
-            <Notices state={state} feedback={feedback} locale={locale} t={t} />
+            <Notices state={state} locale={locale} t={t} />
           )}
-          <PendingCommands state={state} feedback={feedback} t={t} />
+          <PendingCommands state={state} body={body} t={t} />
         </>
       }
       opened={

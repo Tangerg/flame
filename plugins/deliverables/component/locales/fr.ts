@@ -219,7 +219,7 @@ export const fr = {
   "command.running": "En attente de confirmation…",
   "command.unknown": "Résultat à confirmer",
   "command.help":
-    "La récupération peut reprendre la même opération. L’annulation exige de confirmer que l’opération n’a jamais été envoyée. Confirmez le résultat avant de lancer une autre modification.",
+    "La reprise peut terminer l’opération initiale. L’annulation n’est possible que si l’absence d’envoi est confirmée.",
   "command.complete": "{{action}} terminé.",
   "command.openRevision": "Ouvrir la révision obtenue",
   "capabilities.title": "Formats pris en charge et configuration",
@@ -418,6 +418,15 @@ export const fr = {
   "comments.on": "Commenter {{target}}",
   "comments.onDocument": "Commenter le document",
   "comments.add": "Ajouter un commentaire",
+  "comments.continue": "Reprendre le brouillon",
+  "comments.changed":
+    "La discussion a changé. Lisez les dernières réponses avant de modifier son état.",
+  "comments.missing": "Cette discussion n’est plus disponible.",
+  "comments.useSelection": "Déplacer vers la sélection",
+  "comments.useDocument": "Appliquer au document entier",
+  "comments.tooLong": "Limitez le commentaire à {{max}} caractères.",
+  "comments.full":
+    "Ce fil est complet. Ajoutez un nouveau commentaire pour continuer.",
   "comments.filter": "Filtre des commentaires",
   "comments.open": "Ouverts",
   "comments.all": "Tous",

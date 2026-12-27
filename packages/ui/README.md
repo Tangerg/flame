@@ -114,6 +114,7 @@ promise settles.
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Review two versions                            | `TextDiff`                                                                                            | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody`, with `ReviewJump`, `ReviewNote` and `ReviewNoteEditor`                                  | Patches, folds, what each note is about and its text                                    |
+| Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` and `ImageViewport`                                                                   | Source, dimensions, alt text and labels                                                 |
 | Talk with an agent                             | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
@@ -247,6 +248,11 @@ can share the available width independently and wrap when needed.
 Pass `draft` to `ReviewNoteEditor` for an unsaved note. Escape then closes only
 an empty editor, even after leaving the review and returning. Keep the text and
 its position together until the save is confirmed or the reader cancels.
+
+Give `CommentThread` messages in reading order. The closed row shows an excerpt
+of the opening comment and the time of the last message. The open thread shows
+each message once, with its own author, time and actions. Put the reply form
+in its children. Hold drafts outside the thread so they survive filtering.
 
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out

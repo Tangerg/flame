@@ -64,7 +64,12 @@ captured link:
   chart data or writing a new document, narrow the window until the panel
   closes. Widen it and check that the dialog and its values return.
   Use `&documents=empty` for an empty list or `&documents=unread` for a retry.
-  Only reads are recorded. Commands such as creating a document are refused.
+  Reply to the annual report’s comment, resolve it and reopen it from **All**.
+  With `&documents=lost`, open **Operation details** after the first comment
+  loses its response. Recover it and check that a newer draft survives.
+  With `&documents=conflict`, another reply arrives when you resolve
+  a thread. Comments stay in Lab. Other writes, including document creation,
+  are refused.
 - `/lab/fixture.html?fixture=agent&state=form-replies` shows a form reply and a
   follow-up from a tool. Open the original from the summary, search for
   `9007199254740993` and `Source block`, and check the previews in the turn rail.

@@ -217,7 +217,7 @@ export const ko = {
   "command.running": "확인 대기 중…",
   "command.unknown": "결과 미확인",
   "command.help":
-    "복구를 계속하면 같은 작업이 이어서 실행될 수 있습니다. 전송되지 않았음이 확인된 경우에만 취소할 수 있습니다. 다른 변경을 시작하기 전에 결과를 확인하세요.",
+    "복구하면 원래 작업이 완료될 수 있습니다. 전송되지 않은 것이 확인된 경우에만 취소할 수 있습니다.",
   "command.complete": "{{action}} 완료.",
   "command.openRevision": "결과 버전 열기",
   "capabilities.title": "지원 형식과 렌더링 설정",
@@ -412,6 +412,14 @@ export const ko = {
   "comments.on": "{{target}}에 댓글",
   "comments.onDocument": "문서 전체에 댓글",
   "comments.add": "댓글 추가",
+  "comments.continue": "초안 이어 쓰기",
+  "comments.changed":
+    "댓글이 변경되었습니다. 최신 답글을 확인한 후 상태를 변경하세요.",
+  "comments.missing": "이 댓글은 더 이상 볼 수 없습니다.",
+  "comments.useSelection": "선택한 내용으로 이동",
+  "comments.useDocument": "문서 전체에 적용",
+  "comments.tooLong": "{{max}}자 이내로 입력하세요.",
+  "comments.full": "답글 수가 한도에 도달했습니다. 새 댓글을 작성하세요.",
   "comments.filter": "댓글 필터",
   "comments.open": "미해결",
   "comments.all": "전체",

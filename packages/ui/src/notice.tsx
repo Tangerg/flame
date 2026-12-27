@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { ExternalLink } from "@flame/icons/react";
 import { Alert, type AlertProps } from "./alert";
-import { Button, buttonVariants } from "./button";
+import { Button, buttonVariants, type ButtonProps } from "./button";
 import { handoffFocus } from "./focus";
 import { Icon } from "./font-scale";
 import { color, rowInset, space } from "./tokens.stylex";
@@ -33,7 +33,7 @@ const styles = stylex.create({
 
 export type NoticeAction = { label: string } & (
   | {
-      onClick(): void;
+      onClick: NonNullable<ButtonProps["onClick"]>;
       isPending?: boolean;
       disabled?: boolean;
       href?: undefined;

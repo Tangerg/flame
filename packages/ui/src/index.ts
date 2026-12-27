@@ -313,6 +313,7 @@ export {
 } from "./review";
 export { ReviewJump } from "./review-jump";
 export { ReviewNote, ReviewNoteEditor } from "./review-note";
+export { CommentThread, type CommentThreadProps } from "./comment-thread";
 export {
   copyText,
   useCopy,

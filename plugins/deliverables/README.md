@@ -12,8 +12,13 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
   head and retains intervening history. To branch, create a new document from
   the selected revision.
 - Hand off a specific revision and selection. Agent suggestions are proposals.
-  Review them against that revision before applying them. Comments stay anchored
-  to their original objects. History and Changes let you inspect earlier work.
+  Review them against that revision before applying them.
+- Comment on the whole document or an Office selection. A draft keeps the
+  revision and selection where you started typing. Moving the selection leaves
+  the draft in place until you choose **Move to selection**. Comments and
+  replies in progress stay on this device when local storage is available.
+  Resolving a discussion leaves its replies under **All**. A new reply keeps
+  it resolved until someone explicitly reopens it.
 - Creation and import capture the Project from the Run or active Session.
   Project lists filter discovery. A known document ID can still be opened
   directly. Archiving a Project leaves its documents intact.

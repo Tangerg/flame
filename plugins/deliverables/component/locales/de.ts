@@ -223,7 +223,7 @@ export const de = {
   "command.running": "Warte auf Bestätigung …",
   "command.unknown": "Ergebnis unbestätigt",
   "command.help":
-    "Bei der Wiederherstellung kann derselbe Vorgang fortgesetzt werden. Ein Abbruch ist möglich, sobald feststeht, dass er nie gesendet wurde. Klären Sie das Ergebnis, bevor Sie weitere Änderungen vornehmen.",
+    "Die Wiederherstellung kann den ursprünglichen Vorgang abschließen. Ein Abbruch ist nur möglich, wenn der Vorgang nachweislich nie gesendet wurde.",
   "command.complete": "{{action}} abgeschlossen.",
   "command.openRevision": "Entstandene Revision öffnen",
   "capabilities.title": "Unterstützte Formate und Rendereinstellungen",
@@ -423,6 +423,14 @@ export const de = {
   "comments.on": "Kommentar zu {{target}}",
   "comments.onDocument": "Kommentar zum Dokument",
   "comments.add": "Kommentar hinzufügen",
+  "comments.continue": "Entwurf fortsetzen",
+  "comments.changed":
+    "Die Diskussion hat sich geändert. Lies vor dem Statuswechsel die neuen Antworten.",
+  "comments.missing": "Diese Diskussion ist nicht mehr verfügbar.",
+  "comments.useSelection": "Zur Auswahl verschieben",
+  "comments.useDocument": "Auf das ganze Dokument beziehen",
+  "comments.tooLong": "Maximal {{max}} Zeichen erlaubt.",
+  "comments.full": "Dieser Verlauf ist voll. Schreibe einen neuen Kommentar.",
   "comments.filter": "Kommentarfilter",
   "comments.open": "Offen",
   "comments.all": "Alle",

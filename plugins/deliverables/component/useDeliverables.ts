@@ -24,6 +24,7 @@ import {
   useDeliverableCommands,
 } from "./useDeliverableCommands";
 import { useAssetSave } from "./useAssetSave";
+import { useCommentDrafts } from "./commentDrafts";
 import { DocumentNavigation, type Selection } from "./documentNavigation";
 import { type MethodOutputs } from "./methods.generated";
 
@@ -130,7 +131,8 @@ export function useDeliverables(context: WorkbenchContext) {
     [setNotice, signal],
   );
   const fail = useCallback(
-    (error: unknown) => tell({ kind: "error", error }),
+    (error: unknown, method?: CommandMethod) =>
+      tell({ kind: "error", error, method }),
     [tell],
   );
 
@@ -202,10 +204,25 @@ export function useDeliverables(context: WorkbenchContext) {
     return historyPager.stop;
   }, [current, query, selectedDocument, historyPager]);
 
+  const comments = useCommentDrafts(context);
+  const confirmComment = comments.confirm;
   const settle = useCallback(
-    (method: CommandMethod, result: unknown, followUp?: () => void) => {
+    (
+      method: CommandMethod,
+      id: string,
+      result: unknown,
+      followUp?: () => void,
+    ) => {
+      if (method === METHODS.comment || method === METHODS.reply)
+        confirmComment(id);
       const announced = commandNotice(method, result);
       if (announced) tell(announced);
+      else
+        setNotice((previous) =>
+          previous?.kind === "error" && previous.method === method
+            ? undefined
+            : previous,
+        );
       try {
         followUp?.();
       } catch (error) {
@@ -215,7 +232,7 @@ export function useDeliverables(context: WorkbenchContext) {
       if (reload === "uploads") void query(METHODS.uploads, {});
       else if (reload === "views") refresh();
     },
-    [fail, query, refresh, tell],
+    [confirmComment, fail, query, refresh, setNotice, tell],
   );
   const journal = useDeliverableCommands({
     operations,
@@ -234,6 +251,7 @@ export function useDeliverables(context: WorkbenchContext) {
   const assets = useAssetSave(context, operations, signal, tell);
 
   return {
+    comments,
     context,
     signal,
     operations,

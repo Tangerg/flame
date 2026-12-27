@@ -209,9 +209,15 @@ export function DocumentStudio({
   };
   const locate = (id: string) => {
     select({ source: "saved", id });
-    body.current
-      ?.querySelector(`[data-block="${CSS.escape(id)}"]`)
-      ?.scrollIntoView({ block: "center" });
+    const list = body.current;
+    const block = list?.querySelector<HTMLElement>(
+      `[data-block="${CSS.escape(id)}"]`,
+    );
+    if (list && list.ownerDocument.activeElement === list)
+      block
+        ?.querySelector<HTMLElement>('[role="button"]')
+        ?.focus({ preventScroll: true });
+    block?.scrollIntoView({ block: "center" });
   };
   useFocus(link, layout && live.viewed, locate);
   const isSelected = (item: DocItem) => {
@@ -255,10 +261,10 @@ export function DocumentStudio({
       {layout && (
         <Comments
           state={state}
+          editor={body}
           document={live.document}
           selection={blockComment(layout, current?.target, t)}
           describe={(object) => describeBlock(layout, object, t)}
-          handoff={handoff}
           dateTime={dateTime}
           t={t}
         />
@@ -287,6 +293,7 @@ export function DocumentStudio({
           </Button>
           <div
             ref={body}
+            tabIndex={-1}
             role="list"
             aria-label={t("docs.body")}
             style={{
