@@ -8,7 +8,7 @@ import { answerText, awaitRun, waitingSet, within } from "./observation";
 
 const fixture = useRuntimeFixture("work-inbox", { packages: ["providers"] });
 
-it("keeps pending questions and the latest failure per session across inbox pages", async () => {
+it("keeps questions and new failures across inbox pages without duplicating copied failures", async () => {
   const runtime = fixture.client;
   const signal = new AbortController().signal;
   await expect(readWorkInboxRuns(runtime, signal)).resolves.toEqual({
@@ -20,16 +20,36 @@ it("keeps pending questions and the latest failure per session across inbox page
 
   const title = "Older session needing attention";
   const session = await runtime.sessions.create({ title, workspaceId: fixture.workspaceId });
-  const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", { failure: "lostReply" });
-  fixture.providerGate = gate;
-  const failed = await runtime.runs.start({
-    target: await fixture.startTarget(asSessionId(session.card.session.id)),
-    input: [{ kind: "text", text: gate.marker }],
+  async function failRun(id: string) {
+    const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", { failure: "lostReply" });
+    fixture.providerGate = gate;
+    try {
+      const run = await runtime.runs.start({
+        target: await fixture.startTarget(asSessionId(id)),
+        input: [{ kind: "text", text: gate.marker }],
+      });
+      await within(gate.arrived.promise, "the run reaching its provider");
+      gate.release.resolve();
+      await awaitRun(runtime, run);
+      return run.runId;
+    } finally {
+      fixture.providerGate = undefined;
+    }
+  }
+  const failedRunId = await failRun(session.card.session.id);
+  const copyReview = await runtime.history.preview({
+    sessionId: asSessionId(session.card.session.id),
+    historyId: session.card.session.historyId,
+    kind: "fork",
+    boundary: { position: "through", runId: asRunId(failedRunId) },
+    destination: { title: "Copy of the earlier task", workspaceId: fixture.workspaceId },
   });
-  await within(gate.arrived.promise, "the older run reaching its provider");
-  gate.release.resolve();
-  await awaitRun(fixture.client, failed);
-  fixture.providerGate = undefined;
+  const copy = await runtime.history.fork(copyReview);
+  const { card } = await runtime.sessions.get(asSessionId(copy.session.id));
+  expect(card.lastRootOutcome?.kind).toBe("failed");
+  expect(card.lastRootId).toBeTruthy();
+  expect(card.lastRootId).not.toBe(failedRunId);
+  expect(card.session.lastActivityAt).toBe(card.session.createdAt);
 
   const newer = await runtime.sessions.create({
     title: "Release review",
@@ -43,7 +63,7 @@ it("keeps pending questions and the latest failure per session across inbox page
   await awaitRun(fixture.client, opening);
   // Keep the failed session off the first page.
   const fromRunId = asRunId(opening.runId);
-  for (let index = 1; index < 100; index += 1) {
+  for (let index = 2; index < 100; index += 1) {
     const review = await runtime.history.preview({
       sessionId,
       historyId: newer.card.session.historyId,
@@ -61,7 +81,7 @@ it("keeps pending questions and the latest failure per session across inbox page
     requests: [],
     issues: [
       {
-        id: failed.runId,
+        id: failedRunId,
         outcome: { kind: "failed" },
         at: expect.any(String),
         state: "inboxFailed",
@@ -80,7 +100,7 @@ it("keeps pending questions and the latest failure per session across inbox page
   const before = await readWorkInboxRuns(runtime, signal);
   expect(before).toMatchObject({
     requests: [question],
-    issues: [{ id: failed.runId }],
+    issues: [{ id: failedRunId }],
     failures: [],
     stale: false,
   });
@@ -141,6 +161,13 @@ it("keeps pending questions and the latest failure per session across inbox page
   await expect(readWorkInboxRuns(runtime, signal, before)).resolves.toEqual({
     requests: [],
     issues: [],
+    failures: [],
+    stale: false,
+  });
+
+  const next = await failRun(copy.session.id);
+  await expect(readWorkInboxRuns(runtime, signal)).resolves.toMatchObject({
+    issues: [{ id: next, title: copy.session.title }],
     failures: [],
     stale: false,
   });

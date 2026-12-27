@@ -38,7 +38,7 @@ export type { MutationSettler } from "./mutationSettlement";
 export type { Methods } from "./methods";
 export type { PendingComponentCommand } from "./componentJournal";
 export type { StreamingResult } from "./stream";
-export { applySessionChange, withEarlierHistory } from "./sessionView";
+export { applySessionChange, latestSessionOutcome, withEarlierHistory } from "./sessionView";
 export { RunHistoryRemovedError, type RunAdmission } from "./runAdmission";
 export { openingKeyDigest, type RunCommandRecovery } from "./runCommands";
 export { createFlameClient, connectComponentClient } from "./sdk";

@@ -60,8 +60,9 @@ for typed requests. A shared text import can use the following input.
    reviewed method and inspect competing evidence.
 
 **Work inbox** shows open requests and the latest failed, timed-out or lost
-root Run of each idle Session. Starting new work takes the previous issue
-out of the inbox. Open a request to answer in its Session or child transcript.
+root Run of each idle Session. Copying a Session keeps its history without
+duplicating issues. Starting new work takes the previous issue out of the
+inbox. Open a request to answer in its Session or child transcript.
 Open a Run to see its timing, model and failure details. An interrupted refresh
 keeps earlier entries that could not be checked and offers a retry. Sessions
 already read replace their previous results, including resolved issues.

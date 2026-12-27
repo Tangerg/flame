@@ -88,7 +88,9 @@ captured link:
   current permission and preview the chime. Enabling system notifications
   can request browser permission.
 - `/lab/fixture.html?fixture=workspace&state=dock-work-inbox` for a pending
-  question, failed runs and project reviews. Open a run and return with Escape.
+  question, three failed or interrupted runs and project reviews. The copied
+  report retains the original failure in its history only. Open a run and
+  return with Escape.
   Follow a review into the project and back. Use `&target=run-export` for a direct
   link. Escape should return focus to the failed run. Use `&research=unread`
   for partial results and `&inbox=empty` for a clear inbox.

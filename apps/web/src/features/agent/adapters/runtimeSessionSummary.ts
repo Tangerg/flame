@@ -2,6 +2,7 @@ import {
   asSessionId,
   compareRuntimeInstants,
   isErrorType,
+  latestSessionOutcome,
   type FlameClient,
   type SessionCard,
   type SessionInfo,
@@ -92,19 +93,12 @@ async function summary(
   known?: Workspace,
   signal?: AbortSignal,
 ): Promise<AgentSessionSummary> {
-  const { session, activity, preferences, lastRootId, lastRootOutcome } = card;
+  const { session, activity, preferences, lastRootId } = card;
   const workspace =
     known ??
     (session.workspaceId ? await getWorkspace(client, session.workspaceId, signal) : undefined);
   const childFailures = card.hasFailedChild ? await failedChildren(client, card, signal) : [];
-  // A copied root precedes the new conversation. It cannot create unread work there.
-  const outcome =
-    activity === "idle" &&
-    lastRootOutcome &&
-    lastRootId &&
-    compareRuntimeInstants(session.lastActivityAt, session.createdAt) > 0
-      ? { runId: lastRootId, type: lastRootOutcome.kind, activityAt: session.lastActivityAt }
-      : undefined;
+  const latest = latestSessionOutcome(card);
   return {
     id: session.id,
     historyId: session.historyId,
@@ -114,7 +108,13 @@ async function summary(
     title: session.title,
     status: activity,
     preferences,
-    ...(outcome && { lastRootOutcome: outcome }),
+    ...(latest && {
+      lastRootOutcome: {
+        runId: latest.runId,
+        type: latest.outcome.kind,
+        activityAt: latest.activityAt,
+      },
+    }),
     ...(childFailures.length && { childFailures }),
     workspace: {
       id: session.workspaceId,

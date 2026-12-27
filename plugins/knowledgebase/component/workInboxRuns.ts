@@ -1,4 +1,8 @@
 import type { WorkbenchContext } from "@flame/component-sdk";
+import {
+  compareRuntimeInstants,
+  latestSessionOutcome,
+} from "@flame/runtime-client";
 import type { Outcome, Request } from "@flame/runtime-client/wire";
 
 export function runAttention(outcome?: Outcome) {
@@ -46,37 +50,30 @@ export async function readWorkInboxRuns(
   const failures: unknown[] = [];
   let stale = false;
   try {
-    await runtime.sessions
-      .list({}, signal)
-      .autoPagingEach(
-        ({
-          session,
+    await runtime.sessions.list({}, signal).autoPagingEach((card) => {
+      const { session, openRequests, activeRootId } = card;
+      unread.delete(session.id);
+      if (activeRootId || openRequests) {
+        active.set(session.id, {
+          title: session.title,
+          root: activeRootId,
           openRequests,
-          activeRootId,
-          lastRootId,
-          lastRootOutcome,
-        }) => {
-          unread.delete(session.id);
-          if (activeRootId || openRequests) {
-            active.set(session.id, {
-              title: session.title,
-              root: activeRootId,
-              openRequests,
-            });
-            return;
-          }
-          const state = runAttention(lastRootOutcome);
-          if (state && lastRootId && lastRootOutcome)
-            issues.push({
-              id: lastRootId,
-              sessionId: session.id,
-              title: session.title,
-              at: session.lastActivityAt,
-              outcome: lastRootOutcome,
-              state,
-            });
-        },
-      );
+        });
+        return;
+      }
+      const latest = latestSessionOutcome(card);
+      if (!latest) return;
+      const state = runAttention(latest.outcome);
+      if (state)
+        issues.push({
+          id: latest.runId,
+          sessionId: session.id,
+          title: session.title,
+          at: latest.activityAt,
+          outcome: latest.outcome,
+          state,
+        });
+    });
     unread.clear();
   } catch (error) {
     signal.throwIfAborted();
@@ -120,7 +117,7 @@ export async function readWorkInboxRuns(
   }
   return {
     requests,
-    issues: issues.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
+    issues: issues.sort((a, b) => compareRuntimeInstants(b.at, a.at)),
     failures,
     stale,
   };

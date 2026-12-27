@@ -45,14 +45,19 @@ export function visualWorkInbox(
   state: "ready" | "interrupted",
   publish: () => void,
 ) {
-  const failed = ended("run-export", 1, {
+  const rejection: Outcome = {
     kind: "failed",
     problem: {
       code: "provider_rejected",
       recovery: "review",
       message: "model provider: provider_rejected",
     },
-  });
+  };
+  const failed = ended("run-export", 1, rejection);
+  const copied = ended("run-export-copy", 1, rejection);
+  const copy = session(copied, "Review the copied report");
+  const createdAt = new Date(VISUAL_NOW - 300_000).toISOString();
+  copy.session = { ...copy.session, createdAt, updatedAt: createdAt, lastActivityAt: createdAt };
   const timedOut = ended("run-report", 3, { kind: "timedOut" });
   const lost = ended("run-migration", 25, {
     kind: "lost",
@@ -60,9 +65,10 @@ export function visualWorkInbox(
     detail: "The runtime restarted during the migration.",
   });
   const root = snapshot.runs.find((value) => !value.parentRunId);
-  const runs = [failed, timedOut, lost, ...snapshot.runs];
+  const runs = [failed, copied, timedOut, lost, ...snapshot.runs];
   const sessions = [
     ...(root ? [session(root, "Choose checks for the release", snapshot.requests?.length)] : []),
+    copy,
     session(failed, "Extract tables from the annual report"),
     session(timedOut, "Update the weekly usage report"),
     session(lost, "Migrate archived invoices"),
@@ -72,10 +78,10 @@ export function visualWorkInbox(
   return {
     sessions,
     page({ cursor }: ListSessionsRequest = {}) {
-      if (!cursor) return { items: sessions.slice(0, 2), next: "older" };
+      if (!cursor) return { items: sessions.slice(0, 3), next: "older" };
       if (unavailable.delete("sessions"))
         throw new VisualRefusal("internal", "The next page of sessions could not be read.");
-      return { items: sessions.slice(2) };
+      return { items: sessions.slice(3) };
     },
     requests() {
       if (unavailable.delete("requests"))

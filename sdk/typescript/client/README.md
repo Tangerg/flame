@@ -68,6 +68,9 @@ and principal that returned it.
   reconnect. Abort or return the iterator to unsubscribe.
 - `sessions.list` returns the favorite flag and its version in `card.preferences`.
   Pass that version to `sessions.setFavorite` when the user acts on the card.
+  Use `latestSessionOutcome(card)` to report the last root Run that finished in
+  this Session. It returns nothing while work is active or when the only results
+  belong to history copied into the Session.
 - Use the displayed Session's ID and history ID for `history.preview`. For a fork
   that depends on the current source settings, also pass `card.session.version`
   as `sourceVersion`. Pass that review to `history.fork`.
