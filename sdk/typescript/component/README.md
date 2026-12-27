@@ -64,7 +64,8 @@ const reports = useRuntimeSnapshot(
 
 Keep showing the last value when a later read fails. `SnapshotStatus` fills in
 for the first value, says that the last one may be out of date, and gives the
-reason a read failed with a way to try again. After a command, `adopt` shows its
+reason a read failed with a way to try again. Set `finalFocus` to the field
+that should take over when the focused retry button disappears. After a command, `adopt` shows its
 reply before the read it causes. Pass no topics to read something that never
 changes.
 

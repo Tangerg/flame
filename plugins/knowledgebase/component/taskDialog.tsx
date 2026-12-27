@@ -1,14 +1,11 @@
 import { confirmationIssue, type WorkbenchContext } from "@flame/component-sdk";
+import { CorrectDialog } from "./correctDialog";
 import type { DialogProps } from "./dialogProps";
-import {
-  CorrectDialog,
-  DeleteDialog,
-  MaterialDialog,
-  MoveDialog,
-} from "./materialDialogs";
+import { DeleteDialog, MaterialDialog, MoveDialog } from "./materialDialogs";
 import type { Claim, Material } from "./operations";
 import { refusalCode } from "./refusals";
 import type { Task } from "./tasks";
+import type { MaterialReading } from "./useMaterial";
 import { AcceptDialog } from "./workDialog";
 
 /** What a task came to, said once its command is carried out. */
@@ -20,6 +17,7 @@ export interface Ended {
 /** The dialog of a task, which ends with its command. */
 export function TaskDialog({
   task,
+  reading,
   materials,
   claims,
   context,
@@ -29,6 +27,7 @@ export function TaskDialog({
   ...dialog
 }: DialogProps & {
   task: Task;
+  reading: MaterialReading;
   materials: readonly Material[];
   claims: readonly Claim[];
   context: WorkbenchContext;
@@ -166,8 +165,10 @@ export function TaskDialog({
       return (
         <CorrectDialog
           {...dialog}
-          {...task}
-          material={latest ?? material}
+          context={context}
+          task={task}
+          latest={latest}
+          reading={reading}
           onSave={(text, base) =>
             void send(
               "correctPage",

@@ -19,6 +19,10 @@ Reading a stored source requires no embedding.
   choose **Copy research reference** and paste it under **Add material**. Use a
   complete retained extraction. For a document without readable text, supply a
   transcription of page 1. Correct other pages against the original page.
+  A correction keeps changes to other pages. If the same page has been
+  edited elsewhere, compare the two texts and continue editing the one you
+  choose. Save it separately. A different source PDF or preview requires a
+  new correction.
 - **Visibility** includes shared documents and those in the selected Project.
   Omitting the Project selects the shared library. A model can use only its
   Run's captured Project. A PDF stays with the Project that granted access.

@@ -114,6 +114,29 @@ func TestResearchImportsImageOnlyPDFWithManualPageText(t *testing.T) {
 		"project": study.project, "id": material, "expectedRevision": 1, "page": 2, "text": "No additional terms.",
 	}, fixtureCommandKey("correct-second-page"))
 	assertCurrent(2, nil)
+
+	edit := map[string]any{
+		"project": study.project, "id": material, "expectedRevision": 1, "page": 2, "text": "Outdated transcription.",
+	}
+	refused = study.refusal(testsupport.KnowledgebaseCorrectPdfPageV1Method, edit, fixtureCommandKey("reject-stale-correction"))
+	if refused.Code != "revision_conflict" {
+		t.Fatalf("correcting an older revision = %+v, want revision_conflict", refused)
+	}
+	assertCurrent(2, nil)
+	const revisedFirst = "Supply quote A-108\nA7    120    USD 420.00"
+	study.call(testsupport.KnowledgebaseCorrectPdfPageV1Method, map[string]any{
+		"project": study.project, "id": material, "expectedRevision": 2, "page": 1, "text": revisedFirst,
+	}, fixtureCommandKey("correct-first-page"))
+	assertCurrent(3, nil)
+	for index, want := range []string{revisedFirst, "No additional terms."} {
+		page := study.call(testsupport.KnowledgebaseReadV2Method, map[string]any{
+			"project": study.project, "id": material, "page": index + 1,
+		}, "")
+		var current testsupport.KnowledgebaseReadV2Output
+		if json.Unmarshal(page.Output, &current) != nil || current.Document == nil || current.Document.Revision.String() != "3" || current.Text != want {
+			t.Fatalf("corrected page %d = %+v, want revision 3 with %q", index+1, page, want)
+		}
+	}
 }
 
 func TestResearchIndexesLongPDFThroughItsLastPage(t *testing.T) {

@@ -88,7 +88,14 @@ export function Research({
   const material = materials.find(
     ({ id }) => opened?.part === "materials" && id === opened.id,
   );
-  const reading = useMaterial(context, operations, projectId, opened, material);
+  const reading = useMaterial(
+    context,
+    operations,
+    projectId,
+    opened,
+    material,
+    listing.reload,
+  );
   const [typed, setTyped] = useState("");
   const [draft, setDraft, draftIssue] = useDraft(
     context,
@@ -594,6 +601,7 @@ export function Research({
         {task && (
           <TaskDialog
             task={task}
+            reading={reading}
             materials={materials}
             claims={claims}
             context={context}

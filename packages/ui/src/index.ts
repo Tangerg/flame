@@ -23,7 +23,9 @@ export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
 export {
   TextEditorDialog,
+  TextEditorField,
   type TextEditorDialogProps,
+  type TextEditorFieldProps,
 } from "./text-editor-dialog";
 export {
   Dropdown,

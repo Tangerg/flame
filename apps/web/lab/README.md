@@ -133,6 +133,11 @@ captured link:
   Project. A refusal keeps the chosen destination visible and blocks another
   submission. Close the dialog and check focus on More. With `&research=lost`,
   the same move succeeds. Check its result without sending a second move.
+  With `&research=correction`, enter text on page 3 of Annual report 2025.
+  Save, compare the two versions, choose one and continue editing before
+  saving. Use `&research=page-retry` to interrupt the comparison read,
+  `&research=other-page` for an independent correction and
+  `&research=new-pdf` for a replacement preview that locks the editor.
 - On `state=dock-agent-memory-recorded&memory=checking`, approve the
   second pending memory. The result check stays above the list when the
   item moves. Check three times to see a failed lookup, a pending result

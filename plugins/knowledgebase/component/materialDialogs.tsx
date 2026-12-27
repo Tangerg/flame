@@ -16,7 +16,6 @@ import {
   SegmentedControl,
   Select,
   TextArea,
-  TextEditorDialog,
 } from "@flame/ui";
 import { running, type DialogProps } from "./dialogProps";
 import { DocumentField } from "./documentField";
@@ -355,68 +354,6 @@ export function DeleteDialog({
       finalFocus={finalFocus}
       onConfirm={onDelete}
       onCancel={onClose}
-    />
-  );
-}
-
-/** Writes what a page of a PDF says, where its text was read wrongly or not at all. */
-export function CorrectDialog({
-  material: { revision },
-  page,
-  text: read,
-  base: started,
-  onSave,
-  ...dialog
-}: DialogProps & {
-  material: Material;
-  page: number;
-  text: string;
-  base: number;
-  onSave(text: string, base: number): void;
-}) {
-  const { command, t } = dialog;
-  const [text, setText] = useState(read);
-  const [base, setBase] = useState(started);
-  const [sent, setSent] = useState(false);
-  const isOvertaken = revision !== base && !command.busy;
-  return (
-    <TextEditorDialog
-      {...running(dialog)}
-      title={t("page.correct.title", { page })}
-      description={t("page.correct.hint")}
-      feedback={
-        isOvertaken ? (
-          <Notice
-            status="warning"
-            action={{
-              label: t("page.overtaken.go"),
-              onClick: () => {
-                command.dismiss();
-                setBase(revision);
-              },
-            }}
-          >
-            {t("page.overtaken")}
-          </Notice>
-        ) : (
-          <CommandStatus command={command} explain={refusalText} t={t} />
-        )
-      }
-      disabled={command.busy || isOvertaken}
-      readOnly={command.unanswered}
-      font="mono"
-      submitLabel={t("common.save")}
-      value={text}
-      onValueChange={(text) => {
-        // What is written from now on is not part of an unanswered command.
-        command.leave();
-        setText(text);
-      }}
-      error={sent && !text.trim() ? t("page.correct.missing") : undefined}
-      onSubmit={() => {
-        setSent(true);
-        if (text.trim()) onSave(text, base);
-      }}
     />
   );
 }

@@ -27,6 +27,10 @@ const VISUAL_RESEARCH_STATES = [
   "conflict",
   "lost",
   "pages",
+  "correction",
+  "other-page",
+  "new-pdf",
+  "page-retry",
   // The deliverables cannot be read.
   "unread",
 ] as const;
@@ -506,6 +510,15 @@ export class VisualResearch {
       throw new VisualRefusal("unavailable", "The page could not be read.");
     }
     const kept = this.#find(id, METHODS.material);
+    if (
+      this.#mishap === "page-retry" &&
+      kept.id === "report" &&
+      kept.texts.length > 1 &&
+      !revision
+    ) {
+      this.#mishap = undefined;
+      throw new VisualRefusal("unavailable", "The current page could not be read.");
+    }
     const text = kept.texts[(revision ?? kept.texts.length) - 1];
     const pages = pagesOf(text ?? "");
     if (text === undefined || page > pages.length)
@@ -595,9 +608,33 @@ export class VisualResearch {
     return this.#header(kept);
   }
 
-  #correct({ id, page, text }: Input<"correctPage">) {
-    const kept = this.#find(id, METHODS.correctPage);
+  #correct(input: Input<"correctPage">) {
+    const { page, text } = input;
+    const kept = this.#current(input, METHODS.correctPage);
     const pages = pagesOf(kept.texts.at(-1)!);
+    const change = this.#mishap;
+    if (
+      change === "correction" ||
+      change === "other-page" ||
+      change === "new-pdf" ||
+      change === "page-retry"
+    ) {
+      if (change === "new-pdf" && kept.pdf) kept.pdf.render = "d".repeat(64);
+      else {
+        const index = change === "other-page" ? page % pages.length : page - 1;
+        pages[index] = "Net revenue reached EUR 91.1 million, up 14.6 %.";
+      }
+      kept.texts.push(`${pages.join("\f")}\f`);
+      if (change !== "page-retry") {
+        this.#mishap = undefined;
+        this.changed();
+      }
+      return refuse(
+        "revision_conflict",
+        "knowledge base: document revision changed",
+        METHODS.correctPage,
+      );
+    }
     pages[page - 1] = text;
     kept.texts.push(`${pages.join("\f")}\f`);
     return this.#header(kept);

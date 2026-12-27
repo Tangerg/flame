@@ -162,7 +162,7 @@ export function MaterialPage({
       passage: next,
     });
   const correct = (opener: HTMLElement) =>
-    onTask({ kind: "correct", material, base: revision, page, text }, opener);
+    onTask({ kind: "correct", material, page, text }, opener);
   const showOriginal =
     pdf &&
     pages !== undefined &&

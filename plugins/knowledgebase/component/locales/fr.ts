@@ -63,9 +63,14 @@ export const fr = {
   "page.correct.hint":
     "Fiez-vous à la page d’origine. Le PDF lui-même ne change pas.",
   "page.correct.missing": "Saisissez le texte de la page.",
-  "page.overtaken":
-    "Cette source a une version plus récente. L’enregistrement y remplacera le texte de cette page.",
-  "page.overtaken.go": "Utiliser la nouvelle version",
+  "page.changed": "Le texte de cette page a été modifié ailleurs.",
+  "page.compare": "Comparer les versions",
+  "page.continue": "Continuer à modifier",
+  "page.unsaved":
+    "Le document a été modifié ailleurs. Enregistrez cette page à nouveau.",
+  "page.same": "Ce texte est déjà enregistré.",
+  "page.replaced":
+    "Le PDF d’origine ou son aperçu a changé. Rouvrez la page pour vérifier le texte original.",
   "passage.clear": "Annuler la sélection",
   "passage.conclude": "Rédiger une conclusion",
   "passage.add": "Ajouter à la conclusion",

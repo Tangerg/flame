@@ -1,4 +1,4 @@
-import { Notice, SkeletonList } from "@flame/ui";
+import { Notice, type NoticeAction, SkeletonList } from "@flame/ui";
 import { failureText } from "./errorText";
 import type { Translate } from "./translate";
 
@@ -6,6 +6,7 @@ import type { Translate } from "./translate";
 export function SnapshotStatus({
   snapshot: { value, error, loading, reload },
   failed,
+  finalFocus,
   explain = failureText,
   t,
 }: {
@@ -17,6 +18,7 @@ export function SnapshotStatus({
   };
   /** The heading while there is no answer at all. */
   failed: string;
+  finalFocus?: NoticeAction["finalFocus"];
   /** Says why in the words of a provider whose refusals are known. */
   explain?(error: unknown, t: Translate): string;
   t: Translate;
@@ -29,6 +31,7 @@ export function SnapshotStatus({
       title={value === undefined ? failed : t("common.outOfDate")}
       action={{
         label: t("common.retry"),
+        finalFocus,
         onClick: reload,
         isPending: loading,
       }}

@@ -11,6 +11,7 @@ export function useMaterial(
   project: string,
   opened: Opened | undefined,
   head: Material | undefined,
+  refreshList: () => void,
 ) {
   const wanted =
     opened?.part === "materials" && head
@@ -35,6 +36,23 @@ export function useMaterial(
     value.document.revision === wanted.revision;
   const error = reading.lastReadSubject === subject ? reading.error : undefined;
   return {
+    follows(id: string, page: number) {
+      return wanted?.id === id && wanted.page === page && !opened?.revision;
+    },
+    async readLatest(id: string, page: number, signal: AbortSignal) {
+      const current = await operations.ask(
+        "material",
+        { project, id, page },
+        signal,
+      );
+      if (
+        !signal.aborted &&
+        head?.id === id &&
+        current.document.revision > head.revision
+      )
+        refreshList();
+      return current;
+    },
     error,
     loading: reading.loading,
     reload: reading.reload,

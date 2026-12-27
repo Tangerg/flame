@@ -60,9 +60,14 @@ export const de = {
   "page.correct.hint":
     "Richte dich nach der Originalseite. Das PDF selbst ändert sich nicht.",
   "page.correct.missing": "Schreib auf, was auf der Seite steht.",
-  "page.overtaken":
-    "Die Quelle hat eine neuere Version. Speichern ersetzt dort den Text dieser Seite.",
-  "page.overtaken.go": "Neue Version verwenden",
+  "page.changed": "Der Text dieser Seite wurde an anderer Stelle geändert.",
+  "page.compare": "Versionen vergleichen",
+  "page.continue": "Weiter bearbeiten",
+  "page.unsaved":
+    "Das Dokument wurde andernorts geändert. Speichere diese Seite erneut.",
+  "page.same": "Dieser Text ist bereits gespeichert.",
+  "page.replaced":
+    "Das PDF oder die Vorschau wurde ersetzt. Öffne die Seite erneut und prüfe den Originaltext.",
   "passage.clear": "Auswahl aufheben",
   "passage.conclude": "Erkenntnis festhalten",
   "passage.add": "Zur Erkenntnis hinzufügen",

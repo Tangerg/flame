@@ -60,9 +60,13 @@ export const en = {
   "page.correct.hint":
     "Go by the original page. The PDF itself stays as it is.",
   "page.correct.missing": "Write what the page says.",
-  "page.overtaken":
-    "The material has a newer version. Saving replaces the text of this page there.",
-  "page.overtaken.go": "Go on with it",
+  "page.changed": "The text on this page changed elsewhere.",
+  "page.compare": "Compare versions",
+  "page.continue": "Continue editing",
+  "page.unsaved": "The document changed elsewhere. Save this page again.",
+  "page.same": "This text is already saved.",
+  "page.replaced":
+    "The source PDF or its preview changed. Reopen the page to check the original.",
   "passage.clear": "Clear the selection",
   "passage.conclude": "Draw a conclusion",
   "passage.add": "Add to the conclusion",

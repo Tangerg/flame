@@ -141,6 +141,9 @@ props for the accessible name and description.
 Use `RevisionChoice` for a field changed in both a draft and its saved
 version. Give each option its action and full text. Start without a choice
 and keep the answer only for the two versions that were compared.
+For a text correction, keep the same `FormDialog` open while switching
+between `RevisionChoice` and `TextEditorField`. Bring the chosen text back
+to the editor for review before saving it.
 
 `ChoiceField` labels its own options. Pass `compact` for short choices.
 Filtering keeps all selections and names those outside the results through

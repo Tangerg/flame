@@ -58,9 +58,14 @@ export const ko = {
   "page.correct.hint":
     "원본 페이지를 기준으로 하세요. PDF 자체는 바뀌지 않습니다.",
   "page.correct.missing": "이 페이지의 텍스트를 입력하세요.",
-  "page.overtaken":
-    "이 자료에 새 버전이 있습니다. 저장하면 새 버전에서 이 페이지의 텍스트가 바뀝니다.",
-  "page.overtaken.go": "새 버전에 저장",
+  "page.changed": "다른 곳에서 이 페이지의 텍스트를 수정했습니다.",
+  "page.compare": "텍스트 비교",
+  "page.continue": "계속 편집",
+  "page.unsaved":
+    "다른 곳에서 자료를 수정했습니다. 이 페이지를 다시 저장하세요.",
+  "page.same": "이미 저장된 텍스트입니다.",
+  "page.replaced":
+    "원본 PDF 또는 미리보기가 변경되었습니다. 페이지를 다시 열어 원문을 확인하세요.",
   "passage.clear": "선택 해제",
   "passage.conclude": "결론 쓰기",
   "passage.add": "결론에 추가",
