@@ -96,7 +96,7 @@ func (c *promptCompletion) equip(editor *kit.Editor) completedEditor {
 	return completedEditor{Editor: editor, popup: base.NewCompletion(base.CompletionConfig{
 		Look: c.theme.Look(), Keys: c.choices, ClickAccept: true, Editor: draft, Source: c.lookup,
 		Row:          c.candidateRow,
-		CurrentToken: func() (base.Token, bool) { return c.currentToken(draft) },
+		CurrentToken: func() (base.Token, bool) { return c.currentToken(editor) },
 		Accept: func(candidate base.Candidate, token base.Token) {
 			if token.Trigger.Prefix == fileCompletionPrefix {
 				files, err := c.files()
@@ -158,11 +158,14 @@ func (c *promptCompletion) replaceCommands(replace func()) {
 	}
 }
 
-func (c *promptCompletion) currentToken(editor *base.Editor) (base.Token, bool) {
-	if c.prompt != nil && c.prompt.composer.recall != nil {
+func (c *promptCompletion) currentToken(editor *kit.Editor) (base.Token, bool) {
+	// Restoring a draft can move the cursor before the editor takes over
+	// the composer. Only the active editor owns its completion callbacks.
+	if c.editor.Editor != editor || c.prompt != nil && c.prompt.composer.recall != nil {
 		return base.Token{}, false
 	}
-	token, ok := editor.TokenAtCursor(
+	draft := editor.Controller()
+	token, ok := draft.TokenAtCursor(
 		base.Trigger{Prefix: commandPrefix},
 		base.Trigger{Prefix: fileCompletionPrefix},
 	)
@@ -172,7 +175,7 @@ func (c *promptCompletion) currentToken(editor *base.Editor) (base.Token, bool) 
 	if token.Line != 0 {
 		return base.Token{}, false
 	}
-	prefix := editor.Session().Capture(0, token.PrefixStart())
+	prefix := draft.Session().Capture(0, token.PrefixStart())
 	before := prefix.Project(func(_ base.ElementID, kind base.ElementKind, label string) string {
 		if kind == fileElement {
 			return ""
