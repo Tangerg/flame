@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
@@ -113,15 +114,12 @@ func (a *app) setWindowTitle() {
 
 // announceAway tells of sessions behind the one on the page. That one keeps its
 // voice input and its own signals.
-func (a *app) announceAway(asking []conversation.Session) {
+func (a *app) announceAway(asking *protocol.SessionCard) {
 	a.prompt.Element().Invalidate()
-	if len(asking) == 0 {
+	if asking == nil {
 		return
 	}
-	message := countedNoun(len(asking), "session") + " need your input"
-	if len(asking) == 1 {
-		message = cmp.Or(statusLineText(asking[0].Title), "1 session") + " needs your input"
-	}
+	message := cmp.Or(statusLineText(asking.Title), "1 session") + " needs your input"
 	a.raiseAttention(attentionSignal{priority: attentionInformational, marker: "action required", notification: message})
 }
 

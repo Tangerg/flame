@@ -26,7 +26,7 @@ func (r *Connection) PrepareStart(ctx context.Context, destination authoring.Des
 		}
 		return protocol.StartTarget{Kind: protocol.StartNew, Opening: create}, nil
 	}
-	session, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: destination.SessionID})
+	session, err := r.sessionInfo(ctx, destination.SessionID)
 	if err != nil {
 		return protocol.StartTarget{}, classifyError(err)
 	}

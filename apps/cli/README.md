@@ -633,7 +633,10 @@ When a session you have left or an agent you have dispatched needs a decision,
 or its queue waits after a Run that did not complete, the row below the
 composer says so with the key for the dashboard, as in
 `ctrl+\ 1 session waiting`. An unfocused terminal also sends a notification.
-The dashboard counts both as waiting and lists them first.
+The dashboard counts both as waiting and lists them first. If another
+client starts a Run in a session with a paused queue, the reminder for
+that queue disappears until the session is idle again. Each session
+reports its own requests as they arrive.
 
 A session without a title goes by the draft that waits in it. Sessions that
 were opened and left without a word are not listed, here or in the dashboard. A

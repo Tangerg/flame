@@ -46,8 +46,8 @@ type sessionBrowser struct {
 
 	notices  notices
 	switchTo func(string)
-	// awaited gets the away sessions that have come to wait since the last read.
-	awaited func([]conversation.Session)
+	// A nil update refreshes the count without another notification.
+	awaited func(*protocol.SessionCard)
 }
 
 func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
@@ -56,7 +56,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 	}
 	pane := &sessionCenterPane{
 		theme: b.theme, keys: sessionKeys(), currentID: b.session.Info.ID, dashboard: dashboard,
-		queue: b.workbench.Queue(), queueRests: b.queueRests, unsent: b.unsent,
+		queue: b.workbench.Queue(), needsInput: b.needsInput, unsent: b.unsent,
 		untouched: b.untouched, rowsChanged: b.refreshPreview, dismiss: b.dismissCatalog,
 		loadMore: b.loadMoreSessions, toggleFavorite: b.toggleSessionFavorite, rename: b.openSessionRename, delete: b.openSessionDelete,
 	}
@@ -254,7 +254,7 @@ func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) 
 			}
 			delete(b.agentDrafts, agentTarget{sessionID: id})
 			delete(b.promptDrafts, id)
-			delete(b.away, id)
+			b.forgetAway(id)
 			b.refreshOpenCatalog()
 			if err := b.workbench.ForgetSession(id); err != nil {
 				b.warn("the session is deleted, but its local drafts are not: " + err.Error())

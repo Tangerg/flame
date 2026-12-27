@@ -143,13 +143,30 @@ func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.Se
 	return *saved, nil
 }
 
+func (r *Connection) sessionInfo(ctx context.Context, id string) (*protocol.SessionInfo, error) {
+	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: id})
+	if err != nil {
+		return nil, err
+	}
+	if current == nil || current.ID != id {
+		return nil, runtimeContractViolation("session lookup did not return %q", id)
+	}
+	return current, nil
+}
+
+// Activity belongs to the Session. Its workspace need not be reachable.
+func (r *Connection) ReadSessionCard(ctx context.Context, id string) (protocol.SessionCard, error) {
+	current, err := r.sessionInfo(ctx, id)
+	if err != nil {
+		return protocol.SessionCard{}, classifyError(err)
+	}
+	return current.SessionCard, nil
+}
+
 func (r *Connection) ReadSessionInfo(ctx context.Context, sessionID string) (conversation.Session, error) {
-	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: sessionID})
+	current, err := r.sessionInfo(ctx, sessionID)
 	if err != nil {
 		return conversation.Session{}, classifyError(err)
-	}
-	if current == nil || current.ID != sessionID {
-		return conversation.Session{}, runtimeContractViolation("session lookup did not return %q", sessionID)
 	}
 	bound, err := r.sessionWorkspace(ctx, current.WorkspaceID)
 	if err != nil {
@@ -220,7 +237,7 @@ func (r *Connection) previewFork(ctx context.Context, input conversation.ForkSes
 	// Only a command by ID has no observed source. Resolve it after the journal
 	// has had a chance to recover an earlier fork, even if its source is gone.
 	if source == nil {
-		info, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: input.SessionID})
+		info, err := r.sessionInfo(ctx, input.SessionID)
 		if err != nil {
 			return protocol.Preview{}, err
 		}

@@ -145,7 +145,7 @@ func (r *Connection) PreviewImport(ctx context.Context, source session.Document,
 		return empty, err
 	}
 	in := protocol.PreviewRestoreRequest{Mode: protocol.RestoreCreate, WorkspaceID: workspaceID}
-	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: archive.Session.ID})
+	current, err := r.sessionInfo(ctx, archive.Session.ID)
 	if err == nil {
 		in.Mode = protocol.RestoreReplace
 		in.Existing = &protocol.SessionKey{SessionID: current.ID, HistoryID: current.HistoryID}

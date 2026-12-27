@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
@@ -165,6 +166,120 @@ func TestTerminalRelocationKeepsTheSelectedRemoteDirectory(t *testing.T) {
 	if err != nil || snapshot.Workspace.Path != selected {
 		t.Fatalf("relocated workspace = %q, %v, want %q", snapshot.Workspace.Path, err, selected)
 	}
+}
+
+func TestPausedQueueNeedsAttentionOnlyWhileItsSessionIsIdle(t *testing.T) {
+	provider := httptest.NewServer(runtimefixture.StreamReply(t, nil))
+	t.Cleanup(provider.Close)
+	var workspaceUnavailable atomic.Bool
+	connection, session := terminalProxy(t, provider.URL, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
+		if workspaceUnavailable.Load() && req.Header.Get("X-Method") == "workspaces.list" {
+			http.Error(w, "workspace lookup unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		next.ServeHTTP(w, req)
+	})
+	host, _, store := runUIFromConfig(t, sessionNavigationConfig(connection, session))
+	host.Shows(t, "Ask flame")
+	invokeTerminalAction(t, host, "first review")
+	host.Shows(t, "Inspecting")
+	invokeTerminalAction(t, host, "hold this follow-up")
+	host.Shows(t, "1 queued")
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	target := targetAfterStop(t, ctx, connection, session.ID, func() { pressTerminalStop(t, host) })
+	host.Shows(t, "Canceled")
+	invokeTerminalAction(t, host, "/new")
+	host.Shows(t, "Quick actions")
+	host.Shows(t, "1 session waiting")
+
+	// A catalog change can report activity even when workspace details are unavailable.
+	workspaceUnavailable.Store(true)
+	opened, err := connection.StartRun(authoring.StartRun{
+		Target: target, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "another client is working"}},
+	}).Begin(ctx, connection.NewCommand())
+	if err != nil {
+		t.Fatal(err)
+	}
+	host.Hides(t, "1 session waiting")
+	workspaceUnavailable.Store(false)
+	view, err := connection.GetSession(ctx, session.ID)
+	if err != nil || view.Info.ActiveRootID != opened.RootRunID {
+		t.Fatalf("active Run = %q, want %q: %v", view.Info.ActiveRootID, opened.RootRunID, err)
+	}
+	if _, err := connection.CancelRun(ctx, view.CancelRequest(opened.RootRunID, "the other client stopped")); err != nil {
+		t.Fatal(err)
+	}
+	host.Shows(t, "1 session waiting")
+	if n := store().Queue().WaitingCount(session.ID); n != 1 {
+		t.Fatalf("queued prompts after the other Run = %d", n)
+	}
+	current, err := connection.ReadSessionInfo(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := connection.DeleteSession(ctx, current.Deletion()); err != nil {
+		t.Fatal(err)
+	}
+	host.Hides(t, "1 session waiting")
+}
+
+func TestSlowQueueStatusDoesNotHideAnotherSessionsQuestion(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(runtimefixture.ServeInteractiveModel))
+	t.Cleanup(provider.Close)
+	connection, source := openTerminalIntegrationRuntime(t, provider.URL)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	other, err := connection.CreateSession(ctx, source.Workspace.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const title = "Other review"
+	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{SessionID: other.ID, Version: other.Version, Title: new(title)}); err != nil {
+		t.Fatal(err)
+	}
+	directory := t.TempDir()
+	seedEditedPrompt(t, directory, source.ID, "pending reply")
+	reads, release := make(chan context.Context, 1), make(chan struct{})
+	backend := &heldAwayRead{Connection: connection, id: source.ID, read: heldSessionRead{captured: reads, release: release}}
+	config := sessionNavigationConfig(backend, source)
+	config.OpenWorkbench = persistentTestWorkbench(directory)
+	host, _, _ := runUIFromConfig(t, config)
+	host.Shows(t, "1 queued")
+	invokeTerminalAction(t, host, "/sessions")
+	host.Shows(t, "search sessions")
+	openSessionByTitle(t, host, title)
+	host.Shows(t, "Flame  "+title)
+	awaitSessionRead(t, ctx, reads, "the paused queue's session")
+	invokeTerminalAction(t, host, "/new")
+	host.Hides(t, "Flame  "+title)
+	host.Shows(t, "Quick actions")
+	target, err := connection.PrepareStart(ctx, authoring.Destination{SessionID: other.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connection.StartRun(authoring.StartRun{
+		Target: target, Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "exercise the question branch"}},
+	}).Begin(ctx, connection.NewCommand()); err != nil {
+		t.Fatal(err)
+	}
+	host.Shows(t, "1 session waiting")
+	close(release)
+	host.Shows(t, "2 sessions waiting")
+}
+
+type heldAwayRead struct {
+	*runtimebinding.Connection
+	id   string
+	read heldSessionRead
+}
+
+func (h *heldAwayRead) ReadSessionCard(ctx context.Context, id string) (protocol.SessionCard, error) {
+	session, err := h.Connection.ReadSessionCard(ctx, id)
+	if id == h.id && err == nil {
+		err = h.read.wait(ctx)
+	}
+	return session, err
 }
 
 func TestTerminalSessionEditsPreserveUnseenChangesFromAnotherClient(t *testing.T) {

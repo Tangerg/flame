@@ -70,7 +70,7 @@ var (
 	runtimeStatusOperation        = latestSlot()
 	sessionCatalogOperation       = exclusiveSlot("session list")
 	sessionPreviewOperation       = latestSlot()
-	awaySessionsOperation         = latestSlot()
+	awaySessionOperation          = latestSlot()
 	voiceOperation                = exclusiveSlot("voice input")
 	approvalModeReadOperation     = latestSlot()
 	approvalModeOperation         = exclusiveSlot("approval mode change")

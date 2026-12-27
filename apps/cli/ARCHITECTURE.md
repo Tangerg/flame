@@ -161,9 +161,12 @@ editor. If the user has already written a draft, keep the input in history.
   attached Session. The session picker and dashboard share the selected
   session preview. Only attaching changes the active Session.
   [Away sessions](internal/delivery/terminal/away_sessions.go) are the ones
-  this terminal has left or given work. Runtime's catalog says which of them
-  ask the user for something. The dashboard can observe other Sessions and
-  submit to their queues. [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
+  this terminal has left or given work. A `sessions` catalog notification
+  refreshes the affected Session card independently of its workspace and
+  other Sessions. The prompt and dashboard count a pending decision or
+  an idle Session with a paused queue as waiting.
+  The dashboard can observe other Sessions and submit to their queues.
+  [Background dispatch](internal/delivery/terminal/agent_dispatch.go)
   advances queues that the user wrote to from the dashboard or left behind a
   Run. A steering command follows its Session across visits. Background
   dispatch settles the same instructions against its view before taking

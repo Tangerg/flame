@@ -41,7 +41,7 @@ func (a *app) applyRuntimeInvalidation(event protocol.CatalogEvent) {
 	} else if a.sessions.dashboardOpen() && event.Affects(protocol.TopicRequests, protocol.TopicGoals) {
 		a.sessions.refreshPreview()
 	}
-	if event.Affects(protocol.TopicRequests, protocol.TopicRuns) {
+	if event.Affects(protocol.TopicSessions) {
 		a.sessions.followAway(event)
 	}
 }

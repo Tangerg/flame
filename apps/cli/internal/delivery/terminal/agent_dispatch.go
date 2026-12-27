@@ -192,7 +192,7 @@ func (b *sessionBrowser) dispatchWaiting(delivery *agentDelivery, snapshot conve
 		b.startAgentTurn(id, snapshot.Session())
 	default:
 		b.restQueue(id)
-		b.awaited([]conversation.Session{snapshot.Session()})
+		b.showAway(snapshot.Info.SessionCard, true)
 	}
 }
 
