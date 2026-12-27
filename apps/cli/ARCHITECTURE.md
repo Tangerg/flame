@@ -33,8 +33,9 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    decided in a terminal: drafts, stashes, prompt history, queues and answers,
    and the start, steer or rollback that a session has sent. A prompt has one
    identity from the queue to its Run. A waiting prompt can still refer to a
-   path. A prompt on its way keeps its place in front, with the captured
-   request and the command that carries it.
+   path. Each upload reads the local file once. Reconnecting retries only
+   the interrupted transfer with those bytes. A prompt on its way keeps its
+   place in front, with the captured request and the command that carries it.
 3. [Journal](internal/application/journal) records every other command before it
    is sent, and only until its end is known.
 4. [Delivery](internal/application/mutation/delivery.go) is the one way to send

@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -44,7 +45,7 @@ type Runtime interface {
 	Tools
 	Hooks
 	RecordLatestFeedback(context.Context, protocol.SessionKey, protocol.Source, jsontext.Value) (string, error)
-	CaptureAttachments(context.Context, authoring.Message) ([]protocol.InputBlock, error)
+	CaptureAttachments(context.Context, authoring.Message, retry.Mode) ([]protocol.InputBlock, error)
 	ListTaskWorktrees(context.Context, string) (workspace.TaskCatalog, error)
 	CreateTaskWorktree(context.Context, protocol.CreateTaskRequest) (workspace.TaskDirectory, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)

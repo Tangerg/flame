@@ -62,9 +62,7 @@ func prepareStart(runtime Runtime, session conversation.Session, prompt authorin
 		if err != nil {
 			return preparedStart{}, err
 		}
-		attachments, err := retry.UntilReached(func(ctx context.Context) ([]protocol.InputBlock, error) {
-			return runtime.CaptureAttachments(ctx, prompt.Message)
-		})(ctx)
+		attachments, err := runtime.CaptureAttachments(ctx, prompt.Message, retry.Reconnect)
 		return preparedStart{target: target, attachments: attachments}, err
 	}
 }

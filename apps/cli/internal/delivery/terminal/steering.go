@@ -69,7 +69,7 @@ func (s *steerDesk) steerRun(instruction string) error {
 	s.report(workbenchDraft, nil)
 	if s.tasks.operations.Active(steerRunOperation) || !s.tasks.sessionSettlement(inputPreparationOperation,
 		func(ctx context.Context) ([]protocol.InputBlock, error) {
-			return s.runtime.CaptureAttachments(ctx, message)
+			return s.runtime.CaptureAttachments(ctx, message, retry.Once)
 		},
 		func(attachments []protocol.InputBlock, err error) {
 			if err == nil {

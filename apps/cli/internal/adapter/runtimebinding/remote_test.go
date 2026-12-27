@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -208,7 +209,7 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	if _, err := connection.RecordLatestFeedback(ctx, created.Key(), source, []byte(`{"rating":"positive","text":"original"}`)); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("lost feedback acknowledgement = %v", err)
 	}
-	if _, err := connection.CaptureAttachments(ctx, message); !errors.Is(err, mutation.ErrOutcomeUnknown) {
+	if _, err := connection.CaptureAttachments(ctx, message, retry.Once); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("lost upload acknowledgement = %v", err)
 	}
 	if err := owner.Close(); err != nil {
@@ -231,7 +232,7 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 	if err != nil || id != original || votes.Load() != 1 {
 		t.Fatalf("resumed feedback targeted %q, want %q in one submission, got %d submissions, %v", id, original, votes.Load(), err)
 	}
-	blocks, err := connection.CaptureAttachments(ctx, message)
+	blocks, err := connection.CaptureAttachments(ctx, message, retry.Once)
 	if err != nil || len(blocks) != 1 || blocks[0].Ref == "" || uploads.Load() != 1 {
 		t.Fatalf("resumed attachments = %+v after %d uploads, %v", blocks, uploads.Load(), err)
 	}

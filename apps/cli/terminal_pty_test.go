@@ -856,8 +856,14 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Initial evidence", "v read full")
 	writeTerminalInput(t, session, "\x1b[D")
 	waitForVisibleTerminalText(t, session, "▸ Initial evidence", "right expand")
+	// The same folded reply opens at the live tail while streaming and at
+	// the beginning once the Run has completed.
+	writeTerminalInput(t, session, "v")
+	waitForVisibleTerminalText(t, session, "esc close", "Inspecting", "live")
+	writeTerminalInput(t, session, "q")
+	waitForVisibleTerminalText(t, session, "▸ Initial evidence", "writing", "draft")
 	close(resume)
-	waitForVisibleTerminalText(t, session, "complete", "▸ Initial evidence", "draft")
+	waitForVisibleTerminalText(t, session, "completed", "▸ Initial evidence", "draft")
 	writeTerminalInput(t, session, "v")
 	waitForVisibleTerminalText(t, session, "esc close", "Initial evidence")
 	writeTerminalInput(t, session, "\x1b[F")
@@ -2144,6 +2150,17 @@ func attachBrief(t *testing.T, hosted hostedTestRuntime, session *ptytest.Sessio
 	waitForVisibleTerminalText(t, session, "attached brief.txt", "@brief.txt")
 }
 
+func replaceBrief(t *testing.T, hosted hostedTestRuntime) {
+	t.Helper()
+	revised := filepath.Join(hosted.workspace, "revised.txt")
+	if err := os.WriteFile(revised, []byte("Changed brief"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(revised, filepath.Join(hosted.workspace, "brief.txt")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -2151,6 +2168,7 @@ func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 	}{
 		{name: "written while it is away"},
 		{name: "lost during attachment upload", lost: &lostRequest{method: "content.stage"}},
+		{name: "uploaded without an answer", lost: &lostRequest{method: "content.stage", delivered: true}},
 		{name: "lost on its way", lost: &lostRequest{method: "runs.start"}},
 		{name: "sent without an answer", lost: &lostRequest{method: "runs.start", delivered: true}},
 	} {
@@ -2160,11 +2178,12 @@ func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 			link := breakConnection(t, &hosted)
 			session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 			waitForVisibleTerminalText(t, session, "Ask flame")
+			uploading := tt.lost != nil && tt.lost.method == "content.stage"
 			if tt.lost == nil {
 				link.sever()
 				waitForVisibleTerminalText(t, session, "can't reach the Runtime, trying again")
 			} else {
-				if tt.lost.method == "content.stage" {
+				if uploading {
 					attachBrief(t, hosted, session)
 				}
 				link.losing.Store(tt.lost)
@@ -2174,6 +2193,9 @@ func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 			writeTerminalInput(t, session, "then update the notes\r")
 			writeTerminalInput(t, session, "then tag the release\r")
 			waitForVisibleTerminalText(t, session, "2 queued  then update the notes", "Ask flame")
+			if uploading {
+				replaceBrief(t, hosted)
+			}
 			link.away.Store(false)
 			answered := waitForVisibleTerminalText(t, session, "❯ then tag the release", "completed", "tab read")
 			if screen := strings.Join(answered.Rows(), "\n"); strings.Contains(screen, "can't reach the Runtime") {
@@ -2181,7 +2203,7 @@ func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 			}
 			want := []string{"review the changes", "then update the notes", "then tag the release"}
 			finished := readPTYSession(t, connection)
-			if tt.lost != nil && tt.lost.method == "content.stage" {
+			if uploading {
 				requireStoredAttachments(t, hosted.remote, finished.Info.ID, "Release brief")
 			}
 			if prompts := submittedUserTexts(finished); !slices.Equal(prompts, want) {
@@ -2236,11 +2258,14 @@ func TestInteractiveStopTakesBackAPromptTheRuntimeNeverSaw(t *testing.T) {
 			writeTerminalInput(t, session, "\x03")
 			link.away.Store(false)
 			waitForVisibleTerminalText(t, session, draft, "enter send")
+			if method == "content.stage" {
+				replaceBrief(t, hosted)
+			}
 			writeTerminalInput(t, session, " again\r")
 			waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
 			finished := readPTYSession(t, connection)
 			if method == "content.stage" {
-				requireStoredAttachments(t, hosted.remote, finished.Info.ID, "Release brief")
+				requireStoredAttachments(t, hosted.remote, finished.Info.ID, "Changed brief")
 			}
 			if prompts := submittedUserTexts(finished); !slices.Equal(prompts, []string{"review the changes again"}) {
 				t.Fatalf("prompts after the stop = %q", prompts)
