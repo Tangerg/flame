@@ -13,6 +13,7 @@ import {
   Button,
   Checkbox,
   ChoiceField,
+  Flow,
   FormField,
   Input,
   isImeKey,
@@ -67,9 +68,9 @@ function Field({
 function useRejectedEdit(
   context: ComponentContext,
   invalid: boolean,
-  discard: () => void,
+  discard?: () => void,
 ) {
-  const reset = useEffectEvent(discard);
+  const reset = useEffectEvent(() => discard?.());
   useLayoutEffect(() => {
     if (!invalid) return;
     const clear = rejectEdit(context);
@@ -212,6 +213,49 @@ export const controls = {
               check(event.currentTarget);
               props.setValue(event.currentTarget.value);
             }}
+          />
+        )}
+      </Field>
+    );
+  },
+  flow: ({ props, context }) => {
+    const { t } = useDisplay();
+    const { steps, value } = props;
+    const selected =
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      value > 0 &&
+      value <= steps.length
+        ? value
+        : null;
+    const invalid = !props.disabled && value != null && selected === null;
+    const range =
+      props.playback && sliderRange(1, steps.length, steps.length - 1);
+    useRejectedEdit(context, invalid);
+    return (
+      <Field
+        weight={props.weight}
+        label={text(props.label)}
+        errors={
+          invalid
+            ? [t("number.range", { min: 1, max: steps.length })]
+            : props.validationErrors
+        }
+      >
+        <Flow
+          items={steps}
+          value={selected}
+          connector={props.connector}
+          disabled={props.disabled}
+          onValueChange={props.setValue}
+        />
+        {range && (
+          <Playback
+            mode="steps"
+            range={range}
+            value={selected ?? 1}
+            disabled={!!props.disabled || selected === null}
+            onChange={props.setValue}
           />
         )}
       </Field>

@@ -1,12 +1,14 @@
 # Illustrate a relationship
 
-Show one relationship per drawing. Use a quiet reference and one focal
-mark. End connectors at node edges. Put long text outside the drawing.
+Use Flow for an ordered path. Draw custom geometry only for a spatial
+relationship. Use a quiet reference and one focal mark. End connectors
+at node edges. Put long text outside the drawing.
 Keep the first and last states readable when paused and at narrow widths.
 Animate only changes that explain the answer. Use slow steps for discrete
 events.
 
-Use fixed dimensions and short labels. The origin is top left. Leave
+For ordered stages or a transit line use Flow with details, no coordinates.
+For geometric relationships use Diagram with fixed dimensions. The origin is top left. Leave
 room around the edges. Units are logical, including distances on a drag
 track. Use a Slider and a readout alone for a changing number.
 
@@ -55,20 +57,15 @@ Keep `tone`, `stroke`, `lineStyle` and `fill` literal. Never bind or call
   Polygon closes three or more points.
 - Arc, sector and angle use center `x,y`, radius `r` and `start,end` in
   clockwise degrees from right, up to one turn. Angle labels the sweep.
-  Sector fills it. Use actual zero for an empty sweep.
+  Sector fills it. For an elliptical arc or sector use `r:{x:90,y:50}`.
+  Add `marker:"point"` for an endpoint or `marker:"arrow"` for direction.
+  At zero only the point remains. Use decreasing angles for counterclockwise.
 - Tones are default, muted, accent, success, warning and danger.
-  Lines and contours accept `stroke` (thin, normal, strong) and
+  Use `tone:"muted"` on guides. Lines and contours accept `stroke` (thin, normal, strong) and
   `lineStyle` (solid, dashed, dotted). Closed areas take `fill` (none,
   soft, solid) and may omit their stroke with `stroke:"none"`.
 - Use `key` only for selection. With `selection` on Diagram, give each
   target a unique string key and accessible label. Omit keys elsewhere.
-
-```a2ui render
-root = Column([flow, note])
-$/draft/node = "api"
-flow = Diagram("Choose a request stage", 320, 86, [{kind:"rect",x:8,y:16,width:112,height:54,key:"api",label:"API"},{kind:"label",x:64,y:43,text:"API"},{kind:"arrow",x:126,y:43,x2:194,y2:43},{kind:"rect",x:200,y:16,width:112,height:54,key:"db",label:"Storage"},{kind:"label",x:256,y:43,text:"Storage"}], selection={value:$/draft/node})
-note = Text(select(equals($/draft/node,"db"),"Storage reads the record.","The API checks the request."), visible=required($/draft/node))
-```
 
 ## Move a whole object
 
@@ -114,45 +111,47 @@ Use sinDeg and cosDeg for degrees. For signed direction use
 at the origin. To draw positive y upward, use `subtract(centerY,dy)`.
 Use mod with a positive divisor and lerp(a,b,t) for t from 0 to 1.
 
-For a growing trace, sequence gives one numeric value per row, including
-the end when reachable. Derive each coordinate separately. A trace with
-one sample shows the starting point. Never fake a small nonzero sweep.
+For a marked arc, set the end directly. Start at -90 and subtract 90
+from the sweep for a clockwise dial from the top.
 
 ```a2ui render
-root = Slider("Sweep",0,360,$/draft/end,steps=36,playback="motion",diagram=path)
-$/draft/end = 90
-samples = sequence(0,$/draft/end,10)
-cosines = derive(samples,"c","cosDeg",{field:"value"})
-sines = derive(cosines,"s","sinDeg",{field:"value"})
-dx = derive(sines,"dx","multiply",{field:"c"},90)
-dy = derive(dx,"dy","multiply",{field:"s"},50)
-xs = derive(dy,"x","add",{field:"dx"},110)
-rows = derive(xs,"y","add",{field:"dy"},70)
-path = Diagram("Elliptical arc",220,140,[{kind:"trace",rows:rows,xField:"x",yField:"y",tone:"accent"}])
+root = Slider("Sweep (°)",0,360,$/draft/end,steps=36,playback="motion",diagram=path)
+$/draft/end = 0
+path = Diagram("Elliptical arc",220,140,[{kind:"arc",x:110,y:70,r:{x:90,y:50},start:0,end:$/draft/end,marker:"point",tone:"accent"}])
 ```
 
-For playback use one draft step. Bind emphasis and the explanation to
-that step. Slider displays its diagram once and includes pause, back,
-next and restart. Omit duplicate diagrams and control instructions.
-Only for extra actions, give Button a direct write such as
+For a sampled path use trace. Sequence gives one value per row including
+the end when reachable. Derive one coordinate at a time. One sample
+shows only the starting point. Supply both coordinates at every step.
+
+```a2ui render
+root = Slider("Distance",0,10,$/draft/end,steps=10,diagram=path)
+$/draft/end = 5
+points = sequence(0,$/draft/end)
+dx = derive(points,"dx","multiply",{field:"value"},20)
+xs = derive(dx,"x","add",{field:"dx"},10)
+square = derive(xs,"square","power",{field:"value"},2)
+rows = derive(square,"y","add",{field:"square"},10)
+path = Diagram("Quadratic path",220,120,[{kind:"trace",rows:rows,xField:"x",yField:"y",tone:"accent"}])
+```
+
+Use one draft step for playback, caption and choice. Flow already shows
+the stage and its detail. Add playback directly for a walkthrough.
+Use `diagram=` only with a Diagram. Never render it twice.
+
+```a2ui render
+root = Flow("Request",[{label:"Send",detail:"The client sends a request."},{label:"Read",detail:"The service reads storage."},{label:"Reply",detail:"The client receives the result."}],$/draft/step,playback="steps")
+$/draft/step = 1
+```
+
+Only for extra actions give Button a direct write such as
 `setValue("/draft/step",1)` or `toggleValue("/draft/on")`.
 Give standalone icons a label.
-
-```a2ui render
-root = Column([stage, explanation])
-$/draft/step = 1
-stage = Slider("Request stage", 1, 3, $/draft/step, steps=2, playback="steps", diagram=flow)
-sent = equals($/draft/step,1)
-reading = equals($/draft/step,2)
-flow = Diagram("Request path",300,60,[{kind:"rect",x:5,y:10,width:80,height:40,tone:"accent",emphasis:sent},{kind:"label",x:45,y:30,text:"Send"},{kind:"arrow",x:85,y:30,x2:110,y2:30,visible:compare($/draft/step,1,"gt")},{kind:"rect",x:110,y:10,width:80,height:40,tone:"warning",emphasis:reading},{kind:"label",x:150,y:30,text:"Read"},{kind:"arrow",x:190,y:30,x2:215,y2:30,visible:equals($/draft/step,3)},{kind:"rect",x:215,y:10,width:80,height:40,tone:"success",emphasis:equals($/draft/step,3)},{kind:"label",x:255,y:30,text:"Reply"}])
-explanation = Text(select(sent,"The client sends a request.",select(reading,"The service reads storage.","The client receives the result.")))
-```
 
 ## Additional signatures
 
 • power(a, b)
 • sqrt(value)
-• mod(a, b)
 • Diagram(label, width*, height*, shapes*, selection?*, visible?)
 • lookup(items, selection)
 • get(record, field)
@@ -160,7 +159,7 @@ explanation = Text(select(sent,"The client sends a request.",select(reading,"The
 • cosDeg(value)
 • atan2Deg(a, b)
 • sequence(start, end, step?)
-• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"sqrt"|"sinDeg"|"cosDeg"
+• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
 • ButtonGroup(children, label, visible?)
 • Divider(axis?*, weight?*, visible?)  axis="horizontal"|"vertical"
 • Icon(name*, label?, visible?)  name="add"|"arrowBack"|"arrowForward"|"calendarToday"|"check"|"close"|"delete"|"edit"|"favorite"|"home"|"refresh"|"search"|"star"

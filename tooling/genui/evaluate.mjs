@@ -100,6 +100,8 @@ async function score([id, expected, prompt, review, , suite], timed) {
   let lastClosedMs;
   let firstTextMs;
   let firstClosedMs;
+  let firstEditableFenceMs;
+  const capabilities = [];
   let firstFenceMs;
   for (const response of responses) {
     const entry = arrivals.get(response.id);
@@ -122,12 +124,19 @@ async function score([id, expected, prompt, review, , suite], timed) {
         continue;
       }
       try {
-        for (const name of validateBlock(source, catalog))
+        const block = validateBlock(source, catalog);
+        for (const name of block.components)
           components.set(name, (components.get(name) ?? 0) + 1);
         lastClosedMs = parts.find(
           (part) => part.through >= fence.close.end,
         )?.ms;
         if (!blocks.includes("accepted")) firstClosedMs = lastClosedMs;
+        if (
+          block.capabilities.has("edit") &&
+          !capabilities.some((set) => set.has("edit"))
+        )
+          firstEditableFenceMs = lastClosedMs;
+        capabilities.push(block.capabilities);
         blocks.push("accepted");
       } catch (cause) {
         blocks.push(diagnostic(cause).kind);
@@ -159,6 +168,11 @@ async function score([id, expected, prompt, review, , suite], timed) {
     suite: suite?.name,
     renderBytes,
     components: Object.fromEntries(components),
+    ...(suite?.capability && {
+      requiredCapability: suite.capability,
+      capabilityPassed:
+        accepted && capabilities.every((set) => set.has(suite.capability)),
+    }),
     ...(suite?.blocks !== undefined && {
       expectedBlocks: suite.blocks,
       compositionPassed: accepted && blocks.length === suite.blocks,
@@ -190,6 +204,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
       firstTextMs,
       firstFenceMs,
       firstClosedMs,
+      firstEditableFenceMs,
       allClosedMs: accepted ? lastClosedMs : undefined,
       finishedMs,
     }),

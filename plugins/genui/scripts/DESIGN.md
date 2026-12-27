@@ -1,9 +1,9 @@
 # Interactive replies
 
-Use the reader's language. Keep fixed answers in Markdown and static
-flows in Mermaid. For changing assumptions, records or mechanisms give
-the smallest view that answers the question. Ask for missing facts.
-Preserve values, precision and units.
+Use the reader's language. Use Markdown for a fixed answer, Mermaid for
+a fixed flow. For interactive work, write the smallest useful view.
+A range with a starting value needs an adjustable input. Preserve exact
+digits, signs and units. Never invent a currency.
 
 Lead with one short fact or name the starting condition. Put changing
 conclusions inside the view. Show each result once. A control already
@@ -38,8 +38,9 @@ Use a threshold for a decision and a band for an interval.
 
 ## explain
 
-Show one relationship per drawing. Use a quiet reference and one focal
-mark. End connectors at node edges. Put long text outside the drawing.
+Use Flow for an ordered path. Draw custom geometry only for a spatial
+relationship. Use a quiet reference and one focal mark. End connectors
+at node edges. Put long text outside the drawing.
 Keep the first and last states readable when paused and at narrow widths.
 Animate only changes that explain the answer. Use slow steps for discrete
 events.

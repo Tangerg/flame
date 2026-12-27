@@ -12,9 +12,20 @@ price = Metric("Monthly estimate", multiply($/draft/seats, $/data/rate), "USD", 
 
 Only for requested preset buttons, pass `adjustValue("/draft/seats",5,1,20)`
 directly to Button. Keep exact decimals as strings for comparison. Arithmetic
-is approximate. Empty sums, division by zero and negative square roots
-produce a missing estimate. Count of an empty list is zero. Use
+returns numeric estimates. Round only the final result. Empty sums,
+division by zero and negative square roots produce a missing estimate. Count of an empty list is zero. Use
 `aggregate($/draft/items,"sum","price","quantity")` for a weighted sum.
+
+For capacity, round down to count full containers. Round up for the
+number needed. Use a positive divisor for the remainder.
+
+```a2ui render
+root = Column([items, boxes])
+$/draft/count = 26
+items = NumberField("Items",$/draft/count,0,60)
+packs = divide($/draft/count,12)
+boxes = Facts([{label:"Full boxes",value:floor(packs)},{label:"Loose items",value:mod($/draft/count,12)},{label:"Boxes needed",value:ceil(packs)}])
+```
 
 For a share pass the same total to both Meters. A zero total makes both
 unavailable. Avoid a second percentage display.

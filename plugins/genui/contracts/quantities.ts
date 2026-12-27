@@ -6,7 +6,21 @@ import {
   projectNumber,
   type JSONNumber,
 } from "@frame/sdk/json";
+import { Decimal } from "decimal.js";
 import { z } from "zod3";
+
+// Two finite JS operands can contribute 17 significant digits each. Keep
+// decimal intermediates local to GenUI, including sums of priced rows.
+export const Estimate = Decimal.clone({
+  precision: 34,
+  modulo: Decimal.EUCLID,
+});
+
+export function projectEstimate(value: Decimal): number | null {
+  const projected = value.toNumber();
+  if (projected === 0 && !value.isZero()) return null;
+  return numeric(projected) ?? null;
+}
 
 export const numericOperator = z.enum(["gt", "gte", "lt", "lte", "eq", "neq"]);
 
@@ -91,7 +105,14 @@ export const arithmeticOperator = z.enum([
   "atan2Deg",
 ]);
 
-export const unaryOperator = z.enum(["abs", "sqrt", "sinDeg", "cosDeg"]);
+export const unaryOperator = z.enum([
+  "abs",
+  "floor",
+  "ceil",
+  "sqrt",
+  "sinDeg",
+  "cosDeg",
+]);
 
 export function unary(
   operation: z.infer<typeof unaryOperator>,
@@ -102,6 +123,10 @@ export function unary(
   switch (operation) {
     case "abs":
       return Math.abs(n);
+    case "floor":
+      return Math.floor(n);
+    case "ceil":
+      return Math.ceil(n);
     case "sqrt":
       return n < 0 ? null : Math.sqrt(n);
     case "sinDeg":
@@ -123,36 +148,26 @@ export function calculate(
   const a = numeric(left);
   const b = numeric(right);
   if (a === undefined || b === undefined) return null;
-  let result: number;
   switch (operation) {
     case "add":
-      result = a + b;
-      break;
+      return projectEstimate(Estimate.add(a, b));
     case "subtract":
-      result = a - b;
-      break;
+      return projectEstimate(Estimate.sub(a, b));
     case "multiply":
-      result = a * b;
-      break;
+      return projectEstimate(Estimate.mul(a, b));
     case "divide":
-      result = a / b;
-      break;
+      return b === 0 ? null : projectEstimate(Estimate.div(a, b));
     case "min":
       return Math.min(a, b);
     case "max":
       return Math.max(a, b);
     case "mod":
-      if (b <= 0) return null;
-      result = a % b;
-      if (result < 0) result += b;
-      break;
+      return b <= 0 ? null : projectEstimate(Estimate.mod(a, b));
     case "atan2Deg":
       if (a === 0 && b === 0) return null;
-      result = (Math.atan2(a, b) * 180) / Math.PI;
-      break;
+      return (Math.atan2(a, b) * 180) / Math.PI;
     case "power":
-      result = a ** b;
-      break;
+      if (Number.isInteger(b)) return projectEstimate(Estimate.pow(a, b));
+      return numeric(a ** b) ?? null;
   }
-  return numeric(result) ?? null;
 }

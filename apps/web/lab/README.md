@@ -166,6 +166,18 @@ captured link:
   preview must stay inert. Close it, change seats and check a task. Only
   **Finish** enables submission. Values must survive completion, scrolling,
   and reflow. **Replay** restores the original source.
+- In `decimal&stream` close the block, copy the live sentence and verify
+  that three uses cost exactly 0.3 credits. Both the change and remainder
+  are zero. Compare two and four. Clear the input, reset and finish.
+  The grouped sum is 0.3 and 1.005 rounds to 1.01.
+- In `journey` use arrows and click the last step, then play, pause and
+  reset. The explanation, radio choice and copied sentence must agree.
+  Resize with keyboard focus on a step and review at 320 px with large text.
+- In `trail` change the vertical radius and sweep direction. Check the starting
+  point at 0°, bottom at 90°, top at −90° and closed trails at ±360°.
+  The arrow is tangent to the outer trail. Check `invalid-flow` and
+  `invalid-radius` for rejection. In `invalid-preview&stream` choose
+  **Next chunk**, then **Stop reply**. Source appears only after stop.
 - In `fares`, start at 8 trips and check 24 against 18. Six ties, zero
   favors single rides. Copy all three amounts together with units. Clear
   the input and check for missing values. Review at 320 px with large text.

@@ -29,7 +29,7 @@ detail = Facts([{label:"Gate",value:get(current,"gate")}], visible=required(curr
   A missing or ambiguous record stops an action that uses the lookup.
 - Use row-relative fields such as `measurement/value`. Keep identifiers and
   exact decimals as strings. Put units in column and detail labels. Each
-  Facts entry takes only `label` and `value`. Missing values differ from
+  Facts entry takes `label`, `value` and optional `unit`. Missing values differ from
   zero. Match text with `filter(rows,"city","is",$/draft/city)`.
   Use `in` with selected choices. Only numbers and exact decimals support
   `gt`, `gte`, `lt`, `lte`, `eq` and `neq`.
@@ -70,7 +70,7 @@ byTeam = DataTable("Coverage", [{field:"key",label:"Team",kind:"rowHeader"},{fie
 • sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
 • slice(items, start, end?)
 • contains(items, value)
-• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"sqrt"|"sinDeg"|"cosDeg"
+• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
 • groupBy(items, by, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • formatDate(value, format)

@@ -32,7 +32,14 @@ const area = {
   fill: z.enum(["none", "soft", "solid"]).optional(),
 };
 const at = mark.extend(point.shape);
-const arc = { r: number, start: number, end: number };
+const sweep = { start: number, end: number };
+const arc = {
+  ...sweep,
+  r: number
+    .or(point)
+    .describe("A circle radius or the x and y radii of an ellipse."),
+  marker: z.enum(["point", "arrow"]).optional(),
+};
 const caption = at.extend({
   kind: z.literal("label"),
   align: z.enum(["start", "middle", "end"]).optional(),
@@ -62,7 +69,8 @@ const primitive = z.discriminatedUnion("kind", [
   }),
   at.extend({ kind: z.literal("circle"), r: number, ...area }),
   at.extend({ kind: z.literal("ellipse"), rx: number, ry: number, ...area }),
-  at.extend({ kind: z.enum(["arc", "angle"]), ...arc, ...outline }),
+  at.extend({ kind: z.literal("arc"), ...arc, ...outline }),
+  at.extend({ kind: z.literal("angle"), r: number, ...sweep, ...outline }),
   at.extend({ kind: z.literal("sector"), ...arc, ...area }),
   mark.extend({
     kind: z.literal("polygon"),

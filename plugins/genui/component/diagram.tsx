@@ -78,8 +78,12 @@ function resolved(
     case "angle":
     case "arc":
       return (
-        valid(shape.r) &&
-        shape.r >= 0 &&
+        (typeof shape.r === "number"
+          ? valid(shape.r) && shape.r >= 0
+          : shape.r != null &&
+            point(shape.r) &&
+            shape.r.x > 0 &&
+            shape.r.y > 0) &&
         coordinate(shape.start) &&
         coordinate(shape.end) &&
         Math.abs(shape.end - shape.start) <= 360
