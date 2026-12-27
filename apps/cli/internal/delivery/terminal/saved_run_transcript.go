@@ -40,6 +40,7 @@ func savedRunDocument(run protocol.Run, blocks []conversation.Block, presentatio
 		prose:  true, alternate: "details",
 	}
 	details := readerDocument{Title: document.Title, Detail: facts(run.ID), alternate: "conversation"}
+	var previous *transcriptEntry
 	for _, block := range conversation.Readable(blocks) {
 		presentation.prompter = history.prompter(block.RunID)
 		rendered, err := presentation.present(block)
@@ -49,15 +50,16 @@ func savedRunDocument(run protocol.Run, blocks []conversation.Block, presentatio
 		for _, content := range rendered {
 			details.Sections = append(details.Sections, savedRunDetails(content, width)...)
 			entry := &transcriptEntry{content: content}
-			if last := len(document.entries) - 1; last >= 0 {
-				entry.lead = leadAfter(document.entries[last], entry)
+			if previous != nil {
+				entry.lead = leadAfter(previous, entry)
 			}
-			document.entries = append(document.entries, entry)
+			document.body = append(document.body, entry)
+			previous = entry
 		}
 	}
 	if outcome := newOutcomeBlock(presentation, &run); outcome != nil {
 		details.Sections = append(details.Sections, savedRunDetails(outcome, width)...)
-		document.entries = append(document.entries, &transcriptEntry{content: outcome, lead: entryLead{gap: min(1, len(document.entries))}})
+		document.body = append(document.body, &transcriptEntry{content: outcome, lead: entryLead{gap: min(1, len(document.body))}})
 	}
 	document.details = &details
 	return document, nil

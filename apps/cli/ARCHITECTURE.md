@@ -163,6 +163,10 @@ never go out by themselves.
   conversation. If a different entry arrives during reading, Oolong keeps
   the current page across appends and snapshot replacements.
   Centered readers keep search and pointer targets in that column.
+  In the full reply, each top-level Markdown block has its own Oolong
+  text coordinates. Rewrapping a table can change its projected text
+  without invalidating a selection or a match in the next code block.
+  Drawing still uses the whole document to preserve nested quotation bars.
   The rendered assistant view labels top-level `<language> render` fences
   as interactive blocks. Markdown source and machine output retain the
   complete answer.

@@ -19,8 +19,7 @@ type readerDocument struct {
 	Title       string
 	Detail      string
 	Sections    []toolSection
-	body        grid.Drawable
-	entries     []*transcriptEntry
+	body        kit.Stack
 	details     *readerDocument
 	prose       bool
 	live        bool
@@ -155,8 +154,8 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 	r.prose, r.live, r.alternate = document.prose, document.live, document.alternate
 	r.shellAction = document.shellAction
 	if placement == nil {
-		if r.mode == readerOutput && document.body != nil {
-			if err := r.content.Replace(r.content.FirstBlock(), document.body); err != nil {
+		if r.mode == readerOutput && len(document.body) == 1 {
+			if err := r.content.Replace(r.content.FirstBlock(), document.body[0]); err != nil {
 				panic(err)
 			}
 			return
@@ -165,10 +164,7 @@ func (r *readerPane) replace(document readerDocument, placement *readerPlacement
 		placement = &current
 	}
 	var blocks []readerSection
-	if document.body != nil {
-		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: 1}, body: document.body})
-	}
-	for index, entry := range document.entries {
+	for index, entry := range document.body {
 		blocks = append(blocks, readerSection{key: readerSectionKey{ordinal: index + 1}, body: entry})
 	}
 	counts := make(map[readerSectionKey]int)

@@ -294,7 +294,7 @@ func (entry *transcriptEntry) readerTarget(width int, mode readerMode) readerTar
 				live:     block.streaming, alternate: "rendered",
 			}
 		}
-		return readerDocument{Title: entry.title(assistantSpeaker), body: block.body(), prose: true, live: block.streaming, alternate: "source"}
+		return readerDocument{Title: entry.title(assistantSpeaker), body: block.readerBody(), prose: true, live: block.streaming, alternate: "source"}
 	case *userMessageBlock:
 		return readerDocument{Title: entry.title(block.speaker), Sections: []toolSection{{Style: toolSectionCode, Text: block.source}}}
 	}

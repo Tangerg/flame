@@ -807,6 +807,35 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveReaderKeepsAQuoteWhenAnEarlierTableReflows(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 20}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "show the archive log\r")
+	waitForVisibleTerminalText(t, s, "last record", "completed")
+	writeTerminalInput(t, s, "draft!\x1b[D\tv")
+	screen := waitForVisibleTerminalText(t, s, "esc close", "retry 上海", "r source")
+	clickTerminalLabel(t, s, screen, "retry 上海")
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
+	if err := s.Resize(ptytest.Size{Cols: 100, Rows: 26}); err != nil {
+		t.Fatal(err)
+	}
+	// The path fits on one line only after the new layout has been presented.
+	waitForVisibleTerminalText(t, s, "/archive/reports/2026/region/snapshots/last-valid.jsonl", "enter quote")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "draft", "> retry 上海", "enter send")
+	connection := observePTYRuntime(t, hosted.remote)
+	view := submitPTYTurn(t, s, connection, 2)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != "draft\n> retry 上海\n!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))

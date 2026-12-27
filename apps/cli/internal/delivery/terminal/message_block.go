@@ -368,6 +368,10 @@ func (m *markdownBlock) body() kit.Stack {
 	if m.doc != nil {
 		blocks = append(blocks, m.doc)
 	}
+	return m.withDiagnostic(blocks)
+}
+
+func (m *markdownBlock) withDiagnostic(blocks kit.Stack) kit.Stack {
 	if m.diagnostic != nil {
 		var lines []text.Line
 		for line := range strings.SplitSeq(m.diagnostic.Error(), "\n") {

@@ -160,6 +160,10 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 			case strings.Contains(content, "show the release checklist"):
 				return modelTurn{content: "## Checklist\n\n" + strings.Repeat("Check the release notes.\n\n\n\n", 8) +
 					"```text\nskip first\nitem 你好\nitem two\nskip last\n```"}, true
+			case strings.Contains(content, "show the archive log"):
+				return modelTurn{content: "| Stage | Path |\n| --- | --- |\n" +
+					"| Upload | /archive/reports/2026/region/snapshots/last-valid.jsonl |\n\n" +
+					"```text\nfirst record\nretry 上海\nlast record\n```"}, true
 			case strings.Contains(content, "propose a read-only plan"):
 				return modelTurn{calls: []modelCall{{"enter_probe", "enter_plan_mode", "{}"}}}, true
 			case strings.Contains(content, "exercise a long session plan"):

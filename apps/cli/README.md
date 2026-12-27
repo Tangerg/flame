@@ -309,6 +309,9 @@ fewer always hide the sidebar.
 
 In the full reader, rendered Markdown uses a centered column
 up to 120 cells wide. Markdown source, diffs and logs use the full width.
+You can resize the window while reading or selecting code. A table that
+wraps differently above the code leaves your place and selection intact.
+
 The plan stands above the composer while a Run works on it. Between Runs the
 status row names the step where the plan stopped, until every step is done.
 Click the plan in either place or in the sidebar, press `F7` or run
