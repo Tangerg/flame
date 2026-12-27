@@ -197,7 +197,7 @@ const styles = stylex.create({
     paddingBlock: space.s2,
   },
   rows: {
-    gridTemplateColumns: "fit-content(32%) minmax(0, 1fr)",
+    gridTemplateColumns: "fit-content(clamp(32%, 8rem, 45%)) minmax(0, 1fr)",
     gap: space.s1,
     columnGap: space.s4,
   },

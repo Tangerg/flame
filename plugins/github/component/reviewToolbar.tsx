@@ -1,10 +1,9 @@
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   ChevronDown,
   Columns,
   Copy,
-  Ellipsis,
   Fold,
   Refresh,
   TextSearch,
@@ -18,6 +17,7 @@ import {
   findKeyLabel,
   Icon,
   Label,
+  MoreMenu,
   RecordActions,
   RecordMeta,
   ReviewJump,
@@ -35,13 +35,6 @@ import { shortCommit } from "./references";
 
 export const PARTS = ["overview", "changes"] as const;
 export type Part = (typeof PARTS)[number];
-
-const command = (glyph: typeof Copy, label: ReactNode) => (
-  <>
-    <Icon glyph={glyph} size="md" />
-    <Label>{label}</Label>
-  </>
-);
 
 export function ReviewToolbar({
   part,
@@ -83,35 +76,19 @@ export function ReviewToolbar({
     t("version.name", { count: versions.indexOf(version) + 1 });
   return (
     <RecordActions>
-      {reading && (
-        <>
-          <ReviewJump
-            files={files}
-            labels={{
-              open: t("jump.open"),
-              find: t("jump.find"),
-              clear: t("common.clearSearch"),
-              none: t("common.noMatches"),
-            }}
-            onJump={(path) => {
-              reader.current?.focus();
-              reader.current?.reveal(path);
-            }}
-          />
-          <Tooltip>
-            <ToggleButton
-              aria-label={t("layout.split")}
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              pressed={place.split}
-              onPressedChange={place.setSplit}
-            >
-              <Icon glyph={Columns} size="md" />
-            </ToggleButton>
-            <Tooltip.Content>{t("layout.split")}</Tooltip.Content>
-          </Tooltip>
-        </>
+      {selected && (
+        <SegmentedControl
+          size="sm"
+          aria-label={t("part.label")}
+          value={part}
+          onValueChange={onPart}
+        >
+          {PARTS.map((value) => (
+            <SegmentedControl.Item key={value} value={value}>
+              {t(`part.${value}`)}
+            </SegmentedControl.Item>
+          ))}
+        </SegmentedControl>
       )}
       {selected && versions.length > 1 && (
         <Dropdown>
@@ -148,19 +125,35 @@ export function ReviewToolbar({
           </Dropdown.Popover>
         </Dropdown>
       )}
-      {selected && (
-        <SegmentedControl
-          size="sm"
-          aria-label={t("part.label")}
-          value={part}
-          onValueChange={onPart}
-        >
-          {PARTS.map((value) => (
-            <SegmentedControl.Item key={value} value={value}>
-              {t(`part.${value}`)}
-            </SegmentedControl.Item>
-          ))}
-        </SegmentedControl>
+      {reading && (
+        <>
+          <ReviewJump
+            files={files}
+            labels={{
+              open: t("jump.open"),
+              find: t("jump.find"),
+              clear: t("common.clearSearch"),
+              none: t("common.noMatches"),
+            }}
+            onJump={(path) => {
+              reader.current?.focus();
+              reader.current?.reveal(path);
+            }}
+          />
+          <Tooltip>
+            <ToggleButton
+              aria-label={t("layout.split")}
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              pressed={place.split}
+              onPressedChange={place.setSplit}
+            >
+              <Icon glyph={Columns} size="md" />
+            </ToggleButton>
+            <Tooltip.Content>{t("layout.split")}</Tooltip.Content>
+          </Tooltip>
+        </>
       )}
       {selected && (
         <Tooltip.Button
@@ -175,68 +168,61 @@ export function ReviewToolbar({
         </Tooltip.Button>
       )}
       {(reading || onCopyLink || onRemove) && (
-        <Dropdown>
-          <Tooltip.Button
-            aria-label={t("more")}
-            variant="ghost"
-            size="sm"
-            isIconOnly
-          >
-            <Icon glyph={Ellipsis} />
-          </Tooltip.Button>
-          <Dropdown.Popover placement="bottom end" offset={6}>
-            <Dropdown.Menu aria-label={t("more")}>
-              {reading && (
-                <Dropdown.Item
-                  shortcut={findKeyLabel()}
-                  onAfterClose={() => reader.current?.find?.()}
-                >
-                  {command(TextSearch, t("find"))}
-                </Dropdown.Item>
-              )}
-              {reading && (
-                <Dropdown.Section
-                  selectionMode="multiple"
-                  selectedKeys={wrapped ? ["wrap"] : []}
-                  onSelectionChange={(keys) => setCodeWrap(keys.has("wrap"))}
-                >
-                  <Dropdown.Item id="wrap" textValue={t("wrap")}>
-                    {command(WrapText, t("wrap"))}
-                    <Dropdown.ItemIndicator placement="end" />
-                  </Dropdown.Item>
-                </Dropdown.Section>
-              )}
-              {reading && foldable.length > 1 && (
-                <Dropdown.Section>
-                  <Dropdown.Item
-                    disabled={foldable.every(({ collapsed }) => collapsed)}
-                    onClick={() => foldAll(true)}
-                  >
-                    {command(Fold, t("files.fold"))}
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    disabled={!foldable.some(({ collapsed }) => collapsed)}
-                    onClick={() => foldAll(false)}
-                  >
-                    {command(UnfoldVertical, t("files.unfold"))}
-                  </Dropdown.Item>
-                </Dropdown.Section>
-              )}
-              <Dropdown.Section>
-                {onCopyLink && (
-                  <Dropdown.Item onClick={onCopyLink}>
-                    {command(Copy, t("link.copy"))}
-                  </Dropdown.Item>
-                )}
-                {onRemove && (
-                  <Dropdown.Item onClick={onRemove}>
-                    {command(Trash, t("remove"))}
-                  </Dropdown.Item>
-                )}
-              </Dropdown.Section>
-            </Dropdown.Menu>
-          </Dropdown.Popover>
-        </Dropdown>
+        <MoreMenu label={t("more")}>
+          {reading && (
+            <MoreMenu.Item
+              shortcut={findKeyLabel()}
+              onAfterClose={() => reader.current?.find?.()}
+              icon={TextSearch}
+              label={t("find")}
+            />
+          )}
+          {reading && (
+            <Dropdown.Section
+              selectionMode="multiple"
+              selectedKeys={wrapped ? ["wrap"] : []}
+              onSelectionChange={(keys) => setCodeWrap(keys.has("wrap"))}
+            >
+              <Dropdown.Item id="wrap" textValue={t("wrap")}>
+                <Icon glyph={WrapText} size="md" />
+                <Label>{t("wrap")}</Label>
+                <Dropdown.ItemIndicator placement="end" />
+              </Dropdown.Item>
+            </Dropdown.Section>
+          )}
+          {reading && foldable.length > 1 && (
+            <Dropdown.Section>
+              <MoreMenu.Item
+                disabled={foldable.every(({ collapsed }) => collapsed)}
+                onClick={() => foldAll(true)}
+                icon={Fold}
+                label={t("files.fold")}
+              />
+              <MoreMenu.Item
+                disabled={!foldable.some(({ collapsed }) => collapsed)}
+                onClick={() => foldAll(false)}
+                icon={UnfoldVertical}
+                label={t("files.unfold")}
+              />
+            </Dropdown.Section>
+          )}
+          <Dropdown.Section>
+            {onCopyLink && (
+              <MoreMenu.Item
+                onClick={onCopyLink}
+                icon={Copy}
+                label={t("link.copy")}
+              />
+            )}
+            {onRemove && (
+              <MoreMenu.Item
+                onClick={onRemove}
+                icon={Trash}
+                label={t("remove")}
+              />
+            )}
+          </Dropdown.Section>
+        </MoreMenu>
       )}
     </RecordActions>
   );

@@ -36,6 +36,11 @@ An access or transport error cannot serve a cached body.
    checks and the discussion as a version of the review.
 2. **Changes** shows the files of the newest version. Press **+** beside a line
    to record a finding on it. **Overview** also takes one by its path and line.
+   With local storage available, each version keeps one unfinished inline finding
+   on this device for this project. Open its draft in **Overview** to continue.
+   If newer commits have arrived, finish the draft on its original version in
+   **Overview**. Cancel discards it. A confirmed save clears only the submitted
+   draft, so edits made while an answer is missing survive recovery.
    Give a reason to accept, defer or resolve a finding. A new version carries
    unresolved findings forward for recheck. Earlier decisions remain available
    at their original version.
@@ -67,7 +72,11 @@ repository. The installed backend uses only these configured commands.
   "owner/repo": {
     "environment": "macos-project-tools-2026-11",
     "checks": [
-      { "name": "Tests", "command": "/bin/sh scripts/check.sh", "timeoutSeconds": 90 }
+      {
+        "name": "Tests",
+        "command": "/bin/sh scripts/check.sh",
+        "timeoutSeconds": 90
+      }
     ]
   }
 }

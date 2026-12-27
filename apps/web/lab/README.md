@@ -29,6 +29,14 @@ captured link:
 - `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
   split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
   to open the address from the terminal. Lab cannot start a shell or browser.
+- `/lab/fixture.html?fixture=workspace&state=project-reviews` for PR reviews.
+  Open #412 and start a finding from a line in **Changes**. Return to the
+  list or reload the page. Open the draft in **Overview** to return to that
+  line. With a draft still open, load `&reviews=moved` and check that the
+  earlier version keeps it. Use `&reviews=conflict` or `&reviews=lost` on
+  a new load to check refusal or recovery of the first command. Check the
+  outcome after leaving the review and again with a draft edited before
+  recovery. Changes in this scenario stay in Lab.
 - `/lab/fixture.html?fixture=workspace&state=dock-documents` for documents and
   their editors. Open the annual report, change previews, type a page number and
   return with Escape. The presentation includes a chart and an earlier revision.

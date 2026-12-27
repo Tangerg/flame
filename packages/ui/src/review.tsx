@@ -130,8 +130,9 @@ const styles = stylex.create({
     gap: space.s2,
     flex: 1,
     minWidth: 0,
+    overflow: "hidden",
   },
-  file: { flexShrink: 0, maxWidth: "100%", fontWeight: weight.medium },
+  file: { minWidth: 0, fontWeight: weight.medium },
   doneFile: { fontWeight: weight.regular, color: color.muted },
   // The folder gives way first and keeps its end, the part nearest the file.
   folder: {
@@ -155,7 +156,7 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeState,
   },
   held: { maxWidth: "none", marginInlineStart: 0, opacity: 1 },
-  status: { flexShrink: 0, color: color.muted },
+  status: { flexShrink: 0, maxWidth: "50%", color: color.muted },
   // Joined to the folder by a dot of its own.
   joined: { marginInlineStart: `calc(-1 * ${space.s1})` },
   chevron: { "--disclosure-indicator": color.muted },
@@ -217,6 +218,7 @@ export function ReviewPath({ path, previous, status, done }: ReviewFile) {
             {...stylex.props(
               styles.status,
               folder !== "" && styles.joined,
+              vocab.truncate,
               type.uiSm,
             )}
           >

@@ -12,6 +12,10 @@ import {
   EmptyState,
   Notice,
   PanelCenter,
+  RecordButton,
+  RecordExcerpt,
+  RecordMeta,
+  RecordSummary,
   ReviewBody,
   ReviewLoading,
   ReviewNote,
@@ -25,27 +29,20 @@ import { FileDiff } from "@flame/icons/react";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import type { NewFinding } from "./dialogs";
 import { decisionWord } from "./findings";
+import type { useFindingDraft } from "./useFindingDraft";
 import type { ChangedFile, Finding } from "./operations";
 import { gitPatch, showsLine } from "./patch";
 import type { Command } from "./useCommand";
-
-/** A finding being written under the line it is about. */
-interface Writing {
-  path: string;
-  lines: DiffLineRange;
-}
 
 const WRITING = "writing";
 const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
 
 /** Where the reader is in the changed files, kept while another part is read. */
-export function useReadingPlace() {
+export function useReadingPlace(writing: ReturnType<typeof useFindingDraft>) {
   const [split, setSplit] = useState(false);
   const [folds, setFolds] = useState(NO_FOLDS);
-  const [writing, setWriting] = useState<Writing>();
   // The finding whose line the reader asked for.
   const [wanted, setWanted] = useState<string>();
-  const written = useRef("");
   // The note that takes the focus as soon as it is on the page.
   const focusing = useRef<string>(undefined);
   const position = useRef<ReviewPosition>(undefined);
@@ -64,12 +61,10 @@ export function useReadingPlace() {
     folds,
     setFolds,
     fold,
-    writing,
-    setWriting,
+    ...writing,
     wanted,
     setWanted,
     show,
-    written,
     focusing,
     position,
   };
@@ -78,8 +73,10 @@ export function useReadingPlace() {
 export type ReadingPlace = ReturnType<typeof useReadingPlace>;
 
 /** What a file was called on the side a finding is about. */
-const nameOn = ({ path, previousPath }: ChangedFile, side: Finding["side"]) =>
-  side === "LEFT" ? (previousPath ?? path) : path;
+const nameOn = (
+  { path, previousPath }: Pick<ChangedFile, "path" | "previousPath">,
+  side: Finding["side"],
+) => (side === "LEFT" ? (previousPath ?? path) : path);
 
 const lineOf = ({ side, line }: Finding): DiffLineRange => ({
   side: side === "LEFT" ? "before" : "after",
@@ -100,9 +97,10 @@ function statusOf(
 export function useReviewFiles(
   changed: readonly ChangedFile[] | undefined,
   findings: readonly Finding[],
-  { folds, writing }: ReadingPlace,
+  { folds, draft }: ReadingPlace,
   t: Translate,
 ) {
+  const writing = draft?.subject;
   return useMemo(
     () =>
       changed?.map((file): ReviewFile => {
@@ -119,11 +117,14 @@ export function useReviewFiles(
         return {
           path,
           patch,
-          collapsed: folds.get(path) ?? status === "removed",
+          collapsed:
+            folds.get(path) ?? (status === "removed" && writing?.path !== path),
           // The viewer tells notes apart by their number. The first one stays the
           // same field, whatever is found meanwhile.
           notes:
-            writing?.path === path
+            writing?.path === path &&
+            patch &&
+            showsLine(patch, writing.lines.side, writing.lines.end)
               ? [{ id: WRITING, lines: writing.lines }, ...notes]
               : notes,
           status: statusOf(file, t),
@@ -135,6 +136,94 @@ export function useReviewFiles(
         };
       }) ?? [],
     [changed, findings, folds, writing, t],
+  );
+}
+
+interface DraftProps {
+  place: ReadingPlace;
+  reader: RefObject<ReviewReader | null>;
+  command: Command;
+  onRecord(
+    finding: NewFinding,
+    then: (id: string | undefined) => void,
+    onUnknown: (key: string) => void,
+  ): void;
+  t: Translate;
+}
+
+export function FindingDraft({
+  place: { draft, keep, focusing, show },
+  reader,
+  command,
+  onRecord,
+  resume,
+  inline,
+  t,
+}: DraftProps & { resume?(): void; inline?: boolean }) {
+  if (!draft) return null;
+  const { subject, text } = draft;
+  const { lines } = subject;
+  const side = lines.side === "before" ? "LEFT" : "RIGHT";
+  const path = nameOn(subject, side);
+  const detail = (
+    <RecordMeta>
+      <span>{t("state.draft")}</span>
+      <span>
+        {path}:{lines.end}
+      </span>
+      {side === "LEFT" && <span>{t("side.LEFT")}</span>}
+    </RecordMeta>
+  );
+  if (resume)
+    return (
+      <RecordButton
+        onClick={() => {
+          show(WRITING);
+          resume();
+        }}
+      >
+        <RecordSummary
+          title={<RecordExcerpt>{text}</RecordExcerpt>}
+          description={detail}
+          size="sm"
+        />
+      </RecordButton>
+    );
+  return (
+    <ReviewNoteEditor
+      key={`${path} ${side} ${lines.end}`}
+      draft
+      detail={!inline && detail}
+      text={text}
+      labels={{
+        field: t("finding.text"),
+        placeholder: t("finding.text.placeholder"),
+        save: t("finding.record"),
+        cancel: t("common.cancel"),
+      }}
+      isPending={command.running}
+      disabled={command.busy}
+      takesFocus={() => {
+        if (focusing.current !== WRITING) return false;
+        focusing.current = undefined;
+        return true;
+      }}
+      onTextChange={(text) => keep({ subject, text })}
+      onSave={(summary) =>
+        onRecord(
+          { path, side, summary, line: lines.end },
+          (id) => {
+            focusing.current = id;
+            keep(undefined);
+          },
+          (pending) => keep({ ...draft, pending }),
+        )
+      }
+      onCancel={() => {
+        keep(undefined);
+        reader.current?.focus();
+      }}
+    />
   );
 }
 
@@ -154,27 +243,15 @@ export function Changes({
   changed: readonly ChangedFile[] | undefined;
   files: readonly ReviewFile[];
   findings: readonly Finding[];
-  place: ReadingPlace;
-  reader: RefObject<ReviewReader | null>;
   limitReached: boolean;
   /** What is said above the files. */
   feedback: ReactNode;
-  command: Command;
-  onRecord(finding: NewFinding, then: (id: string | undefined) => void): void;
   onDecide(finding: Finding, opener: HTMLElement): void;
-  t: Translate;
-}) {
-  const {
-    split,
-    fold,
-    writing,
-    setWriting,
-    wanted,
-    setWanted,
-    written,
-    focusing,
-    position,
-  } = place;
+} & DraftProps) {
+  const { split, fold, draft, keep, wanted, setWanted, focusing, position } =
+    place;
+  const writing = draft?.subject;
+  const editor = { place, reader, command, onRecord, t };
   const [missing, setMissing] = useState<string>();
 
   useEffect(() => {
@@ -206,60 +283,25 @@ export function Changes({
     (path: string, lines: DiffLineRange) => {
       // What is being written moves along to another line.
       focusing.current = WRITING;
-      setWriting({ path, lines });
+      const previousPath = changed?.find(
+        (file) => file.path === path,
+      )?.previousPath;
+      keep({ subject: { path, previousPath, lines }, text: draft?.text ?? "" });
     },
-    [focusing, setWriting],
+    [focusing, changed, keep, draft],
   );
   const comment = useMemo(
     () => ({ label: t("finding.record"), select: writeAbout }),
     [t, writeAbout],
   );
 
-  function record({ path, lines }: Writing, summary: string) {
-    const file = changed?.find((file) => file.path === path);
-    if (!file) return;
-    const side = lines.side === "before" ? "LEFT" : "RIGHT";
-    const finding = { path: nameOn(file, side), side, summary } as const;
-    onRecord({ ...finding, line: lines.end }, (id) => {
-      written.current = "";
-      focusing.current = id;
-      setWriting(undefined);
-    });
-  }
-
   function renderNote(id: string) {
+    if (id === WRITING) return <FindingDraft {...editor} inline />;
     const takesFocus = () => {
       const takes = focusing.current === id;
       if (takes) focusing.current = undefined;
       return takes;
     };
-    if (id === WRITING)
-      return (
-        writing && (
-          <ReviewNoteEditor
-            key={`${writing.path} ${writing.lines.side} ${writing.lines.end}`}
-            text={written.current}
-            labels={{
-              field: t("finding.text"),
-              placeholder: t("finding.text.placeholder"),
-              save: t("finding.record"),
-              cancel: t("common.cancel"),
-            }}
-            isPending={command.running}
-            disabled={command.busy}
-            takesFocus={takesFocus}
-            onTextChange={(text) => {
-              written.current = text;
-            }}
-            onSave={(text) => record(writing, text)}
-            onCancel={() => {
-              written.current = "";
-              setWriting(undefined);
-              reader.current?.focus();
-            }}
-          />
-        )
-      );
     const finding = findings.find((finding) => finding.id === id);
     if (!finding) return null;
     const decision = finding.decisions.at(-1);
@@ -306,6 +348,11 @@ export function Changes({
     <>
       <Above>
         {feedback}
+        {writing &&
+          changed &&
+          !files.some((file) => file.notes?.[0]?.id === WRITING) && (
+            <FindingDraft {...editor} />
+          )}
         {missing && <Notice>{t("changes.notAmong", { path: missing })}</Notice>}
         {limitReached && <Notice>{t("changes.limit")}</Notice>}
       </Above>

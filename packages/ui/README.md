@@ -232,6 +232,10 @@ Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value
 can share the available width independently and wrap when needed.
 
+Pass `draft` to `ReviewNoteEditor` for an unsaved note. Escape then closes only
+an empty editor, even after leaving the review and returning. Keep the text and
+its position together until the save is confirmed or the reader cancels.
+
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out
 `labels.previous` when the engine can only search forward.

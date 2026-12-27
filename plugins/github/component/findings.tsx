@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   codeLabels,
   type ComposerReference,
@@ -49,10 +50,12 @@ interface FindingsProps {
 }
 
 export function Findings({
+  draft,
   onRecord,
   onShow,
   ...review
 }: FindingsProps & {
+  draft?: ReactNode;
   onRecord(opener: HTMLElement): void;
   /** Leads to its line, as long as the changes can be read. */
   onShow?(finding: Finding): void;
@@ -71,8 +74,9 @@ export function Findings({
         </Button>
       }
     >
-      {work.findings.length > 0 ? (
+      {draft || work.findings.length > 0 ? (
         <RecordGroup variant="list">
+          {draft}
           {work.findings.map((finding) => (
             <FindingRow
               key={finding.id}
@@ -217,26 +221,16 @@ function FindingRow({
         <Facts layout="rows" values={facts} />
       )}
       {since?.patch && (
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t(`since.${since.status}`)}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>
-              <CodeBlock
-                label={path}
-                caption={commits}
-                language="diff"
-                labels={codeLabels(t)}
-              >
-                {since.patch}
-              </CodeBlock>
-              {since.patchTruncated && <Metadata>{t("output.cut")}</Metadata>}
-            </Disclosure.Body>
-          </Disclosure.Content>
+        <Disclosure summary={t(`since.${since.status}`)}>
+          <CodeBlock
+            label={path}
+            caption={commits}
+            language="diff"
+            labels={codeLabels(t)}
+          >
+            {since.patch}
+          </CodeBlock>
+          {since.patchTruncated && <Metadata>{t("output.cut")}</Metadata>}
         </Disclosure>
       )}
     </QuotableRow>
