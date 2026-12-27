@@ -142,6 +142,10 @@ export const en = {
   "discussion.empty": "Nobody has commented yet.",
   "comment.edited": "Edited",
   publish: "Publish comment",
+  "publish.resume": "Continue comment",
+  "publish.from":
+    "You wrote this draft for {{commit}}. The current commit is {{current}}.",
+  "publish.move": "Use for current commit",
   "publish.description":
     "Everyone with access to the pull request on GitHub can read it. It refers to commit {{commit}}.",
   "publish.current": "A new comment has to refer to the newest commits.",
@@ -150,9 +154,8 @@ export const en = {
   "publish.missing": "Write the comment first.",
   "publish.moved":
     "The pull request has newer commits. Review them before you publish.",
-  "publish.unconfirmed": "GitHub did not confirm the comment",
-  "publish.unconfirmed.hint":
-    "It may be there already. Look for it on GitHub before you publish it again.",
+  "publish.unconfirmed":
+    "Your comment may already be on GitHub. Check before posting again.",
   published: "Comment published",
 
   "changes.failed": "The changes could not be read",

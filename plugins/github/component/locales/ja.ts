@@ -140,6 +140,10 @@ export const ja = {
   "discussion.empty": "まだコメントはありません。",
   "comment.edited": "編集済み",
   publish: "コメントを公開",
+  "publish.resume": "コメントの続きを書く",
+  "publish.from":
+    "下書きは {{commit}} に対するものです。現在のコミットは {{current}} です。",
+  "publish.move": "現在のコミットに使う",
   "publish.description":
     "GitHub でこのプルリクエストを見られる人は誰でも読めます。コミット {{commit}} へのコメントになります。",
   "publish.current": "新しいコメントは最新のコミットにしか付けられません。",
@@ -148,9 +152,8 @@ export const ja = {
   "publish.missing": "先にコメントを書いてください。",
   "publish.moved":
     "このプルリクエストには新しいコミットがあります。公開する前にレビューしてください。",
-  "publish.unconfirmed": "コメントの公開を GitHub で確認できませんでした",
-  "publish.unconfirmed.hint":
-    "すでに公開されている可能性があります。もう一度公開する前に GitHub で確かめてください。",
+  "publish.unconfirmed":
+    "すでに公開されている可能性があります。再投稿の前に GitHub でご確認ください。",
   published: "コメントを公開しました",
 
   "changes.failed": "変更を読み込めませんでした",

@@ -173,7 +173,8 @@ instead, so the user can leave. A refused `FormField` takes the focus by
 itself. In a `FormGroup` it goes to the control marked `aria-invalid`. Any other
 outcome goes in `feedback`, at the top, and so does that of a `secondaryAction`
 such as a test of what was entered. A `TextEditorDialog` with the `mono` font is
-wide enough for the lines of a log or a table.
+wide enough for the lines of a log or a table. Use its `inputRef` to resume
+writing after a secondary action.
 
 For longer drafts held by the caller, pass `resumeOnShow`. When a narrow
 window hides the panel, the dialog leaves without canceling the edit. It

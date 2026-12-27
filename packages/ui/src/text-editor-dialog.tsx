@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import type { Ref } from "react";
 import { FormDialog, type FormDialogProps } from "./form-dialog";
 import { FormField } from "./form";
 import { TextArea } from "./text-field";
@@ -13,6 +14,7 @@ export interface TextEditorDialogProps extends Omit<
   title: string;
   /** Only when it says more than the title, which names the field otherwise. */
   label?: string;
+  inputRef?: Ref<HTMLTextAreaElement>;
   value: string;
   onValueChange(value: string): void;
   /** Why the text was refused. */
@@ -24,6 +26,7 @@ export interface TextEditorDialogProps extends Omit<
 /** One text that deserves more room than the place it is shown in. */
 export function TextEditorDialog({
   label,
+  inputRef,
   value,
   onValueChange,
   error,
@@ -33,6 +36,7 @@ export function TextEditorDialog({
   const literal = font === "mono";
   const field = (
     <TextArea
+      ref={inputRef}
       rows={4}
       aria-label={label ? undefined : dialog.title}
       // Spelling aids would rewrite paths and commands.

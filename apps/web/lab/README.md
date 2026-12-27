@@ -36,7 +36,10 @@ captured link:
   earlier version keeps it. Use `&reviews=conflict` or `&reviews=lost` on
   a new load to check refusal or recovery of the first command. Check the
   outcome after leaving the review and again with a draft edited before
-  recovery. Changes in this scenario stay in Lab.
+  recovery. In **Discussion**, write a comment and switch pull requests.
+  Reopen the draft and try `&reviews=unconfirmed` to keep the warning with it.
+  With `&reviews=conflict`, review the new commits and move the draft to the
+  new commit before publishing. Changes in this scenario stay in Lab.
 - `/lab/fixture.html?fixture=workspace&state=dock-documents` for documents and
   their editors. Open the annual report, change previews, type a page number and
   return with Escape. The presentation includes a chart and an earlier revision.

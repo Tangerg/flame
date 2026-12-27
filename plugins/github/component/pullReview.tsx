@@ -101,10 +101,11 @@ export function PullReview({
     changes.value && changes.value.head === selected?.headSha
       ? changes.value
       : undefined;
+  const draftScope = `${projectId}/${pullKey(reference)}`;
   const writing = useFindingDraft(
     context,
     operations,
-    `${projectId}/${pullKey(reference)}`,
+    draftScope,
     selected?.id,
     command.idempotencyKey,
   );
@@ -118,6 +119,8 @@ export function PullReview({
   );
   const [task, setTask] = useState<Task>();
   const publication = usePublication(context, operations, reference, {
+    scope: draftScope,
+    current: isCurrent ? selected.headSha : undefined,
     published: () =>
       setTask((task) => (task?.kind === "comment" ? undefined : task)),
     moved: reading.reload,
@@ -418,13 +421,17 @@ export function PullReview({
                   <Button
                     variant="tertiary"
                     size="sm"
-                    disabled={!isCurrent}
+                    disabled={
+                      !isCurrent &&
+                      publication.draft?.commit !== selected.headSha &&
+                      !publication.command.unanswered
+                    }
                     focusableWhenDisabled
                     onClick={(event) =>
                       begin({ kind: "comment" }, event.currentTarget)
                     }
                   >
-                    {t("publish")}
+                    {t(publication.draft ? "publish.resume" : "publish")}
                   </Button>
                 }
                 feedback={
