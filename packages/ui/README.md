@@ -197,11 +197,15 @@ the state that needs a look; the usual state needs no word. A record without a
 name goes by the beginning of its text, cut by `shortName`. The whole row
 opens or leads somewhere. Its other commands sit in a `MoreMenu` at the end.
 Give each `MoreMenu.Item` a label, an icon if it helps, and `onAfterClose` when
-opening a dialog. The trigger ref takes focus back. Put a `danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
-record goes. A `ListRow` that leaves with the focus in it hands the focus to the
-next record. The ref `bequeathFocus` does so for a card or a command that gives
-way to another; without records around it, the closest region with a `tabIndex`
-takes over. An `EmptyState` gives way like that to what its command brings.
+opening a dialog. The trigger takes focus back. Put a risky command last,
+mark it as `danger` and confirm deletion in a `ConfirmDialog` that names the
+record.
+
+When a `ListRow` leaves with focus inside it, the next record takes focus.
+Use `ref={bequeathFocus}` on a temporary card, command or `Toolbar` such as
+the actions for an unsaved draft. If there are no records around it, focus
+returns to the closest region with a `tabIndex`. An `EmptyState` hands off
+focus the same way.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
 It keeps the list behind the record, shows the record's name, its commands and

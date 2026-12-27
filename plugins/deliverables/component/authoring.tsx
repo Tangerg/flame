@@ -5,6 +5,7 @@ import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import {
   Button,
   FormDialog,
+  type FormDialogProps,
   FormField,
   FormRow,
   RecordGroup,
@@ -111,11 +112,13 @@ function guidedContent(
 
 export function CreateForm({
   state,
+  finalFocus,
   onClose,
   catalog,
   t,
 }: {
   state: AuthoringState & Pick<DeliverablesState, "commands" | "notice">;
+  finalFocus: FormDialogProps["finalFocus"];
   onClose(): void;
   catalog?: FormatCatalog;
   t: Translate;
@@ -186,6 +189,7 @@ export function CreateForm({
   return (
     <FormDialog
       open
+      finalFocus={finalFocus}
       title={t("author.actions")}
       size="lg"
       submitLabel={t("author.create")}

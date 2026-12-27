@@ -6,6 +6,7 @@ import {
   Facts,
   FileField,
   FormDialog,
+  type FormDialogProps,
   FormField,
   FormRow,
   formatBytes,
@@ -153,11 +154,13 @@ function SubmissionFeedback({
 
 export function ImportForm({
   state,
+  finalFocus,
   onClose,
   locale,
   t,
 }: {
   state: ImportState;
+  finalFocus: FormDialogProps["finalFocus"];
   onClose(): void;
   locale: string;
   t: Translate;
@@ -279,6 +282,7 @@ export function ImportForm({
   return (
     <FormDialog
       open
+      finalFocus={finalFocus}
       title={t("import.actions")}
       size="lg"
       submitLabel={t(uploadId ? "import.resume" : "import.submit")}

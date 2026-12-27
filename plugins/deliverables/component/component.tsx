@@ -18,6 +18,7 @@ import {
   Icon,
   MoreMenu,
   SkeletonText,
+  useFocusReturn,
 } from "@flame/ui";
 import { DocumentDialog } from "./documentDialog";
 import { CreateForm } from "./authoring";
@@ -58,12 +59,19 @@ function Workspace({ context, locale }: PluginComponentProps) {
     [locale],
   );
   const state = useDeliverables(context);
-  const [row, setRow] = useState<HTMLElement>();
+  const [origin, setOrigin] = useState<HTMLElement>();
+  const { openedFrom, finalFocus } = useFocusReturn();
   const [dialog, setDialog] = useState<
     | { action: "new" | "import" }
     | { action: "copy" | "remove"; revision: string }
   >();
   const menu = useRef<HTMLButtonElement>(null);
+  if (state.archiveOpen && !dialog && origin) setOrigin(undefined);
+  function startDocument(action: "new" | "import", trigger: HTMLElement) {
+    openedFrom(trigger);
+    setOrigin(trigger);
+    setDialog({ action });
+  }
   function closeDialog() {
     setDialog((current) => (current === dialog ? undefined : current));
     state.dismissError();
@@ -71,7 +79,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
   const feedback = useRef<HTMLElement>(null);
   const selection = state.selection;
   const openFromArchive: OpenForReading = (value, origin) => {
-    setRow(origin);
+    setOrigin(origin);
     state.open(value);
   };
   const catalog = useMemo(
@@ -282,13 +290,10 @@ function Workspace({ context, locale }: PluginComponentProps) {
           : {
               id: selection?.id ?? "link",
               view: selection?.revision,
-              row,
+              row: origin,
               title: name,
               backLabel: t("list.back"),
-              onBack: () => {
-                state.showArchive();
-                setRow(undefined);
-              },
+              onBack: state.showArchive,
               children: reader,
             }
       }
@@ -309,13 +314,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
           <>
             <Button
               variant="tertiary"
-              onClick={() => setDialog({ action: "import" })}
+              onClick={(event) => startDocument("import", event.currentTarget)}
             >
               <Icon glyph={Upload} size="sm" /> {t("import.open")}
             </Button>
             <Button
               variant="primary"
-              onClick={() => setDialog({ action: "new" })}
+              onClick={(event) => startDocument("new", event.currentTarget)}
             >
               <Icon glyph={Plus} size="sm" /> {t("author.new")}
             </Button>
@@ -332,6 +337,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
         {dialog?.action === "new" && (
           <CreateForm
             state={state}
+            finalFocus={finalFocus}
             catalog={catalog?.formats}
             onClose={closeDialog}
             t={t}
@@ -340,6 +346,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
         {dialog?.action === "import" && (
           <ImportForm
             state={state}
+            finalFocus={finalFocus}
             locale={locale}
             onClose={closeDialog}
             t={t}

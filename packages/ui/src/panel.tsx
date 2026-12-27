@@ -801,13 +801,16 @@ export function Toolbar({
   children,
   label,
   actions,
+  ref,
 }: {
   children: ReactNode;
   label: string;
   actions?: ReactNode;
+  ref?: Ref<HTMLDivElement>;
 }) {
   return (
     <div
+      ref={ref}
       role="group"
       aria-label={label}
       {...stylex.props(styles.toolbar, !!actions && styles.toolbarWithActions)}

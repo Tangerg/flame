@@ -2,10 +2,13 @@ import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Button,
+  ButtonPrimitive,
+  TextArea,
+  isImeKey,
   Metadata,
   Toolbar,
   Chip,
-  SegmentedControl,
+  Select,
   caretToEnd,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
@@ -43,7 +46,7 @@ function paragraphStyle(style: string, alignment?: string): CSSProperties {
   const size = HEADING_SIZES[style];
   return {
     margin: 0,
-    fontSize: size,
+    fontSize: size ?? "inherit",
     fontWeight: size ? 600 : undefined,
     lineHeight: 1.5,
     textAlign:
@@ -59,63 +62,102 @@ function paragraphStyle(style: string, alignment?: string): CSSProperties {
   };
 }
 
-// A paragraph has no line breaks here, so Enter writes it into the draft.
+interface ParagraphEdit {
+  text: string;
+  style: string;
+  alignment?: string;
+  label: string;
+  onClose(change?: string): void;
+}
+
 function ParagraphEditor({
   text,
   style,
   alignment,
   label,
-  onCommit,
-  onCancel,
-}: {
-  text: string;
-  style: string;
-  alignment?: string;
-  label: string;
-  onCommit(text: string): void;
-  onCancel(): void;
-}) {
+  onClose,
+  onReturn,
+}: ParagraphEdit & { onReturn(): void }) {
   const [value, setValue] = useState(text);
-  // Enter, blur and Escape can each end the entry; only the first counts.
   const settled = useRef(false);
-  const settle = (commit: boolean) => {
+  const close = (save: boolean) => {
     if (settled.current) return;
     settled.current = true;
-    if (commit) onCommit(value);
-    else onCancel();
+    onClose(save && value !== text ? value : undefined);
   };
   return (
-    <textarea
+    <TextArea
       ref={caretToEnd}
       aria-label={label}
       autoFocus
+      fullWidth
+      rows={1}
       value={value}
-      rows={Math.max(1, Math.ceil(value.length / 80))}
       onChange={(event) => setValue(event.target.value.replace(/\n/gu, ""))}
-      onBlur={() => settle(true)}
+      onBlur={() => close(true)}
       onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          settle(true);
-        } else if (event.key === "Escape") {
-          event.preventDefault();
-          settle(false);
-        }
+        if (isImeKey(event.nativeEvent) || event.defaultPrevented) return;
+        if (event.key !== "Enter" && event.key !== "Escape") return;
+        event.preventDefault();
+        onReturn();
+        close(event.key === "Enter");
       }}
       style={{
         ...paragraphStyle(style, alignment),
         display: "block",
-        width: "100%",
-        boxSizing: "border-box",
+        minHeight: "1lh",
         resize: "none",
         border: 0,
-        outline: "none",
+        boxShadow: "none",
         padding: 0,
         background: "transparent",
         color: "inherit",
-        font: "inherit",
+        fontFamily: "inherit",
       }}
     />
+  );
+}
+
+function BlockControl({
+  selected,
+  deleted,
+  edit,
+  onOpen,
+  children,
+}: {
+  selected: boolean;
+  deleted?: boolean;
+  edit?: ParagraphEdit;
+  onOpen(): void;
+  children: ReactNode;
+}) {
+  const restore = useRef(false);
+  if (edit)
+    return (
+      <ParagraphEditor
+        {...edit}
+        onReturn={() => {
+          restore.current = true;
+        }}
+      />
+    );
+  return (
+    <ButtonPrimitive
+      nativeButton={false}
+      render={<div />}
+      ref={(trigger) => {
+        if (!trigger || !restore.current) return;
+        restore.current = false;
+        trigger.focus({ preventScroll: true });
+      }}
+      aria-pressed={selected}
+      onClick={onOpen}
+      style={
+        deleted ? { opacity: 0.6, textDecoration: "line-through" } : undefined
+      }
+    >
+      {children}
+    </ButtonPrimitive>
   );
 }
 
@@ -200,23 +242,27 @@ function StyleChoice({
   onChange(style: ParagraphStyle): void;
   t: Translate;
 }) {
+  const current = styleOf(value);
   return (
-    <SegmentedControl
+    <Select
       disabled={disabled}
       aria-label={t("docs.style")}
-      value={styleOf(value) as ParagraphStyle}
+      value={PARAGRAPH_STYLES.find((style) => style === current) ?? null}
+      placeholder={current}
       onValueChange={onChange}
-    >
-      {PARAGRAPH_STYLES.map((style) => (
-        <SegmentedControl.Item key={style} value={style}>
-          {t(`docs.style.${style}`)}
-        </SegmentedControl.Item>
-      ))}
-    </SegmentedControl>
+      options={PARAGRAPH_STYLES.map((style) => ({
+        value: style,
+        label: t(`docs.style.${style}`),
+      }))}
+    />
   );
 }
 
 const frame = (selected: boolean, deleted: boolean): CSSProperties => ({
+  display: "flex",
+  flexDirection: "column",
+  gap: token.layout.controlGap,
+  minWidth: 0,
   padding: "6px 8px",
   borderRadius: token.radius.sm,
   outline: selected ? `2px solid ${token.color.accent}` : undefined,
@@ -256,38 +302,28 @@ export function SavedBlock({
     );
   return (
     <div role="listitem" data-block={block.id} style={frame(selected, deleted)}>
-      <div
-        role="button"
-        tabIndex={0}
-        aria-pressed={selected}
-        onClick={open}
-        style={
-          deleted ? { opacity: 0.6, textDecoration: "line-through" } : undefined
+      <BlockControl
+        selected={selected}
+        deleted={deleted}
+        onOpen={open}
+        edit={
+          editing && block.kind === "paragraph"
+            ? {
+                text: textOf(block.runs),
+                style: block.style,
+                alignment: block.alignment,
+                label: t("docs.text"),
+                onClose(text) {
+                  onSelect(target);
+                  if (text !== undefined && saved.kind === "paragraph")
+                    apply((draft) => editText(draft, saved, text));
+                },
+              }
+            : undefined
         }
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget || event.key !== "Enter")
-            return;
-          event.preventDefault();
-          open();
-        }}
       >
-        {editing && block.kind === "paragraph" ? (
-          <ParagraphEditor
-            text={textOf(block.runs)}
-            style={block.style}
-            alignment={block.alignment}
-            label={t("docs.text")}
-            onCommit={(text) => {
-              onSelect(target);
-              saved.kind === "paragraph" &&
-                apply((draft) => editText(draft, saved, text));
-            }}
-            onCancel={() => onSelect(target)}
-          />
-        ) : (
-          <BlockContent block={block} t={t} />
-        )}
-      </div>
+        <BlockContent block={block} t={t} />
+      </BlockControl>
       {item.changed && !deleted && <Chip>{t("docs.changed")}</Chip>}
       {deleted && <Chip>{t("docs.deleted")}</Chip>}
       {selected && (
@@ -395,33 +431,32 @@ export function InsertedBlock({
         background: token.surface.accentSoft,
       }}
     >
-      <div
-        role="button"
-        tabIndex={0}
-        aria-pressed={selected}
-        onClick={() => onSelect(target, editable)}
+      <BlockControl
+        selected={selected}
+        onOpen={() => onSelect(target, editable)}
+        edit={
+          editing
+            ? {
+                text: paragraph.text,
+                style,
+                label: t("docs.text"),
+                onClose(text) {
+                  onSelect(target);
+                  if (text !== undefined)
+                    apply((draft) => changeInserted(draft, index, { text }));
+                },
+              }
+            : undefined
+        }
       >
-        {editing ? (
-          <ParagraphEditor
-            text={paragraph.text}
-            style={style}
-            label={t("docs.text")}
-            onCommit={(text) => {
-              onSelect(target);
-              apply((draft) => changeInserted(draft, index, { text }));
-            }}
-            onCancel={() => onSelect(target)}
-          />
-        ) : (
-          <p style={paragraphStyle(style)}>
-            {paragraph.text || (
-              <span style={{ color: token.color.foregroundSoft }}>
-                {t("docs.empty")}
-              </span>
-            )}
-          </p>
-        )}
-      </div>
+        <p style={paragraphStyle(style)}>
+          {paragraph.text || (
+            <span style={{ color: token.color.foregroundSoft }}>
+              {t("docs.empty")}
+            </span>
+          )}
+        </p>
+      </BlockControl>
       <Chip>{t("docs.new")}</Chip>
       {selected && (
         <Toolbar label={t("docs.actions")}>
