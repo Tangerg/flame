@@ -15,7 +15,6 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestInstalledModelDecoratorsObserveFrozenBeforeAfterOrder(t *testing.T) {
@@ -44,7 +43,7 @@ func TestInstalledModelDecoratorsObserveFrozenBeforeAfterOrder(t *testing.T) {
 	finish := sync.OnceFunc(func() { close(proceed) })
 	defer finish()
 	var calls atomic.Int32
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) > 0 && calls.Add(1) == 1 {
 			close(entered)
 			select {
@@ -54,13 +53,9 @@ func TestInstalledModelDecoratorsObserveFrozenBeforeAfterOrder(t *testing.T) {
 			}
 		}
 		return completedTextResponse("decorated result"), nil
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	defer r.close()
 	contract, err := pluginsdk.ModelObserverContract()

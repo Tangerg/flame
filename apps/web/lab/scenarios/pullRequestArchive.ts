@@ -24,6 +24,7 @@ const VISUAL_PULL_REQUEST_STATES = [
   // GitHub refuses the token, or hides one of the pull requests.
   "unauthorized",
   "missing",
+  "moved",
   // What the first command meets.
   "conflict",
   "lost",
@@ -622,6 +623,7 @@ export class VisualPullRequests {
   ) {
     this.#command = state === "conflict" || state === "lost" ? state : undefined;
     this.#works = archivedWork(state);
+    if (state === "moved") this.#pushed.add(reviewKey(PULLS[0]!));
     this.#links = {
       revision: 4,
       links:

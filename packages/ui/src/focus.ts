@@ -6,7 +6,7 @@ export function isConcealed(element: Element): boolean {
   return element.closest("[hidden], [inert], [aria-hidden='true']") !== null;
 }
 
-function availableFocusTarget(
+export function availableFocusTarget(
   target: HTMLElement | null | undefined,
 ): target is HTMLElement {
   if (

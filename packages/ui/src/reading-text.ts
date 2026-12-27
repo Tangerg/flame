@@ -3,7 +3,11 @@ import { presentedReaderLines } from "./reader-selection";
 export function readingTextPresentation(
   element: Element,
 ): "assistive" | "action" | undefined {
-  if (element.classList.contains("sr-only")) return "assistive";
+  if (
+    element.classList.contains("sr-only") ||
+    element.hasAttribute("data-reading-preview")
+  )
+    return "assistive";
   if (element.matches('[data-slot="button"]:not([aria-expanded])'))
     return "action";
 }

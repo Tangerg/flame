@@ -83,12 +83,16 @@ func (s streamFollower) follow() {
 			s.runs.status.reached()
 			switch {
 			case update.Snapshot != nil:
+				view := *update.Snapshot
 				var previews *transcriptView
-				if attached && s.runs.session.Info.Key() == update.Snapshot.Info.Key() {
+				if attached && s.runs.session.Info.Key() == view.Info.Key() {
 					previews = s.runs.transcript()
+					if previews.readingHistory() {
+						view = view.WithEarlier(s.runs.session.History())
+					}
 				}
 				attached = true
-				applyErr = s.runs.sessions.reconcileRunSnapshot(*update.Snapshot, previews, "")
+				applyErr = s.runs.sessions.reconcileRunSnapshot(view, previews, "")
 			case update.Preview != nil && attached:
 				delta := update.Preview
 				if delta.Channel == protocol.PreviewText && !acceptsTextPreview(s.runs.session.View, delta.RunID, delta.ItemID) {

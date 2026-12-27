@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react";
+import type { RefObject } from "react";
 import { SnapshotStatus, type Translate } from "@flame/component-sdk";
 import {
   Briefcase,
@@ -118,7 +118,6 @@ export function MaterialPage({
   linkTo?(opened: Opened): string;
   t: Translate;
 }) {
-  const menu = useRef<HTMLButtonElement>(null);
   const { id } = material;
   const newest: Place = { part: "materials", id };
   const { value } = reading;
@@ -184,19 +183,19 @@ export function MaterialPage({
             next: t("common.nextPage"),
           }}
         />
-        <MoreMenu ref={menu} label={t("more")}>
+        <MoreMenu label={t("more")}>
           {showOriginal && (
             <MoreMenu.Item
               icon={FileText}
               label={t("page.original")}
-              onAfterClose={() => showOriginal(menu.current!)}
+              onAfterClose={showOriginal}
             />
           )}
           {pdf && isNewest && value && (
             <MoreMenu.Item
               icon={Pencil}
               label={t("page.correct")}
-              onAfterClose={() => correct(menu.current!)}
+              onAfterClose={correct}
             />
           )}
           {linkTo && (
@@ -208,16 +207,16 @@ export function MaterialPage({
           <MoreMenu.Item
             icon={Replace}
             label={t("replace")}
-            onAfterClose={() =>
-              onTask({ kind: "replace", material }, menu.current!)
+            onAfterClose={(opener) =>
+              onTask({ kind: "replace", material }, opener)
             }
           />
           {material.project && !material.pdf && (
             <MoreMenu.Item
               icon={Briefcase}
               label={t("move")}
-              onAfterClose={() =>
-                onTask({ kind: "move", material }, menu.current!)
+              onAfterClose={(opener) =>
+                onTask({ kind: "move", material }, opener)
               }
             />
           )}
@@ -225,8 +224,8 @@ export function MaterialPage({
             icon={Trash}
             label={t("common.delete")}
             variant="danger"
-            onAfterClose={() =>
-              onTask({ kind: "delete", material }, menu.current!)
+            onAfterClose={(opener) =>
+              onTask({ kind: "delete", material }, opener)
             }
           />
         </MoreMenu>

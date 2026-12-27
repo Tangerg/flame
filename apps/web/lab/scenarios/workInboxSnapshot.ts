@@ -45,7 +45,7 @@ export function visualWorkInbox(snapshot: RuntimeAgentSessionSnapshot) {
     problem: {
       code: "provider_rejected",
       recovery: "review",
-      message: "The selected model does not support PDF files.",
+      message: "model provider: provider_rejected",
     },
   });
   const timedOut = ended("run-report", 3, { kind: "timedOut" });

@@ -59,7 +59,7 @@ func protocolRuntimeConfig(t *testing.T, stores *persistence.Bundle, model chat.
 
 func protocolRuntimeConfigWithRunner(t *testing.T, stores *persistence.Bundle, model chat.Model, runner *managed.Supervisor) assemblyConfig {
 	t.Helper()
-	return protocolHostConfig(t, stores, testChatResolver(model), runner)
+	return protocolHostConfig(t, stores, scriptedProviders{model: model}, runner)
 }
 
 func protocolHostConfig(t *testing.T, stores *persistence.Bundle, providers modelProviders, runner *managed.Supervisor) assemblyConfig {

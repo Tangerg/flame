@@ -42,8 +42,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			model := delegateRestartModel{chat.ModelFunc(test.Call)}
-			stores, r, ctx, home := newSessionStateE2ERuntime(t, model)
+			stores, r, ctx, home := newSessionStateE2ERuntime(t, &test)
 			if err := os.WriteFile(filepath.Join(home, "input.txt"), []byte("content"), 0600); err != nil {
 				t.Fatal(err)
 			}
@@ -135,12 +134,12 @@ func TestToolRefusalCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := os.Getenv("FLAME_HOME")
-	_, api, _ := openProtocolRuntime(t, delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	_, api, _ := openProtocolRuntime(t, chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("Refused command"), nil
 		}
 		return toolCallResponse(chat.ToolCall{ID: "refused", Name: "shell", Arguments: `{"command":"printf refused > refused.txt","description":"Write a file"}`}), nil
-	})})
+	}))
 	ctx := t.Context()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {

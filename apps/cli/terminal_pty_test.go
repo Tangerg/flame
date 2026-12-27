@@ -556,7 +556,7 @@ func TestInteractiveDraftSurvivesStashHistoryAndTurnNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	var prompts []string
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		if block.Kind == conversation.BlockUser {
 			prompts = append(prompts, block.Text)
 		}
@@ -620,7 +620,7 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "branch completed", "keep draft!", "tab prompt")
 	writeTerminalInput(t, session, "\t here")
 	waitForVisibleTerminalText(t, session, "keep draft here!", "enter send")
-	for _, block := range readPTYSession(t, connection).Transcript {
+	for _, block := range readPTYSession(t, connection).Transcript() {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" && tool.Status == conversation.ToolCanceled && strings.Contains(tool.Feedback, "read only") {
 			quitInteractiveSession(t, session)
 			return
@@ -1072,7 +1072,7 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 		if err != nil || snapshot.Info.Activity != protocol.SessionStatusRunning || len(snapshot.Items.Runs) != 1 {
 			t.Fatalf("dispatched agent = %+v, %v", snapshot, err)
 		}
-		for _, block := range snapshot.Transcript {
+		for _, block := range snapshot.Transcript() {
 			if block.Kind == conversation.BlockUser {
 				agents[block.Text] = item.ID
 			}
@@ -1115,7 +1115,7 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 			t.Fatal(err)
 		}
 		var got []string
-		for _, block := range snapshot.Transcript {
+		for _, block := range snapshot.Transcript() {
 			if block.Kind == conversation.BlockUser {
 				got = append(got, block.Text)
 			}
@@ -1160,7 +1160,7 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 	writeTerminalInput(t, session, "\x13")
 	waitForVisibleTerminalText(t, session, "❯ design draft", "input received")
 	snapshot, err := connection.ReadSessionTranscript(t.Context(), design.ID)
-	if err != nil || len(snapshot.Items.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+	if err != nil || len(snapshot.Items.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript(), func(block conversation.Block) bool {
 		return block.Kind == conversation.BlockUser && block.Text == "review colors"
 	}) {
 		t.Fatalf("target after reply = %+v, %v", snapshot, err)
@@ -1275,7 +1275,7 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 			t.Fatal(err)
 		}
 		var prompts []string
-		for _, block := range snapshot.Transcript {
+		for _, block := range snapshot.Transcript() {
 			if block.Kind == conversation.BlockUser {
 				prompts = append(prompts, block.Text)
 			}
@@ -1372,10 +1372,10 @@ func TestInteractiveAgentDashboardCompletesFilesInTheTargetWorkspace(t *testing.
 		if item.ID == other.ID {
 			want = "Review @文档/设计.md please"
 		}
-		if !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+		if !slices.ContainsFunc(snapshot.Transcript(), func(block conversation.Block) bool {
 			return block.Kind == conversation.BlockUser && block.Text == want
 		}) {
-			t.Fatalf("missing workspace reference %q in %v", want, snapshot.Transcript)
+			t.Fatalf("missing workspace reference %q in %v", want, snapshot.Transcript())
 		}
 	}
 	writeTerminalInput(t, session, "\x1c")
@@ -1594,7 +1594,7 @@ func TestInteractiveAgentDashboardRecoversAMissingImageBeforeDispatch(t *testing
 			continue
 		}
 		snapshot, err := connection.ReadSessionTranscript(t.Context(), item.ID)
-		if err != nil || len(snapshot.Items.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript, func(block conversation.Block) bool {
+		if err != nil || len(snapshot.Items.Runs) != 1 || !slices.ContainsFunc(snapshot.Transcript(), func(block conversation.Block) bool {
 			return block.Kind == conversation.BlockUser && block.Text == "Review diagram" &&
 				len(block.Images) == 1 && bytes.Equal(block.Images[0].Data, pixel)
 		}) {

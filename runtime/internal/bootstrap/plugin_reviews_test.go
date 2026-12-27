@@ -17,7 +17,6 @@ import (
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 const (
@@ -143,7 +142,7 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 	cfg := testRuntimeConfig(t)
 	var phase atomic.Int32
 	phase.Store(1)
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("review"), nil
 		}
@@ -165,12 +164,8 @@ func TestReviewBackendUsesInstallationRunApprovalAndRecoveryOwners(t *testing.T)
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	source := reviewExamplePackage(t)
 	installed := poMCPActivate(r, source)

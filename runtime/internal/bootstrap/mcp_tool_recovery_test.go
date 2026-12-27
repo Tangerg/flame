@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) {
@@ -43,7 +42,7 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+			model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 				if len(request.Tools) == 0 {
 					return completedTextResponse("MCP Tool capture"), nil
 				}
@@ -65,12 +64,9 @@ func TestWaitingRunDistinguishesMCPVisibilityFromSourceWithdrawal(t *testing.T) 
 					ID: "ask-before-mcp-change", Name: string(builtin.AskUser),
 					Arguments: `{"questions":[{"question":"Continue with this catalog?"}]}`,
 				}), nil
-			})})
-			if err != nil {
-				t.Fatal(err)
-			}
+			})
 			cfg := testRuntimeConfig(t)
-			cfg.modelProviders = testChatResolver(model)
+			cfg.modelProviders = scriptedProviders{model: model}
 			r := poMCPOpen(t, cfg)
 			var source string
 			var connector *installedFixture

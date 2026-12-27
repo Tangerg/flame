@@ -1,5 +1,9 @@
 # Installed plugin actions
 
+Name the target and consequence before a command. Show current observations
+next to the action. Distinguish a pending result, a completed change and a
+request for the reader to review a message.
+
 Use these steps only for a button that should invoke a real method.
 For a message alone use the collect page. If the user wants no operation
 or provides all the data, skip discovery. Never invoke a method to preview it.
@@ -64,7 +68,6 @@ Never represent a selection as an executed action.
 
 ## Additional signatures
 
-• Facts(entries*, visible?)
 • lookup(items, selection)
 • get(record, field)
 • DataTable(label, columns*, rows, selection?*, visible?)

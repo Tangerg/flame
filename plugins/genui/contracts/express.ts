@@ -43,13 +43,17 @@ export function diagnostic(error: unknown) {
       : error instanceof A2uiDataError
         ? "binding"
         : "catalog";
-  const location =
+  const position =
     error instanceof A2uiCompilationError && error.line !== undefined
       ? [error.line, error.column]
           .filter((value) => value !== undefined)
           .join(":")
-      : error.path;
-  return { kind, detail: [error.code, location].filter(Boolean).join(" · ") };
+      : undefined;
+  return {
+    kind,
+    detail: [error.code, position ?? error.path].filter(Boolean).join(" · "),
+    position,
+  };
 }
 
 // Authoring and offline capture review use the same strict, single-block
@@ -61,11 +65,17 @@ export function validateBlock(source: string, allowed: typeof catalog) {
     validationConfig: STRICT_VALIDATION,
   });
   try {
-    expressParser(allowed).parseResponse(source, {
+    const stream = expressParser(allowed).openStream({
       wrapped: false,
       state: RendererState.of(processor),
     });
-    admitSurface(processor.model.surfacesMap, true);
+    stream.feed(source);
+    stream.close();
+    const surfaces = processor.model.surfacesMap;
+    admitSurface(surfaces, source);
+    // Keep review data structural. Never retain a model, field value or label.
+    const surface = surfaces.values().next().value!;
+    return [...surface.componentsModel.values].map(({ type }) => type);
   } finally {
     processor.dispose();
   }

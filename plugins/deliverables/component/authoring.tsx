@@ -5,6 +5,7 @@ import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import {
   Button,
   FormDialog,
+  type FormDialogProps,
   FormField,
   FormRow,
   RecordGroup,
@@ -41,6 +42,27 @@ const creationSchemas = {
 // Guided authoring fills a format's layout; advanced authoring takes raw content JSON.
 const AUTHORING_MODES = ["guided", "advanced"] as const;
 type AuthoringMode = (typeof AUTHORING_MODES)[number];
+
+function slidePages(body: string) {
+  return body
+    .split(/^[^\S\n]*(?:---|—)[^\S\n]*$/mu)
+    .filter((text) => text.trim());
+}
+
+function slideHint(t: Translate, pages: number) {
+  const [before, after] = t("author.help.pptx").split("---");
+  return (
+    <>
+      {before}
+      <span style={{ whiteSpace: "nowrap" }}>---</span>
+      {after}{" "}
+      <span aria-live="polite" style={{ whiteSpace: "nowrap" }}>
+        {t("author.slideCount", { count: pages })}
+      </span>
+    </>
+  );
+}
+
 function guidedContent(
   format: OfficeFormat,
   title: string,
@@ -76,10 +98,8 @@ function guidedContent(
         },
       ],
     };
-  const slides: PresentationContent["slides"] = body
-    .split(/^\s*---\s*$/mu)
-    .filter((text) => text.trim())
-    .map((source) => {
+  const slides: PresentationContent["slides"] = slidePages(body).map(
+    (source) => {
       const [heading = "", ...lines] = source.trim().split("\n");
       return {
         title: heading,
@@ -105,17 +125,20 @@ function guidedContent(
           },
         ],
       };
-    });
+    },
+  );
   return { title, layout: "wide", slides };
 }
 
 export function CreateForm({
   state,
+  finalFocus,
   onClose,
   catalog,
   t,
 }: {
   state: AuthoringState & Pick<DeliverablesState, "commands" | "notice">;
+  finalFocus: FormDialogProps["finalFocus"];
   onClose(): void;
   catalog?: FormatCatalog;
   t: Translate;
@@ -138,6 +161,8 @@ export function CreateForm({
   const entry = catalog?.formats.find((item) => item.format === format);
   const json = jsonDrafts[format] ?? entry?.exampleJSON ?? "{}";
   const busy = state.blocked;
+  const pages = format === "pptx" ? slidePages(bodies.pptx).length : undefined;
+  const empty = pages === undefined ? !bodies[format].trim() : pages === 0;
 
   async function submit() {
     if (busy) return;
@@ -145,8 +170,7 @@ export function CreateForm({
     setSent(true);
     if (
       !title.trim() ||
-      (mode === "guided" &&
-        (!bodies[format].trim() || (format === "xlsx" && !sheet.trim())))
+      (mode === "guided" && (empty || (format === "xlsx" && !sheet.trim())))
     )
       return;
     const selection = state.selection;
@@ -186,6 +210,8 @@ export function CreateForm({
   return (
     <FormDialog
       open
+      resumeOnShow
+      finalFocus={finalFocus}
       title={t("author.actions")}
       size="lg"
       submitLabel={t("author.create")}
@@ -259,13 +285,16 @@ export function CreateForm({
           )}
           <FormField
             label={t(`author.body.${format}`)}
-            hint={t(`author.help.${format}`)}
-            error={
-              sent && !bodies[format].trim() ? t("author.bodyRequired") : error
+            hint={
+              pages === undefined
+                ? t(`author.help.${format}`)
+                : slideHint(t, pages)
             }
+            error={sent && empty ? t("author.bodyRequired") : error}
           >
             <TextArea
               value={bodies[format]}
+              autoCorrect={format === "docx" ? undefined : "off"}
               disabled={busy}
               rows={10}
               required

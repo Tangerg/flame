@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"iter"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -127,7 +126,7 @@ func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) 
 	defer releasePreparation()
 	var firstPreparation sync.Once
 	model := &longContextModel{}
-	caller := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	caller := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		if isCompactionRequest(request) {
 			firstPreparation.Do(func() { close(preparing) })
 			select {
@@ -143,7 +142,7 @@ func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) 
 			return completedTextResponse("Applied the newest guidance."), nil
 		}
 		return model.Call(ctx, request)
-	})}
+	})
 	host, api, _ := openLongContextRuntime(t, caller)
 	activateContinuityCompaction(t, host)
 	ctx := t.Context()
@@ -304,13 +303,6 @@ func (l *longContextModel) Call(_ context.Context, request *chat.Request) (*chat
 	}
 	l.compactedMainCalls++
 	return completedTextResponse("long Run completed after compaction"), nil
-}
-
-func (l *longContextModel) Stream(
-	ctx context.Context,
-	request *chat.Request,
-) iter.Seq2[*chat.ResponseDelta, error] {
-	return testsupport.StreamResponse(l.Call(ctx, request))
 }
 
 func (l *longContextModel) Snapshot() (

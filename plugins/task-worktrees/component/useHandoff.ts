@@ -43,25 +43,29 @@ export function useHandoff({
     WorkspaceComponentContext<"tasks">,
     "runtime" | "signal" | "track"
   >;
-  worktree: Worktree;
+  worktree: Worktree | undefined;
   resume?: HandoffPosition;
   remember(position: HandoffPosition | undefined): void;
 }) {
   const visible = useContentVisible();
-  const [state, setState] = useState<State>({ phase: "loading", resume });
+  const taskId = worktree?.task.id;
+  const [state, setState] = useState<State & { taskId?: string }>({
+    taskId,
+    phase: "loading",
+    resume,
+  });
+  if (state.taskId !== taskId) setState({ taskId, phase: "loading", resume });
   const loading = state.phase === "loading" ? state : undefined;
-  const { id: taskId, version, available } = worktree.task;
-  const repository = repositoryName(worktree);
-  const commit = shortCommit(worktree);
 
   useEffect(() => {
-    if (!loading || !visible || !available) return;
+    if (!loading || !visible || !worktree?.task.available) return;
+    const { id: taskId, version } = worktree.task;
     const stop = new AbortController();
     const reading = AbortSignal.any([stop.signal, signal]);
     const refuse = (message: string) => {
       if (reading.aborted) return;
       remember(undefined);
-      setState({ phase: "failed", message });
+      setState({ taskId, phase: "failed", message });
     };
     void track(async () => {
       const handoff = await runtime.tasks.previewHandoff(
@@ -98,44 +102,42 @@ export function useHandoff({
           },
         };
         remember(position);
-        setState({ phase: "ready", accepted: { handoff, files, ...position } });
+        setState({
+          taskId,
+          phase: "ready",
+          accepted: { handoff, files, ...position },
+        });
       },
       (error: unknown) =>
         refuse(
           isErrorType(error, "workspace_changed")
-            ? t("destinationMoved", { repository, commit })
+            ? t("destinationMoved", {
+                repository: repositoryName(worktree),
+                commit: shortCommit(worktree),
+              })
             : failureText(error, t),
         ),
     );
     return () => stop.abort();
-  }, [
-    loading,
-    visible,
-    available,
-    taskId,
-    version,
-    repository,
-    commit,
-    remember,
-    runtime,
-    signal,
-    t,
-    track,
-  ]);
+  }, [loading, visible, worktree, remember, runtime, signal, t, track]);
 
   const accepted = "accepted" in state ? state.accepted : undefined;
   return {
     phase: state.phase,
     problem: state.phase === "failed" ? state.message : undefined,
     accepted,
-    refresh: () => setState({ phase: "loading", accepted }),
+    refresh: () => setState({ taskId, phase: "loading", accepted }),
     // Opening a file settles on the preview it belongs to, over a refresh.
     read(reading: HandoffReading) {
       if (signal.aborted || !accepted) return;
       remember({ digest: accepted.digest, reading });
       const shown = accepted.reading;
       if (reading.path !== shown.path || reading.layout !== shown.layout)
-        setState({ phase: "ready", accepted: { ...accepted, reading } });
+        setState({
+          taskId,
+          phase: "ready",
+          accepted: { ...accepted, reading },
+        });
     },
   };
 }

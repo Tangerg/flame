@@ -76,7 +76,7 @@ func TestEditedPromptOvertakenByAnotherClientGoesOutAfterThatRun(t *testing.T) {
 			return false, err
 		}
 		var sent []string
-		for _, block := range snapshot.Transcript {
+		for _, block := range snapshot.Transcript() {
 			if block.Kind == conversation.BlockUser {
 				sent = append(sent, block.Text)
 			}

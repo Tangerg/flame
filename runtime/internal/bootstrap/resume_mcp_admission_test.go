@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
@@ -19,12 +18,8 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	defer upstream.release()
 	cfg := testRuntimeConfig(t)
 	home := cfg.stores.DataDirectory
-	model, err := chatclient.New(acceptedCrashModel(t, home))
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg.approvalMode = approval.ModeSafe
-	cfg.modelProviders = testChatResolver(model)
+	cfg.modelProviders = scriptedProviders{model: acceptedCrashModel(t, home)}
 	r := poMCPOpen(t, cfg)
 	server := r.registerContinuationMCP(upstream.url)
 	ctx := acceptedCrashContext(t)

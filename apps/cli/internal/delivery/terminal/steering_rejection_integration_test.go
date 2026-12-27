@@ -110,11 +110,12 @@ func TestSteerThatMissesItsRunBecomesTheNextPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	at := slices.IndexFunc(snapshot.Transcript, func(block conversation.Block) bool {
+	transcript := snapshot.Transcript()
+	at := slices.IndexFunc(transcript, func(block conversation.Block) bool {
 		return block.Kind == conversation.BlockUser && block.RunID == snapshot.Items.Runs[1].ID
 	})
-	if at < 0 || snapshot.Transcript[at].UserPrompt != "keep the rejected input" || len(snapshot.Transcript[at].Attachments) != 1 {
-		t.Fatalf("the next run did not start from the late instruction: %+v", snapshot.Transcript)
+	if at < 0 || transcript[at].UserPrompt != "keep the rejected input" || len(transcript[at].Attachments) != 1 {
+		t.Fatalf("the next run did not start from the late instruction: %+v", transcript)
 	}
 	if !host.Press(input.Esc) {
 		t.Fatal("terminal refused to exit history")

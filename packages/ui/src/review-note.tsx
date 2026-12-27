@@ -10,6 +10,7 @@ import {
 import { Button } from "./button";
 import { ButtonPrimitive } from "./button-primitive";
 import { Icon } from "./font-scale";
+import { bequeathFocus } from "./focus";
 import { isImeKey } from "./keyboard";
 import { TextArea } from "./text-field";
 import {
@@ -114,13 +115,20 @@ const styles = stylex.create({
   },
   footer: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "end",
     gap: space.s1_5,
     padding: space.s1_5,
     paddingInlineStart: space.s3,
   },
-  about: { flex: 1, minWidth: 0, color: color.muted },
+  about: { flex: "1 1 auto", minWidth: 0, color: color.muted },
+  buttons: {
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "end",
+    gap: space.s1_5,
+  },
 });
 
 /** A note under the lines it is about. Pressing it takes the note up again. */
@@ -181,6 +189,7 @@ export function ReviewNote({
 export function ReviewNoteEditor({
   detail,
   text,
+  draft = false,
   labels,
   isPending = false,
   disabled = false,
@@ -192,6 +201,7 @@ export function ReviewNoteEditor({
   detail?: ReactNode;
   /** What the field starts with. The field then owns what is written in it. */
   text: string;
+  draft?: boolean;
   labels: { field: string; placeholder: string; save: string; cancel: string };
   /** The note is being saved. The editor stays for the answer. */
   isPending?: boolean;
@@ -203,7 +213,7 @@ export function ReviewNoteEditor({
   onSave(text: string): void;
   onCancel(): void;
 }) {
-  const [started] = useState(text);
+  const [started] = useState(draft ? "" : text);
   const [written, setWritten] = useState(text);
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -228,7 +238,11 @@ export function ReviewNoteEditor({
   }
 
   return (
-    <div data-slot="review-note" {...stylex.props(styles.place, type.uiMd)}>
+    <div
+      ref={bequeathFocus}
+      data-slot="review-note"
+      {...stylex.props(styles.place, type.uiMd)}
+    >
       <form
         ref={form}
         onSubmit={(event) => {
@@ -266,25 +280,29 @@ export function ReviewNoteEditor({
           {...stylex.props(styles.field, type.uiMd)}
         />
         <div {...stylex.props(styles.footer)}>
-          <span {...stylex.props(styles.about, type.uiSm)}>{detail}</span>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={isPending}
-            onClick={onCancel}
-          >
-            {labels.cancel}
-          </Button>
-          <Button
-            type="submit"
-            size="sm"
-            variant="primary"
-            disabled={unsavable && !isPending}
-            isPending={isPending}
-          >
-            {labels.save}
-          </Button>
+          {detail && (
+            <span {...stylex.props(styles.about, type.uiSm)}>{detail}</span>
+          )}
+          <div {...stylex.props(styles.buttons)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={isPending}
+              onClick={onCancel}
+            >
+              {labels.cancel}
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              variant="primary"
+              disabled={unsavable && !isPending}
+              isPending={isPending}
+            >
+              {labels.save}
+            </Button>
+          </div>
         </div>
       </form>
     </div>

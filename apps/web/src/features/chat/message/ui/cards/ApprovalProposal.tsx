@@ -18,7 +18,7 @@ import type { ApprovalEditField } from "../../application/approvalArgsEditor";
 
 const styles = stylex.create({
   head: { flexWrap: "wrap", justifyContent: "space-between" },
-  risk: { flexWrap: "wrap", overflowWrap: "anywhere" },
+  wrap: { flexWrap: "wrap", overflowWrap: "anywhere", rowGap: space.s1 },
   timing: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
   change: {
     maxHeight: "12lh",
@@ -160,9 +160,11 @@ export function ApprovalProposal({
   return (
     <>
       <div {...stylex.props(ms.cardHead, vocab.line, styles.head)}>
-        <div id={titleId} {...stylex.props(vocab.line, vocab.strong, typeStep.uiMd)}>
-          <Icon name={toolIconFor(tool, path)} size="md" {...stylex.props(vocab.hold)} />
-          <span {...stylex.props(vocab.wrapText)}>{headline}</span>
+        <div id={titleId} {...stylex.props(vocab.line, styles.wrap, vocab.strong, typeStep.uiMd)}>
+          <span {...stylex.props(vocab.line)}>
+            <Icon name={toolIconFor(tool, path)} size="md" {...stylex.props(vocab.hold)} />
+            <span>{headline}</span>
+          </span>
           {path && (
             <bdi
               data-copyable=""
@@ -177,7 +179,7 @@ export function ApprovalProposal({
           id={descriptionId}
           {...stylex.props(
             vocab.line,
-            styles.risk,
+            styles.wrap,
             typeStep.uiSm,
             critical ? vocab.danger : vocab.muted,
           )}
@@ -246,18 +248,8 @@ export function ApprovalProposal({
             )}
             {extra !== undefined &&
               (command || patch || replacement ? (
-                <Disclosure defaultOpen>
-                  <Disclosure.Heading>
-                    <Disclosure.Trigger>
-                      {t("approval.args.additional")}
-                      <Disclosure.Indicator />
-                    </Disclosure.Trigger>
-                  </Disclosure.Heading>
-                  <Disclosure.Content>
-                    <Disclosure.Body>
-                      <Well cap="sm">{prettyJSON(extra)}</Well>
-                    </Disclosure.Body>
-                  </Disclosure.Content>
+                <Disclosure defaultOpen summary={t("approval.args.additional")}>
+                  <Well cap="sm">{prettyJSON(extra)}</Well>
                 </Disclosure>
               ) : (
                 <Well cap="md" ink="strong">

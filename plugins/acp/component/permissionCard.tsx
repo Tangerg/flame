@@ -180,17 +180,7 @@ export function PermissionCard({
       ))}
       {command !== undefined || changes.length > 0
         ? details && (
-            <Disclosure>
-              <Disclosure.Heading>
-                <Disclosure.Trigger>
-                  {t("ask.arguments")}
-                  <Disclosure.Indicator />
-                </Disclosure.Trigger>
-              </Disclosure.Heading>
-              <Disclosure.Content>
-                <Disclosure.Body>{details}</Disclosure.Body>
-              </Disclosure.Content>
-            </Disclosure>
+            <Disclosure summary={t("ask.arguments")}>{details}</Disclosure>
           )
         : details}
     </RequestCard>

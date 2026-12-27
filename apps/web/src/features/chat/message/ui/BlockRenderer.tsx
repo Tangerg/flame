@@ -1,7 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
+import { face, leading, type } from "@flame/ui/tokens.stylex";
 import { motion } from "motion/react";
 import { stepEnter } from "@/lib/motion";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
+import { submittedInteraction } from "@/features/agent/public/interactionInput";
 import { messageRowKey, type ToolCall } from "@/features/agent/public/sessionView";
 import { type TranscriptRow, type TurnFacts } from "@/features/agent/public/conversation";
 import {
@@ -40,6 +42,7 @@ import {
   isAttached,
   type AttachedItem,
 } from "@/features/chat/message/ui/MessageAttachments";
+import { InteractionPreview } from "./InteractionPreview";
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 import { activityLine, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
@@ -47,6 +50,7 @@ export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
   arrival: { position: "relative" },
+  literal: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: leading.body },
 });
 
 function renderToolBlock(
@@ -198,6 +202,7 @@ export function renderMessageBlocks(
     return message.blocks.map((block, index) => renderBlock(block, index, facts, ctx));
 
   const user = message.role === "user";
+  const submission = submittedInteraction(message);
   const blocks = user
     ? message.blocks.filter((block) => !isAttached(block))
     : narratedBlocks(message.blocks, facts.toolCalls, standingTool);
@@ -274,7 +279,15 @@ export function renderMessageBlocks(
           ).className
         }
       >
-        {attached.length > 0 ? (
+        {submission ? (
+          <div
+            data-slot="message-text"
+            {...{ [TRANSCRIPT_MESSAGE_ITEM]: submission.itemId }}
+            {...stylex.props(styles.literal, type.code, face.mono)}
+          >
+            {submission.text}
+          </div>
+        ) : attached.length > 0 ? (
           <AttachedRows items={attached} />
         ) : (
           renderUnit(message.id, unit, facts, ctx, standaloneResults)
@@ -283,5 +296,14 @@ export function renderMessageBlocks(
     );
   });
   if (!user || rendered.length === 0) return rendered;
-  return [<UserMessageFold key="text">{rendered}</UserMessageFold>];
+  return [
+    <UserMessageFold
+      key="text"
+      preview={
+        submission && <InteractionPreview action={submission.action} payload={submission.payload} />
+      }
+    >
+      {rendered}
+    </UserMessageFold>,
+  ];
 }

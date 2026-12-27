@@ -22,10 +22,12 @@ export const ja = {
   "author.help.xlsx":
     "タブ区切りのセルを１行ずつ入力します。数値と =数式はネイティブセルになります。詳細編集で書式やグラフを追加できます。",
   "author.help.pptx":
-    "--- だけの行でスライドを分けます。最初の行がタイトル、以降が本文です。詳細編集でグラフ・図形・マスターを指定できます。",
+    "各スライドの 1 行目がタイトルです。--- または — だけの行で区切ります。",
   "author.body.docx": "文書の本文",
   "author.body.xlsx": "行とセル",
   "author.body.pptx": "スライドの本文",
+  "author.slideCount_one": "{{count}} 枚",
+  "author.slideCount_other": "{{count}} 枚",
   "author.sheet": "シート名",
   "author.content": "ネイティブ内容の定義（JSON）",
   "author.advancedHelp":
@@ -335,6 +337,9 @@ export const ja = {
   "slides.chart.category": "項目",
   "slides.chart.categoryNumber": "項目 {{number}}",
   "slides.chart.series": "系列 {{number}} の名前",
+  "slides.chart.edit": "グラフのデータを編集",
+  "slides.chart.changed":
+    "グラフが変更されました。開き直して最新のデータを編集してください。",
   "slides.chart.apply": "このデータを使用",
   "slides.chart.invalid": "数値を入力するか空欄にしてください。",
   "slides.chart.titleRun": "グラフのタイトル {{number}}",

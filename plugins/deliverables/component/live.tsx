@@ -15,6 +15,7 @@ import {
 } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import {
+  bequeathFocus,
   Button,
   Notice,
   Icon,
@@ -527,7 +528,7 @@ export function DraftToolbar<Operation>({
   onSave(): void;
 }) {
   return (
-    <Toolbar label={t("draft.title")}>
+    <Toolbar ref={bequeathFocus} label={t("draft.title")}>
       <Metadata role="status">
         {saving
           ? t("common.saving")

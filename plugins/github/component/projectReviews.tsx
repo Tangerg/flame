@@ -131,6 +131,7 @@ export function ProjectReviews({
           children: (
             <PullReview
               key={pullKey(opened)}
+              projectId={projectId}
               context={context}
               operations={operations}
               links={links}

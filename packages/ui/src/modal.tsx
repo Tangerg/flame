@@ -59,6 +59,7 @@ export interface ModalBackdropProps<
   variant?: Variants["variant"];
   /** Closes the dialog on a press outside it. */
   isDismissable?: boolean;
+  keepMounted?: boolean;
   /** Keeps Escape from closing the dialog. */
   isKeyboardDismissDisabled?: boolean;
 }
@@ -174,6 +175,7 @@ function dialogComponent<Variants extends DialogVariants>(
     children,
     className,
     variant,
+    keepMounted = false,
     isDismissable = defaultDismissal.isDismissable,
     isKeyboardDismissDisabled = defaultDismissal.isKeyboardDismissDisabled,
     ...props
@@ -187,14 +189,14 @@ function dialogComponent<Variants extends DialogVariants>(
     );
     const slots = variants({ variant } as Variants);
     const context = useMemo(() => ({ ...parent, slots }), [parent, slots]);
-    // Portaled content is visible while the dialog is, whatever its opener's owner shows.
+
     const visibility = useMemo(
       () => ({ visible: true, fallbackFocus: owner.fallbackFocus }),
       [owner.fallbackFocus],
     );
     return (
-      <BaseDialog.Portal>
-        <ContentVisibilityContext value={visibility}>
+      <BaseDialog.Portal keepMounted={keepMounted}>
+        <ContentVisibilityContext value={keepMounted ? owner : visibility}>
           <Context value={context}>
             <BaseDialog.Viewport
               data-slot={`${block}-backdrop`}

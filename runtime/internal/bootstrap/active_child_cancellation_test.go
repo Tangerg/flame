@@ -136,7 +136,7 @@ func cancelableActiveChildModel(entered chan<- struct{}) chat.Model {
 }
 
 func activeChildCancellationModel(child func(context.Context) (*chat.Response, error)) chat.Model {
-	return delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	return chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		var gotResult bool
 		for _, message := range request.Messages {
 			if message.Role == chat.RoleUser && strings.Contains(message.Text(), activeChildInstruction) {
@@ -161,7 +161,7 @@ func activeChildCancellationModel(child func(context.Context) (*chat.Response, e
 		}
 		return chat.NewResponse(&content, reason,
 			&chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
-	})}
+	})
 }
 
 func startCancelableActiveChild(t *testing.T, ctx context.Context, api *protocolFixture, entered <-chan struct{}, home string) protocol.Run {

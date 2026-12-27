@@ -22,10 +22,10 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	child := chat.ToolCall{ID: "delegate_budget", Name: "delegate_task", Arguments: `{"summary":"Budgeted child","instructions":"waiting sibling A"}`}
 	proceed := make(chan struct{})
 	close(proceed)
-	model := delegateRestartModel{chat.ModelFunc(siblingRestartScript{
+	model := siblingRestartScript{
 		delegations: []chat.Part{chat.NewToolCallPart(child)}, expectedResults: []string{child.ID},
 		releaseA: proceed, calls: &calls,
-	}.Call)}
+	}
 	host, api, _ := openProtocolRuntime(t, model)
 
 	ctx := t.Context()
@@ -137,10 +137,10 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 		ID: "catalog_child", Name: "delegate_task",
 		Arguments: `{"summary":"Read version evidence","instructions":"Read the fixture"}`,
 	}
-	model := delegateRestartModel{chat.ModelFunc(siblingRestartScript{
+	model := siblingRestartScript{
 		delegations:     []chat.Part{chat.NewToolCallPart(delegate)},
 		expectedResults: []string{delegate.ID}, releaseA: done, calls: &calls,
-	}.Call)}
+	}
 	host, api, _ := openProtocolRuntime(t, model)
 
 	ctx := t.Context()

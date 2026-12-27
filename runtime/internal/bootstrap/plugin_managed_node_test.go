@@ -20,7 +20,6 @@ import (
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -59,7 +58,7 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 	cfg := testRuntimeConfig(t)
 	cfg.approvalMode = approval.ModeYolo
 	var toolName string
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("auxiliary"), nil
 		}
@@ -76,12 +75,8 @@ func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *test
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, source)
 	if installed.Details.Backend == nil {

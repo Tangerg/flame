@@ -138,25 +138,15 @@ export function SavedReport({
           {summary.items.length > 1 && (
             <Days summary={summary} t={t} fmt={fmt} />
           )}
-          <Disclosure>
-            <Disclosure.Heading>
-              <Disclosure.Trigger>
-                {t("accounting.title")}
-                <Disclosure.Indicator />
-              </Disclosure.Trigger>
-            </Disclosure.Heading>
-            <Disclosure.Content>
-              <Disclosure.Body>
-                <Facts
-                  values={[
-                    ...usageFacts(totals, t, fmt),
-                    [t("fact.lowerBoundUtc"), header.since],
-                    [t("fact.observedAt"), header.observedAt],
-                    [t("fact.reportId"), header.id],
-                  ]}
-                />
-              </Disclosure.Body>
-            </Disclosure.Content>
+          <Disclosure summary={t("accounting.title")}>
+            <Facts
+              values={[
+                ...usageFacts(totals, t, fmt),
+                [t("fact.lowerBoundUtc"), header.since],
+                [t("fact.observedAt"), header.observedAt],
+                [t("fact.reportId"), header.id],
+              ]}
+            />
           </Disclosure>
         </>
       )}

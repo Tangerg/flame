@@ -40,6 +40,11 @@ export const en: Record<string, string> = {
     "Check the message and data that will be sent to this conversation.",
   "interaction.sendMessage": "Send message",
   "block.incomplete": "Generation stopped before the interface was ready.",
+  "block.copyRepair": "Copy repair request",
+  "block.repairRequest":
+    "Please return only a corrected version of the failed A2UI block ({{reason}}). Keep the original data and units, simplify the view and check its initial and boundary values. Do not execute any actions.",
+  "block.checkExpress":
+    "Separate all data path segments with / and avoid dots. Give each calculation and component a unique name.",
   "block.source": "View original source",
   "data.noTotal": "No total to divide by",
   "data.outOfRange": "Value must be between zero and a positive total.",
@@ -62,6 +67,9 @@ export const en: Record<string, string> = {
   "plot.invalid":
     "The coordinates or interval limits are invalid. Check the values below.",
   "plot.capacity": "Too many values to plot. Filter the records first.",
+  "diagram.targets":
+    "Each selectable shape needs a unique text key and a name.",
+  "diagram.capacity": "Too many shapes or samples. Reduce the item count.",
   "diagram.unavailable": "The diagram needs valid dimensions and coordinates.",
   "diff.changes": "Changes",
   "diff.original": "Original",

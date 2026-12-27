@@ -93,7 +93,8 @@ const styles = stylex.create({
   },
   headingName: { flex: "1 1 8rem" },
   toolbarLine: { flexWrap: "nowrap", alignItems: "baseline" },
-  toolbarName: { flex: "0 1 auto" },
+  toolbarName: { flex: "0 1 auto", maxInlineSize: "70%" },
+  toolbarDirectory: { flex: "1 1 0", minWidth: 0 },
   toolbarState: {
     flex: "0 0 auto",
     maxInlineSize: "55%",
@@ -352,7 +353,7 @@ export function DiffFileHeader({
             aria-hidden="true"
             {...stylex.props(
               styles.directory,
-              styles.inlineDirectory,
+              styles.toolbarDirectory,
               vocab.truncate,
               type.uiXs,
             )}

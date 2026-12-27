@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { StyleXArray, StyleXStyles } from "@stylexjs/stylex";
-import { motion as anim, useReducedMotion } from "motion/react";
+import { motion as anim } from "motion/react";
 import {
   createContext,
   use,
@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   reducedSelectionTransition,
+  useMotionDisabled,
   selectionTransition,
 } from "./selection-motion";
 import { radius, surface } from "./tokens.stylex";
@@ -88,7 +89,7 @@ export function ItemHighlight({
   // Motion slides a highlight only when this differs from the last one's, and re-measures a
   // mounted one only when it changes. Tied to the item, content moving above causes no slide.
   const item = useId();
-  const still = useReducedMotion() || selectionTransition.duration === 0;
+  const still = useMotionDisabled() || selectionTransition.duration === 0;
   return (
     <anim.span
       aria-hidden

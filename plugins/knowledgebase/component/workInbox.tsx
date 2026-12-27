@@ -51,11 +51,7 @@ function requestLabel(request: Request, t: Translate) {
 function outcomeDetail(t: Translate, outcome?: Outcome) {
   switch (outcome?.kind) {
     case "failed":
-      return (
-        outcome.problem.plugin?.message ||
-        outcome.problem.message ||
-        problemText(outcome.problem, t)
-      );
+      return problemText(outcome.problem, t);
     case "lost":
       return t(`common.loss.${outcome.lossReason}`);
     case "canceled":

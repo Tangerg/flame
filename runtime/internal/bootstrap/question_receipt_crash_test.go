@@ -28,7 +28,7 @@ const (
 )
 
 func acceptedQuestionModel() chat.Model {
-	return delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	return chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		var task string
 		var results []*chat.ToolResult
 		for _, message := range request.Messages {
@@ -68,7 +68,7 @@ func acceptedQuestionModel() chat.Model {
 			return nil, errors.New("parent did not receive both child outcomes")
 		}
 		return completedTextResponse("completed"), nil
-	})}
+	})
 }
 
 func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"github.com/Tangerg/scope/models/catalog"
-	"iter"
 	"reflect"
 	"testing"
 
@@ -14,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -106,8 +104,4 @@ func (m *knownThenUnknownModel) Call(context.Context, *chat.Request) (*chat.Resp
 		Message: &message, FinishReason: chat.FinishReasonToolCalls,
 		Metadata: &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 7, OutputTokens: 2}},
 	}, nil
-}
-
-func (m *knownThenUnknownModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
-	return testsupport.StreamResponse(m.Call(ctx, request))
 }

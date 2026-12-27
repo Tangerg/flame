@@ -11,17 +11,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	home := cfg.stores.DataDirectory
-	model, err := chatclient.New(acceptedCrashModel(t, home))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(model)
+	cfg.modelProviders = scriptedProviders{model: acceptedCrashModel(t, home)}
 	cfg.approvalMode = approval.ModeSafe
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))

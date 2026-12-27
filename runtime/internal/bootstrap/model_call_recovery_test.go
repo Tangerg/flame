@@ -48,7 +48,7 @@ func TestModelCallCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := os.Getenv("FLAME_HOME")
-	model := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 		switch point {
 		case duringModelCall:
 			os.Exit(commandCrashExit)
@@ -59,7 +59,7 @@ func TestModelCallCrashHelper(t *testing.T) {
 			})
 		}
 		return nil, errors.New("the request left before its call was recorded")
-	})}
+	})
 	_, api, _ := openProtocolRuntime(t, model)
 	switch point {
 	case beforeModelCall:

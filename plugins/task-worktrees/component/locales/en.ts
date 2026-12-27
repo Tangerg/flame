@@ -36,6 +36,7 @@ export const en: Record<string, string> = {
   "about.missing":
     "The folder is gone, or something else now sits in its place. Release the worktree to clear its record.",
   back: "Back to worktrees",
+  backToChanges: "Back to changes",
   start: "Start a session",
   sessionFailed: "The session couldn’t be opened.",
   changes: "Changes",
@@ -74,9 +75,9 @@ export const en: Record<string, string> = {
   release: "Release worktree",
   releaseTitle: "Release “{{name}}”?",
   releaseDescription:
-    "Its folder is removed. Nothing is lost: a worktree that still has sessions or files of its own is kept.",
+    "This removes the folder. Flame keeps worktrees with sessions, local commits or file changes.",
   releaseInUse:
-    "This worktree still has sessions, or files that its base commit does not have. Delete them first.",
+    "The worktree is still in use or has local changes. Check its sessions and files before trying again.",
   releaseMoved:
     "This worktree has commits of its own, or its folder was moved. Save what you need, then remove it with Git.",
   failed: "The worktree operation failed.",

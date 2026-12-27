@@ -42,14 +42,14 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	entered := make(chan struct{}, 1)
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, _ *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, _ *chat.Request) (*chat.Response, error) {
 		if phase != steerCommitCrash {
 			t.Error("original command query dispatched model work")
 		}
 		entered <- struct{}{}
 		<-ctx.Done()
 		return nil, ctx.Err()
-	})}
+	})
 	if phase == steerCommitCrash {
 		tx := stores.Transactor
 		stores.Transactor = func(ctx context.Context, apply func(context.Context) error) error {

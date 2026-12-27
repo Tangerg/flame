@@ -12,6 +12,8 @@ import {
 } from "@flame/component-sdk";
 import {
   CodeBlock,
+  CopyButton,
+  RecordHeading,
   Disclosure,
   Metadata,
   RecordGroup,
@@ -21,7 +23,7 @@ import { ExpressSurface, type BlockEdits } from "./expressSurface";
 import { InteractionController } from "./interactionController";
 import { InteractionFeedback } from "./interaction";
 import { imageReader } from "./imageReader";
-import { CatalogDisplay } from "./display";
+import { CatalogDisplay, type ActivePlayback } from "./display";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -32,6 +34,20 @@ import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
+
+function repairRequest(
+  failure: NonNullable<ExpressSurface["failure"]>,
+  t: Translate,
+) {
+  // An SDK path or policy detail can contain model text. Only the category
+  // and numeric source position may travel with the translated instructions.
+  const request = t("block.repairRequest", {
+    reason: [failure.kind, failure.position].filter(Boolean).join(" · "),
+  });
+  return failure.kind === "syntax" || failure.kind === "binding"
+    ? `${request}\n${t("block.checkExpress")}`
+    : request;
+}
 
 export const GenUIBlock = defineComponent<
   AssistantBlockInput,
@@ -102,11 +118,23 @@ export const GenUIBlock = defineComponent<
           </p>
           <Disclosure summary={t("block.source")}>
             {visible.failure && (
-              <Metadata>
-                <code>
-                  {visible.failure.kind} · {visible.failure.detail}
-                </code>
-              </Metadata>
+              <RecordHeading
+                title={
+                  <code>
+                    {visible.failure.kind} · {visible.failure.detail}
+                  </code>
+                }
+                actions={
+                  input.closed &&
+                  input.status === "complete" && (
+                    <CopyButton
+                      material={repairRequest(visible.failure, t)}
+                      label={t("block.copyRepair")}
+                      copiedLabel={t("common.copied")}
+                    />
+                  )
+                }
+              />
             )}
             <CodeBlock
               caption={input.language}
@@ -159,14 +187,25 @@ const DisplaySurface = memo(function DisplaySurface({
   t: Translate;
 }) {
   const closed = bindings !== undefined;
-  const playback = useRef<{ button: HTMLButtonElement; stop(): void } | null>(
-    null,
-  );
+  const [playback, setPlayback] = useState<ActivePlayback>();
+  const [dragging, setDragging] = useState(false);
   function interrupt(event: React.SyntheticEvent) {
-    const active = playback.current;
-    if (active && !event.nativeEvent.composedPath().includes(active.button))
-      active.stop();
+    if (playback && !event.nativeEvent.composedPath().includes(playback.button))
+      setPlayback(undefined);
   }
+  useLayoutEffect(() => {
+    if (!dragging) return;
+    const stop = () => setDragging(false);
+    // Range controls can finish their gesture outside this block.
+    window.addEventListener("pointerup", stop, true);
+    window.addEventListener("pointercancel", stop, true);
+    window.addEventListener("blur", stop);
+    return () => {
+      window.removeEventListener("pointerup", stop, true);
+      window.removeEventListener("pointercancel", stop, true);
+      window.removeEventListener("blur", stop);
+    };
+  }, [dragging]);
   const images = useMemo(() => {
     if (status === "incomplete") return "unavailable";
     return closed && status === "complete" ? imageReader(context) : "loading";
@@ -206,7 +245,14 @@ const DisplaySurface = memo(function DisplaySurface({
       <div
         inert={!closed}
         aria-busy={!closed}
+        data-reduce-motion={
+          !closed || dragging || playback?.continuous || undefined
+        }
         onPointerDownCapture={interrupt}
+        onPointerMoveCapture={(event) => {
+          if (!dragging && event.isPrimary && event.buttons === 1)
+            setDragging(true);
+        }}
         onKeyDownCapture={interrupt}
       >
         <CatalogDisplay
@@ -214,6 +260,7 @@ const DisplaySurface = memo(function DisplaySurface({
             controller,
             preview: !closed,
             playback,
+            setPlayback,
             preferences,
             keyedLists: bindings?.keyedLists,
             t,

@@ -420,8 +420,10 @@ composer or conversation. Reopen search to edit the query. Click **clear**
 to end the search and restore folds you left untouched. `Esc` does the same
 once any selection, suggestion or history preview is dismissed.
 `PageUp`, `PageDown` and `Ctrl+End` also work from the composer.
-When you scroll up, the line above the draft shows how many rows are below
-the window, or **latest** when space is tight. Click it or press `Ctrl+End` to
+Scroll to the top to load earlier messages. The first message you were
+reading stays in place as the next page arrives. Keep scrolling up to read it.
+The line above the draft shows how many rows are below the window, or
+**latest** when space is tight. Click it or press `Ctrl+End` to
 resume following the latest output. `Tab` returns to the composer.
 
 #### Full reader

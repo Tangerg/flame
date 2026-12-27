@@ -26,7 +26,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	longRun := &longContextModel{}
-	opening := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	opening := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		_, summaries, _, _ := longRun.Snapshot()
 		if summaries == 0 || isCompactionRequest(request) {
 			return longRun.Call(ctx, request)
@@ -39,7 +39,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 			Arguments: `{"questions":[{"question":"Continue after compaction?"}]}`,
 		})
 		return chat.NewResponse(response.Message, response.FinishReason, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: waitingContext, OutputTokens: 10}})
-	})}
+	})
 	first, api, _ := openLongContextRuntime(t, opening)
 	activateContinuityCompaction(t, first)
 	ctx := t.Context()
@@ -79,7 +79,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	var callsAfterRestart atomic.Int64
-	resuming := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	resuming := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		callsAfterRestart.Add(1)
 		if !requestContainsText(request, longContextCompactionSummary) {
 			return nil, errors.New("resumed request lost the committed summary")
@@ -98,7 +98,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 			}
 		}
 		return nil, errors.New("resumed request lost the original question result")
-	})}
+	})
 	_, restored, _ := openLongContextRuntime(t, resuming)
 	parked, err := restored.query[*protocol.RunDetail](ctx, "runs.get", readRun)
 	if err != nil || !reflect.DeepEqual(parked, waiting) {

@@ -249,164 +249,135 @@ export function RenderedPages({
         selected && <Callout kind="warning">{t("preview.invalid")}</Callout>
       )}
       {hasRenderErrors && <Findings checks={report.checks} t={t} />}
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("review.title")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content keepMounted>
-          <Disclosure.Body>
-            {report.pages.length > 0 && (
-              <Metadata>
-                {remaining.length
-                  ? t("review.remaining", {
-                      pages: remaining.map((entry) => entry.number).join(", "),
-                    })
-                  : t("review.covered")}
-              </Metadata>
-            )}
-            <Metadata>{t("preview.help")}</Metadata>
-            <Metadata>{t("review.help")}</Metadata>
-            <Toolbar label={t("review.pages")}>
-              <Button
-                disabled={
-                  state.blocked ||
-                  !loadedPages.includes(page) ||
-                  reviewedPages.includes(page)
-                }
-                onClick={() => {
-                  setReviewedPages((pages) =>
-                    [...pages, page].sort((a, b) => a - b),
-                  );
-                  setSent(false);
-                }}
-                variant="ghost"
-              >
-                {t("review.addPage", { page })}
-              </Button>
-              {reviewedPages.map((number) => (
-                <Button
-                  key={number}
-                  disabled={state.blocked}
-                  onClick={() => {
-                    setReviewedPages((pages) =>
-                      pages.filter((value) => value !== number),
-                    );
-                    setSent(false);
-                  }}
-                  aria-label={t("review.removePage", { page: number })}
-                  variant="ghost"
-                >
-                  {t("common.page", { page: number })}
-                  <Icon glyph={X} size="sm" />
-                </Button>
-              ))}
-            </Toolbar>
-            <Form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!reviewedPages.length || !notes.trim() || state.blocked)
-                  return;
-                void state.run(
-                  METHODS.review,
-                  {
-                    id: document.document.id,
-                    revision: document.revision.id,
-                    renderId: assessment.id,
-                    pages: [...reviewedPages],
-                    verdict,
-                    notes: notes.trim(),
-                  },
-                  () => setSent(true),
+      <Disclosure summary={t("review.title")} keepMounted>
+        {report.pages.length > 0 && (
+          <Metadata>
+            {remaining.length
+              ? t("review.remaining", {
+                  pages: remaining.map((entry) => entry.number).join(", "),
+                })
+              : t("review.covered")}
+          </Metadata>
+        )}
+        <Metadata>{t("preview.help")}</Metadata>
+        <Metadata>{t("review.help")}</Metadata>
+        <Toolbar label={t("review.pages")}>
+          <Button
+            disabled={
+              state.blocked ||
+              !loadedPages.includes(page) ||
+              reviewedPages.includes(page)
+            }
+            onClick={() => {
+              setReviewedPages((pages) =>
+                [...pages, page].sort((a, b) => a - b),
+              );
+              setSent(false);
+            }}
+            variant="ghost"
+          >
+            {t("review.addPage", { page })}
+          </Button>
+          {reviewedPages.map((number) => (
+            <Button
+              key={number}
+              disabled={state.blocked}
+              onClick={() => {
+                setReviewedPages((pages) =>
+                  pages.filter((value) => value !== number),
                 );
+                setSent(false);
               }}
+              aria-label={t("review.removePage", { page: number })}
+              variant="ghost"
             >
-              <Select
-                aria-label={t("review.verdict")}
-                disabled={state.blocked}
-                value={verdict}
-                onValueChange={(value) => {
-                  setVerdict(value as typeof verdict);
-                  setSent(false);
-                }}
-                options={[
-                  {
-                    value: "changes_requested",
-                    label: t("review.changes_requested"),
-                  },
-                  { value: "accepted", label: t("review.accepted") },
-                ]}
-              />
-              <FormField label={t("review.notes")}>
-                <TextArea
-                  value={notes}
-                  required
-                  rows={5}
-                  disabled={state.blocked}
-                  onChange={(event) => {
-                    setNotes(event.target.value);
-                    setSent(false);
-                  }}
-                />
-              </FormField>
-              <FormActions
-                label={t("review.actions")}
-                feedback={
-                  sent && (
-                    <Metadata role="status">{t("review.recorded")}</Metadata>
-                  )
-                }
-              >
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={
-                    state.blocked ||
-                    !reviewedPages.length ||
-                    !notes.trim() ||
-                    sent
-                  }
-                >
-                  {t("review.submit")}
-                </Button>
-              </FormActions>
-            </Form>
-          </Disclosure.Body>
-        </Disclosure.Content>
+              {t("common.page", { page: number })}
+              <Icon glyph={X} size="sm" />
+            </Button>
+          ))}
+        </Toolbar>
+        <Form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!reviewedPages.length || !notes.trim() || state.blocked) return;
+            void state.run(
+              METHODS.review,
+              {
+                id: document.document.id,
+                revision: document.revision.id,
+                renderId: assessment.id,
+                pages: [...reviewedPages],
+                verdict,
+                notes: notes.trim(),
+              },
+              () => setSent(true),
+            );
+          }}
+        >
+          <Select
+            aria-label={t("review.verdict")}
+            disabled={state.blocked}
+            value={verdict}
+            onValueChange={(value) => {
+              setVerdict(value as typeof verdict);
+              setSent(false);
+            }}
+            options={[
+              {
+                value: "changes_requested",
+                label: t("review.changes_requested"),
+              },
+              { value: "accepted", label: t("review.accepted") },
+            ]}
+          />
+          <FormField label={t("review.notes")}>
+            <TextArea
+              value={notes}
+              required
+              rows={5}
+              disabled={state.blocked}
+              onChange={(event) => {
+                setNotes(event.target.value);
+                setSent(false);
+              }}
+            />
+          </FormField>
+          <FormActions
+            label={t("review.actions")}
+            feedback={
+              sent && <Metadata role="status">{t("review.recorded")}</Metadata>
+            }
+          >
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={
+                state.blocked || !reviewedPages.length || !notes.trim() || sent
+              }
+            >
+              {t("review.submit")}
+            </Button>
+          </FormActions>
+        </Form>
       </Disclosure>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("preview.details")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            {!hasRenderErrors && <Findings checks={report.checks} t={t} />}
-            <Metadata>{t("preview.fonts")}</Metadata>
-            <Facts
-              values={[
-                [t("preview.renderId"), assessment.id],
-                [t("revision.id"), report.sourceRevision],
-                [t("file.hash"), report.sourceSha256],
-                [t("preview.platform"), report.platform],
-                [
-                  t("preview.engines"),
-                  report.engines
-                    .map((entry) => `${entry.name} ${entry.version}`)
-                    .join(" · "),
-                ],
-              ]}
-            />
-            <Source
-              label={t("preview.extracted")}
-              value={report.extractedText}
-            />
-          </Disclosure.Body>
-        </Disclosure.Content>
+      <Disclosure summary={t("preview.details")}>
+        {!hasRenderErrors && <Findings checks={report.checks} t={t} />}
+        <Metadata>{t("preview.fonts")}</Metadata>
+        <Facts
+          values={[
+            [t("preview.renderId"), assessment.id],
+            [t("revision.id"), report.sourceRevision],
+            [t("file.hash"), report.sourceSha256],
+            [t("preview.platform"), report.platform],
+            [
+              t("preview.engines"),
+              report.engines
+                .map((entry) => `${entry.name} ${entry.version}`)
+                .join(" · "),
+            ],
+          ]}
+        />
+        <Source label={t("preview.extracted")} value={report.extractedText} />
       </Disclosure>
     </RecordGroup>
   );

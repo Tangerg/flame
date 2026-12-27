@@ -6,7 +6,7 @@ import {
   type InteractionInput,
 } from "@flame/component-sdk";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
-import { parseJSON } from "@frame/sdk/json";
+import { interactionText } from "@/features/agent/public/interactionInput";
 import { type AgentInputSettlement } from "@/features/agent/public/input";
 
 export type SubmitCapturedAgentInput = (
@@ -129,25 +129,7 @@ export function captureInteraction(
         throw new Error("interaction is already being submitted");
       if (receipt.state.type === "awaiting")
         throw new Error("recover the original interaction before submitting again");
-      if (!input.action.trim()) throw new Error("interaction action is empty");
-      parseJSON(input.payloadJSON);
-      // Keep the user's exact JSON source, including numeric lexemes. This is an
-      // ordinary input, not a command name or a new persisted transcript field.
-      const prepared: DraftPart[] = [
-        {
-          kind: "text",
-          text: [
-            `Action: ${JSON.stringify(input.action)}`,
-            "Form payload (JSON):",
-            input.payloadJSON,
-            "",
-            captured.blockId ? "Assistant block interaction" : "Tool result interaction",
-            `Source Run: ${JSON.stringify(captured.runId)}`,
-            `Source Item: ${JSON.stringify(captured.itemId)}`,
-            ...(captured.blockId ? [`Source block: ${JSON.stringify(captured.blockId)}`] : []),
-          ].join("\n"),
-        },
-      ];
+      const prepared: DraftPart[] = [{ kind: "text", text: interactionText(input, captured) }];
       return observe(async () => {
         const session = await runtime.sessions.get(asSessionId(captured.sessionId), signal);
         if (session.card.session.historyId !== captured.historyId)

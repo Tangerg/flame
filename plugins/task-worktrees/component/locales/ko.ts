@@ -36,6 +36,7 @@ export const ko: Record<string, string> = {
   "about.missing":
     "폴더가 없어졌거나 다른 항목이 그 자리에 있습니다. 워크트리를 해제하면 이 기록이 지워집니다.",
   back: "워크트리 목록으로 돌아가기",
+  backToChanges: "변경 목록으로 돌아가기",
   start: "세션 시작",
   sessionFailed: "세션을 열 수 없습니다.",
   changes: "변경 사항",
@@ -74,9 +75,9 @@ export const ko: Record<string, string> = {
   release: "워크트리 해제",
   releaseTitle: "“{{name}}”을(를) 해제할까요?",
   releaseDescription:
-    "폴더를 삭제합니다. 세션이나 자체 파일이 남아 있는 워크트리는 유지되므로 내용이 사라지지 않습니다.",
+    "폴더가 삭제됩니다. 연결된 세션이나 로컬 커밋, 파일 변경 사항이 있는 작업 트리는 유지됩니다.",
   releaseInUse:
-    "이 워크트리에 세션이나 기준 커밋에 없는 파일이 남아 있습니다. 먼저 삭제하세요.",
+    "작업 트리가 사용 중이거나 로컬 변경 사항이 있습니다. 세션과 파일을 확인한 후 다시 시도하세요.",
   releaseMoved:
     "이 워크트리에 자체 커밋이 있거나 폴더가 이동되었습니다. 필요한 내용을 저장한 뒤 Git으로 제거하세요.",
   failed: "워크트리 작업에 실패했습니다.",

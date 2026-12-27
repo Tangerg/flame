@@ -43,7 +43,10 @@ export function useCommand<M extends CommandMethod>(
   const unanswered = lost !== undefined || checking;
   const next = useRef<(output: Output) => void>(undefined);
 
-  async function follow(answer: Promise<Output>) {
+  async function follow(
+    answer: Promise<Output>,
+    onUnknown?: (key: string) => void,
+  ) {
     setError(undefined);
     try {
       const output = await answer;
@@ -53,7 +56,10 @@ export function useCommand<M extends CommandMethod>(
       next.current = undefined;
     } catch (cause) {
       setError(cause);
-      if (!context.signal.aborted) refused?.(cause);
+      if (context.signal.aborted) return;
+      refused?.(cause);
+      const pending = onUnknown && author.originalCommand();
+      if (pending?.state === "recoverable") onUnknown?.(pending.idempotencyKey);
     }
   }
 
@@ -63,16 +69,21 @@ export function useCommand<M extends CommandMethod>(
       !unanswered && mutationSettlementIsUnknown(error) ? undefined : error,
     /** No other command can be sent yet. */
     busy: original !== undefined || checking,
+    idempotencyKey: original?.idempotencyKey,
     running: original?.state === "active" && !checking,
     unanswered,
     checking,
     /** What comes `then` waits until the command is known to be carried out. */
-    async send(input: MethodInputs[M], then?: (output: Output) => void) {
+    async send(
+      input: MethodInputs[M],
+      then?: (output: Output) => void,
+      onUnknown?: (key: string) => void,
+    ) {
       if (context.signal.aborted) return;
       const answer = author.submit(method, input);
       if (!answer) return;
       next.current = then;
-      await follow(answer);
+      await follow(answer, onUnknown);
     },
     async check() {
       if (!lost || checking) return;

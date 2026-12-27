@@ -5,8 +5,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-
-	"github.com/Tangerg/scope/core/chat"
 )
 
 func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
@@ -16,7 +14,7 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
-	model := delegateRestartModel{chat.ModelFunc(cancelTreeScript{childEntered: make(chan string, 2)}.Call)}
+	model := cancelTreeScript{childEntered: make(chan string, 2)}
 	stores, reserving, releaseReservation := holdCommitReply(t, home, "AFTER INSERT ON child_run_start_reservations")
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	defer releaseReservation()

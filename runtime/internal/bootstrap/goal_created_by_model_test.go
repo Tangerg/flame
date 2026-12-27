@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	coretool "github.com/Tangerg/scope/core/tool"
 )
 
@@ -19,7 +18,7 @@ func TestGoalCreatedByTheModelContinuesAfterItsRun(t *testing.T) {
 	const objective = "Make every empty key return an error."
 	pursued := make(chan struct{})
 	pursue := sync.OnceFunc(func() { close(pursued) })
-	model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		ownedByGoal := slices.ContainsFunc(request.Tools, func(tool coretool.Definition) bool {
 			return tool.Name == string(builtin.ReportGoalOutcome)
 		})
@@ -37,12 +36,9 @@ func TestGoalCreatedByTheModelContinuesAfterItsRun(t *testing.T) {
 		default:
 			return toolCallResponse(chat.ToolCall{ID: "create", Name: string(builtin.CreateGoal), Arguments: `{"objective":"` + objective + `"}`}), nil
 		}
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(model)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
 	ctx := t.Context()

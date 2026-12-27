@@ -78,12 +78,17 @@ const useDisclosureLevel = () => Math.max(useHeadingLevel(), 3);
 
 export type DisclosureProps = ComponentPropsWithRef<
   typeof BaseCollapsible.Root
-> & { summary?: ReactNode };
+> &
+  (
+    | { summary: Exclude<ReactNode, undefined>; keepMounted?: boolean }
+    | { summary?: never; keepMounted?: never }
+  );
 
 // HeroUI marks expansion on the parts it styles; Base UI's Root owns it, so the root mirrors
 // its state for the indicator and content.
 function DisclosureRoot({
   summary,
+  keepMounted,
   children,
   className,
   open,
@@ -119,7 +124,7 @@ function DisclosureRoot({
                 <DisclosureIndicator />
               </DisclosureTrigger>
             </DisclosureHeading>
-            <DisclosureContent>
+            <DisclosureContent keepMounted={keepMounted}>
               <DisclosureBody>{children}</DisclosureBody>
             </DisclosureContent>
           </>

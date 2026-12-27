@@ -27,7 +27,7 @@ import (
 
 func acceptedCrashModel(t *testing.T, home string) chat.Model {
 	t.Helper()
-	return delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	return chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
 			if message.Role == chat.RoleTool {
 				matches := 0
@@ -45,7 +45,7 @@ func acceptedCrashModel(t *testing.T, home string) chat.Model {
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{ID: "approved_shell", Name: "shell", Arguments: `{"command":"printf executed >> effect.txt","description":"Write the effect"}`}))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
-	})}
+	})
 }
 
 func TestAcceptedContinuationCrashHelper(t *testing.T) {

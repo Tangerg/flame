@@ -22,7 +22,7 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 	var stores *persistence.Bundle
 	var sessionID string
 	var original []chat.Message
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		if !isCompactionRequest(request) {
 			return longRun.Call(ctx, request)
 		}
@@ -34,7 +34,7 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 		response := completedTextResponse("## Goal\nKeep the original")
 		response.FinishReason = chat.FinishReasonLength
 		return response, nil
-	})}
+	})
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
 	host, api, storage := openLongContextRuntime(t, model)
@@ -99,7 +99,7 @@ func TestUnfinishedCompactionLeavesTheSessionReady(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			summarizing := make(chan struct{})
 			longRun := &longContextModel{}
-			model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+			model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 				if !isCompactionRequest(request) {
 					return longRun.Call(ctx, request)
 				}
@@ -109,7 +109,7 @@ func TestUnfinishedCompactionLeavesTheSessionReady(t *testing.T) {
 				}
 				<-ctx.Done()
 				return nil, ctx.Err()
-			})}
+			})
 			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
 			host, api, _ := openLongContextRuntime(t, model)

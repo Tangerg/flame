@@ -29,17 +29,61 @@ captured link:
 - `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
   split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
   to open the address from the terminal. Lab cannot start a shell or browser.
+- `/lab/fixture.html?fixture=workspace&state=project-reviews` for PR reviews.
+  Open #412 and start a finding from a line in **Changes**. Return to the
+  list or reload the page. Open the draft in **Overview** to return to that
+  line. With a draft still open, load `&reviews=moved` and check that the
+  earlier version keeps it. Use `&reviews=conflict` or `&reviews=lost` on
+  a new load to check refusal or recovery of the first command. Check the
+  outcome after leaving the review and again with a draft edited before
+  recovery. In **Discussion**, write a comment and switch pull requests.
+  Reopen the draft and try `&reviews=unconfirmed` to keep the warning with it.
+  With `&reviews=conflict`, review the new commits and move the draft to the
+  new commit before publishing. Changes in this scenario stay in Lab.
 - `/lab/fixture.html?fixture=workspace&state=dock-documents` for documents and
   their editors. Open the annual report, change previews, type a page number and
   return with Escape. The presentation includes a chart and an earlier revision.
+  Select the chart, edit its data and try an invalid number. Check that the field
+  takes focus and that canceling leaves the table unchanged. Change one dimension
+  and leave another blank. Saving should return to that field. While editing
+  chart data or writing a new document, narrow the window until the panel
+  closes. Widen it and check that the dialog and its values return.
   Use `&documents=empty` for an empty list or `&documents=unread` for a retry.
   Only reads are recorded. Commands such as creating a document are refused.
+- `/lab/fixture.html?fixture=agent&state=form-replies` shows a form reply and a
+  follow-up from a tool. Open the original from the summary, search for
+  `9007199254740993` and `Source block`, and check the previews in the turn rail.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk**. Before **Close block**, the
   preview must stay inert. Close it, change seats and check a task. Only
   **Finish** enables submission. Values must survive completion, scrolling,
   and reflow. **Replay** restores the original source.
+- In `fares`, start at 8 trips and check 24 against 18. Six ties, zero
+  favors single rides. Copy all three amounts together with units. Clear
+  the input and check for missing values. Review at 320 px with large text.
+- In `gears&stream&motion=full` close the block. Count 12 teeth on the left
+  and 8 on the right, offset by 22.5°. Play. At 180° the output
+  is −270°. Pause, step back, edit, resume and repeat after a remount.
+  **Disable motion** must pause the sweep. Playing again advances by slow
+  steps. Check system reduced motion independently. In `binary` the arrow
+  visits 7, 11 and 9 with a matching explanation in both directions.
+  The underline appears only on the final match. In `geometry` reduce
+  the radius below 20 to hide the dimension, then restore it.
+- In `sweep`, try −360, −90, 0, 90 and 360. Check direction, a genuinely
+  empty sector at zero, synchronized percentage and signed caption.
+  In `stations` select each scaled target by keyboard and pointer, then
+  clear the selection. The connecting curves never intercept clicks.
+- In `expansion` reduce the sample count to 5 to restore the drawing.
+  Check `invalid-instances`, `invalid-repeat`, `invalid-group`,
+  `invalid-shape`, `invalid-rotation` and `invalid-format`. A rejected
+  block has no active model controls. Compare copying a repair request
+  with copying the original. Neither sends a message.
+- Open `invalid-shadow`, then `invalid-shadow&stream` with **Next chunk**
+  and **Finish**. Both must reject the shared name `lowest` and keep the
+  source. Never show a final price of `lowest USD`. The copied request
+  should explain unique names without revealing `lowest`. In `invalid-syntax`
+  check the location and path guidance without copying the example string.
 - In `signed&stream`, check the inert preview and close it. Drag across
   zero or use the exact field, arrows and slow playback. The seven stops
   from −0.3 to 0.3 should agree, with no accumulated rounding. The vertical
@@ -121,7 +165,7 @@ captured link:
   interrupt by editing, switch tabs and scroll the block out of view.
   Remount paused. In `bearings` move the horizontal point, then advance
   the angle in ten-degree steps. In `orbit` drag vertically and play to
-  360 degrees. Verify the trace closes and playback stops. Check reduced
+  360 degrees. Verify one point at zero, a closed trace at the end and stopped playback. Check reduced
   motion, touch scrolling and narrow layouts. In `samples` scrub across
   the curve and release. Inspect the selected sample in the table.
   `invalid-row-binding`, `invalid-result` and `invalid-handle` must display

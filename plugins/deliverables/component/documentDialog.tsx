@@ -63,6 +63,7 @@ export function DocumentDialog({
   return (
     <FormDialog
       {...options}
+      resumeOnShow
       title={t("copy.title")}
       submitLabel={t("copy.action")}
       feedback={feedback}

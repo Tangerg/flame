@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
@@ -21,7 +20,7 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 	const initializationRule = `{"event":"SessionStart","inject":"` + initialization + `"}`
 	const refusalRule = `{"event":"UserPromptSubmit","command":"printf '%s' '{\"decision\":\"deny\",\"reason\":\"` + refusal + `\"}'"}`
 	inputs := make(chan string, 2)
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		for index := len(request.Messages) - 1; index >= 0; index-- {
 			message := request.Messages[index]
 			prompt := message.Text()
@@ -35,13 +34,9 @@ func TestSessionStartHookFollowsTheFirstAdmittedRun(t *testing.T) {
 			}
 		}
 		return nil, fmt.Errorf("model request did not contain a prompt")
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	writeHookSource(t, cfg.userHome, `{"hooks":[`+initializationRule+`,`+refusalRule+`]}`)
 	runtime := poMCPOpen(t, cfg)
 	activateHookProvider(t, runtime.api)

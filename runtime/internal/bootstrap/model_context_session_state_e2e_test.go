@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"iter"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -164,14 +163,9 @@ func TestActiveGoalAndPlanStayCurrentAcrossLongRunCompaction(t *testing.T) {
 	}
 }
 
-type sessionStateE2EModel interface {
-	chat.Model
-	chat.Streamer
-}
-
 func newSessionStateE2ERuntime(
 	t *testing.T,
-	model sessionStateE2EModel,
+	model chat.Model,
 ) (*persistence.Bundle, *poMCPRuntime, context.Context, string) {
 	t.Helper()
 	home := disttest.TempDirectory(t)
@@ -316,13 +310,6 @@ func (g *goalAndPlanLongContextModel) opening(ctx context.Context, request *chat
 	}, modelContextPressurePayload), nil
 }
 
-func (g *goalAndPlanLongContextModel) Stream(
-	ctx context.Context,
-	request *chat.Request,
-) iter.Seq2[*chat.ResponseDelta, error] {
-	return testsupport.StreamResponse(g.Call(ctx, request))
-}
-
 func (g *goalAndPlanLongContextModel) recordCheck(update func(*goalAndPlanStateChecks)) {
 	g.mu.Lock()
 	update(&g.checks)
@@ -389,13 +376,6 @@ func (p *planChangingLongContextModel) Call(
 		p.currentSeen = requestContainsText(request, currentPlanText)
 		return completedTextResponse("Plan remained current across compaction."), nil
 	}
-}
-
-func (p *planChangingLongContextModel) Stream(
-	ctx context.Context,
-	request *chat.Request,
-) iter.Seq2[*chat.ResponseDelta, error] {
-	return testsupport.StreamResponse(p.Call(ctx, request))
 }
 
 func (p *planChangingLongContextModel) Snapshot() (
@@ -512,10 +492,6 @@ func (p *prefixRecordingPlanModel) Call(_ context.Context, request *chat.Request
 		}), nil
 	}
 	return completedTextResponse("Plan replaced."), nil
-}
-
-func (p *prefixRecordingPlanModel) Stream(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
-	return testsupport.StreamResponse(p.Call(ctx, request))
 }
 
 func (p *prefixRecordingPlanModel) Requests() []*chat.Request {

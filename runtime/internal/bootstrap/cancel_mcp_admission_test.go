@@ -6,18 +6,13 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestWaitingChildCancellationWaitsForItsOriginalMCP(t *testing.T) {
 	upstream := newHeldMCPReconnect(t, acceptedCrashMCPTool)
 	defer upstream.release()
 	cfg := testRuntimeConfig(t)
-	model, err := chatclient.New(singleWaitingChildModel(nil, nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(model)
+	cfg.modelProviders = scriptedProviders{model: singleWaitingChildModel(nil, nil)}
 	r := poMCPOpen(t, cfg)
 	server := r.registerContinuationMCP(upstream.url)
 

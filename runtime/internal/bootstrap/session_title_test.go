@@ -22,7 +22,7 @@ func TestSessionIsNamedWhileItsFirstRunStillWorks(t *testing.T) {
 	const generatedTitle = "Parser Average Bug"
 	t.Setenv("FLAME_HOME", disttest.TempDirectory(t))
 	finishWork := make(chan struct{})
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse(generatedTitle), nil
 		}
@@ -32,7 +32,7 @@ func TestSessionIsNamedWhileItsFirstRunStillWorks(t *testing.T) {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-	})}
+	})
 	host, api, _ := openProtocolRuntime(t, model)
 	activateSessionTitles(&poMCPRuntime{t: t, Instance: host, api: api})
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
@@ -142,7 +142,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 			t.Setenv("FLAME_HOME", home)
 			titleEntered := make(chan struct{}, 1)
 			releaseTitle := make(chan struct{})
-			model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+			model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 				if len(request.Tools) != 0 {
 					return completedTextResponse("Original work completed."), nil
 				}
@@ -157,7 +157,7 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 				case <-ctx.Done():
 					return nil, ctx.Err()
 				}
-			})}
+			})
 			host, api, _ := openProtocolRuntime(t, model)
 			activateSessionTitles(&poMCPRuntime{t: t, Instance: host, api: api})
 			ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))

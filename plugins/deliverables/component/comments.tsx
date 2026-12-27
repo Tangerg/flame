@@ -121,110 +121,98 @@ function ThreadEntry({
   const first = thread.messages[0]!;
   return (
     <ListRow>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            <RecordSummary
-              title={label}
-              description={first.body}
-              status={
-                thread.status === "resolved" && (
-                  <RecordMeta>{t("comments.resolved")}</RecordMeta>
-                )
-              }
-            />
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            {thread.anchor.quote && (
-              <Metadata>
-                {t("comments.quote")} {thread.anchor.quote}
-              </Metadata>
+      <Disclosure
+        summary={
+          <RecordSummary
+            title={label}
+            description={first.body}
+            status={
+              thread.status === "resolved" && (
+                <RecordMeta>{t("comments.resolved")}</RecordMeta>
+              )
+            }
+          />
+        }
+      >
+        {thread.anchor.quote && (
+          <Metadata>
+            {t("comments.quote")} {thread.anchor.quote}
+          </Metadata>
+        )}
+        {thread.messages.map((message) => (
+          <RecordGroup key={message.id}>
+            <Metadata>
+              {t(`comments.author.${message.author.origin}`)} ·{" "}
+              {formatTimestamp(message.createdAt, dateTime)}
+            </Metadata>
+            <RecordBody>{message.body}</RecordBody>
+            {handoff.menu(() =>
+              messageReference(thread, message, label, document),
             )}
-            {thread.messages.map((message) => (
-              <RecordGroup key={message.id}>
-                <Metadata>
-                  {t(`comments.author.${message.author.origin}`)} ·{" "}
-                  {formatTimestamp(message.createdAt, dateTime)}
-                </Metadata>
-                <RecordBody>{message.body}</RecordBody>
-                {handoff.menu(() =>
-                  messageReference(thread, message, label, document),
-                )}
-                {message.revision && (
-                  <Button
-                    onClick={() =>
-                      state.open({
-                        id: thread.documentId,
-                        revision: message.revision!,
-                        changes: true,
-                      })
-                    }
-                    variant="ghost"
-                  >
-                    {t("comments.revision", {
-                      id: message.revision.slice(0, 12),
-                    })}
-                  </Button>
-                )}
-              </RecordGroup>
-            ))}
-            <FormField label={t("comments.reply")}>
-              <TextArea
-                rows={2}
-                value={reply}
-                onChange={(event) => setReply(event.target.value)}
-              />
-            </FormField>
-            <Toolbar label={t("comments.actions")}>
+            {message.revision && (
               <Button
-                variant="primary"
-                disabled={state.blocked || !reply.trim()}
                 onClick={() =>
-                  void state
-                    .run(METHODS.reply, { ...target, body: reply.trim() })
-                    .then((value) => {
-                      if (value)
-                        setReply((current) =>
-                          current === reply ? "" : current,
-                        );
-                    })
-                }
-              >
-                {t("comments.reply")}
-              </Button>
-              <Button
-                disabled={state.blocked}
-                onClick={() =>
-                  void state
-                    .run(
-                      thread.status === "open"
-                        ? METHODS.resolve
-                        : METHODS.reopen,
-                      { ...target, expectedVersion: thread.version },
-                    )
-                    .then((result) => {
-                      if (!result) void state.refresh();
-                    })
+                  state.open({
+                    id: thread.documentId,
+                    revision: message.revision!,
+                    changes: true,
+                  })
                 }
                 variant="ghost"
               >
-                {t(
-                  thread.status === "open"
-                    ? "comments.resolve"
-                    : "comments.reopen",
-                )}
+                {t("comments.revision", {
+                  id: message.revision.slice(0, 12),
+                })}
               </Button>
-              {location && (
-                <Button onClick={() => state.open(location)} variant="ghost">
-                  {t("comments.locate")}
-                </Button>
-              )}
-            </Toolbar>
-          </Disclosure.Body>
-        </Disclosure.Content>
+            )}
+          </RecordGroup>
+        ))}
+        <FormField label={t("comments.reply")}>
+          <TextArea
+            rows={2}
+            value={reply}
+            onChange={(event) => setReply(event.target.value)}
+          />
+        </FormField>
+        <Toolbar label={t("comments.actions")}>
+          <Button
+            variant="primary"
+            disabled={state.blocked || !reply.trim()}
+            onClick={() =>
+              void state
+                .run(METHODS.reply, { ...target, body: reply.trim() })
+                .then((value) => {
+                  if (value)
+                    setReply((current) => (current === reply ? "" : current));
+                })
+            }
+          >
+            {t("comments.reply")}
+          </Button>
+          <Button
+            disabled={state.blocked}
+            onClick={() =>
+              void state
+                .run(
+                  thread.status === "open" ? METHODS.resolve : METHODS.reopen,
+                  { ...target, expectedVersion: thread.version },
+                )
+                .then((result) => {
+                  if (!result) void state.refresh();
+                })
+            }
+            variant="ghost"
+          >
+            {t(
+              thread.status === "open" ? "comments.resolve" : "comments.reopen",
+            )}
+          </Button>
+          {location && (
+            <Button onClick={() => state.open(location)} variant="ghost">
+              {t("comments.locate")}
+            </Button>
+          )}
+        </Toolbar>
       </Disclosure>
     </ListRow>
   );
@@ -273,89 +261,80 @@ export function Comments({
       });
   };
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {open
-            ? t("comments.titleOpen", { count: open })
-            : t("comments.title")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <FormField
-            label={
-              selection
-                ? t("comments.on", { target: selection.label })
-                : t("comments.onDocument")
-            }
+    <Disclosure
+      summary={
+        open ? t("comments.titleOpen", { count: open }) : t("comments.title")
+      }
+    >
+      <FormField
+        label={
+          selection
+            ? t("comments.on", { target: selection.label })
+            : t("comments.onDocument")
+        }
+      >
+        <TextArea
+          rows={2}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+        />
+      </FormField>
+      <FormActions label={t("comments.add")}>
+        <Button
+          disabled={state.blocked || !body.trim()}
+          onClick={add}
+          variant="ghost"
+        >
+          {t("comments.add")}
+        </Button>
+      </FormActions>
+      {threads.length > 0 && (
+        <Toolbar label={t("comments.filter")}>
+          <SegmentedControl
+            aria-label={t("comments.filter")}
+            value={all}
+            onValueChange={setAll}
           >
-            <TextArea
-              rows={2}
-              value={body}
-              onChange={(event) => setBody(event.target.value)}
+            <SegmentedControl.Item value={false}>
+              {t("comments.open")}
+            </SegmentedControl.Item>
+            <SegmentedControl.Item value={true}>
+              {t("comments.all")}
+            </SegmentedControl.Item>
+          </SegmentedControl>
+        </Toolbar>
+      )}
+      {state.threads?.error !== undefined && (
+        <Callout kind="warning">
+          {t("annotations.incomplete")} {failureText(state.threads.error, t)}{" "}
+          <Button variant="ghost" onClick={() => void state.refresh()}>
+            {t("common.refresh")}
+          </Button>
+        </Callout>
+      )}
+      {shown.length ? (
+        <RecordGroup variant="list" aria-label={t("comments.title")}>
+          {shown.map((thread) => (
+            <ThreadEntry
+              key={thread.id}
+              state={state}
+              document={document}
+              thread={thread}
+              describe={describe}
+              handoff={handoff}
+              dateTime={dateTime}
+              t={t}
             />
-          </FormField>
-          <FormActions label={t("comments.add")}>
-            <Button
-              disabled={state.blocked || !body.trim()}
-              onClick={add}
-              variant="ghost"
-            >
-              {t("comments.add")}
-            </Button>
-          </FormActions>
-          {threads.length > 0 && (
-            <Toolbar label={t("comments.filter")}>
-              <SegmentedControl
-                aria-label={t("comments.filter")}
-                value={all}
-                onValueChange={setAll}
-              >
-                <SegmentedControl.Item value={false}>
-                  {t("comments.open")}
-                </SegmentedControl.Item>
-                <SegmentedControl.Item value={true}>
-                  {t("comments.all")}
-                </SegmentedControl.Item>
-              </SegmentedControl>
-            </Toolbar>
-          )}
-          {state.threads?.error !== undefined && (
-            <Callout kind="warning">
-              {t("annotations.incomplete")}{" "}
-              {failureText(state.threads.error, t)}{" "}
-              <Button variant="ghost" onClick={() => void state.refresh()}>
-                {t("common.refresh")}
-              </Button>
-            </Callout>
-          )}
-          {shown.length ? (
-            <RecordGroup variant="list" aria-label={t("comments.title")}>
-              {shown.map((thread) => (
-                <ThreadEntry
-                  key={thread.id}
-                  state={state}
-                  document={document}
-                  thread={thread}
-                  describe={describe}
-                  handoff={handoff}
-                  dateTime={dateTime}
-                  t={t}
-                />
-              ))}
-            </RecordGroup>
-          ) : state.threads?.error !== undefined ? null : !state.threads
-              ?.value || state.threads.loading ? (
-            <SkeletonList label={t("common.loading")} />
-          ) : (
-            <Metadata>
-              {t(threads.length ? "comments.noneOpen" : "comments.none")}
-            </Metadata>
-          )}
-        </Disclosure.Body>
-      </Disclosure.Content>
+          ))}
+        </RecordGroup>
+      ) : state.threads?.error !== undefined ? null : !state.threads?.value ||
+        state.threads.loading ? (
+        <SkeletonList label={t("common.loading")} />
+      ) : (
+        <Metadata>
+          {t(threads.length ? "comments.noneOpen" : "comments.none")}
+        </Metadata>
+      )}
     </Disclosure>
   );
 }

@@ -17,7 +17,7 @@ import (
 
 func TestRuntimeFailedReadOnlyToolsReachTheModelAndTheRunCompletes(t *testing.T) {
 	var observed []chat.ToolResult
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("read failures"), nil
 		}
@@ -31,7 +31,7 @@ func TestRuntimeFailedReadOnlyToolsReachTheModelAndTheRunCompletes(t *testing.T)
 			{ID: "outside", Name: "glob", Arguments: `{"pattern":"*","path":".."}`},
 			{ID: "unknown_root", Name: "grep", Arguments: `{"pattern":"x","path":"absent"}`},
 		})
-	})}
+	})
 	stores, r, _, home := newSessionStateE2ERuntime(t, model)
 	writeHookSource(t, stores.DataDirectory, `{"hooks":[{"event":"PostToolUse","matcher":"read","command":"cat > read-outcome.json"}]}`)
 	activateHookProvider(t, r.api)

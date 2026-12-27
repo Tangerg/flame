@@ -281,61 +281,52 @@ function RevisionDetails({
   t: Translate;
 }) {
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("revision.details")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
+    <Disclosure summary={t("revision.details")}>
+      <Facts
+        values={[
+          [t("document.id"), selection.id],
+          [t("document.created"), created],
+          [t("revision.id"), selection.revision],
+          [t("revision.created"), revisionCreated],
+        ]}
+      />
+      {document && (
+        <>
           <Facts
             values={[
-              [t("document.id"), selection.id],
-              [t("document.created"), created],
-              [t("revision.id"), selection.revision],
-              [t("revision.created"), revisionCreated],
+              [
+                t("revision.parent"),
+                document.revision.parent ?? t("revision.first"),
+              ],
+              [
+                t("revision.restored"),
+                document.revision.operation === "restore"
+                  ? document.revision.restored
+                  : undefined,
+              ],
+              [t("file.hash"), document.revision.sha256],
             ]}
           />
-          {document && (
-            <>
-              <Facts
-                values={[
-                  [
-                    t("revision.parent"),
-                    document.revision.parent ?? t("revision.first"),
-                  ],
-                  [
-                    t("revision.restored"),
-                    document.revision.operation === "restore"
-                      ? document.revision.restored
-                      : undefined,
-                  ],
-                  [t("file.hash"), document.revision.sha256],
-                ]}
-              />
-              {inspection && (
-                <Facts
-                  values={Object.entries(inspection.facts).map(
-                    ([key, value]) => [key, String(value)],
-                  )}
-                />
-              )}
-              <Source
-                label={t("content.original")}
-                value={document.inspectionJSON}
-              />
-              {document.processingJSON && (
-                <Source
-                  label={t("revision.processing")}
-                  value={document.processingJSON}
-                />
-              )}
-            </>
+          {inspection && (
+            <Facts
+              values={Object.entries(inspection.facts).map(([key, value]) => [
+                key,
+                String(value),
+              ])}
+            />
           )}
-        </Disclosure.Body>
-      </Disclosure.Content>
+          <Source
+            label={t("content.original")}
+            value={document.inspectionJSON}
+          />
+          {document.processingJSON && (
+            <Source
+              label={t("revision.processing")}
+              value={document.processingJSON}
+            />
+          )}
+        </>
+      )}
     </Disclosure>
   );
 }

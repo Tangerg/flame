@@ -133,7 +133,7 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Command · Build the workspace", "Proposed arguments")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "built 36 targets", "branch completed", "preserve my draft", "enter send")
-	for _, block := range readPTYSession(t, connection).Transcript {
+	for _, block := range readPTYSession(t, connection).Transcript() {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" {
 			if strings.Count(tool.Output, "stage 36") != 1 || !strings.Contains(tool.Output, "\r\x1b[32m进度 25%") {
 				t.Fatalf("original command log changed: %q", tool.Output)
@@ -508,7 +508,7 @@ func TestInteractiveReadOffloadedShellOutput(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	screen := waitForVisibleTerminalText(t, session, "received bounded preview", "tab read")
 	var found bool
-	for _, block := range readPTYSession(t, connection).Transcript {
+	for _, block := range readPTYSession(t, connection).Transcript() {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" {
 			found = tool.ExitCode != nil && *tool.ExitCode == 7 && tool.OutputPage != nil &&
 				tool.OutputPage.HasMore && tool.OutputPage.ShellID != "" && strings.Contains(tool.Output, "stage 2048")

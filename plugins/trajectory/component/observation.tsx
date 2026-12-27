@@ -93,20 +93,11 @@ function RecordedEvidence({
     <Disclosure
       open={open}
       onOpenChange={(next) => records.setEvidenceOpen(key, next)}
+      summary={<RecordMeta>{label}</RecordMeta>}
     >
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          <RecordMeta>{label}</RecordMeta>
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <Reader label={label} json bodyRef={open ? bodyRef : undefined} t={t}>
-            {prettyJSON(rawRecord(entry))}
-          </Reader>
-        </Disclosure.Body>
-      </Disclosure.Content>
+      <Reader label={label} json bodyRef={open ? bodyRef : undefined} t={t}>
+        {prettyJSON(rawRecord(entry))}
+      </Reader>
     </Disclosure>
   );
 }
@@ -139,18 +130,9 @@ export function Observation(props: ObservationProps) {
     <Disclosure
       open={records.get(key) !== undefined}
       onOpenChange={(open) => records.setOpen(key, open)}
+      summary={<ObservationSummary row={entry.row} t={t} fmt={fmt} />}
     >
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          <ObservationSummary row={entry.row} t={t} fmt={fmt} />
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <OpenedObservation {...props} />
-        </Disclosure.Body>
-      </Disclosure.Content>
+      <OpenedObservation {...props} />
     </Disclosure>
   );
 }

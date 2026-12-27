@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"math"
 	"slices"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -13,7 +14,10 @@ import (
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
-const minimumTranscriptRetain = 4
+const (
+	minimumTranscriptRetain = 4
+	keepLoadedHistory       = math.MaxInt
+)
 
 type transcriptView struct {
 	blockPresentation
@@ -29,6 +33,8 @@ type transcriptView struct {
 	rowsBelow       int
 	search          readingSearch
 	retain          int
+	trimmed         bool
+	earlier         func()
 	details         bool
 	clipboard       base.Clipboard
 	entries         map[base.BlockID]*transcriptEntry
@@ -176,6 +182,15 @@ func scrollFromMargin(event scene.Event, content *base.Transcript) scene.EventRe
 	return event.Result(false)
 }
 
+func (t *transcriptView) wheel(event scene.Event) scene.EventResult {
+	if mouse, ok := event.Input().(input.Mouse); ok && mouse.Action == input.WheelUp {
+		t.scroll.HandleWheel(mouse)
+		t.atStart()
+		return event.Result(true)
+	}
+	return scrollFromMargin(event, t.content)
+}
+
 func (t *transcriptView) Draw(frame scene.Frame) {
 	columns, height := frame.Size()
 	window := t.surface.Draw(frame)
@@ -245,7 +260,19 @@ func (t *transcriptView) holdPageForAppend() {
 
 func (t *transcriptView) OnCopy(copied func(error)) { t.onCopy = copied }
 
+func (t *transcriptView) readingHistory() bool { return t.retain == keepLoadedHistory }
+
+func (t *transcriptView) atStart() {
+	if t.scroll.Offset() == 0 && t.earlier != nil {
+		t.earlier()
+	}
+}
+
 func (t *transcriptView) Do(action keymap.Action) bool {
+	switch action {
+	case base.SelectPrev, base.SelectFirst, previousTurn, previousTurnTop, halfPageUp, base.ScrollUp:
+		defer t.atStart()
+	}
 	switch action {
 	case base.SelectPrev, base.SelectNext, base.SelectFirst, base.SelectLast:
 		previous := t.selectedID()
@@ -360,6 +387,9 @@ func (t *transcriptView) Scroll(action keymap.Action) bool {
 	if t.Focused() || t.selectedID() != 0 {
 		t.selectVisibleEdge(action == scrollBottom || action == scrollPageDown)
 	}
+	if action == scrollTop || action == scrollPageUp {
+		t.atStart()
+	}
 	return true
 }
 
@@ -370,6 +400,7 @@ func (t *transcriptView) Close() {
 }
 
 func (t *transcriptView) retire(id base.BlockID) {
+	t.trimmed = true
 	entry := t.entries[id]
 	delete(t.entries, id)
 	t.media.release(entry.images)
@@ -499,6 +530,7 @@ func (t *transcriptView) publishEntry(id base.BlockID, entry *transcriptEntry) {
 
 func (t *transcriptView) Reset() {
 	t.resetWindow()
+	t.trimmed = false
 	clear(t.textStreams)
 	t.search.begin(t.content, "")
 	clear(t.tools)

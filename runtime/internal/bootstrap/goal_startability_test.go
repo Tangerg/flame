@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
@@ -63,12 +62,8 @@ func TestGoalContinuesAfterEarlierManualQuestionIsCanceled(t *testing.T) {
 
 func TestGoalWaitsWhenAManualRunWinsAdmission(t *testing.T) {
 	model := newLifecycleModel()
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
 	catalog := &goalAdmissionCatalog{
-		modelProviders: testChatResolver(client),
+		modelProviders: scriptedProviders{model: model},
 		entered:        make(chan struct{}),
 		proceed:        make(chan struct{}),
 	}

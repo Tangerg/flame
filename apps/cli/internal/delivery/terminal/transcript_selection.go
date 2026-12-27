@@ -68,11 +68,23 @@ func (t *transcriptView) ensureSelection() {
 }
 
 func (t *transcriptView) selectVisibleEdge(bottom bool) bool {
-	first, last := t.content.Visible()
-	if bottom {
-		first = last
+	if t.content.Len() == 0 {
+		return false
 	}
-	if !t.content.SetCurrent(first) {
+	// A replacement can receive input before its first frame. At either
+	// end the entries already identify the target, even without a layout.
+	var id base.BlockID
+	switch {
+	case bottom && t.scroll.FollowingEnd():
+		id = t.content.ItemAt(t.content.Len() - 1).ID()
+	case !bottom && t.scroll.Offset() == 0:
+		id = t.content.FirstBlock()
+	case bottom:
+		_, id = t.content.Visible()
+	default:
+		id, _ = t.content.Visible()
+	}
+	if !t.content.SetCurrent(id) {
 		return false
 	}
 	t.selection.Clear()

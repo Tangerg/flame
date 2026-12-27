@@ -1,23 +1,20 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Translate, WorkbenchContext } from "@flame/component-sdk";
-import { Copy, Ellipsis, Message, Plug, Stop } from "@flame/icons/react";
+import { Copy, Message, Plug, Stop } from "@flame/icons/react";
 import {
   ActivityLine,
   Announcement,
   Button,
   Conversation,
-  Dropdown,
   EmptyState,
   Form,
-  Icon,
-  Label,
   MessageField,
+  MoreMenu,
   Notice,
   PanelCenter,
   RecordActions,
   RecordMeta,
   SegmentedControl,
-  Tooltip,
   Transcript,
   TranscriptLoading,
   useCopy,
@@ -102,30 +99,16 @@ function Actions({
           </SegmentedControl.Item>
         ))}
       </SegmentedControl>
-      <Dropdown>
-        <Tooltip.Button
-          aria-label={t("more")}
-          variant="ghost"
-          size="sm"
-          isIconOnly
-        >
-          <Icon glyph={Ellipsis} />
-        </Tooltip.Button>
-        <Dropdown.Popover placement="bottom end" offset={6}>
-          <Dropdown.Menu aria-label={t("more")}>
-            {!connected && (
-              <Dropdown.Item {...reconnect}>
-                <Icon glyph={Plug} size="md" />
-                <Label>{t("reconnect")}</Label>
-              </Dropdown.Item>
-            )}
-            <Dropdown.Item onClick={() => void copy()}>
-              <Icon glyph={Copy} size="md" />
-              <Label>{t("copyId")}</Label>
-            </Dropdown.Item>
-          </Dropdown.Menu>
-        </Dropdown.Popover>
-      </Dropdown>
+      <MoreMenu label={t("more")}>
+        {!connected && (
+          <MoreMenu.Item icon={Plug} label={t("reconnect")} {...reconnect} />
+        )}
+        <MoreMenu.Item
+          icon={Copy}
+          label={t("copyId")}
+          onClick={() => void copy()}
+        />
+      </MoreMenu>
     </RecordActions>
   );
 }

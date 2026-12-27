@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
@@ -29,18 +28,14 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		return backend.Prepared{ToolSummary: "Record code reviews.", Tools: []pluginsdk.Tool{record}}, nil
 	}})
 	cfg := testRuntimeConfig(t)
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("title"), nil
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{ID: "park", Name: "ask_user", Arguments: `{"questions":[{"question":"Review the pending work?"}]}`}))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 
 	fixture := poMCPOpen(t, cfg)
 	for _, test := range []struct {

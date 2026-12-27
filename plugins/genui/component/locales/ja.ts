@@ -38,6 +38,11 @@ export const ja: Record<string, string> = {
     "この会話に送信するメッセージとデータを確認してください。",
   "interaction.sendMessage": "送信",
   "block.incomplete": "画面の生成が中断されました。",
+  "block.copyRepair": "修正依頼をコピー",
+  "block.repairRequest":
+    "直前の回答でエラーになった A2UI ブロック（{{reason}}）だけを修正して返してください。元のデータと単位を保ち、表示を簡潔にして初期値と境界値を確認してください。操作は実行しないでください。",
+  "block.checkExpress":
+    "データパスの各階層は / で区切り、ピリオドは使わないでください。計算とコンポーネントにはそれぞれ異なる名前を付けてください。",
   "block.source": "元のコードを表示",
   "data.noTotal": "合計がゼロのため割合を計算できません。",
   "data.outOfRange":
@@ -60,6 +65,9 @@ export const ja: Record<string, string> = {
   "plot.data": "データを表示",
   "plot.invalid": "座標または範囲が無効です。下の値を確認してください。",
   "plot.capacity": "データが多すぎます。先に絞り込んでください。",
+  "diagram.targets": "選択できる図形には固有の文字列キーと名前が必要です。",
+  "diagram.capacity":
+    "図形またはサンプル点が多すぎます。数を減らしてください。",
   "diagram.unavailable": "図の寸法または座標が無効です。",
   "diff.changes": "差分",
   "diff.original": "原文",

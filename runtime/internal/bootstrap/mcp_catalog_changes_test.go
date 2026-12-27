@@ -20,7 +20,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T) {
@@ -36,7 +35,7 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 	var seen sync.Map
 	var mu sync.Mutex
 	attempts := make(map[string]int)
-	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("title"), nil
 		}
@@ -58,13 +57,9 @@ func TestMCPNotificationUpdatesManagementAndSubsequentRunDiscovery(t *testing.T)
 		call := loadToolsCall(fmt.Sprintf("discover-%d", count), name)
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	installExternalConnector(runtime)
 	serverName := runtime.createUserServer(protocol.MCPServerDraft{
@@ -136,7 +131,7 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 			resumeModel := make(chan struct{})
 			releaseModel := sync.OnceFunc(func() { close(resumeModel) })
 			defer releaseModel()
-			model, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+			model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 				if len(request.Tools) == 0 {
 					return completedTextResponse("title"), nil
 				}
@@ -162,12 +157,9 @@ func TestLiveMCPCallKeepsItsOriginalContractAcrossCatalogChanges(t *testing.T) {
 					}
 				}
 				return toolCallResponse(loadToolsCall("discover-captured", modelTool)), nil
-			})})
-			if err != nil {
-				t.Fatal(err)
-			}
+			})
 			cfg := testRuntimeConfig(t)
-			cfg.modelProviders = testChatResolver(model)
+			cfg.modelProviders = scriptedProviders{model: model}
 			cfg.approvalMode = approval.ModeYolo
 			runtime := poMCPOpen(t, cfg)
 			installExternalConnector(runtime)

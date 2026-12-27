@@ -1,5 +1,9 @@
 # Compare alternatives under a shared assumption
 
+Compare like units over the same period. Keep alternatives side by side
+in one Facts group. Never add mutually exclusive costs. Make the decision
+readable even at a tie. A positive change can be a cost increase.
+
 Use one shared assumption. Savings equal old cost minus new cost.
 Show the live decision including ties. Keep the given rates, units and
 duration. Check zero usage. Omit the unit when none was supplied.
@@ -11,10 +15,7 @@ $/data/flat = 30
 jobs = Slider("Monthly jobs", 0, 50, $/draft/jobs, steps=50)
 metered = multiply(2,$/draft/jobs)
 saving = subtract(metered,$/data/flat)
-costs = Grid([usage, fixed, difference])
-usage = Metric("Metered", metered)
-fixed = Metric("Flat fee", $/data/flat)
-difference = Metric("Savings with flat fee", saving)
+costs = Facts([{label:"Metered",value:metered},{label:"Flat fee",value:$/data/flat},{label:"Savings with flat fee",value:saving}])
 recommendation = Text(select(compare(saving,0,"gt"),"Choose the flat fee.",select(compare(saving,0,"lt"),"Pay per job.","Both cost the same.")))
 ```
 
@@ -42,8 +43,7 @@ original field. Filter before sorting and slice only for a requested top set.
 If all savings are negative, explain that each offer costs more.
 
 For exact columns use DataTable with `[{field:"plan",label:"Plan",kind:"rowHeader"},{field:"saved",label:"Savings (USD)",kind:"quantity"}]`.
-A Plot already includes its data table. Use Grid for a few comparable metrics
-and Disclosure for secondary assumptions. A shared selection like
+A Plot already includes its data table. Use Disclosure for secondary assumptions. A shared selection like
 `{field:"plan",value:$/draft/plan}` uses a unique string key. Initialize the
 draft key and use lookup on the visible rows for details.
 
@@ -52,7 +52,6 @@ draft key and use lookup on the visible rows for details.
 • power(a, b)
 • sqrt(value)
 • mod(a, b)
-• Facts(entries*, visible?)
 • lookup(items, selection)
 • get(record, field)
 • Disclosure(label, child (component ID), expanded?*, visible?)

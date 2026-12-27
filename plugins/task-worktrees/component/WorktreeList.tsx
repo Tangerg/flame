@@ -1,15 +1,10 @@
 import type { ReactNode, Ref } from "react";
-import { SnapshotStatus, type Translate } from "@flame/component-sdk";
-import { GitBranch, Plus } from "@flame/icons/react";
+import type { Translate } from "@flame/component-sdk";
+import { GitBranch } from "@flame/icons/react";
 import {
-  Button,
   EmptyState,
   formatRelative,
   Hang,
-  Icon,
-  Panel,
-  PanelFeedback,
-  PanelHeader,
   RecordButton,
   RecordGroup,
   RecordMeta,
@@ -32,128 +27,111 @@ export interface ScopeOption {
   label: string;
 }
 
+export function WorktreeControls({
+  t,
+  scope,
+  scopes,
+  onScope,
+  create,
+}: {
+  t: Translate;
+  scope: string;
+  scopes: readonly ScopeOption[];
+  onScope(scope: string): void;
+  create: ReactNode;
+}) {
+  return (
+    <Toolbar label={t("title")}>
+      {scopes.length > 0 && (
+        <Hang>
+          <Select
+            aria-label={t("repository")}
+            value={scope}
+            onValueChange={onScope}
+            options={scopes}
+          />
+        </Hang>
+      )}
+      {create}
+    </Toolbar>
+  );
+}
+
+type OpenWorktree = (worktree: Worktree) => void;
+
 export function WorktreeList({
   t,
   locale,
   worktrees,
-  reading,
   emptyReason,
-  scope,
-  scopes,
-  onScope,
-  feedback,
-  createButton,
-  onCreate,
+  create,
+  selected,
+  selectedRow,
   onOpen,
 }: {
   t: Translate;
   locale: string;
-  worktrees: readonly Worktree[] | undefined;
-  reading: { error?: unknown; loading: boolean; reload(): void };
-  /** Why the chosen repositories have no worktree. */
-  emptyReason: string | undefined;
-  scope: string;
-  /** Empty when every worktree belongs to the current repository. */
-  scopes: readonly ScopeOption[];
-  onScope(scope: string): void;
-  feedback: ReactNode;
-  createButton: Ref<HTMLButtonElement>;
-  onCreate(): void;
-  onOpen(id: string): void;
+  worktrees: readonly Worktree[];
+  emptyReason?: string;
+  create?: ReactNode;
+  selected?: string;
+  selectedRow: Ref<HTMLButtonElement>;
+  onOpen: OpenWorktree;
 }) {
-  const create = (
-    <Button ref={createButton} variant="primary" onClick={onCreate}>
-      <Icon glyph={Plus} size="sm" /> {t("create")}
-    </Button>
-  );
-  const none = worktrees?.length === 0 && scopes.length === 0;
-  // The first worktree is created from the middle of the empty panel.
-  const undecided = !worktrees && reading.error === undefined;
+  if (!worktrees.length)
+    return create ? (
+      <EmptyState
+        icon={GitBranch}
+        title={t("emptyTitle")}
+        sub={emptyReason ?? t("emptyHint")}
+        action={create}
+      />
+    ) : (
+      <EmptyState
+        icon={GitBranch}
+        size="compact"
+        title={emptyReason ?? t("emptySource")}
+      />
+    );
+
   const severalRepositories =
-    new Set(worktrees?.map(({ source }) => source.id)).size > 1;
+    new Set(worktrees.map(({ source }) => source.id)).size > 1;
   return (
-    <Panel
-      label={t("title")}
-      header={<PanelHeader title={t("title")} />}
-      controls={
-        !none &&
-        !undecided && (
-          <Toolbar label={t("title")}>
-            {scopes.length > 0 && (
-              <Hang>
-                <Select
-                  aria-label={t("repository")}
-                  value={scope}
-                  onValueChange={onScope}
-                  options={scopes}
-                />
-              </Hang>
-            )}
-            {create}
-          </Toolbar>
-        )
-      }
-    >
-      <PanelFeedback>
-        {feedback}
-        <SnapshotStatus
-          snapshot={{ ...reading, value: worktrees }}
-          failed={t("read.failed")}
+    <RecordGroup variant="list" aria-label={t("title")}>
+      {worktrees.map((worktree) => (
+        <WorktreeRow
+          key={worktree.task.id}
+          ref={selected === worktree.task.id ? selectedRow : undefined}
           t={t}
+          locale={locale}
+          worktree={worktree}
+          namesRepository={severalRepositories}
+          onOpen={onOpen}
         />
-      </PanelFeedback>
-      {none ? (
-        <EmptyState
-          icon={GitBranch}
-          title={t("emptyTitle")}
-          sub={emptyReason ?? t("emptyHint")}
-          action={create}
-        />
-      ) : (
-        worktrees?.length === 0 && (
-          <EmptyState
-            icon={GitBranch}
-            size="compact"
-            title={emptyReason ?? t("emptySource")}
-          />
-        )
-      )}
-      {!!worktrees?.length && (
-        <RecordGroup variant="list" aria-label={t("title")}>
-          {worktrees.map((worktree) => (
-            <WorktreeRow
-              key={worktree.task.id}
-              t={t}
-              locale={locale}
-              worktree={worktree}
-              namesRepository={severalRepositories}
-              onOpen={onOpen}
-            />
-          ))}
-        </RecordGroup>
-      )}
-    </Panel>
+      ))}
+    </RecordGroup>
   );
 }
 
 function WorktreeRow({
+  ref,
   t,
   locale,
   worktree,
   namesRepository,
   onOpen,
 }: {
+  ref?: Ref<HTMLButtonElement>;
   t: Translate;
   locale: string;
   worktree: Worktree;
   namesRepository: boolean;
-  onOpen(id: string): void;
+  onOpen: OpenWorktree;
 }) {
-  const { id } = worktree.task;
   const condition = conditionOf(worktree.task);
   const time = usedAt(worktree);
   return (
-    <RecordButton data-worktree={id} onClick={() => onOpen(id)}>
+    <RecordButton ref={ref} onClick={() => onOpen(worktree)}>
       <RecordSummary
         title={worktreeTitle(worktree, t)}
         status={

@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/scope/core/chatclient"
 	modernsqlite "modernc.org/sqlite"
 )
 
@@ -25,12 +24,8 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	model := newLifecycleModel()
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	poMCPActivate(runtime, filepath.Join(firstPartyPackages, "goals"))
 	ctx, stop := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))

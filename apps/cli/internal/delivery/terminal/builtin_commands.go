@@ -250,6 +250,7 @@ func availableWithDraft(a *app) extensions.CommandAvailability {
 }
 
 func (a *app) Clear() {
+	a.operations.Cancel(earlierMessagesOperation)
 	a.lifecycle.state.cleared = true
 	a.transcript.Reset()
 	a.activity.refresh()

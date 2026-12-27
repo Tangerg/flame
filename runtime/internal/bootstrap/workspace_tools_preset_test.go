@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) {
@@ -51,11 +50,7 @@ func TestWorkspaceToolPresetAppliesToNewRunsAndKeepsTheWaitingRun(t *testing.T) 
 		return nil
 	}
 	useModel := func(call chat.ModelFunc) {
-		client, err := chatclient.New(delegateRestartModel{call})
-		if err != nil {
-			t.Fatal(err)
-		}
-		cfg.modelProviders = testChatResolver(client)
+		cfg.modelProviders = scriptedProviders{model: call}
 	}
 
 	cfg.distribution.WorkspaceTools = workspaceToolsCoding

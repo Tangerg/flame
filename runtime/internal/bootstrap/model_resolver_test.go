@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"iter"
 	"slices"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
@@ -26,8 +27,6 @@ type scriptedProviders struct {
 	// facts replace what is published about one model.
 	facts *catalog.Model
 }
-
-func testChatResolver(model chat.Model) modelProviders { return scriptedProviders{model: model} }
 
 func scriptedSource() plugin.ContributionSource {
 	return plugin.ContributionSource{
@@ -80,7 +79,9 @@ func (scriptedProviders) Verify(context.Context, plugin.ContributionSource, mode
 func (p scriptedProviders) ResolveChat(_ context.Context, selection flamemodel.Selection) (modeladapter.Chat, error) {
 	streamer, streams := p.model.(chat.Streamer)
 	if !streams {
-		streamer = delegateRestartModel{p.model}
+		streamer = chat.StreamerFunc(func(ctx context.Context, request *chat.Request) iter.Seq2[*chat.ResponseDelta, error] {
+			return testsupport.StreamResponse(p.model.Call(ctx, request))
+		})
 	}
 	return modeladapter.NewChat(modeladapter.ChatConfig{Selection: selection, Profile: p.profile(selection.Provider()), Streamer: streamer})
 }

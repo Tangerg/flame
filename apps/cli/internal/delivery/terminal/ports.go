@@ -25,6 +25,7 @@ type CatalogChanges interface {
 type Runtime interface {
 	run.Commands
 	run.Observer
+	ReadEarlier(context.Context, protocol.SessionKey, string) (conversation.HistoryPage, error)
 	PrepareStart(context.Context, authoring.Destination) (protocol.StartTarget, error)
 	// NewCommand identifies a change that the workbench keeps until its end is
 	// known. The others are kept in the Journal.

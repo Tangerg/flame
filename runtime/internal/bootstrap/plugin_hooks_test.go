@@ -17,7 +17,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	"github.com/Tangerg/scope/core/chatclient"
 	"github.com/fsnotify/fsnotify"
 	"golang.org/x/sys/unix"
 )
@@ -242,11 +241,7 @@ func startRunWithHeldHook(t *testing.T, event hook.Event) heldRunHook {
 	t.Helper()
 	cfg := testRuntimeConfig(t)
 	model := newLifecycleModel()
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	const (
 		startedMarker  = "hook-input.json"
 		finishedMarker = "hook-finished"

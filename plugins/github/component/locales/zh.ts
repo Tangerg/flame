@@ -133,6 +133,9 @@ export const zh = {
   "discussion.empty": "还没有人评论。",
   "comment.edited": "编辑过",
   publish: "发布评论",
+  "publish.resume": "继续写评论",
+  "publish.from": "草稿针对提交 {{commit}}，当前提交为 {{current}}。",
+  "publish.move": "用于当前提交",
   "publish.description":
     "能在 GitHub 上看到这个 PR 的人都能读到它。评论针对提交 {{commit}}。",
   "publish.current": "新的评论只能针对最新的提交。",
@@ -140,9 +143,7 @@ export const zh = {
   "publish.again": "再次发布",
   "publish.missing": "请先写下评论。",
   "publish.moved": "这个 PR 有了新的提交。请先复审它们，再发布评论。",
-  "publish.unconfirmed": "GitHub 没有确认这条评论",
-  "publish.unconfirmed.hint":
-    "它可能已经发布了。请先在 GitHub 上看看，再决定要不要重发。",
+  "publish.unconfirmed": "评论可能已发布。重发前，请先到 GitHub 确认。",
   published: "评论已发布",
 
   "changes.failed": "无法读取改动",

@@ -166,47 +166,41 @@ export function RevisionChanges<T, Operation>({
   const before = comparison.read?.value;
   const after = live.read?.value;
   return (
-    <Disclosure open={comparison.open} onOpenChange={comparison.setOpen}>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("changes.title")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          {comparison.base === undefined ? (
-            <Metadata>{t("changes.first")}</Metadata>
-          ) : (
-            <>
-              <Select
-                aria-label={t("changes.base")}
-                value={comparison.base}
-                onValueChange={(value) => comparison.choose(value)}
-                options={comparison.choices.map(({ id, revision }) => ({
-                  value: id,
-                  label: revision
-                    ? revisionLabel(revision, dateTime, t)
-                    : id.slice(0, 12),
-                }))}
-              />
-              {comparison.read?.error !== undefined && (
-                <Callout kind="warning">
-                  {failureText(comparison.read.error, t)}{" "}
-                  <Button onClick={live.retry} variant="ghost">
-                    {t("common.retry")}
-                  </Button>
-                </Callout>
-              )}
-              {before && after
-                ? children(before, after)
-                : comparison.read?.error === undefined && (
-                    <SkeletonText label={t("common.loading")} />
-                  )}
-            </>
+    <Disclosure
+      open={comparison.open}
+      onOpenChange={comparison.setOpen}
+      summary={t("changes.title")}
+    >
+      {comparison.base === undefined ? (
+        <Metadata>{t("changes.first")}</Metadata>
+      ) : (
+        <>
+          <Select
+            aria-label={t("changes.base")}
+            value={comparison.base}
+            onValueChange={(value) => comparison.choose(value)}
+            options={comparison.choices.map(({ id, revision }) => ({
+              value: id,
+              label: revision
+                ? revisionLabel(revision, dateTime, t)
+                : id.slice(0, 12),
+            }))}
+          />
+          {comparison.read?.error !== undefined && (
+            <Callout kind="warning">
+              {failureText(comparison.read.error, t)}{" "}
+              <Button onClick={live.retry} variant="ghost">
+                {t("common.retry")}
+              </Button>
+            </Callout>
           )}
-        </Disclosure.Body>
-      </Disclosure.Content>
+          {before && after
+            ? children(before, after)
+            : comparison.read?.error === undefined && (
+                <SkeletonText label={t("common.loading")} />
+              )}
+        </>
+      )}
     </Disclosure>
   );
 }

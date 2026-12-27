@@ -127,33 +127,22 @@ export function PendingCommands({
                     {t("command.retire")}
                   </Button>
                 </Toolbar>
-                <Disclosure>
-                  <Disclosure.Heading>
-                    <Disclosure.Trigger>
-                      {t("command.details")}
-                      <Disclosure.Indicator />
-                    </Disclosure.Trigger>
-                  </Disclosure.Heading>
-                  <Disclosure.Content>
-                    <Disclosure.Body>
-                      <CodeBlock
-                        label={t("command.details")}
-                        labels={codeLabels(t, t("common.copyDetails"))}
-                      >
-                        {JSON.stringify(
-                          {
-                            idempotencyKey: command.id,
-                            method: command.method,
-                            error:
-                              command.error &&
-                              failureText(command.error.cause, t),
-                          },
-                          null,
-                          2,
-                        )}
-                      </CodeBlock>
-                    </Disclosure.Body>
-                  </Disclosure.Content>
+                <Disclosure summary={t("command.details")}>
+                  <CodeBlock
+                    label={t("command.details")}
+                    labels={codeLabels(t, t("common.copyDetails"))}
+                  >
+                    {JSON.stringify(
+                      {
+                        idempotencyKey: command.id,
+                        method: command.method,
+                        error:
+                          command.error && failureText(command.error.cause, t),
+                      },
+                      null,
+                      2,
+                    )}
+                  </CodeBlock>
                 </Disclosure>
               </>
             )}

@@ -78,11 +78,13 @@ export function useReview(
     send: async (
       change: Pick<Change, "finding" | "decision" | "follow" | "revision">,
       then?: (work: Work) => void,
+      onUnknown?: (key: string) => void,
     ) =>
       work &&
       command.send(
         { repository, number, ...change, expectedVersion: work.version },
         then,
+        onUnknown,
       ),
   };
 }

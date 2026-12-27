@@ -12,8 +12,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BackButton } from "./back-button";
-import { caretToEnd, handoffFocus, useFocusReturn } from "./focus";
+import { caretToEnd, handoffFocus, reveal, useFocusReturn } from "./focus";
 import { isImeKey } from "./keyboard";
+import { useSharedRef } from "./shared-ref";
 import {
   Panel,
   PanelFeedback,
@@ -63,25 +64,37 @@ const styles = stylex.create({
 export function RecordBar({
   title,
   titleId,
+  heading,
   backLabel,
+  backDisabled,
   onBack,
   actions,
-}: {
-  title: string;
+}: Pick<
+  OpenedRecord,
+  "title" | "heading" | "backLabel" | "backDisabled" | "onBack"
+> & {
   titleId?: string;
-  backLabel: string;
-  onBack(): void;
   actions?: ReactNode;
 }) {
   return (
     // Without a place for them the bar would be built anew once its actions go.
     <Toolbar label={title} actions={<>{actions}</>}>
       <div {...stylex.props(styles.heading)}>
-        <BackButton label={backLabel} onClick={onBack} />
-        <div data-name={title} {...stylex.props(styles.name, type.displaySm)}>
-          <PanelTitle id={titleId} size="sm" aria-level={2}>
-            {title}
-          </PanelTitle>
+        <BackButton
+          label={backLabel}
+          disabled={backDisabled}
+          onClick={onBack}
+        />
+        <div
+          id={titleId}
+          data-name={title}
+          {...stylex.props(styles.name, type.displaySm)}
+        >
+          {heading ?? (
+            <PanelTitle size="sm" aria-level={2}>
+              {title}
+            </PanelTitle>
+          )}
         </div>
       </div>
     </Toolbar>
@@ -120,9 +133,11 @@ export interface OpenedRecord {
    */
   row?: HTMLElement;
   title: string;
+  heading?: ReactNode;
   /** Names the part of the record that is shown, as `view` does for the list. */
   view?: string;
   backLabel: string;
+  backDisabled?: boolean;
   onBack(): void;
   /** Takes the focus instead of the record's body, such as the field of a conversation. */
   initialFocus?: RefObject<HTMLElement | null>;
@@ -131,7 +146,7 @@ export interface OpenedRecord {
 
 export interface RecordPanelProps extends Omit<
   PanelProps,
-  "bodyViewportRef" | "bodyViewportLabelledBy"
+  "bodyViewportLabelledBy"
 > {
   opened: OpenedRecord | undefined;
   /** What is said above the list and above an opened record alike. */
@@ -151,26 +166,29 @@ export function RecordPanel({
   opened,
   feedback,
   controls,
+  bodyViewportRef,
   onKeyDown,
   children,
   ...panel
 }: RecordPanelProps) {
   const title = useId();
   const body = useRef<HTMLDivElement>(null);
+  const viewport = useSharedRef(body, bodyViewportRef);
   const shown = useRef<{ id: string | undefined }>(undefined);
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const context = useMemo(() => ({ bar, body }), [bar]);
   const { openedFrom, finalFocus } = useFocusReturn();
   const id = opened?.id;
+  const row = opened?.row;
   useLayoutEffect(() => {
     const region = body.current;
     if (!region) return;
     const before = shown.current;
     shown.current = { id };
     if (opened) {
-      openedFrom(opened.row ?? region);
+      if (row || before?.id !== id) openedFrom(row ?? region);
       // Whoever opened the panel with the record decides where the focus goes.
-      if (before) {
+      if (before && before.id !== id) {
         const place = opened.initialFocus?.current ?? region;
         place.focus({ preventScroll: true });
         if (place instanceof HTMLTextAreaElement) caretToEnd(place);
@@ -180,17 +198,20 @@ export function RecordPanel({
       const { activeElement, body: page } = region.ownerDocument;
       if (activeElement === page || region.contains(activeElement)) {
         const place = finalFocus();
-        if (place) place.focus({ preventScroll: true });
+        if (place) {
+          place.focus({ preventScroll: true });
+          if (place !== region && region.contains(place)) reveal(place);
+        }
       }
     }
-  }, [id]);
+  }, [id, row]);
   return (
     <Panel
       {...panel}
       view={
         opened ? `record ${opened.id} ${opened.view ?? ""}` : `list ${view}`
       }
-      bodyViewportRef={body}
+      bodyViewportRef={viewport}
       bodyViewportLabelledBy={opened ? title : undefined}
       onKeyDown={(event) => {
         onKeyDown?.(event);
@@ -205,14 +226,16 @@ export function RecordPanel({
           return;
         event.preventDefault();
         event.stopPropagation();
-        if (!event.repeat) opened.onBack();
+        if (!event.repeat && !opened.backDisabled) opened.onBack();
       }}
       controls={
         opened ? (
           <RecordBar
             title={opened.title}
             titleId={title}
+            heading={opened.heading}
             backLabel={opened.backLabel}
+            backDisabled={opened.backDisabled}
             onBack={opened.onBack}
             actions={<div ref={setBar} {...stylex.props(styles.actions)} />}
           />

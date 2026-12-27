@@ -32,7 +32,7 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	git("add", "--", "notes.txt")
 	git("commit", "--quiet", "-m", "before edit")
 	script := &readEvidenceScript{}
-	stores, runtime, ctx, _ := newSessionStateE2ERuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
+	stores, runtime, ctx, _ := newSessionStateE2ERuntime(t, script)
 	if _, err := runtime.api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, runtime.api).Version, Mode: protocol.ApprovalModeBalanced}); err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestRuntimeFileMutationsRefuseProtectedAndExternalTargets(t *testing.T) {
 		patch("into", "diff --git a/ok.txt b/.git/moved\nsimilarity index 100%\nrename from ok.txt\nrename to .git/moved\n"),
 		patch("from", "diff --git a/.git/config b/moved.txt\nsimilarity index 100%\nrename from .git/config\nrename to moved.txt\n"),
 	}}
-	_, r, ctx, _ := newSessionStateE2ERuntime(t, delegateRestartModel{chat.ModelFunc(script.Call)})
+	_, r, ctx, _ := newSessionStateE2ERuntime(t, script)
 	if _, err := r.api.command[*protocol.Policy](ctx, "policy.setMode", protocol.SetApprovalModeRequest{Version: reviewedPolicy(t, r.api).Version, Mode: protocol.ApprovalModeYolo}); err != nil {
 		t.Fatal(err)
 	}

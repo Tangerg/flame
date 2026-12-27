@@ -23,7 +23,8 @@ import {
   VISUAL_CONTEXT_TOKENS,
   VISUAL_MEMORY_INSTALLATION,
 } from "./agentFixtureFacts";
-import { GENUI_REPORT } from "./genuiReport";
+import { interactionText } from "@/features/agent/public/interactionInput";
+import { choices, GENUI_REPORT } from "./genuiReport";
 import { visualSummary } from "./usageSnapshot";
 import WEB_PAGES from "./web-pages.json" with { type: "json" };
 import { type VisualAgentState } from "./agentFixtureStates";
@@ -335,28 +336,6 @@ const RUNNING_TOOL = {
     },
   }),
 } satisfies Item;
-
-const PENDING_APPROVAL_TOOL: Item = {
-  ...item("item_approval", ROOT_RUN_ID, CREATED_AT),
-  kind: "tool",
-  state: "open",
-  body: toolBody("shell", {
-    arguments: {
-      description: "Run the race detector",
-      command: "go test -race ./...",
-    },
-  }),
-};
-
-const PENDING_PLUGIN_TOOL: Item = {
-  ...PENDING_APPROVAL_TOOL,
-  body: {
-    ...toolBody(pluginTool("memory_add", VISUAL_MEMORY_INSTALLATION), {
-      arguments: { content: "The race detector must pass before a release.", kind: "fact" },
-    }),
-    title: "Remember",
-  },
-};
 
 function settledTool(
   id: string,
@@ -1553,11 +1532,15 @@ function request(itemId: string, runId: string, createdAt: string) {
 function approval(value: Item): Request {
   if (value.body.type !== "tool") throw new Error("No tool in the visual request");
   const { arguments: args, tool, title, target } = value.body;
+  const builtin = tool.origin === "builtin" && tool.name;
+  const writes = builtin === "edit" || builtin === "apply_patch";
   return {
     ...request(value.id, value.runId, value.createdAt),
     kind: "approval",
     options: {
-      editablePaths: Object.keys(args as object).map((name) => `/${name}`),
+      editablePaths: Object.keys(args as object)
+        .filter((name) => builtin !== "edit" || name !== "path")
+        .map((name) => `/${name}`),
       remember: [],
       proposal: {
         tool,
@@ -1566,13 +1549,27 @@ function approval(value: Item): Request {
         arguments: args,
         digest: "5".repeat(64),
         risk: {
-          level: "high",
-          reasons: [tool.origin === "builtin" ? "workspaceCommand" : "externalTool"],
+          level: writes ? "medium" : "high",
+          reasons: [writes ? "workspaceWrite" : builtin ? "workspaceCommand" : "externalTool"],
         },
       },
     },
   };
 }
+function pendingApproval(body: ReturnType<typeof toolBody>): RuntimeAgentSessionSnapshot {
+  const call: Item = {
+    ...item("item_approval", ROOT_RUN_ID, CREATED_AT),
+    kind: "tool",
+    state: "open",
+    body,
+  };
+  return {
+    runs: [run("waiting")],
+    items: [PROMPT, COMMENTARY_RESPONSE, call],
+    requests: [approval(call)],
+  };
+}
+
 function pendingQuestion(
   id: string,
   fields: Field[],
@@ -1826,16 +1823,34 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     items: [PROMPT],
     plan: LONG_PLAN,
   },
-  waiting: {
-    runs: [run("waiting")],
-    items: [PROMPT, COMMENTARY_RESPONSE, PENDING_APPROVAL_TOOL],
-    requests: [approval(PENDING_APPROVAL_TOOL)],
-  },
-  "waiting-plugin": {
-    runs: [run("waiting")],
-    items: [PROMPT, COMMENTARY_RESPONSE, PENDING_PLUGIN_TOOL],
-    requests: [approval(PENDING_PLUGIN_TOOL)],
-  },
+  waiting: pendingApproval(
+    toolBody("shell", {
+      arguments: { description: "Run the race detector", command: "go test -race ./..." },
+    }),
+  ),
+  "waiting-patch": pendingApproval(
+    toolBody("apply_patch", {
+      arguments: {
+        patch:
+          "*** Begin Patch\n*** Add File: docs/atomicity.md\n+The application owns the transaction.\n*** End Patch",
+      },
+    }),
+  ),
+  "waiting-edit": pendingApproval(
+    toolBody("edit", {
+      arguments: {
+        path: "docs/atomicity.md",
+        old_string: "The framework owns the transaction.",
+        new_string: "The application owns the transaction.",
+      },
+    }),
+  ),
+  "waiting-plugin": pendingApproval({
+    ...toolBody(pluginTool("memory_add", VISUAL_MEMORY_INSTALLATION), {
+      arguments: { content: "The race detector must pass before a release.", kind: "fact" },
+    }),
+    title: "Remember",
+  }),
   "question-multi": {
     runs: [run("waiting")],
     ...pendingQuestion("item_question_multi", [
@@ -2361,6 +2376,72 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       SHELL_FAILED,
       SHELL_DENIED,
       RESPONSE,
+    ],
+  },
+
+  "form-replies": {
+    runs: [ROOT_RUN_ID, "run_route", "run_parcel"].map((id, index) =>
+      run("finished", {
+        id,
+        createdAt: `2026-07-31T08:0${index}:00.000Z`,
+        finishedAt: `2026-07-31T08:0${index}:09.000Z`,
+        outcome: { kind: "completed" },
+      }),
+    ),
+    items: [
+      message("user", "item_delivery", "Compare pickup and courier delivery."),
+      message("assistant", "item_options", ["```a2ui render", choices, "```"].join("\n")),
+      message(
+        "user",
+        "item_delivery_request",
+        interactionText(
+          {
+            action: "Review delivery",
+            payloadJSON:
+              '{"delivery":["pickup"],"city":["montreal"],"transport":["train","bike"],"extras":["notify"]}',
+          },
+          { runId: ROOT_RUN_ID, itemId: "item_options", blockId: "delivery" },
+        ),
+        "run_route",
+      ),
+      {
+        ...WAVE_READ,
+        ...item("item_parcel", "run_route"),
+        body: toolBody("read", {
+          arguments: { path: "deliveries/montréal.md" },
+          result: "Pickup closes at 18:30.",
+        }),
+      },
+      message(
+        "assistant",
+        "item_route_answer",
+        "The train arrives at 16:10. Pickup closes at 18:30.",
+        "run_route",
+      ),
+      message(
+        "user",
+        "item_parcel_request",
+        interactionText(
+          {
+            action: "Check the pickup window",
+            payloadJSON: `{
+  "parcel": 9007199254740993,
+  "note": "Hold until Friday",
+  "time": "18:30",
+  "notifications": ["email", "sms"],
+  "counter": 12
+}`,
+          },
+          { runId: "run_route", itemId: "item_parcel" },
+        ),
+        "run_parcel",
+      ),
+      message(
+        "assistant",
+        "item_parcel_answer",
+        "The counter can hold your parcel until Friday at 18:30.",
+        "run_parcel",
+      ),
     ],
   },
 

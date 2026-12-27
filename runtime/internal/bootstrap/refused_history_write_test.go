@@ -24,7 +24,7 @@ func TestAnswerThatCannotBeRecordedEndsItsRun(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("FLAME_HOME", home)
 			entered, release := make(chan struct{}), make(chan struct{})
-			model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+			model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 				if len(request.Tools) == 0 {
 					return newReplyStub("refused history write").Call(ctx, request)
 				}
@@ -35,7 +35,7 @@ func TestAnswerThatCannotBeRecordedEndsItsRun(t *testing.T) {
 				case <-ctx.Done():
 					return nil, ctx.Err()
 				}
-			})}
+			})
 			host, api, _ := openProtocolRuntime(t, model)
 
 			ctx := t.Context()

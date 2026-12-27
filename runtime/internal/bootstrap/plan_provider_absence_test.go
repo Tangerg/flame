@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 // Withdrawing the Plan provider must not trap a Session in read-only access.
@@ -24,7 +23,7 @@ func TestUserCanEndPlanModeWithoutAPlanProvider(t *testing.T) {
 		enterRequest = "Look into the upload first."
 		leaveRequest = "Now change it."
 	)
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("Plan mode"), nil
 		}
@@ -49,12 +48,9 @@ func TestUserCanEndPlanModeWithoutAPlanProvider(t *testing.T) {
 			return completedTextResponse("Ready to change it."), nil
 		}
 		return toolCallResponse(chat.ToolCall{ID: fmt.Sprintf("leave-%d", asked), Name: string(builtin.ExitPlanMode), Arguments: `{}`}), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	r := poMCPOpen(t, cfg)
 	plans := activateWorkflow(r, filepath.Join(firstPartyPackages, "plans"), "absent-plan", planworkflow.Reference, "plan-workflow")
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("plan-session")).(*protocol.SessionInfo)
@@ -85,19 +81,16 @@ func TestUserCanEndPlanModeWithoutAPlanProvider(t *testing.T) {
 // the author's installation to restore it nor its permission to replace it.
 func TestRestoredPlanContinuesWithTheDestinationProvider(t *testing.T) {
 	var steps string
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if !slices.ContainsFunc(request.Messages, func(message chat.Message) bool { return message.Role == chat.RoleUser }) || len(request.Tools) == 0 {
 			return completedTextResponse("Archived plan"), nil
 		}
 		return nextScriptedCall(request, "The plan is recorded.", chat.ToolCall{ID: "plan-" + steps, Name: string(builtin.SetPlan),
 			Arguments: fmt.Sprintf(`{"steps":[{"description":%q,"status":"pending"}]}`, steps)})
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	open := func() (*poMCPRuntime, *installedFixture) {
 		cfg := testRuntimeConfigAt(t, disttest.TempDirectory(t), disttest.TempDirectory(t))
-		cfg.modelProviders = testChatResolver(client)
+		cfg.modelProviders = scriptedProviders{model: model}
 		r := poMCPOpen(t, cfg)
 		return r, activateWorkflow(r, filepath.Join(firstPartyPackages, "plans"), "archived-plan", planworkflow.Reference, "plan-workflow")
 	}

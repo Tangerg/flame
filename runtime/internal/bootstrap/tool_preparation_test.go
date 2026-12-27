@@ -96,8 +96,7 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := &preparationFailureScript{}
-	model := delegateRestartModel{chat.ModelFunc(script.Call)}
-	host, api, _ := openProtocolRuntime(t, model)
+	host, api, _ := openProtocolRuntime(t, script)
 	ctx := t.Context()
 	activateHookProvider(t, api)
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
@@ -143,7 +142,7 @@ func TestProtocolPreservesToolPreparationFailuresAcrossRestart(t *testing.T) {
 	if err := host.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, api, _ = openProtocolRuntime(t, model)
+	_, api, _ = openProtocolRuntime(t, script)
 	requireRestoredSession(t, ctx, api, *snapshot)
 	_, events, err = api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Explain the prior preparation failures."}}, nil)
 	if err != nil {

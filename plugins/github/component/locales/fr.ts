@@ -145,6 +145,10 @@ export const fr = {
   "discussion.empty": "Personne n’a encore commenté.",
   "comment.edited": "Modifié",
   publish: "Publier un commentaire",
+  "publish.resume": "Reprendre le commentaire",
+  "publish.from":
+    "Ce brouillon concerne le commit {{commit}}. Le commit actuel est {{current}}.",
+  "publish.move": "Utiliser pour le commit actuel",
   "publish.description":
     "Toute personne ayant accès à la pull request sur GitHub peut le lire. Il porte sur le commit {{commit}}.",
   "publish.current":
@@ -154,9 +158,8 @@ export const fr = {
   "publish.missing": "Rédigez d’abord le commentaire.",
   "publish.moved":
     "La pull request a des commits plus récents. Examinez-les avant de publier.",
-  "publish.unconfirmed": "GitHub n’a pas confirmé le commentaire",
-  "publish.unconfirmed.hint":
-    "Il est peut-être déjà publié. Vérifiez sur GitHub avant de le publier à nouveau.",
+  "publish.unconfirmed":
+    "Le commentaire est peut-être déjà sur GitHub. Vérifiez avant de le republier.",
   published: "Commentaire publié",
 
   "changes.failed": "Impossible de lire les modifications",

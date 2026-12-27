@@ -2,8 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useT } from "@/lib/i18n/index";
-import { Icon } from "@/ui/index";
-import { TextButton } from "@/ui/index";
+import { Icon, TextButton } from "@/ui/index";
 import { space } from "@flame/ui/tokens.stylex";
 const FOLDED_LINES = 7;
 const FADE_LINES = 2;
@@ -11,6 +10,7 @@ const FADE_MASK = `linear-gradient(to bottom, #000 calc(100% - ${FADE_LINES}lh),
 
 const styles = stylex.create({
   frame: { position: "relative" },
+  original: { height: 0, overflow: "hidden", contain: "inline-size", userSelect: "none" },
   folded: { maxHeight: `${FOLDED_LINES}lh`, overflow: "hidden" },
   fade: {
     maskImage: FADE_MASK,
@@ -39,18 +39,26 @@ export function revealUserMessageFold(element: HTMLElement, range?: Range): bool
   return true;
 }
 
-export function UserMessageFold({ children }: { children: ReactNode }) {
+export function UserMessageFold({
+  children,
+  preview,
+}: {
+  children: ReactNode;
+  preview?: ReactNode;
+}) {
   const t = useT();
   const frameId = useId();
   const frame = useRef<FoldFrame>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const [overflows, setOverflows] = useState(false);
+  const [long, setLong] = useState(false);
+  const hasPreview = preview != null;
+  const overflows = hasPreview || long;
   const [expanded, setExpanded] = useState(false);
   const wasExpanded = useRef(expanded);
 
   useLayoutEffect(() => {
     const element = frame.current;
-    if (!element || expanded) return;
+    if (!element || expanded || hasPreview) return;
     const measure = () => {
       const nextOverflows = element.scrollHeight > element.clientHeight + 1;
       const retiring = toggle.current;
@@ -58,7 +66,7 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
         // This local measurement can retire the focused toggle without a parent message render.
         retiring.parentElement?.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
       }
-      setOverflows(nextOverflows);
+      setLong(nextOverflows);
     };
     // The observer reports after layout and before paint, including on mount, so the fold
     // settles in its first frame without forcing a layout while the transcript commits.
@@ -74,7 +82,7 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
       observer.disconnect();
       content.disconnect();
     };
-  }, [expanded]);
+  }, [expanded, hasPreview]);
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -95,6 +103,10 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
     if (!element) return;
     element[revealFold] = (range) => {
       if (expanded || !overflows || !containsRange(element, range)) return;
+      if (hasPreview) {
+        flushSync(() => setExpanded(true));
+        return;
+      }
       const clip = element.getBoundingClientRect();
       const clearBottom = clip.bottom - (FADE_LINES * clip.height) / FOLDED_LINES;
       const obscured = [...range.getClientRects()].some(
@@ -112,20 +124,26 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
     return () => {
       delete element[revealFold];
     };
-  }, [expanded, overflows]);
+  }, [expanded, overflows, hasPreview]);
 
   const folded = !expanded;
   return (
     <>
+      {folded && hasPreview && <div data-reading-preview="">{preview}</div>}
       <div
         ref={frame}
+        aria-hidden={(folded && hasPreview) || undefined}
         id={frameId}
         data-slot="user-message-fold"
         data-folded={folded && overflows ? "" : undefined}
         onFocusCapture={() => {
           if (folded && overflows) setExpanded(true);
         }}
-        {...stylex.props(styles.frame, folded && styles.folded, folded && overflows && styles.fade)}
+        {...stylex.props(
+          styles.frame,
+          folded && (hasPreview ? styles.original : styles.folded),
+          folded && !hasPreview && overflows && styles.fade,
+        )}
       >
         {children}
       </div>
@@ -140,7 +158,13 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
           className={stylex.props(styles.toggle).className}
         >
           <Icon name={expanded ? "chevron-up" : "chevron-down"} size="xs" />
-          {expanded ? t("message.user.fold") : t("message.user.unfold")}
+          {hasPreview
+            ? expanded
+              ? t("message.user.summary")
+              : t("message.user.original")
+            : expanded
+              ? t("message.user.fold")
+              : t("message.user.unfold")}
         </TextButton>
       )}
     </>

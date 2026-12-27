@@ -83,8 +83,8 @@ type routerTestResolver struct {
 }
 
 func (r routerTestResolver) ResolveChat(ctx context.Context, selection model.Selection) (modeladapter.Chat, error) {
-	return testChatResolver(chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
+	return scriptedProviders{model: chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 		r.calls.Store(selection, true)
 		return completedTextResponse("routed"), nil
-	})).ResolveChat(ctx, selection)
+	})}.ResolveChat(ctx, selection)
 }

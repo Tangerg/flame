@@ -18,7 +18,6 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 // A product update replaces the release behind every bundled plugin. Work the
@@ -30,7 +29,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 		skillRequest  = "Propose a skill for upload reviews."
 	)
 	var updated atomic.Bool
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("Product update"), nil
 		}
@@ -58,10 +57,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 				Arguments: `{"scope":"user","name":"upload-review","description":"Review upload changes","instructions":"Check the size limit."}`})
 		}
 		return completedTextResponse("Rate this reply."), nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := distributionRuntime(t, `{
         "packages":{"plans":true,"goals":true,"skills":true,"hooks":true,"feedback":true},
         "providers":[
@@ -73,7 +69,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
         ],
         "workspaceTools":"read-only"
     }`)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	if err := os.Mkdir(filepath.Join(cfg.defaultWorkspacePath, ".git"), 0700); err != nil {
 		t.Fatal(err)
 	}

@@ -54,6 +54,7 @@ func (s operationSlot) superseding() operationSlot {
 
 var (
 	streamOperation               = latestSlot()
+	earlierMessagesOperation      = exclusiveSlot("earlier messages")
 	inputPreparationOperation     = exclusiveSlot("input preparation")
 	pendingRunRecoveryOperation   = exclusiveSlot("")
 	pendingRunSettlementOperation = exclusiveSlot("")

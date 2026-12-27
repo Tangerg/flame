@@ -142,6 +142,10 @@ export const de = {
   "discussion.empty": "Noch hat niemand kommentiert.",
   "comment.edited": "Bearbeitet",
   publish: "Kommentar veröffentlichen",
+  "publish.resume": "Kommentar fortsetzen",
+  "publish.from":
+    "Dieser Entwurf bezieht sich auf {{commit}}. Der aktuelle Commit ist {{current}}.",
+  "publish.move": "Für aktuellen Commit verwenden",
   "publish.description":
     "Alle mit Zugriff auf den Pull Request auf GitHub können ihn lesen. Er bezieht sich auf Commit {{commit}}.",
   "publish.current":
@@ -151,9 +155,8 @@ export const de = {
   "publish.missing": "Schreib zuerst den Kommentar.",
   "publish.moved":
     "Der Pull Request hat neuere Commits. Prüfe sie, bevor du veröffentlichst.",
-  "publish.unconfirmed": "GitHub hat den Kommentar nicht bestätigt",
-  "publish.unconfirmed.hint":
-    "Vielleicht ist er schon da. Sieh auf GitHub nach, bevor du ihn erneut veröffentlichst.",
+  "publish.unconfirmed":
+    "Der Kommentar ist vielleicht schon auf GitHub. Prüfe das vor dem erneuten Veröffentlichen.",
   published: "Kommentar veröffentlicht",
 
   "changes.failed": "Die Änderungen konnten nicht gelesen werden",

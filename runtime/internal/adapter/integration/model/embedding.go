@@ -1,7 +1,6 @@
 package model
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/Tangerg/scope/core/embedding"
 	corevector "github.com/Tangerg/scope/core/vector"
+	otelembedding "github.com/Tangerg/scope/otel/embedding"
 	"github.com/samber/lo"
 )
 
@@ -75,29 +75,43 @@ func (e *Embedder) Embed(ctx context.Context, texts []string) (pluginsdk.TextEmb
 	if err != nil {
 		return pluginsdk.TextEmbeddings{}, err
 	}
+	telemetry, err := otelembedding.NewMiddleware(otelembedding.MiddlewareConfig{Provider: selection.Provider()})
+	if err != nil {
+		return pluginsdk.TextEmbeddings{}, err
+	}
 	calls := journaledModel{journal: e.journal, use: flamemodel.Utility, selection: selection, profile: chosen.Profile}
 	call, err := calls.begin(ctx, sent)
 	if err != nil {
 		return pluginsdk.TextEmbeddings{}, err
 	}
-	answered, embeddings, err := chosen.embed(ctx, request)
+	answered, embeddings, err := chosen.embed(ctx, request, telemetry)
 	if err := calls.end(ctx, call, answered, nil, err); err != nil {
 		return pluginsdk.TextEmbeddings{}, err
 	}
 	return embeddings, nil
 }
 
-func (e Embedding) embed(ctx context.Context, request *embedding.Request) (*modelcall.Response, pluginsdk.TextEmbeddings, error) {
-	response, space, err := e.Exchange(ctx, request.Clone())
+func (e Embedding) embed(
+	ctx context.Context,
+	request *embedding.Request,
+	telemetry otelembedding.Middleware,
+) (*modelcall.Response, pluginsdk.TextEmbeddings, error) {
+	// The provider names the vector space alongside Scope's response.
+	var space string
+	exchange := embedding.ModelFunc(func(ctx context.Context, request *embedding.Request) (response *embedding.Response, err error) {
+		response, space, err = e.Exchange(ctx, request.Clone())
+		if err == nil {
+			err = response.ValidateFor(request)
+		}
+		return response, err
+	})
+	response, err := telemetry.Call(exchange).Call(ctx, request)
 	if response == nil {
-		return nil, pluginsdk.TextEmbeddings{}, cmp.Or(err, errors.New("model: embedding returned no response"))
+		return nil, pluginsdk.TextEmbeddings{}, err
 	}
 	answered, captureErr := modelcall.EmbeddingResponse(response)
 	if captureErr != nil {
 		return nil, pluginsdk.TextEmbeddings{}, errors.Join(err, captureErr)
-	}
-	if err == nil {
-		err = response.ValidateFor(request)
 	}
 	if err != nil {
 		return &answered, pluginsdk.TextEmbeddings{}, err

@@ -30,6 +30,7 @@ import {
   Above,
   Alone,
   Changes,
+  FindingDraft,
   useReadingPlace,
   useReviewFiles,
 } from "./changes";
@@ -39,10 +40,11 @@ import { TaskDialog, type NewFinding, type Task } from "./dialogs";
 import { Discussion } from "./discussion";
 import { EarlierFindings, Findings } from "./findings";
 import type { Finding, Operations, Pull } from "./operations";
-import type { Reference } from "./references";
+import { pullKey, type Reference } from "./references";
 import { refusalCode, refusalText } from "./refusals";
 import { ReviewToolbar, type Part } from "./reviewToolbar";
 import { useChanges } from "./useChanges";
+import { useFindingDraft } from "./useFindingDraft";
 import type { LinksState } from "./useLinks";
 import { usePublication } from "./usePublication";
 import { useReview } from "./useReview";
@@ -50,6 +52,7 @@ import { useReview } from "./useReview";
 const NO_FINDINGS: readonly Finding[] = [];
 
 export function PullReview({
+  projectId,
   context,
   operations,
   links,
@@ -64,6 +67,7 @@ export function PullReview({
   locale,
   t,
 }: {
+  projectId: string;
   context: WorkbenchContext;
   operations: Operations;
   links: LinksState;
@@ -97,7 +101,15 @@ export function PullReview({
     changes.value && changes.value.head === selected?.headSha
       ? changes.value
       : undefined;
-  const place = useReadingPlace();
+  const draftScope = `${projectId}/${pullKey(reference)}`;
+  const writing = useFindingDraft(
+    context,
+    operations,
+    draftScope,
+    selected?.id,
+    command.idempotencyKey,
+  );
+  const place = useReadingPlace(writing);
   const findings = work?.findings ?? NO_FINDINGS;
   const files = useReviewFiles(
     isCurrent ? changed?.files : undefined,
@@ -107,6 +119,8 @@ export function PullReview({
   );
   const [task, setTask] = useState<Task>();
   const publication = usePublication(context, operations, reference, {
+    scope: draftScope,
+    current: isCurrent ? selected.headSha : undefined,
     published: () =>
       setTask((task) => (task?.kind === "comment" ? undefined : task)),
     moved: reading.reload,
@@ -138,13 +152,21 @@ export function PullReview({
   const refresh = () =>
     startInspecting(() => send(isCurrent ? {} : { revision: selected?.id }));
 
-  function record(finding: NewFinding, then: (id: string | undefined) => void) {
+  function record(
+    finding: NewFinding,
+    then: (id: string | undefined) => void,
+    onUnknown?: (key: string) => void,
+  ) {
     const known = new Set(findings.map(({ id }) => id));
     setSaid("");
-    void send({ revision: selected?.id, finding }, (work) => {
-      setSaid(t("finding.recorded"));
-      then(work.findings.find(({ id }) => !known.has(id))?.id);
-    });
+    void send(
+      { revision: selected?.id, finding },
+      (work) => {
+        setSaid(t("finding.recorded"));
+        then(work.findings.find(({ id }) => !known.has(id))?.id);
+      },
+      onUnknown,
+    );
   }
 
   const { addReference } = context.composer ?? {};
@@ -231,6 +253,7 @@ export function PullReview({
           </>
         ) : (
           <Changes
+            key={selected.id}
             changed={changed?.files}
             files={files}
             findings={findings}
@@ -358,6 +381,20 @@ export function PullReview({
                 t={t}
               />
               <Findings
+                draft={
+                  place.draft &&
+                  (!isCurrent || place.draft.text) && (
+                    <FindingDraft
+                      key={selected.id}
+                      place={place}
+                      reader={reader}
+                      command={command}
+                      onRecord={record}
+                      resume={isCurrent ? () => onPart("changes") : undefined}
+                      t={t}
+                    />
+                  )
+                }
                 work={work}
                 selected={selected}
                 busy={command.busy}
@@ -384,13 +421,17 @@ export function PullReview({
                   <Button
                     variant="tertiary"
                     size="sm"
-                    disabled={!isCurrent}
+                    disabled={
+                      !isCurrent &&
+                      publication.draft?.commit !== selected.headSha &&
+                      !publication.command.unanswered
+                    }
                     focusableWhenDisabled
                     onClick={(event) =>
                       begin({ kind: "comment" }, event.currentTarget)
                     }
                   >
-                    {t("publish")}
+                    {t(publication.draft ? "publish.resume" : "publish")}
                   </Button>
                 }
                 feedback={

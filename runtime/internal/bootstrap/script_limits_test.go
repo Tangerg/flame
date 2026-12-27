@@ -49,12 +49,12 @@ func TestRunScriptRecordsEngineBoundaries(t *testing.T) {
 			args := generatedJSON(t, builtin.ScriptArguments{
 				Summary: "Inspect script boundaries", Script: test.script, Tools: []string{string(builtin.Read)},
 			})
-			model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+			model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 				if len(request.Tools) == 0 || toolResultNamed(request, string(builtin.RunScript)) != nil {
 					return completedTextResponse("done"), nil
 				}
 				return toolCallResponse(chat.ToolCall{ID: "script", Name: string(builtin.RunScript), Arguments: args.String()}), nil
-			})}
+			})
 			_, runtime, ctx, _ := newSessionStateE2ERuntime(t, model)
 			activateWorkflow(runtime, filepath.Join(firstPartyPackages, "code-mode"), "script-engine", codemode.Reference, "code-mode")
 			session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: test.name}}, fixtureCommandKey("session")).(*protocol.SessionInfo)

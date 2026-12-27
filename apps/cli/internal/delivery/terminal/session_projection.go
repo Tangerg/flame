@@ -28,7 +28,7 @@ func (l *sessionLifecycle) restore() {
 
 // presentRecorded removes the echo of a prompt that did not become a Run.
 func (l *sessionLifecycle) presentRecorded() {
-	transcript := l.root.newTranscript()
+	transcript := l.root.newTranscript(l.root.currentTranscript().readingHistory())
 	if !l.state.cleared {
 		if err := transcript.show(l.state.View); err != nil {
 			transcript.Close()
@@ -43,7 +43,7 @@ func (l *sessionLifecycle) presentRecorded() {
 func (t *transcriptView) show(view conversation.View) error {
 	t.history = indexRuns(view.Items.Runs)
 	turn := ""
-	for _, block := range conversation.Readable(view.Transcript) {
+	for _, block := range conversation.Readable(view.Transcript()) {
 		if next := t.history.rootOf(block.RunID); next != turn {
 			t.endTurn(turn)
 			turn = next
@@ -68,8 +68,8 @@ func (t *transcriptView) show(view conversation.View) error {
 	return nil
 }
 
-func (l *sessionLifecycle) renderTranscript(view conversation.View) (*transcriptView, error) {
-	transcript := l.root.newTranscript()
+func (l *sessionLifecycle) renderTranscript(view conversation.View, readingHistory bool) (*transcriptView, error) {
+	transcript := l.root.newTranscript(readingHistory)
 	if err := transcript.show(view); err != nil {
 		transcript.Close()
 		return nil, err
@@ -77,24 +77,39 @@ func (l *sessionLifecycle) renderTranscript(view conversation.View) (*transcript
 	return transcript, nil
 }
 
-func (a *app) newTranscript() *transcriptView {
-	transcript := newTranscriptView(a.appearance, a.settings.UI.TranscriptRetain, a.transcript.details, &a.media)
+func (a *app) newTranscript(readingHistory bool) *transcriptView {
+	retain := a.settings.UI.TranscriptRetain
+	if readingHistory {
+		retain = keepLoadedHistory
+	}
+	transcript := newTranscriptView(a.appearance, retain, a.transcript.details, &a.media)
 	transcript.promptMargin = a.transcript.promptMargin
 	return transcript
+}
+
+func (l *sessionLifecycle) renderWithPreviews(view conversation.View, previews *transcriptView, ended string, readingHistory bool) (*transcriptView, error) {
+	transcript, err := l.renderTranscript(view, readingHistory)
+	if err != nil {
+		return nil, err
+	}
+	if previews != nil {
+		if err := transcript.retainPreviews(view, previews, ended); err != nil {
+			transcript.Close()
+			return nil, fmt.Errorf("reconcile previews: %w", err)
+		}
+	}
+	return transcript, nil
 }
 
 // The stream already owns this observation. Keep it alive when replacing
 // the transcript so a later change cannot fall between two watches.
 func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews *transcriptView, ended string) error {
-	transcript, err := l.renderTranscript(view)
+	if previews == nil {
+		l.tasks.operations.Cancel(earlierMessagesOperation)
+	}
+	transcript, err := l.renderWithPreviews(view, previews, ended, previews != nil && previews.readingHistory())
 	if err != nil {
 		return err
-	}
-	if previews != nil {
-		if err := transcript.retainPreviews(view, previews, ended); err != nil {
-			transcript.Close()
-			return fmt.Errorf("reconcile previews: %w", err)
-		}
 	}
 	previous, running := l.state.runID(), l.state.running()
 	l.prepareReplacement(view, transcript)

@@ -14,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 const (
@@ -36,13 +35,8 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	t.Helper()
 	script := &manualRunScript{t: t}
 	script.receipt.Store("")
-	model := delegateRestartModel{chat.ModelFunc(script.Call)}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders, cfg.approvalMode = testChatResolver(client), approval.ModeYolo
+	cfg.modelProviders, cfg.approvalMode = scriptedProviders{model: script}, approval.ModeYolo
 	var r *poMCPRuntime
 	var opening <-chan protocol.Started
 	if lost {

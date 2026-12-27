@@ -10,6 +10,8 @@ import { limits, validateContentCapacity } from "./capacity.ts";
 import {
   arithmeticOperator,
   calculate,
+  decimalScale,
+  decimalTick,
   unary,
   unaryOperator,
   numeric,
@@ -193,7 +195,7 @@ export const sequence = createFunctionImplementation(
     name: "sequence",
     returnType: "any",
     description:
-      "Sample integers from start through end by a nonzero step. Returns records with a numeric value.",
+      "Sample a decimal range by a nonzero step, including the end if reached. Returns records with a numeric value.",
     schema: z
       .object({
         start: DynamicNumberSchema,
@@ -207,14 +209,16 @@ export const sequence = createFunctionImplementation(
       typeof start !== "number" ||
       typeof end !== "number" ||
       typeof step !== "number" ||
-      !Number.isSafeInteger(start) ||
-      !Number.isSafeInteger(end) ||
-      !Number.isSafeInteger(step) ||
       !step
     )
       return null;
-    const distance = end - start;
-    const length = Math.floor(distance / step) + 1;
+    const unit = decimalScale(start, end, step);
+    const first = decimalTick(start, unit);
+    const last = decimalTick(end, unit);
+    const stride = decimalTick(step, unit);
+    if (first === undefined || last === undefined || !stride) return null;
+    const distance = last - first;
+    const length = Math.floor(distance / stride) + 1;
     if (
       !Number.isSafeInteger(distance) ||
       length < 1 ||
@@ -222,8 +226,13 @@ export const sequence = createFunctionImplementation(
       1 + length * 2 > limits.jsonNodes
     )
       return null;
-    return result(
-      Array.from({ length }, (_, index) => ({ value: start + index * step })),
-    );
+    const rows = [];
+    for (let index = 0; index < length; index++) {
+      const tick = first + index * stride;
+      const value = tick / unit;
+      if (decimalTick(value, unit) !== tick) return null;
+      rows.push({ value });
+    }
+    return result(rows);
   },
 );

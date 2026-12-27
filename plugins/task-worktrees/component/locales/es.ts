@@ -37,6 +37,7 @@ export const es: Record<string, string> = {
   "about.missing":
     "La carpeta ya no existe o hay otra cosa en su lugar. Libera el árbol de trabajo para borrar su registro.",
   back: "Volver a los árboles de trabajo",
+  backToChanges: "Volver a los cambios",
   start: "Iniciar una sesión",
   sessionFailed: "No se pudo abrir la sesión.",
   changes: "Cambios",
@@ -75,9 +76,9 @@ export const es: Record<string, string> = {
   release: "Liberar árbol de trabajo",
   releaseTitle: "¿Liberar «{{name}}»?",
   releaseDescription:
-    "Se elimina su carpeta. No se pierde nada: se conserva todo árbol de trabajo que aún tenga sesiones o archivos propios.",
+    "Se eliminará la carpeta. Flame conserva los árboles de trabajo con sesiones, commits locales o cambios en los archivos.",
   releaseInUse:
-    "Este árbol de trabajo aún tiene sesiones, o archivos que no están en su commit de base. Elimínalos primero.",
+    "El árbol de trabajo sigue en uso o tiene cambios locales. Revisa las sesiones y los archivos antes de volver a intentarlo.",
   releaseMoved:
     "Este árbol de trabajo tiene commits propios o su carpeta se ha movido. Guarda lo que necesites y elimínalo con Git.",
   failed: "La operación con el árbol de trabajo ha fallado.",

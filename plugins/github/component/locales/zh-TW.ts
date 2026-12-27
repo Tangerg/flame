@@ -134,6 +134,10 @@ export const zhTW = {
   "discussion.empty": "還沒有人留言。",
   "comment.edited": "編輯過",
   publish: "發布留言",
+  "publish.resume": "繼續寫留言",
+  "publish.from":
+    "這份草稿是為提交 {{commit}} 撰寫的，目前的提交是 {{current}}。",
+  "publish.move": "用於目前的提交",
   "publish.description":
     "能在 GitHub 上看到這個 PR 的人都能讀到它。留言針對提交 {{commit}}。",
   "publish.current": "新的留言只能針對最新的提交。",
@@ -141,9 +145,7 @@ export const zhTW = {
   "publish.again": "再次發布",
   "publish.missing": "請先寫下留言。",
   "publish.moved": "這個 PR 有了新的提交。請先複審它們，再發布留言。",
-  "publish.unconfirmed": "GitHub 沒有確認這則留言",
-  "publish.unconfirmed.hint":
-    "它可能已經發布了。請先在 GitHub 上看看，再決定要不要重新發布。",
+  "publish.unconfirmed": "留言可能已發布。再次發布前，請先到 GitHub 確認。",
   published: "留言已發布",
 
   "changes.failed": "無法讀取變更",

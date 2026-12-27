@@ -140,6 +140,10 @@ export const ko = {
   "discussion.empty": "아직 댓글이 없습니다.",
   "comment.edited": "편집됨",
   publish: "댓글 게시",
+  "publish.resume": "댓글 이어 쓰기",
+  "publish.from":
+    "이 초안은 {{commit}}에 대해 작성했습니다. 현재 커밋은 {{current}}입니다.",
+  "publish.move": "현재 커밋에 사용",
   "publish.description":
     "GitHub에서 이 풀 리퀘스트를 볼 수 있는 사람은 누구나 읽을 수 있습니다. 커밋 {{commit}}에 대한 댓글입니다.",
   "publish.current": "새 댓글은 최신 커밋에만 남길 수 있습니다.",
@@ -148,9 +152,8 @@ export const ko = {
   "publish.missing": "먼저 댓글을 작성하세요.",
   "publish.moved":
     "이 풀 리퀘스트에 새 커밋이 있습니다. 게시하기 전에 검토하세요.",
-  "publish.unconfirmed": "GitHub에서 댓글 게시를 확인하지 못했습니다",
-  "publish.unconfirmed.hint":
-    "이미 게시되었을 수 있습니다. 다시 게시하기 전에 GitHub에서 확인하세요.",
+  "publish.unconfirmed":
+    "댓글이 이미 게시되었을 수 있습니다. 다시 게시하기 전에 GitHub에서 확인하세요.",
   published: "댓글을 게시했습니다",
 
   "changes.failed": "변경 사항을 읽지 못했습니다",

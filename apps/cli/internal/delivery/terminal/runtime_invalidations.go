@@ -163,9 +163,14 @@ func (l *sessionLifecycle) failInvalidatedRefresh(err error) {
 }
 
 func (l *sessionLifecycle) installRefreshedSnapshot(view conversation.View) error {
-	if !l.state.running() && l.state.SameContent(view) {
-		l.adopt(view)
-		return nil
+	if !l.state.running() && l.state.Info.Key() == view.Info.Key() && l.state.Workspace == view.Workspace {
+		if l.root.currentTranscript().readingHistory() && !l.state.busy() && view.Info.ActiveRootID == "" && l.state.Info.LastRootID == view.Info.LastRootID {
+			view = view.WithEarlier(l.state.History())
+		}
+		if l.state.SamePage(view) {
+			l.adopt(view)
+			return nil
+		}
 	}
 	return l.installSnapshot(view)
 }

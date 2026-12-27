@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -14,8 +15,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
@@ -30,20 +32,16 @@ func TestRunTelemetryRetainsTheCommittedScopeExit(t *testing.T) {
 
 	release := make(chan struct{})
 	releaseModel := sync.OnceFunc(func() { close(release) })
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, req *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, req *chat.Request) (*chat.Response, error) {
 		select {
 		case <-release:
 			return newReplyStub("Finished.").Call(ctx, req)
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-	})}
+	})
 	cfg := testRuntimeConfig(t)
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	runtime := poMCPOpen(t, cfg)
 	t.Cleanup(resumeObserver)
 	t.Cleanup(releaseModel)
@@ -105,6 +103,61 @@ func TestModelCallThroughAPluginIsTracedByRuntime(t *testing.T) {
 	}
 	if !slices.Equal(calls, []string{"chat " + completedResponsesModel}) {
 		t.Fatalf("model calls traced by Runtime = %q", calls)
+	}
+}
+
+func TestRuntimeTracesEachEmbeddingExchangeThroughAnInstalledProvider(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	observeSpans(t, recorder)
+	provider := &knowledgeProvider{t: t}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if provider.embeddings.Load() != 0 {
+			http.Error(w, "embedding refused", http.StatusBadRequest)
+			return
+		}
+		provider.serveEmbeddings(w, request)
+	}))
+	t.Cleanup(upstream.Close)
+	cfg := testRuntimeConfig(t)
+	cfg.modelProviders = nil
+	r := poMCPOpen(t, cfg)
+	configureKnowledgeProviders(r, upstream.URL+"/v1", "local-embedding-fixture")
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
+	request := knowledgebaseRequests(t, installed)
+	importDocument := func(id string) protocol.CallPluginRequest {
+		return request(testsupport.KnowledgebaseImportV1Method, testsupport.KnowledgebaseImportV1Input{
+			Content:          &testsupport.KnowledgebaseContent{Id: id, Title: id, Source: id + ".md", Text: "private document"},
+			ExpectedRevision: generatedNumber(t, "0"),
+		})
+	}
+	first := importDocument("first")
+	key := fixtureCommandKey("embedding-import")
+	r.must(delivery.PluginsCall, first, key)
+	r.must(delivery.PluginsCall, first, key)
+	if refusal := r.pluginRefusal(importDocument("second"), fixtureCommandKey("embedding-refused")); refusal.Code != "embedding_failed" {
+		t.Fatalf("embedding refusal = %+v", refusal)
+	}
+
+	var calls []sdktrace.ReadOnlySpan
+	for _, span := range recorder.Ended() {
+		if span.InstrumentationScope().Name == "github.com/Tangerg/scope/otel/embedding" {
+			calls = append(calls, span)
+		}
+	}
+	if len(calls) != 2 {
+		t.Fatalf("embedding spans = %d, want one per exchange and none for replay", len(calls))
+	}
+	for i, span := range calls {
+		if span.Name() != "embeddings text-embedding-3-small" ||
+			!slices.Contains(span.Attributes(), attribute.String("gen_ai.provider.name", "openai")) {
+			t.Fatalf("embedding %d traced as %q with %v", i, span.Name(), span.Attributes())
+		}
+	}
+	if calls[0].Status().Code == codes.Error || !slices.Contains(calls[0].Attributes(), attribute.Int64("gen_ai.usage.input_tokens", 5)) {
+		t.Errorf("successful embedding = %v %v", calls[0].Status(), calls[0].Attributes())
+	}
+	if calls[1].Status().Code != codes.Error {
+		t.Errorf("refused embedding = %v", calls[1].Status())
 	}
 }
 

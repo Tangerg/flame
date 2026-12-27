@@ -212,6 +212,16 @@ function revealSetting(scrollport: HTMLElement, target: Element) {
   }
 }
 
+function ownsFocus(scope: HTMLElement | null, focused: Element | null) {
+  if (!scope || !focused) return false;
+  if (scope.contains(focused)) return true;
+  for (const trigger of scope.querySelectorAll('[aria-haspopup][aria-expanded="true"]')) {
+    const id = trigger.getAttribute("aria-controls");
+    if (id && scope.ownerDocument.getElementById(id)?.contains(focused)) return true;
+  }
+  return false;
+}
+
 function RailItem({ item, onOpen }: { item: SettingsItem; onOpen?: (id: string) => void }) {
   const track = useHoverTrackItem();
   const highlight = track?.hovered && (
@@ -314,10 +324,10 @@ function RetainedPanel({
   const settingsVisible = useContentVisible();
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!settingsVisible || !active || !panel) return;
+    if (!settingsVisible || !active || !panel || isConcealed(panel)) return;
     const focused = panel.ownerDocument.activeElement;
-    if (focused && panel.contains(focused)) {
-      if (focused !== panel) revealSetting(panel, focused);
+    if (ownsFocus(panel, focused)) {
+      if (focused && focused !== panel && panel.contains(focused)) revealSetting(panel, focused);
       onSearchPaneFocus?.();
       return;
     }
@@ -393,7 +403,7 @@ export function SettingsNavigation({
   const tabbed = !compact && search.results === undefined;
   const returnEntryId = selectedEntryId ?? selectedId;
   const compactFrom = useRef<string | undefined>(undefined);
-  const returningFromTitle = useRef(false);
+  const resizedEntry = useRef<string | undefined>(undefined);
   const settingsVisible = useContentVisible();
   const focusSearchOnOpen = useEffectEvent(() => {
     if (selectedId === undefined) searchInputRef.current?.focus({ preventScroll: true });
@@ -403,19 +413,21 @@ export function SettingsNavigation({
   }, [settingsVisible]);
   const measureLayout = useEffectEvent((element: HTMLDivElement) => {
     const next = element.clientWidth <= 640 ? "compact" : "wide";
-    const focused = element.ownerDocument.activeElement;
-    if (layout === "compact" && next === "wide" && settingsVisible) {
-      returningFromTitle.current = titleSlot?.contains(focused) ?? false;
-    }
-    if (
-      layout === "wide" &&
-      next === "compact" &&
-      settingsVisible &&
-      selectedId === undefined &&
-      defaultId
-    ) {
-      // The wide preview becomes a detail page when it owns the current focus.
-      if (element.contains(focused) && !railRef.current?.contains(focused)) onOpen(defaultId);
+    if (layout && layout !== next && settingsVisible) {
+      const focused = element.ownerDocument.activeElement;
+      if (titleSlot?.contains(focused)) resizedEntry.current = returnEntryId;
+      else if (ownsFocus(railRef.current, focused)) {
+        if (!search.results)
+          resizedEntry.current =
+            focused?.closest<HTMLElement>("[data-settings-entry]")?.dataset.settingsEntry;
+      } else if (
+        next === "compact" &&
+        selectedId === undefined &&
+        defaultId &&
+        ownsFocus(element, focused)
+      ) {
+        onOpen(defaultId);
+      }
     }
     setLayout(next);
   });
@@ -430,11 +442,10 @@ export function SettingsNavigation({
   }, []);
 
   useLayoutEffect(() => {
-    const last = compactFrom.current;
+    const last = resizedEntry.current ?? (compact ? compactFrom.current : undefined);
+    resizedEntry.current = undefined;
     compactFrom.current = detail ? returnEntryId : undefined;
-    const returnToWideRail = returningFromTitle.current;
-    returningFromTitle.current = false;
-    if (!settingsVisible || detail || !last || (!compact && !returnToWideRail)) return;
+    if (!settingsVisible || detail || !last) return;
     const rail = railRef.current;
     const entry = rail?.querySelector<HTMLElement>(`[data-settings-entry="${CSS.escape(last)}"]`);
     (entry ?? rail?.querySelector("input"))?.focus();

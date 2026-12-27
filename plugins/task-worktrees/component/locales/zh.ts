@@ -35,6 +35,7 @@ export const zh: Record<string, string> = {
   "about.missing":
     "目录已不存在，或原位置已被其他内容占用。回收工作树即可清除这条记录。",
   back: "返回工作树列表",
+  backToChanges: "返回改动列表",
   start: "开始会话",
   sessionFailed: "无法打开会话。",
   changes: "改动",
@@ -70,9 +71,8 @@ export const zh: Record<string, string> = {
   release: "回收工作树",
   releaseTitle: "回收“{{name}}”？",
   releaseDescription:
-    "将删除它的目录。内容不会丢失：仍有会话或自有文件的工作树会被保留。",
-  releaseInUse:
-    "这个工作树仍有会话，或含有基准提交中没有的文件。请先删除它们。",
+    "回收会删除目录。仍有关联会话、本地提交或文件改动的工作树会保留。",
+  releaseInUse: "工作树仍在使用或有本地改动。请检查关联会话和文件后再试。",
   releaseMoved:
     "这个工作树有自己的提交，或目录已被移动。请先保存需要的内容，再用 Git 移除它。",
   failed: "工作树操作失败。",

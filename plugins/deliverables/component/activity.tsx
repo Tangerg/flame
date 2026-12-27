@@ -27,18 +27,8 @@ type Props = {
 
 export function RevisionActivity(props: Props) {
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {props.t("timeline.title")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <Entries {...props} />
-        </Disclosure.Body>
-      </Disclosure.Content>
+    <Disclosure summary={props.t("timeline.title")}>
+      <Entries {...props} />
     </Disclosure>
   );
 }

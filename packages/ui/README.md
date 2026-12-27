@@ -125,8 +125,9 @@ Use a `FormField` for one control, including a `SegmentedControl` or a
 `ChoiceList` with one choice. Use a `FormGroup` for several controls that keep
 their own names. Say what the control expects in `hint` and what to correct in
 `error`. The error takes the hint's line, describes the control and marks it
-invalid. A command on the value, such as Browse, goes in `action`. `FormRow`
-aligns controls when a label wraps and
+invalid. A command on the value, such as Browse, goes in `action`. It sits by
+the control or beside the label when a `TextArea` takes the full line.
+`FormRow` aligns controls when a label wraps and
 stacks fields in source order at narrow widths. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell.
@@ -145,8 +146,12 @@ several controls that keep their own names. Both take the messages of a
 `FormField`.
 
 Wrap the fields of a page in a `Form` whose primary action is the submit
-button. It takes Enter and the focus as a `FormDialog` does. A view has one
-`primary` action. Its others are `tertiary`, or `ghost` in a toolbar or a row.
+button. It takes Enter and the focus as a `FormDialog` does. For a live editor
+that keeps valid changes on blur, check `refusedControl(editor)` before saving
+the draft. Focus that control if the reader still has a value to correct.
+
+A view has one `primary` action. Its others are `tertiary`, or `ghost` in a
+toolbar or a row.
 
 Show what came of a command where it was sent. A refusal about one field is
 that field's `error`; move focus there. Anything else is a `Notice` at the
@@ -168,7 +173,14 @@ instead, so the user can leave. A refused `FormField` takes the focus by
 itself. In a `FormGroup` it goes to the control marked `aria-invalid`. Any other
 outcome goes in `feedback`, at the top, and so does that of a `secondaryAction`
 such as a test of what was entered. A `TextEditorDialog` with the `mono` font is
-wide enough for the lines of a log or a table.
+wide enough for the lines of a log or a table. Use its `inputRef` to resume
+writing after a secondary action.
+
+For longer drafts held by the caller, pass `resumeOnShow`. When a narrow
+window hides the panel, the dialog leaves without canceling the edit. It
+returns with the panel and focuses the same field. Set `finalFocus` to return
+to the opener even after the window has changed. Cancel and Escape still
+discard the draft.
 
 `ConfirmDialog` asks before a command that cannot be taken back. Name the
 record in the title and the command on its button, and say what it leads to.
@@ -197,11 +209,16 @@ the state that needs a look; the usual state needs no word. A record without a
 name goes by the beginning of its text, cut by `shortName`. The whole row
 opens or leads somewhere. Its other commands sit in a `MoreMenu` at the end.
 Give each `MoreMenu.Item` a label, an icon if it helps, and `onAfterClose` when
-opening a dialog. The trigger ref takes focus back. Put a `danger` item last. Confirm a deletion in a `ConfirmDialog` that shows which
-record goes. A `ListRow` that leaves with the focus in it hands the focus to the
-next record. The ref `bequeathFocus` does so for a card or a command that gives
-way to another; without records around it, the closest region with a `tabIndex`
-takes over. An `EmptyState` gives way like that to what its command brings.
+opening a dialog. It receives the trigger, where focus returns when the
+dialog closes. Put a risky command last,
+mark it as `danger` and confirm deletion in a `ConfirmDialog` that names the
+record.
+
+When a `ListRow` leaves with focus inside it, the next record takes focus.
+Use `ref={bequeathFocus}` on a temporary card, command or `Toolbar` such as
+the actions for an unsaved draft. If there are no records around it, focus
+returns to the closest region with a `tabIndex`. An `EmptyState` hands off
+focus the same way.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
 It keeps the list behind the record, shows the record's name, its commands and
@@ -210,9 +227,20 @@ focus, or the `initialFocus` where its reader goes on. The commands go in
 `RecordActions`, inside whichever part of the record knows them. Put notices
 that concern both into `feedback`. When the record leaves its list while it is
 read, keep showing it, say so, and take its commands away. Name each part of a
-record that has several with the `view` of what is `opened`. A panel that
+record that has several with the `view` of what is `opened`. A structured
+`heading` such as `DiffFileHeader` can stand in for the visible title.
+Set `backDisabled` while an operation has to finish on that page. It covers
+the button and Escape together. A panel that
 keeps its records mounted, so that each stays where it was read, takes the bar
 alone: `RecordBar`.
+
+Use `Facts` for named values. Use `layout="rows"` to line up the values in
+one column, or `layout="pairs"` in a compact summary where each name and value
+can share the available width independently and wrap when needed.
+
+Pass `draft` to `ReviewNoteEditor` for an unsaved note. Escape then closes only
+an empty editor, even after leaving the review and returning. Keep the text and
+its position together until the save is confirmed or the reader cancels.
 
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out
@@ -226,8 +254,10 @@ it took with `formatDuration`. When a row with an `icon` opens in place, wrap
 what it opens in `<RecordGroup underTitle>`. The icons then mark where each
 record starts.
 
-Give a `Disclosure` its `summary` and put what it opens in its children. Compose
-the parts when the heading also holds actions or the trigger needs its own props.
+Give a `Disclosure` its `summary` and put what it opens in its children.
+Use `keepMounted` to retain an editor or a reading position while it is closed.
+Compose the parts when the heading also holds actions or the trigger needs its
+own props. In that case, pass `keepMounted` to `Disclosure.Content`.
 A `Disclosure` among the content of another, or below the text of a record,
 reads as a detail of it, so what is rarely needed can wait there.
 
@@ -241,6 +271,10 @@ activity apart, which spaces them. Show a message as a `SentMessage`, a reply as
 is going on. Its `status` says only what is out of the ordinary. What the talk
 led to, such as the changed files, takes its place through `instead` and leaves
 it where it was.
+
+When a summary stands in for a folded message, mark just the summary with
+`data-reading-preview`. Keep the full text in the fold so conversation search
+can find and reveal it once.
 
 The dock holds what waits for the reader over a `MessageField`. A `RequestCard`
 keeps its question and answers in view while what is asked about scrolls. Code
@@ -285,8 +319,24 @@ Supply localized `labels` for missing observations, previews, selection and
 keyboard instructions. The legend keeps a committed choice visible while
 exploring other samples. Vertical touch gestures scroll.
 
-A Diagram can include a filled polygon, dashed lines, dimension and callout
-labels or an angle with its own degree label. A controlled `handle` is a
+Use `lineStyle` for solid, dashed or dotted contours and `stroke` for
+weight. A closed shape can take a soft or solid fill, or an outline
+alone. A curve takes one control point for a quadratic and two for a
+cubic. Arc, angle and sector accept a signed sweep of up to one turn.
+Positive angles advance clockwise from the right. Use a group for parts
+that scale and turn about a common origin before translation. Line
+widths, points and lettering keep their screen size. A group can be one
+button or contain independently selectable shapes. Keep keys unique and
+avoid nested controls. Keep anonymous top-level groups in stable order.
+Use a null slot for a hidden layer so adjacent groups keep their identity.
+
+`useMotionDisabled` observes the host's MotionConfig and system preference.
+For readings edited continuously set `data-reduce-motion="true"` on their
+common ancestor during the gesture. Meter, ProgressBar, Plot and Diagram
+then update immediately. Discrete highlights and group transforms use
+short, reversible transitions. Their data remains controlled by the caller.
+
+A controlled `handle` is a
 keyboard-accessible slider. Pass `start`, `end` and the fixed `cross`
 coordinate in view-box units. The first two map to `min` and `max` in
 either direction. A radius handle also takes its horizontal `center` and

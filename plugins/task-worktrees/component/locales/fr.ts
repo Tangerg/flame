@@ -36,6 +36,7 @@ export const fr: Record<string, string> = {
   "about.missing":
     "Le dossier n’existe plus, ou autre chose a pris sa place. Libérez l’arbre de travail pour effacer sa trace.",
   back: "Retour aux arbres de travail",
+  backToChanges: "Revenir aux modifications",
   start: "Démarrer une session",
   sessionFailed: "La session n’a pas pu être ouverte.",
   changes: "Modifications",
@@ -75,9 +76,9 @@ export const fr: Record<string, string> = {
   release: "Libérer l’arbre de travail",
   releaseTitle: "Libérer « {{name}} » ?",
   releaseDescription:
-    "Son dossier est supprimé. Rien n’est perdu : un arbre de travail qui a encore des sessions ou ses propres fichiers est conservé.",
+    "Le dossier sera supprimé. Flame conserve les arbres de travail qui ont des sessions, des commits locaux ou des fichiers modifiés.",
   releaseInUse:
-    "Cet arbre de travail a encore des sessions, ou des fichiers absents de son commit de base. Supprimez-les d’abord.",
+    "L’arbre de travail est encore utilisé ou contient des modifications locales. Vérifiez les sessions et les fichiers avant de réessayer.",
   releaseMoved:
     "Cet arbre de travail a ses propres commits, ou son dossier a été déplacé. Gardez ce dont vous avez besoin, puis supprimez-le avec Git.",
   failed: "L’opération sur l’arbre de travail a échoué.",

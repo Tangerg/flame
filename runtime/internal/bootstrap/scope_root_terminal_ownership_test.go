@@ -96,10 +96,10 @@ func TestInterruptedRootCancellationReportsTheLostRun(t *testing.T) {
 
 	var calls atomic.Int32
 	reply := newReplyStub("only a new Run can dispatch after recovery")
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		calls.Add(1)
 		return reply.Call(ctx, request)
-	})}
+	})
 	host, api, _ := openProtocolRuntime(t, model)
 	ctx := t.Context()
 	value, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, request.RunID))

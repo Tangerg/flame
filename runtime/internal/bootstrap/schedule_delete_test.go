@@ -14,7 +14,6 @@ import (
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
@@ -97,7 +96,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	const name = "schedules_delete"
 	arguments := make(chan string, 1)
 	observed := make(chan testsupport.SchedulesDeleteV3Output, 1)
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
 			for _, part := range message.Parts {
 				if part.ToolResult == nil || part.ToolResult.Name != name {
@@ -131,13 +130,9 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))
 		return chat.NewResponse(&message, chat.FinishReasonToolCalls, nil)
-	})}
-	client, err := chatclient.New(model)
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = scriptedProviders{model: model}
 	cfg.approvalMode = approval.ModeYolo
 	r := poMCPOpen(t, cfg)
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))

@@ -44,12 +44,12 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 			return nil
 		}
 	}
-	model := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 		if err := os.WriteFile(filepath.Join(home, "unexpected-model-call"), []byte("called"), 0o600); err != nil {
 			return nil, err
 		}
 		return nil, errors.New("start crash fixture must not dispatch a model")
-	})}
+	})
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	endpoint := host.Endpoint()
 	if phase == "commit" {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { isErrorType } from "@flame/runtime-client";
 import {
@@ -185,51 +185,87 @@ function DecisionDialog({
 }
 
 function CommentDialog({
-  publication: { draft, setDraft },
+  publication: { draft, current, edit, publish, unconfirmed },
   commit,
   url,
-  onPublish,
   ...dialog
 }: DialogProps & {
   publication: Publication;
   commit: string;
   /** The pull request on GitHub. */
   url: string;
-  onPublish(): void;
 }) {
   const { command, t } = dialog;
   const [sent, setSent] = useState(false);
-  const unconfirmed = isErrorType(command.error, "outcome_unknown");
+  const input = useRef<HTMLTextAreaElement>(null);
+  const text = draft?.text ?? "";
+  const conflict = refusalCode(command.error) === "conflict";
+  const stale = conflict || !current;
+  const older = draft && !stale && draft.commit !== current;
+  const description = stale
+    ? t("publish.moved")
+    : older
+      ? t("publish.from", {
+          commit: shortCommit(draft.commit),
+          current: shortCommit(current),
+        })
+      : t("publish.description", { commit: shortCommit(commit) });
+  const showWarning =
+    unconfirmed &&
+    !command.unanswered &&
+    (command.error === undefined ||
+      conflict ||
+      isErrorType(command.error, "outcome_unknown"));
+  const warning = [
+    conflict && t("publish.moved"),
+    showWarning && t("publish.unconfirmed"),
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <TextEditorDialog
       {...running(dialog)}
       title={t("publish")}
-      description={t("publish.description", { commit: shortCommit(commit) })}
+      inputRef={input}
+      description={conflict ? undefined : description}
+      disabled={command.busy || stale || older}
+      cancelLabel={t("common.close")}
+      secondaryAction={
+        older
+          ? {
+              label: t("publish.move"),
+              disabled: command.busy,
+              onClick() {
+                edit(text, current);
+                input.current?.focus();
+              },
+            }
+          : undefined
+      }
       feedback={
-        unconfirmed ? (
+        warning ? (
           <Notice
             status="warning"
-            title={t("publish.unconfirmed")}
-            action={{ label: t("github.open"), href: url }}
+            action={
+              showWarning ? { label: t("github.open"), href: url } : undefined
+            }
           >
-            {t("publish.unconfirmed.hint")}
+            {warning}
           </Notice>
-        ) : refusalCode(command.error) === "conflict" ? (
-          <Notice status="danger">{t("publish.moved")}</Notice>
         ) : (
           <CommandNotice command={command} t={t} />
         )
       }
       submitLabel={t(unconfirmed ? "publish.again" : "publish.confirm")}
-      value={draft}
+      value={text}
       onValueChange={(text) => {
         setSent(false);
-        setDraft(text);
+        edit(text, draft?.commit ?? commit);
       }}
-      error={sent && !draft.trim() ? t("publish.missing") : undefined}
+      error={sent && !text.trim() ? t("publish.missing") : undefined}
       onSubmit={() => {
         setSent(true);
-        if (draft.trim()) onPublish();
+        publish();
       }}
     />
   );
@@ -272,7 +308,6 @@ export function TaskDialog({
         publication={publication}
         commit={selected.headSha}
         url={work.url}
-        onPublish={() => publication.publish(selected)}
       />
     );
   const own = work.findings.find(({ id }) => id === task.finding);

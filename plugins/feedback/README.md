@@ -1,10 +1,16 @@
 # Feedback
 
-The installed Web message action prepares a reaction and captures the Session,
-settled Item digest and selected release before dispatch. The Feedback provider also
-accepts assessments for named criteria. Each criterion can be `met`,
-`partiallyMet` or `unmet`. The provider validates the observation and
-preserves authored text and the original decision.
+On a finished assistant reply, choose a thumb for a quick rating or open
+the feedback editor to rate the reply and leave a comment. A comment can
+stand on its own. The editor reads that reply only when opened. A quick
+rating reads the previous feedback before changing it. Repeating the same
+rating leaves the original record in place.
+
+The action captures the Session, settled Item digest and selected provider.
+A change supersedes only the same author's feedback on the whole reply.
+It retains the comment unless edited, including line breaks and whitespace.
+Named assessments survive the change. Each criterion can be `met`,
+`partiallyMet` or `unmet`.
 
 The terminal view contributes `/feedback <JSON>`. The terminal captures the
 latest finished assistant reply and submits its Session, Run and Item IDs
@@ -17,9 +23,11 @@ clients send its `resolved` source from `bindings.roles`, the Item’s
 `feedback.record.payload`. Runtime records the
 submitting owner or exact component separately from the selected provider.
 
-Both the first submission and an original retry enter `ComponentContext.track`
-before starting I/O. The host retains the component use until that original
-promise settles. A retired mount cannot start a retry or discard the unresolved
-command merely because its lifetime no longer admits work.
+The editor keeps the original input and command key while the outcome is
+unknown. Reopening the Session can replace the client. **Check the result**
+uses the current component's `feedback.retry` with that same key and input.
+The SDK checks the receipt before any replay. The user can leave the
+dialog while the result is unknown. Both submission and recovery enter
+`ComponentContext.track` before starting I/O.
 
 Runtime appends the prepared observation and its acknowledgement atomically. The annotation ledger stores opaque JSON, the exact provider, its release and the original references. Session trajectory export reads these annotations and execution evidence at one SQLite cutoff, including after the originating installation is withdrawn.

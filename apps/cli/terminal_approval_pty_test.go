@@ -70,7 +70,7 @@ func TestInteractiveApprovalKeepsDraftInput(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "branch completed", "Follow up", "检查第3项", "enter send")
 	writeTerminalInput(t, session, "、4")
 	waitForVisibleTerminalText(t, session, "检查第3、4项")
-	for _, block := range readPTYSession(t, connection).Transcript {
+	for _, block := range readPTYSession(t, connection).Transcript() {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" && tool.Status == conversation.ToolCanceled && strings.Contains(tool.Feedback, "read only please") {
 			quitInteractiveSession(t, session)
 			return
@@ -190,8 +190,8 @@ func TestInteractiveQuestionWaitsWhileAnotherSessionIsOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(answered.Transcript, func(block conversation.Block) bool { return reviewedChoices(block, "Unit") }) {
-		t.Fatalf("answers given before and after the other session = %+v", answered.Transcript)
+	if !slices.ContainsFunc(answered.Transcript(), func(block conversation.Block) bool { return reviewedChoices(block, "Unit") }) {
+		t.Fatalf("answers given before and after the other session = %+v", answered.Transcript())
 	}
 	quitInteractiveSession(t, session)
 }
@@ -273,7 +273,7 @@ func TestInteractiveCatastrophicApprovalStartsOnDenyOnce(t *testing.T) {
 	if rules, err := connection.ListRules(t.Context(), snapshot.Info.ID); err != nil || len(rules) != 0 {
 		t.Fatalf("default decision persisted a rule: %v, %v", rules, err)
 	}
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" && tool.Status == conversation.ToolCanceled {
 			quitInteractiveSession(t, session)
 			return
@@ -398,7 +398,7 @@ func TestInteractiveApprovalShortcutsKeepDecisionPending(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "branch completed", "read full", feedback)
 	snapshot := readPTYSession(t, connection)
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		if tool := block.Tool; tool != nil && tool.Name == "shell" {
 			if tool.Status != conversation.ToolCanceled || !strings.Contains(tool.Feedback, feedback) {
 				t.Fatalf("denied shell = %+v", tool)
@@ -500,7 +500,7 @@ func TestInteractiveReviewCommandBeforeExecution(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Reading", "earlier lines")
 	writeTerminalInput(t, session, "\x1bq")
 	waitForVisibleTerminalText(t, session, "> first", "> last result", "enter send")
-	for _, block := range readPTYSession(t, connection).Transcript {
+	for _, block := range readPTYSession(t, connection).Transcript() {
 		if tool := block.Tool; tool != nil && tool.ExitCode != nil && *tool.ExitCode == 7 && strings.Contains(tool.Output, "last result") {
 			quitInteractiveSession(t, session)
 			return

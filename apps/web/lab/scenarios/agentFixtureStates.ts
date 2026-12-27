@@ -7,6 +7,8 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "answer-opening", title: { en: "Answer opening", "zh-CN": "开始回答" } },
   { id: "steer", title: { en: "Steer", "zh-CN": "追加指令" } },
   { id: "waiting", title: { en: "Waiting", "zh-CN": "等待批准" } },
+  { id: "waiting-patch", title: { en: "Review a patch", "zh-CN": "审批补丁" } },
+  { id: "waiting-edit", title: { en: "Review a replacement", "zh-CN": "审批替换文本" } },
   { id: "waiting-plugin", title: { en: "Waiting · plugin", "zh-CN": "等待批准 · 插件" } },
   { id: "question", title: { en: "Question", "zh-CN": "提问" } },
   { id: "plan-review", title: { en: "Plan review", "zh-CN": "计划审阅" } },
@@ -36,6 +38,7 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "tool-tail", title: { en: "Tool tail", "zh-CN": "后续工具" } },
   { id: "tool-skill-pages", title: { en: "Skill pages", "zh-CN": "技能分页" } },
   { id: "genui-report", title: { en: "Generated report", "zh-CN": "生成的报告" } },
+  { id: "form-replies", title: { en: "Form replies", "zh-CN": "表单回复" } },
   { id: "question-multi", title: { en: "Question · multi", "zh-CN": "多项提问" } },
   { id: "waves", title: { en: "Waves", "zh-CN": "多轮工具调用" } },
 ] as const;

@@ -41,6 +41,7 @@ import {
   Form,
   FormField,
   Notice,
+  handoffFocus,
   isImeKey,
   Tooltip,
   useContentVisible,
@@ -99,6 +100,19 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const [snapshot, setSnapshot] = useState<Capture>();
   const [feedback, setFeedback] = useState("");
   const keyboard = useRef<HTMLTextAreaElement>(null);
+  const attachKeyboard = useCallback((field: HTMLTextAreaElement | null) => {
+    if (!field) return;
+    keyboard.current = field;
+    return () => {
+      keyboard.current = null;
+      const page = field.ownerDocument;
+      if (page.activeElement !== field) return;
+      queueMicrotask(() => {
+        if (page.activeElement === page.body)
+          handoffFocus(page.body, keyboard.current);
+      });
+    };
+  }, []);
   const pending = useRef<string | null>(null);
   const lastClick = useRef<
     | { x: number; y: number; time: number; button: number; count: number }
@@ -756,7 +770,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           if (
             !chromeReady ||
             !frame ||
-            event.nativeEvent.isComposing ||
+            isImeKey(event.nativeEvent) ||
             event.key === "Process" ||
             event.key === "Dead"
           )
@@ -797,7 +811,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         {chromeReady && (
           <textarea
             key={frame?.document}
-            ref={keyboard}
+            ref={attachKeyboard}
             aria-label={t("previewKeys")}
             style={{
               position: "absolute",

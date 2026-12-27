@@ -676,7 +676,10 @@ export async function installVisualAgentFixture(
     visualPlanProgress(runtimeClient()),
     subagentsView,
     toolViewOpener(visual.workspace.access),
-    await visualRenderers(runtimeClient, state === "genui-report" && !withoutPlugins.has("genui")),
+    await visualRenderers(
+      runtimeClient,
+      (state === "genui-report" || state === "form-replies") && !withoutPlugins.has("genui"),
+    ),
     fileListProvider(fileListState),
   );
   queryClient.setQueryData([AGENT_SESSIONS_KEY], [...sessions.values()]);

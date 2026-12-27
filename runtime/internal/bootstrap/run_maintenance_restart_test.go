@@ -34,9 +34,8 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 		lightInput: lightInput, readingInput: readingInput, questionCallID: questionCallID,
 		memoryFact: memoryFact, skillDocument: skillDocument,
 	}
-	model := delegateRestartModel{chat.ModelFunc(script.Call)}
 	cfg := testRuntimeConfig(t)
-	cfg.modelProviders = scriptedProviders{model: model, facts: &catalog.Model{
+	cfg.modelProviders = scriptedProviders{model: script, facts: &catalog.Model{
 		ID: limitedModelID, ToolCall: true, Limits: catalog.Limits{MaxInputTokens: limitedModelInput},
 		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
 	}}

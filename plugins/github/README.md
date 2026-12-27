@@ -36,6 +36,11 @@ An access or transport error cannot serve a cached body.
    checks and the discussion as a version of the review.
 2. **Changes** shows the files of the newest version. Press **+** beside a line
    to record a finding on it. **Overview** also takes one by its path and line.
+   With local storage available, each version keeps one unfinished inline finding
+   on this device for this project. Open its draft in **Overview** to continue.
+   If newer commits have arrived, finish the draft on its original version in
+   **Overview**. Cancel discards it. A confirmed save clears only the submitted
+   draft, so edits made while an answer is missing survive recovery.
    Give a reason to accept, defer or resolve a finding. A new version carries
    unresolved findings forward for recheck. Earlier decisions remain available
    at their original version.
@@ -47,10 +52,15 @@ An access or transport error cannot serve a cached body.
    GitHub are named. Empty results cannot prove branch protection passed.
 5. **Quote in message** adds a finding or a comment, with the commit it is
    about, to the Composer.
-6. **Publish comment** is a separate write to GitHub. The backend checks the
+6. **Publish comment** is a separate write to GitHub. With local storage,
+   each project keeps one comment draft per pull request on this device.
+   Close the editor to keep it, or clear the text to discard it. A draft for
+   an earlier commit stays tied to it until you choose **Use for current
+   commit**. This keeps the editor open for review. The backend checks the
    current head before submitting the inspected SHA. A concurrent head change
    during submission can leave the review on the earlier commit. When GitHub
-   does not confirm the comment, look for it there before publishing it again.
+   does not confirm the comment, the draft retains the warning. Look for it
+   there before publishing it again.
 
 Task Overview shows a saved PR only for a unique match on head repository,
 branch and commit. The review reads current access before serving retained
@@ -67,7 +77,11 @@ repository. The installed backend uses only these configured commands.
   "owner/repo": {
     "environment": "macos-project-tools-2026-11",
     "checks": [
-      { "name": "Tests", "command": "/bin/sh scripts/check.sh", "timeoutSeconds": 90 }
+      {
+        "name": "Tests",
+        "command": "/bin/sh scripts/check.sh",
+        "timeoutSeconds": 90
+      }
     ]
   }
 }

@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"cmp"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -11,12 +12,41 @@ import (
 
 // View shares one Runtime view with all its readers. The binding resolves the
 // workspace, message content and review forms before publishing it. Readers
-// treat the view and its slices as immutable.
+// treat the view and its contents as immutable.
 type View struct {
 	protocol.SessionView
 	Workspace  workspace.Workspace
-	Transcript []Block
+	Blocks     map[string]Block
 	Interrupts []Interrupt
+}
+
+// HistoryPage carries resolved content across the asynchronous page read.
+// Only the SDK determines which Items are present and in what order.
+type HistoryPage struct {
+	Items  protocol.ItemPage
+	Blocks map[string]Block
+}
+
+func (v View) History() HistoryPage {
+	return HistoryPage{Items: v.Items, Blocks: v.Blocks}
+}
+
+// WithEarlier keeps revisions received while the page was in flight.
+func (v View) WithEarlier(earlier HistoryPage) View {
+	v.SessionView = v.SessionView.Extend(earlier.Items)
+	blocks := make(map[string]Block, len(v.Items.Data))
+	maps.Copy(blocks, earlier.Blocks)
+	maps.Copy(blocks, v.Blocks)
+	v.Blocks = blocks
+	return v
+}
+
+func (v View) Transcript() []Block {
+	blocks := make([]Block, 0, len(v.Items.Data))
+	for _, item := range slices.Backward(v.Items.Data) {
+		blocks = append(blocks, v.Blocks[item.ID])
+	}
+	return blocks
 }
 
 func (v View) Session() Session {
@@ -27,11 +57,10 @@ func (s Session) EmptyView() View {
 	return View{SessionView: protocol.SessionView{Info: s.SessionInfo}, Workspace: s.Workspace}
 }
 
-// SameContent leaves catalog edits such as a title change out of the
-// decision to replace the current conversation.
-func (v View) SameContent(other View) bool {
-	return v.Info.Key() == other.Info.Key() && v.Workspace == other.Workspace &&
-		v.Items.PageContinuation == other.Items.PageContinuation &&
+// SamePage compares the loaded history and pending requests independently
+// of catalog edits such as a change to the session title.
+func (v View) SamePage(other View) bool {
+	return v.Items.PageContinuation == other.Items.PageContinuation &&
 		sameRecords(v.Items.Data, other.Items.Data) &&
 		sameRecords(v.Items.Runs, other.Items.Runs) &&
 		sameRecords(v.Items.Inputs, other.Items.Inputs) &&

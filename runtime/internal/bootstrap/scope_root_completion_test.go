@@ -64,7 +64,7 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	}
 	release := make(chan struct{})
 	reply := newReplyStub(rootCompletionReply)
-	model := delegateRestartModel{chat.ModelFunc(releasedReply{release: release, reply: reply}.Call)}
+	model := releasedReply{release: release, reply: reply}
 	host, api := buildProtocolRuntime(t, rootCompletionConfig(t, stores, model, cut), home)
 	if cut == rootCompletionMaintain {
 		contract, err := runmaintenance.Contract()
@@ -139,10 +139,10 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			}
 			originalCall := assertRootCompletionAtCrash(t, home, original, cut)
 			var dispatched atomic.Int32
-			model := delegateRestartModel{chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
+			model := chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 				dispatched.Add(1)
 				return completedTextResponse("A later reply."), nil
-			})}
+			})
 			stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
 			if err != nil {
 				t.Fatal(err)

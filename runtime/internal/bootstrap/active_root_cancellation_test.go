@@ -27,13 +27,13 @@ func TestLaterStopOfARunningRootJoinsTheFirst(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	modelStarted, modelCanceled, modelReturn := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	releaseModel := sync.OnceFunc(func() { close(modelReturn) })
-	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, _ *chat.Request) (*chat.Response, error) {
+	model := chat.ModelFunc(func(ctx context.Context, _ *chat.Request) (*chat.Response, error) {
 		close(modelStarted)
 		<-ctx.Done()
 		close(modelCanceled)
 		<-modelReturn
 		return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
-	})}
+	})
 	host, api, _ := openProtocolRuntime(t, model)
 	defer releaseModel()
 	ctx := t.Context()

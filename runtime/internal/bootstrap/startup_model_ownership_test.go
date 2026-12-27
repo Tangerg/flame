@@ -8,7 +8,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestStartupRecoveryLeavesALiveModelCallOpen(t *testing.T) {
@@ -16,20 +15,17 @@ func TestStartupRecoveryLeavesALiveModelCallOpen(t *testing.T) {
 	entered, permitResponse := make(chan struct{}), make(chan struct{})
 	release := sync.OnceFunc(func() { close(permitResponse) })
 	defer release()
-	model := newReplyStub("The live model call completed.")
-	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+	reply := newReplyStub("The live model call completed.")
+	model := chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		close(entered)
 		select {
 		case <-ctx.Done():
 			return nil, context.Cause(ctx)
 		case <-permitResponse:
-			return model.Call(ctx, request)
+			return reply.Call(ctx, request)
 		}
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.modelProviders = testChatResolver(client)
+	})
+	cfg.modelProviders = scriptedProviders{model: model}
 	host := assembleTestRuntime(t, cfg)
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {

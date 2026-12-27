@@ -99,12 +99,12 @@ func writeSessionPageJSON(w io.Writer, page conversation.SessionPage) error {
 func writeSessionSnapshotJSON(w io.Writer, snapshot conversation.View) error {
 	record := sessionSnapshotRecord{
 		Session:    encodeSession(snapshot.Session()),
-		Transcript: make([]blockFrame, 0, len(snapshot.Transcript)),
+		Transcript: make([]blockFrame, 0, len(snapshot.Items.Data)),
 		Runs:       make([]runJSONFrame, 0, len(snapshot.Items.Runs)),
 		Plan:       encodePlanSnapshot(snapshot.Info.Current.Plan),
 		Interrupts: encodeInterrupts(snapshot.Interrupts),
 	}
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		record.Transcript = append(record.Transcript, *encodeBlock(block))
 	}
 	for _, run := range snapshot.Items.Runs {

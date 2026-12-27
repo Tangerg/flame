@@ -86,7 +86,7 @@ func requireContinuedSession(t *testing.T, connection *runtimebinding.Connection
 		t.Fatalf("continued session = %+v, runs = %+v", snapshot.Session(), snapshot.Items.Runs)
 	}
 	var sent int
-	for _, block := range snapshot.Transcript {
+	for _, block := range snapshot.Transcript() {
 		if block.Kind == conversation.BlockUser && block.Text == nextPrompt {
 			sent++
 		}

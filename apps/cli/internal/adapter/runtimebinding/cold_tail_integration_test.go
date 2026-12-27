@@ -86,7 +86,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if root, ok := recovered.Snapshot.ActiveRun(); !ok || root.Status != protocol.RunStatusRunning || slices.ContainsFunc(recovered.Snapshot.Transcript, func(block conversation.Block) bool {
+	if root, ok := recovered.Snapshot.ActiveRun(); !ok || root.Status != protocol.RunStatusRunning || slices.ContainsFunc(recovered.Snapshot.Transcript(), func(block conversation.Block) bool {
 		return block.ID == previewBlock
 	}) {
 		t.Fatalf("the snapshot did not cut through the transient preview: %+v", recovered.Snapshot)
@@ -120,7 +120,7 @@ func TestRecoveredChildPreviewSurvivesAnUnrelatedChildStart(t *testing.T) {
 			}
 		}
 		if root.Status == protocol.RunStatusFinished {
-			completed = event.Snapshot.Transcript
+			completed = event.Snapshot.Transcript()
 			break
 		}
 

@@ -43,10 +43,12 @@ Setup runs only with an eligible caller and available local sandbox. A
 preparing checkout is visible but unavailable. Inspect setup output blocks,
 exit code and launch failure separately.
 
-The page names the destination repository and branch and lists the files in
-the accepted preview. Open a file in the shared unified or split reader. The
-filename and actions stay above the scrolling patch. Returning from a file
-focuses its row.
+The list, worktree and file share one `RecordPanel`. The worktree names the
+destination repository and branch and lists the files in the accepted
+preview. Open a file in the shared unified or split reader. The filename and
+actions stay above the scrolling patch. Back and Escape return to the file
+row, then the worktree row, including a row that appeared after creation.
+Staging holds the page open until the command answers.
 
 The Runtime previews and stages only while the original checkout is clean and
 still at the base commit. Staged changes make it unclean, so the page reports

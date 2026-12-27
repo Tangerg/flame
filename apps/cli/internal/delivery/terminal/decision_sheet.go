@@ -94,7 +94,7 @@ func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisio
 				case p.leaveReview != nil || mouse.Pos.Y >= s.area.Min.Y:
 					return event.Result(false)
 				default:
-					return scrollFromMargin(event, p.shell.transcript.content)
+					return p.shell.transcript.wheel(event)
 				}
 			},
 		},

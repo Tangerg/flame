@@ -40,12 +40,14 @@ func (s *readingSearch) requestMatch(reveal bool) {
 	s.reveal = reveal
 }
 
-func (s *readingSearch) keepsMatch() bool {
+func (s *readingSearch) keepsMatch(content *base.Transcript) bool {
 	last := s.window.Value()
 	if last.request != s.request {
 		return s.reveal
 	}
-	return last.match
+	// A scroll to the start can request a replacement before the next frame.
+	return last.match && !content.Scroll().FollowingEnd() &&
+		last.from == content.Layout().StartRow()+content.Scroll().Offset()
 }
 
 // Step counts the request, because Oolong forgets the match to go to when the
@@ -64,9 +66,12 @@ func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view 
 		// Matches are unknown until the scan ends. A resize meanwhile must not
 		// cost the match its place, but scrolling away does.
 		last := s.window.Value()
-		scrolled := last.request == s.request && last.width == window.width &&
-			last.rows == rows && last.from != window.from
-		window.match = s.keepsMatch() && !scrolled
+		if last.request != s.request {
+			window.match = s.reveal
+		} else {
+			resized := last.width != window.width || last.rows != rows
+			window.match = last.match && (resized || last.from == window.from)
+		}
 	} else if current := content.CurrentMatch(view.Content); current >= 0 {
 		for index := range content.MatchesIn(view.Content, window.from, window.from+rows) {
 			window.match = window.match || index == current
@@ -79,7 +84,7 @@ func (s *readingSearch) shown(frame scene.Frame, content *base.Transcript, view 
 // intent when the entry around the match grows. A match out of sight stays
 // there, and a view that follows the end keeps following it.
 func (s *readingSearch) holdMatch(content *base.Transcript) {
-	if s.keepsMatch() && !content.Scroll().FollowingEnd() {
+	if s.keepsMatch(content) {
 		content.RevealMatch(content.CurrentMatch(content.Layout()))
 	}
 }
@@ -92,7 +97,7 @@ type readingPosition struct {
 }
 
 func (s *readingSearch) Capture(content *base.Transcript) readingPosition {
-	return readingPosition{state: s.TranscriptSearch.Capture(content), match: s.keepsMatch()}
+	return readingPosition{state: s.TranscriptSearch.Capture(content), match: s.keepsMatch(content)}
 }
 
 func (s *readingSearch) Restore(content *base.Transcript, position readingPosition, targets map[base.BlockID]base.BlockID) bool {

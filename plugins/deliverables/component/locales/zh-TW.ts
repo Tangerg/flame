@@ -22,10 +22,12 @@ export const zhTW = {
   "author.help.xlsx":
     "貼上以定位字元分隔的資料，每行對應一列儲存格。數字與 =公式成為原生儲存格。進階編輯可新增樣式、圖表與表格。",
   "author.help.pptx":
-    "以單獨一行 --- 分隔投影片。首行為標題，其餘為內文。進階編輯支援原生圖表、圖案與母片。",
+    "每張投影片的首行是標題。用單獨一行的 --- 或 — 分隔投影片。",
   "author.body.docx": "文件內文",
   "author.body.xlsx": "資料列與儲存格",
   "author.body.pptx": "投影片內容",
+  "author.slideCount_one": "{{count}} 張",
+  "author.slideCount_other": "{{count}} 張",
   "author.sheet": "工作表名稱",
   "author.content": "原生內容定義（JSON）",
   "author.advancedHelp":
@@ -317,6 +319,8 @@ export const zhTW = {
   "slides.chart.category": "類別",
   "slides.chart.categoryNumber": "類別 {{number}}",
   "slides.chart.series": "數列 {{number}} 名稱",
+  "slides.chart.edit": "編輯圖表資料",
+  "slides.chart.changed": "圖表已變更。請重新開啟以編輯最新資料。",
   "slides.chart.apply": "使用這些資料",
   "slides.chart.invalid": "請輸入數字，或將該值留空。",
   "slides.chart.titleRun": "圖表標題 {{number}}",

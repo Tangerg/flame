@@ -20,7 +20,8 @@ import { type ElementView, type SlideView } from "../contracts/layouts";
 import type { DocumentRead } from "./types";
 import { label } from "./slides-presentation";
 import { selectionPreamble } from "./live";
-import { ChartFields, FrameFields, RunField } from "./slides-fields";
+import { ChartFields } from "./slides-chart";
+import { FrameFields, RunField } from "./slides-fields";
 
 export function selectionReference(
   document: DocumentRead,
