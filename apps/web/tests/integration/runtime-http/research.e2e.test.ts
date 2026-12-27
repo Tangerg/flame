@@ -11,6 +11,7 @@ import {
   type Quote,
 } from "../../../../../plugins/knowledgebase/component/passages";
 import { refusalCode } from "../../../../../plugins/knowledgebase/component/refusals";
+import { readLists } from "../../../../../plugins/knowledgebase/component/useLists";
 import { useRuntimeFixture } from "./fixture";
 import { providerTarget } from "./observation";
 
@@ -130,6 +131,34 @@ it("follows what a conclusion cites into the next version of its material", asyn
   await expect(operations.ask("claims", { project })).resolves.toMatchObject([
     { id: conclusion.id, revision: 2, state: "current" },
   ]);
+});
+
+it("distinguishes matching material titles without changing the documents", async () => {
+  const { operations, project } = await openResearch("Orders");
+  const title = "Packing list";
+  const lists = () => readLists(operations, project, "en", new AbortController().signal);
+  const first = "orders-a-west";
+  const second = "orders-b-east";
+  for (const id of [first, second]) {
+    await operations.command(METHODS.importText, {
+      content: { id, project, title, source: title, text: `Shipping order ${id}` },
+      expectedRevision: 0,
+    });
+  }
+  const { materials } = await lists();
+  expect(materials).toMatchObject([
+    { id: first, title, displayTitle: "Packing list · orders-a" },
+    { id: second, title, displayTitle: "Packing list · orders-b" },
+  ]);
+  const { document, text } = await operations.ask("material", {
+    project,
+    id: materials[1]!.id,
+    page: 1,
+  });
+  expect(document.title).toBe(title);
+  expect(text).toBe(`Shipping order ${second}`);
+  await operations.command(METHODS.remove, { id: second, expectedRevision: document.revision });
+  expect((await lists()).materials).toMatchObject([{ id: first, title, displayTitle: title }]);
 });
 
 it("rejects replacing, moving or deleting a material from a superseded revision", async () => {

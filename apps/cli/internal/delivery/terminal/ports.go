@@ -49,6 +49,7 @@ type Runtime interface {
 	ListTaskWorktrees(context.Context, string) (workspace.TaskCatalog, error)
 	CreateTaskWorktree(context.Context, protocol.CreateTaskRequest) (workspace.TaskDirectory, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
+	ReadSessionCard(context.Context, string) (protocol.SessionCard, error)
 	GetSession(context.Context, string) (conversation.View, error)
 	RecentAssistantReplies(context.Context, protocol.SessionKey) iter.Seq2[conversation.Block, error]
 	ReadSessionRuns(context.Context, protocol.SessionKey) ([]protocol.Run, error)

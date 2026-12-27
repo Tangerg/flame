@@ -3,6 +3,7 @@ import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Notice,
+  pageRanges,
   Icon,
   useCopy,
   Disclosure,
@@ -22,7 +23,6 @@ import { formatTimestamp } from "./archive";
 import { METHODS } from "../contracts/methods";
 import { recalculate } from "./sheets";
 import {
-  pageRanges,
   renderReport,
   revisionAssessments,
   reviewReport,
@@ -227,7 +227,7 @@ function ReviewHistory({
                       </time>
                     }
                     description={t("review.range", {
-                      pages: pageRanges(review.pages, locale),
+                      pages: pageRanges(review.pages.map(Number), locale),
                     })}
                   />
                 }

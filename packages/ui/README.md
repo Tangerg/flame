@@ -110,6 +110,7 @@ promise settles.
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                   | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
+| Jump to specific pages                         | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
 | Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
 | Explore observations                           | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
@@ -248,9 +249,10 @@ name and the full path together. When two titles in one folder match, set
 `precise` to tell their activity times apart to the second.
 
 For folders, `workspaceLabels` in `@flame/ui/workspace-labels` gives the
-shortest distinct suffix of each path. Use `worktreeCodes` on the IDs of
-known task worktrees. It extends matching prefixes until the reader can tell
-them apart. Open the exact record on display using its full ID.
+shortest distinct suffix of each path. Use `distinctIdPrefixes` for task
+worktrees or to tell records with identical titles apart. It extends
+matching prefixes until each is unique. Open the exact record on display
+using its full ID.
 
 In settings, `PinnedList` keeps the `FilterBar` visible as the rows scroll.
 When an unanswered action loses its row to a filter or a deletion, move its
@@ -298,6 +300,11 @@ so a neighboring record can take over if that row disappears. A matching
 `recordId` also finds a record that moved to another group. For a button
 in the list controls, pass its ref as `row`. Those controls mount again when
 the record closes.
+
+Put secondary controls in `RecordButton.actions` to keep them beside the
+button and give them their own keyboard stops. `PageLinks` shows up to three
+pages directly. Longer lists have a range summary and a menu that lets the
+reader choose any page, including pages inside a range.
 
 Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value

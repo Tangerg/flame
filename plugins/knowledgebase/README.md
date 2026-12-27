@@ -79,8 +79,12 @@ already read replace their previous results, including resolved issues.
 Each project shows how many conclusions, PDF pages and deliverables need
 review and whether background work is paused. If one check fails, the
 others still run. Retry the incomplete checks from **Project review**.
-Open a project to inspect its items. Accepted deliverables that are still
-current stay in **Project research**.
+Open a project to inspect its items. Pages without text count individually
+and share a row for each PDF. Open the row for the first missing page or
+choose a specific page. The same page choices are available in the list of
+materials and the reader. A short ID distinguishes materials with the same
+title across these views. Accepted deliverables that are still current
+stay in **Project research**.
 
 ## Retrieval and recovery
 

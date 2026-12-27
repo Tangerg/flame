@@ -728,11 +728,14 @@ queue, and stopping the Run returns unread text to that session.
 
 The row below the composer tracks sessions you have left and agents you
 have dispatched since starting this CLI. It shows a count such as
-`ctrl+\ 1 session waiting` when a decision is pending or a queue is on
-hold after a Run that did not complete. An unfocused terminal also sends
-a notification. Click the count or press `Ctrl+\` to open the dashboard.
-After restarting the CLI, open the dashboard to find earlier pending
-decisions. It lists waiting sessions first.
+`ctrl+\ 1 session waiting` when a decision is pending or an idle session
+has a paused queue. If another client starts a Run in that session,
+the queue reminder disappears until the session is idle again. Each
+session reports new requests independently.
+
+Click the count or press `Ctrl+\` to open the dashboard. It lists waiting
+sessions first. An unfocused terminal also sends a notification. After
+restarting the CLI, open the dashboard to find earlier pending decisions.
 
 A session without a title goes by the draft that waits in it. Sessions that
 were opened and left without a word are not listed, here or in the dashboard. A

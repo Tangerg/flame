@@ -25,12 +25,11 @@ const sessionDelete keymap.Action = "delete-session"
 // sessionCenterPane lists the loaded sessions and shows what the current one
 // last did. The agent dashboard also answers them from here.
 type sessionCenterPane struct {
-	theme     kit.Theme
-	keys      *keymap.Map
-	currentID string
-	queue     *workbench.Queue
-	// queueRests is asked about settled sessions.
-	queueRests func(id string) bool
+	theme      kit.Theme
+	keys       *keymap.Map
+	currentID  string
+	queue      *workbench.Queue
+	needsInput func(string, protocol.SessionStatus) bool
 	unsent     func(id string) authoring.Message
 	picker     *picker[conversation.Session]
 	catalog    sessionCatalog
@@ -316,7 +315,7 @@ func (s *sessionCenterPane) hints() []keyHint {
 // standing is what a session means to the user. One whose queue rests waits for
 // them as much as one with a question.
 func (s *sessionCenterPane) standing(session conversation.Session) protocol.SessionStatus {
-	if session.Activity == protocol.SessionStatusIdle && s.queueRests(session.ID) {
+	if s.needsInput(session.ID, session.Activity) {
 		return protocol.SessionStatusWaiting
 	}
 	return session.Activity

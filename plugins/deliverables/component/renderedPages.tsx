@@ -5,6 +5,7 @@ import {
   Button,
   Checkbox,
   PageStepper,
+  pageRanges,
   Notice,
   bequeathFocus,
   Disclosure,
@@ -28,7 +29,7 @@ import {
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { FIELD_LIMITS } from "../contracts/limits";
-import { pageRanges, type ReviewHeader } from "./assessments";
+import type { ReviewHeader } from "./assessments";
 import { reviewKey, type ReviewDraft } from "./annotationDrafts";
 import { type Check, type RenderReport } from "../contracts/evidence";
 import type { Asset, Assessment, DocumentRead } from "./types";

@@ -94,6 +94,11 @@ captured link:
   Follow a review into the project and back. Use `&target=run-export` for a direct
   link. Escape should return focus to the failed run. Use `&research=unread`
   for partial results and `&inbox=empty` for a clear inbox.
+  With `&research=gaps`, choose page 10 of Annual report 2025 from its menu.
+  Fill in the text and return to the inbox. The report should keep focus
+  and the project count should fall by one.
+  With `&research=duplicates`, open either copy of Order summary. Its short
+  ID should match in the inbox, the reader and the list of materials.
   With `&inbox=interrupted`, open the oldest run. Its title gains “for July”
   during a refresh. A second refresh loses a page and the pending requests.
   Go back and retry. The new title and question should remain visible throughout.
@@ -129,6 +134,9 @@ captured link:
   page 4. The first read of page 4 fails. Check that page 3 cannot be
   edited from there, that the original opens on page 4 and that you can
   still turn the page. Retry to correct page 4.
+  With `&research=gaps`, choose a page inside a range from the list of
+  materials. Open another missing page from the reader, then press Escape
+  to return to the list.
   With `&research=conflict`, move the service agreement to a different
   Project. A refusal keeps the chosen destination visible and blocks another
   submission. Close the dialog and check focus on More. With `&research=lost`,

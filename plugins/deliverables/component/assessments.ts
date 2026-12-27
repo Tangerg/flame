@@ -1,3 +1,4 @@
+import { pageRanges } from "@flame/ui";
 import type { JSONNumber } from "@frame/sdk/json";
 import {
   renderReportSchema,
@@ -16,17 +17,6 @@ export function revisionAssessments({ assessments, revision }: DocumentRead) {
     (entry) =>
       entry.revision === revision.id && entry.sourceSha256 === revision.sha256,
   );
-}
-
-export function pageRanges(numbers: readonly JSONNumber[], locale: string) {
-  const pages = [...new Set(numbers.map(Number))].sort((a, b) => a - b);
-  const ranges: string[] = [];
-  for (let i = 0; i < pages.length; i++) {
-    const start = pages[i]!;
-    while (pages[i + 1] === pages[i]! + 1) i++;
-    ranges.push(start === pages[i] ? String(start) : start + "–" + pages[i]);
-  }
-  return new Intl.ListFormat(locale, { style: "narrow" }).format(ranges);
 }
 
 export function choiceRanges(choices: readonly JSONNumber[], locale: string) {

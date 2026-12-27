@@ -1,4 +1,4 @@
-export function worktreeCodes(
+export function distinctIdPrefixes(
   ids: Iterable<string>,
 ): ReadonlyMap<string, string> {
   const codes = new Map<string, string>();

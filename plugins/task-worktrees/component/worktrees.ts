@@ -10,7 +10,7 @@ import {
 } from "@flame/runtime-client";
 import type { Session, TaskTree } from "@flame/runtime-client/wire";
 import type { Tone } from "@flame/ui";
-import { worktreeCodes } from "@flame/ui/workspace-labels";
+import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
 
 export type WorktreeContext = WorkspaceComponentContext<
   "repositories" | "tasks" | "taskSessions"
@@ -73,7 +73,7 @@ export async function readWorktrees(
     scope,
     signal,
   );
-  const codes = worktreeCodes(items.map(({ task }) => task.id));
+  const codes = distinctIdPrefixes(items.map(({ task }) => task.id));
   const worktrees = await Promise.all(
     items.map(async (item): Promise<Worktree> => {
       const tree = { ...item, code: codes.get(item.task.id)! };

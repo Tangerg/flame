@@ -293,13 +293,14 @@ export function Research({
       case "materials":
         return {
           id: key,
-          title: material?.title ?? t("part.materials"),
+          title: material?.displayTitle ?? t("part.materials"),
           view:
             reading.value &&
             `${reading.value.document.revision} ${reading.value.page}`,
           children: material ? (
             <MaterialPage
               key={key}
+              locale={locale}
               material={material}
               opened={opened}
               reading={reading}
@@ -560,6 +561,7 @@ export function Research({
         {
           materials: (
             <MaterialList
+              locale={locale}
               materials={materials}
               search={search}
               contents={contents}

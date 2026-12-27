@@ -166,7 +166,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 			l.sessions.goOnBehind(previousSessionID, l.runs.execution.queue)
 		}
 	}
-	delete(l.sessions.away, s.snapshot.Info.ID)
+	l.sessions.forgetAway(s.snapshot.Info.ID)
 	l.state.missing = false
 	l.afterRelease = nil
 	l.prepareReplacement(s.snapshot, s.transcript)

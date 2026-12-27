@@ -17,12 +17,19 @@ import { useHeadingTag } from "./heading-level";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { CARD_SURFACE } from "./control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
+import { bequeathFocus } from "./focus";
 import type { Tone } from "./tone";
 import { toneInk } from "./tone-ink";
 
 const narrowTiles = "@container tiles (width < 24rem)";
 
 const styles = stylex.create({
+  recordWithActions: {
+    display: "flex",
+    alignItems: "center",
+    minWidth: 0,
+  },
+  recordActions: { flexShrink: 0, paddingInlineEnd: rowInset.inline },
   recordButton: {
     display: "flex",
     width: "100%",
@@ -492,25 +499,36 @@ export function RecordSummary({
 export function RecordButton({
   children,
   recordId,
+  actions,
   styles: extra,
   ...props
 }: Omit<ButtonPrimitiveProps, "className" | "style"> & {
   recordId?: string;
+  actions?: ReactNode;
   styles?: StyleXStyles;
 }) {
-  return (
+  const button = (
     <ButtonPrimitive
       {...props}
       data-record-id={recordId}
       {...stylex.props(styles.recordButton, extra)}
     >
       {children}
-      <Icon
-        glyph={ChevronRight}
-        size="xs"
-        {...stylex.props(styles.recordChevron)}
-      />
+      {!actions && (
+        <Icon
+          glyph={ChevronRight}
+          size="xs"
+          {...stylex.props(styles.recordChevron)}
+        />
+      )}
     </ButtonPrimitive>
+  );
+  if (actions === undefined) return button;
+  return (
+    <div ref={bequeathFocus} {...stylex.props(styles.recordWithActions)}>
+      {button}
+      {actions && <div {...stylex.props(styles.recordActions)}>{actions}</div>}
+    </div>
   );
 }
 export function RecordBody({
