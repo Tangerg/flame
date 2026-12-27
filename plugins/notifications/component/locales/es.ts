@@ -1,11 +1,17 @@
 export const es: Record<string, string> = {
   "settings.completionSound": "Sonido de finalización",
+  "settings.preview": "Probar sonido",
+  "settings.previewFailed": "No se ha podido reproducir el sonido.",
+  "settings.readFailed":
+    "No se ha podido leer la configuración de notificaciones.",
+  "settings.permissionFailed":
+    "No se ha podido comprobar el permiso de notificaciones.",
   "settings.background": "Cuando Flame está en segundo plano",
   "settings.notifications": "Notificaciones del sistema",
   "settings.notifications.authorization.default":
-    "Al activar esta opción, el sistema te pedirá permiso para enviar notificaciones.",
+    "Al activar esta opción se solicitará permiso para enviar notificaciones.",
   "settings.notifications.authorization.denied":
-    "Bloqueadas por el sistema. Permite Flame en Ajustes del Sistema › Notificaciones.",
+    "Permite las notificaciones de Flame en la configuración del sistema o del navegador.",
   "settings.notifications.authorization.unsupported":
     "Esta plataforma no ofrece notificaciones del sistema.",
   "notify.finished.title": "{{product}} terminó",

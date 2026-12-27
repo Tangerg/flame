@@ -4,6 +4,7 @@ export const VISUAL_REVIEW_DOCK_WIDTH_RATIO = 0.36;
 
 export const VISUAL_SETTINGS_PANES = [
   "appearance",
+  "notifications",
   "brand",
   "providers",
   "approvals",

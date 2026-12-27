@@ -1,11 +1,15 @@
 export const en: Record<string, string> = {
   "settings.completionSound": "Completion sound",
+  "settings.preview": "Preview sound",
+  "settings.previewFailed": "Couldn’t play the sound.",
+  "settings.readFailed": "Couldn’t read notification settings.",
+  "settings.permissionFailed": "Couldn’t check notification permission.",
   "settings.background": "When Flame is in the background",
   "settings.notifications": "System notifications",
   "settings.notifications.authorization.default":
-    "Turning this on asks the system for permission to send notifications.",
+    "Turning this on requests permission to send notifications.",
   "settings.notifications.authorization.denied":
-    "Blocked by the system. Allow Flame in System Settings › Notifications to turn this on.",
+    "Allow notifications for Flame in your system or browser settings.",
   "settings.notifications.authorization.unsupported":
     "This platform doesn’t offer system notifications.",
   "notify.finished.title": "{{product}} finished",

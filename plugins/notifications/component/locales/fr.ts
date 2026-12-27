@@ -1,11 +1,16 @@
 export const fr: Record<string, string> = {
   "settings.completionSound": "Son de fin",
+  "settings.preview": "Écouter",
+  "settings.previewFailed": "Impossible de lire le son.",
+  "settings.readFailed": "Impossible de lire les paramètres de notification.",
+  "settings.permissionFailed":
+    "Impossible de vérifier l’autorisation des notifications.",
   "settings.background": "Quand Flame est en arrière-plan",
   "settings.notifications": "Notifications système",
   "settings.notifications.authorization.default":
-    "En activant cette option, le système vous demandera d’autoriser les notifications de Flame.",
+    "L’activation demande l’autorisation d’envoyer des notifications.",
   "settings.notifications.authorization.denied":
-    "Bloquées par le système. Autorisez Flame dans Réglages Système › Notifications.",
+    "Autorisez les notifications de Flame dans les réglages du système ou du navigateur.",
   "settings.notifications.authorization.unsupported":
     "Cette plateforme ne propose pas de notifications système.",
   "notify.finished.title": "{{product}} a terminé",
@@ -18,7 +23,8 @@ export const fr: Record<string, string> = {
   "notify.canceled.title": "{{product}} s’est arrêté",
   "notify.canceled.body": "L’exécution de l’agent a été annulée.",
   "notify.unconfirmed.title": "{{product}} a terminé l’exécution",
-  "notify.unconfirmed.body": "Le tour s’est terminé avec un résultat non confirmé.",
+  "notify.unconfirmed.body":
+    "Le tour s’est terminé avec un résultat non confirmé.",
   "settings.failed":
     "Impossible de mettre à jour les paramètres de notification.",
 };

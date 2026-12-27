@@ -18,6 +18,10 @@ captured link:
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
+- `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
+  close a picture with the keyboard. Use `pane=notifications` to check the
+  current permission and preview the chime. Enabling system notifications
+  can request browser permission.
 - `/lab/fixture.html?fixture=workspace&state=dock-work-inbox` for a pending
   question, failed runs and project reviews. Open a run and return with Escape.
   Follow a review into the project and back. Use `&target=run-export` for a direct

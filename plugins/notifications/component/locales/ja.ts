@@ -1,11 +1,15 @@
 export const ja: Record<string, string> = {
   "settings.completionSound": "完了サウンド",
+  "settings.preview": "試聴",
+  "settings.previewFailed": "通知音を再生できませんでした。",
+  "settings.readFailed": "通知設定を読み込めませんでした。",
+  "settings.permissionFailed": "通知の許可を確認できませんでした。",
   "settings.background": "Flame がバックグラウンドにあるとき",
   "settings.notifications": "システム通知",
   "settings.notifications.authorization.default":
-    "オンにすると、Flame の通知を許可するかどうかをシステムが確認します。",
+    "オンにすると通知の許可を求めます。",
   "settings.notifications.authorization.denied":
-    "システムでブロックされています。「システム設定 › 通知」で Flame を許可してください。",
+    "システムまたはブラウザの設定で Flame の通知を許可してください。",
   "settings.notifications.authorization.unsupported":
     "このプラットフォームはシステム通知に対応していません。",
   "notify.finished.title": "{{product}} が完了しました",
