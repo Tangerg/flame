@@ -692,7 +692,16 @@ func TestInteractiveSearchRevealsFinishedReplyAndPromptReusePreservesDraft(t *te
 	if bytes.Contains(session.Transcript().Bytes(), []byte("not-public-model-evidence")) {
 		t.Fatal("private model reasoning was displayed")
 	}
-	writeTerminalInput(t, session, "再试 !\x1b[D\x06Inspecting")
+	writeTerminalInput(t, session, "再试 !\x1b[D")
+	reply := waitForVisibleTerminalText(t, session, "再试 !", "pass", "completed", "$0.")
+	_, last := terminalLabelCell(t, reply, "pass")
+	_, cost := terminalLabelCell(t, reply, "$0.")
+	if cost <= last || cost > last+2 {
+		t.Fatalf("turn cost is on row %d, away from the reply ending on row %d", cost, last)
+	}
+	clickTerminalLabel(t, session, reply, "$0.")
+	waitForVisibleTerminalText(t, session, "Runtime usage", "Current session", "Runtime total")
+	writeTerminalInput(t, session, "\x1b[27u\x06Inspecting")
 	waitForVisibleTerminalText(t, session, "Find in the conversation", "❯ Inspecting", "1/1")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Find Inspecting  1/1", "Inspecting the changes", "review this change", "completed")

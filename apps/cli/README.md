@@ -112,7 +112,9 @@ The Workbench opens in the composer. As you type, the footer shows the send
 key. Press `Shift+Enter` to add a line or `F2` to switch to multiline editing
 and see both keys. During a Run, the footer shows how to queue or steer a
 follow-up. The line above the composer shows what the Run is doing and how
-to stop it.
+to stop it. When a short reply finishes, its status, elapsed time and cost
+appear below the reply if space permits. Notices and controls for ongoing
+work stay by the composer.
 
 Press `Ctrl+X`, use `/shortcuts` or click **shortcuts** when it appears at
 the right of the footer. The guide lists the controls for the focused

@@ -460,9 +460,18 @@ func (a *app) liveControl() keyHint {
 	return keyHint{}
 }
 
+// Keep notices, live controls and unfinished plans beside the composer.
+func (a *app) completionFollowsReply() bool {
+	if a.status.offline || a.status.outcome().Kind != runoutcome.Completed {
+		return false
+	}
+	_, noticed := a.status.said(a.search.bar.Alive())
+	return !noticed && a.shellPicker.running() == 0 && a.activity.stoppedAt() == ""
+}
+
 // The status row speaks only of the Run: its state, then the keys that act on
 // it. The session's facts are in the header and the draft's keys below it.
-func (a *app) statusPanel() scene.Element {
+func (a *app) statusRow() scene.Element {
 	const openShells, openUsage keymap.Action = "shells", "usage"
 	type statusTarget struct {
 		session        *sessionContextLease
@@ -527,7 +536,7 @@ func (a *app) statusPanel() scene.Element {
 				key.line.Draw(frame.View, key.area.Min.X, 0)
 				controls = append(controls, key.statusControl)
 			}
-			used, cost := a.status.draw(frame.View, room, finding(), a.transcript.rowsBelow == 0)
+			used, cost := a.status.draw(frame.View, room, finding(), a.transcript.endOffset <= 0)
 			add(cost, statusTarget{action: openUsage})
 			if stopped := a.activity.stoppedAt(); stopped != "" && !finding() && !a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
 				at := statusTextColumn
@@ -645,7 +654,7 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 		}
 	case atEnd && (s.outcome().Unanswered() || s.phase == statusFailed):
 	default:
-		used = s.runState().Truncate(width, ellipsis).Draw(view, 0, 0)
+		used = s.runState(width).Truncate(width, ellipsis).Draw(view, 0, 0)
 		if summary := s.usageSummary(); summary != "" && used > 0 && used+2+text.Width(summary) <= width {
 			cost = grid.Area(used+2, 0, text.Width(summary), 1)
 			view.Text(cost.Min.X, 0, summary, s.theme.Subtle)
@@ -655,7 +664,7 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 	return used, cost
 }
 
-func (s *statusView) runState() text.Line {
+func (s *statusView) runState(width int) text.Line {
 	outcome := s.outcome()
 	label := statusLineText(s.doing)
 	if s.phase == statusSettled {
@@ -683,7 +692,10 @@ func (s *statusView) runState() text.Line {
 		return text.Of(err.Error(), s.theme.Danger)
 	}
 	if active > 0 {
-		state = append(state, text.Of("  "+format.Duration(active), s.theme.Subtle)...)
+		duration := text.Of("  "+format.Duration(active), s.theme.Subtle)
+		if state.Width()+duration.Width() <= width {
+			state = append(state, duration...)
+		}
 	}
 	return state
 }

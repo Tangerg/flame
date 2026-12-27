@@ -473,8 +473,8 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 		}
 		add(&bottom, openReview, p.reviewLabel(footer.review), reviewShortcutStyle(p.theme))
 	}
-	if !t.scroll.FollowingEnd() && t.rowsBelow > 0 {
-		label := fmt.Sprintf("%s %d below", p.theme.Glyphs.Descending, t.rowsBelow)
+	if !t.scroll.FollowingEnd() && t.endOffset > 0 {
+		label := fmt.Sprintf("%s %d below", p.theme.Glyphs.Descending, t.endOffset)
 		if key := firstKey(p.keys, scrollBottom); key != "" {
 			label += "  " + key
 		}

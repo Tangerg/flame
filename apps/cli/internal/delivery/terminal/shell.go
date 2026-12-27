@@ -135,6 +135,22 @@ func (a *app) newShellView(version string) *shellView {
 	return s
 }
 
+func (a *app) statusPanel() scene.Element {
+	return scene.NewGroup(scene.GroupConfig{
+		Items: []scene.Item{{Element: a.statusRow()}},
+		Layout: func(space scene.Space, _ []scene.Item) []image.Rectangle {
+			area := image.Rectangle{Max: space.Point}
+			if chat, ok := space.Area(a.transcript.pane.Element()); ok && chat.Overlaps(area) {
+				area.Min.Y = space.Y - 1
+				if y := chat.Max.Y + a.transcript.endOffset + 1; y < area.Min.Y && a.completionFollowsReply() {
+					area = grid.Area(0, y, min(chat.Max.X, space.X), 1)
+				}
+			}
+			return []image.Rectangle{area}
+		},
+	}).Element()
+}
+
 func (a *app) hintPanel() scene.Element {
 	var hints scene.Snapshot[promptHints]
 	return scene.NewElement(scene.ElementConfig{
@@ -433,6 +449,11 @@ func (s *shellView) prepare(space image.Point, finding bool, covered, drawer int
 	for _, i := range []int{plan, queue, status, hints} {
 		areas[i].Min.X += margin
 		areas[i].Max.X -= margin
+	}
+	// Let the final state row sit under a short reply. Its position is
+	// known only after the transcript wraps in this frame.
+	if !empty && queueRows == 0 && planRows == 0 && areas[status].Dy() == 1 && !areas[chat].Empty() {
+		areas[status].Min.Y = areas[chat].Min.Y
 	}
 	s.areas = areas
 	if finding {

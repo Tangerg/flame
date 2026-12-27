@@ -30,7 +30,6 @@ type transcriptView struct {
 	reader          *readerSurface
 	headerTurn      turnChoice
 	headerColumns   int
-	rowsBelow       int
 	search          readingSearch
 	retain          int
 	trimmed         bool
@@ -46,6 +45,8 @@ type transcriptView struct {
 	history         transcriptHistory
 	activeToolGroup *toolEntry
 	media           *transcriptMedia
+	// endOffset counts rows past the bottom edge. Negative values are empty rows.
+	endOffset int
 	// echoed reports a prompt on the page that is not a Run yet.
 	echoed bool
 }
@@ -195,7 +196,7 @@ func (t *transcriptView) Draw(frame scene.Frame) {
 	columns, height := frame.Size()
 	window := t.surface.Draw(frame)
 	t.headerTurn, t.headerColumns = t.pinnedTurn(window), columns
-	t.rowsBelow = max(0, window.Content.EndRow()-window.BodyFrom-height)
+	t.endOffset = window.Content.EndRow() - window.BodyFrom - height
 	t.search.shown(frame, t.content, window, height)
 	if !t.scroll.FollowingEnd() && window.Content.Width() > transcriptEntryInset {
 		drawScrollThumb(frame.View.Sub(grid.Area(columns-1, 0, 1, height)), t.theme,
