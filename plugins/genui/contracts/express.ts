@@ -68,12 +68,14 @@ export function validateBlock(source: string, allowed: typeof catalog) {
     validationConfig: STRICT_VALIDATION,
   });
   try {
-    expressParser(allowed).parseResponse(source, {
+    const stream = expressParser(allowed).openStream({
       wrapped: false,
       state: RendererState.of(processor),
     });
+    stream.feed(source);
+    stream.close();
     const surfaces = processor.model.surfacesMap;
-    admitSurface(surfaces, true);
+    admitSurface(surfaces, source);
     // Keep review data structural. Never retain a model, field value or label.
     const surface = surfaces.values().next().value!;
     return [...surface.componentsModel.values].map(({ type }) => type);

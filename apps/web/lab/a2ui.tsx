@@ -85,6 +85,8 @@ const examples: Record<string, string> = {
   "invalid-rows": 'root = DataTable("Values",[{field:"v",label:"Value"}],[{v:1}, 2])',
   "invalid-calculation":
     'root = DataTable("Prices", [{field:"price",label:"Price"}], derive($/data/rows,"price","add",{field:"price"},1))\n$/data/rows = [{price:12}]',
+  "invalid-shadow":
+    'root = Column([lowest])\n$/draft/qty = 5\npayg = multiply(4,$/draft/qty)\nlowest = min(payg,18)\nlowest = Metric("Lowest total",lowest,"USD")',
   "invalid-syntax": 'root = Text("Missing quote)',
   "invalid-catalog": 'root = UnknownWidget("Example")',
   "invalid-limit": 'root = Text("' + " ".repeat(1025) + '")',

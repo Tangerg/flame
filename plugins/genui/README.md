@@ -91,6 +91,11 @@ Ordinary previews keep the mounted surface on close. Blocks containing
 checks rebind once to resolve forward references against the finished graph.
 
 The [policy](contracts/policy.ts) admits one surface from a single catalog.
+Define each name once per block. Components and calculations share the
+same namespace. At close the policy checks the SDK's parsed assignments
+before enabling interaction. This keeps a reused name from changing a
+calculated value into a component ID on replay. Data paths are separate.
+
 The preview is inert and has source and structural limits even when forward
 references remain unresolved. Before each parser update, the plugin checks
 the 512 KiB source limit and allows up to 1,024 consecutive spaces or tabs
@@ -344,7 +349,8 @@ Publish the 13.0.0 renderer and generated Skill together with catalog v10
 and the matching Host `@flame/ui`. Migrate `dashed:true` to
 `lineStyle:"dashed"`. Name `visible` on Row, Column, Grid and Facts because
 their optional layout parameters precede it. Move expressions out of
-`formatString` and keep its template literal.
+`formatString` and keep its template literal. Rename any reused component
+or calculation IDs.
 Historical Markdown stays unchanged. Replay uses the installed catalog.
 Rejected blocks remain available to read or copy. For a completed answer
 the reader can copy a correction request from the source disclosure.

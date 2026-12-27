@@ -76,7 +76,10 @@ export class ExpressSurface {
         this.#stream.close();
         this.#stream = undefined;
       }
-      this.#bindings = admitSurface(this.#processor.model.surfacesMap, closed);
+      this.#bindings = admitSurface(
+        this.#processor.model.surfacesMap,
+        closed ? text : undefined,
+      );
       const surface = this.surface;
       if (!closed || !surface) return;
       this.#initial = captureJSONInput(surface.dataModel.get("/draft") ?? {});

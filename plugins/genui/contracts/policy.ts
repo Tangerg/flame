@@ -1,7 +1,13 @@
+import { ExpressCompiler } from "@a2ui/agent";
 import { ExpressionParser, type SurfaceModel } from "@a2ui/web_core";
 import { ActionSchema } from "@a2ui/web_core/v1_0";
 import { isJSONObject } from "@frame/sdk/json";
-import { CATALOG_ID, fieldNames, trustedComponentApis } from "./catalog.ts";
+import {
+  CATALOG_ID,
+  catalog,
+  fieldNames,
+  trustedComponentApis,
+} from "./catalog.ts";
 import { drawingSize, drawingMembers } from "./diagram.ts";
 import { handleTrack, sliderRange } from "./slider.ts";
 import { actionPattern } from "./operations.ts";
@@ -177,14 +183,31 @@ export interface SurfaceBindings {
   operations?: ReadonlySet<string>;
 }
 
+const compiler = new ExpressCompiler(catalog);
+
+// A later component can overwrite an expression before a batch compiles,
+// while a streamed reference has already resolved to that expression.
+// The final graph no longer contains the overwritten declaration.
+function admitNames(source: string) {
+  const names = new Set<string>();
+  for (const [kind, name] of compiler.parseStatements(source, true)) {
+    if (kind !== "ASSIGN" || name.startsWith("$")) continue;
+    if (names.has(name))
+      throw new InvalidBinding(
+        "components and expressions must have distinct names",
+      );
+    names.add(name);
+  }
+}
+
 // Only a sealed graph can authorize edits and actions. Previews have the
 // same resource limits but can still contain forward references.
 export function admitSurface(
   surfaces: ReadonlyMap<string, SurfaceModel>,
-  closed: boolean,
+  finalSource: string | undefined,
 ): SurfaceBindings | undefined {
   const surface = surfaces.values().next().value;
-  if (surfaces.size > 1 || (closed && !surface))
+  if (surfaces.size > 1 || (finalSource !== undefined && !surface))
     throw new InvalidInterface("expected one surface per block");
   if (!surface) return;
   if (surface.defaultCatalog?.id !== CATALOG_ID || surface.sendDataModel)
@@ -206,11 +229,12 @@ export function admitSurface(
     model,
     ...components.map((component) => component.properties),
   ];
-  if (!closed) {
+  if (finalSource === undefined) {
     validateStructure(contents);
     return;
   }
   validateContentCapacity(contents);
+  admitNames(finalSource);
   const operations = new Set<string>();
   let followup = false;
   const results = new Set<string>();

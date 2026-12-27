@@ -42,8 +42,11 @@ captured link:
 - In `expansion` reduce the sample count to 5 to restore the drawing.
   Check `invalid-instances`, `invalid-repeat`, `invalid-group`,
   `invalid-shape`, `invalid-rotation` and `invalid-format`. A rejected
-  block has no active model controls. Copy a repair request from a rejected
-  block and compare it to copying the original. Neither sends a message.
+  block has no active model controls. Compare copying a repair request
+  with copying the original. Neither sends a message.
+- Open `invalid-shadow`, then `invalid-shadow&stream` with **Next chunk**
+  and **Finish**. Both must reject the shared name `lowest` and keep the
+  source. Never show a final price of `lowest USD`.
 - In `signed&stream`, check the inert preview and close it. Drag across
   zero or use the exact field, arrows and slow playback. The seven stops
   from −0.3 to 0.3 should agree, with no accumulated rounding. The vertical

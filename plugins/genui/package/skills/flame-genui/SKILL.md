@@ -31,7 +31,8 @@ total = Metric("Items", multiply($/draft/packs, 6))
 
 - One top-level `a2ui render` fence per view. Start with a component call
   like `root = Column([chart])`. Never assign an ID to root. Link every
-  component from root. Put inputs first. Close early.
+  component from root. Give every calculation and component a distinct name.
+  Put inputs first. Close early.
 - One statement per line. Use calls like `subtract(x,2)` for math.
   Put positional arguments first. Named options use `=` as in
   `Text("Tip", variant="caption")`. Only object fields take a colon as in
