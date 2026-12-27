@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"cmp"
+	"reflect"
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
@@ -24,6 +25,23 @@ func (v View) Session() Session {
 
 func (s Session) EmptyView() View {
 	return View{SessionView: protocol.SessionView{Info: s.SessionInfo}, Workspace: s.Workspace}
+}
+
+// SameContent leaves catalog edits such as a title change out of the
+// decision to replace the current conversation.
+func (v View) SameContent(other View) bool {
+	return v.Info.Key() == other.Info.Key() && v.Workspace == other.Workspace &&
+		v.Items.PageContinuation == other.Items.PageContinuation &&
+		sameRecords(v.Items.Data, other.Items.Data) &&
+		sameRecords(v.Items.Runs, other.Items.Runs) &&
+		sameRecords(v.Items.Inputs, other.Items.Inputs) &&
+		sameRecords(v.Requests, other.Requests)
+}
+
+// EmptyView and incremental updates can leave a collection nil where
+// a full snapshot carries an empty array.
+func sameRecords[T any](a, b []T) bool {
+	return len(a) == 0 && len(b) == 0 || reflect.DeepEqual(a, b)
 }
 
 func (v View) RunByID(id string) (protocol.Run, bool) {

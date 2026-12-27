@@ -1396,9 +1396,25 @@ func TestInteractiveFilesOpenFromTheirLists(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The initial refresh can land while the file list is on its way.
+	// A title from another client makes that refresh visible in the terminal.
+	connection := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
+	refresh := link.pause("sessions.snapshot")
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 111, Rows: 29}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
+	waitForHeldRequest(t, refresh)
+	files := link.pause("files.list")
 	writeTerminalInput(t, session, "/browse\r")
+	waitForHeldRequest(t, files)
+	current := readPTYSession(t, connection).Session()
+	title := "Check the files"
+	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: current.ID, Title: &title, Version: current.Version}); err != nil {
+		t.Fatal(err)
+	}
+	close(refresh.resume)
+	waitForVisibleTerminalText(t, session, title)
+	close(files.resume)
 	waitForVisibleTerminalText(t, session, "search files", "docs/", "long.txt")
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Files in docs", "guide.md")
@@ -2067,10 +2083,17 @@ type breakableConnection struct {
 	holding atomic.Pointer[heldRequest]
 }
 
-// heldRequest never answers the first request of its method.
+// A nil resume holds the request until the client leaves.
 type heldRequest struct {
 	method  string
 	arrived chan struct{}
+	resume  chan struct{}
+}
+
+func (b *breakableConnection) pause(method string) *heldRequest {
+	held := &heldRequest{method: method, arrived: make(chan struct{}), resume: make(chan struct{})}
+	b.holding.Store(held)
+	return held
 }
 
 func waitForHeldRequest(t *testing.T, held *heldRequest) {
@@ -2098,11 +2121,18 @@ func breakConnection(t *testing.T, hosted *hostedTestRuntime) *breakableConnecti
 	connection := &breakableConnection{}
 	connection.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if held := connection.holding.Load(); held != nil && held.method == r.Header.Get("X-Method") && connection.holding.CompareAndSwap(held, nil) {
-			// The server notices a client that leaves only once the body is read.
-			_, _ = io.Copy(io.Discard, r.Body)
+			if held.resume == nil {
+				// The server notices a client that leaves only once the body is read.
+				_, _ = io.Copy(io.Discard, r.Body)
+			}
 			close(held.arrived)
-			<-r.Context().Done()
-			return
+			select {
+			case <-held.resume:
+			case <-r.Context().Done():
+				return
+			case <-t.Context().Done():
+				return
+			}
 		}
 		lost := connection.losing.Load()
 		if lost != nil && lost.method == r.Header.Get("X-Method") && connection.losing.CompareAndSwap(lost, nil) {
