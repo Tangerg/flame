@@ -285,7 +285,7 @@ func (s *sessionCenterPane) dashboardHints() []keyHint {
 		hint(agentSwitch, "reply")
 	}
 	hint(newSession, "new")
-	if ok && d.stoppable(selected) {
+	if _, ready := s.stopTarget(selected); ok && ready {
 		hint(agentStop, "stop")
 	}
 	if s.catalog.traversal.Cursor() != "" {

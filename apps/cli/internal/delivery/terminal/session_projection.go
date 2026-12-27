@@ -158,6 +158,9 @@ func (r *runs) settleCurrentRunStatus() {
 func (l *sessionLifecycle) adopt(view conversation.View) {
 	changed := l.state.Info.ID != view.Info.ID
 	l.state.View = view
+	if b := l.sessions; b.dialog != nil && b.dialog.Open() && b.pane.previewID == view.Info.ID {
+		b.presentPreview(view, nil)
+	}
 	l.root.presentSession(changed)
 	l.confirm.withdrawUnavailable()
 	l.activity.refresh()

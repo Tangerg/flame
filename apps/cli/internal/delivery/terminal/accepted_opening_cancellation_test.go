@@ -7,6 +7,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -68,27 +69,25 @@ func TestTerminalCancelsAnInFlightModelCallBeforeItsFirstEvent(t *testing.T) {
 	cancelUnobservedTerminalRun(t, ctx, host, connection, session.Key(), runID)
 }
 
-func delayTerminalCancellation(t *testing.T, provider string) (*runtimebinding.Connection, conversation.Session, <-chan struct{}, func()) {
+func delayTerminalCancellation(t *testing.T, provider string) (*runtimebinding.Connection, conversation.Session, <-chan int32, func()) {
 	t.Helper()
-	cancelSent, forward := make(chan struct{}), make(chan struct{})
+	cancelSent, forward := make(chan int32, 1), make(chan struct{})
 	connection, session := openTerminalThrough(t, provider, func(endpoint string) string {
 		target, err := url.Parse(endpoint)
 		if err != nil {
 			t.Fatal(err)
 		}
 		proxy := httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) { request.SetURL(target) }}
-		sent := sync.OnceFunc(func() { close(cancelSent) })
+		var reads atomic.Int32
+		sent := sync.OnceFunc(func() { cancelSent <- reads.Load() })
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			var wait <-chan struct{}
 			switch req.Header.Get("X-Method") {
+			case "runs.get":
+				reads.Add(1)
 			case "runs.cancel":
 				sent()
-				wait = forward
-
-			}
-			if wait != nil {
 				select {
-				case <-wait:
+				case <-forward:
 				case <-req.Context().Done():
 					return
 				}
@@ -119,7 +118,10 @@ func TestTerminalShowsCompletionWhenItWinsAfterTheCancelPreflight(t *testing.T) 
 		t.Fatal("terminal refused the cancel key")
 	}
 	select {
-	case <-cancelSent:
+	case reads := <-cancelSent:
+		if reads != 1 {
+			t.Errorf("an opening without a Run view needed one condition lookup, got %d", reads)
+		}
 	case <-ctx.Done():
 		t.Fatal("cancellation did not leave the terminal")
 	}
@@ -162,7 +164,10 @@ func TestTerminalAcceptsTheNextTurnWhenCompletionPrecedesTheStopReply(t *testing
 		t.Fatal("terminal refused the cancel key")
 	}
 	select {
-	case <-cancelSent:
+	case reads := <-cancelSent:
+		if reads != 0 {
+			t.Errorf("stopping the displayed Run made %d extra reads", reads)
+		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("cancellation did not leave the terminal")
 	}
@@ -223,7 +228,7 @@ type heldOpeningEvents struct {
 	stopped   chan struct{}
 }
 
-func (r *heldOpeningEvents) CancelRun(ctx context.Context, request conversation.CancelRun) (protocol.Cancellation, error) {
+func (r *heldOpeningEvents) CancelRun(ctx context.Context, request protocol.CancelRunRequest) (protocol.Cancellation, error) {
 	receipt, err := r.Connection.CancelRun(ctx, request)
 	close(r.stopped)
 	return receipt, err

@@ -148,10 +148,11 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "stop", Title: "Stop the selected agent"}, func(session conversation.Session, _ string) error {
-			if !d.stoppable(session) {
+			request, ok := b.pane.stopTarget(session)
+			if !ok {
 				return errors.New("the selected agent has no run to stop")
 			}
-			d.stopRun(session, d.activeRunID)
+			d.stopRun(session, request)
 			return nil
 		}},
 		{extensions.CommandDescriptor{Name: "delete", Title: "Delete the selected agent"}, func(session conversation.Session, _ string) error {

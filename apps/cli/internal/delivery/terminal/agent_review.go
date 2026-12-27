@@ -7,15 +7,16 @@ import (
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 // A catalog refresh can reorder or replace the selected row while a form is
 // open. Its decisions belong only to the waiting root that supplied the form.
 type agentReview struct {
-	browser   *sessionBrowser
-	sessionID string
-	runID     string
-	cancel    func(string, string)
+	browser *sessionBrowser
+	source  conversation.View
+	cancel  func(protocol.CancelRunRequest)
 }
 
 func (a *app) reviewAgentInterrupts(d *agentDashboard) {
@@ -31,7 +32,8 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		b.warn(slot.busy().Error())
 		return
 	}
-	if len(d.waiting) == 0 || d.activeRunID == "" {
+	preview := b.pane.preview
+	if preview == nil || len(preview.view.Interrupts) == 0 {
 		b.refreshPreview()
 		return
 	}
@@ -40,13 +42,14 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		return
 	}
 	session, selected := b.pane.picker.List().PresentedCurrent()
-	if !selected || session.ID != b.pane.previewID {
+	if !selected || session.Key() != preview.view.Info.Key() {
 		b.refreshPreview()
 		return
 	}
-	target := &agentReview{browser: b, sessionID: session.ID, runID: d.activeRunID, cancel: func(runID, reason string) { a.stopAgentRun(session, runID, reason) }}
-	b.review = a.interruptForms(target, target, func() transcriptHistory { return d.waitingRuns }, b.closeAgentReview)
-	b.review.open(d.waiting)
+	target := &agentReview{browser: b, source: preview.view, cancel: a.stopAgentRun}
+	history := indexRuns(target.source.Items.Runs)
+	b.review = a.interruptForms(target, target, func() transcriptHistory { return history }, b.closeAgentReview)
+	b.review.open(target.source.Interrupts)
 }
 
 func (b *sessionBrowser) closeAgentReview() {
@@ -67,13 +70,13 @@ func (r *agentReview) fail(err error) {
 
 func (r *agentReview) abortRun(reason string) {
 	r.browser.closeAgentReview()
-	r.cancel(r.runID, reason)
+	r.cancel(r.source.CancelRequest(r.source.Info.ActiveRootID, reason))
 }
 
 func (r *agentReview) resumeInterrupts(review *interruptReview) {
 	b := r.browser
 	b.closeAgentReview()
-	slot := agentReviewOperation.forTarget(r.sessionID)
+	slot := agentReviewOperation.forTarget(r.source.Info.ID)
 	if !b.tasks.announcing(r, "sending your decisions").application(slot, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, r.submit(ctx, review)
 	}, func(_ struct{}, err error) {
@@ -90,21 +93,17 @@ func (r *agentReview) resumeInterrupts(review *interruptReview) {
 
 func (r *agentReview) submit(ctx context.Context, review *interruptReview) error {
 	b := r.browser
-	snapshot, err := b.runtime.GetSession(ctx, r.sessionID)
-	if err != nil {
-		return err
-	}
-	decisions, err := review.answers(snapshot, r.runID)
+	decisions, err := review.answers(r.source)
 	if err != nil {
 		return err
 	}
 	command := b.runtime.NewCommand()
-	if err := b.workbench.StageAnswers(r.sessionID, command, decisions); err != nil {
+	if err := b.workbench.StageAnswers(r.source.Info.ID, command, decisions); err != nil {
 		return fmt.Errorf("save interrupt decisions: %w", err)
 	}
 	_, err = runworkflow.Answer(ctx, b.runtime, command, decisions)
 	if errors.Is(err, mutation.ErrOutcomeUnknown) {
 		return err
 	}
-	return errors.Join(err, b.workbench.RetireAnswers(r.sessionID, command.ID))
+	return errors.Join(err, b.workbench.RetireAnswers(r.source.Info.ID, command.ID))
 }

@@ -15,12 +15,12 @@ import (
 )
 
 // answers are the decisions of a review that the Run still waits for.
-func (review *interruptReview) answers(source conversation.View, runID string) (conversation.InterruptDecisions, error) {
+func (review *interruptReview) answers(source conversation.View) (conversation.InterruptDecisions, error) {
 	if !review.completed() {
 		return nil, errors.New("interrupt review is incomplete")
 	}
 	current, _ := source.ActiveRun()
-	if current.ID != runID || current.Status != protocol.RunStatusWaiting || !conversation.InterruptsEqual(source.Interrupts, review.decisions.Interrupts()) {
+	if current.ID != review.decisions[0].Interrupt.Target().RootRunID || current.Status != protocol.RunStatusWaiting || !conversation.InterruptsEqual(source.Interrupts, review.decisions.Interrupts()) {
 		return nil, errors.New("resume blocked: interrupt review no longer matches the waiting root")
 	}
 	return review.decisions, nil
@@ -28,7 +28,7 @@ func (review *interruptReview) answers(source conversation.View, runID string) (
 
 func (r *runs) resumeInterrupts(review *interruptReview) {
 	id, command := r.session.Info.ID, r.runtime.NewCommand()
-	decisions, err := review.answers(r.session.View, r.session.runID())
+	decisions, err := review.answers(r.session.View)
 	if err == nil {
 		err = r.workbench.StageAnswers(id, command, decisions)
 	}
@@ -92,7 +92,7 @@ func (r *runs) settleAnswers(id mutation.CommandID) {
 func (r *runs) abortRun(reason string) {
 	r.prompts.restoreDraftFocus()
 	if runID := r.session.runID(); runID != "" {
-		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.Info.Key(), RunID: runID, Reason: reason})
+		r.cancelRuntime(r.session.CancelRequest(runID, reason))
 	}
 }
 

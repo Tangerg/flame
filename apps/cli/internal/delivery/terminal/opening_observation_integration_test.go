@@ -193,12 +193,12 @@ func (o *openingObservationFault) StartRun(request authoring.StartRun) mutation.
 	return delivery
 }
 
-func (o *openingObservationFault) CancelRun(ctx context.Context, request conversation.CancelRun) (protocol.Cancellation, error) {
+func (o *openingObservationFault) CancelRun(ctx context.Context, request protocol.CancelRunRequest) (protocol.Cancellation, error) {
 	o.cancellations <- request.RunID
 	return o.Connection.CancelRun(ctx, request)
 }
 
-func (o *openingObservationFault) CancelOpeningRun(ctx context.Context, request conversation.CancelRun, command mutation.Command) (protocol.Cancellation, error) {
+func (o *openingObservationFault) CancelOpeningRun(ctx context.Context, request protocol.CancelRunRequest, command mutation.Command) (protocol.Cancellation, error) {
 	o.cancellations <- request.RunID
 	return o.Connection.CancelOpeningRun(ctx, request, command)
 }

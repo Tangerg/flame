@@ -38,8 +38,11 @@ type Observation struct {
 	Updates  iter.Seq2[SessionEvent, error]
 }
 
-type CancelRun struct {
-	protocol.SessionKey
-	RunID  string
-	Reason string
+// A start receipt can name the Run before its first watch update. Only then
+// does the binding need to ask for a condition before sending the request.
+func (v View) CancelRequest(runID, reason string) protocol.CancelRunRequest {
+	run, _ := v.RunByID(runID)
+	return protocol.CancelRunRequest{
+		SessionKey: v.Info.Key(), RunID: runID, Reason: reason, Condition: run.Actions.Cancel.Condition,
+	}
 }

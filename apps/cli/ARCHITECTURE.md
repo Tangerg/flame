@@ -86,6 +86,15 @@ transcript when the first page does not hold the whole Run. The
 Session with `sessions.watch` and keeps that watch through idle periods,
 reviews and new Runs. A catalog notification refreshes lists and previews.
 The attached conversation advances only through its watch and earlier pages.
+Its catalog preview uses that same view. A different Session has its own
+preview. A dashboard review keeps the view that supplied its requests, even
+when the catalog moves to a different row.
+
+Stop uses the Run and cancel condition from the displayed view. A command by
+ID or an opening receipt that precedes the first watch update needs a Run
+lookup. Check the journal first so a lost reply still resolves the original
+command even after the Run has ended.
+
 When a prompt reaches the front of its queue, capture the history and Start
 condition from that view. A background queue takes them from the same read
 that released the prompt. A history rewrite invalidates this destination.

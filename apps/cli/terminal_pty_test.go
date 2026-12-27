@@ -985,11 +985,12 @@ func TestInteractiveVimNavigationProtectsTheDraft(t *testing.T) {
 func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T) {
 	resume := make(chan struct{})
 	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
+	connection := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 110, Rows: 25}, nil, "--vim-mode")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "/rename Code review\r")
 	waitForVisibleTerminalText(t, session, "Flame  Code review")
-	connection := observePTYRuntime(t, hosted.remote)
 	source := readPTYSession(t, connection).Session()
 	other, err := connection.CreateSession(t.Context(), hosted.workspace)
 	if err != nil {
@@ -1001,10 +1002,14 @@ func TestInteractiveAgentDashboardKeepsRunsAndDraftsInTheirSessions(t *testing.T
 	}
 	writeTerminalInput(t, session, "examine patch\r")
 	waitForVisibleTerminalText(t, session, "Inspecting")
+	reads := link.sessionReads.Load()
 	writeTerminalInput(t, session, "review draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "1 running", "1 idle", "❯ examine patch")
 	writeTerminalInput(t, session, "\x18")
 	waitForVisibleTerminalText(t, session, "Stop this run?", "Cancel")
+	if extra := link.sessionReads.Load() - reads; extra != 0 {
+		t.Fatalf("previewing the attached Run made %d extra session reads", extra)
+	}
 	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard", "ctrl+x stop")
 	writeTerminalInput(t, session, "j")
@@ -1689,9 +1694,10 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 
 func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 108, Rows: 29}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
-	connection := observePTYRuntime(t, hosted.remote)
 	source := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "untouched draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
@@ -1751,10 +1757,14 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	waitForVisibleTerminalText(t, session, "1 waiting", "2 idle")
 	writeTerminalInput(t, session, "\t\x1b[1;5H")
 	waitForVisibleTerminalText(t, session, "❯ exercise the question branch", "awaiting your answer", "ctrl+x stop")
+	reads := link.runReads.Load()
 	writeTerminalInput(t, session, "\x18")
 	waitForVisibleTerminalText(t, session, "Stop this run?", "● Cancel")
 	writeTerminalInput(t, session, "\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "3 idle", "canceled", "Not answered")
+	if extra := link.runReads.Load() - reads; extra != 0 {
+		t.Fatalf("stopping the previewed Run made %d extra Run reads", extra)
+	}
 	writeTerminalInput(t, session, "\x1c")
 	waitForVisibleTerminalText(t, session, "❯ untouched draft")
 	quitInteractiveSession(t, session)
@@ -2072,6 +2082,7 @@ type breakableConnection struct {
 	losing       atomic.Pointer[lostRequest]
 	holding      atomic.Pointer[heldRequest]
 	sessionReads atomic.Int32
+	runReads     atomic.Int32
 }
 
 // heldRequest never answers the first request of its method.
@@ -2108,8 +2119,11 @@ func breakConnection(t *testing.T, hosted *hostedTestRuntime) *breakableConnecti
 		if r.Method == http.MethodPost && r.URL.Path == "/content" {
 			method = "content.stage"
 		}
-		if method == "sessions.get" || method == "sessions.snapshot" {
+		switch method {
+		case "sessions.get", "sessions.snapshot":
 			connection.sessionReads.Add(1)
+		case "runs.get":
+			connection.runReads.Add(1)
 		}
 		if held := connection.holding.Load(); held != nil && held.method == method && connection.holding.CompareAndSwap(held, nil) {
 			// The server notices a client that leaves only once the body is read.

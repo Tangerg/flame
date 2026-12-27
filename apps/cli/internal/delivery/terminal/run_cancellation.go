@@ -34,7 +34,7 @@ func (r *runs) cancel() {
 	}
 	if runID := r.cancelTarget(); runID != "" {
 		r.prompts.suspend()
-		r.cancelRuntime(conversation.CancelRun{SessionKey: r.session.Info.Key(), RunID: runID, Reason: "canceled by the terminal user"})
+		r.cancelRuntime(r.session.CancelRequest(runID, "canceled by the terminal user"))
 		return
 	}
 	start, err := r.queue.StageCancellation(id, r.runtime.NewCommand())
@@ -92,7 +92,7 @@ func (r *runs) takeBack(prompt authoring.PromptID) {
 }
 
 type pendingCancellation struct {
-	request conversation.CancelRun
+	request protocol.CancelRunRequest
 	// opening is the prompt that this terminal started the Run with.
 	opening authoring.PromptID
 	// original was recorded before anybody saw the Run.
@@ -101,13 +101,13 @@ type pendingCancellation struct {
 
 func (r *runs) openingCancellation(start workbench.PendingStart, runID string) pendingCancellation {
 	return pendingCancellation{
-		request:  conversation.CancelRun{SessionKey: r.session.Info.Key(), RunID: runID, Reason: unconfirmedStartCancellationReason},
+		request:  r.session.CancelRequest(runID, unconfirmedStartCancellationReason),
 		opening:  start.Prompt.ID,
 		original: start.Cancellation,
 	}
 }
 
-func (r *runs) cancelRuntime(target conversation.CancelRun) {
+func (r *runs) cancelRuntime(target protocol.CancelRunRequest) {
 	pending := pendingCancellation{request: target}
 	if opening := r.execution.opening; opening != nil && opening.RunID == target.RunID {
 		pending.opening = opening.Prompt

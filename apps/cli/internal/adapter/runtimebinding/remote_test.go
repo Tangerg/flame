@@ -335,7 +335,7 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	cancel := conversation.CancelRun{SessionKey: session.Key(), RunID: runID, Reason: "stop this approval"}
+	cancel := watch.Snapshot.CancelRequest(runID, "stop this approval")
 	offline.Store(true)
 	if _, err := connection.CancelRun(ctx, cancel); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("lost cancellation reply = %v", err)
@@ -364,6 +364,8 @@ func TestLostCancellationReadsTheOriginalDecisionAfterRunFinishes(t *testing.T) 
 		t.Fatal("the canceled Run did not finish")
 	}
 	offline.Store(false)
+	// The next client knows the Run ID but no longer has its active view.
+	cancel.Condition = ""
 	recovered, err := connection.CancelRun(ctx, cancel)
 	if err != nil || recovered.RunID != runID || sent.Load() != 1 {
 		t.Fatalf("original decision = %+v after %d dispatches, %v", recovered, sent.Load(), err)

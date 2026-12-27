@@ -20,6 +20,7 @@ const sessionPreviewRows = 9
 // sessionPreview holds what a session last did, in the look of the
 // conversation it came from.
 type sessionPreview struct {
+	view      conversation.View
 	stats     string
 	attention []grid.Drawable
 	prompt    *userMessageBlock
@@ -28,7 +29,7 @@ type sessionPreview struct {
 
 func previewSession(snapshot conversation.View, unsent authoring.Message, presentation blockPresentation) (*sessionPreview, error) {
 	theme := presentation.theme
-	preview := &sessionPreview{}
+	preview := &sessionPreview{view: snapshot}
 	add := func(value string, style grid.Style) { preview.attend(theme, value, style) }
 	history := indexRuns(snapshot.Items.Runs)
 	for _, interrupt := range snapshot.Interrupts {
@@ -127,37 +128,27 @@ func (b *sessionBrowser) refreshPreview() {
 		b.tasks.operations.Cancel(sessionPreviewOperation)
 		return
 	}
-	b.loadPreview(selected.ID)
+	if selected.ID == b.session.Info.ID {
+		b.tasks.operations.Cancel(sessionPreviewOperation)
+		b.presentPreview(b.session.View, nil)
+		return
+	}
+	b.tasks.application(sessionPreviewOperation, func(ctx context.Context) (conversation.View, error) {
+		return b.runtime.GetSession(ctx, selected.ID)
+	}, b.presentPreview)
 }
 
-func (b *sessionBrowser) loadPreview(sessionID string) {
+func (b *sessionBrowser) presentPreview(view conversation.View, err error) {
 	pane := b.pane
-	b.tasks.application(sessionPreviewOperation, func(ctx context.Context) (conversation.View, error) {
-		return b.runtime.GetSession(ctx, sessionID)
-	}, func(snapshot conversation.View, err error) {
-		if d := pane.dashboard; d != nil {
-			d.activeRunID = ""
-			d.waiting = nil
-			if err == nil {
-				if run, ok := snapshot.ActiveRun(); ok {
-					d.activeRunID = run.ID
-					d.waiting = snapshot.Interrupts
-					d.waitingRuns = indexRuns(snapshot.Items.Runs)
-				}
-			}
-		}
-		if err == nil {
-			pane.preview, err = previewSession(snapshot, b.unsent(sessionID), b.presentation())
-		}
-		pane.previewFailed = err
-		if err != nil {
-			pane.preview = nil
-		}
-		pane.picker.Element().Invalidate()
-		if pane.group != nil {
-			pane.group.Element().Invalidate()
-		}
-	})
+	pane.preview = nil
+	if err == nil {
+		pane.preview, err = previewSession(view, b.unsent(view.Info.ID), b.presentation())
+	}
+	pane.previewFailed = err
+	pane.picker.Element().Invalidate()
+	if pane.group != nil {
+		pane.group.Element().Invalidate()
+	}
 }
 
 // facts come behind what the session did. Its row has its state.

@@ -67,7 +67,7 @@ func TestEditedPromptOvertakenByAnotherClientGoesOutAfterThatRun(t *testing.T) {
 	host.Shows(t, theirs)
 	host.Shows(t, "1 queued")
 
-	if _, err := connection.CancelRun(ctx, conversation.CancelRun{SessionKey: session.Key(), RunID: admitted.RootRunID, Reason: "the other client changed its mind"}); err != nil {
+	if _, err := connection.CancelRun(ctx, protocol.CancelRunRequest{SessionKey: session.Key(), RunID: admitted.RootRunID, Reason: "the other client changed its mind"}); err != nil {
 		t.Fatal(err)
 	}
 	waitForTerminalState(t, ctx, "the overtaken prompt", func() (bool, error) {

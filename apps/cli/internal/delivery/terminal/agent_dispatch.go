@@ -243,10 +243,9 @@ func (b *sessionBrowser) checkAgentTransfer(id string) error {
 	return nil
 }
 
-func (a *app) stopAgentRun(session conversation.Session, runID, reason string) {
+func (a *app) stopAgentRun(request protocol.CancelRunRequest) {
 	b := a.sessions
-	request := conversation.CancelRun{SessionKey: session.Key(), RunID: runID, Reason: reason}
-	slot := agentStopOperation.forTarget(session.ID)
+	slot := agentStopOperation.forTarget(request.SessionID)
 	if !b.tasks.application(slot, func(ctx context.Context) (protocol.Cancellation, error) {
 		return a.runs.stopRun(ctx, pendingCancellation{request: request})
 	}, func(receipt protocol.Cancellation, err error) {

@@ -212,7 +212,7 @@ func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			request := conversation.CancelRun{SessionKey: key, RunID: args[0], Reason: reason}
+			request := protocol.CancelRunRequest{SessionKey: key, RunID: args[0], Reason: reason}
 			result, err := runtime.CancelRun(cmd.Context(), request)
 			if err != nil {
 				return about("run", args[0], err)

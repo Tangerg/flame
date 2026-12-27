@@ -71,8 +71,8 @@ type Runtime interface {
 	SettleDeletion(context.Context, string) (bool, error)
 	ReadInputDelivery(context.Context, protocol.GetInputRequest) (protocol.Delivery, error)
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
-	CancelRun(context.Context, conversation.CancelRun) (protocol.Cancellation, error)
-	CancelOpeningRun(context.Context, conversation.CancelRun, mutation.Command) (protocol.Cancellation, error)
+	CancelRun(context.Context, protocol.CancelRunRequest) (protocol.Cancellation, error)
+	CancelOpeningRun(context.Context, protocol.CancelRunRequest, mutation.Command) (protocol.Cancellation, error)
 	ListModels(context.Context) (models.Catalog, error)
 	ApprovalPolicy
 }
