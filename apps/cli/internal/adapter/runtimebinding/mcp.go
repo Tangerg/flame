@@ -53,8 +53,29 @@ func (r *Connection) TestServer(ctx context.Context, draft protocol.MCPServerDra
 	return *result, nil
 }
 
-func (r *Connection) StartAuthorization(ctx context.Context, request protocol.MCPServerTarget) (mcp.AuthorizationReference, error) {
-	result, err := r.change(ctx, "mcp.authorize", request.Server, request, r.client.AuthorizeMCPServer)
+func (r *Connection) OpenAuthorization(ctx context.Context, server protocol.MCPServer) (mcp.AuthorizationReference, error) {
+	const method = "mcp.authorize"
+	request := mcp.Target(server)
+	if server.CurrentAttemptID != "" {
+		// The directory identifies the sign-in to follow, but only the
+		// command ledger can settle a lost reply to our earlier start.
+		commands, err := r.Journal()
+		if err != nil {
+			return mcp.AuthorizationReference{}, err
+		}
+		earlier, err := commands.Find(method, server.Name)
+		if err != nil {
+			return mcp.AuthorizationReference{}, err
+		}
+		if earlier != nil {
+			delivery := r.command(method, request, r.client.AuthorizeMCPServer)
+			if _, err := commands.Withdraw(ctx, *earlier, delivery.Settlement); err != nil {
+				return mcp.AuthorizationReference{}, err
+			}
+		}
+		return mcp.AuthorizationReference{ID: server.CurrentAttemptID, Server: server.Name}, nil
+	}
+	result, err := r.change(ctx, method, request.Server, request, r.client.AuthorizeMCPServer)
 	if err != nil {
 		return mcp.AuthorizationReference{}, err
 	}

@@ -25,10 +25,7 @@ func (m *mcpScreens) AuthorizeMCPServer(argument string) error {
 			if err != nil {
 				return mcp.AuthorizationReference{}, err
 			}
-			if server.CurrentAttemptID != "" {
-				return mcp.AuthorizationReference{ID: server.CurrentAttemptID, Server: server.Name}, nil
-			}
-			return m.service.StartAuthorization(ctx, mcp.Target(server))
+			return m.service.OpenAuthorization(ctx, server)
 		},
 		func(reference mcp.AuthorizationReference, err error) {
 			if err != nil {

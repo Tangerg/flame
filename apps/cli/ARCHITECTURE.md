@@ -65,6 +65,11 @@ that sent it can compare it. A record that cannot be removed does not change how
 its command ended. The process warns when it exits, and a later one that meets
 the record asks for the end again.
 
+An MCP server can already list a pending sign-in when the reply to
+its start was lost. The connection settles any unanswered start for
+that server through the command ledger before following the listed
+attempt. The next sign-in after completion can then start afresh.
+
 [Local state](internal/adapter/localstate) has a folder for each endpoint and
 Runtime store. One terminal at a time holds `terminal/state.db`. All `flame`
 processes and editors share `commands/state.db`. A database of another schema is
