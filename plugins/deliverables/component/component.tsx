@@ -1,4 +1,4 @@
-import { Copy, Plus, Trash, Upload } from "@flame/icons/react";
+import { Copy, History, Plus, Trash, Upload } from "@flame/icons/react";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   type WorkbenchContext,
@@ -8,6 +8,7 @@ import {
 } from "@flame/component-sdk";
 import {
   Button,
+  Metadata,
   Notice,
   Checkbox,
   Disclosure,
@@ -16,8 +17,10 @@ import {
   PanelHeader,
   DialogPresence,
   Icon,
+  handoffFocus,
   MoreMenu,
   SkeletonText,
+  Spinner,
   useFocusReturn,
 } from "@flame/ui";
 import { DocumentDialog } from "./documentDialog";
@@ -26,6 +29,7 @@ import {
   ArchiveList,
   RevisionHistory,
   ArchiveReadStatus,
+  revisionLabel,
   type OpenForReading,
 } from "./archive";
 import { ImportForm } from "./importing";
@@ -64,7 +68,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
   const { openedFrom, finalFocus } = useFocusReturn();
   const [dialog, setDialog] = useState<
     | { action: "new" | "import" }
-    | { action: "copy" | "remove"; revision: string }
+    | { action: "copy" | "remove" | "restore"; revision: string }
   >();
   const menu = useRef<HTMLButtonElement>(null);
   if (state.archiveOpen && !dialog && origin) setOrigin(undefined);
@@ -87,29 +91,27 @@ function Workspace({ context, locale }: PluginComponentProps) {
     () => readCatalog(state.catalog?.value),
     [state.catalog?.value],
   );
-  const document = state.read?.value;
+  const document = state.shown;
+  const switching = document && document.revision.id !== selection?.revision;
   if (
     dialog &&
     "revision" in dialog &&
-    (dialog.revision !== document?.revision.id ||
+    (switching ||
+      dialog.revision !== document?.revision.id ||
       (dialog.action === "remove" &&
         dialog.revision !== document.document.head))
   )
     setDialog(undefined);
-  const studioDocument = useStudioDocument(state);
-  const focus =
-    state.selection?.id === studioDocument?.document.id
-      ? state.selection
-      : undefined;
-  const slideDraft = useDocumentDraft(context, "pptx", studioDocument);
-  const sheetDraft = useDocumentDraft(context, "xlsx", studioDocument);
-  const docDraft = useDocumentDraft(context, "docx", studioDocument);
+  const focus = switching ? undefined : selection;
+  const slideDraft = useDocumentDraft(context, "pptx", document);
+  const sheetDraft = useDocumentDraft(context, "xlsx", document);
+  const docDraft = useDocumentDraft(context, "docx", document);
   const inspection = useMemo(
     () => inspectRevision(document),
     [document?.inspectionJSON, document?.revision.format],
   );
   const catalogError = state.catalog?.error ?? catalog?.error;
-  const renderTarget = selection?.render;
+  const renderTarget = focus?.render;
   const preview = document && (
     <EvidencePanel
       key={JSON.stringify([
@@ -128,6 +130,14 @@ function Workspace({ context, locale }: PluginComponentProps) {
     renderTarget !== undefined || document?.revision.format === "pdf";
   const historical =
     document && document.revision.id !== document.document.head;
+  const version = document
+    ? revisionLabel(
+        state.history?.value?.known.get(document.revision.id) ??
+          document.revision,
+        locale,
+        t,
+      )
+    : "";
   const title = t("panel.title");
   const name =
     document?.document.title ??
@@ -136,7 +146,12 @@ function Workspace({ context, locale }: PluginComponentProps) {
     title;
   const reader = (
     <>
-      {document && (
+      {switching && (
+        <RecordActions>
+          <Spinner aria-label={t("common.loading")} />
+        </RecordActions>
+      )}
+      {document && !switching && (
         <RecordActions>
           {historical && (
             <Button
@@ -170,7 +185,19 @@ function Workspace({ context, locale }: PluginComponentProps) {
                 setDialog({ action: "copy", revision: document.revision.id })
               }
             />
-            {!historical && (
+            {historical ? (
+              <MoreMenu.Item
+                icon={History}
+                label={t("history.restore")}
+                disabled={state.blocked}
+                onAfterClose={() =>
+                  setDialog({
+                    action: "restore",
+                    revision: document.revision.id,
+                  })
+                }
+              />
+            ) : (
               <MoreMenu.Item
                 icon={Trash}
                 label={t("remove.action")}
@@ -187,8 +214,13 @@ function Workspace({ context, locale }: PluginComponentProps) {
           </MoreMenu>
         </RecordActions>
       )}
-      {historical && document.revision.format === "pdf" && (
-        <Notice status="default">{t("revision.historical")}</Notice>
+      {historical && (
+        <Metadata
+          style={{ display: "flex", flexWrap: "wrap", columnGap: "0.6em" }}
+        >
+          {t("revision.historical")}
+          <time dateTime={document.revision.createdAt}>{version}</time>
+        </Metadata>
       )}
       {state.link && state.link.status !== "opening" && (
         <Notice status="warning" title={t("link.unavailable")}>
@@ -201,7 +233,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
         <SkeletonText label={t("common.loading")} />
       )}
       <ArchiveReadStatus
-        read={studioDocument === document ? state.read : undefined}
+        read={switching ? undefined : state.read}
         retry={state.refresh}
         t={t}
       />
@@ -215,33 +247,33 @@ function Workspace({ context, locale }: PluginComponentProps) {
           t={t}
         />
       )}
-      {studioDocument?.revision.format === "pptx" && (
+      {document?.revision.format === "pptx" && (
         <SlideStudio
-          key={studioDocument.document.id}
+          key={document.document.id}
           state={state}
-          document={studioDocument}
+          document={document}
           {...slideDraft}
           link={focus}
           dateTime={dateTime}
           t={t}
         />
       )}
-      {studioDocument?.revision.format === "docx" && (
+      {document?.revision.format === "docx" && (
         <DocumentStudio
-          key={studioDocument.document.id}
+          key={document.document.id}
           state={state}
-          document={studioDocument}
+          document={document}
           {...docDraft}
           link={focus}
           dateTime={dateTime}
           t={t}
         />
       )}
-      {studioDocument?.revision.format === "xlsx" && (
+      {document?.revision.format === "xlsx" && (
         <WorkbookStudio
-          key={studioDocument.document.id}
+          key={document.document.id}
           state={state}
-          document={studioDocument}
+          document={document}
           {...sheetDraft}
           link={focus}
           dateTime={dateTime}
@@ -252,6 +284,10 @@ function Workspace({ context, locale }: PluginComponentProps) {
         <Disclosure summary={t("history.title")}>
           <RevisionHistory
             state={state}
+            onOpen={(value, trigger) => {
+              handoffFocus(trigger, body.current);
+              state.open(value);
+            }}
             dateTime={dateTime}
             t={t}
             inspection={inspection.value}
@@ -301,7 +337,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
           ? undefined
           : {
               id: selection?.id ?? "link",
-              view: selection?.revision,
+              view: document?.revision.id ?? selection?.revision,
               row: origin,
               title: name,
               backLabel: t("list.back"),
@@ -367,6 +403,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
         {dialog && "revision" in dialog && document && (
           <DocumentDialog
             action={dialog.action}
+            version={version}
             state={state}
             document={document}
             menu={menu}
@@ -417,19 +454,6 @@ function ViewedRevision({
       )}
     </>
   );
-}
-
-// An editor keeps the revision it shows while another revision of the same
-// document is read, so it stays mounted and keeps its place.
-function useStudioDocument(state: DeliverablesState): DocumentRead | undefined {
-  const document = state.read?.value;
-  const [last, setLast] = useState(document);
-  if (document && document !== last) setLast(document);
-  if (document) return document;
-  return state.read?.error === undefined &&
-    last?.document.id === state.selection?.id
-    ? last
-    : undefined;
 }
 
 function useDocumentDraft<Format extends DraftFormat>(

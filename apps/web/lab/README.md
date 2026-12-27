@@ -83,6 +83,11 @@ captured link:
   changed on both sides and another has been removed. Close and reopen the
   document before updating the draft. Check that the choices survived and
   that the two remaining paragraphs are accounted for.
+  With `&documents=versions`, open **Dispatch notes** and compare the two
+  consecutive paragraph changes. Page through **Revision history**, compare
+  against the import, then go back a page. Open the edit ending in `121212`
+  before comparing against it. Its text loads slowly. Check that its timestamp
+  and text appear together, then verify its short ID in the restore dialog.
   With `&documents=lost`, open **Operation details** after the first comment,
   review or suggestion decision loses its response. Recover it and check
   that a newer draft survives. With `&documents=conflict`, another reply

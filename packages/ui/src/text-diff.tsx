@@ -88,6 +88,19 @@ function compareWords({ original, revised, locale }: InlineDiffProps) {
   }
   const changes = diffArrays(tokens(original), tokens(revised), budget);
   if (!changes) return;
+  let shared = 0;
+  let deleted = 0;
+  let inserted = 0;
+  for (const { value, added, removed } of changes) {
+    for (const token of value) {
+      if (!/[\p{L}\p{N}]/u.test(token)) continue;
+      if (removed) deleted++;
+      else if (added) inserted++;
+      else shared++;
+    }
+  }
+  if (shared < deleted && shared < inserted)
+    return <Replacement original={original} revised={revised} stacked />;
   const parts: ReactNode[] = [];
   let before = "";
   let after = "";

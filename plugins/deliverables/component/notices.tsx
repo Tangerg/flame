@@ -274,13 +274,7 @@ export function Notices({
       )}
       {notice?.kind === "command" && (
         <>
-          <Metadata>
-            {notice.method === METHODS.review
-              ? t("review.recorded")
-              : t("command.complete", {
-                  action: commandLabel(notice.method, t),
-                })}
-          </Metadata>
+          <Metadata>{t(notice.message)}</Metadata>
           {notice.asset && (
             <Button
               disabled={!!state.transfer}

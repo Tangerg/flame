@@ -89,18 +89,18 @@ Declare the component's scope and placement together. Supply an English
 `title` and optional `localizedTitles` for entries visible before code loads.
 Use `locale` with `useTranslator` and formatters for mounted content.
 
-| Need | Placement or selector |
-| --- | --- |
-| A navigable view | `workspaceView` or a client-scoped `projectView` |
-| A settings entry | `settingsPane` with an optional `settingsIntent` for direct navigation |
-| An action on captured changes | `workspaceChangesAction` targeting a workspace view in this release |
-| An action on a selected Session | `sessionAction` with `context.sessionTarget` and `SessionActionInput` |
-| Session context | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
-| An appearance editor | `customThemeEditor` for the selected installation |
-| An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector |
-| A file or recorded Tool result | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools |
-| A background registration | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench |
-| A component supplied to another package | `export` through a declared point value |
+| Need                                        | Placement or selector                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| A navigable view                            | `workspaceView` or a client-scoped `projectView`                                                                    |
+| A settings entry                            | `settingsPane` with an optional `settingsIntent` for direct navigation                                              |
+| An action on captured changes               | `workspaceChangesAction` targeting a workspace view in this release                                                 |
+| An action on a selected Session             | `sessionAction` with `context.sessionTarget` and `SessionActionInput`                                               |
+| Session context                             | `sessionSummary`, `composerStatus`, `transcriptRail`, `transcriptSearch` or `goalEditor` with its declared workflow |
+| An appearance editor                        | `customThemeEditor` for the selected installation                                                                   |
+| An interactive block in an assistant answer | `assistantBlockRenderer` with `session` scope and an exact `markdownFence` selector                                 |
+| A file or recorded Tool result              | `fileExtension`, `builtInTool`, `resultShape` or `pluginTool` with the name of one of the plugin's own Tools        |
+| A background registration                   | `clientEffect` per installation or `sharedClientEffect` once per package and contribution in the workbench          |
+| A component supplied to another package     | `export` through a declared point value                                                                             |
 
 Choose the props for the capture. `SessionComponentProps` exposes the
 captured history, session reads and authorized commands. A
@@ -119,13 +119,13 @@ and restricts each nested use to its ancestors. The SDK projects the
 delegated `runtime.describe` methods. The Runtime checks the captured
 target again on every request.
 
-| Resource | Granted operations |
-| --- | --- |
-| `files` | List, search and read files of the captured workspace |
-| `changes` | Read changes and diffs of that workspace |
+| Resource       | Granted operations                                                          |
+| -------------- | --------------------------------------------------------------------------- |
+| `files`        | List, search and read files of the captured workspace                       |
+| `changes`      | Read changes and diffs of that workspace                                    |
 | `repositories` | Resolve an explicit host path, inspect a checkout and look up one workspace |
-| `tasks` | Read, create, preview, hand off, release and observe tasks |
-| `taskSessions` | List or start sessions only in ready task workspaces |
+| `tasks`        | Read, create, preview, hand off, release and observe tasks                  |
+| `taskSessions` | List or start sessions only in ready task workspaces                        |
 
 Only a workspace view can request cross-workspace resources. A changes
 action receives `changes`. Workspace navigation for a task session checks
@@ -194,7 +194,9 @@ through `context.interaction`. Use `context.message` for the original message.
   runs again. Any other failure rejects.
 - Use one `CursorPager` per captured query, `move` for navigation and `refresh`
   for invalidation. `PageControls` leads from the list to the pages before and
-  after it.
+  after it. Pass `start={{ page: read.cursors.length, first }}` with a ref
+  to the first visible record to continue reading there after a page turn.
+  A refresh or a failed request leaves the reader in place.
 
 ## Call an installed contribution
 
@@ -206,7 +208,11 @@ method maps, use the installation ID from the binding.
 
 ```ts
 import { bindOperations, type OperationContext } from "@flame/component-sdk";
-import { CAPABILITY_JSON, type MethodInputs, type MethodOutputs } from "./methods.generated";
+import {
+  CAPABILITY_JSON,
+  type MethodInputs,
+  type MethodOutputs,
+} from "./methods.generated";
 
 export function operations(context: OperationContext) {
   if (!context.binding) throw new Error("missing contribution binding");

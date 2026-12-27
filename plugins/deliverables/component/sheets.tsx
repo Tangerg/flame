@@ -398,7 +398,7 @@ export function WorkbookStudio({
                 commit();
               } else if (event.key === "Escape") edit(undefined);
             }}
-            readOnly={!editable || !!focusLock}
+            readOnly={(!editable && editing?.source !== "bar") || !!focusLock}
           />
           {focusLock && <Metadata>{t(`sheets.locked.${focusLock}`)}</Metadata>}
           <Grid

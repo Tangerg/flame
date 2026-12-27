@@ -158,9 +158,6 @@ export function DraftReview<T, Operation>({
 
   return (
     <>
-      {newer && !draft && !live.switching && (
-        <Notice>{t("draft.historical")}</Notice>
-      )}
       {editedDraft && newer && !saving && (
         <Notice status="warning">{t("draft.newer")}</Notice>
       )}

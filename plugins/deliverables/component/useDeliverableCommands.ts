@@ -21,8 +21,13 @@ const commandMethods = (
 );
 
 interface CommandEffect {
-  // An announced result the notice offers to open.
-  notice?: "asset" | "revision" | "command";
+  notice?:
+    | "asset"
+    | "revision"
+    | "preview.ready"
+    | "review.recorded"
+    | "remove.deleted"
+    | "import.discarded";
   reload: "views" | "uploads" | "none";
   // Commands that author a document carry the current project scope.
   scoped?: true;
@@ -58,10 +63,10 @@ export const COMMAND_EFFECTS: Record<CommandMethod, CommandEffect> = {
   [METHODS.suggest]: { reload: "views" },
   [METHODS.settle]: { reload: "views" },
   [METHODS.export]: { notice: "asset", reload: "none" },
-  [METHODS.render]: { notice: "command", reload: "views" },
-  [METHODS.review]: { notice: "command", reload: "views" },
-  [METHODS.remove]: { notice: "command", reload: "views" },
-  [METHODS.discard]: { notice: "command", reload: "uploads" },
+  [METHODS.render]: { notice: "preview.ready", reload: "views" },
+  [METHODS.review]: { notice: "review.recorded", reload: "views" },
+  [METHODS.remove]: { notice: "remove.deleted", reload: "views" },
+  [METHODS.discard]: { notice: "import.discarded", reload: "uploads" },
   [METHODS.upload]: { reload: "uploads" },
   [METHODS.append]: { reload: "none" },
 };

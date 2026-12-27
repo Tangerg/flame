@@ -8,9 +8,14 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
 
 - Each revision retains its native bytes. Editing requires the expected head
   and creates a revision. If the head moves, inspect the conflicts before
-  applying your draft. **Restore** publishes a copy of an older revision at the
-  head and retains intervening history. To branch, create a new document from
-  the selected revision.
+  applying your draft.
+- Open **Revision history** to read earlier versions. For Office files,
+  **Changes** can compare the open version with an earlier one from any
+  history page you have loaded. Search by date, operation or revision ID.
+  A short ID distinguishes matching operations in the same second.
+- On an earlier version, open the menu and choose **Restore this version**.
+  Check the version before confirming. Restoring creates a new version
+  and keeps intervening history. To branch, make a copy instead.
 - Draft controls stay below the document as you scroll. **Compare** lets
   you choose which version to keep for each conflicting edit and confirm
   any changes that lost their targets. With local storage available, those

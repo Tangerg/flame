@@ -151,6 +151,12 @@ export function RevisionChanges<T, Operation>({
   const { comparison } = live;
   const before = comparison.read?.value;
   const after = live.read?.value;
+  const locale = dateTime.resolvedOptions().locale;
+  const options = comparison.choices.map((revision) => ({
+    value: revision.id,
+    label: revisionLabel(revision, locale, t),
+    keywords: [revision.id, revision.createdAt],
+  }));
   return (
     <Disclosure
       triggerRef={comparison.trigger}
@@ -166,12 +172,15 @@ export function RevisionChanges<T, Operation>({
             aria-label={t("changes.base")}
             value={comparison.base}
             onValueChange={(value) => comparison.choose(value)}
-            options={comparison.choices.map(({ id, revision }) => ({
-              value: id,
-              label: revision
-                ? revisionLabel(revision, dateTime, t)
-                : id.slice(0, 12),
-            }))}
+            search={{
+              label: t("history.search"),
+              empty: t("common.noMatches"),
+            }}
+            options={
+              options.length
+                ? options
+                : [{ value: comparison.base, label: t("changes.previous") }]
+            }
           />
           {comparison.read?.error !== undefined && (
             <Notice

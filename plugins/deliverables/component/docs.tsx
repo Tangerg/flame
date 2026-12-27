@@ -274,13 +274,15 @@ export function DocumentStudio({
             }
           }}
         >
-          <Button
-            disabled={!live.editable}
-            onClick={() => insertAfter(undefined)}
-            variant="ghost"
-          >
-            {t("docs.insertStart")}
-          </Button>
+          {live.viewed === live.head && (
+            <Button
+              disabled={!live.editable}
+              onClick={() => insertAfter(undefined)}
+              variant="ghost"
+            >
+              {t("docs.insertStart")}
+            </Button>
+          )}
           <div
             ref={body}
             tabIndex={-1}

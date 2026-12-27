@@ -16,7 +16,14 @@ import {
 } from "@flame/component-sdk";
 import { METHODS } from "../contracts/methods";
 import { LIMITS } from "../contracts/limits";
-import type { Asset, CommandMethod, Notice, Revision } from "./types";
+import type {
+  Asset,
+  CommandMethod,
+  DocumentRead,
+  Notice,
+  Revision,
+  RevisionSummary,
+} from "./types";
 import { bindDeliverableOperations } from "./operations";
 import { useProjections } from "./useProjections";
 import {
@@ -26,7 +33,31 @@ import {
 import { useAssetSave } from "./useAssetSave";
 import { useCommentDrafts, useReviewDrafts } from "./annotationDrafts";
 import { DocumentNavigation, type Selection } from "./documentNavigation";
-import { type MethodOutputs } from "./methods.generated";
+
+interface RevisionPage {
+  entries: RevisionSummary[];
+  known: ReadonlyMap<string, RevisionSummary>;
+  next?: string;
+}
+
+function distinguishVersions(known: Map<string, RevisionSummary>) {
+  const groups = Map.groupBy(known.values(), ({ createdAt, operation }) => {
+    const second = new Date(createdAt).setMilliseconds(0);
+    return operation + " " + (Number.isFinite(second) ? second : createdAt);
+  });
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    let length = 6;
+    while (
+      new Set(group.map(({ id }) => id.slice(0, length))).size < group.length
+    )
+      length++;
+    for (const entry of group) {
+      const code = entry.id.slice(0, length);
+      if (entry.code !== code) known.set(entry.id, { ...entry, code });
+    }
+  }
+}
 
 function commandNotice(
   method: CommandMethod,
@@ -35,10 +66,16 @@ function commandNotice(
   const notice = COMMAND_EFFECTS[method].notice;
   if (!notice) return undefined;
   if (notice === "asset")
-    return { kind: "command", method, asset: result as Asset };
-  if (notice === "revision")
-    return { kind: "command", method, revision: result as Revision };
-  return { kind: "command", method };
+    return { kind: "command", message: "export.ready", asset: result as Asset };
+  if (notice === "revision") {
+    const revision = result as Revision;
+    return {
+      kind: "command",
+      message: `result.${revision.operation}`,
+      revision,
+    };
+  }
+  return { kind: "command", message: notice };
 }
 
 export function useDeliverables(context: WorkbenchContext) {
@@ -100,25 +137,50 @@ export function useDeliverables(context: WorkbenchContext) {
   );
   const archiveOpen = navigation.archiveOpen();
   const selectedDocument = selection?.id;
-  const historyPager = useMemo(
-    () =>
-      new CursorPager<MethodOutputs[typeof METHODS.history]>(
-        signal,
-        selectedDocument
-          ? (before, readSignal) =>
-              operations.query(
-                METHODS.history,
-                {
-                  id: selectedDocument,
-                  limit: LIMITS.pageSize,
-                  ...(before ? { before } : {}),
-                },
-                readSignal,
-              )
-          : undefined,
-      ),
-    [signal, operations, selectedDocument],
-  );
+  const requested = values[METHODS.read];
+  const read =
+    requested?.input.id === selectedDocument &&
+    requested?.input.revision === selection?.revision
+      ? requested
+      : undefined;
+  const [previous, present] = useState<DocumentRead>();
+  const shown =
+    previous &&
+    previous.document.id === selectedDocument &&
+    previous.revision.format !== "pdf" &&
+    previous.revision.id !== read?.value?.revision.id &&
+    read?.error === undefined
+      ? previous
+      : read?.value;
+  if (previous !== shown) present(shown);
+  const historyPager = useMemo(() => {
+    const pager: CursorPager<RevisionPage> = new CursorPager<RevisionPage>(
+      signal,
+      selectedDocument
+        ? async (before, readSignal) => {
+            const page = await operations.query(
+              METHODS.history,
+              {
+                id: selectedDocument,
+                limit: LIMITS.pageSize,
+                ...(before ? { before } : {}),
+              },
+              readSignal,
+            );
+            const known = new Map(pager.snapshot()?.value?.known);
+            for (const { id, parent, createdAt, operation } of page.entries)
+              known.set(id, { id, parent, createdAt, operation });
+            distinguishVersions(known);
+            return {
+              entries: page.entries.map(({ id }) => known.get(id)!),
+              known,
+              next: page.next,
+            };
+          }
+        : undefined,
+    );
+    return pager;
+  }, [signal, operations, selectedDocument]);
   const history = useSyncExternalStore(
     historyPager.subscribe,
     historyPager.snapshot,
@@ -271,11 +333,9 @@ export function useDeliverables(context: WorkbenchContext) {
     catalog: values[METHODS.catalog],
     list,
     uploads: values[METHODS.uploads],
-    read:
-      values[METHODS.read]?.input.id === selection?.id &&
-      values[METHODS.read]?.input.revision === selection?.revision
-        ? values[METHODS.read]
-        : undefined,
+    read,
+    shown,
+    present,
     history,
     threads:
       values[METHODS.threads]?.input.id === selection?.id

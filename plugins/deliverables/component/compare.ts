@@ -245,47 +245,77 @@ export type BlockChange =
 
 const SIMILAR = 0.5;
 
-export function compareBlocks(
-  before: DocumentLayout,
-  after: DocumentLayout,
-): BlockChange[] {
-  const result: BlockChange[] = [];
+function refineBlocks(
+  alignment: Pair<BlockView>[],
+  align: (removed: BlockView[], added: BlockView[]) => Pair<BlockView>[],
+) {
+  const result: Pair<BlockView>[] = [];
   let removed: BlockView[] = [];
   let added: BlockView[] = [];
   const flush = () => {
     if (!removed.length && !added.length) return;
-    const single = removed.length === 1 && added.length === 1;
-    for (const pair of pairs(
-      removed,
-      added,
-      (left, right) =>
-        left.kind === right.kind &&
-        ((single && left.kind === "paragraph") ||
-          similarity(blockText(left), blockText(right)) >= SIMILAR),
-    )) {
-      if (pair.before === undefined)
-        result.push({ type: "added", block: pair.after });
-      else if (pair.after === undefined)
-        result.push({ type: "removed", block: pair.before });
-      else if (pair.before.expect !== pair.after.expect)
-        result.push({
-          type: "changed",
-          block: pair.after,
-          before: pair.before,
-        });
+    if (removed.length && added.length) {
+      for (const pair of align(removed, added)) result.push(pair);
+    } else {
+      for (const before of removed) result.push({ before });
+      for (const after of added) result.push({ after });
     }
     removed = [];
     added = [];
   };
-  for (const pair of pairs(
-    before.blocks,
-    after.blocks,
-    (a, b) => a.expect === b.expect,
-  )) {
+  for (const pair of alignment) {
     if (pair.before === undefined) added.push(pair.after);
     else if (pair.after === undefined) removed.push(pair.before);
-    else flush();
+    else {
+      flush();
+      result.push(pair);
+    }
   }
   flush();
   return result;
+}
+
+function replacementPairs(
+  removed: BlockView[],
+  added: BlockView[],
+): Pair<BlockView>[] {
+  if (
+    removed.length === added.length &&
+    removed.every(
+      (block, i) =>
+        block.kind === "paragraph" && added[i]!.kind === "paragraph",
+    )
+  )
+    return removed.map((before, i) => ({ before, after: added[i]! }));
+  return [
+    ...removed.map((before) => ({ before })),
+    ...added.map((after) => ({ after })),
+  ];
+}
+
+export function compareBlocks(
+  before: DocumentLayout,
+  after: DocumentLayout,
+): BlockChange[] {
+  const exact = pairs(
+    before.blocks,
+    after.blocks,
+    (a, b) => a.expect === b.expect,
+  );
+  const aligned = refineBlocks(exact, (removed, added) => {
+    const similar = pairs(
+      removed,
+      added,
+      (left, right) =>
+        left.kind === right.kind &&
+        similarity(blockText(left), blockText(right)) >= SIMILAR,
+    );
+    return refineBlocks(similar, replacementPairs);
+  });
+  return aligned.flatMap((pair): BlockChange[] => {
+    if (!pair.before) return [{ type: "added", block: pair.after }];
+    if (!pair.after) return [{ type: "removed", block: pair.before }];
+    if (pair.before.expect === pair.after.expect) return [];
+    return [{ type: "changed", block: pair.after, before: pair.before }];
+  });
 }

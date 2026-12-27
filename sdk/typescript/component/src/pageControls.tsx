@@ -1,4 +1,5 @@
-import { Button, Toolbar } from "@flame/ui";
+import { useLayoutEffect, useRef, type RefObject } from "react";
+import { Button, Toolbar, handoffFocus } from "@flame/ui";
 import type { PageDirection } from "./cursorPager";
 import type { Translate } from "./translate";
 
@@ -8,6 +9,7 @@ export function PageControls({
   previous,
   next,
   loading,
+  start,
   onMove,
   t,
 }: {
@@ -16,16 +18,23 @@ export function PageControls({
   previous: boolean;
   next: boolean;
   loading?: boolean;
+  start?: { page: number; first: RefObject<HTMLElement | null> };
   onMove(direction: PageDirection): void;
   t: Translate;
 }) {
+  const controls = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const target = start?.first.current;
+    if (controls.current && target && handoffFocus(controls.current, target))
+      target.scrollIntoView({ block: "center" });
+  }, [start?.page, start?.first]);
   if (!previous && !next) return null;
   const pages = [
     { to: "previous", exists: previous, name: t("common.previousPage") },
     { to: "next", exists: next, name: t("common.nextPage") },
   ] as const;
   return (
-    <Toolbar label={label}>
+    <Toolbar ref={controls} label={label}>
       {pages.map(({ to, exists, name }) => (
         <Button
           key={to}

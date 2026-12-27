@@ -364,7 +364,8 @@ either direction. A radius handle also takes its horizontal `center` and
 tracks pointer distance from that center. The owner supplies a bounded
 value and keyboard step and snaps changes using the associated control.
 
-`TextDiff` computes a word comparison in the reader's locale. For code it
+`TextDiff` computes a word comparison in the reader's locale. When most
+words on both sides change, it shows the two versions on separate lines. For code it
 uses the Host's diff and source renderers. The changes view copies the
 revision, the original view copies the original. Long results scroll within
 the reader. Both full versions remain available when the edit budget is

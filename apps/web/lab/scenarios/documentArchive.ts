@@ -86,6 +86,16 @@ export const DOCUMENTS: Document[] = [
   },
 ];
 
+const dispatchVersions = Array.from({ length: 34 }, (_, i) => String(i + 10).repeat(32));
+const dispatch: Document = {
+  id: "fa".repeat(32),
+  head: dispatchVersions[0]!,
+  title: "Dispatch notes.docx",
+  format: "docx",
+  project: PROJECT,
+  createdAt: ago(dispatchVersions.length),
+};
+
 function history(doc: Document): Revision[] {
   const previous =
     doc.format === "pptx" ? "2".repeat(64) : doc.format === "docx" ? "3".repeat(64) : undefined;
@@ -105,15 +115,20 @@ function history(doc: Document): Revision[] {
       native: { id, filename, mime: MIME[doc.format], size, sha256: id },
     };
   }
+  if (doc === dispatch)
+    return dispatchVersions.map((id, i) => ({
+      ...revision(id, dispatchVersions[i + 1]),
+      createdAt: ago(i === 2 ? 2 : i + 1),
+    }));
   return [revision(doc.head, previous), ...(previous ? [revision(previous)] : [])];
 }
 
-function wordLayout(lines: string[], offset = 0) {
+function wordLayout(lines: string[], versions?: string[]) {
   return {
     blocks: lines.map((text, i) => ({
       kind: "paragraph",
       id: "p" + i,
-      expect: String(i ? i + offset : i).repeat(64),
+      expect: (versions?.[i] ?? String(i)).padEnd(64, "f"),
       style: i ? "Normal" : "Heading1",
       list: false,
       runs: [{ id: "run" + i, text, bold: i === 0, italic: false, underline: false }],
@@ -128,7 +143,7 @@ const earlierOffer = wordLayout(
     "The price stays fixed until the end of 2026.",
     "The trial lasts 30 days.",
   ],
-  3,
+  ["0", "4", "5", "6"],
 );
 
 const layouts = {
@@ -216,6 +231,17 @@ const earlierTitle = "Downtime costs";
 
 function documentLayout(doc: Document, revision: Revision) {
   if (doc.format === "pdf") return;
+  if (doc === dispatch) {
+    const last = "Send tracking details by email.";
+    const i = dispatchVersions.indexOf(revision.id);
+    if (i === 0) return wordLayout(["Delivery window", "Orders close at noon.", last]);
+    if (i === 1)
+      return wordLayout(["Shipping schedule", "Freeze the list at 9 am.", last], ["3", "4", "2"]);
+    return wordLayout(
+      ["Shipping schedule", `Pack ${60 - i} orders.`, "Check the loading bay.", last],
+      ["3", revision.id, "5", "2"],
+    );
+  }
   if (doc.format === "docx" && revision.id !== doc.head) return earlierOffer;
   if (doc.format !== "pptx" || revision.id === doc.head) return layouts[doc.format];
   const previous = structuredClone(layouts.pptx);
@@ -399,6 +425,7 @@ const DOCUMENT_STATES = [
   "conflict",
   "suggestions",
   "drafts",
+  "versions",
   "reviews",
   "page-failed",
   "linked",
@@ -520,6 +547,7 @@ export class VisualDocuments {
   }
 
   async call({ operation, input }: CallPluginRequest): Promise<unknown> {
+    const documents = this.state === "versions" ? [dispatch, ...DOCUMENTS] : DOCUMENTS;
     switch (operation) {
       case METHODS.catalog:
         return {
@@ -547,15 +575,17 @@ export class VisualDocuments {
           entries:
             this.state === "empty"
               ? []
-              : DOCUMENTS.filter((doc) => !project || doc.project === project).map((doc) => ({
-                  ...doc,
-                  openThreads: this.#threads.filter(
-                    (thread) => thread.documentId === doc.id && thread.status === "open",
-                  ).length,
-                  pendingSuggestions: this.#suggestions.filter(
-                    (item) => item.documentId === doc.id && item.status === "pending",
-                  ).length,
-                })),
+              : documents
+                  .filter((doc) => !project || doc.project === project)
+                  .map((doc) => ({
+                    ...doc,
+                    openThreads: this.#threads.filter(
+                      (thread) => thread.documentId === doc.id && thread.status === "open",
+                    ).length,
+                    pendingSuggestions: this.#suggestions.filter(
+                      (item) => item.documentId === doc.id && item.status === "pending",
+                    ).length,
+                  })),
         } satisfies Result<"list">;
       }
       case METHODS.uploads:
@@ -579,17 +609,22 @@ export class VisualDocuments {
         operation,
       );
     const { id, revision: version } = input as ReadV1Input;
-    const doc = DOCUMENTS.find((item) => item.id === id);
+    const doc = documents.find((item) => item.id === id);
     if (!doc || this.state === "empty")
       return refuse("not_found", "Document not found.", operation);
     const revisions = history(doc);
     const revision = revisions.find((entry) => entry.id === (version ?? doc.head));
     if (!revision) return refuse("not_found", "Revision not found.", operation);
     switch (operation) {
-      case METHODS.history:
+      case METHODS.history: {
+        const { before, limit } = input as HistoryV1Input;
+        const start = Number(before ?? 0);
+        const end = start + Number(limit);
         return {
-          entries: revisions.slice(0, Number((input as HistoryV1Input).limit)),
+          entries: revisions.slice(start, end),
+          ...(end < revisions.length && { next: String(end).padStart(16, "0") }),
         } satisfies Result<"history">;
+      }
       case METHODS.threads: {
         const { status, limit, before } = input as ThreadsV1Input;
         const matching = this.#threads.filter(
@@ -709,6 +744,8 @@ export class VisualDocuments {
       case METHODS.blocks:
       case METHODS.slides:
       case METHODS.sheets:
+        if (doc === dispatch && revision.id === dispatchVersions[2])
+          await new Promise((resolve) => setTimeout(resolve, 1600));
         if (doc.format !== "pdf")
           return {
             document: doc,

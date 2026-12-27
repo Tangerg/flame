@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod/v4";
 import { ChevronDown } from "@flame/icons/react";
 import { type ComposerReference, type Translate } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import { Button, Icon, Metadata, copyText, Dropdown } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
-import type { DocumentRead, Revision } from "./types";
+import type { DocumentRead, Revision, RevisionSummary } from "./types";
 import {
   DELIVERABLES_VIEW,
   encodeTarget,
@@ -29,6 +29,8 @@ export type LiveState = Pick<
   | "history"
   | "open"
   | "operations"
+  | "present"
+  | "read"
   | "refresh"
   | "run"
   | "selection"
@@ -52,15 +54,11 @@ function useProjection<T>(
   schema: z.ZodType<T>,
 ) {
   const [entries, setEntries] = useState<Record<string, ProjectionRead<T>>>({});
-  const active = useRef<string | undefined>(undefined);
-  const owner = useMemo(() => new AbortController(), []);
-  useEffect(() => () => owner.abort(), [owner]);
-  const key = wanted.join(" ");
+  const next = wanted.find((revision) => !entries[revision]);
   useEffect(() => {
-    const next = wanted.find((revision) => !entries[revision]);
-    if (!next || active.current) return;
-    active.current = next;
-    const lifetime = AbortSignal.any([state.signal, owner.signal]);
+    if (!next) return;
+    const request = new AbortController();
+    const lifetime = AbortSignal.any([state.signal, request.signal]);
     void state.operations
       .query(method, { id: documentId, revision: next }, lifetime)
       .then((result): ProjectionRead<T> => {
@@ -70,11 +68,11 @@ function useProjection<T>(
       })
       .catch((error: unknown): ProjectionRead<T> => ({ error }))
       .then((read) => {
-        active.current = undefined;
         if (!lifetime.aborted)
           setEntries((current) => ({ ...current, [next]: read }));
       });
-  }, [key, entries, documentId, owner, state.operations, state.signal]);
+    return () => request.abort();
+  }, [next, documentId, method, schema, state.operations, state.signal]);
   return {
     get: (revision: string) => entries[revision],
     retry: (revision: string) =>
@@ -85,19 +83,17 @@ function useProjection<T>(
   };
 }
 
-// An editor shows one revision with its projection. A newly read revision
-// replaces it once its projection is read and no text entry is open, so
-// following the head or saving keeps the editor's place.
-function useShownRevision<T>(
+// Move the reader and its actions together once the next layout is ready.
+function useRevisionLayouts<T>(
   state: LiveState,
-  incoming: DocumentRead,
+  shown: DocumentRead,
   draft: { base: string; operations: unknown[] } | undefined,
   method: ProjectionMethod,
   schema: z.ZodType<T>,
   holding: boolean,
   comparedWith: (revision: Revision) => string | undefined,
 ) {
-  const [shown, setShown] = useState(incoming);
+  const incoming = state.read?.value ?? shown;
   const viewed = shown.revision.id;
   const pending =
     draft && draft.base !== viewed && draft.operations.length
@@ -108,26 +104,23 @@ function useShownRevision<T>(
     state,
     shown.document.id,
     [
-      ...new Set(
-        [
-          incoming.revision.id,
-          viewed,
-          pending,
-          compared,
-          comparedWith(incoming.revision),
-        ].filter((revision) => revision !== undefined),
-      ),
-    ],
+      incoming.revision.id,
+      viewed,
+      pending,
+      compared,
+      comparedWith(incoming.revision),
+    ].filter((revision) => revision !== undefined),
     method,
     schema,
   );
-  if (incoming !== shown && !holding && projections.get(incoming.revision.id))
-    setShown(incoming);
+  const next = projections.get(incoming.revision.id);
+  useLayoutEffect(() => {
+    if (incoming !== shown && !holding && next) state.present(incoming);
+  }, [incoming, shown, holding, next, state.present]);
   const read = projections.get(viewed);
   const baseRead = pending ? projections.get(pending) : undefined;
   const comparedRead = compared ? projections.get(compared) : undefined;
   return {
-    shown,
     pending,
     read,
     baseRead,
@@ -144,25 +137,29 @@ function useShownRevision<T>(
   };
 }
 
-// The revisions before one, nearest first. History is paged newest first, so
-// the chain ends where the loaded page does; the parent is always known.
-function lineage(revision: Revision, history: readonly Revision[]) {
-  const known = new Map(history.map((entry) => [entry.id, entry]));
-  const chain: { id: string; revision?: Revision }[] = [];
-  for (let id = revision.parent; id; id = known.get(id)?.parent)
-    chain.push({ id, revision: known.get(id) });
+function lineage(
+  revision: Revision,
+  known?: ReadonlyMap<string, RevisionSummary>,
+) {
+  const chain: RevisionSummary[] = [];
+  let id = revision.parent;
+  while (id) {
+    const entry = known?.get(id);
+    if (!entry) break;
+    chain.push(entry);
+    id = entry.parent;
+  }
   return chain;
 }
 
-// The editor follows the head while it shows the head, or a head it followed,
-// and holds no unsaved draft. A revision the user opens that is not the head
-// stays put.
+// Follow the head only while no field or draft needs the previous version.
+// A historical version opened explicitly stays put.
 function useFollowHead(
   state: LiveState,
   documentId: string,
   viewed: string,
   head: string,
-  dirty: boolean,
+  hold: boolean,
 ) {
   const tracking = useRef<{
     viewed: string;
@@ -175,14 +172,12 @@ function useFollowHead(
       viewed === before.viewed || viewed === before.target
         ? before.following
         : viewed === head;
-    const target = following && !dirty && head !== viewed ? head : undefined;
+    const target = following && !hold && head !== viewed ? head : undefined;
     tracking.current = { viewed, target, following };
     if (target) state.open({ id: documentId, revision: target });
-  }, [viewed, head, dirty]);
+  }, [viewed, head, hold]);
 }
 
-// The draft records intent against the shown revision; edits apply only while
-// it is the selected head, and saving re-checks it as the precondition.
 export function useLiveEditor<T, Operation>(
   state: LiveState,
   {
@@ -216,14 +211,14 @@ export function useLiveEditor<T, Operation>(
     trigger?.focus({ preventScroll: true });
     trigger?.scrollIntoView({ block: "start" });
   }, [selection, document.revision.id]);
-  const history = state.history?.value?.entries ?? [];
+  const history = state.history?.value?.known;
   const comparedWith = (revision: Revision) =>
     comparing.open
       ? (lineage(revision, history).find(({ id }) => id === comparing.base)
           ?.id ?? revision.parent)
       : undefined;
-  const { shown, pending, read, baseRead, compared, comparedRead, retry } =
-    useShownRevision(
+  const { pending, read, baseRead, compared, comparedRead, retry } =
+    useRevisionLayouts(
       state,
       document,
       draft,
@@ -232,9 +227,9 @@ export function useLiveEditor<T, Operation>(
       holding,
       comparedWith,
     );
-  const documentId = shown.document.id;
-  const head = shown.document.head;
-  const viewed = shown.revision.id;
+  const documentId = document.document.id;
+  const head = document.document.head;
+  const viewed = document.revision.id;
   const switching = state.selection?.revision !== viewed;
   const setDraft = (
     next: Draft<Operation> | undefined | DraftUpdate<Operation>,
@@ -258,7 +253,7 @@ export function useLiveEditor<T, Operation>(
     !saving &&
     pending === undefined;
   const dirty = !!draft?.operations.length;
-  useFollowHead(state, documentId, viewed, head, dirty);
+  useFollowHead(state, documentId, viewed, head, dirty || holding);
 
   const save = async () => {
     if (!draft || !dirty || !editable) return;
@@ -296,7 +291,7 @@ export function useLiveEditor<T, Operation>(
   };
 
   return {
-    document: shown,
+    document,
     blocked: state.blocked,
     documentId,
     head,
@@ -317,14 +312,14 @@ export function useLiveEditor<T, Operation>(
       setOpen: (open: boolean) =>
         setComparing((current) => ({ ...current, open })),
       base: compared,
-      choices: lineage(shown.revision, history),
+      choices: lineage(document.revision, history),
       choose: (base: string) => setComparing({ open: true, base }),
       read: comparedRead,
     },
     open: (revision: string) => state.open({ id: documentId, revision }),
     retry,
     apply: (change: (draft: Draft<Operation>) => Draft<Operation>) => {
-      if (!editable) return;
+      if (!editable && !holding) return;
       setDraft((current) => {
         if (current?.base === viewed) return change(current);
         if (current?.operations.length) return current;
