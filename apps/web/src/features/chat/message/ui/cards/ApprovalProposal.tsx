@@ -246,18 +246,8 @@ export function ApprovalProposal({
             )}
             {extra !== undefined &&
               (command || patch || replacement ? (
-                <Disclosure defaultOpen>
-                  <Disclosure.Heading>
-                    <Disclosure.Trigger>
-                      {t("approval.args.additional")}
-                      <Disclosure.Indicator />
-                    </Disclosure.Trigger>
-                  </Disclosure.Heading>
-                  <Disclosure.Content>
-                    <Disclosure.Body>
-                      <Well cap="sm">{prettyJSON(extra)}</Well>
-                    </Disclosure.Body>
-                  </Disclosure.Content>
+                <Disclosure defaultOpen summary={t("approval.args.additional")}>
+                  <Well cap="sm">{prettyJSON(extra)}</Well>
                 </Disclosure>
               ) : (
                 <Well cap="md" ink="strong">

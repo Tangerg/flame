@@ -64,20 +64,10 @@ export function About({
         {children}
       </div>
       {pull?.body.trim() && (
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t("description")}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content>
-            <Disclosure.Body>
-              <Markdown size="sm" breaks html>
-                {pull.body}
-              </Markdown>
-            </Disclosure.Body>
-          </Disclosure.Content>
+        <Disclosure summary={t("description")}>
+          <Markdown size="sm" breaks html>
+            {pull.body}
+          </Markdown>
         </Disclosure>
       )}
     </div>

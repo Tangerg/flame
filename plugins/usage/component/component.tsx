@@ -153,31 +153,21 @@ function Accounting({
 }: Pick<Parameters<typeof Breakdown>[0], "sources" | "t" | "fmt">) {
   const { calls, completed, failed, unknown } = report.totals;
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("accounting.title")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <Facts
-            values={[
-              ...usageFacts(report.totals, t, fmt),
-              [
-                t("fact.inProgress"),
-                fmt.count(calls - completed - failed - unknown),
-              ],
-              [t("fact.outcomeUnknown"), fmt.count(unknown)],
-              [t("fact.sessions"), fmt.count(report.sessions)],
-              [t("fact.runs"), fmt.count(report.runs)],
-              [t("fact.observedAt"), fmt.observedAt(report.observedAt)],
-            ]}
-          />
-          <Metadata>{t("accounting.note")}</Metadata>
-        </Disclosure.Body>
-      </Disclosure.Content>
+    <Disclosure summary={t("accounting.title")}>
+      <Facts
+        values={[
+          ...usageFacts(report.totals, t, fmt),
+          [
+            t("fact.inProgress"),
+            fmt.count(calls - completed - failed - unknown),
+          ],
+          [t("fact.outcomeUnknown"), fmt.count(unknown)],
+          [t("fact.sessions"), fmt.count(report.sessions)],
+          [t("fact.runs"), fmt.count(report.runs)],
+          [t("fact.observedAt"), fmt.observedAt(report.observedAt)],
+        ]}
+      />
+      <Metadata>{t("accounting.note")}</Metadata>
     </Disclosure>
   );
 }

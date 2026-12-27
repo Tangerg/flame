@@ -87,16 +87,8 @@ export function TechnicalDetails({
   t: Translate;
 }) {
   return (
-    <Disclosure defaultOpen={open}>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("common.technicalDetails")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>{children}</Disclosure.Body>
-      </Disclosure.Content>
+    <Disclosure defaultOpen={open} summary={t("common.technicalDetails")}>
+      {children}
     </Disclosure>
   );
 }

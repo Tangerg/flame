@@ -324,24 +324,10 @@ function RawRecord({
   t: Translate;
 }) {
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("raw.title")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <CodeBlock
-            label={t("raw.title")}
-            language="json"
-            labels={codeLabels(t)}
-          >
-            {JSON.stringify(record, null, 2)}
-          </CodeBlock>
-        </Disclosure.Body>
-      </Disclosure.Content>
+    <Disclosure summary={t("raw.title")}>
+      <CodeBlock label={t("raw.title")} language="json" labels={codeLabels(t)}>
+        {JSON.stringify(record, null, 2)}
+      </CodeBlock>
     </Disclosure>
   );
 }

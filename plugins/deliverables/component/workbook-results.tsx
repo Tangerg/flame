@@ -291,164 +291,152 @@ export function WorkbookResults({
     targetCells,
   ]);
   return (
-    <Disclosure open={open} onOpenChange={setOpen}>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("cells.title")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          {old && (
+    <Disclosure open={open} onOpenChange={setOpen} summary={t("cells.title")}>
+      {old && (
+        <RecordGroup>
+          <Button
+            variant="ghost"
+            onClick={() =>
+              state.open({
+                id: old.id,
+                revision: old.revision,
+                object: previous.cells[0]?.from,
+              })
+            }
+          >
+            {old.title} · {old.revision.slice(0, 12)}
+          </Button>
+          <Metadata>{old.sha256}</Metadata>
+          {entries && (
+            <Metadata>
+              {entries.some(
+                (item) => item.id === old.id && item.head === old.revision,
+              )
+                ? t("cells.current")
+                : t("cells.stale")}
+            </Metadata>
+          )}
+          <ToggleButton
+            size="sm"
+            variant="ghost"
+            pressed={repeat}
+            onPressedChange={(pressed) => {
+              setRepeatRevision(pressed ? document.revision.id : undefined);
+              if (pressed) {
+                setSelected(old.id);
+                setSource(undefined);
+                setRetry((v) => v + 1);
+              }
+            }}
+          >
+            {t("cells.reuse")}
+          </ToggleButton>
+          {previous.cells.map(({ from, to }) => (
+            <Metadata key={to}>
+              {from} → {to}
+            </Metadata>
+          ))}
+        </RecordGroup>
+      )}
+      <Toolbar label={t("cells.title")}>
+        {entries?.length ? (
+          <Choice
+            value={
+              entries.some((entry) => entry.id === selected) ? selected : ""
+            }
+            change={(value) => {
+              setRepeatRevision(undefined);
+              setSheetId("");
+              setSelected(value);
+            }}
+            label={t("cells.source")}
+            options={entries.map((item) => ({
+              value: item.id,
+              label: item.title + " · " + item.head.slice(0, 12),
+            }))}
+          />
+        ) : (
+          <Metadata>
+            {entries
+              ? t("cells.empty")
+              : error === undefined && t("common.loading")}
+          </Metadata>
+        )}
+        <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
+          {t("common.refresh")}
+        </Button>
+      </Toolbar>
+      {error !== undefined && (
+        <Callout kind="warning">{failureText(error, t)}</Callout>
+      )}
+      {active && (
+        <>
+          <Toolbar label={t("cells.source")}>
+            {!repeat && (
+              <Choice
+                label={t("author.sheet")}
+                value={sheet?.id ?? ""}
+                change={setSheetId}
+                options={active.layout.sheets.map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                }))}
+              />
+            )}
+            <Button
+              variant="ghost"
+              disabled={state.blocked}
+              onClick={() =>
+                void state.run(
+                  METHODS.recalculate,
+                  { id: selected, expectedRevision: active.revision.id },
+                  () => setRetry((v) => v + 1),
+                )
+              }
+            >
+              {t("cells.recalculate")}
+            </Button>
+          </Toolbar>
+          {!repeat && (
+            <FormField label={t("cells.range")}>
+              <Input
+                value={range}
+                onChange={(e) => setRange(e.target.value.toUpperCase().trim())}
+              />
+            </FormField>
+          )}
+          {changes ? (
             <RecordGroup>
-              <Button
-                variant="ghost"
-                onClick={() =>
-                  state.open({
-                    id: old.id,
-                    revision: old.revision,
-                    object: previous.cells[0]?.from,
-                  })
-                }
-              >
-                {old.title} · {old.revision.slice(0, 12)}
-              </Button>
-              <Metadata>{old.sha256}</Metadata>
-              {entries && (
-                <Metadata>
-                  {entries.some(
-                    (item) => item.id === old.id && item.head === old.revision,
-                  )
-                    ? t("cells.current")
-                    : t("cells.stale")}
-                </Metadata>
-              )}
-              <ToggleButton
-                size="sm"
-                variant="ghost"
-                pressed={repeat}
-                onPressedChange={(pressed) => {
-                  setRepeatRevision(pressed ? document.revision.id : undefined);
-                  if (pressed) {
-                    setSelected(old.id);
-                    setSource(undefined);
-                    setRetry((v) => v + 1);
-                  }
-                }}
-              >
-                {t("cells.reuse")}
-              </ToggleButton>
-              {previous.cells.map(({ from, to }) => (
-                <Metadata key={to}>
-                  {from} → {to}
+              {changes.map((change) => (
+                <Metadata key={change.request.to}>
+                  {change.description}
                 </Metadata>
               ))}
             </RecordGroup>
+          ) : (
+            <Metadata>{t("cells.invalid")}</Metadata>
           )}
-          <Toolbar label={t("cells.title")}>
-            {entries?.length ? (
-              <Choice
-                value={
-                  entries.some((entry) => entry.id === selected) ? selected : ""
-                }
-                change={(value) => {
-                  setRepeatRevision(undefined);
-                  setSheetId("");
-                  setSelected(value);
-                }}
-                label={t("cells.source")}
-                options={entries.map((item) => ({
-                  value: item.id,
-                  label: item.title + " · " + item.head.slice(0, 12),
-                }))}
-              />
-            ) : (
-              <Metadata>
-                {entries
-                  ? t("cells.empty")
-                  : error === undefined && t("common.loading")}
-              </Metadata>
-            )}
-            <Button variant="ghost" onClick={() => setRetry((v) => v + 1)}>
-              {t("common.refresh")}
-            </Button>
-          </Toolbar>
-          {error !== undefined && (
-            <Callout kind="warning">{failureText(error, t)}</Callout>
-          )}
-          {active && (
-            <>
-              <Toolbar label={t("cells.source")}>
-                {!repeat && (
-                  <Choice
-                    label={t("author.sheet")}
-                    value={sheet?.id ?? ""}
-                    change={setSheetId}
-                    options={active.layout.sheets.map((s) => ({
-                      value: s.id,
-                      label: s.name,
-                    }))}
-                  />
-                )}
-                <Button
-                  variant="ghost"
-                  disabled={state.blocked}
-                  onClick={() =>
-                    void state.run(
-                      METHODS.recalculate,
-                      { id: selected, expectedRevision: active.revision.id },
-                      () => setRetry((v) => v + 1),
-                    )
-                  }
-                >
-                  {t("cells.recalculate")}
-                </Button>
-              </Toolbar>
-              {!repeat && (
-                <FormField label={t("cells.range")}>
-                  <Input
-                    value={range}
-                    onChange={(e) =>
-                      setRange(e.target.value.toUpperCase().trim())
-                    }
-                  />
-                </FormField>
-              )}
-              {changes ? (
-                <RecordGroup>
-                  {changes.map((change) => (
-                    <Metadata key={change.request.to}>
-                      {change.description}
-                    </Metadata>
-                  ))}
-                </RecordGroup>
-              ) : (
-                <Metadata>{t("cells.invalid")}</Metadata>
-              )}
-              <Button
-                disabled={disabled || !changes?.length}
-                onClick={() => {
-                  if (!changes) return;
-                  const revision = document.revision.id;
-                  void state.run(
-                    METHODS.updateCells,
-                    {
-                      id,
-                      expectedRevision: revision,
-                      source: { id: selected, revision: active.revision.id },
-                      cells: changes.map((change) => change.request),
-                    },
-                    (value) => state.selectRevision(value, { id, revision }),
-                  );
-                }}
-              >
-                {t("cells.update")}
-              </Button>
-            </>
-          )}
-        </Disclosure.Body>
-      </Disclosure.Content>
+          <Button
+            disabled={disabled || !changes?.length}
+            onClick={() => {
+              if (!changes) return;
+              const revision = document.revision.id;
+              void state.run(
+                METHODS.updateCells,
+                {
+                  id,
+                  expectedRevision: revision,
+                  source: { id: selected, revision: active.revision.id },
+                  cells: changes.map((change) => change.request),
+                },
+                (value) => state.selectRevision(value, { id, revision }),
+              );
+            }}
+          >
+            {t("cells.update")}
+          </Button>
+        </>
+      )}
     </Disclosure>
   );
 }

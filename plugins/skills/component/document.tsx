@@ -80,18 +80,8 @@ function SkillText({
           )}
         </div>
       </PanelSection>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            {t("common.technicalDetails")}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <Facts values={facts} />
-          </Disclosure.Body>
-        </Disclosure.Content>
+      <Disclosure summary={t("common.technicalDetails")}>
+        <Facts values={facts} />
       </Disclosure>
     </>
   );

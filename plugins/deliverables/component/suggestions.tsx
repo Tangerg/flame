@@ -198,85 +198,78 @@ export function Suggestions<T, Operation>({
   const failed = failure !== undefined;
   if (!entries.length && !failed) return null;
   return (
-    <Disclosure defaultOpen={!!pending.length || failed}>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("suggestions.title", { count: pending.length })}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          {failed && (
-            <Callout kind="warning">
-              {t("annotations.incomplete")} {failureText(failure, t)}{" "}
-              <Button variant="ghost" onClick={() => void state.refresh()}>
-                {t("common.refresh")}
+    <Disclosure
+      defaultOpen={!!pending.length || failed}
+      summary={t("suggestions.title", { count: pending.length })}
+    >
+      {failed && (
+        <Callout kind="warning">
+          {t("annotations.incomplete")} {failureText(failure, t)}{" "}
+          <Button variant="ghost" onClick={() => void state.refresh()}>
+            {t("common.refresh")}
+          </Button>
+        </Callout>
+      )}
+      {pending.map((suggestion) => (
+        <SuggestionCard
+          key={suggestion.id}
+          state={state}
+          live={live}
+          suggestion={suggestion}
+          merge={merge}
+          describe={describe}
+          dateTime={dateTime}
+          t={t}
+        />
+      ))}
+      {settled.map((entry) => {
+        const published = entry.publication;
+        const indexes = (ids: typeof entry.chosen) =>
+          ids.map((value) => Number(value) + 1).join(", ");
+        return (
+          <RecordGroup key={entry.id}>
+            <Metadata>
+              {formatTimestamp(entry.settledAt, dateTime)} ·{" "}
+              {entry.status === "dismissed"
+                ? t("suggestions.dismissed")
+                : t("suggestions.chosen", { items: indexes(entry.chosen) })}
+            </Metadata>
+            {entry.note && <RecordBody>{entry.note}</RecordBody>}
+            <Toolbar label={t("suggestions.actions")}>
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  state.open({
+                    id: entry.documentId,
+                    revision: entry.revision,
+                  })
+                }
+              >
+                {t("suggestions.revision", {
+                  id: entry.revision.slice(0, 12),
+                })}
               </Button>
-            </Callout>
-          )}
-          {pending.map((suggestion) => (
-            <SuggestionCard
-              key={suggestion.id}
-              state={state}
-              live={live}
-              suggestion={suggestion}
-              merge={merge}
-              describe={describe}
-              dateTime={dateTime}
-              t={t}
-            />
-          ))}
-          {settled.map((entry) => {
-            const published = entry.publication;
-            const indexes = (ids: typeof entry.chosen) =>
-              ids.map((value) => Number(value) + 1).join(", ");
-            return (
-              <RecordGroup key={entry.id}>
-                <Metadata>
-                  {formatTimestamp(entry.settledAt, dateTime)} ·{" "}
-                  {entry.status === "dismissed"
-                    ? t("suggestions.dismissed")
-                    : t("suggestions.chosen", { items: indexes(entry.chosen) })}
-                </Metadata>
-                {entry.note && <RecordBody>{entry.note}</RecordBody>}
-                <Toolbar label={t("suggestions.actions")}>
-                  <Button
-                    variant="ghost"
-                    onClick={() =>
-                      state.open({
-                        id: entry.documentId,
-                        revision: entry.revision,
-                      })
-                    }
-                  >
-                    {t("suggestions.revision", {
-                      id: entry.revision.slice(0, 12),
-                    })}
-                  </Button>
-                  {published && (
-                    <Button
-                      variant="ghost"
-                      onClick={() =>
-                        state.open({
-                          id: entry.documentId,
-                          revision: published.revision,
-                          changes: true,
-                        })
-                      }
-                    >
-                      {t("suggestions.published", {
-                        items: indexes(published.choices),
-                        id: published.revision.slice(0, 12),
-                      })}
-                    </Button>
-                  )}
-                </Toolbar>
-              </RecordGroup>
-            );
-          })}
-        </Disclosure.Body>
-      </Disclosure.Content>
+              {published && (
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    state.open({
+                      id: entry.documentId,
+                      revision: published.revision,
+                      changes: true,
+                    })
+                  }
+                >
+                  {t("suggestions.published", {
+                    items: indexes(published.choices),
+                    id: published.revision.slice(0, 12),
+                  })}
+                </Button>
+              )}
+            </Toolbar>
+          </RecordGroup>
+        );
+      })}
     </Disclosure>
   );
 }

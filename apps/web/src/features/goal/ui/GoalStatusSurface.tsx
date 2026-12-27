@@ -323,24 +323,14 @@ function GoalStopReason({ goal }: { goal: GoalReadModel }) {
   return (
     <div data-slot="goal-stop-reason" {...stylex.props(gs.reason, vocab.muted)}>
       {goal.reason.explanation ? (
-        <Disclosure>
-          <Disclosure.Heading>
-            <Disclosure.Trigger>
-              {t(goalReasonLabel(goal.reason))}
-              <Disclosure.Indicator />
-            </Disclosure.Trigger>
-          </Disclosure.Heading>
-          <Disclosure.Content keepMounted>
-            <Disclosure.Body>
-              <ScrollRegion
-                label={t(goalReasonLabel(goal.reason))}
-                styles={gs.reasonDetail}
-                data-focus-inset=""
-              >
-                {goal.reason.explanation}
-              </ScrollRegion>
-            </Disclosure.Body>
-          </Disclosure.Content>
+        <Disclosure summary={t(goalReasonLabel(goal.reason))} keepMounted>
+          <ScrollRegion
+            label={t(goalReasonLabel(goal.reason))}
+            styles={gs.reasonDetail}
+            data-focus-inset=""
+          >
+            {goal.reason.explanation}
+          </ScrollRegion>
         </Disclosure>
       ) : (
         <span>{t(goalReasonLabel(goal.reason))}</span>

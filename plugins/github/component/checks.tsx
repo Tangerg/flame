@@ -147,32 +147,24 @@ export function CheckList({
       )}
       {fine.length > 0 && (
         <ListRow>
-          <Disclosure>
-            <Disclosure.Heading>
-              <Disclosure.Trigger>
-                <RecordSummary
-                  title={t("checks.fine", { count: fine.length })}
-                />
-                <Disclosure.Indicator />
-              </Disclosure.Trigger>
-            </Disclosure.Heading>
-            <Disclosure.Content>
-              <Disclosure.Body>
-                <Facts
-                  layout="rows"
-                  values={fine.map(({ name, word, url, local }) => [
-                    name,
-                    url ? (
-                      <ExternalLink href={url} quiet>
-                        {word}
-                      </ExternalLink>
-                    ) : (
-                      [word, local?.duration].filter(Boolean).join(" · ")
-                    ),
-                  ])}
-                />
-              </Disclosure.Body>
-            </Disclosure.Content>
+          <Disclosure
+            summary={
+              <RecordSummary title={t("checks.fine", { count: fine.length })} />
+            }
+          >
+            <Facts
+              layout="rows"
+              values={fine.map(({ name, word, url, local }) => [
+                name,
+                url ? (
+                  <ExternalLink href={url} quiet>
+                    {word}
+                  </ExternalLink>
+                ) : (
+                  [word, local?.duration].filter(Boolean).join(" · ")
+                ),
+              ])}
+            />
           </Disclosure>
         </ListRow>
       )}
@@ -233,38 +225,32 @@ function CheckRow({ check, t }: { check: Check; t: Translate }) {
     );
   return (
     <ListRow>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
-            <RecordSummary
-              title={name}
-              status={status}
-              description={<Command>{local.command}</Command>}
-            />
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <CodeBlock
-              label={t("check.output")}
-              caption={t("check.output")}
-              labels={codeLabels(t)}
-            >
-              {local.output}
-            </CodeBlock>
-            {local.outputIsCut && <Metadata>{t("output.cut")}</Metadata>}
-            {local.exitCode !== undefined && (
-              <Facts
-                layout="rows"
-                values={[
-                  [t("fact.exitCode"), String(local.exitCode)],
-                  [t("fact.duration"), local.duration],
-                ]}
-              />
-            )}
-          </Disclosure.Body>
-        </Disclosure.Content>
+      <Disclosure
+        summary={
+          <RecordSummary
+            title={name}
+            status={status}
+            description={<Command>{local.command}</Command>}
+          />
+        }
+      >
+        <CodeBlock
+          label={t("check.output")}
+          caption={t("check.output")}
+          labels={codeLabels(t)}
+        >
+          {local.output}
+        </CodeBlock>
+        {local.outputIsCut && <Metadata>{t("output.cut")}</Metadata>}
+        {local.exitCode !== undefined && (
+          <Facts
+            layout="rows"
+            values={[
+              [t("fact.exitCode"), String(local.exitCode)],
+              [t("fact.duration"), local.duration],
+            ]}
+          />
+        )}
       </Disclosure>
     </ListRow>
   );

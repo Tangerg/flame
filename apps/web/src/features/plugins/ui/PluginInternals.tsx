@@ -85,43 +85,31 @@ export function PluginInternals({
   const dependent = release.contributions.filter(({ requirements }) => requirements.length > 0);
   const mono = (text: string) => <span {...stylex.props(vocab.mono)}>{text}</span>;
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("common.technicalDetails")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <Facts
-            layout="rows"
-            values={[
-              [t("plugins.id"), mono(selected.name)],
-              [
-                t("plugins.source"),
-                mono(
-                  source.kind === "catalog"
-                    ? `${source.catalogId} · ${source.entryId}`
-                    : source.sha256,
-                ),
-              ],
-              [t("plugins.digest"), mono(selected.digest)],
-            ]}
-          />
-          {dependent.length > 0 && (
-            <PanelSection title={t("plugins.requirements")}>
-              {dependent.map((contribution) => (
-                <Requirements key={contribution.id} contribution={contribution} />
-              ))}
-            </PanelSection>
-          )}
-          <PointInspection installation={installation} operations={operations} />
-          <CodeBlock label={manifest} caption={manifest} language="json" labels={labels}>
-            {prettyJSON(installation)}
-          </CodeBlock>
-        </Disclosure.Body>
-      </Disclosure.Content>
+    <Disclosure summary={t("common.technicalDetails")}>
+      <Facts
+        layout="rows"
+        values={[
+          [t("plugins.id"), mono(selected.name)],
+          [
+            t("plugins.source"),
+            mono(
+              source.kind === "catalog" ? `${source.catalogId} · ${source.entryId}` : source.sha256,
+            ),
+          ],
+          [t("plugins.digest"), mono(selected.digest)],
+        ]}
+      />
+      {dependent.length > 0 && (
+        <PanelSection title={t("plugins.requirements")}>
+          {dependent.map((contribution) => (
+            <Requirements key={contribution.id} contribution={contribution} />
+          ))}
+        </PanelSection>
+      )}
+      <PointInspection installation={installation} operations={operations} />
+      <CodeBlock label={manifest} caption={manifest} language="json" labels={labels}>
+        {prettyJSON(installation)}
+      </CodeBlock>
     </Disclosure>
   );
 }

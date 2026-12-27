@@ -88,76 +88,58 @@ export function ManualRun({
   }
 
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("action.execute")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <FormField label={t("code")} hint={t("manual.hint")}>
-            <TextArea
-              {...stylex.props(vocab.mono)}
-              rows={6}
-              value={code}
-              spellCheck={false}
-              autoCorrect="off"
-              autoCapitalize="none"
-              onChange={(event) => onCodeChange(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey))
-                  return;
-                event.preventDefault();
-                if (runnable) start("js");
-              }}
-            />
-          </FormField>
-          <FormActions label={t("action.execute")}>
-            <Button
-              variant="ghost"
-              disabled={!ready}
-              focusableWhenDisabled
-              isPending={run.running && tool === "js_reset"}
-              onClick={() => setResetting(true)}
-            >
-              {t("action.reset")}
-            </Button>
-            <Button
-              variant="tertiary"
-              disabled={!runnable}
-              focusableWhenDisabled
-              isPending={run.running && tool === "js"}
-              onClick={() => start("js")}
-            >
-              {t("manual.run")}
-            </Button>
-          </FormActions>
-          <CommandNotice command={run} failed={t("manual.failed")} t={t} />
-          {run.output && (
-            <OperationDetails
-              id={run.output.commandId}
-              settled
-              withoutCode
-              view={view}
-            />
-          )}
-          <Disclosure>
-            <Disclosure.Heading>
-              <Disclosure.Trigger>
-                {t("guide.title")}
-                <Disclosure.Indicator />
-              </Disclosure.Trigger>
-            </Disclosure.Heading>
-            <Disclosure.Content>
-              <Disclosure.Body>
-                <EngineGuide worker={session.workerId} view={view} />
-              </Disclosure.Body>
-            </Disclosure.Content>
-          </Disclosure>
-        </Disclosure.Body>
-      </Disclosure.Content>
+    <>
+      <Disclosure summary={t("action.execute")}>
+        <FormField label={t("code")} hint={t("manual.hint")}>
+          <TextArea
+            {...stylex.props(vocab.mono)}
+            rows={6}
+            value={code}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="none"
+            onChange={(event) => onCodeChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey))
+                return;
+              event.preventDefault();
+              if (runnable) start("js");
+            }}
+          />
+        </FormField>
+        <FormActions label={t("action.execute")}>
+          <Button
+            variant="ghost"
+            disabled={!ready}
+            focusableWhenDisabled
+            isPending={run.running && tool === "js_reset"}
+            onClick={() => setResetting(true)}
+          >
+            {t("action.reset")}
+          </Button>
+          <Button
+            variant="tertiary"
+            disabled={!runnable}
+            focusableWhenDisabled
+            isPending={run.running && tool === "js"}
+            onClick={() => start("js")}
+          >
+            {t("manual.run")}
+          </Button>
+        </FormActions>
+        <CommandNotice command={run} failed={t("manual.failed")} t={t} />
+        {run.output && (
+          <OperationDetails
+            id={run.output.commandId}
+            settled
+            withoutCode
+            view={view}
+          />
+        )}
+        <Disclosure summary={t("guide.title")}>
+          <EngineGuide worker={session.workerId} view={view} />
+        </Disclosure>
+      </Disclosure>
       <DialogPresence>
         {resetting && (
           <ConfirmDialog
@@ -175,6 +157,6 @@ export function ManualRun({
           />
         )}
       </DialogPresence>
-    </Disclosure>
+    </>
   );
 }

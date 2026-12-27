@@ -140,129 +140,116 @@ export function RevisionEditor({
   }
 
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("edit.title")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content keepMounted>
-        <Disclosure.Body>
-          <Metadata>{t("edit.help")}</Metadata>
-          {historical && <Callout kind="note">{t("edit.historical")}</Callout>}
-          <Form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void apply();
-            }}
-          >
-            <Select
-              aria-label={t("edit.mode")}
-              disabled={disabled}
-              value={mode}
-              onValueChange={(value) => {
-                setMode(value as EditMode);
-                setError(undefined);
-              }}
-              options={[
-                { value: "item", label: t("edit.itemMode") },
-                ...(format === "docx"
-                  ? [{ value: "append", label: t("edit.append") }]
-                  : []),
-                { value: "advanced", label: t("author.advanced") },
-              ]}
-            />
-            {mode === "advanced" ? (
-              <RecordGroup>
-                <FormField label={t("edit.operations")}>
-                  <TextArea
-                    rows={12}
-                    value={operationsJSON}
-                    disabled={disabled}
-                    onChange={(event) => setOperationsJSON(event.target.value)}
-                    spellCheck={false}
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    {...stylex.props(vocab.mono)}
-                  />
-                </FormField>
-                {entry && (
-                  <Source
-                    label={t("edit.schema")}
-                    value={entry.editSchemaJSON}
-                  />
-                )}
-              </RecordGroup>
-            ) : (
-              <RecordGroup>
-                {mode === "item" && (
-                  <Select
-                    aria-label={t("edit.item")}
-                    placeholder={t("edit.item")}
-                    disabled={disabled}
-                    value={selected || null}
-                    onValueChange={choose}
-                    options={editable.map((entry) => ({
-                      value: entry.id,
-                      label: `${entry.id}: ${entry.text.slice(0, 90)}`,
-                    }))}
-                  />
-                )}
-                {target && (
-                  <Source label={t("edit.original")} value={target.text} />
-                )}
-                {target?.kind === "cell" && (
-                  <Select
-                    aria-label={t("edit.valueType")}
-                    disabled={disabled}
-                    value={valueType}
-                    onValueChange={(value) => {
-                      setValueType(value);
-                      if (value === "boolean") setText("false");
-                    }}
-                    options={CELL_VALUE_TYPES.map((value) => ({
-                      value,
-                      label: t(`cell.${value}`),
-                    }))}
-                  />
-                )}
-                <ItemValueField
-                  target={target}
-                  draft={{ text, valueType, degrees }}
-                  disabled={disabled}
-                  onText={setText}
-                  onDegrees={setDegrees}
-                  t={t}
-                />
-                {mode === "append" && (
-                  <FormField label={t("edit.linkURL")}>
-                    <Input
-                      value={url}
-                      disabled={disabled}
-                      onChange={(event) => setURL(event.target.value)}
-                    />
-                  </FormField>
-                )}
-              </RecordGroup>
+    <Disclosure summary={t("edit.title")} keepMounted>
+      <Metadata>{t("edit.help")}</Metadata>
+      {historical && <Callout kind="note">{t("edit.historical")}</Callout>}
+      <Form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void apply();
+        }}
+      >
+        <Select
+          aria-label={t("edit.mode")}
+          disabled={disabled}
+          value={mode}
+          onValueChange={(value) => {
+            setMode(value as EditMode);
+            setError(undefined);
+          }}
+          options={[
+            { value: "item", label: t("edit.itemMode") },
+            ...(format === "docx"
+              ? [{ value: "append", label: t("edit.append") }]
+              : []),
+            { value: "advanced", label: t("author.advanced") },
+          ]}
+        />
+        {mode === "advanced" ? (
+          <RecordGroup>
+            <FormField label={t("edit.operations")}>
+              <TextArea
+                rows={12}
+                value={operationsJSON}
+                disabled={disabled}
+                onChange={(event) => setOperationsJSON(event.target.value)}
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="none"
+                {...stylex.props(vocab.mono)}
+              />
+            </FormField>
+            {entry && (
+              <Source label={t("edit.schema")} value={entry.editSchemaJSON} />
             )}
-            <FormActions
-              label={t("edit.actions")}
-              feedback={
-                error && (
-                  <Callout kind="warning">
-                    <RecordBody>{error}</RecordBody>
-                  </Callout>
-                )
-              }
-            >
-              <Button type="submit" variant="primary" disabled={disabled}>
-                {t("edit.apply")}
-              </Button>
-            </FormActions>
-          </Form>
-        </Disclosure.Body>
-      </Disclosure.Content>
+          </RecordGroup>
+        ) : (
+          <RecordGroup>
+            {mode === "item" && (
+              <Select
+                aria-label={t("edit.item")}
+                placeholder={t("edit.item")}
+                disabled={disabled}
+                value={selected || null}
+                onValueChange={choose}
+                options={editable.map((entry) => ({
+                  value: entry.id,
+                  label: `${entry.id}: ${entry.text.slice(0, 90)}`,
+                }))}
+              />
+            )}
+            {target && (
+              <Source label={t("edit.original")} value={target.text} />
+            )}
+            {target?.kind === "cell" && (
+              <Select
+                aria-label={t("edit.valueType")}
+                disabled={disabled}
+                value={valueType}
+                onValueChange={(value) => {
+                  setValueType(value);
+                  if (value === "boolean") setText("false");
+                }}
+                options={CELL_VALUE_TYPES.map((value) => ({
+                  value,
+                  label: t(`cell.${value}`),
+                }))}
+              />
+            )}
+            <ItemValueField
+              target={target}
+              draft={{ text, valueType, degrees }}
+              disabled={disabled}
+              onText={setText}
+              onDegrees={setDegrees}
+              t={t}
+            />
+            {mode === "append" && (
+              <FormField label={t("edit.linkURL")}>
+                <Input
+                  value={url}
+                  disabled={disabled}
+                  onChange={(event) => setURL(event.target.value)}
+                />
+              </FormField>
+            )}
+          </RecordGroup>
+        )}
+        <FormActions
+          label={t("edit.actions")}
+          feedback={
+            error && (
+              <Callout kind="warning">
+                <RecordBody>{error}</RecordBody>
+              </Callout>
+            )
+          }
+        >
+          <Button type="submit" variant="primary" disabled={disabled}>
+            {t("edit.apply")}
+          </Button>
+        </FormActions>
+      </Form>
     </Disclosure>
   );
 }

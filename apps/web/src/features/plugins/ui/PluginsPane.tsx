@@ -378,25 +378,21 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
           </PanelSection>
         ))}
       </PinnedList>
-      <Disclosure>
-        <Disclosure.Heading>
-          <Disclosure.Trigger>
+      <Disclosure
+        summary={
+          <>
             {t("plugins.advanced")}
             {otherErrors.length > 0 && (
               <RecordMeta tone="danger">
                 {t("plugins.errors", { count: otherErrors.length })}
               </RecordMeta>
             )}
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body>
-            {plugins && <ProviderSelections plugins={plugins} operations={operations} />}
-            <SharedEffectSettings />
-            {otherErrors.length > 0 && <PluginErrors errors={otherErrors} areNamed />}
-          </Disclosure.Body>
-        </Disclosure.Content>
+          </>
+        }
+      >
+        {plugins && <ProviderSelections plugins={plugins} operations={operations} />}
+        <SharedEffectSettings />
+        {otherErrors.length > 0 && <PluginErrors errors={otherErrors} areNamed />}
       </Disclosure>
       <DialogPresence>
         {task?.kind === "install" && (

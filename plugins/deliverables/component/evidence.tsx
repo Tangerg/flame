@@ -231,33 +231,23 @@ function ReviewHistory({
   );
   if (!reviews.length) return null;
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("review.history")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <Select
-            aria-label={t("review.choose")}
-            placeholder={t("review.choose")}
-            value={reviewId ?? null}
-            onValueChange={setReviewId}
-            options={assessmentChoices(reviews, dateTime)}
-          />
-          {reviewId && (
-            <ReviewRecord
-              key={reviewId}
-              state={state}
-              document={document}
-              id={reviewId}
-              t={t}
-            />
-          )}
-        </Disclosure.Body>
-      </Disclosure.Content>
+    <Disclosure summary={t("review.history")}>
+      <Select
+        aria-label={t("review.choose")}
+        placeholder={t("review.choose")}
+        value={reviewId ?? null}
+        onValueChange={setReviewId}
+        options={assessmentChoices(reviews, dateTime)}
+      />
+      {reviewId && (
+        <ReviewRecord
+          key={reviewId}
+          state={state}
+          document={document}
+          id={reviewId}
+          t={t}
+        />
+      )}
     </Disclosure>
   );
 }

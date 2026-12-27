@@ -56,30 +56,20 @@ function OperationDetails({ details, output }: { details: unknown; output?: stri
   const t = useT();
   const labels = useCodeActionLabels();
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {t("common.technicalDetails")}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <CodeBlock label={t("plugins.commands.details")} language="json" labels={labels}>
-            {JSON.stringify(details, null, 2)}
-          </CodeBlock>
-          {output !== undefined && (
-            <CodeBlock
-              label={t("plugins.commands.result")}
-              caption={t("plugins.commands.result")}
-              language="json"
-              labels={labels}
-            >
-              {output}
-            </CodeBlock>
-          )}
-        </Disclosure.Body>
-      </Disclosure.Content>
+    <Disclosure summary={t("common.technicalDetails")}>
+      <CodeBlock label={t("plugins.commands.details")} language="json" labels={labels}>
+        {JSON.stringify(details, null, 2)}
+      </CodeBlock>
+      {output !== undefined && (
+        <CodeBlock
+          label={t("plugins.commands.result")}
+          caption={t("plugins.commands.result")}
+          language="json"
+          labels={labels}
+        >
+          {output}
+        </CodeBlock>
+      )}
     </Disclosure>
   );
 }

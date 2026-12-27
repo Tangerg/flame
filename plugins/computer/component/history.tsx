@@ -51,37 +51,29 @@ function Operation({
 }) {
   const { locale, t } = view;
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          <RecordSummary
-            title={t(ACTIONS[method] ?? method)}
-            time={
-              <time dateTime={admittedAt}>
-                {formatClock(locale, admittedAt)}
-              </time>
-            }
-            status={
-              !settled && (
-                <RecordMeta tone={running ? "default" : "warning"}>
-                  {t(running ? "history.running" : "history.unknown")}
-                </RecordMeta>
-              )
-            }
-          />
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <OperationDetails
-            id={id}
-            settled={settled}
-            running={running}
-            view={view}
-          />
-        </Disclosure.Body>
-      </Disclosure.Content>
+    <Disclosure
+      summary={
+        <RecordSummary
+          title={t(ACTIONS[method] ?? method)}
+          time={
+            <time dateTime={admittedAt}>{formatClock(locale, admittedAt)}</time>
+          }
+          status={
+            !settled && (
+              <RecordMeta tone={running ? "default" : "warning"}>
+                {t(running ? "history.running" : "history.unknown")}
+              </RecordMeta>
+            )
+          }
+        />
+      }
+    >
+      <OperationDetails
+        id={id}
+        settled={settled}
+        running={running}
+        view={view}
+      />
     </Disclosure>
   );
 }

@@ -248,8 +248,10 @@ it took with `formatDuration`. When a row with an `icon` opens in place, wrap
 what it opens in `<RecordGroup underTitle>`. The icons then mark where each
 record starts.
 
-Give a `Disclosure` its `summary` and put what it opens in its children. Compose
-the parts when the heading also holds actions or the trigger needs its own props.
+Give a `Disclosure` its `summary` and put what it opens in its children.
+Use `keepMounted` to retain an editor or a reading position while it is closed.
+Compose the parts when the heading also holds actions or the trigger needs its
+own props. In that case, pass `keepMounted` to `Disclosure.Content`.
 A `Disclosure` among the content of another, or below the text of a record,
 reads as a detail of it, so what is rarely needed can wait there.
 
