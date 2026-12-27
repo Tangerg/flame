@@ -286,6 +286,7 @@
   "session.action.delete": "Supprimer",
   "session.delete.title": "Supprimer cette session ?",
   "session.delete.body": "« {{title}} » et tout son contenu disparaissent. Cette action est irréversible.",
+  "folder.worktree": "Arbre de travail {{id}}",
   "folder.row.missing": "Dossier absent du disque",
   "workIndex.row.newSession": "Nouvelle session dans {{name}}",
   "workIndex.row.projectSessions": "Sessions dans {{name}}",

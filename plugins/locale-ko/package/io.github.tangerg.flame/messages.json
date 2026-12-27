@@ -282,6 +282,7 @@
   "session.action.delete": "삭제",
   "session.delete.title": "이 세션을 삭제할까요?",
   "session.delete.body": "“{{title}}”와(과) 그 안의 모든 내용이 사라지며 되돌릴 수 없습니다.",
+  "folder.worktree": "작업 트리 {{id}}",
   "folder.row.missing": "디스크에 폴더가 없습니다",
   "workIndex.row.newSession": "{{name}}에서 새 세션",
   "workIndex.row.projectSessions": "{{name}}의 세션",

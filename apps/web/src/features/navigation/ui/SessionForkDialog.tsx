@@ -15,7 +15,7 @@ import {
 } from "@flame/ui";
 import { useCodeActionLabels } from "@/ui/index";
 import { radius, space } from "@flame/ui/tokens.stylex";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { worktreeLabels } from "@/features/workspace/public/queries";
 import {
   isErrorType,
   MutationJournalOwnershipError,
@@ -152,7 +152,8 @@ export function SessionForkDialog({
       : proposal?.kind === "new"
         ? proposal.destination
         : selectedWorktree?.path;
-  const existingLabels = workspaceLabels(existing?.map((tree) => tree.path) ?? []);
+  const existingLabels = worktreeLabels(existing?.map((tree) => tree.id) ?? [], t);
+  const byTitle = Map.groupBy(existing ?? [], (tree) => tree.title);
   const loading = available && !!workspaceId && !existing && !proposal && !error;
   const canSubmit =
     check || (available && Boolean(destination && (selectedWorktree || proposal)) && !locked);
@@ -323,13 +324,14 @@ export function SessionForkDialog({
                     setExistingId(id);
                     setError(undefined);
                   }}
-                  options={existing.map((tree) => {
-                    const folder = existingLabels.get(tree.path) ?? tree.path;
+                  options={existing.map(({ id, title, path }) => {
+                    const folder = existingLabels.get(id)!;
+                    const named = title && byTitle.get(title)?.length === 1;
                     return {
-                      value: tree.id,
-                      label: tree.title ?? folder,
-                      description: tree.title && folder,
-                      title: tree.path,
+                      value: id,
+                      label: named ? title : folder,
+                      description: named ? folder : title,
+                      title: path,
                     };
                   })}
                 />

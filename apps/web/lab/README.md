@@ -33,6 +33,10 @@ captured link:
   for a rejected confirmation. Choose a new worktree to inspect the full
   patch, including a rename and a binary file. Open the menu for “Trace
   replay recovery” to copy a conversation in a folder without a Git repository.
+- `/lab/fixture.html?fixture=shell&fork=labels` to compare sessions with the
+  same title. Two worktrees share the first seven characters of their IDs.
+  Check their names in recent sessions, folder groups and the destination
+  picker. A local folder that looks like a worktree ID keeps its name.
 - `/lab/fixture.html?fixture=agent&state=idle&fork=lost` to lose the response
   after creating a copy. Open the original session and resume from the notice
   above the composer. The copy should open with the same conversation.

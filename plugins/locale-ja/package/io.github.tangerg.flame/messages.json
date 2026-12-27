@@ -282,6 +282,7 @@
   "session.action.delete": "削除",
   "session.delete.title": "このセッションを削除しますか？",
   "session.delete.body": "「{{title}}」とその内容はすべて失われ、元に戻せません。",
+  "folder.worktree": "作業ツリー {{id}}",
   "folder.row.missing": "ディスク上にフォルダーが見つかりません",
   "workIndex.row.newSession": "{{name}} で新規セッション",
   "workIndex.row.projectSessions": "{{name}} のセッション",

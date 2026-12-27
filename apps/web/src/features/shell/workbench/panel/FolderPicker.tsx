@@ -55,7 +55,7 @@ export function FolderPicker({
       selected={folder?.workspaceId}
       onSelect={(id) => {
         const next = usable?.find((candidate) => candidate.id === id);
-        if (next?.path) moveTo({ workspaceId: id, path: next.path });
+        if (next?.path) moveTo({ workspaceId: id, path: next.path, kind: next.kind });
       }}
       action={{
         icon: "plus",

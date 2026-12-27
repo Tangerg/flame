@@ -31,12 +31,12 @@ export function createWorkingDirectoryPicker(
     path: string,
   ): Promise<{ folder: SessionFolder } | { error: DirectoryError }> {
     try {
-      const { id, state, root } = await runtimeClient().workspaces.resolve({
+      const { id, kind, state, root } = await runtimeClient().workspaces.resolve({
         kind: "hostPath",
         path,
       });
       return state === "ready" && root.hostPath
-        ? { folder: { workspaceId: id, path: root.hostPath } }
+        ? { folder: { workspaceId: id, path: root.hostPath, kind } }
         : { error: { kind: "folder" } };
     } catch (cause) {
       return isErrorType(cause, "workspace_unavailable")

@@ -56,7 +56,8 @@ function Fact({ icon, children }: { icon: IconName; children: string }) {
 
 interface Props {
   session: WorkSession;
-  qualifier?: string;
+  detail?: string;
+  note?: string;
   active: boolean;
   indented?: boolean;
   /** Identifies the order of the list, so a row slides only when activity moves it. */
@@ -66,7 +67,8 @@ interface Props {
 
 export function SessionRow({
   session,
-  qualifier,
+  detail,
+  note,
   active,
   indented = false,
   order,
@@ -98,12 +100,14 @@ export function SessionRow({
   const signal = sessionSignal(session);
   const status = signal && t(SIGNAL_LABEL[signal]);
   const title = sessionDisplayTitle(t, session.title);
+  const name = [title, detail ?? note].filter(Boolean).join(" — ");
   const project = session.projectName ?? (session.projectId ? t("projects.unknown") : undefined);
   const time = `${formatDay(locale, session.time)} ${formatClock(locale, session.time)}`.trim();
 
   return (
     <SessionActionsMenu
       session={session}
+      displayName={name}
       finalFocus={rowRef}
       renderTarget={(more) => (
         <motion.div
@@ -123,8 +127,7 @@ export function SessionRow({
             aria-current={active ? "page" : undefined}
             aria-describedby={description}
             aria-label={[
-              title,
-              qualifier,
+              name,
               session.preferences.favorite ? t("session.status.pinned") : undefined,
               status,
             ]
@@ -151,7 +154,8 @@ export function SessionRow({
                 </Tooltip.Content>
               </Tooltip>
             )}
-            note={signal ? undefined : qualifier}
+            detail={detail && <bdi>{detail}</bdi>}
+            note={signal ? undefined : note}
             action={more}
             trailing={signal && <WorkMark signal={signal} />}
           >

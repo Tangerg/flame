@@ -146,6 +146,7 @@ const SESSIONS: AgentSessionSummary[] = [
 
 export class VisualShellSessions {
   readonly byId = new Map<string, AgentSessionSummary>();
+  readonly folders: WorkspaceFolderSummary[] = [];
   copied?: (copy: SessionCard["session"]) => void;
   private unavailable?: string;
   private version = 7;
@@ -154,24 +155,43 @@ export class VisualShellSessions {
     readonly state: VisualWorkIndexState,
     private rename: string | null,
   ) {
-    if (state === "populated") for (const row of SESSIONS) this.byId.set(row.id, row);
+    if (state === "populated") {
+      this.folders.push(...FOLDERS);
+      for (const row of SESSIONS) this.byId.set(row.id, row);
+    }
   }
 
   get rows() {
     return Array.from(this.byId.values());
   }
 
-  includeWorktrees(trees: VisualWorktrees) {
+  includeWorktrees(trees: VisualWorktrees, matchingTitles: boolean) {
     if (this.state !== "populated") return;
+    if (matchingTitles) {
+      const title = this.byId.get(ACTIVE_SESSION_ID)!.title;
+      trees.matchTitles(title);
+      const name = "c41f09b2743a49f9b03c14e6dcb11d2e";
+      const path = "/Users/visual/" + name;
+      const id = "workspace-" + path;
+      this.folders.push({ id, kind: "local", name, path, sessionCount: 1 });
+      const local = session("visual-local-checkout", title, "idle", path, "14:26");
+      this.byId.set(local.id, {
+        ...local,
+        workspace: { id, kind: "local", path, availability: "available" },
+      });
+    }
     for (const task of trees.list({ sourceId: VISUAL_WORKSPACE_ID }).items) {
       const id = task.workspaceId;
-      const path = id && trees.workspace(id)?.root.hostPath;
-      if (!id || !path) continue;
+      const location = id ? trees.workspace(id) : undefined;
+      const path = location?.root.hostPath;
+      if (!id || !location || !path) continue;
+      const { kind, name, sessionCount } = location;
+      this.folders.push({ id, kind, name, path, sessionCount });
       for (const { session: row, activity } of trees.sessions(id)) {
         this.byId.set(row.id, {
           ...session(row.id, row.title, activity, path, row.lastActivityAt),
           isolated: true,
-          workspace: { id, path, repositoryId: task.sourceId, availability: "available" },
+          workspace: { id, kind, path, repositoryId: task.sourceId, availability: "available" },
         });
       }
     }
@@ -240,6 +260,7 @@ export class VisualShellSessions {
       "14:30",
     );
     copy.workspace.id = worktree?.task.workspaceId ?? row.workspace.id;
+    copy.workspace.kind = worktree ? "task" : row.workspace.kind;
     copy.workspace.repositoryId = row.workspace.repositoryId;
     copy.isolated = !!worktree || row.isolated;
     const saved = this.replace(copy);
@@ -318,7 +339,7 @@ function dataProviderPlugin(
           if (state === "error") {
             throw new Error("Visual fixture Runtime connection unavailable");
           }
-          return state === "empty" ? [] : FOLDERS;
+          return sessions.folders;
         },
       });
       ctx.contributions.add(DATA_PROVIDER, {

@@ -3,6 +3,11 @@ import { openComponentRealm } from "./componentRealm";
 import { faultUnaryResponse, lookupKey } from "./transportFaults";
 import { openWebSession } from "./webSessionFixture";
 import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding";
+import {
+  readRuntimeSessionSummaries,
+  readRuntimeSessionSummary,
+} from "@/features/agent/adapters/runtimeSessionSummary";
+import { sessionPlace } from "@/features/agent/application/session/sessionPlace";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { createWorkspaceEventLoop } from "@/features/workspace/application/workspaceEventLoop";
 import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
@@ -574,6 +579,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
           await expect(client.sessions.list({ workspaceId: target.id })).rejects.toMatchObject(
             refusal,
           );
+          const opened = await readRuntimeSessionSummary(fixture.client, sessionId);
+          const listed = (await readRuntimeSessionSummaries(fixture.client)).find(
+            ({ id }) => id === sessionId,
+          );
+          expect(opened?.workspace).toMatchObject({ id: workspaceId, kind: "task" });
+          expect(listed?.workspace).toEqual(opened?.workspace);
+          expect(sessionPlace(opened!).folder).toMatchObject({ workspaceId, kind: "task" });
         } finally {
           await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
         }

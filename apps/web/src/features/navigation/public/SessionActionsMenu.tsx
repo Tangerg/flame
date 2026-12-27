@@ -63,7 +63,7 @@ type MenuAction = {
 type PendingDialog =
   | { kind: "contributed"; action: SessionActionSpec; session: CapturedSession }
   | { kind: "fork"; session: SessionTarget }
-  | { kind: "delete"; session: SessionTarget };
+  | { kind: "delete"; session: SessionTarget; name: string };
 
 function ActionItems({
   Menu,
@@ -84,11 +84,13 @@ function ActionItems({
 
 export function SessionActionsMenu({
   session,
+  displayName,
   renderTarget,
   renderTrigger,
   finalFocus,
 }: {
   session: SessionTarget;
+  displayName?: string;
   renderTarget: (more: ReactElement) => ReactElement;
   renderTrigger?: (ref: RefObject<HTMLButtonElement | null>, label: string) => ReactElement;
   finalFocus?: RefObject<HTMLElement | null>;
@@ -115,7 +117,7 @@ export function SessionActionsMenu({
     workspace: { path: workspacePath },
     preferences: { favorite },
   } = session;
-  const title = sessionDisplayTitle(t, rawTitle);
+  const title = displayName ?? sessionDisplayTitle(t, rawTitle);
   const actions: MenuAction[] = [
     {
       id: "pin",
@@ -204,7 +206,7 @@ export function SessionActionsMenu({
         variant="danger"
         textValue={t("session.action.delete")}
         disabled={!available}
-        onAfterClose={() => setDialog({ kind: "delete", session })}
+        onAfterClose={() => setDialog({ kind: "delete", session, name: title })}
       >
         <Icon name="trash" />
         <Label>{t("session.action.delete")}</Label>
@@ -290,9 +292,7 @@ export function SessionDialogHost({
           <ConfirmDialog
             open
             title={t("session.delete.title")}
-            description={t("session.delete.body", {
-              title: sessionDisplayTitle(t, dialog.session.title),
-            })}
+            description={t("session.delete.body", { title: dialog.name })}
             confirmLabel={t("session.action.delete")}
             cancelLabel={t("common.cancel")}
             destructive

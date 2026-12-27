@@ -118,6 +118,7 @@ async function summary(
     ...(childFailures.length && { childFailures }),
     workspace: {
       id: session.workspaceId,
+      kind: workspace?.kind,
       repositoryId: workspace?.repositoryId,
       path: workspace?.root.hostPath ?? "",
       availability:

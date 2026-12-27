@@ -295,6 +295,7 @@ export const en = {
   "session.action.delete": "Delete",
   "session.delete.title": "Delete this session?",
   "session.delete.body": "“{{title}}” and everything in it will be gone. This can’t be undone.",
+  "folder.worktree": "Worktree {{id}}",
   "folder.row.missing": "Folder missing on disk",
   "workIndex.row.newSession": "New session in {{name}}",
   "workIndex.row.projectSessions": "Sessions in {{name}}",

@@ -92,10 +92,14 @@ export function buildWorkIndex({
   pendingReviews,
 }: BuildWorkIndexInput): WorkIndexContent {
   const projectNames = new Map(projects?.map(({ id, name }) => [id, name]));
+  const worktreeNames = new Map(
+    folders?.filter(({ kind }) => kind === "task").map(({ id, name }) => [id, name]),
+  );
   const catalog = sessions
     .map((session) => ({
       ...toWorkSession(session, readOutcomes, childFailureReads, pendingReviews.get(session.id)),
       projectName: session.projectId ? projectNames.get(session.projectId) : undefined,
+      worktreeName: session.workspace.id ? worktreeNames.get(session.workspace.id) : undefined,
     }))
     .sort((a, b) => compareRuntimeInstants(b.time, a.time));
   const byProject = new Map<string, WorkSession[]>();

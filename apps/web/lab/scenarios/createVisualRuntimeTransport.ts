@@ -530,7 +530,8 @@ export function createVisualRuntimeTransport(
     ? new VisualWorktrees(() => publish("tasks"), configuration.worktrees)
     : undefined;
   let forkScenario = configuration.fork;
-  if (forkScenario && worktrees) configuration.shell?.includeWorktrees(worktrees);
+  if (forkScenario && worktrees)
+    configuration.shell?.includeWorktrees(worktrees, forkScenario === "labels");
   let forkReview: HistoryPreview | undefined;
   let listedTrees = false;
   const fileWatch =

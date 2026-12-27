@@ -86,8 +86,8 @@ export function ComposerEnvironment({ shown }: { shown: boolean }) {
 function EnvironmentRow({ place }: { place: StartingPlace }) {
   const t = useT();
   const { folder, projectId, fixed } = place;
-  const name = useFolderName(folder);
-  const { elsewhere, checkout, checkoutLabel } = useSessionEnvironment(folder?.workspaceId);
+  const name = useFolderName(folder?.workspaceId, folder?.path, folder?.kind);
+  const { elsewhere, branch } = useSessionEnvironment(folder?.workspaceId);
   return (
     <div role="group" aria-label={t("session.environment.label")} {...stylex.props(styles.row)}>
       {!fixed ? (
@@ -115,9 +115,9 @@ function EnvironmentRow({ place }: { place: StartingPlace }) {
         )
       )}
       {projectId && <ProjectChoice place={place} projectId={projectId} />}
-      {checkout && (
-        <Fact icon="git-branch" label={t(checkoutLabel)}>
-          {checkout.branch ?? `${t("session.environment.detached")} ${checkout.head ?? ""}`}
+      {branch && (
+        <Fact icon="git-branch" label={branch.label} title={branch.value}>
+          {branch.detached ? `${branch.detached} ${branch.name}` : branch.name}
         </Fact>
       )}
       {elsewhere && (

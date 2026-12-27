@@ -284,6 +284,7 @@
   "session.action.delete": "Löschen",
   "session.delete.title": "Diese Sitzung löschen?",
   "session.delete.body": "„{{title}}“ und alles darin verschwindet. Das kann nicht widerrufen werden.",
+  "folder.worktree": "Worktree {{id}}",
   "folder.row.missing": "Ordner auf der Festplatte fehlt",
   "workIndex.row.newSession": "Neue Sitzung in {{name}}",
   "workIndex.row.projectSessions": "Sitzungen in {{name}}",

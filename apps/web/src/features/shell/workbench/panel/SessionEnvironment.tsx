@@ -1,6 +1,6 @@
 import { isLoopbackEndpoint } from "@flame/runtime-client";
 import { Button, CopyButton, GlanceRow, SkeletonList, Tooltip, useContentVisible } from "@flame/ui";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { useFolderName } from "./startingPlace";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import type { AgentSessionSummary } from "@/features/agent/public/session";
 import { useCommandAction } from "@/features/command/public/commandAction";
@@ -15,6 +15,7 @@ import { useT } from "@/lib/i18n/index";
 import { Icon, iconGlyph } from "@/ui/icons/index";
 
 export function useSessionEnvironment(workspaceId?: string) {
+  const t = useT();
   const { local } = useWorkspace();
   const process = useRuntimeProcess();
   const onThisComputer = process !== null && local.available();
@@ -32,36 +33,44 @@ export function useSessionEnvironment(workspaceId?: string) {
       : git.isError
         ? "failed"
         : undefined;
-  const checkoutLabel = checkout?.linked
-    ? "session.environment.worktree"
-    : "session.environment.branch";
-  return { onThisComputer, elsewhere, checkout, checkoutState, checkoutLabel } as const;
+  const value = checkout?.branch ?? checkout?.head;
+  const branch =
+    checkout && value
+      ? {
+          value,
+          name: checkout.detached ? value.slice(0, 7) : value,
+          label: t(checkout.linked ? "session.environment.worktree" : "session.environment.branch"),
+          detached: checkout.detached ? t("session.environment.detached") : undefined,
+        }
+      : undefined;
+  return { onThisComputer, elsewhere, branch, checkoutState } as const;
 }
 
 /** The folder a session works in, and the branch that is checked out there. */
 export function EnvironmentRows({
-  folder: { id, path, availability },
+  folder: { id, path, availability, kind },
 }: {
   folder: AgentSessionSummary["workspace"];
 }) {
   const t = useT();
   const workspace = useWorkspace();
+  const name = useFolderName(id, path, kind);
   const available = availability === "available";
-  const { onThisComputer, elsewhere, checkout, checkoutState, checkoutLabel } =
-    useSessionEnvironment(available ? id : undefined);
+  const { onThisComputer, elsewhere, branch, checkoutState } = useSessionEnvironment(
+    available ? id : undefined,
+  );
   const browser = useExtensionPoint(WORKSPACE_VIEW).find(isFileBrowser);
   const { busy, run } = useCommandAction({
     fallback: t("file.revealFailed", { path: path ?? "" }),
   });
   if (!path) return null;
-  const branch = checkout?.branch ?? checkout?.head;
   const revealLabel = t("file.reveal");
   return (
     <>
       <GlanceRow
         icon={iconGlyph("folder")}
         tone={available ? undefined : "warning"}
-        label={<bdi>{workspaceLabels([path]).get(path) ?? path}</bdi>}
+        label={<bdi>{name}</bdi>}
         title={path}
         meta={
           !available
@@ -111,15 +120,15 @@ export function EnvironmentRows({
           icon={iconGlyph("git-branch")}
           label={
             <>
-              <span className="sr-only">{t(checkoutLabel)} </span>
-              <bdi dir="ltr">{checkout?.branch ?? branch.slice(0, 7)}</bdi>
+              <span className="sr-only">{branch.label} </span>
+              <bdi dir="ltr">{branch.name}</bdi>
             </>
           }
-          title={branch}
-          meta={checkout?.branch ? undefined : t("session.environment.detached")}
+          title={branch.value}
+          meta={branch.detached}
           actions={
             <CopyButton
-              material={branch}
+              material={branch.value}
               label={t("common.copy")}
               copiedLabel={t("common.copied")}
             />

@@ -296,6 +296,7 @@
   "session.action.delete": "删除",
   "session.delete.title": "删除这个会话？",
   "session.delete.body": "“{{title}}”及其中的全部内容都会消失，且无法恢复。",
+  "folder.worktree": "工作树 {{id}}",
   "folder.row.missing": "文件夹在磁盘上已丢失",
   "workIndex.row.newSession": "在 {{name}} 中新建会话",
   "workIndex.row.projectSessions": "{{name}} 中的会话",

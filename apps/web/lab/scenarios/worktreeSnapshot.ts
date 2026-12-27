@@ -236,6 +236,13 @@ export class VisualWorktrees {
     );
   }
 
+  matchTitles(title: string) {
+    this.#trees = [
+      visualTree({ id: "c41f09b27ad84e53b6f0d9127c3ae815", title, changed: 2 }),
+      visualTree({ id: "c41f09b8e14b4f2fa9d50b83e6217cfa", title, changed: 3 }),
+    ];
+  }
+
   move() {
     for (const { location } of this.#trees) {
       if (location?.root.hostPath) location.root.hostPath = location.root.hostPath + "-moved";
