@@ -1362,7 +1362,15 @@ func TestInteractiveAgentDashboardRepliesWithoutReplacingEitherDraft(t *testing.
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
 	writeTerminalInput(t, session, "\x0e")
 	waitForVisibleTerminalText(t, session, "❯ unfinished task")
-	writeTerminalInput(t, session, "\tDesign")
+	writeTerminalInput(t, session, "\tDesign-absent?")
+	empty := waitForVisibleTerminalText(t, session, "❯ Design-absent?", "No matches", "tab new")
+	clickTerminalLabel(t, session, empty, "tab new")
+	waitForVisibleTerminalText(t, session, "New agent in ", "❯ unfinished task", "tab list")
+	writeTerminalInput(t, session, "\x1b[27u")
+	filtered := waitForVisibleTerminalText(t, session, "❯ Design-absent?", "No matches", "esc clear")
+	clickTerminalLabel(t, session, filtered, "esc clear")
+	waitForVisibleTerminalText(t, session, "search sessions", "Design", "tab reply")
+	writeTerminalInput(t, session, "Design")
 	waitForVisibleTerminalText(t, session, "❯ Design")
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "❯ review colors", "enter send")
@@ -1472,7 +1480,9 @@ func TestInteractiveAgentDashboardKeepsAttachmentsWithTheirTargets(t *testing.T)
 	waitForVisibleTerminalText(t, session, "❯ a:Check brief")
 	writeTerminalInput(t, session, "\t/attach reply notes.txt\r")
 	waitForVisibleTerminalText(t, session, "Queue a reply to", "@reply notes.txt")
-	writeTerminalInput(t, session, "Confirm scope\r")
+	writeTerminalInput(t, session, "Confirm scope")
+	waitForVisibleTerminalText(t, session, "Confirm scope", "enter queue", "ctrl+s queue and open")
+	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "1 queued")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 2 {
@@ -1938,11 +1948,23 @@ func TestInteractiveAgentDashboardReviewsWaitingChildrenWithoutAttaching(t *test
 	source := readPTYSession(t, connection).Session()
 	writeTerminalInput(t, session, "untouched draft\x1c")
 	waitForVisibleTerminalText(t, session, "Agent Dashboard")
-	writeTerminalInput(t, session, "\x0eexercise interrupt review\r")
+	writeTerminalInput(t, session, "\x07\x0eexercise interrupt review\r")
 	waitForVisibleTerminalText(t, session, "1 waiting")
 	writeTerminalInput(t, session, "\t\x1b[1;5H")
-	waitForVisibleTerminalText(t, session, "tab review", "Approve shell for Review command", "Question from Review questions")
+	waitForVisibleTerminalText(t, session, "tab review", "Approve shell for Review command", "$ printf original", "Question from Review questions")
+	if err := session.Resize(ptytest.Size{Cols: 46, Rows: 17}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "tab review", "$ printf original", "Question from Review questions")
+	if err := session.Resize(ptytest.Size{Cols: 16, Rows: 8}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "tab review", "Question", "High risk")
 	writeTerminalInput(t, session, "\t")
+	waitForVisibleTerminalText(t, session, "enter submit")
+	if err := session.Resize(ptytest.Size{Cols: 108, Rows: 29}); err != nil {
+		t.Fatal(err)
+	}
 	form := waitForVisibleTerminalText(t, session, "enter submit", "esc dashboard")
 	if strings.Contains(strings.Join(form.Rows(), "\n"), "tab review") {
 		t.Fatal("the dashboard still offers Tab to open a review while the form owns the keyboard")
@@ -2063,8 +2085,13 @@ func dictationEnvironment(t *testing.T) map[string]string {
 
 func clickTerminalLabel(t *testing.T, session *ptytest.Session, screen *ptytest.Screen, label string) {
 	t.Helper()
+	writeTerminalInput(t, session, terminalClickSequence(t, screen, label))
+}
+
+func terminalClickSequence(t *testing.T, screen *ptytest.Screen, label string) string {
+	t.Helper()
 	x, y := terminalLabelCell(t, screen, label)
-	writeTerminalInput(t, session, fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y, x, y))
+	return fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y, x, y)
 }
 
 func hoverTerminalLabel(t *testing.T, session *ptytest.Session, screen *ptytest.Screen, label string) {
@@ -2142,6 +2169,19 @@ func TestInteractiveAttachmentCompletionUndoesToTheOriginalQuery(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "attached brief.md", "see @brief.md")
 	writeTerminalInput(t, session, "\x1f!")
 	waitForVisibleTerminalText(t, session, "see @br!")
+	writeTerminalInput(t, session, "\x7f")
+	waitForVisibleTerminalText(t, session, "see @br", "tab attach", "❯ brief.md")
+	writeTerminalInput(t, session, "\x1b[13;5u")
+	waitForVisibleTerminalText(t, session, "see @brief.md", "1 attachment", "enter send")
+	writeTerminalInput(t, session, "原文\x1b[1;2D")
+	waitForVisibleTerminalText(t, session, "原文", "esc deselect")
+	writeTerminalInput(t, session, "\x1b[13;5u改写")
+	waitForVisibleTerminalText(t, session, "改写", "1 attachment", "enter send")
+	view := submitPTYTurn(t, session, observePTYRuntime(t, hosted.remote), 1)
+	if prompts := submittedUserTexts(view); !slices.Equal(prompts, []string{"see 原\n改写"}) {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	requireStoredAttachments(t, hosted.remote, view.Info.ID, "document")
 	quitInteractiveSession(t, session)
 }
 

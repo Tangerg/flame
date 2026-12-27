@@ -18,9 +18,9 @@ type agentDashboard struct {
 	currentID   string
 	keys        *keymap.Map
 	vim         bool
+	mouse       bool
 	searching   bool
 	byWorkspace bool
-	help        bool
 
 	workspace       string
 	model           modelCaption
@@ -56,7 +56,7 @@ func (a *app) showDashboard() {
 	model := composerModel(starting, a.unconnected(starting))
 	d := &agentDashboard{
 		theme: b.theme, currentID: b.session.Info.ID, workspace: b.session.Workspace.Path, model: model,
-		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, drafts: b.agentDrafts,
+		keys: a.keys.dashboard, vim: a.settings.UI.VimMode, mouse: a.settings.UI.Mouse, drafts: b.agentDrafts,
 		openingLabels: make(map[string]string), unsent: b.unsent,
 		send: a.sendAgentPrompt, chooseWorkspace: a.lifecycle.loadWorkspaceChoices,
 		reviewOpenings: a.reviewAgentOpenings, notices: b,

@@ -177,6 +177,8 @@ func (a *app) hintPanel() scene.Element {
 			switch t := a.transcript; {
 			case target.action == "":
 				return event.Result(false)
+			case target.entry == nil && a.shell.PromptFocused() && a.composer.editSelection(target.action):
+				return event.Result(true)
 			case target.guide:
 				a.handleSessionAction(target.action)
 			case t.Focused() && target.entry == t.entries[t.selectedID()]:

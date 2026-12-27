@@ -30,7 +30,7 @@ const (
 	defaultPreviewRows = 4
 )
 
-// candidateRow draws a choice: its label and, muted, what else tells it apart.
+// candidateRow draws the label and the details that distinguish a choice.
 type candidateRow struct {
 	theme kit.Theme
 	// lead stands before the label, for example as a mark of its state.
@@ -117,7 +117,11 @@ func (r candidateRow) paint(view base.RowView, row base.Row[base.Candidate]) {
 		if !r.paths {
 			shown = fitStatusLabels(shown, width)
 		}
-		return text.Highlight(shown, item.DetailMatches, muted, marked).Truncate(width, look.Ellipsis)
+		style := muted
+		if row.Selected && r.column > 0 && !r.paths {
+			style = band
+		}
+		return text.Highlight(shown, item.DetailMatches, style, marked).Truncate(width, look.Ellipsis)
 	}
 	room := right - left
 	if r.column > 0 {
@@ -336,7 +340,7 @@ func (p *picker[T]) paintPreview(frame scene.Frame) {
 	}
 }
 
-// visibleChoice is for painting the footer. Actions still need PresentedCurrent.
+// visibleChoice uses the last painted rows for layout and hints. Actions still need PresentedCurrent.
 func (p *picker[T]) visibleChoice() (T, bool) {
 	list := p.List()
 	if row := list.Selected(); p.first <= row && row < p.end {

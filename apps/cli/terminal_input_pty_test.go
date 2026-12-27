@@ -323,6 +323,17 @@ func TestInteractiveSelectionEditsCannotSendTheDraft(t *testing.T) {
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	writeTerminalInput(t, session, "keep old\x1b[1;4D")
+	selection := waitForVisibleTerminalText(t, session, "enter replace with newline", "alt+c copy", "esc deselect")
+	clickTerminalLabel(t, session, selection, "alt+c copy")
+	clickTerminalLabel(t, session, selection, "esc deselect")
+	waitForVisibleTerminalText(t, session, "keep old", "enter send")
+	var channel clipboard.Channel
+	copied, err := channel.Copy(clipboard.System, "old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ptytest.RequireContains(t, session.Transcript().Bytes(), copied)
+	writeTerminalInput(t, session, "\x1b[F\x1b[1;4D")
 	waitForVisibleTerminalText(t, session, "enter replace with newline", "esc deselect")
 	writeTerminalInput(t, session, "\r新行")
 	waitForVisibleTerminalText(t, session, "keep", "新行", "enter send")
@@ -671,6 +682,52 @@ func TestInteractiveCancelSearchReturnsToThePageBeingRead(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveAgentDashboardSelectionStaysInTheDraft(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	config := filepath.Join(t.TempDir(), "keys.yaml")
+	bindings := "keys:\n  send: ['f4']\n  newline: ['enter', 'alt+enter']\n"
+	if err := os.WriteFile(config, []byte(bindings), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--config", config)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "outside!\x1b[D\x1c")
+	waitForVisibleTerminalText(t, s, "Agent Dashboard", "tab reply")
+	writeTerminalInput(t, s, "?")
+	waitForVisibleTerminalText(t, s, "Agent shortcuts", "search keys")
+	writeTerminalInput(t, s, "enter")
+	waitForVisibleTerminalText(t, s, "Open the selected agent · List", "Insert a line break · Draft")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "enter open", "tab reply")
+	writeTerminalInput(t, s, "\t保留旧\x1b[1;2D")
+	marked := waitForVisibleTerminalText(t, s, "f4 replace with newline", "esc deselect")
+	writeTerminalInput(t, s, "\x1b[27u"+terminalClickSequence(t, marked, "replace with newline"))
+	waitForVisibleTerminalText(t, s, "保留旧", "f4 send", "enter newline")
+	writeTerminalInput(t, s, "原文")
+	waitForVisibleTerminalText(t, s, "❯ 保留原文旧")
+	writeTerminalInput(t, s, "\x1b[F\x1b[1;2D")
+	waitForVisibleTerminalText(t, s, "esc deselect")
+	writeTerminalInput(t, s, "\x1bOS首段旧")
+	waitForVisibleTerminalText(t, s, "保留原文", "首段旧", "f4 send")
+	writeTerminalInput(t, s, "\x1b[1;2D")
+	selection := waitForVisibleTerminalText(t, s, "f4 replace with newline", "esc deselect")
+	clickTerminalLabel(t, s, selection, "replace with newline")
+	waitForVisibleTerminalText(t, s, "首段", "f4 send")
+	writeTerminalInput(t, s, "末段旧\x1b[1;2D")
+	waitForVisibleTerminalText(t, s, "末段旧", "esc deselect")
+	writeTerminalInput(t, s, "\x13完成")
+	waitForVisibleTerminalText(t, s, "完成", "f4 send")
+	writeTerminalInput(t, s, "\x13")
+	waitForVisibleTerminalText(t, s, "input received", "❯ outside!")
+	writeTerminalInput(t, s, " again")
+	waitForVisibleTerminalText(t, s, "❯ outside again!")
+	prompts := submittedUserTexts(readPTYSession(t, observePTYRuntime(t, hosted.remote)))
+	if !slices.Equal(prompts, []string{"保留原文\n首段\n末段\n完成"}) {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveCommandAliasesAndDashboardEditingScopes(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	config := filepath.Join(t.TempDir(), "keys.yaml")
@@ -772,9 +829,29 @@ func TestInteractiveTypingAndActionsFollowTheVisibleTarget(t *testing.T) {
 	writeTerminalInput(t, s, "\x1c")
 	waitForVisibleTerminalText(t, s, "Agent Dashboard", "1 idle")
 	writeTerminalInput(t, s, "?")
-	waitForVisibleTerminalText(t, s, "Agent shortcuts", "hide shortcuts")
-	writeTerminalInput(t, s, "\r?")
+	guide := waitForVisibleTerminalText(t, s, "Agent shortcuts", "search keys", "enter show hint")
+	if strings.Contains(strings.Join(guide.Rows(), "\n"), "enter open") {
+		t.Fatal("the covered list still offers to open a session")
+	}
+	writeTerminalInput(t, s, "pending")
+	waitForVisibleTerminalText(t, s, "❯ pending", "❯ ctrl+y", "Pending new agents")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "Agent Dashboard", "enter open", "ctrl+y · Pending new agents", "search sessions")
+	writeTerminalInput(t, s, "?")
+	waitForVisibleTerminalText(t, s, "Agent shortcuts", "search keys")
+	writeTerminalInput(t, s, "?")
 	waitForVisibleTerminalText(t, s, "Agent Dashboard", "enter open")
+
+	writeTerminalInput(t, s, "\x0echeck!\x1b[D\x10")
+	waitForVisibleTerminalText(t, s, "Agent commands", "search commands")
+	writeTerminalInput(t, s, "shortcuts")
+	waitForVisibleTerminalText(t, s, "❯ shortcuts", "❯ /shortcuts")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "Agent shortcuts", "search keys")
+	writeTerminalInput(t, s, "\x1b[27u")
+	waitForVisibleTerminalText(t, s, "New agent in ", "check!", "tab list")
+	writeTerminalInput(t, s, " again")
+	waitForVisibleTerminalText(t, s, "❯ check again!", "enter send")
 	quitInteractiveSession(t, s)
 }
 
@@ -1002,8 +1079,7 @@ func TestInteractiveFirstDraftRetiresWelcomeActions(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil)
 	welcome := waitForVisibleTerminalText(t, s, "Quick actions", "Agent dashboard", "Balanced")
-	x, y := terminalLabelCell(t, welcome, "Agent dashboard")
-	click := fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y, x, y)
+	click := terminalClickSequence(t, welcome, "Agent dashboard")
 	writeTerminalInput(t, s, "检查!\x1b[D"+click+"完成")
 	draft := waitForVisibleTerminalText(t, s, "❯ 检查完成!", "enter send")
 	if screen := strings.Join(draft.Rows(), "\n"); strings.Contains(screen, "Quick actions") {

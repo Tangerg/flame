@@ -134,17 +134,15 @@ func (a *app) handleConfiguredAction(action keymap.Action) bool {
 		return false
 	}
 	switch action {
-	case sendPrompt:
-		if _, _, selected := a.composer.Controller().Selection(); selected {
-			return a.composer.Controller().Do(base.InsertNewline)
-		}
-		if a.completion.submit() {
+	case sendPrompt, steerPrompt:
+		if a.completion.submit(action) {
 			return true
 		}
-		a.submit()
-		return true
-	case steerPrompt:
-		a.steerDraft()
+		if action == steerPrompt {
+			a.steerDraft()
+		} else {
+			a.submit()
+		}
 		return true
 	case insertNewline:
 		return a.composer.Controller().Do(action)
@@ -315,8 +313,7 @@ func (a *app) handleEscape() bool {
 		return true
 	}
 	if a.shell.PromptFocused() {
-		if _, _, selected := a.composer.Controller().Selection(); selected {
-			a.composer.Controller().SelectNone()
+		if a.composer.editSelection(base.Dismiss) {
 			return true
 		}
 		if a.composer.recall != nil {

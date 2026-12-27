@@ -145,11 +145,11 @@ window, a second line of text takes precedence over the shortcut hints.
 | Send a prompt, or queue a follow-up during a Run | `Enter` |
 | Insert a newline | `Shift+Enter` or `Alt+Enter` |
 | Select text | Hold `Shift` with the arrows, `Home` or `End`. Add `Alt` to `Shift+Left` or `Shift+Right` to select by word. `Alt+A` selects the whole draft. |
-| Edit a selection in the main composer | Type, paste or press `Enter` to replace the selection. `Enter` inserts a newline and leaves the draft unsent. `Left` and `Right` move to either edge. `Esc` clears the selection. |
+| Edit selected text in a draft | Type or paste to replace it. The send key, `Ctrl+Enter` in the main composer and `Ctrl+S` in the dashboard replace it with a newline and leave the draft unsent. `Left` and `Right` move to either edge. `Esc` clears the selection. |
 | Copy, paste and undo | `Alt+C` copies the selection, `Ctrl+V` or `Alt+V` pastes clipboard text and `Ctrl+_` undoes an edit. Undoing a replacement restores the original selection. |
 | Inspect a large paste | Click the summary or press `Right` to expand it in place. You can also keep editing, undo the entire paste with `Ctrl+_` or send the original text directly. |
 | Toggle multiline editing | `F2`, `/multiline` or `/ml` exchanges the send and newline bindings in the main composer. With the defaults, `Enter` now inserts a newline and `Shift+Enter` or `Alt+Enter` sends. |
-| Steer the current Run | `Ctrl+Enter` sends the draft to the active Run, which reads it at its next step. Until then it stands above the composer. Without a Run the key sends an ordinary prompt. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
+| Steer the current Run | `Ctrl+Enter` sends the draft to the active Run, which reads it at its next step. Until then it stands above the composer. With suggestions open, the key completes the candidate for review. Without a Run the key sends an ordinary prompt. Use `/steer <instruction>` if the terminal cannot distinguish this key from `Enter`. |
 | Start or finish voice input | `F8` or `Ctrl+Space`. `/voice` also starts dictation. |
 | Follow the active response or tool | `F9` opens live output. With no active entry it lists retained session shells. |
 | Complete a command or file | Type `/` at the start or `@` before a path, then click a candidate or use the arrows and `Tab`. At the end of the draft, `Enter` runs the highlighted command if it needs no further input. Otherwise it completes the name. `Esc` dismisses suggestions even during a lookup. Undo restores the query in one step. |
@@ -690,16 +690,22 @@ Start with `flame dashboard` or open **Agent Dashboard** from the Workbench
 with `Ctrl+\` or `/dashboard`. The command accepts the same `--session` and
 `--workspace` flags as `flame`. The dashboard follows Runtime changes and
 previews the selected session's latest turn, goal, decisions, usage and
-subagent activity. Counts cover loaded sessions. The footer names the next
-actions. Press `?` in the list for every shortcut.
+subagent activity. Pending decisions come first. For an approval, the preview
+shows the risk and, when space permits, the command or tool target. Counts
+cover loaded sessions.
+
+The footer follows the visible selection and the draft. To search dashboard
+shortcuts, press `?` with an empty filter or use `Ctrl+P` and choose
+`/shortcuts`. Press `Enter` to take a hint back to the list or draft. This
+leaves the command for you to run. Press `Esc` to return without a hint.
 
 | In the dashboard | Default keys |
 | --- | --- |
 | Dispatch several agents in parallel | `Ctrl+N`, type a task and press `Enter`. The box stays ready for the next task. |
 | Choose a Runtime workspace for new agents | `Ctrl+L`. The attached session keeps its workspace. |
 | Isolate a task in Git | Press `Ctrl+W` with an empty input to choose a task worktree, return to the source checkout or confirm a new detached checkout from `HEAD`. |
-| Reply to the selected agent | `Tab`, type a message and press `Enter`. Busy agents take replies in order after the current Run. A reply goes ahead of a queue that waits for you, and the queue follows it. |
-| Answer a waiting agent | `Tab` opens its approval or question form. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard and keeps your entries. |
+| Reply to the selected agent | `Tab`, type a message and press `Enter`. The input shows whether the reply will send or queue. Busy agents take replies in order after the current Run. A reply goes ahead of a queue that waits for you, and the queue follows it. |
+| Answer a waiting agent | From a draft, press `Tab` to return to the list. Press `Tab` on the waiting agent to review its approvals or questions. Review all decisions before submitting a group. `Esc` on the first step returns to the dashboard and keeps your entries. |
 | Send and open the agent | `Ctrl+S` in the dispatch or reply box. For slash commands this works like `Enter`. |
 | Insert a line break | `Shift+Enter` or `Alt+Enter` |
 | Return to the list with a draft | `Tab` or `Esc`. The dashboard preserves the draft, inline attachment positions and caret for each agent and dispatch workspace until the terminal exits. |
@@ -708,7 +714,7 @@ actions. Press `?` in the list for every shortcut.
 | Reference a file in the target workspace | Type `@` and part of a path. The suggestions follow the dispatch workspace or the agent you are replying to. Accepting inserts a relative path such as `@"Release notes.md"` without uploading the file. |
 | Complete a command or reference | Start a command with `/`. Click a candidate or use the arrows and `Tab` to complete. As in the main composer, `Enter` runs the highlighted command only at the end of the draft and only if it needs no further input. `Esc` dismisses the menu or pending lookup. `Ctrl+P` or `/help` opens the searchable command list. In the list, `/` starts a command unless you are searching or using Vim navigation. |
 | Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
-| Open a session | `Enter` in the list or an empty reply |
+| Open a session | `Enter` in the list or an empty reply while the selected session is visible |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
 | Confirm stopping an agent that works or waits, or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |
 | Load more sessions or review unconfirmed new agents | `Alt+L` or `Ctrl+Y` in the list |

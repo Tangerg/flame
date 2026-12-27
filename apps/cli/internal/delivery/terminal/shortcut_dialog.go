@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/oolong/ui/base"
+	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/text"
 )
@@ -27,29 +28,7 @@ type shortcutDefinition struct {
 }
 
 func (a *app) ShowShortcuts() {
-	var guide *pickerDialog[shortcutRow]
-	guide = newPickerDialog(pickerDialogConfig[shortcutRow]{
-		stack: a.stack, title: "Shortcuts", verb: always[shortcutRow]("show hint"),
-		pickerConfig: pickerConfig[shortcutRow]{
-			placeholder: "search keys or actions", column: shortcutDetailColumn, followSelection: true,
-			label: func(row shortcutRow) string { return row.key },
-			detail: func(row shortcutRow) string {
-				if guide.picker.Query().Empty() {
-					return row.description
-				}
-				return row.description + format.Separator + row.area
-			},
-			aside:   func(row shortcutRow) text.Line { return text.Line{{Text: row.others}} },
-			heading: func(row shortcutRow) (string, bool) { return row.area, row.key == "" },
-			choose: func(row shortcutRow) {
-				keys := row.key
-				if row.others != "" {
-					keys += " / " + row.others
-				}
-				a.showShortcutHint(keys + format.Separator + row.description)
-			},
-		},
-	})
+	guide := newShortcutGuide(pickerDialogConfig[shortcutRow]{stack: a.stack, title: "Shortcuts"}, a.showShortcutHint)
 	a.inputDialog = guide.dialog
 	guide.show(a.shortcutRows())
 }
@@ -62,6 +41,116 @@ func (a *app) showShortcutHint(label string) {
 		return
 	}
 	a.flashPrompt(label)
+}
+
+func newShortcutGuide(config pickerDialogConfig[shortcutRow], hint func(string)) *pickerDialog[shortcutRow] {
+	var guide *pickerDialog[shortcutRow]
+	config.verb = always[shortcutRow]("show hint")
+	config.pickerConfig = pickerConfig[shortcutRow]{
+		placeholder: "search keys or actions", column: shortcutDetailColumn, followSelection: true,
+		label: func(row shortcutRow) string { return row.key },
+		detail: func(row shortcutRow) string {
+			if guide.picker.Query().Empty() {
+				return row.description
+			}
+			return row.description + format.Separator + row.area
+		},
+		aside:   func(row shortcutRow) text.Line { return text.Line{{Text: row.others}} },
+		heading: func(row shortcutRow) (string, bool) { return row.area, row.key == "" },
+		choose: func(row shortcutRow) {
+			keys := row.key
+			if row.others != "" {
+				keys += " / " + row.others
+			}
+			hint(keys + format.Separator + row.description)
+		},
+	}
+	guide = newPickerDialog(config)
+	return guide
+}
+
+func (a *app) showAgentShortcuts(d *agentDashboard) {
+	var guide *pickerDialog[shortcutRow]
+	keys := &keymap.Map{}
+	keys.Bind(base.Close, input.Chord{Rune: '?'})
+	keys.Bind(base.Close, input.Shift.Rune('?'))
+	keys.SetPressOnly(base.Close, true)
+	guide = newShortcutGuide(pickerDialogConfig[shortcutRow]{
+		stack: a.stack, title: "Agent shortcuts", keys: keys,
+		do: func(keymap.Action) bool {
+			if !guide.picker.Query().Empty() {
+				return false
+			}
+			guide.dialog.Dismiss()
+			return true
+		},
+	}, a.sessions.pane.showShortcutHint)
+	d.inputDialog = guide.dialog
+	guide.show(d.shortcutRows())
+}
+
+func (s *sessionCenterPane) showShortcutHint(label string) {
+	editor := s.picker.Query()
+	if s.dashboard.editor.Element().FocusedWithin() {
+		editor = s.dashboard.editor.Controller()
+	}
+	lease, at := editor.Element().KeyboardLease(), editor.Target()
+	hint := newNotice(label)
+	hint.valid = func() bool { return lease.Valid() && at.Current(editor) }
+	s.show(hint)
+}
+
+func (d *agentDashboard) shortcutRows() []shortcutRow {
+	var rows []shortcutRow
+	var area string
+	group := func(name string) {
+		area = name
+		if len(rows) > 0 {
+			rows = append(rows, shortcutRow{})
+		}
+		rows = append(rows, shortcutRow{area: name})
+	}
+	literal := func(key, description string) {
+		rows = append(rows, shortcutRow{area: area, key: key, description: description})
+	}
+	add := func(action keymap.Action, description string) {
+		if keys := d.keys.Keys(action); len(keys) > 0 {
+			rows = append(rows, shortcutRow{area: area, key: keys[0].String(), description: description, others: formatKeySequences(keys[1:], " / ")})
+		}
+	}
+	group("Dashboard")
+	add(newSession, "Dispatch a new agent")
+	add(agentSwitch, "Reply, review, start a task or return to the list")
+	add(commandPalette, "Search commands")
+	add(agentWorkspace, "Choose a workspace")
+	if d.chooseWorktree != nil {
+		add(agentWorktree, "Choose a Git worktree with an empty input")
+	}
+	add(showDashboard, "Return to the conversation")
+	group("List")
+	literal(firstKey(pickerKeys(), base.Activate), "Open the selected agent")
+	if d.vim {
+		literal("j/k", "Move through the list")
+		literal("i", "Reply or review")
+		literal("/", "Filter agents")
+	}
+	add(searchTranscript, "Filter agents or clear the filter")
+	add(agentGroup, "Group agents")
+	add(agentFavorite, "Toggle favorite")
+	add(agentRename, "Rename agent")
+	add(agentStop, "Stop or delete an agent")
+	add(agentPending, "Pending new agents")
+	add(agentMore, "Load more sessions")
+	add(agentBack, "Clear the filter or return to the conversation")
+	group("Draft")
+	add(sendPrompt, "Send or queue a draft")
+	add(insertNewline, "Insert a line break")
+	add(agentOpenAfterSend, "Send or queue and open the agent")
+	literal(fileCompletionPrefix, "Reference a workspace file")
+	add(agentAttach, "Attach a local file")
+	add(voiceInput, "Dictate at the caret")
+	add(agentBack, "Dismiss suggestions or return to the list")
+	return rows
 }
 
 const shortcutDetailColumn = 18

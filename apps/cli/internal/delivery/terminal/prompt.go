@@ -684,7 +684,14 @@ type keyHint struct {
 	key, label string
 	action     keymap.Action
 	awaits     bool
-	optional   bool // Show only with a usable key and room after the current actions.
+	optional   bool // Show only if space remains after the current actions.
+}
+
+func optionalKey(key, label string, action keymap.Action) keyHint {
+	if key == "" {
+		return keyHint{}
+	}
+	return keyHint{key: key, label: label, action: action, optional: true}
 }
 
 // line puts the key ahead of its label and both behind the text around them.
@@ -693,9 +700,6 @@ func (h keyHint) line(theme kit.Theme) text.Line {
 		return text.Of(strings.TrimSpace(h.key+" "+h.label), theme.Accent)
 	}
 	if h.key == "" {
-		if h.optional {
-			return nil
-		}
 		return text.Of(h.label, theme.Muted)
 	}
 	key := theme.Muted
@@ -728,7 +732,7 @@ func (p *promptView) sessionHint() keyHint {
 	if waiting := p.waitingBehind(); waiting > 0 {
 		return keyHint{key: firstKey(p.keys, showDashboard), label: countedNoun(waiting, "session") + " waiting", action: showDashboard, awaits: true}
 	}
-	return keyHint{key: firstKey(p.keys, showShortcuts), label: "shortcuts", action: showShortcuts, optional: true}
+	return optionalKey(firstKey(p.keys, showShortcuts), "shortcuts", showShortcuts)
 }
 
 // controlGap sets facts and keys on one row apart without a divider.
@@ -768,16 +772,13 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 }
 
 // newKeyHintRow shows what the keys do next. A click on a hint with an action
-// runs it. guide may be nil.
-func newKeyHintRow(theme kit.Theme, hints func() []keyHint, guide func() keyHint, act func(keymap.Action)) scene.Element {
+// runs it. The last hint can reserve space for the way back.
+func newKeyHintRow(theme kit.Theme, hints func(int) ([]keyHint, keyHint), act func(keymap.Action)) scene.Element {
 	var shown scene.Snapshot[[]footerControl]
 	return scene.NewElement(scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
-			var last keyHint
-			if guide != nil {
-				last = guide()
-			}
-			shown.Stage(frame, drawKeyHints(frame.View, theme, hints(), last))
+			keys, last := hints(frame.Bounds().Dx())
+			shown.Stage(frame, drawKeyHints(frame.View, theme, keys, last))
 		},
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
@@ -844,6 +845,17 @@ func (p *promptView) readingHints() []keyHint {
 	return hints
 }
 
+func (c *promptCompletion) selectionHints(width int, escape keymap.Action) ([]keyHint, keyHint) {
+	replace := keyHint{key: firstKey(c.keys, sendPrompt), label: "replace with newline", action: replaceSelection}
+	dismiss := keyHint{key: firstKey(c.keys, escape), label: "deselect", action: base.Dismiss}
+	if replace.line(c.theme).Width()+controlGap+dismiss.line(c.theme).Width() > width {
+		replace.label = "newline"
+	}
+	keys := c.editor.Controller().Bindings().Map()
+	copyHint := keyHint{key: firstKey(keys, base.Copy, c.keys), label: "copy", action: base.Copy}
+	return []keyHint{replace, copyHint}, dismiss
+}
+
 // The far end of the row normally opens the guide. While previewing or
 // selecting, reserve that space for the way back even on a narrow screen.
 func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
@@ -859,12 +871,7 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 	}
 	editor := p.composer.Controller()
 	if _, _, selected := editor.Selection(); selected {
-		replace, dismiss := key(sendPrompt, "replace with newline"), key(base.Dismiss, "deselect")
-		if replace.line(p.theme).Width()+controlGap+dismiss.line(p.theme).Width() > width {
-			replace.label = "newline"
-		}
-		copyHint := keyHint{key: firstKey(editor.Bindings().Map(), base.Copy, p.keys), label: "copy"}
-		return []keyHint{replace, copyHint}, dismiss
+		return p.completion.selectionHints(width, base.Dismiss)
 	}
 	if p.composer.popup.Open() {
 		return p.completion.hints(), key(base.Dismiss, "dismiss")
@@ -904,7 +911,7 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 	if p.pasteCollapsed() {
 		keys := editor.Bindings().Map()
 		hints = append(hints, keyHint{key: firstKey(keys, base.MoveRight, p.keys), label: "expand"})
-		return hints, keyHint{key: firstKey(keys, base.Undo, p.keys), label: "undo paste", optional: true}
+		return hints, optionalKey(firstKey(keys, base.Undo, p.keys), "undo paste", "")
 	}
 	if p.composer.recall != nil {
 		if p.composer.stashEditor() == editor {

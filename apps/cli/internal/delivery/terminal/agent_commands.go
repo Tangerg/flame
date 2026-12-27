@@ -21,16 +21,11 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 		paletteCommand: func(string) error { a.showAgentPalette(d); return nil },
 		"history":      func(string) error { return a.showAgentHistory(d) },
 		"voice":        func(string) error { return a.dictateAgentPrompt(d) },
-		"shortcuts": func(string) error {
-			b.pane.focusOverview()
-			d.help = true
-			b.pane.group.Element().Invalidate()
-			return nil
-		},
-		"new":       func(string) error { d.dispatchIn(d.workspace); return nil },
-		"sessions":  func(string) error { b.pane.focusOverview(); b.pane.searchAgents(true); return nil },
-		"workspace": func(argument string) error { return a.chooseAgentWorkspace(d, argument) },
-		"usage":     func(argument string) error { return a.screens.usage.ShowUsage(d.target.sessionID, argument) },
+		"shortcuts":    func(string) error { a.showAgentShortcuts(d); return nil },
+		"new":          func(string) error { d.dispatchIn(d.workspace); return nil },
+		"sessions":     func(string) error { b.pane.focusOverview(); b.pane.searchAgents(true); return nil },
+		"workspace":    func(argument string) error { return a.chooseAgentWorkspace(d, argument) },
+		"usage":        func(argument string) error { return a.screens.usage.ShowUsage(d.target.sessionID, argument) },
 		"vim-mode": func(string) error {
 			a.toggleVimMode()
 			d.vim = a.settings.UI.VimMode

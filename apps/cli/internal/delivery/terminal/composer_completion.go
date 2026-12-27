@@ -269,9 +269,37 @@ func (c *promptComposer) attachMention() (fileCompletion, error) {
 	}}, err
 }
 
-// submit reports whether the completion consumed the send key.
-func (c *promptCompletion) submit() bool {
+// A late click on a replacement must not become an ordinary newline.
+const replaceSelection keymap.Action = "replace-selection-with-newline"
+
+func (e completedEditor) editSelection(action keymap.Action) bool {
+	editor := e.Controller()
+	if _, _, selected := editor.Selection(); !selected {
+		return false
+	}
+	switch action {
+	case base.Dismiss:
+		editor.SelectNone()
+		return true
+	case replaceSelection:
+		return editor.Do(base.InsertNewline)
+	case base.Copy:
+		return editor.Do(base.Copy)
+	}
+	return false
+}
+
+// Both composers edit the selection before considering a completion or a send.
+func (c *promptCompletion) submit(action keymap.Action) bool {
+	if c.editor.editSelection(replaceSelection) {
+		return true
+	}
 	popup := c.editor.popup
+	// Steering may accept a candidate for review, but never runs a
+	// suggested command.
+	if action == steerPrompt {
+		return popup.Submit(false)
+	}
 	token, _ := popup.Token()
 	selected, _, run := c.commandSelection(token)
 	if !run {

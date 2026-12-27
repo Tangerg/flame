@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"fmt"
+	"image"
 	"slices"
 
 	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
@@ -21,9 +22,16 @@ const sessionPreviewRows = 9
 // conversation it came from.
 type sessionPreview struct {
 	stats     string
+	requests  []requestPreview
 	attention []grid.Drawable
 	prompt    *userMessageBlock
 	activity  []grid.Drawable
+}
+
+type requestPreview struct {
+	heading       kit.Split
+	actionWidth   int
+	tool, command text.Line
 }
 
 func previewSession(snapshot conversation.View, unsent authoring.Message, presentation blockPresentation) (*sessionPreview, error) {
@@ -32,7 +40,18 @@ func previewSession(snapshot conversation.View, unsent authoring.Message, presen
 	add := func(value string, style grid.Style) { preview.attend(theme, value, style) }
 	history := indexRuns(snapshot.Items.Runs)
 	for _, interrupt := range snapshot.Interrupts {
-		add(history.requestTitle(interrupt, presentation.theme.Glyphs), theme.Warning)
+		title := history.requestTitle(interrupt, theme.Glyphs)
+		request := requestPreview{heading: kit.Split{
+			Start: text.Of(statusLineText(title), theme.Warning),
+			Gap:   2, Ellipsis: theme.Glyphs.Ellipsis,
+		}}
+		if approval, ok := interrupt.(conversation.Approval); ok {
+			request.heading.End = text.Of(approvalRisk(approval.Risk), theme.Warning)
+			request.actionWidth = text.Width(statusLineText(approval.Heading()))
+			request.tool = text.Of(statusLineText(approval.Tool.Name), theme.Warning)
+			request.command = text.Of(text.Printable(text.SingleLine(toolLabel(*approval.Tool))), theme.Text)
+		}
+		preview.requests = append(preview.requests, request)
 	}
 	if goal := snapshot.Info.Current.Goal; goal != nil {
 		add("Goal · "+string(goal.Status)+" · "+goal.Objective, theme.Accent)
@@ -67,13 +86,16 @@ func previewSession(snapshot conversation.View, unsent authoring.Message, presen
 		}
 	}
 	usage := latest.Usage
-	preview.stats = joinStatusLabels(countedNoun(int(usage.Calls), "model call"), compactUsageLabel(usage, presentation.theme.Glyphs))
+	if usage.Calls > 0 {
+		preview.stats = joinStatusLabels(countedNoun(int(usage.Calls), "model call"), compactUsageLabel(usage, presentation.theme.Glyphs))
+	}
 	if children > 0 {
 		add(fmt.Sprintf("%d/%d subagents active", active, children), theme.Muted)
 	}
 	if outcomeWarning(conversation.OutcomeOf(latest)) != "" {
 		preview.attention = append(preview.attention, newOutcomeBlock(presentation, history[latest.ID]))
 	}
+	var activity *conversation.Block
 	for _, block := range slices.Backward(conversation.Readable(snapshot.Transcript())) {
 		if block.RunID != latest.ID {
 			continue
@@ -82,22 +104,35 @@ func previewSession(snapshot conversation.View, unsent authoring.Message, presen
 			preview.prompt = newPromptExcerpt(theme, promptName(block))
 			break
 		}
-		if preview.activity != nil {
+		if activity != nil {
 			continue
 		}
 		switch block.Kind {
 		case conversation.BlockAssistant, conversation.BlockNotice, conversation.BlockQuestion, conversation.BlockTool:
-			var err error
-			if preview.activity, err = presentation.present(block); err != nil {
-				return nil, err
-			}
-			if tool, ok := preview.activity[0].(*toolBlock); ok {
-				key := conversation.BlockKey(block.RunID, block.ID)
-				tool.rows[0].awaiting = awaitedFromUser(snapshot.Interrupts, block.RunID, key, *block.Tool)
-				tool.refresh(&tool.rows[0])
-			}
+			activity = &block
 		}
 	}
+	if activity == nil {
+		return preview, nil
+	}
+	var awaiting string
+	if activity.Tool != nil {
+		key := conversation.BlockKey(activity.RunID, activity.ID)
+		awaiting = awaitedFromUser(snapshot.Interrupts, activity.RunID, key, *activity.Tool)
+		if awaiting == awaitingApproval {
+			// The command belongs beside its approval even when a different tool is latest.
+			return preview, nil
+		}
+	}
+	shown, err := presentation.present(*activity)
+	if err != nil {
+		return nil, err
+	}
+	if tool, ok := shown[0].(*toolBlock); ok {
+		tool.rows[0].awaiting = awaiting
+		tool.refresh(&tool.rows[0])
+	}
+	preview.activity = shown
 	return preview, nil
 }
 
@@ -173,7 +208,7 @@ func (s *sessionCenterPane) previewLine(value string, style grid.Style) kit.Spli
 }
 
 // activity is what the current session last did. gap sets its parts apart.
-func (s *sessionCenterPane) activity(gap kit.Gap) kit.Stack {
+func (s *sessionCenterPane) activity(gap kit.Gap, space image.Point) kit.Stack {
 	if s.previewFailed != nil {
 		return kit.Stack{newWarning("could not load the preview: "+s.previewFailed.Error()).paragraph(s.theme, "", s.theme.Text)}
 	}
@@ -187,11 +222,31 @@ func (s *sessionCenterPane) activity(gap kit.Gap) kit.Stack {
 		}
 		rows = append(rows, part...)
 	}
+	// A command must not push the next decision off a short screen.
+	extra := space.Y - len(s.preview.requests)
+	for _, request := range s.preview.requests {
+		heading := request.heading
+		if space.X < request.actionWidth+heading.Gap+heading.End.Width() && request.tool.Width() < request.actionWidth {
+			heading.Start = request.tool
+		}
+		rows = append(rows, heading)
+		if extra > 0 && len(request.command) > 0 {
+			rows = append(rows, kit.Split{Start: request.command, Ellipsis: s.theme.Glyphs.Ellipsis})
+			extra--
+		}
+	}
 	if len(s.preview.attention) > 0 {
 		add(s.preview.attention...)
 	}
-	if s.preview.prompt != nil {
-		add(s.preview.prompt)
+	if prompt := s.preview.prompt; prompt != nil {
+		// Leave a row for what came of the prompt even on a short screen.
+		end := rows.HeightForWidth(space.X) + prompt.HeightForWidth(space.X)
+		if len(rows) > 0 {
+			end += int(gap)
+		}
+		if len(s.preview.activity) == 0 || end+int(gap) < space.Y {
+			add(prompt)
+		}
 	}
 	if len(s.preview.activity) > 0 {
 		add(s.preview.activity...)
@@ -204,6 +259,6 @@ func (s *sessionCenterPane) caption(session conversation.Session, width int) kit
 	inset := previewInset(s.theme.Glyphs)
 	facts := s.facts(session)
 	place := fitWorkspace(session.Workspace, max(width-inset-text.Width(facts)-columnGap, 0), s.theme.Glyphs.Ellipsis)
-	rows := append(kit.Stack{s.previewLine(joinStatusLabels(facts, place), s.theme.Subtle)}, s.activity(0)...)
+	rows := append(kit.Stack{s.previewLine(joinStatusLabels(facts, place), s.theme.Subtle)}, s.activity(0, image.Pt(width-inset, sessionPreviewRows-1))...)
 	return kit.Stack{kit.Indent{Body: rows, Left: inset}}
 }

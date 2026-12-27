@@ -111,8 +111,12 @@ never go out by themselves.
   Oolong in the current frame to display the visible range and the actions
   available on the selected row. An action resolves its target with
   `PresentedCurrent` against the frame the user saw. Scrolling a list
-  leaves the selection unchanged except in the shortcut guide, where
-  Oolong follows the selected hint across scrolling and resizing.
+  leaves the selection unchanged except in the shortcut guides, where
+  Oolong follows the selected hint across scrolling and resizing. On a
+  shorter dashboard the list reveals the agent that was in view before
+  resizing. A selection scrolled out of view stays off screen. The
+  [session preview](internal/delivery/terminal/session_preview.go) reserves
+  a row for each pending request in review order before adding tool details.
 - A queue goes on once after each Run that completed, or when the user asks.
   [Queue progress](internal/delivery/terminal/application_state.go) holds both
   facts and moves with the queue between the attached Session and background
@@ -120,7 +124,11 @@ never go out by themselves.
 - Oolong owns editor elements, completion tokens, undo, reading anchors and
   transcript selection. The [composer](internal/delivery/terminal/composer.go)
   translates edits to authoring values. A completion belongs to its original
-  input and target. The same scoped actions drive key handling and help.
+  input and target. Both composers handle a selection before a completion
+  or submission, including steering and sending from the dashboard. The
+  same scoped actions drive key handling and help. Dashboard shortcuts
+  open a separate picker so searching and accepting a hint cannot activate
+  a session or replace a draft.
   During [history recall](internal/delivery/terminal/prompt_history.go),
   the history cursor retains the original editor for autosave and return.
   Each preview uses a separate editor. Editing or submitting the preview

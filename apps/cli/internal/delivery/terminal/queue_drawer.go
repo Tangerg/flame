@@ -75,7 +75,7 @@ func newQueueDrawer(theme kit.Theme, keys queueKeys, clipboard base.Clipboard, t
 			return scene.Applied, nil
 		},
 	}})
-	hints := newKeyHintRow(theme, drawer.keyHints, nil, func(action keymap.Action) {
+	hints := newKeyHintRow(theme, func(int) ([]keyHint, keyHint) { return drawer.keyHints(), keyHint{} }, func(action keymap.Action) {
 		drawer.handleAction(action)
 	})
 	drawer.group = scene.NewGroup(scene.GroupConfig{

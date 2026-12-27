@@ -52,11 +52,11 @@ func (p *interruptPrompts) newDecisionSheet(config decisionSheetConfig) *decisio
 		Scope: p.theme.Scope(), Content: config.content, Frame: sheetFrame(0),
 		Title: func() string { return " " + s.Title() + " " },
 	})
-	hints := newKeyHintRow(p.theme, func() []keyHint {
+	hints := newKeyHintRow(p.theme, func(int) ([]keyHint, keyHint) {
 		submit := keyHint{key: firstKey(p.keys, base.Submit), label: "submit", action: base.Submit}
 		leave := keyHint{key: firstKey(base.DefaultDialogKeys(), base.Close), label: p.leaving, action: base.Close}
-		return slices.Concat([]keyHint{submit}, config.hints(), []keyHint{leave})
-	}, nil, func(action keymap.Action) {
+		return slices.Concat([]keyHint{submit}, config.hints(), []keyHint{leave}), keyHint{}
+	}, func(action keymap.Action) {
 		switch action {
 		case base.Submit:
 			config.form().Controller().Do(base.Submit)
