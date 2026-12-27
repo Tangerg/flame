@@ -185,7 +185,9 @@ replace it without painting both over each other.
 
 Show one activity line per tool at its transcript position. Put the action,
 target and outcome on that line. Open it to inspect the actual arguments,
-reported output, range or failure. A declined proposal and a failed execution
+reported output, range or failure. Scroll just enough to show the details
+above the composer. Keep the heading in view for long results.
+A declined proposal and a failed execution
 after approval must read differently. Group citations with the block they
 support. Let an approval fold into its activity line in place. Before
 confirmation, show the proposed and revised commands together. Long commands

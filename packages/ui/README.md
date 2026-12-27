@@ -300,9 +300,11 @@ in place of such content stands in a `PanelCenter`.
 [ReadingList](src/reading-list.tsx) delegates virtualization, anchor correction
 and end following to Legend. Use its handle for navigation. Stable keys let
 the list retain selected rows and rows with focus, composition or open portals.
-User scrolling releases automatic reveal. A focused invalid field should stay
-visible with its feedback when both fit. `maintainScrollAtEndThreshold` is a
-fraction of viewport height. Zero follows only at the edge.
+User scrolling releases automatic reveal. An expanded disclosure keeps
+its focused trigger and as much of its content as fits in view. A focused
+invalid field stays visible with its feedback when both fit.
+`maintainScrollAtEndThreshold` is a fraction of viewport height.
+Zero follows only at the edge.
 Use `data-reading-focus="group"` for an inline form whose controls need to
 stay together while editing. When the form exceeds the available height,
 the list follows the focused control and its validation feedback.

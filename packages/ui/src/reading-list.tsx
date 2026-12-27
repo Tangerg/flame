@@ -253,6 +253,21 @@ function focusedControlBounds(
     if (bounds.height <= availableHeight) return bounds;
   }
   const controlBounds = control.getBoundingClientRect();
+  const controls = control.getAttribute("aria-controls");
+  if (controls && control.getAttribute("aria-expanded") === "true") {
+    const panel = row.ownerDocument.getElementById(controls);
+    if (panel?.dataset.slot === "disclosure-content" && row.contains(panel)) {
+      // Keep the trigger with the first page when the result is taller than the reader.
+      const { top } = controlBounds;
+      return {
+        top,
+        bottom: Math.min(
+          panel.getBoundingClientRect().bottom,
+          top + availableHeight,
+        ),
+      };
+    }
+  }
   const describedBy = control.getAttribute("aria-describedby");
   if (!describedBy || control.getAttribute("aria-invalid") !== "true")
     return controlBounds;
@@ -380,7 +395,7 @@ function useFocusedControlVisible({
             width: box.inlineSize,
           });
       }
-      requestReveal();
+      reveal();
     });
     observer.observe(viewport);
     observer.observe(item ?? row);
@@ -685,7 +700,20 @@ export function ReadingList<T>({
     }
     const state = list.getState();
     publish(list, state.isAtEnd);
-    return state.listen("isAtEnd", (value) => publish(list, value));
+    // A disclosure and the scroll that reveals it can move the edge in
+    // opposite directions during a single layout. Publish the settled edge.
+    let frame: number | undefined;
+    const stop = state.listen("isAtEnd", () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        publish(list, list.getState().isAtEnd);
+      });
+    });
+    return () => {
+      stop();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [list, waitingForInitialEnd, following]);
   useLayoutEffect(() => {
     if (!list || !visible) return;
@@ -828,6 +856,14 @@ export function ReadingList<T>({
       }}
       onInputCapture={() => {
         retainFocusVisibility.current = true;
+      }}
+      onClickCapture={(event) => {
+        // Reopening the same control after scrolling need not move focus.
+        if (
+          event.target instanceof Element &&
+          event.target.closest('[aria-expanded="false"]')
+        )
+          retainFocusVisibility.current = true;
       }}
       onPointerDownCapture={(event) => {
         releaseInitialEnd();
