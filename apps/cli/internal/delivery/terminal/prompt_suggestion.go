@@ -63,7 +63,7 @@ func (p *promptView) drawEditor(frame scene.Frame, shell image.Point) {
 	width, _ := frame.Size()
 	if p.transcript.Focused() && !editor.Empty() {
 		p.draftPreview.Stage(frame, editor.Target())
-		p.excerpt(editor.Text()).Truncate(width, p.theme.Glyphs.Ellipsis).Draw(frame.View, 0, 0)
+		p.excerpt(editor.Text(), width).Draw(frame.View, 0, 0)
 		return
 	}
 	p.viewport.Stage(frame, draftViewport{shell: shell, field: frame.Bounds().Size(), revision: editor.Revision()})

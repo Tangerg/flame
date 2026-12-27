@@ -184,8 +184,11 @@ They exclude attachments and commands. Only the text you accept enters the
 draft, autosave and outgoing request. Suggestions make no model calls.
 Drafts longer than six lines show line numbers as you scroll. The main
 composer initially folds pastes longer than six lines or wider than six
-rows of text. Commands remain visible. Stashing and restoring a folded
-draft preserves its text and inline files.
+rows of text. For a paste at the end of the draft, the summary shows the
+start of both the first and last lines when space allows. Click the summary
+or press `Right` to see the insertion point, even after resizing. Commands
+remain visible. Stashing and restoring a folded draft preserves its text
+and inline files.
 
 Switching Sessions or quitting saves the main draft with its caret, selection
 and inline files. Reopen the same Session to continue editing. Within one

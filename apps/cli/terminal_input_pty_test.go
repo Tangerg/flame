@@ -381,15 +381,16 @@ func TestInteractiveExpandedPasteRetainsReadingPositionAcrossReflow(t *testing.T
 	waitForVisibleTerminalText(t, s, "Ask flame")
 	line := strings.Repeat("核对", 23)
 	batch := strings.Repeat("步骤 "+line+"\n", 8)
-	draft := batch + "南桥 " + line + "\n" + batch + "稿尾"
+	const ending = "不要改写稿尾"
+	draft := batch + "南桥 " + line + "\n" + batch + "\t\t" + ending
 	writeTerminalInput(t, s, "\x1b[200~"+draft+"\x1b[201~")
-	waitForVisibleTerminalText(t, s, "Pasted 18 lines", "right expand")
+	waitForVisibleTerminalText(t, s, "Pasted 18 lines", "不要", "right expand")
 	if err := s.Resize(ptytest.Size{Cols: 120, Rows: 36}); err != nil {
 		t.Fatal(err)
 	}
-	waitForVisibleTerminalText(t, s, "Pasted 18 lines", "right expand", "ctrl+_ undo paste")
+	waitForVisibleTerminalText(t, s, "Pasted 18 lines", "步骤", ending, "right expand", "ctrl+_ undo paste")
 	writeTerminalInput(t, s, "\x1b[C")
-	waitForVisibleTerminalText(t, s, "稿尾", "enter send")
+	waitForVisibleTerminalText(t, s, ending, "enter send", "ctrl+x shortcuts")
 	writeTerminalInput(t, s, strings.Repeat("\x1b[<64;16;30M", 4))
 	waitForVisibleTerminalText(t, s, "南桥 "+line)
 	if err := s.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
