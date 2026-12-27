@@ -228,6 +228,10 @@ record that has several with the `view` of what is `opened`. A panel that
 keeps its records mounted, so that each stays where it was read, takes the bar
 alone: `RecordBar`.
 
+Use `Facts` for named values. Use `layout="rows"` to line up the values in
+one column, or `layout="pairs"` in a compact summary where each name and value
+can share the available width independently and wrap when needed.
+
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out
 `labels.previous` when the engine can only search forward.
@@ -255,6 +259,10 @@ activity apart, which spaces them. Show a message as a `SentMessage`, a reply as
 is going on. Its `status` says only what is out of the ordinary. What the talk
 led to, such as the changed files, takes its place through `instead` and leaves
 it where it was.
+
+When a summary stands in for a folded message, mark just the summary with
+`data-reading-preview`. Keep the full text in the fold so conversation search
+can find and reveal it once.
 
 The dock holds what waits for the reader over a `MessageField`. A `RequestCard`
 keeps its question and answers in view while what is asked about scrolls. Code

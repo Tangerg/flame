@@ -295,6 +295,10 @@ nothing. A confirmed submission uses the captured conversation input
 and its original recovery receipt. Continue with the submitted values
 in a new answer. Drafts, timers and invocation targets do not cross turns.
 
+In the conversation, a submitted form shows the action and up to four fields.
+**View original** reveals the exact text sent to the Agent, including the
+source identifiers. Editing, copying and search use that full text.
+
 ## Migration and verification
 
 Publish the 12.0.0 renderer and generated Skill together with catalog v9.

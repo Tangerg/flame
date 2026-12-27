@@ -10,6 +10,7 @@ import { bindAgentSession } from "@/features/agent/adapters/agentSessionBinding"
 import { submitCapturedAgentInput } from "@/features/agent/application/input/submitAgentInput";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
+import { submittedInteraction } from "@/features/agent/public/interactionInput";
 import { captureInteraction } from "@/features/plugins/adapters/interaction";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin, type ContributionScope } from "@/extensions/definePlugin";
@@ -443,6 +444,16 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       expect(submitted.text.indexOf(payloadJSON)).toBeLessThan(
         submitted.text.indexOf(assistant.id),
       );
+      await within(synchronize("after-live"), "the recovered form reply");
+      const reply = web.agent.access
+        .activeAgentConversation()
+        ?.messages.find(({ id }) => id === item.id);
+      if (!reply) throw new Error("missing form reply in the transcript");
+      expect(submittedInteraction(reply)).toMatchObject({
+        action: "E2E_RUN review",
+        payload: { id: 9007199254740993n },
+        text: submitted.text,
+      });
     } finally {
       await stopKernel(host);
       unbind();
@@ -553,6 +564,14 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       expect(settled.runId).not.toBe(confirmed.runId);
       expect(dispatched).toEqual([first.idempotencyKey, latest.idempotencyKey]);
       await synchronize();
+      const reply = web.agent.access
+        .activeAgentConversation()
+        ?.messages.find(({ id }) => id === settled.userItemId);
+      if (!reply) throw new Error("missing tool reply in the transcript");
+      expect(submittedInteraction(reply)).toMatchObject({
+        action: "E2E_RUN next tool action",
+        payload: {},
+      });
       const runs = await fixture.client.runs.list({ sessionId });
       expect(new Set(runs.items.map(({ id }) => id))).toEqual(
         new Set([seed.runId, confirmed.runId, settled.runId]),

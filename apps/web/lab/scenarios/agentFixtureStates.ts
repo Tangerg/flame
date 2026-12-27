@@ -36,6 +36,7 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "tool-tail", title: { en: "Tool tail", "zh-CN": "后续工具" } },
   { id: "tool-skill-pages", title: { en: "Skill pages", "zh-CN": "技能分页" } },
   { id: "genui-report", title: { en: "Generated report", "zh-CN": "生成的报告" } },
+  { id: "form-replies", title: { en: "Form replies", "zh-CN": "表单回复" } },
   { id: "question-multi", title: { en: "Question · multi", "zh-CN": "多项提问" } },
   { id: "waves", title: { en: "Waves", "zh-CN": "多轮工具调用" } },
 ] as const;

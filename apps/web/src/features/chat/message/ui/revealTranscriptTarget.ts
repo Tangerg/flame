@@ -158,6 +158,8 @@ function selectQuote(
   const range = message && !isConcealed(message) && quotedRange(message, quote);
   if (!viewport || !message || !range) return false;
   const fold = message.querySelector<HTMLElement>('[data-slot="user-message-fold"]');
+  if (only && fold?.getAttribute("aria-hidden") === "true" && fold.contains(range.startContainer))
+    return false;
   if (fold && !only) revealUserMessageFold(fold, range);
   const frame = viewport.getBoundingClientRect();
   const insets = getComputedStyle(viewport);

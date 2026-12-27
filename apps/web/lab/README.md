@@ -39,6 +39,9 @@ captured link:
   closes. Widen it and check that the dialog and its values return.
   Use `&documents=empty` for an empty list or `&documents=unread` for a retry.
   Only reads are recorded. Commands such as creating a document are refused.
+- `/lab/fixture.html?fixture=agent&state=form-replies` shows a form reply and a
+  follow-up from a tool. Open the original from the summary, search for
+  `9007199254740993` and `Source block`, and check the previews in the turn rail.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk**. Before **Close block**, the

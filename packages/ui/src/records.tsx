@@ -201,6 +201,19 @@ const styles = stylex.create({
     gap: space.s1,
     columnGap: space.s4,
   },
+  pairs: {
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: space.s1,
+    lineHeight: leading.body,
+  },
+  factPair: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    columnGap: space.s3,
+    rowGap: 0,
+  },
   fact: {
     display: "grid",
     gap: space.s1,
@@ -533,17 +546,29 @@ export function Facts({
   layout = "columns",
 }: {
   values: readonly Fact[];
-  layout?: "columns" | "rows";
+  layout?: "columns" | "rows" | "pairs";
 }) {
   const rows = layout === "rows";
+  const pairs = layout === "pairs";
   return (
-    <dl {...stylex.props(styles.facts, rows && styles.rows, type.uiSm)}>
+    <dl
+      {...stylex.props(
+        styles.facts,
+        rows && styles.rows,
+        pairs && styles.pairs,
+        type.uiSm,
+      )}
+    >
       {values
         .filter(([, value]) => value != null)
         .map(([label, value], index) => (
           <div
             key={index}
-            {...stylex.props(styles.fact, rows && styles.factRow)}
+            {...stylex.props(
+              styles.fact,
+              rows && styles.factRow,
+              pairs && styles.factPair,
+            )}
           >
             <dt {...stylex.props(styles.label, type.uiXs)}>{label}</dt>
             <dd {...stylex.props(styles.value)}>

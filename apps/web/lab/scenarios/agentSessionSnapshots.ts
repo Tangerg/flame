@@ -23,7 +23,8 @@ import {
   VISUAL_CONTEXT_TOKENS,
   VISUAL_MEMORY_INSTALLATION,
 } from "./agentFixtureFacts";
-import { GENUI_REPORT } from "./genuiReport";
+import { interactionText } from "@/features/agent/public/interactionInput";
+import { choices, GENUI_REPORT } from "./genuiReport";
 import { visualSummary } from "./usageSnapshot";
 import WEB_PAGES from "./web-pages.json" with { type: "json" };
 import { type VisualAgentState } from "./agentFixtureStates";
@@ -2361,6 +2362,72 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       SHELL_FAILED,
       SHELL_DENIED,
       RESPONSE,
+    ],
+  },
+
+  "form-replies": {
+    runs: [ROOT_RUN_ID, "run_route", "run_parcel"].map((id, index) =>
+      run("finished", {
+        id,
+        createdAt: `2026-07-31T08:0${index}:00.000Z`,
+        finishedAt: `2026-07-31T08:0${index}:09.000Z`,
+        outcome: { kind: "completed" },
+      }),
+    ),
+    items: [
+      message("user", "item_delivery", "Compare pickup and courier delivery."),
+      message("assistant", "item_options", ["```a2ui render", choices, "```"].join("\n")),
+      message(
+        "user",
+        "item_delivery_request",
+        interactionText(
+          {
+            action: "Review delivery",
+            payloadJSON:
+              '{"delivery":["pickup"],"city":["montreal"],"transport":["train","bike"],"extras":["notify"]}',
+          },
+          { runId: ROOT_RUN_ID, itemId: "item_options", blockId: "delivery" },
+        ),
+        "run_route",
+      ),
+      {
+        ...WAVE_READ,
+        ...item("item_parcel", "run_route"),
+        body: toolBody("read", {
+          arguments: { path: "deliveries/montréal.md" },
+          result: "Pickup closes at 18:30.",
+        }),
+      },
+      message(
+        "assistant",
+        "item_route_answer",
+        "The train arrives at 16:10. Pickup closes at 18:30.",
+        "run_route",
+      ),
+      message(
+        "user",
+        "item_parcel_request",
+        interactionText(
+          {
+            action: "Check the pickup window",
+            payloadJSON: `{
+  "parcel": 9007199254740993,
+  "note": "Hold until Friday",
+  "time": "18:30",
+  "notifications": ["email", "sms"],
+  "counter": 12
+}`,
+          },
+          { runId: "run_route", itemId: "item_parcel" },
+        ),
+        "run_parcel",
+      ),
+      message(
+        "assistant",
+        "item_parcel_answer",
+        "The counter can hold your parcel until Friday at 18:30.",
+        "run_parcel",
+      ),
     ],
   },
 
