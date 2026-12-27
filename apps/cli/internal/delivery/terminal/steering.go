@@ -127,8 +127,6 @@ func (s *steerDesk) settle(steer workbench.PendingSteer, admitted runworkflow.Ad
 	})
 }
 
-// Keep a reply that reached this process until the workbench can save it.
-// A retry must not repeat either the command or its lookup.
 func (s *steerDesk) record(steer workbench.PendingSteer, reply *workbench.SteerReply, attached func()) {
 	id := steer.Target.SessionID
 	commit := func() error { return s.workbench.RecordSteerReply(id, steer.ID, reply) }
@@ -140,16 +138,13 @@ func (s *steerDesk) record(steer workbench.PendingSteer, reply *workbench.SteerR
 			s.away(id, nil)
 		}
 	}
-	if err := commit(); err != nil {
+	if err := s.tasks.commitDelivery(steerRunOperation.forTarget(id), commit, done); err != nil {
 		if id == s.session.Info.ID {
 			s.report(workbenchSteerOutbox, err)
 		} else {
 			warnFailed(s.notices, "record an agent's steering instruction", err)
 		}
-		s.tasks.operations.Go(steerRunOperation.forTarget(id), s.tasks.retryCommit(commit, done))
-		return
 	}
-	done()
 }
 
 // follow reports whether the view settled an outstanding lookup.

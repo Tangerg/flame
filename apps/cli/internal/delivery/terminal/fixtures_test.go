@@ -2,12 +2,15 @@ package terminal
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/term"
 	"github.com/Tangerg/oolong/ui/uitest"
 )
@@ -79,4 +82,38 @@ func waitForTerminalState(t *testing.T, ctx context.Context, label string, read 
 			t.Fatalf("waiting for %s: %v", label, context.Cause(ctx))
 		}
 	}
+}
+
+func waitForPromptOrder(t *testing.T, ctx context.Context, conn runworkflow.Observer, id string, want []string) conversation.View {
+	t.Helper()
+	watch := runworkflow.Watch{Source: conn, SessionID: id}
+	var view conversation.View
+	var got []string
+	for event, err := range watch.Events(ctx) {
+		if err != nil {
+			t.Fatalf("waiting for %q, saw %q: %v", want, got, err)
+		}
+		update, err := event.Resolve(view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if update.Snapshot == nil {
+			continue
+		}
+		view = *update.Snapshot
+		got = nil
+		for _, block := range view.Transcript() {
+			if block.Kind == conversation.BlockUser {
+				got = append(got, block.Text)
+			}
+		}
+		if len(got) > len(want) || !slices.Equal(got, want[:len(got)]) {
+			t.Fatalf("prompts out of order: got %q, want %q", got, want)
+		}
+		if len(got) == len(want) && view.Info.ActiveRootID == "" {
+			return view
+		}
+	}
+	t.Fatalf("watch ended while waiting for %q, saw %q", want, got)
+	return view
 }

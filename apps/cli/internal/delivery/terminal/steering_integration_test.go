@@ -284,7 +284,7 @@ func TestStoppedSteersThatCannotShareADraftStayInHistory(t *testing.T) {
 	finish()
 	invokeTerminalAction(t, host, "start another turn")
 	host.Shows(t, "completed")
-	waitForSteeringOrder(t, ctx, conn, source.ID, []string{"review now", "start another turn"})
+	waitForPromptOrder(t, ctx, conn, source.ID, []string{"review now", "start another turn"})
 	stop()
 	reopened, err := openTestWorkbench(t, directory)
 	if err != nil {

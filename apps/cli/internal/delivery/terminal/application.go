@@ -329,8 +329,9 @@ func (a *app) configureCompletion(appearance terminalAppearance, workspace func(
 
 func (a *app) interruptForms(run interruptRun, to notices, history func() transcriptHistory, leave func()) *interruptPrompts {
 	return newInterruptPrompts(interruptPromptsConfig{
-		run: run, notices: to, runs: history, preview: a.previewApproval, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
-		held: a.heldReviews, stack: a.stack, appearance: a.appearance,
+		run: run, notices: to, runs: history, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
+		tasks: a.tasks, preview: a.runtime.PreviewApproval, confirm: a.confirm,
+		held: a.heldReviews, stack: a.stack, terminalAppearance: a.appearance,
 		clipboard: a.loop.Clipboard(), shell: a.shell, reader: a.reviewReader, leaveReview: leave,
 	})
 }

@@ -144,10 +144,16 @@ outcome.
 
 The terminal keeps local state such as an outgoing prompt that has no Run
 yet, a cleared screen and the reading position. Completed Items replace
-previews by identity. Each open Request retains its own Run. Submit the
-required set to the root. Pending answers belong to that exact set. When
+previews by identity. Each open Request retains its own Run. An approval
+preview belongs to the form that requested it. Closing the form cancels
+the read, and a dashboard preview cannot block another Session's queue.
+Submit the required set to the root. Pending answers belong to that set. When
 the watch replaces or closes it, retire the local answers and stop waiting
 for the reply. Only the recorded resolutions identify who answered.
+After a command or lookup has a result, a failed workbench write retries
+only that write. The result stays with its queue, including in background
+dispatch. Once saved, check the queue even if the watch already showed
+the Run finish.
 
 Runtime alone decides whether a command was accepted. Look up a Start that
 an earlier visit left without an answer. The lookup stays with that Session

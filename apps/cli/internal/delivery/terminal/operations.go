@@ -83,7 +83,6 @@ var (
 	worktreeCreationOperation     = exclusiveSlot("worktree creation")
 	sessionChangeOperation        = exclusiveSlot("session change")
 	sessionOutputOperation        = exclusiveSlot("session read")
-	approvalPreviewOperation      = exclusiveSlot("approval preview")
 	approvalRuleOperation         = exclusiveSlot("approval rule request")
 	cancelRunOperation            = latestSlot()
 	steerRunOperation             = exclusiveSlot("")
@@ -361,6 +360,30 @@ func (r taskRunner) deliver(ctx context.Context, apply func()) error {
 	return err
 }
 
+// A local retry can hold the queue past the last watch update, just
+// like an in-flight command. Only its current lease can let work resume.
+func (r taskRunner) complete(lease *operationLease, apply func()) bool {
+	if !r.operations.Release(lease) {
+		return false
+	}
+	apply()
+	if lease.policy.runAdmission == runAdmissionAfterSettlement {
+		r.settled()
+	}
+	return true
+}
+
+// A delivery can outlive a visit to its Session. Keep the same slot
+// through a failed write so another visit cannot repeat the command or lookup.
+func (r taskRunner) commitDelivery(slot operationSlot, write func() error, finish func()) error {
+	if err := write(); err != nil {
+		r.operations.Go(slot, r.retryCommit(write, finish))
+		return err
+	}
+	finish()
+	return nil
+}
+
 // The lease keeps a failed local write in the scope of its owner. The
 // session or application may release it while the workbench recovers.
 func (r taskRunner) retryCommit(commit func() error, finish func()) func(context.Context, *operationLease) {
@@ -371,11 +394,9 @@ func (r taskRunner) retryCommit(commit func() error, finish func()) func(context
 			}
 			completed := false
 			if err := r.deliver(ctx, func() {
-				if !r.operations.Current(lease) || commit() != nil || !r.operations.Release(lease) {
-					return
+				if r.operations.Current(lease) && commit() == nil {
+					completed = r.complete(lease, finish)
 				}
-				completed = true
-				finish()
 			}); err != nil || completed {
 				return
 			}
@@ -419,13 +440,7 @@ func runTask[T any](r taskRunner, policy operationPolicy, slot operationSlot, wo
 	_, err = scope.Start(program.Work[T]{
 		Run: work,
 		Apply: func(result T, err error) {
-			if !r.operations.Release(lease) {
-				return
-			}
-			apply(result, err)
-			if policy.runAdmission == runAdmissionAfterSettlement {
-				r.settled()
-			}
+			r.complete(lease, func() { apply(result, err) })
 		},
 		Discard: func(value T, err error) error {
 			r.operations.Release(lease)

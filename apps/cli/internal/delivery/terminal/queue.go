@@ -278,7 +278,7 @@ func (r *runs) closeStart(prompt authoring.PromptID) bool {
 		r.retryAuthoringSettlement(
 			pendingRunSettlementOperation,
 			func() error { return r.settleStart(prompt) },
-			r.finishAuthoringSettlementRecovery,
+			r.restoreStatusAfterStart,
 		)
 	}
 	return err == nil
@@ -325,14 +325,11 @@ func (r *runs) finishCanceledStartRecovery(runID string, opening authoring.Promp
 		r.execution.opening = nil
 	}
 	r.report(workbenchCanceledStart, nil)
-	r.finishAuthoringSettlementRecovery()
+	r.restoreStatusAfterStart()
 }
 
-func (r *runs) finishAuthoringSettlementRecovery() {
-	if r.runAdmissionBlocked() || r.drainQueue() {
-		return
-	}
-	if r.session.outcome().Kind != "" {
+func (r *runs) restoreStatusAfterStart() {
+	if !r.runAdmissionBlocked() && r.session.outcome().Kind != "" {
 		r.settleCurrentRunStatus()
 		r.syncAnimation()
 	}
