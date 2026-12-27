@@ -291,6 +291,7 @@
   "workIndex.row.newSession": "Nouvelle session dans {{name}}",
   "workIndex.row.projectSessions": "Sessions dans {{name}}",
   "toolInspector.arguments": "Arguments",
+  "toolInspector.originalArguments": "Arguments initiaux",
   "toolInspector.details": "Détails de l’outil",
   "toolInspector.result": "Résultat",
   "toolInspector.noResult": "L’outil n’a renvoyé aucun contenu.",

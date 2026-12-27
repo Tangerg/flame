@@ -287,6 +287,7 @@
   "workIndex.row.newSession": "{{name}} で新規セッション",
   "workIndex.row.projectSessions": "{{name}} のセッション",
   "toolInspector.arguments": "引数",
+  "toolInspector.originalArguments": "元の引数",
   "toolInspector.details": "ツールの詳細",
   "toolInspector.result": "結果",
   "toolInspector.noResult": "ツールから内容が返されませんでした。",

@@ -24,19 +24,14 @@ export interface ToolMetaItem {
   tone: ToolMetaTone;
 }
 
-/** How the owner answered a call that asked first. An answer that changed nothing goes without saying. */
-export function settledApproval(
-  t: Translate,
-  tool: ToolCall,
-): { label: string; asProposed?: true } | undefined {
+export function settledApproval(tool: ToolCall): "approved" | "declined" | "edited" | undefined {
   if (!tool.approvalDecision) return undefined;
-  if (tool.approvalDecision === "deny") return { label: t("approval.settled.declined") };
+  if (tool.approvalDecision === "deny") return "declined";
   if (tool.command !== undefined) {
     const original = toolArguments(tool)?.command;
-    if (typeof original === "string" && original !== tool.command)
-      return { label: t("approval.settled.edited") };
+    if (typeof original === "string" && original !== tool.command) return "edited";
   }
-  return { label: t("approval.settled.approved"), asProposed: true };
+  return "approved";
 }
 
 /** What a finished call changed, with paths as the workspace knows them. */

@@ -295,6 +295,7 @@
   "workIndex.row.newSession": "在 {{name}} 中新建工作階段",
   "workIndex.row.projectSessions": "{{name}} 中的會話",
   "toolInspector.arguments": "參數",
+  "toolInspector.originalArguments": "原始參數",
   "toolInspector.details": "工具詳細資料",
   "toolInspector.result": "結果",
   "toolInspector.noResult": "工具未傳回內容。",

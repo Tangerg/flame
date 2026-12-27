@@ -301,6 +301,7 @@
   "workIndex.row.newSession": "在 {{name}} 中新建会话",
   "workIndex.row.projectSessions": "{{name}} 中的会话",
   "toolInspector.arguments": "参数",
+  "toolInspector.originalArguments": "原始参数",
   "toolInspector.details": "工具详情",
   "toolInspector.result": "结果",
   "toolInspector.noResult": "工具没有返回内容。",

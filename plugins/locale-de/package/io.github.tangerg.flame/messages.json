@@ -289,6 +289,7 @@
   "workIndex.row.newSession": "Neue Sitzung in {{name}}",
   "workIndex.row.projectSessions": "Sitzungen in {{name}}",
   "toolInspector.arguments": "Argumente",
+  "toolInspector.originalArguments": "Ursprüngliche Argumente",
   "toolInspector.details": "Werkzeugdetails",
   "toolInspector.result": "Ergebnis",
   "toolInspector.noResult": "Das Tool hat keinen Inhalt zurückgegeben.",

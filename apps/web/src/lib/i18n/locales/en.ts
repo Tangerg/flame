@@ -300,6 +300,7 @@ export const en = {
   "workIndex.row.newSession": "New session in {{name}}",
   "workIndex.row.projectSessions": "Sessions in {{name}}",
   "toolInspector.arguments": "Arguments",
+  "toolInspector.originalArguments": "Original arguments",
   "toolInspector.details": "Tool details",
   "toolInspector.result": "Result",
   "toolInspector.noResult": "The tool returned no content.",

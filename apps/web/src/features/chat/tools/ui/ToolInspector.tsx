@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Component, createRef, useState, type ReactNode } from "react";
 import { StreamPacer, useStreamReveal } from "@/ui/atoms/stream-reveal";
-import { builtinToolName } from "@/features/agent/public/messagePresentation";
+import { builtinToolName, settledApproval } from "@/features/agent/public/messagePresentation";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
 import { ButtonPrimitive, Disclosure, vocab, isConcealed } from "@flame/ui";
@@ -72,13 +72,14 @@ function InspectorSection({
 function ToolSource({
   body,
   running,
-  args,
+  label,
+  copyable = false,
 }: {
   body: ToolInspectorBody;
   running: boolean;
-  args?: boolean;
+  label: string;
+  copyable?: boolean;
 }) {
-  const t = useT();
   const [pacer] = useState(() => new StreamPacer(body.text, running));
   const view = useStreamReveal(body.text, running, "letter", pacer);
   const active = running || view.text !== body.text || view.arrivals.length > 0;
@@ -86,9 +87,9 @@ function ToolSource({
     <CodeArtifact
       lang={body.isJson ? "json" : "text"}
       code={view.text}
-      scrollLabel={t(args ? "toolInspector.arguments" : "toolInspector.result")}
+      scrollLabel={label}
       stream={active ? { view, offset: 0 } : undefined}
-      copyable={!args}
+      copyable={copyable}
     />
   );
 }
@@ -169,12 +170,17 @@ export function ToolInspector({
   const visible = useContentVisible();
   const model = toolInspectorModel(tool);
   const hasResult = model.result.text !== "";
-  // The row and the result say all there is to know about a finished call of Flame's own.
-  const settled = builtinToolName(tool) !== undefined && tool.status === "ok";
+  const resultLabel = t("toolInspector.result");
+  const running = tool.status === "running";
+  const edited = settledApproval(tool) === "edited";
+  const showArguments = edited || builtinToolName(tool) === undefined || tool.status !== "ok";
+  const argumentsLabel = t(edited ? "toolInspector.originalArguments" : "toolInspector.arguments");
 
   const result = (
     <>
-      {hasResult && <ToolSource body={model.result} running={tool.status === "running"} />}
+      {hasResult && (
+        <ToolSource body={model.result} running={running} label={resultLabel} copyable />
+      )}
       {model.emptyResult && (
         <p {...stylex.props(ti.empty, vocab.faint, typeStep.uiSm)}>{t(model.emptyResult)}</p>
       )}
@@ -182,7 +188,7 @@ export function ToolInspector({
   );
 
   const resultPanel = (hasResult || model.emptyResult || children !== undefined) && (
-    <ToolResultLayout tool={tool} label={t("toolInspector.result")} visible={visible}>
+    <ToolResultLayout tool={tool} label={resultLabel} visible={visible}>
       {children ? children(result) : result}
     </ToolResultLayout>
   );
@@ -190,16 +196,16 @@ export function ToolInspector({
   return (
     <div {...stylex.props(ti.body, typeStep.uiMd)}>
       {collapseResult && resultPanel ? (
-        <InspectorSection label={t("toolInspector.result")}>{resultPanel}</InspectorSection>
+        <InspectorSection label={resultLabel}>{resultPanel}</InspectorSection>
       ) : (
         resultPanel
       )}
-      {!settled && model.args.text && (
+      {showArguments && model.args.text && (
         <InspectorSection
-          label={t("toolInspector.arguments")}
-          defaultOpen={!hasResult && !tool.readWithoutLines && children === undefined}
+          label={argumentsLabel}
+          defaultOpen={!edited && !hasResult && !tool.readWithoutLines && children === undefined}
         >
-          <ToolSource body={model.args} running={tool.status === "running"} args />
+          <ToolSource body={model.args} running={running} label={argumentsLabel} />
         </InspectorSection>
       )}
     </div>
