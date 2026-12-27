@@ -157,6 +157,13 @@ type reviewShortcut struct {
 	label  string
 }
 
+func (s reviewShortcut) hint(key string, room int) string {
+	if key == "" {
+		return s.label
+	}
+	return fitPromptLabel(room, key+" "+s.label, key+" open", s.label, key)
+}
+
 func (p *interruptPrompts) shortcut() reviewShortcut {
 	switch {
 	case p == nil:

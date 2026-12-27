@@ -681,7 +681,19 @@ func TestInteractiveApprovalDuringReaderSearch(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Deny once", "read only")
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "Find in the reader", "❯ shell branch", "1/1", "tab approval")
+	if err := session.Resize(ptytest.Size{Cols: 24, Rows: 20}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "❯ shell branch", "1/1", "esc", "tab approval")
 	writeTerminalInput(t, session, "\r")
+	compact := waitForVisibleTerminalText(t, session, "/ 1/1", "tab approval")
+	clickTerminalLabel(t, session, compact, "/ 1/1")
+	bar := waitForVisibleTerminalText(t, session, "❯ shell branch", "1/1", "esc", "tab approval")
+	clickTerminalLabel(t, session, bar, "esc")
+	waitForVisibleTerminalText(t, session, "/ 1/1", "tab approval")
+	if err := session.Resize(ptytest.Size{Cols: 96, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
 	screen := waitForVisibleTerminalText(t, session, "esc close", "/ shell branch  1/1", "tab approval")
 	clickTerminalLabel(t, session, screen, "tab approval")
 	waitForVisibleTerminalText(t, session, "Deny once", "read only")

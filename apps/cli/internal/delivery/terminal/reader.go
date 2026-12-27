@@ -360,29 +360,52 @@ func reviewShortcutStyle(theme kit.Theme) grid.Style {
 	return theme.Strong.Merge(theme.Accent)
 }
 
-// Reserve the right edge so a new request never moves the controls under the pointer.
-func (s reviewShortcut) draw(view grid.View, theme kit.Theme, controls *[]footerControl) int {
+// Anchor the review at the right edge and leave the reader its essential keys.
+func (s reviewShortcut) draw(view grid.View, theme kit.Theme, reserve int, controls *[]footerControl) int {
 	width, _ := view.Size()
 	if s.dialog == nil {
 		return width
 	}
-	line := text.Of("tab "+s.label, reviewShortcutStyle(theme))
+	label := s.hint("tab", max(text.Width("tab"), width-reserve-1))
+	line := text.Of(label, reviewShortcutStyle(theme))
 	x := max(0, width-line.Width())
 	line.Draw(view, x, 0)
 	*controls = append(*controls, footerControl{action: openReview, area: grid.Area(x, 0, width-x, 1)})
-	return max(0, x-controlGap)
+	gap := min(controlGap, max(1, x-reserve))
+	return max(0, x-gap)
 }
 
 func (r *readerPane) drawFooter(frame scene.Frame) {
 	shown := readerFooter{footerControls{query: r.search.Query(), review: r.prompts.shortcut()}, r.selected(), r.rows}
-	width := shown.review.draw(frame.View, r.theme, &shown.controls)
-	hints, room := r.hints(shown, width)
+	closing := keyHint{key: firstKey(r.keys, base.Close), label: "close", action: base.Close}
+	matchWidth := 0
+	if r.selection.Active() {
+		closing.label = "clear"
+	} else if shown.query != "" {
+		matchWidth = text.Width(firstKey(r.keys, searchTranscript)+" ") + r.search.countWidth()
+	}
+	// A kept search needs a way back to the query even beside a review.
+	closeWidth := closing.line(r.theme).Width()
+	reserve := closeWidth
+	if matchWidth > 0 {
+		reserve = max(reserve, text.Width(closing.key)+controlGap/2+matchWidth)
+	}
+	width := shown.review.draw(frame.View, r.theme, reserve, &shown.controls)
+	gap, closeRoom := controlGap, width
+	if matchWidth > 0 {
+		gap = min(controlGap, max(1, width-text.Width(closing.key)-matchWidth))
+		closeRoom -= gap + matchWidth
+	}
+	if closeWidth > closeRoom {
+		closing.label = ""
+	}
+	hints, room := r.hints(shown, width, gap, closing)
 	guide := r.progress(shown, room)
 	if guide.line(r.theme).Width() > room {
 		guide = keyHint{}
 	}
 	keys := frame.View.Sub(grid.Area(0, 0, width, 1))
-	shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, hints, guide)...)
+	shown.controls = append(shown.controls, drawKeyHints(keys, r.theme, hints, guide, gap)...)
 	r.footer.Stage(frame, shown)
 }
 
@@ -457,13 +480,9 @@ func (r *readerPane) selectionGuide(shown readerFooter, last, room int) keyHint 
 	return show
 }
 
-func (r *readerPane) hints(shown readerFooter, width int) ([]keyHint, int) {
-	closing := keyHint{key: firstKey(r.keys, base.Close), label: "close", action: base.Close}
-	if r.selection.Active() {
-		closing.label = "clear"
-	}
+func (r *readerPane) hints(shown readerFooter, width, gap int, closing keyHint) ([]keyHint, int) {
 	hints := []keyHint{closing}
-	room := max(0, width-closing.line(r.theme).Width()-controlGap)
+	room := max(0, width-closing.line(r.theme).Width()-gap)
 	add := func(action keymap.Action, label string) {
 		hints = append(hints, keyHint{key: firstKey(r.keys, action), label: label, action: action})
 	}
@@ -481,7 +500,7 @@ func (r *readerPane) hints(shown readerFooter, width int) ([]keyHint, int) {
 		// The pause indicator must not displace actions on the selected rows.
 		if r.resume != nil {
 			for _, h := range hints[1:] {
-				rest := room - h.line(r.theme).Width() - controlGap
+				rest := room - h.line(r.theme).Width() - gap
 				if rest < text.Width("paused") {
 					break
 				}
@@ -493,7 +512,7 @@ func (r *readerPane) hints(shown readerFooter, width int) ([]keyHint, int) {
 	if shown.query != "" {
 		search, count := r.searchHint(shown.query, room, width/3)
 		hints = append(hints, search)
-		room = max(0, room-search.line(r.theme).Width()-controlGap)
+		room = max(0, room-search.line(r.theme).Width()-gap)
 		add(clearSearch, "clear")
 		if count > 1 {
 			hints = append(hints, keyHint{key: r.keyPair(nextMatch, previousMatch), label: "step", action: nextMatch})

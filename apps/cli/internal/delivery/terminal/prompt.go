@@ -288,10 +288,7 @@ func (p *promptView) reviewLabel(review reviewShortcut, room int) string {
 	} else if chord := p.reviewKey(); chord.Code != 0 {
 		key = chord.String()
 	}
-	if key == "" {
-		return review.label
-	}
-	return fitPromptLabel(room, key+" "+review.label, key+" open", review.label, key)
+	return review.hint(key, room)
 }
 
 func (p *promptView) editorArea(space image.Point, review reviewShortcut) (image.Rectangle, string) {
@@ -734,7 +731,7 @@ type promptHints struct {
 func (p *promptView) drawHints(view grid.View) promptHints {
 	width, _ := view.Size()
 	hints, guide := p.contextHints(width)
-	shown := promptHints{guide: guide.action, controls: drawKeyHints(view, p.theme, hints, guide)}
+	shown := promptHints{guide: guide.action, controls: drawKeyHints(view, p.theme, hints, guide, controlGap)}
 	if t := p.transcript; t.Focused() {
 		shown.entry = t.entries[t.selectedID()]
 	}
@@ -753,7 +750,7 @@ const controlGap = 4
 
 // Leave room for the way back after the primary action. Other keys fill the
 // row in order, including when remapped. A guide without a key is a note.
-func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHint) []footerControl {
+func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHint, gap int) []footerControl {
 	width, height := view.Size()
 	if height == 0 {
 		return nil
@@ -765,12 +762,12 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 		if hint.action != "" {
 			controls = append(controls, footerControl{action: hint.action, area: grid.Area(x, 0, used, 1)})
 		}
-		return used + controlGap
+		return used + gap
 	}
 	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" })
 	guideX := width - guide.line(theme).Width()
-	if !guide.optional && guideX < width && len(hints) > 0 && hints[0].line(theme).Width()+controlGap <= guideX {
-		right = guideX - controlGap
+	if !guide.optional && guideX < width && len(hints) > 0 && hints[0].line(theme).Width()+gap <= guideX {
+		right = guideX - gap
 	}
 	for index, hint := range hints {
 		if index > 0 && left+hint.line(theme).Width() > right {
@@ -791,7 +788,7 @@ func keyHintRow(theme kit.Theme, hints func(int) ([]keyHint, keyHint), act func(
 	return scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
 			keys, last := hints(frame.Bounds().Dx())
-			shown.Stage(frame, drawKeyHints(frame.View, theme, keys, last))
+			shown.Stage(frame, drawKeyHints(frame.View, theme, keys, last, controlGap))
 		},
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)

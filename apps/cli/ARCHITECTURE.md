@@ -231,8 +231,10 @@ never go out by themselves.
   The [search bar](internal/delivery/terminal/find_bar.go)
   shares a layer with its opener so typed input and bracketed pastes
   reach the same editor even before the first paint. An Oolong focus
-  bookmark returns focus to the opener. Opening a pending review still
-  requires a displayed target.
+  bookmark returns focus to the opener. With little room the bar puts the
+  count in its heading so the controls stay put as the query changes.
+  The reader reserves its close key and kept match beside the review
+  shortcut. Opening a pending review still requires a displayed target.
   Cancel restores the previous Oolong reading state, mapped through any
   intervening transcript or reader replacements. The bookmark records
   whether the match was visible before the preview so a rescan can keep

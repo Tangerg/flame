@@ -469,8 +469,10 @@ you stay where you are. You can step through matches while the text reflows.
 
 Use `Up` / `Down`, `Shift+F3` / `F3` or `Ctrl+P` / `Ctrl+N` to preview the
 previous or next match. With multiple results you can also click **prev**
-and **next** when both fit below the query. In narrow windows, `0/0` means
-there are no matches.
+and **next** when both fit below the query. In narrow windows the count can
+move into the **Find** heading to make room for `Esc` and a pending review.
+`0/0` means there are no matches. If the review label shortens to **tab open**
+or **tab**, pressing `Tab` still opens the pending approval or question.
 `Enter` keeps the search and its current match. `Esc` or `Ctrl+C` returns
 to the previous query and reading position without interrupting a Run,
 even if you resized the terminal while previewing another search.

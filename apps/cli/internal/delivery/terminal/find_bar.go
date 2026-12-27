@@ -55,17 +55,11 @@ func newFindBar(stack *workspaceScene, theme kit.Theme, config findConfig) *find
 			{Element: footer, Size: layout.Fixed(1)},
 		},
 	})
-	title := " " + config.title + " "
 	var columns int
 	panel := kit.NewPanel(kit.PanelConfig{
 		Scope: quietFrame(theme).Scope(), Content: body.Element(),
 		Frame: kit.Frame{Padding: layout.Symmetric(0, 1)},
-		Title: func() string {
-			if text.Width(title) > columns-4 {
-				return " Find "
-			}
-			return title
-		},
+		Title: func() string { return p.heading(columns-4, theme) },
 	}).Element()
 	p.layers = config.reader
 	if p.layers == nil {
@@ -188,15 +182,61 @@ func (d *searchDisplay) position(width int) (string, int) {
 	return noMatchLabel, 0
 }
 
+func (s *readingSearch) countWidth() int {
+	if s.display == nil {
+		return text.Width(shortNoMatches)
+	}
+	label, _ := s.display.position(0)
+	return text.Width(label)
+}
+
+// Keep the controls still while edits change the number of matches.
+func (p *findBar) compact(width int) bool {
+	needed := text.Width(shortNoMatches+"esc") + controlGap
+	if review := p.prompts.shortcut(); review.dialog != nil {
+		needed += text.Width("tab "+review.label) + controlGap
+	}
+	return width < needed
+}
+
+func (p *findBar) heading(width int, theme kit.Theme) string {
+	if !p.compact(width) {
+		return fitPromptLabel(width, " "+p.config.title+" ", " Find ")
+	}
+	search, _ := p.config.target()
+	if search.Query() == "" {
+		return " Find "
+	}
+	count := theme.Glyphs.Ellipsis
+	switch {
+	case search.problem != nil:
+		count = "failed"
+	case search.display != nil:
+		count, _ = search.display.position(0)
+	}
+	return fitPromptLabel(width, " Find  "+count+" ", " Find "+count+" ", "Find "+count, count)
+}
+
 func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 	search, _ := p.config.target()
 	shown := footerControls{query: search.Query(), review: p.prompts.shortcut()}
-	width := shown.review.draw(frame.View, theme, &shown.controls)
+
 	keep := keyHint{key: "enter", label: "keep", action: base.Submit}
 	cancel := keyHint{key: "esc", label: "cancel", action: base.Cancel}
 
+	if w, _ := frame.Size(); p.compact(w) {
+		width := shown.review.draw(frame.View, theme, text.Width(cancel.key), &shown.controls)
+		if cancel.line(theme).Width() > width {
+			cancel.label = ""
+		}
+		keys := frame.View.Sub(grid.Area(0, 0, width, 1))
+		shown.controls = append(shown.controls, drawKeyHints(keys, theme, []keyHint{cancel}, keyHint{}, controlGap)...)
+		p.footer.Stage(frame, shown)
+		return
+	}
 	// Leave space for a count before deciding whether to show both actions.
-	needed := text.Width(shortNoMatches)
+	needed := search.countWidth()
+	width := shown.review.draw(frame.View, theme, needed+1+text.Width(cancel.key), &shown.controls)
 	edge := width - cancel.line(theme).Width()
 	keepWidth := keep.line(theme).Width() + controlGap
 	room := edge - controlGap
@@ -222,9 +262,6 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 
 	// A large count can need the space of either label. Keep Esc reachable.
 	line := text.Of(status, style)
-	if matches > 0 {
-		needed = line.Width()
-	}
 	if needed+controlGap > edge {
 		cancel.label = ""
 		edge = width - cancel.line(theme).Width()
@@ -245,7 +282,7 @@ func (p *findBar) drawFooter(frame scene.Frame, theme kit.Theme) {
 			hints = append(hints, prev, next)
 		}
 	}
-	for _, control := range drawKeyHints(frame.View.Sub(grid.Area(x, 0, width-x, 1)), theme, hints, keyHint{}) {
+	for _, control := range drawKeyHints(frame.View.Sub(grid.Area(x, 0, width-x, 1)), theme, hints, keyHint{}, controlGap) {
 		control.area = control.area.Add(image.Pt(x, 0))
 		shown.controls = append(shown.controls, control)
 	}
