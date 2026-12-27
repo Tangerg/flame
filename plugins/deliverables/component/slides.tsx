@@ -1,12 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
-import {
-  Button,
-  PanelSection,
-  RecordGroup,
-  Chip,
-  refusedControl,
-} from "@flame/ui";
+import { Button, PanelSection, RecordGroup, Chip } from "@flame/ui";
 import { type Frame } from "../contracts/content";
 import {
   slideLayoutSchema,
@@ -20,8 +14,6 @@ import type { DocumentRead } from "./types";
 import type { Draft, DraftUpdate } from "./live-draft";
 import {
   CopyLink,
-  DraftToolbar,
-  RevisionNotices,
   useFocus,
   useHandoff,
   useLiveEditor,
@@ -31,6 +23,7 @@ import {
 import {
   mergeSuggestion,
   preview,
+  reconcile,
   record,
   revert,
   type SlideOperation,
@@ -42,11 +35,8 @@ import {
   slideTarget,
 } from "./slides-presentation";
 import { Comments } from "./comments";
-import {
-  SlideReconcile,
-  slideSuggestion,
-  savedElement,
-} from "./slides-revisions";
+import { slideSuggestion, savedElement } from "./slides-revisions";
+import { DraftReview } from "./draft-review";
 import { Suggestions } from "./suggestions";
 import { RevisionChanges, SlideChanges } from "./changes";
 import { Canvas } from "./slides-canvas";
@@ -128,17 +118,8 @@ export function SlideStudio({
     schema: slideLayoutSchema,
     holding: false,
   });
-  const {
-    head,
-    setDraft,
-    saving,
-    editedDraft,
-    editable,
-    dirty,
-    apply,
-    undo,
-    restructure,
-  } = live;
+  const { setDraft, editedDraft, editable, dirty, apply, undo, restructure } =
+    live;
   const change = (operation: SlideOperation, target?: ElementView) =>
     apply((current) => record(current, operation, target));
   const [slideId, setSlideId] = useState<string>();
@@ -233,21 +214,17 @@ export function SlideStudio({
 
   return (
     <PanelSection aria-label={t("slides.title")}>
-      <RevisionNotices
+      <DraftReview
         t={t}
         live={live}
-        reconcile={(base, current) =>
-          draft && (
-            <SlideReconcile
-              base={base}
-              head={{ id: head, layout: current }}
-              draft={draft}
-              onRebase={setDraft}
-              onDiscard={() => setDraft(undefined)}
-              t={t}
-            />
-          )
-        }
+        editor={editor}
+        reconcile={reconcile}
+        describe={(operation, base) => {
+          const change = slideSuggestion(operation, base, t);
+          return operation.type === "deleteElement"
+            ? { ...change, revised: t("slides.kind.deleted") }
+            : change;
+        }}
       />
       <Suggestions
         state={state}
@@ -410,22 +387,6 @@ export function SlideStudio({
             {handoff.status}
           </div>
         </div>
-      )}
-      {editedDraft && (
-        <DraftToolbar
-          t={t}
-          draft={editedDraft}
-          saving={saving}
-          dirty={dirty}
-          editable={editable}
-          onUndo={undo}
-          onDiscard={() => setDraft(undefined)}
-          onSave={() => {
-            const invalid = refusedControl(editor.current);
-            if (invalid) invalid.focus();
-            else void live.save();
-          }}
-        />
       )}
     </PanelSection>
   );

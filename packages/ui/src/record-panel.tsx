@@ -39,6 +39,12 @@ const styles = stylex.create({
   },
   behind: { display: "none" },
   actions: { display: "contents" },
+  footer: {
+    display: { default: "block", ":empty": "none" },
+    flexShrink: 0,
+    minWidth: 0,
+    paddingBlockEnd: "var(--panel-block)",
+  },
   heading: {
     display: "flex",
     alignItems: "start",
@@ -110,25 +116,29 @@ export function RecordBar({
 interface Opened {
   /** Where the bar over the record has room for its commands. */
   bar: HTMLElement | null;
+  footer: HTMLElement | null;
   body: RefObject<HTMLElement | null>;
 }
 
 const OpenedContext = createContext<Opened>({
   bar: null,
+  footer: null,
   body: { current: null },
 });
 
-/**
- * What can be done with the opened record, beside its name. Whichever part of the
- * record knows it says so. The commands may go while the record stays: whoever
- * was at them goes on in the record.
- */
-export function RecordActions({ children }: { children: ReactNode }) {
-  const { bar, body } = useContext(OpenedContext);
+export function RecordActions({
+  placement = "header",
+  children,
+}: {
+  placement?: "header" | "footer";
+  children: ReactNode;
+}) {
+  const { bar, footer, body } = useContext(OpenedContext);
+  const host = placement === "footer" ? footer : bar;
   useLayoutEffect(() => {
-    if (bar) return () => void handoffFocus(bar, body.current);
-  }, [bar, body]);
-  return bar && createPortal(children, bar);
+    if (host) return () => void handoffFocus(host, body.current);
+  }, [host, body]);
+  return host && createPortal(children, host);
 }
 
 export interface OpenedRecord {
@@ -149,7 +159,7 @@ export interface OpenedRecord {
 
 export interface RecordPanelProps extends Omit<
   PanelProps,
-  "bodyViewportLabelledBy"
+  "bodyViewportLabelledBy" | "footer"
 > {
   opened: OpenedRecord | undefined;
   listPending?: boolean;
@@ -182,7 +192,8 @@ export function RecordPanel({
   const list = useRef<HTMLDivElement>(null);
   const shown = useRef<{ id?: string; awaiting?: string }>(undefined);
   const [bar, setBar] = useState<HTMLElement | null>(null);
-  const context = useMemo(() => ({ bar, body }), [bar]);
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
+  const context = useMemo(() => ({ bar, footer, body }), [bar, footer]);
   const { openedFrom, finalFocus } = useFocusReturn();
   const id = opened?.id;
   const row = opened?.row;
@@ -226,6 +237,9 @@ export function RecordPanel({
       }
       bodyViewportRef={viewport}
       bodyViewportLabelledBy={opened ? title : undefined}
+      footer={
+        opened && <div ref={setFooter} {...stylex.props(styles.footer)} />
+      }
       onKeyDown={(event) => {
         onKeyDown?.(event);
         if (

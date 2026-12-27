@@ -231,7 +231,9 @@ A record too long for its row opens in the place of the list with `RecordPanel`.
 It keeps the list behind the record, shows the record's name, its commands and
 the way back in one bar, and returns the focus to the row. The record takes the
 focus, or the `initialFocus` where its reader goes on. The commands go in
-`RecordActions`, inside whichever part of the record knows them. Put notices
+`RecordActions`, inside whichever part of the record knows them. Use
+`placement="footer"` for draft actions that must stay in reach as the body
+scrolls. Mount these actions only while there is a draft to act on. Put notices
 that concern both into `feedback`. When the record leaves its list while it is
 read, keep showing it, say so, and take its commands away. Name each part of a
 record that has several with the `view` of what is `opened`. A structured

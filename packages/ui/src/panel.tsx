@@ -625,6 +625,7 @@ export interface PanelProps extends Omit<
   label: string;
   header?: ReactNode;
   controls?: ReactNode;
+  footer?: ReactNode;
   /**
    * Names what the body shows, such as a section and its search. The body, or a
    * table that fills it, then scrolls under the controls, and each view comes
@@ -647,6 +648,7 @@ export function Panel({
   label,
   header,
   controls,
+  footer,
   view,
   bodyViewportRef,
   bodyViewportLabelledBy,
@@ -734,6 +736,7 @@ export function Panel({
               <ViewsContext value={views}>{children}</ViewsContext>
             </div>
           </PanelBodyLayout>
+          {footer}
         </HeadingLevel>
       </div>
     </section>

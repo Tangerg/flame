@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
+import { Minus, Pencil, Plus } from "@flame/icons/react";
 import {
   Button,
   ButtonPrimitive,
@@ -7,7 +8,7 @@ import {
   isImeKey,
   Metadata,
   Toolbar,
-  Chip,
+  Icon,
   Select,
   caretToEnd,
 } from "@flame/ui";
@@ -120,18 +121,21 @@ function ParagraphEditor({
 
 function BlockControl({
   selected,
-  deleted,
+  change,
+  t,
   edit,
   onOpen,
   children,
 }: {
   selected: boolean;
-  deleted?: boolean;
+  change?: "changed" | "deleted" | "new";
+  t: Translate;
   edit?: ParagraphEdit;
   onOpen(): void;
   children: ReactNode;
 }) {
   const restore = useRef(false);
+  const description = change && t(`docs.${change}`);
   if (edit)
     return (
       <ParagraphEditor
@@ -142,22 +146,50 @@ function BlockControl({
       />
     );
   return (
-    <ButtonPrimitive
-      nativeButton={false}
-      render={<div />}
-      ref={(trigger) => {
-        if (!trigger || !restore.current) return;
-        restore.current = false;
-        trigger.focus({ preventScroll: true });
-      }}
-      aria-pressed={selected}
-      onClick={onOpen}
-      style={
-        deleted ? { opacity: 0.6, textDecoration: "line-through" } : undefined
-      }
-    >
-      {children}
-    </ButtonPrimitive>
+    <>
+      {change && (
+        <span
+          aria-hidden
+          title={description}
+          style={{
+            display: "flex",
+            position: "absolute",
+            insetInlineStart: "-1em",
+            top: "calc(6px + .3em)",
+            color: token.color.foregroundSoft,
+          }}
+        >
+          <Icon
+            size="xs"
+            glyph={
+              change === "new" ? Plus : change === "deleted" ? Minus : Pencil
+            }
+          />
+        </span>
+      )}
+      <ButtonPrimitive
+        nativeButton={false}
+        render={<div />}
+        ref={(trigger) => {
+          if (!trigger || !restore.current) return;
+          restore.current = false;
+          trigger.focus({ preventScroll: true });
+        }}
+        aria-pressed={selected}
+        aria-description={description}
+        onClick={onOpen}
+        style={
+          change === "deleted"
+            ? {
+                color: token.color.foregroundSoft,
+                textDecoration: "line-through",
+              }
+            : undefined
+        }
+      >
+        {children}
+      </ButtonPrimitive>
+    </>
   );
 }
 
@@ -258,15 +290,15 @@ function StyleChoice({
   );
 }
 
-const frame = (selected: boolean, deleted: boolean): CSSProperties => ({
+const frame = (selected: boolean): CSSProperties => ({
+  position: "relative",
   display: "flex",
   flexDirection: "column",
   gap: token.layout.controlGap,
   minWidth: 0,
   padding: "6px 8px",
   borderRadius: token.radius.sm,
-  outline: selected ? `2px solid ${token.color.accent}` : undefined,
-  background: deleted ? token.surface.surfaceTertiary : undefined,
+  background: selected ? token.surface.selected : undefined,
 });
 
 export function SavedBlock({
@@ -301,10 +333,11 @@ export function SavedBlock({
         block.runs.length > 0,
     );
   return (
-    <div role="listitem" data-block={block.id} style={frame(selected, deleted)}>
+    <div role="listitem" data-block={block.id} style={frame(selected)}>
       <BlockControl
         selected={selected}
-        deleted={deleted}
+        t={t}
+        change={deleted ? "deleted" : item.changed ? "changed" : undefined}
         onOpen={open}
         edit={
           editing && block.kind === "paragraph"
@@ -324,8 +357,6 @@ export function SavedBlock({
       >
         <BlockContent block={block} t={t} />
       </BlockControl>
-      {item.changed && !deleted && <Chip>{t("docs.changed")}</Chip>}
-      {deleted && <Chip>{t("docs.deleted")}</Chip>}
       {selected && (
         <SavedActions
           block={saved}
@@ -424,15 +455,11 @@ export function InsertedBlock({
   const style = paragraph.style ?? DEFAULT_PARAGRAPH_STYLE;
   const target = { source: "inserted", index } as const;
   return (
-    <div
-      role="listitem"
-      style={{
-        ...frame(selected, false),
-        background: token.surface.accentSoft,
-      }}
-    >
+    <div role="listitem" style={frame(selected)}>
       <BlockControl
         selected={selected}
+        change="new"
+        t={t}
         onOpen={() => onSelect(target, editable)}
         edit={
           editing
@@ -457,7 +484,6 @@ export function InsertedBlock({
           )}
         </p>
       </BlockControl>
-      <Chip>{t("docs.new")}</Chip>
       {selected && (
         <Toolbar label={t("docs.actions")}>
           <StyleChoice

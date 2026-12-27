@@ -78,6 +78,11 @@ captured link:
   offers, close and reopen the document, then add the selection to the draft.
   Undo and add it again from the history. Check the spreadsheet formula,
   compare the chart data and open the original version of the older suggestion.
+  With `&documents=drafts`, open the original version of the hosting offer,
+  add all four edits to the draft and compare versions. One paragraph has
+  changed on both sides and another has been removed. Close and reopen the
+  document before updating the draft. Check that the choices survived and
+  that the two remaining paragraphs are accounted for.
   With `&documents=lost`, open **Operation details** after the first comment,
   review or suggestion decision loses its response. Recover it and check
   that a newer draft survives. With `&documents=conflict`, another reply

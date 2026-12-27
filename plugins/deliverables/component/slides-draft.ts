@@ -176,9 +176,9 @@ function elementOf(layout: SlideLayout, id: string) {
 }
 
 export function reconcile(
-  base: SlideLayout,
   head: SlideLayout,
   operations: SlideOperation[],
+  base: SlideLayout,
 ): Reconciliation<SlideOperation>[] {
   const baseRuns = runOwners(base);
   return operations.map((operation): Reconciliation<SlideOperation> => {
@@ -187,18 +187,21 @@ export function reconcile(
       const run = owner && runsOf(head, owner.owner)?.[owner.index];
       if (!run) return { operation, status: "missing" };
       const rebased = { ...operation, id: run.id };
-      if (run.text === operation.text)
-        return { operation, status: "applied", rebased };
+      if (run.text === operation.text) return { operation, status: "applied" };
       if (run.text === operation.expect)
         return { operation, status: "clean", rebased };
-      return { operation, status: "conflict", rebased, current: run.text };
+      return {
+        operation,
+        status: "conflict",
+        rebased: { ...rebased, expect: run.text },
+      };
     }
     const current = elementOf(head, operation.id);
     if (operation.type === "deleteElement") {
       if (!current) return { operation, status: "applied" };
       return same(current, elementOf(base, operation.id))
         ? { operation, status: "clean", rebased: operation }
-        : { operation, status: "conflict", rebased: operation, current };
+        : { operation, status: "conflict", rebased: operation };
     }
     let value: unknown;
     switch (operation.type) {
@@ -215,23 +218,13 @@ export function reconcile(
     if (!current || value === undefined)
       return { operation, status: "missing" };
     if (same(value, proposedValue(operation)))
-      return { operation, status: "applied", rebased: operation };
+      return { operation, status: "applied" };
     if (same(value, operation.expect))
       return { operation, status: "clean", rebased: operation };
     return {
       operation,
       status: "conflict",
-      rebased: operation,
-      current: value,
+      rebased: { ...operation, expect: value } as SlideOperation,
     };
   });
-}
-
-export function withCurrent(
-  operation: SlideOperation,
-  current: unknown,
-): SlideOperation {
-  return operation.type === "deleteElement"
-    ? operation
-    : ({ ...operation, expect: current } as SlideOperation);
 }

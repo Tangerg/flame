@@ -1,6 +1,8 @@
 import type { AdoptedEdit } from "../contracts/content";
 import { canonicalJSON } from "@frame/sdk/json";
 
+export type DraftChoice = "mine" | "theirs";
+
 // A draft owns only unsubmitted intent; the native revision named by base
 // remains the authority that every expect value was read from.
 export interface Draft<Operation> {
@@ -8,6 +10,7 @@ export interface Draft<Operation> {
   operations: Operation[];
   undo: Operation[][];
   origins?: (AdoptedEdit & { step: number })[];
+  review?: { head: string; choices: Record<string, DraftChoice> };
 }
 
 export type DraftUpdate<Operation> = (
@@ -52,15 +55,12 @@ export function mergeDraftEdits<Operation>(
   return same(operations, draft.operations) ? draft : edited(draft, operations);
 }
 
-export type ReconciliationStatus = "clean" | "applied" | "conflict" | "missing";
-
-export interface Reconciliation<Operation> {
-  operation: Operation;
-  status: ReconciliationStatus;
-  // The operation re-addressed to the current revision, when it has a target there.
-  rebased?: Operation;
-  current?: unknown;
-}
+export type Reconciliation<Operation> = { operation: Operation } & (
+  | { status: "applied" }
+  | { status: "missing" }
+  | { status: "clean"; rebased: Operation }
+  | { status: "conflict"; rebased: Operation }
+);
 
 export const same = (left: unknown, right: unknown) =>
   canonicalJSON(left) === canonicalJSON(right);
@@ -95,22 +95,29 @@ export function undone<Operation>(draft: Draft<Operation>): Draft<Operation> {
   };
 }
 
-// Keeping mine re-reads the current value as the new precondition, so the
-// authoritative write still refuses anything that changes after this choice.
-export function rebase<Operation>(
+export function reviewDraft<Operation>(
+  draft: Draft<Operation>,
   head: string,
-  reconciliations: Reconciliation<Operation>[],
-  keepMine: ReadonlySet<number>,
-  withCurrent: (operation: Operation, current: unknown) => Operation,
-): Draft<Operation> {
-  const operations = reconciliations.flatMap(
-    ({ status, rebased, current }, index): Operation[] => {
-      if (!rebased || status === "applied" || status === "missing") return [];
-      if (status === "clean") return [rebased];
-      return keepMine.has(index) ? [withCurrent(rebased, current)] : [];
-    },
-  );
-  return { base: head, operations, undo: [] };
+  results: Reconciliation<Operation>[],
+) {
+  const choices = draft.review?.head === head ? draft.review.choices : {};
+  const operations: Operation[] = [];
+  let remaining = 0;
+  results.forEach((result, index) => {
+    if (result.status === "applied") return;
+    if (result.status === "clean") {
+      operations.push(result.rebased);
+      return;
+    }
+    if (choices[index] === "theirs") return;
+    if (result.status === "conflict" && choices[index] === "mine")
+      operations.push(result.rebased);
+    else remaining++;
+  });
+  const next: Draft<Operation> | undefined = remaining
+    ? undefined
+    : { base: head, operations, undo: [] };
+  return { remaining, next, choices };
 }
 
 export function operationsJSON(operations: readonly unknown[]): string {

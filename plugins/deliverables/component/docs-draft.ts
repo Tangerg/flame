@@ -324,15 +324,13 @@ function reconcileText(
     .flatMap((block) => (block.kind === "paragraph" ? block.runs : []))
     .find((entry) => entry.id === operation.id);
   if (!run) return { operation, status: "missing" };
-  if (run.text === operation.text)
-    return { operation, status: "applied", rebased: operation };
+  if (run.text === operation.text) return { operation, status: "applied" };
   if (run.text === operation.expect)
     return { operation, status: "clean", rebased: operation };
   return {
     operation,
     status: "conflict",
-    rebased: operation,
-    current: run.text,
+    rebased: { ...operation, expect: run.text },
   };
 }
 
@@ -349,14 +347,13 @@ function reconcileBlock(
     block.kind === "paragraph" &&
     styleOf(block.style) === operation.style
   )
-    return { operation, status: "applied", rebased: operation };
+    return { operation, status: "applied" };
   if (block.expect === expect)
     return { operation, status: "clean", rebased: operation };
   return {
     operation,
     status: "conflict",
-    rebased: operation,
-    current: { expect: block.expect, text: blockText(block) },
+    rebased: { ...operation, expect: block.expect },
   };
 }
 
@@ -374,13 +371,4 @@ export function reconcile(
         : reconcileBlock(head, operation, operation.after, operation.expect!);
     return reconcileBlock(head, operation, operation.id, operation.expect);
   });
-}
-
-export function withCurrent(
-  operation: DocOperation,
-  current: unknown,
-): DocOperation {
-  return operation.type === "replaceText"
-    ? { ...operation, expect: current as string }
-    : { ...operation, expect: (current as { expect: string }).expect };
 }

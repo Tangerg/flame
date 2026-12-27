@@ -42,14 +42,24 @@ export class DraftStore<Format extends DraftFormat> {
     this.#prefix = `flame.deliverables.draft.${format}.${installation}.`;
     this.#format = format;
     const operation = editorEditSchemas[format].shape.operations.element;
+    const revision = z.string().regex(/^[a-f0-9]{64}$/u);
     this.#schema = z.strictObject({
-      base: z.string().regex(/^[a-f0-9]{64}$/u),
+      base: revision,
       operations: z.array(operation),
       undo: z.array(z.array(operation)),
       origins: z
         .array(
           adoptedEditSchema.extend({ step: z.number().int().nonnegative() }),
         )
+        .optional(),
+      review: z
+        .strictObject({
+          head: revision,
+          choices: z.record(
+            z.string().regex(/^\d+$/u),
+            z.enum(["mine", "theirs"]),
+          ),
+        })
         .optional(),
     });
   }
@@ -100,14 +110,14 @@ export class DraftStore<Format extends DraftFormat> {
     }
     const parsed = this.#schema.safeParse(value);
     if (!parsed.success) return undefined;
-    const { base, operations, undo, origins } = parsed.data;
+    const { base, operations, undo, origins, review } = parsed.data;
     const allowed: readonly string[] = STAGED_OPERATIONS[this.#format];
     const staged = (
       edits: EditorOperation[],
     ): edits is DraftOperation<Format>[] =>
       edits.every((edit) => allowed.includes(edit.type));
     return staged(operations) && undo.every(staged)
-      ? draftOrAbsent({ base, operations, undo, origins })
+      ? draftOrAbsent({ base, operations, undo, origins, review })
       : undefined;
   }
 

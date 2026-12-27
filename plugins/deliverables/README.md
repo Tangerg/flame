@@ -11,6 +11,13 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
   applying your draft. **Restore** publishes a copy of an older revision at the
   head and retains intervening history. To branch, create a new document from
   the selected revision.
+- Draft controls stay below the document as you scroll. **Compare** lets
+  you choose which version to keep for each conflicting edit and confirm
+  any changes that lost their targets. With local storage available, those
+  choices stay with this draft on this device until the draft or the version
+  being compared changes. **Update draft** moves the selected edits to the
+  current version. **Save** then creates a revision. **Discard draft** asks
+  for confirmation before removing the draft and its undo history.
 - Hand off a specific revision and selection. Review suggestions against
   the original revision and select the edits to keep. **Add to draft** records
   your decision and stages the selection as one undo step after confirmation.

@@ -1,30 +1,8 @@
-import { useMemo } from "react";
 import { type Translate } from "@flame/component-sdk";
 import { type ChartData, type Frame } from "../contracts/content";
 import { type ElementView, type SlideLayout } from "../contracts/layouts";
-import type { Draft } from "./live-draft";
-import { Reconcile } from "./live";
-import {
-  proposedValue,
-  reconcile,
-  withCurrent,
-  type SlideOperation,
-} from "./slides-draft";
+import { proposedValue, type SlideOperation } from "./slides-draft";
 import { chartText, frameText, label } from "./slides-presentation";
-
-export function describeSlideOperation(
-  operation: SlideOperation,
-  base: SlideLayout | undefined,
-  t: Translate,
-) {
-  if (operation.type === "replaceText")
-    return t("slides.op.replaceText", { text: operation.text.slice(0, 60) });
-  const element = base?.slides
-    .flatMap((slide) => slide.elements)
-    .find((entry) => entry.id === operation.id);
-  const name = element ? label(element, t) : operation.id;
-  return t(`slides.op.${operation.type}`, { name });
-}
 
 function show(operation: SlideOperation, value: unknown, t: Translate) {
   if (operation.type === "setFrame") return frameText(value as Frame);
@@ -62,11 +40,12 @@ export function slideSuggestion(
       revised: operation.text,
     };
   }
-  const title = [page, describeSlideOperation(operation, base, t)]
+  const element = savedElement(base, operation.id);
+  const name = element ? label(element, t) : operation.id;
+  const title = [page, t(`slides.op.${operation.type}`, { name })]
     .filter(Boolean)
     .join(" · ");
   if (operation.type === "deleteElement") {
-    const element = savedElement(base, operation.id);
     const original =
       element?.text.map((run) => run.text).join("\n") ||
       (element?.chart ? chartText(element.chart.data) : element?.name) ||
@@ -78,44 +57,6 @@ export function slideSuggestion(
     original: show(operation, operation.expect, t),
     revised: show(operation, proposedValue(operation), t),
   };
-}
-
-export function SlideReconcile({
-  base,
-  head,
-  draft,
-  onRebase,
-  onDiscard,
-  t,
-}: {
-  base: SlideLayout;
-  head: { id: string; layout: SlideLayout };
-  draft: Draft<SlideOperation>;
-  onRebase(draft: Draft<SlideOperation>): void;
-  onDiscard(): void;
-  t: Translate;
-}) {
-  const results = useMemo(
-    () => reconcile(base, head.layout, draft.operations),
-    [base, head.layout, draft.operations],
-  );
-  return (
-    <Reconcile
-      results={results}
-      head={head.id}
-      describe={(operation) => describeSlideOperation(operation, base, t)}
-      mine={(operation) =>
-        operation.type === "deleteElement"
-          ? t("slides.kind.deleted")
-          : show(operation, proposedValue(operation), t)
-      }
-      theirs={(result) => show(result.operation, result.current, t)}
-      withCurrent={withCurrent}
-      onRebase={onRebase}
-      onDiscard={onDiscard}
-      t={t}
-    />
-  );
 }
 
 export function savedElement(

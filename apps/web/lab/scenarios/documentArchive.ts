@@ -87,7 +87,8 @@ export const DOCUMENTS: Document[] = [
 ];
 
 function history(doc: Document): Revision[] {
-  const previous = doc.format === "pptx" ? "2".repeat(64) : undefined;
+  const previous =
+    doc.format === "pptx" ? "2".repeat(64) : doc.format === "docx" ? "3".repeat(64) : undefined;
   function revision(id: string, parent?: string): Revision {
     const size = 84312;
     const filename = doc.format === "pdf" ? doc.title + ".pdf" : doc.title;
@@ -107,21 +108,35 @@ function history(doc: Document): Revision[] {
   return [revision(doc.head, previous), ...(previous ? [revision(previous)] : [])];
 }
 
-const layouts = {
-  docx: {
-    blocks: [
-      "Hosting offers for 2027",
-      "Northwind guarantees recovery within five minutes. Both offers keep 35 daily backups.",
-      "The price stays fixed until the end of 2027.",
-    ].map((text, i) => ({
+function wordLayout(lines: string[], offset = 0) {
+  return {
+    blocks: lines.map((text, i) => ({
       kind: "paragraph",
       id: "p" + i,
-      expect: String(i).repeat(64),
+      expect: String(i ? i + offset : i).repeat(64),
       style: i ? "Normal" : "Heading1",
       list: false,
       runs: [{ id: "run" + i, text, bold: i === 0, italic: false, underline: false }],
     })),
-  } satisfies DocumentLayout,
+  } satisfies DocumentLayout;
+}
+
+const earlierOffer = wordLayout(
+  [
+    "Hosting offers for 2027",
+    "Northwind guarantees recovery within five minutes. Both offers keep 14 daily backups.",
+    "The price stays fixed until the end of 2026.",
+    "The trial lasts 30 days.",
+  ],
+  3,
+);
+
+const layouts = {
+  docx: wordLayout([
+    "Hosting offers for 2027",
+    "Northwind guarantees recovery within five minutes. Both offers keep 35 daily backups.",
+    "The price stays fixed until the end of 2027.",
+  ]),
   pptx: {
     width: 12192000,
     height: 6858000,
@@ -201,6 +216,7 @@ const earlierTitle = "Downtime costs";
 
 function documentLayout(doc: Document, revision: Revision) {
   if (doc.format === "pdf") return;
+  if (doc.format === "docx" && revision.id !== doc.head) return earlierOffer;
   if (doc.format !== "pptx" || revision.id === doc.head) return layouts[doc.format];
   const previous = structuredClone(layouts.pptx);
   const first = previous.slides[0]!;
@@ -209,7 +225,7 @@ function documentLayout(doc: Document, revision: Revision) {
   return previous;
 }
 
-function proposedEdits(): Suggestion[] {
+function proposedEdits(drafts: boolean): Suggestion[] {
   const word = DOCUMENTS[1]!;
   const slides = DOCUMENTS[2]!;
   const earlier = history(slides)[1]!.id;
@@ -231,6 +247,24 @@ function proposedEdits(): Suggestion[] {
     createdAt: ago(revision === doc.head ? 1 : 6),
     status: "pending" as const,
   });
+  if (drafts)
+    return [
+      offer(
+        "f",
+        word,
+        "Update the offer and extend the trial.",
+        [
+          "2027 hosting plans",
+          "Northwind guarantees recovery within five minutes. Both offers keep 90 daily backups.",
+          "The price stays fixed until the end of 2027.",
+          "The trial lasts 60 days.",
+        ].map((text, index) => {
+          const run = earlierOffer.blocks[index]!.runs[0]!;
+          return { type: "replaceText", id: run.id, expect: run.text, text };
+        }),
+        history(word)[1]!.id,
+      ),
+    ];
   return [
     offer(
       "f",
@@ -364,6 +398,7 @@ const DOCUMENT_STATES = [
   "lost",
   "conflict",
   "suggestions",
+  "drafts",
   "reviews",
   "page-failed",
   "linked",
@@ -438,8 +473,8 @@ export class VisualDocuments {
     private state: VisualDocumentState | undefined,
     private readonly changed: () => void,
   ) {
-    if (state === "suggestions" || state === "lost" || state === "conflict")
-      this.#suggestions = proposedEdits();
+    if (state === "suggestions" || state === "lost" || state === "conflict" || state === "drafts")
+      this.#suggestions = proposedEdits(state === "drafts");
     if (state === "reviews")
       this.#reviews = [
         reviewed(

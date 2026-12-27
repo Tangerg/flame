@@ -1,35 +1,9 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { z } from "zod/v4";
 import { ChevronDown } from "@flame/icons/react";
-import {
-  failureText,
-  type ComposerReference,
-  type Translate,
-} from "@flame/component-sdk";
+import { type ComposerReference, type Translate } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
-import {
-  bequeathFocus,
-  Button,
-  Notice,
-  Icon,
-  Facts,
-  FormActions,
-  Metadata,
-  RecordGroup,
-  Toolbar,
-  copyText,
-  SegmentedControl,
-  Chip,
-  Dropdown,
-  SkeletonText,
-} from "@flame/ui";
+import { Button, Icon, Metadata, copyText, Dropdown } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type { DocumentRead, Revision } from "./types";
 import {
@@ -41,11 +15,9 @@ import {
 import type { DeliverablesState } from "./useDeliverables";
 import {
   operationsJSON,
-  rebase,
   undone,
   type Draft,
   type DraftUpdate,
-  type Reconciliation,
 } from "./live-draft";
 
 // The part of the deliverables state a live editor reads.
@@ -325,6 +297,7 @@ export function useLiveEditor<T, Operation>(
 
   return {
     document: shown,
+    blocked: state.blocked,
     documentId,
     head,
     viewed,
@@ -383,182 +356,6 @@ export function useLiveEditor<T, Operation>(
 export type LiveEditor<T, Operation> = ReturnType<
   typeof useLiveEditor<T, Operation>
 >;
-
-export function Reconcile<Operation>({
-  results,
-  head,
-  describe,
-  mine,
-  theirs,
-  withCurrent,
-  onRebase,
-  onDiscard,
-  t,
-}: {
-  results: Reconciliation<Operation>[];
-  head: string;
-  describe(operation: Operation): string;
-  mine(operation: Operation): string;
-  theirs(result: Reconciliation<Operation>): string;
-  withCurrent(operation: Operation, current: unknown): Operation;
-  onRebase(draft: Draft<Operation>): void;
-  onDiscard(): void;
-  t: Translate;
-}) {
-  const [kept, setKept] = useState<ReadonlySet<number>>(new Set());
-  return (
-    <RecordGroup>
-      <Metadata>{t("draft.reconcile.help")}</Metadata>
-      {results.map((result, index) => (
-        <RecordGroup key={index}>
-          <Metadata>
-            {describe(result.operation)} ·{" "}
-            <Chip>{t(`draft.status.${result.status}`)}</Chip>
-          </Metadata>
-          {result.status === "conflict" && (
-            <>
-              <Facts
-                values={[
-                  [t("draft.mine"), mine(result.operation)],
-                  [t("draft.theirs"), theirs(result)],
-                ]}
-              />
-              <SegmentedControl
-                aria-label={t("draft.reconcile.choice")}
-                value={kept.has(index) ? "mine" : "theirs"}
-                onValueChange={(value) => {
-                  const next = new Set(kept);
-                  if (value === "mine") next.add(index);
-                  else next.delete(index);
-                  setKept(next);
-                }}
-              >
-                <SegmentedControl.Item value="theirs">
-                  {t("draft.keepCurrent")}
-                </SegmentedControl.Item>
-                <SegmentedControl.Item value="mine">
-                  {t("draft.keepMine")}
-                </SegmentedControl.Item>
-              </SegmentedControl>
-            </>
-          )}
-        </RecordGroup>
-      ))}
-      <FormActions label={t("draft.reconcile.actions")}>
-        <Button onClick={onDiscard} variant="ghost">
-          {t("draft.discard")}
-        </Button>
-        <Button
-          variant="primary"
-          onClick={() => onRebase(rebase(head, results, kept, withCurrent))}
-        >
-          {t("draft.rebase")}
-        </Button>
-      </FormActions>
-    </RecordGroup>
-  );
-}
-
-export function RevisionNotices<T, Operation>({
-  t,
-  live,
-  reconcile,
-}: {
-  t: Translate;
-  live: LiveEditor<T, Operation>;
-  reconcile(base: T, current: T): ReactNode;
-}) {
-  const { viewed, head, draft, pending, read, baseRead } = live;
-  const failure = read?.error ?? baseRead?.error;
-  return (
-    <>
-      {viewed !== head && !draft && !live.switching && (
-        <Notice>{t("draft.historical")}</Notice>
-      )}
-      {live.editedDraft && head !== viewed && (
-        <Notice
-          status="warning"
-          action={{ label: t("draft.compare"), onClick: () => live.open(head) }}
-        >
-          {t("draft.newer")}
-        </Notice>
-      )}
-      {pending && draft && (
-        <RecordGroup>
-          {viewed !== head ? (
-            <Notice
-              action={{
-                label: t("draft.openDraft"),
-                onClick: () => live.open(pending),
-              }}
-            >
-              {t("draft.elsewhere")}
-            </Notice>
-          ) : baseRead?.value && read?.value ? (
-            reconcile(baseRead.value, read.value)
-          ) : (
-            failure === undefined &&
-            read && <SkeletonText label={t("common.loading")} />
-          )}
-        </RecordGroup>
-      )}
-      {failure !== undefined && (
-        <Notice
-          status="warning"
-          action={{ label: t("common.retry"), onClick: live.retry }}
-        >
-          {failureText(failure, t)}
-        </Notice>
-      )}
-      {!read && <SkeletonText label={t("common.loading")} />}
-    </>
-  );
-}
-
-export function DraftToolbar<Operation>({
-  t,
-  draft,
-  saving,
-  dirty,
-  editable,
-  onUndo,
-  onDiscard,
-  onSave,
-}: {
-  t: Translate;
-  draft: Draft<Operation>;
-  saving: boolean;
-  dirty: boolean;
-  editable: boolean;
-  onUndo(): void;
-  onDiscard(): void;
-  onSave(): void;
-}) {
-  return (
-    <Toolbar ref={bequeathFocus} label={t("draft.title")}>
-      <Metadata role="status">
-        {saving
-          ? t("common.saving")
-          : dirty
-            ? t("draft.unsaved", { count: draft.operations.length })
-            : t("draft.clean")}
-      </Metadata>
-      <Button
-        disabled={!draft.undo.length || saving}
-        onClick={onUndo}
-        variant="ghost"
-      >
-        {t("draft.undo")}
-      </Button>
-      <Button disabled={saving} onClick={onDiscard} variant="ghost">
-        {t("draft.discard")}
-      </Button>
-      <Button variant="primary" disabled={!dirty || !editable} onClick={onSave}>
-        {t("draft.save")}
-      </Button>
-    </Toolbar>
-  );
-}
 
 // Every selection handed to the Composer opens with the same identity lines so
 // the model can address the exact document revision it was taken from.
