@@ -2,6 +2,8 @@ package terminal
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +12,7 @@ import (
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/ui/core/input"
 )
 
@@ -111,4 +114,62 @@ func (r *heldTerminalSteerReceipt) SteerRun(request authoring.SteerRun) mutation
 		}
 	}
 	return delivery
+}
+
+func TestObservedSteerReleasesTheNextPromptWhileLookupIsUnavailable(t *testing.T) {
+	provider, _, finish := openSteeringModel(t)
+	connection, source := terminalProxy(t, provider, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
+		if req.Header.Get("X-Method") == "inputs.get" {
+			next.ServeHTTP(httptest.NewRecorder(), req)
+			<-req.Context().Done()
+			return
+		}
+		next.ServeHTTP(w, req)
+	})
+	notifications := make(chan struct{})
+	close(notifications)
+	backend := &delayedSessionUpdates{delayedSessionNotifications: delayedSessionNotifications{connection, notifications}}
+	host, _, store := runUIFromConfig(t, sessionNavigationConfig(backend, source))
+	host.Shows(t, "Ask flame")
+	if !host.Type("review now") || !host.Press(input.Enter) {
+		t.Fatal("terminal refused the first turn")
+	}
+	host.Shows(t, "holding the first model call")
+
+	// Let the command receipt get ahead of the watch this time.
+	release := backend.hold()
+	if !host.Type("/steer also check tests") || !host.Press(input.Enter) {
+		t.Fatal("terminal refused the steering command")
+	}
+	host.Shows(t, "steering  also check tests")
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	waitForTerminalState(t, ctx, "the accepted steer to leave the workbench", func() (bool, error) {
+		_, pending := store().PendingSteer(source.ID)
+		return !pending, nil
+	})
+	release()
+	if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
+		t.Fatal("terminal refused the cancel key")
+	}
+	host.Shows(t, "Canceled")
+	host.Shows(t, "❯ also check tests")
+	finish()
+	if !host.Press(input.Enter) {
+		t.Fatal("terminal refused the returned message")
+	}
+	host.Shows(t, "completed")
+	view, err := connection.GetSession(ctx, source.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent []string
+	for _, block := range view.Transcript() {
+		if block.Kind == conversation.BlockUser {
+			sent = append(sent, block.Text)
+		}
+	}
+	if !slices.Equal(sent, []string{"review now", "also check tests"}) {
+		t.Fatalf("submitted prompts = %q", sent)
+	}
 }

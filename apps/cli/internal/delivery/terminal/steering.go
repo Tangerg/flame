@@ -47,9 +47,9 @@ func (s *steerDesk) steerRun(instruction string) error {
 	if strings.TrimSpace(instruction) == "" {
 		return errors.New("/steer needs a non-empty instruction")
 	}
-	session, observed := s.session.Session(), s.runs.session
 	target := authoring.SteerTarget{
-		SessionID: session.ID, HistoryID: session.HistoryID, RunID: observed.runID(), Condition: observed.steerCondition(),
+		SessionID: s.session.Info.ID, HistoryID: s.session.Info.HistoryID,
+		RunID: s.session.runID(), Condition: s.session.steerCondition(),
 	}
 	if target.Condition == "" {
 		return errors.New("nothing is running")
@@ -153,7 +153,7 @@ func (s *steerDesk) accept(steer unreadSteer, admitted runworkflow.Admission) {
 	}
 	s.unread[at].userItemID = admitted.UserItemID
 	// The Run can have read it, or ended, before this answer came.
-	s.resolve(s.accepted())
+	s.follow()
 }
 
 func (s *steerDesk) acknowledge(steer unreadSteer) {
@@ -162,37 +162,48 @@ func (s *steerDesk) acknowledge(steer unreadSteer) {
 
 // stopped reports that the user ended the Run, so its messages end with it.
 func (s *steerDesk) stopped(runID string) bool {
-	current, found := s.runs.session.currentRun()
+	current, found := s.session.currentRun()
 	return found && current.ID == runID && (s.runs.stopping() || conversation.OutcomeOf(current).Kind == runoutcome.Canceled)
 }
 
-// follow decides every message that the snapshot shows, and asks for the fate
-// of one that it does not.
-func (s *steerDesk) follow(snapshot conversation.View) {
-	var shown, missing []unreadSteer
-	var deliveries []protocol.Delivery
-	for _, steer := range s.accepted() {
-		delivery, ok := snapshot.Delivery(steer.userItemID)
-		if !ok {
-			missing = append(missing, steer)
-			continue
-		}
-		shown, deliveries = append(shown, steer), append(deliveries, delivery)
-	}
-	s.decide(shown, deliveries)
-	s.resolve(missing)
+type steerDelivery struct {
+	steer    unreadSteer
+	delivery protocol.Delivery
 }
 
-func (s *steerDesk) decide(steers []unreadSteer, deliveries []protocol.Delivery) {
+// follow reports whether the view settled an outstanding lookup. A watch
+// may already include an input by the time its command returns the item ID.
+func (s *steerDesk) follow() bool {
+	var known []steerDelivery
+	var missing []unreadSteer
+	for _, steer := range s.unread {
+		if steer.key != s.session.Info.Key() || steer.userItemID == "" {
+			continue
+		}
+		if delivery, ok := s.session.Delivery(steer.userItemID); ok {
+			known = append(known, steerDelivery{steer, delivery})
+		} else {
+			missing = append(missing, steer)
+		}
+	}
+	s.decide(known)
+	if len(missing) == 0 {
+		return s.tasks.operations.Cancel(steerReadOperation)
+	}
+	s.resolve(missing)
+	return false
+}
+
+func (s *steerDesk) decide(results []steerDelivery) {
 	var refused []unreadSteer
 	stopped := false
-	for i, steer := range steers {
-		switch deliveries[i].Disposition {
+	for _, result := range results {
+		switch result.delivery.Disposition {
 		case protocol.InputApplied:
-			s.forget(steer)
+			s.forget(result.steer)
 		case protocol.InputNotApplied:
-			refused = append(refused, steer)
-			stopped = stopped || deliveries[i].Reason == stoppedBeforeReading
+			refused = append(refused, result.steer)
+			stopped = stopped || result.delivery.Reason == stoppedBeforeReading
 		}
 	}
 	s.returnUnread(refused, stopped)
@@ -200,11 +211,8 @@ func (s *steerDesk) decide(steers []unreadSteer, deliveries []protocol.Delivery)
 
 // resolve holds the next prompt back until it is known which messages go first.
 func (s *steerDesk) resolve(steers []unreadSteer) {
-	if len(steers) == 0 {
-		return
-	}
-	s.tasks.sessionSettlement(steerReadOperation, func(ctx context.Context) ([]protocol.Delivery, error) {
-		deliveries := make([]protocol.Delivery, len(steers))
+	s.tasks.sessionSettlement(steerReadOperation, func(ctx context.Context) ([]steerDelivery, error) {
+		deliveries := make([]steerDelivery, len(steers))
 		for i, steer := range steers {
 			delivery, err := retry.UntilReached(func(ctx context.Context) (protocol.Delivery, error) {
 				return s.runtime.ReadInputDelivery(ctx, protocol.GetInputRequest{SessionKey: steer.key, UserItemID: steer.userItemID})
@@ -212,10 +220,10 @@ func (s *steerDesk) resolve(steers []unreadSteer) {
 			if err != nil {
 				return nil, err
 			}
-			deliveries[i] = delivery
+			deliveries[i] = steerDelivery{steer, delivery}
 		}
 		return deliveries, nil
-	}, func(deliveries []protocol.Delivery, err error) {
+	}, func(deliveries []steerDelivery, err error) {
 		if err != nil {
 			for _, steer := range steers {
 				s.forget(steer)
@@ -225,7 +233,7 @@ func (s *steerDesk) resolve(steers []unreadSteer) {
 			s.goOn()
 			return
 		}
-		s.decide(steers, deliveries)
+		s.decide(deliveries)
 		s.goOn()
 	})
 }
@@ -290,16 +298,6 @@ func (s *steerDesk) forget(steer unreadSteer) {
 	if at := s.index(steer); at >= 0 {
 		s.unread = slices.Delete(s.unread, at, at+1)
 	}
-}
-
-func (s *steerDesk) accepted() []unreadSteer {
-	var steers []unreadSteer
-	for _, steer := range s.unread {
-		if steer.key == s.session.Info.Key() && steer.userItemID != "" {
-			steers = append(steers, steer)
-		}
-	}
-	return steers
 }
 
 func (s *steerDesk) present() {

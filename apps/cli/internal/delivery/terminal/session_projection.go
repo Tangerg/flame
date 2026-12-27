@@ -23,7 +23,7 @@ func (l *sessionLifecycle) restore() {
 		return
 	}
 	l.restoreActivity(nil)
-	l.steering.follow(l.state.View)
+	l.steering.follow()
 }
 
 // presentRecorded removes the echo of a prompt that did not become a Run.
@@ -134,7 +134,6 @@ func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews
 		r.settleCurrentRunStatus()
 	}
 	r.link.refreshOpenTimeline()
-	l.steering.follow(view)
 	r.syncAnimation()
 	return nil
 }

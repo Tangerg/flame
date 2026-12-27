@@ -178,7 +178,7 @@ func (l *sessionLifecycle) install(s sessionInstallation) {
 	previousTranscript.Close()
 	l.restoreActivity(&previous)
 	l.runs.syncAnimation()
-	l.steering.follow(s.snapshot)
+	l.steering.follow()
 	l.runs.restoreSessionOutbox()
 	if l.state.Workspace != previous.Workspace {
 		l.root.followRuntimeChanges()

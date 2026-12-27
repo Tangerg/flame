@@ -147,7 +147,8 @@ func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews
 	if err := l.reconcileRunSnapshot(view, previews, ""); err != nil {
 		return err
 	}
-	if finished && !l.state.busy() {
+	resolved := l.steering.follow()
+	if (finished || resolved) && !l.state.busy() {
 		l.runs.settleObservedRun()
 	}
 	return nil

@@ -46,6 +46,9 @@ func (a *app) showEarlier(view conversation.View) {
 	a.reader.restoreSource(transcript.restoreReading(a.transcript, a.reader.source))
 	a.lifecycle.adopt(view)
 	a.replaceTranscript(transcript).Close()
+	if a.steering.follow() {
+		a.steering.goOn()
+	}
 	if view.Items.NextCursor == "" {
 		a.flashPrompt("start of conversation loaded")
 	} else {

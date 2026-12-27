@@ -44,9 +44,11 @@ Keep Cobra, Viper and Oolong at their delivery or adapter edges.
    [rollback](internal/application/agent/session/rollback.go) and each
    [write of the journal](internal/application/journal/submit.go) go through it.
 5. A [steer](internal/delivery/terminal/steering.go) is accepted before the
-   model reads it. The terminal shows it until a snapshot or `inputs.get`
-   settles its delivery. What the Run did not read becomes the next prompt, or
-   returns to its writer after a stop.
+   model reads it. Match the receipt's user Item ID to the current Session
+   view. Only an input outside that view needs `inputs.get`. A watch update
+   or an earlier page can settle it while the lookup is in flight. What the
+   Run did not read becomes the next prompt, or returns to its writer after
+   a stop.
 
 A connection failure says nothing about whether a command took effect. Delivery
 asks `commands.get` in the original scope. It sends the same request again only
