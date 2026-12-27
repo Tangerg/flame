@@ -83,7 +83,7 @@ func (a *app) sendAgentPrompt(target agentTarget, message authoring.Message, att
 	}
 	if to.Opening != nil {
 		b.tell("dispatching new agent")
-		b.startAgentTurn(id)
+		b.startAgentTurn(id, conversation.Session{})
 	} else {
 		b.checkAgentQueue(id)
 	}
@@ -131,7 +131,7 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 		case !waiting:
 			b.restQueue(id)
 		case delivery.queue.due(next, latest):
-			b.startAgentTurn(id)
+			b.startAgentTurn(id, snapshot.Session())
 		default:
 			b.restQueue(id)
 			b.awaited([]conversation.Session{snapshot.Session()})
@@ -139,14 +139,14 @@ func (b *sessionBrowser) checkAgentQueue(id string) {
 	})
 }
 
-func (b *sessionBrowser) startAgentTurn(id string) {
+func (b *sessionBrowser) startAgentTurn(id string, session conversation.Session) {
 	queue := b.workbench.Queue()
 	prompt, ok := queue.BeginDispatch(id)
 	if !ok {
 		return
 	}
 	slot := b.deliveries[id].slot
-	if !b.tasks.application(slot, prepareStart(b.runtime, id, prompt),
+	if !b.tasks.application(slot, prepareStart(b.runtime, session, prompt),
 		func(prepared preparedStart, err error) {
 			var start workbench.PendingStart
 			if err == nil {
@@ -302,7 +302,7 @@ func (b *sessionBrowser) retryOpening(prompt authoring.PromptID) {
 	b.deliveries[id] = delivery
 	start, sent := b.workbench.Queue().PendingStart(id)
 	if !sent {
-		b.startAgentTurn(id)
+		b.startAgentTurn(id, conversation.Session{})
 		return
 	}
 	b.tasks.application(delivery.slot, retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
@@ -317,6 +317,6 @@ func (b *sessionBrowser) retryOpening(prompt authoring.PromptID) {
 			b.pauseDelivery(id, err)
 			return
 		}
-		b.startAgentTurn(id)
+		b.startAgentTurn(id, conversation.Session{})
 	})
 }

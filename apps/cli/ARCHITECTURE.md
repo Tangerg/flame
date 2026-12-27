@@ -85,6 +85,9 @@ transcript when the first page does not hold the whole Run. The
 Session with `sessions.watch` and keeps that watch through idle periods,
 reviews and new Runs. A catalog notification refreshes lists and previews.
 The attached conversation advances only through its watch and earlier pages.
+When a prompt reaches the front of its queue, capture the history and Start
+condition from that view. A background queue takes them from the same read
+that released the prompt. A history rewrite invalidates this destination.
 During navigation the previous watch stays available until the new Session
 and its draft have opened.
 

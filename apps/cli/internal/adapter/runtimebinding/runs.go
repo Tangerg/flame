@@ -30,17 +30,7 @@ func (r *Connection) PrepareStart(ctx context.Context, destination authoring.Des
 	if err != nil {
 		return protocol.StartTarget{}, classifyError(err)
 	}
-	action := session.Current.Start
-	if !action.Allowed() {
-		if session.ActiveRootID != "" {
-			return protocol.StartTarget{}, conversation.ErrSessionBusy
-		}
-		if action.Reason == string(protocol.ErrEffectUnresolved) {
-			return protocol.StartTarget{}, conversation.ErrSessionHeld
-		}
-		return protocol.StartTarget{}, fmt.Errorf("start refused: %s", action.Reason)
-	}
-	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: session.ID, HistoryID: session.HistoryID, Condition: action.Condition}, nil
+	return conversation.Session{SessionInfo: *session}.StartTarget()
 }
 
 // admission still finds a Run that has been removed. An answer about another

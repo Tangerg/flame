@@ -2061,10 +2061,11 @@ func TestInteractiveModelFailureKeepsTheDiagnosticAndDraftSeparate(t *testing.T)
 
 // breakableConnection stands between a terminal and its Runtime.
 type breakableConnection struct {
-	server  *httptest.Server
-	away    atomic.Bool
-	losing  atomic.Pointer[lostRequest]
-	holding atomic.Pointer[heldRequest]
+	server       *httptest.Server
+	away         atomic.Bool
+	losing       atomic.Pointer[lostRequest]
+	holding      atomic.Pointer[heldRequest]
+	sessionReads atomic.Int32
 }
 
 // heldRequest never answers the first request of its method.
@@ -2097,7 +2098,14 @@ func breakConnection(t *testing.T, hosted *hostedTestRuntime) *breakableConnecti
 	proxy := httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) }}
 	connection := &breakableConnection{}
 	connection.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if held := connection.holding.Load(); held != nil && held.method == r.Header.Get("X-Method") && connection.holding.CompareAndSwap(held, nil) {
+		method := r.Header.Get("X-Method")
+		if r.Method == http.MethodPost && r.URL.Path == "/content" {
+			method = "content.stage"
+		}
+		if method == "sessions.get" || method == "sessions.snapshot" {
+			connection.sessionReads.Add(1)
+		}
+		if held := connection.holding.Load(); held != nil && held.method == method && connection.holding.CompareAndSwap(held, nil) {
 			// The server notices a client that leaves only once the body is read.
 			_, _ = io.Copy(io.Discard, r.Body)
 			close(held.arrived)
@@ -2105,7 +2113,7 @@ func breakConnection(t *testing.T, hosted *hostedTestRuntime) *breakableConnecti
 			return
 		}
 		lost := connection.losing.Load()
-		if lost != nil && lost.method == r.Header.Get("X-Method") && connection.losing.CompareAndSwap(lost, nil) {
+		if lost != nil && lost.method == method && connection.losing.CompareAndSwap(lost, nil) {
 			if lost.delivered {
 				proxy.ServeHTTP(httptest.NewRecorder(), r)
 			}
@@ -2127,13 +2135,22 @@ func (b *breakableConnection) sever() {
 	b.server.CloseClientConnections()
 }
 
+func attachBrief(t *testing.T, hosted hostedTestRuntime, session *ptytest.Session) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(hosted.workspace, "brief.txt"), []byte("Release brief"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "/attach brief.txt\r")
+	waitForVisibleTerminalText(t, session, "attached brief.txt", "@brief.txt")
+}
+
 func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 	for _, tt := range []struct {
 		name string
 		lost *lostRequest
 	}{
 		{name: "written while it is away"},
-		{name: "lost before it is ready", lost: &lostRequest{method: "sessions.get"}},
+		{name: "lost during attachment upload", lost: &lostRequest{method: "content.stage"}},
 		{name: "lost on its way", lost: &lostRequest{method: "runs.start"}},
 		{name: "sent without an answer", lost: &lostRequest{method: "runs.start", delivered: true}},
 	} {
@@ -2147,6 +2164,9 @@ func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 				link.sever()
 				waitForVisibleTerminalText(t, session, "can't reach the Runtime, trying again")
 			} else {
+				if tt.lost.method == "content.stage" {
+					attachBrief(t, hosted, session)
+				}
 				link.losing.Store(tt.lost)
 			}
 			writeTerminalInput(t, session, "review the changes\r")
@@ -2160,7 +2180,11 @@ func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 				t.Fatalf("the terminal still reports the Runtime as lost:\n%s", screen)
 			}
 			want := []string{"review the changes", "then update the notes", "then tag the release"}
-			if prompts := submittedUserTexts(readPTYSession(t, connection)); !slices.Equal(prompts, want) {
+			finished := readPTYSession(t, connection)
+			if tt.lost != nil && tt.lost.method == "content.stage" {
+				requireStoredAttachments(t, hosted.remote, finished.Info.ID, "Release brief")
+			}
+			if prompts := submittedUserTexts(finished); !slices.Equal(prompts, want) {
 				t.Fatalf("prompts sent after the connection returned = %q, want %q", prompts, want)
 			}
 			quitInteractiveSession(t, session)
@@ -2194,22 +2218,31 @@ func TestInteractiveAnswerReachesItsRunAfterALostConnection(t *testing.T) {
 }
 
 func TestInteractiveStopTakesBackAPromptTheRuntimeNeverSaw(t *testing.T) {
-	for _, method := range []string{"sessions.get", "runs.start"} {
+	for _, method := range []string{"content.stage", "runs.start"} {
 		t.Run(method, func(t *testing.T) {
 			hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 			connection := observePTYRuntime(t, hosted.remote)
 			link := breakConnection(t, &hosted)
 			session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 			waitForVisibleTerminalText(t, session, "Ask flame")
+			draft := "❯ review the changes"
+			if method == "content.stage" {
+				attachBrief(t, hosted, session)
+				draft = "❯ @brief.txt review the changes"
+			}
 			link.losing.Store(&lostRequest{method: method})
 			writeTerminalInput(t, session, "review the changes\r")
 			waitForVisibleTerminalText(t, session, "❯ review the changes", "can't reach the Runtime", "Ask flame")
 			writeTerminalInput(t, session, "\x03")
 			link.away.Store(false)
-			waitForVisibleTerminalText(t, session, "❯ review the changes", "enter send")
+			waitForVisibleTerminalText(t, session, draft, "enter send")
 			writeTerminalInput(t, session, " again\r")
 			waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
-			if prompts := submittedUserTexts(readPTYSession(t, connection)); !slices.Equal(prompts, []string{"review the changes again"}) {
+			finished := readPTYSession(t, connection)
+			if method == "content.stage" {
+				requireStoredAttachments(t, hosted.remote, finished.Info.ID, "Release brief")
+			}
+			if prompts := submittedUserTexts(finished); !slices.Equal(prompts, []string{"review the changes again"}) {
 				t.Fatalf("prompts after the stop = %q", prompts)
 			}
 			quitInteractiveSession(t, session)
@@ -2317,6 +2350,7 @@ func TestInteractivePromptsShareTheSessionWatchAcrossRuns(t *testing.T) {
 	link := breakConnection(t, &hosted)
 	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
+	reads := link.sessionReads.Load()
 	writeTerminalInput(t, session, "check the release\r")
 	waitForVisibleTerminalText(t, session, "❯ check the release", "ctrl+c stop")
 	writeTerminalInput(t, session, "then document it\r")
@@ -2324,8 +2358,6 @@ func TestInteractivePromptsShareTheSessionWatchAcrossRuns(t *testing.T) {
 	fail()
 	waitForVisibleTerminalText(t, session, "The API key was rejected", "enter send now")
 	current := readPTYSession(t, connection).Session()
-	update := &heldRequest{method: "sessions.snapshot", arrived: make(chan struct{})}
-	link.holding.Store(update)
 	title := "Release check"
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: current.ID, Title: &title, Version: current.Version}); err != nil {
 		t.Fatal(err)
@@ -2334,13 +2366,56 @@ func TestInteractivePromptsShareTheSessionWatchAcrossRuns(t *testing.T) {
 	writeTerminalInput(t, session, "\r")
 	finished := waitForFinishedRuns(t, connection, current.ID, 2)
 	waitForVisibleTerminalText(t, session, title, "❯ then document it", "completed", "tab read")
-	select {
-	case <-update.arrived:
-		t.Fatal("a metadata change or Run triggered another session snapshot read")
-	default:
+	if extra := link.sessionReads.Load() - reads; extra != 0 {
+		t.Fatalf("a metadata change or Run triggered %d extra session reads", extra)
 	}
 	if prompts := submittedUserTexts(finished); !slices.Equal(prompts, []string{"check the release", "then document it"}) {
 		t.Fatalf("prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, session)
+}
+
+func TestInteractivePromptDoesNotCrossRewrittenHistory(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	connection := observePTYRuntime(t, hosted.remote)
+	link := breakConnection(t, &hosted)
+	session := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "establish the original history\r")
+	waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
+	previous := readPTYSession(t, connection).Info
+	review, err := connection.ReviewRollback(t.Context(), conversation.RollbackTarget{SessionID: previous.ID, Scope: protocol.RollbackHistory})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The Runtime has replaced the history while its replacement is still in transit.
+	replacement := &heldRequest{method: "sessions.watch", arrived: make(chan struct{})}
+	link.holding.Store(replacement)
+	if _, err := connection.RollbackSession(review).Begin(t.Context(), connection.NewCommand()); err != nil {
+		t.Fatal(err)
+	}
+	waitForHeldRequest(t, replacement)
+	const prompt = "belongs to the history I saw"
+	writeTerminalInput(t, session, prompt+"\r")
+	waitForVisibleTerminalText(t, session, "Not sent", "❯ "+prompt, "enter send")
+	updated, err := connection.GetSession(t.Context(), previous.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Info.HistoryID == previous.HistoryID || len(updated.Items.Runs) != 0 {
+		t.Fatalf("expected a new empty history, got %s with %d Runs", updated.Info.HistoryID, len(updated.Items.Runs))
+	}
+	title := "Replacement history"
+	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: previous.ID, Title: &title, Version: updated.Info.Version}); err != nil {
+		t.Fatal(err)
+	}
+	link.server.CloseClientConnections()
+	waitForVisibleTerminalText(t, session, title, "❯ "+prompt, "enter send")
+	writeTerminalInput(t, session, "\r")
+	finished := waitForFinishedRuns(t, connection, previous.ID, 1)
+	waitForVisibleTerminalText(t, session, "input received", "completed", "tab read")
+	if prompts := submittedUserTexts(finished); !slices.Equal(prompts, []string{prompt}) {
+		t.Fatalf("prompts after confirming on the new history = %q", prompts)
 	}
 	quitInteractiveSession(t, session)
 }

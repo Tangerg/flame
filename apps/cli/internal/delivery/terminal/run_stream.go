@@ -46,17 +46,19 @@ type preparedStart struct {
 	attachments []protocol.InputBlock
 }
 
-// prepareStart waits for the Runtime, so a prompt written while it is away goes
-// out when it is back.
-func prepareStart(runtime Runtime, sessionID string, prompt authoring.Prompt) func(context.Context) (preparedStart, error) {
-	to := authoring.Destination{SessionID: sessionID}
-	if prompt.Opening != nil {
-		to = authoring.Destination{Opening: prompt.Opening}
-	}
+// Capture the destination before any attachment or workspace I/O. Another
+// client may have replaced the history by the time the command gets there.
+func prepareStart(runtime Runtime, session conversation.Session, prompt authoring.Prompt) func(context.Context) (preparedStart, error) {
 	return func(ctx context.Context) (preparedStart, error) {
-		target, err := retry.UntilReached(func(ctx context.Context) (protocol.StartTarget, error) {
-			return runtime.PrepareStart(ctx, to)
-		})(ctx)
+		var target protocol.StartTarget
+		var err error
+		if prompt.Opening == nil {
+			target, err = session.StartTarget()
+		} else {
+			target, err = retry.UntilReached(func(ctx context.Context) (protocol.StartTarget, error) {
+				return runtime.PrepareStart(ctx, authoring.Destination{Opening: prompt.Opening})
+			})(ctx)
+		}
 		if err != nil {
 			return preparedStart{}, err
 		}
@@ -69,7 +71,7 @@ func prepareStart(runtime Runtime, sessionID string, prompt authoring.Prompt) fu
 
 func (r *runs) startQueuedRun(prompt authoring.Prompt) bool {
 	if !r.tasks.sessionFence(inputPreparationOperation,
-		prepareStart(r.runtime, r.session.Info.ID, prompt),
+		prepareStart(r.runtime, r.session.Session(), prompt),
 		func(prepared preparedStart, err error) {
 			if err == nil {
 				err = r.startPreparedRun(prompt.ID, prepared)
