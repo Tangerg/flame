@@ -39,6 +39,9 @@ export const ja: Record<string, string> = {
   backToChanges: "変更一覧に戻る",
   start: "セッションを開始",
   sessionFailed: "セッションを開けませんでした。",
+  sessionUnread: "セッションを読み込めません",
+  sessionChanged:
+    "この作業ツリーで新しいセッションが始まりました。更新すると確認できます。",
   changes: "変更",
   destination: "{{repository}} の {{branch}} ブランチにステージされます。",
   destinationDetached:

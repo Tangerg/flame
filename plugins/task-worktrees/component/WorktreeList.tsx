@@ -19,7 +19,7 @@ import {
   shortCommit,
   usedAt,
   type Worktree,
-  worktreeTitle,
+  worktreeName,
 } from "./worktrees";
 
 export interface ScopeOption {
@@ -133,16 +133,23 @@ function WorktreeRow({
   return (
     <RecordButton ref={ref} onClick={() => onOpen(worktree)}>
       <RecordSummary
-        title={worktreeTitle(worktree, t)}
+        title={worktreeName(worktree, t)}
         status={
-          condition !== "ready" && (
-            <RecordMeta tone={CONDITION_TONE[condition]}>
-              {t(`state.${condition}`)}
-            </RecordMeta>
+          worktree.sessionIssue ? (
+            <RecordMeta tone="warning">{t("sessionUnread")}</RecordMeta>
+          ) : (
+            condition !== "ready" && (
+              <RecordMeta tone={CONDITION_TONE[condition]}>
+                {t(`state.${condition}`)}
+              </RecordMeta>
+            )
           )
         }
         description={
           <RecordMeta>
+            {worktree.repeated && (
+              <span>{t("unnamed", { id: worktree.code })}</span>
+            )}
             {namesRepository && <span>{repositoryName(worktree)}</span>}
             <span>{t("basedOn", { commit: shortCommit(worktree) })}</span>
           </RecordMeta>

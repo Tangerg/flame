@@ -47,6 +47,7 @@ import {
   type ListRunsRequest,
   type SessionCard,
   type SessionInfo,
+  type CreateSessionRequest,
   type GetSessionRequest,
   type GetItemRequest,
   type GetRunRequest,
@@ -240,10 +241,10 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "tasks.handoff": (params, facts) => recordedWorktrees(facts).handoff(params as HandoffRequest),
   "tasks.release": (params, facts) => recordedWorktrees(facts).release(params as TaskKey),
   "sessions.list": (params, { sessionCatalog, worktrees }) => {
-    const { workspaceId } = (params ?? {}) as ListSessionsRequest;
+    const { workspaceId, idPrefix } = (params ?? {}) as ListSessionsRequest;
     if (!workspaceId) return { items: sessionCatalog };
     if (worktrees?.workspace(workspaceId)?.kind === "task")
-      return { items: worktrees.sessions(workspaceId) };
+      return { items: worktrees.sessions(workspaceId, idPrefix) };
     return { items: sessionCatalog.filter(({ session }) => session.workspaceId === workspaceId) };
   },
   "sessions.get": (params, { sessionCatalog, snapshot, approval }) => {
@@ -460,7 +461,7 @@ export function createVisualRuntimeTransport(
     memory?: { long?: boolean; state?: VisualMemoryState };
     shell?: VisualShellSessions;
     fork?: string | null;
-    worktrees?: "ready" | "lost" | "changed";
+    worktrees?: "ready" | "lost" | "changed" | "sessions";
     fileWatch?: VisualFileWatchState;
     usageReports?: VisualArchiveState;
     scheduleCommand?: VisualScheduleCommand;
@@ -619,6 +620,20 @@ export function createVisualRuntimeTransport(
       throw new VisualRefusal("internal", "The recorded Usage refresh was refused.");
     }
     if (worktrees) {
+      if (request.method === "sessions.create") {
+        const { workspaceId } = request.params as CreateSessionRequest;
+        const card = worktrees.startSession(workspaceId, "");
+        return worktrees.reply({
+          card,
+          annotationCount: "0",
+          defaults: { version: "visual-defaults-" + card.session.id },
+          current: {
+            policy: visualMode(approval),
+            start: { condition: "visual-start" },
+            unresolved: [],
+          },
+        } satisfies SessionInfo);
+      }
       if (request.method === "history.preview") {
         const proposal = request.params as HistoryProposal;
         if (proposal.kind !== "fork") throw new Error("Only session forks have a recorded preview");

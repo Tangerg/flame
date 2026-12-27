@@ -38,6 +38,8 @@ export const zhTW: Record<string, string> = {
   backToChanges: "返回變更清單",
   start: "開始工作階段",
   sessionFailed: "無法開啟工作階段。",
+  sessionUnread: "無法讀取工作階段",
+  sessionChanged: "此工作樹已有新工作階段，重新整理後即可查看。",
   changes: "變更",
   destination: "將暫存到 {{repository}} 的 {{branch}} 分支。",
   destinationDetached: "將暫存到 {{repository}}，它目前沒有檢出分支。",

@@ -2,7 +2,7 @@
 
 The workspace dock lists task worktrees and creates them. Each worktree opens
 as a page with its changes, its setup result and its details. The page
-continues the newest session in the folder or starts one there, stages the
+continues the displayed session in the folder or starts its first, stages the
 changes in the original checkout and releases the worktree.
 
 The panel binds to its captured workspace. Its declaration requests the
@@ -26,6 +26,16 @@ name is random. The Runtime admits session reads for ready worktrees only, so
 the others are named by ID. A state word appears when a worktree is not ready
 to use or its setup failed. The row adds the base commit, the last use and,
 across repositories, the repository name.
+
+Matching titles use the same short worktree codes as the sidebar. If a
+session read fails, the other rows and the worktree's files stay available.
+Retry the read on that worktree. Opening uses the displayed session ID. The
+host verifies it still belongs to the task, even if another session is now
+more recent. If it is gone, refresh before choosing again.
+
+Starting a first session checks the folder again. If another window has
+already started one, refresh to see its title. If the reply to creation
+is lost, check the original command before opening the resulting session.
 
 Creation opens a dialog whose source field starts at the root of the selected
 repository. The Runtime refuses a subfolder or a task worktree as a source.

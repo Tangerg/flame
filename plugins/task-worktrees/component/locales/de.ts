@@ -40,6 +40,9 @@ export const de: Record<string, string> = {
   backToChanges: "Zurück zu den Änderungen",
   start: "Sitzung starten",
   sessionFailed: "Die Sitzung konnte nicht geöffnet werden.",
+  sessionUnread: "Sitzung konnte nicht geladen werden",
+  sessionChanged:
+    "In diesem Worktree wurde eine Sitzung gestartet. Aktualisiere die Ansicht, um sie zu sehen.",
   changes: "Änderungen",
   destination:
     "Sie werden in {{repository}} auf dem Branch {{branch}} vorgemerkt.",

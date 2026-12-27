@@ -475,7 +475,6 @@ function visualWorkspaceEntry<Resources extends "files" | "changes">(
   };
 }
 
-// The Lab has no Session behind a worktree, so opening one only settles.
 function visualTaskEntry(
   Entry: PluginComponent<
     unknown,
@@ -489,7 +488,13 @@ function visualTaskEntry(
         context.workspace && {
           ...context,
           workspace: context.workspace,
-          openTaskSession: async () => "opened" as const,
+          openTaskSession: async (workspaceId: string, id: string) => {
+            const page = await context.runtime.sessions.list(
+              { workspaceId, idPrefix: id, limit: 1 },
+              context.signal,
+            );
+            return page.items[0]?.session.id === id ? ("opened" as const) : ("missing" as const);
+          },
         },
       [context],
     );

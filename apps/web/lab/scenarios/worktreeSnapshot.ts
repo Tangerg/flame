@@ -175,26 +175,28 @@ function visualTree(record: RecordedTree): VisualTree {
         isolationAvailable: true,
       },
     }),
-    ...(title && {
-      session: {
-        session: {
-          id: `session-${id.slice(0, 8)}`,
-          historyId: `history-${id.slice(0, 8)}`,
-          version: "visual_1",
-          title,
-          workspaceId,
-          createdAt: at,
-          lastActivityAt: at,
-          updatedAt: at,
-          isolated: true,
-        },
-        activity: "idle",
-        preferences: { version: "visual-preferences", favorite: false },
-        openRequests: 0,
-        hasFailedChild: false,
-      },
-    }),
+    session: title ? recordedSession(id.slice(0, 8), workspaceId, title, at) : undefined,
     patch: record.patch,
+  };
+}
+
+function recordedSession(id: string, workspaceId: string, title: string, at: string): SessionCard {
+  return {
+    session: {
+      id: `session-${id}`,
+      historyId: `history-${id}`,
+      version: "visual_1",
+      title,
+      workspaceId,
+      createdAt: at,
+      lastActivityAt: at,
+      updatedAt: at,
+      isolated: true,
+    },
+    activity: "idle",
+    preferences: { version: "visual-preferences", favorite: false },
+    openRequests: 0,
+    hasFailedChild: false,
   };
 }
 
@@ -224,11 +226,23 @@ export class VisualWorktrees {
   );
   #trees = RECORDED.map(visualTree);
   readonly #staged = new Set<string>();
+  #unread?: string;
+  #removed?: string;
+  #started?: string;
 
   constructor(
     private readonly changed: () => void,
-    private state: "ready" | "lost" | "changed",
-  ) {}
+    private state: "ready" | "lost" | "changed" | "sessions",
+  ) {
+    if (state === "sessions") {
+      this.matchTitles("Compare carrier quotes");
+      const empty = visualTree({ id: "5be2910cd7f64a0b8c3e4d17f2a9b680", changed: 31, patch: "" });
+      this.#trees.push(empty);
+      this.#unread = this.#trees[0]?.location?.id;
+      this.#removed = this.#trees[1]?.location?.id;
+      this.#started = empty.location?.id;
+    }
+  }
 
   workspace(id: string): Workspace | undefined {
     return (
@@ -238,8 +252,13 @@ export class VisualWorktrees {
 
   matchTitles(title: string) {
     this.#trees = [
-      visualTree({ id: "c41f09b27ad84e53b6f0d9127c3ae815", title, changed: 2 }),
-      visualTree({ id: "c41f09b8e14b4f2fa9d50b83e6217cfa", title, changed: 3 }),
+      visualTree({
+        id: "c41f09b27ad84e53b6f0d9127c3ae815",
+        title,
+        changed: 2,
+        patch: reviewPatch(),
+      }),
+      visualTree({ id: "c41f09b8e14b4f2fa9d50b83e6217cfa", title, changed: 3, patch: "" }),
     ];
   }
 
@@ -249,10 +268,34 @@ export class VisualWorktrees {
     }
   }
 
-  sessions(workspaceId: string): SessionCard[] {
-    return this.#trees.flatMap(({ location, session }) =>
-      session && location?.id === workspaceId ? [session] : [],
-    );
+  sessions(workspaceId: string, prefix?: string): SessionCard[] {
+    const tree = this.#trees.find(({ location }) => location?.id === workspaceId);
+    if (!tree?.location) return [];
+    if (this.#unread === workspaceId) {
+      this.#unread = undefined;
+      throw new VisualRefusal("unavailable", "The session title is unavailable.");
+    }
+    if (prefix && this.#removed === workspaceId) {
+      this.#removed = undefined;
+      tree.location.sessionCount = 0;
+      tree.session = undefined;
+    }
+    if (this.#started === workspaceId) {
+      this.#started = undefined;
+      this.startSession(workspaceId, "Review changes from another window");
+    }
+    return tree.session && (!prefix || tree.session.session.id.startsWith(prefix))
+      ? [tree.session]
+      : [];
+  }
+
+  startSession(workspaceId: string | undefined, title: string): SessionCard {
+    const tree = this.#trees.find(({ location }) => location?.id === workspaceId);
+    if (!tree?.location || tree.session) throw new Error("Expected an empty recorded worktree");
+    tree.session = recordedSession(crypto.randomUUID(), tree.location.id, title, minutesAgo(0));
+    tree.location.sessionCount = 1;
+    tree.location.lastActiveAt = tree.session.session.lastActivityAt;
+    return tree.session;
   }
 
   previewFork(proposal: HistoryProposal, retained: number): HistoryPreview {
@@ -381,11 +424,15 @@ export class VisualWorktrees {
 
   #completed(task: TaskTree): TaskTree {
     this.changed();
+    return this.reply(task);
+  }
+
+  reply<T>(value: T): T {
     if (this.state === "lost") {
       this.state = "ready";
-      throw new VisualLostReply(task);
+      throw new VisualLostReply(value);
     }
-    return task;
+    return value;
   }
 
   #ready({ taskId, version }: TaskKey): VisualTree {

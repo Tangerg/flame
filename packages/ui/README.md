@@ -225,6 +225,11 @@ many apply.
 A list follows its owner's changes, so it needs no refresh; a failed read
 offers the retry in its `Notice`.
 
+For folders, `workspaceLabels` in `@flame/ui/workspace-labels` gives the
+shortest distinct suffix of each path. Use `worktreeCodes` on the IDs of
+known task worktrees. It extends matching prefixes until the reader can tell
+them apart. Open the exact record on display using its full ID.
+
 In settings, `PinnedList` keeps the `FilterBar` visible as the rows scroll.
 When an unanswered action loses its row to a filter or a deletion, move its
 result check to `feedback`. Name the record there. Keep just one check per

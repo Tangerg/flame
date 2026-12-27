@@ -42,6 +42,10 @@ import { fileReferenceHref, readFileReference } from "@/features/workspace/publi
 import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
 import {
+  readWorktrees,
+  startOrResumeSession,
+} from "../../../../../plugins/task-worktrees/component/worktrees";
+import {
   commentsText,
   commentSubject,
   placeComment,
@@ -591,6 +595,72 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         }
       } finally {
         await client.tasks.release(taskKey(task));
+      }
+    } finally {
+      await panel.close();
+    }
+  }, 30_000);
+
+  it("opens the displayed worktree session and recovers its first creation once", async () => {
+    const source = join(fixture.root, "task-session");
+    await mkdir(source);
+    const git = gitIn(source);
+    await git("init", "--quiet", "--template=");
+    await git("commit", "--quiet", "--allow-empty", "-m", "initial");
+    const installed = await fixture.packageNamed("flame.task-worktrees");
+    const component = installed.release.components.find((entry) => entry.id === "tasks")!;
+    const loss = faultUnaryResponse("sessions.create", "afterCommit");
+    const panel = await openComponentRealm(
+      fixture,
+      { ...releaseID(installed), componentId: component.id, path: component.entry },
+      { scope: "workspace", workspaceId: fixture.workspaceId },
+      { fetch: loss.fetch },
+    );
+    const { client } = panel;
+    const signal = new AbortController().signal;
+    try {
+      const task = await client.tasks.create(await taskOpening(fixture, source));
+      const workspaceId = task.workspaceId!;
+      const scope = { sourceId: task.sourceId };
+      try {
+        const first = await startOrResumeSession(client.sessions, { workspaceId }, signal);
+        if (first.state !== "unknown") throw new Error("Expected to lose the creation receipt");
+        const recovered = await startOrResumeSession(
+          client.sessions,
+          { workspaceId, retry: first.command },
+          signal,
+        );
+        if (recovered.state !== "ready") throw new Error("Failed to recover the original session");
+        expect(loss.attempts()).toBe(1);
+        expect(loss.lookups()).toEqual([first.command.idempotencyKey]);
+        const [row] = (await readWorktrees(client, scope, signal)).items;
+        expect(row?.session?.id).toBe(recovered.session.id);
+        await expect(
+          startOrResumeSession(client.sessions, { workspaceId }, signal),
+        ).resolves.toEqual({ state: "changed" });
+        const other = await fixture.client.sessions.create({
+          workspaceId,
+          title: "Another window",
+        });
+        expect((await readWorktrees(client, scope, signal)).items[0]?.session?.id).toBe(
+          other.card.session.id,
+        );
+        await expect(
+          startOrResumeSession(client.sessions, { workspaceId, displayed: row!.session }, signal),
+        ).resolves.toMatchObject({
+          state: "ready",
+          session: { id: recovered.session.id },
+        });
+        expect(loss.attempts()).toBe(1);
+        expect((await client.sessions.list({ workspaceId })).items).toHaveLength(2);
+      } finally {
+        for (const { session } of await fixture.client.sessions
+          .list({ workspaceId })
+          .autoPagingToArray())
+          await fixture.client.sessions.delete(
+            await fixture.deletionTarget(asSessionId(session.id)),
+          );
+        await fixture.client.tasks.release(taskKey(task));
       }
     } finally {
       await panel.close();

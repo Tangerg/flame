@@ -39,6 +39,9 @@ export const ko: Record<string, string> = {
   backToChanges: "변경 목록으로 돌아가기",
   start: "세션 시작",
   sessionFailed: "세션을 열 수 없습니다.",
+  sessionUnread: "세션을 불러올 수 없습니다",
+  sessionChanged:
+    "이 작업 트리에 새 세션이 생겼습니다. 새로 고침하여 확인하세요.",
   changes: "변경 사항",
   destination: "{{repository}}의 {{branch}} 브랜치에 스테이징됩니다.",
   destinationDetached:

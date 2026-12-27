@@ -2,9 +2,14 @@ import type {
   Translate,
   WorkspaceComponentContext,
 } from "@flame/component-sdk";
-import { readTaskCatalog, type TaskListing } from "@flame/runtime-client";
+import {
+  readTaskCatalog,
+  mutationSettlementIsUnknown,
+  type TaskListing,
+} from "@flame/runtime-client";
 import type { Session, TaskTree } from "@flame/runtime-client/wire";
 import type { Tone } from "@flame/ui";
+import { worktreeCodes } from "@flame/ui/workspace-labels";
 
 export type WorktreeContext = WorkspaceComponentContext<
   "repositories" | "tasks" | "taskSessions"
@@ -13,15 +18,22 @@ export type WorktreeContext = WorkspaceComponentContext<
 type Listed = TaskListing["items"][number];
 
 export interface Worktree extends Listed {
+  readonly code: string;
   readonly session?: Session;
+  readonly sessionIssue?: { error?: unknown };
+  readonly repeated?: boolean;
 }
 
 export interface WorktreeCatalog extends Omit<TaskListing, "items"> {
   readonly items: readonly Worktree[];
 }
 
-export function usedAt({ task, session }: Worktree): string | undefined {
-  return session?.lastActivityAt ?? task.updatedAt;
+export function usedAt({
+  task,
+  session,
+  location,
+}: Worktree): string | undefined {
+  return session?.lastActivityAt ?? location?.lastActiveAt ?? task.updatedAt;
 }
 
 // A task folder has a random name, so its newest session says what it is for.
@@ -36,30 +48,102 @@ export async function readWorktrees(
     scope,
     signal,
   );
+  const codes = worktreeCodes(items.map(({ task }) => task.id));
   const worktrees = await Promise.all(
     items.map(async (item): Promise<Worktree> => {
-      if (!item.location?.sessionCount) return item;
-      const sessions = await runtime.sessions.list(
-        { workspaceId: item.location.id, limit: 1 },
-        signal,
-      );
-      return { ...item, session: sessions.items[0]?.session };
+      const tree = { ...item, code: codes.get(item.task.id)! };
+      if (!item.location?.sessionCount || item.location.state !== "ready")
+        return tree;
+      try {
+        const { items: sessions } = await runtime.sessions.list(
+          { workspaceId: item.location.id, limit: 1 },
+          signal,
+        );
+        const session = sessions[0]?.session;
+        return session ? { ...tree, session } : { ...tree, sessionIssue: {} };
+      } catch (error) {
+        signal.throwIfAborted();
+        return { ...tree, sessionIssue: { error } };
+      }
     }),
+  );
+  const byTitle = Map.groupBy(
+    worktrees.filter(
+      ({ location, sessionIssue }) =>
+        location?.state === "ready" && !sessionIssue,
+    ),
+    ({ session }) => (session ? session.title || "" : undefined),
+  );
+  const repeated = new Set(
+    [...byTitle.values()].filter((group) => group.length > 1).flat(),
   );
   const moment = (worktree: Worktree) =>
     Date.parse(usedAt(worktree) ?? "") || 0;
   return {
     ...repositories,
-    items: worktrees.sort((left, right) => moment(right) - moment(left)),
+    items: worktrees
+      .sort((left, right) => moment(right) - moment(left))
+      .map((tree) => (repeated.has(tree) ? { ...tree, repeated: true } : tree)),
   };
 }
 
-export function worktreeTitle(
-  { task, location, session }: Worktree,
+type Sessions = WorktreeContext["runtime"]["sessions"];
+type Start = ReturnType<Sessions["create"]>;
+
+export type TaskSessionResult =
+  | { state: "ready"; session: Session }
+  | { state: "changed" }
+  | { state: "unknown"; command: Start; error: unknown };
+
+export async function startOrResumeSession(
+  sessions: Sessions,
+  {
+    workspaceId,
+    displayed,
+    projectId,
+    retry,
+  }: {
+    workspaceId: string;
+    displayed?: Session;
+    projectId?: string;
+    retry?: Start;
+  },
+  signal: AbortSignal,
+): Promise<TaskSessionResult> {
+  signal.throwIfAborted();
+  if (displayed && !retry) return { state: "ready", session: displayed };
+  if (!retry) {
+    const first = await sessions.list({ workspaceId, limit: 1 }, signal);
+    if (first.items.length) return { state: "changed" };
+  }
+  signal.throwIfAborted();
+  let command: Start | undefined;
+  try {
+    command = retry
+      ? retry.retry({ signal })
+      : sessions.create({ workspaceId, projectId }, signal);
+    return { state: "ready", session: (await command).card.session };
+  } catch (error) {
+    if (command && mutationSettlementIsUnknown(error))
+      return { state: "unknown", command, error };
+    if (!command && retry) return { state: "unknown", command: retry, error };
+    throw error;
+  }
+}
+
+export function worktreeName(
+  { code, location, session, sessionIssue }: Worktree,
   t: Translate,
 ): string {
   if (session) return session.title || t("common.untitledSession");
-  return location ? t("unused") : t("unnamed", { id: task.id.slice(0, 7) });
+  return location?.state === "ready" && !sessionIssue
+    ? t("unused")
+    : t("unnamed", { id: code });
+}
+
+export function worktreeTitle(tree: Worktree, t: Translate): string {
+  const name = worktreeName(tree, t);
+  return tree.repeated ? `${t("unnamed", { id: tree.code })} · ${name}` : name;
 }
 
 export function repositoryName({ source }: Worktree): string {

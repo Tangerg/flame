@@ -39,6 +39,8 @@ export const en: Record<string, string> = {
   backToChanges: "Back to changes",
   start: "Start a session",
   sessionFailed: "The session couldn’t be opened.",
+  sessionUnread: "Couldn’t load the session",
+  sessionChanged: "A session has started in this worktree. Refresh to see it.",
   changes: "Changes",
   destination: "They will be staged in {{repository}}, on branch {{branch}}.",
   destinationDetached:

@@ -38,6 +38,8 @@ export const zh: Record<string, string> = {
   backToChanges: "返回改动列表",
   start: "开始会话",
   sessionFailed: "无法打开会话。",
+  sessionUnread: "无法读取会话",
+  sessionChanged: "这个工作树里已有新会话，刷新后即可查看。",
   changes: "改动",
   destination: "将暂存到 {{repository}} 的 {{branch}} 分支。",
   destinationDetached: "将暂存到 {{repository}}，它当前没有检出分支。",

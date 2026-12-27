@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { worktreeCodes } from "@flame/ui/workspace-labels";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import type { DirectoryEntry } from "@flame/component-sdk";
@@ -82,13 +83,9 @@ export function refreshWorkspaceFileRead(path: string): Promise<void> {
 const useFolders = createDataQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
 
 export function worktreeLabels(names: Iterable<string>, t: Translate) {
-  const labels = new Map<string, string>();
-  for (const group of Map.groupBy(new Set(names), (name) => name.slice(0, 7)).values()) {
-    let length = 7;
-    while (new Set(group.map((name) => name.slice(0, length))).size < group.length) length++;
-    for (const name of group) labels.set(name, t("folder.worktree", { id: name.slice(0, length) }));
-  }
-  return labels;
+  return new Map(
+    [...worktreeCodes(names)].map(([name, id]) => [name, t("folder.worktree", { id })]),
+  );
 }
 
 export function useWorkspaceFolders() {

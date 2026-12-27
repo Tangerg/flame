@@ -350,6 +350,8 @@ function TaskWorktreePane({
           reading.error === undefined
         }
         remember={position}
+        reload={reading.reload}
+        reloading={reading.loading}
         staging={staging}
         feedback={
           <>

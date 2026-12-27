@@ -40,6 +40,9 @@ export const es: Record<string, string> = {
   backToChanges: "Volver a los cambios",
   start: "Iniciar una sesión",
   sessionFailed: "No se pudo abrir la sesión.",
+  sessionUnread: "No se pudo cargar la sesión",
+  sessionChanged:
+    "Se ha iniciado una sesión en este árbol de trabajo. Actualiza para verla.",
   changes: "Cambios",
   destination: "Se prepararán en {{repository}}, en la rama {{branch}}.",
   destinationDetached:

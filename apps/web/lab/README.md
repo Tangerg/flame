@@ -109,10 +109,16 @@ captured link:
   disappear. You can still check the action. With `&hooks=checking`, move
   focus away during the third check and verify that it stays there.
 - `/lab/fixture.html?fixture=workspace&state=dock-worktrees&worktrees=lost`
-  drops the first response to creating, staging or releasing a worktree.
-  Check the result to reach the affected worktree or return to the list.
+  drops the first response to creating, staging or releasing a worktree,
+  or starting its first session.
+  Before checking the first session, return to the list and inspect a
+  different worktree. The original page still offers to check the result.
   Use `&worktrees=changed` to change the version of the unused tree during
   release. Only a new confirmation can release the updated version.
+  With `&worktrees=sessions`, retry the unread session. Compare the two
+  matching titles, then open the session on worktree `c41f09b8`. It
+  disappears before the host can open it. Start a session on `5be2910`
+  to see a session created in another window.
 - `/lab/fixture.html?fixture=workspace&state=dock-acp&acp=lost` to lose the
   answer to the first message. Type the next one before checking the result.
   It should stay in the field and appear as a draft in the list. Try the same

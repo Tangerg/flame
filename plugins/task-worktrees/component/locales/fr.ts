@@ -39,6 +39,9 @@ export const fr: Record<string, string> = {
   backToChanges: "Revenir aux modifications",
   start: "Démarrer une session",
   sessionFailed: "La session n’a pas pu être ouverte.",
+  sessionUnread: "Impossible de charger la session",
+  sessionChanged:
+    "Une session a démarré dans cet arbre de travail. Actualisez pour la voir.",
   changes: "Modifications",
   destination:
     "Elles seront indexées dans {{repository}}, sur la branche {{branch}}.",
