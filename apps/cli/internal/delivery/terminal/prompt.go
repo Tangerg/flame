@@ -156,13 +156,22 @@ func (p *promptView) SetOptions(options authoring.RunOptions, missingProvider st
 	p.model, p.missing = composerModel(options, missingProvider), missingProvider
 }
 
+func fitPromptLabel(room int, options ...string) string {
+	for _, label := range options {
+		if text.Width(label) <= room {
+			return label
+		}
+	}
+	return ""
+}
+
 type promptNotice struct {
-	title        string
+	title        func(int) string
 	modelChanged bool
 }
 
 func (p *promptView) flash(label string, duration time.Duration) {
-	p.showNotice(promptNotice{title: label}, duration)
+	p.showNotice(promptNotice{title: func(int) string { return label }}, duration)
 }
 
 func (p *promptView) showNotice(n promptNotice, duration time.Duration) {
@@ -217,11 +226,13 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 		box.Title = pendingKeySequenceHint(p.keys, p.pending.Keys())
 		box.Theme.Border = quietFrame(p.theme).Accent
 	}
+	if box.Title == "" && p.notice.title != nil {
+		// Two border cells and a space flank each end of the title.
+		box.Title = p.notice.title(width - 6)
+	}
 	showSearch := false
 	switch {
 	case box.Title != "":
-	case p.notice.title != "":
-		box.Title = p.notice.title
 	case p.transcript.search.Query() != "":
 		showSearch = true
 	case p.transcript.Focused() && p.transcript.selectedID() != 0:
@@ -270,14 +281,17 @@ func (p *promptView) reviewKey() input.Chord {
 	return input.Chord{}
 }
 
-func (p *promptView) reviewLabel(review reviewShortcut) string {
+func (p *promptView) reviewLabel(review reviewShortcut, room int) string {
+	var key string
 	if p.transcript.Focused() {
-		return firstKey(p.transcript.keys, transcriptPrompt, p.reading) + " " + review.label
+		key = firstKey(p.transcript.keys, transcriptPrompt, p.reading)
+	} else if chord := p.reviewKey(); chord.Code != 0 {
+		key = chord.String()
 	}
-	if key := p.reviewKey(); key.Code != 0 {
-		return key.String() + " " + review.label
+	if key == "" {
+		return review.label
 	}
-	return review.label
+	return fitPromptLabel(room, key+" "+review.label, key+" open", review.label, key)
 }
 
 func (p *promptView) editorArea(space image.Point, review reviewShortcut) (image.Rectangle, string) {
@@ -291,7 +305,7 @@ func (p *promptView) editorArea(space image.Point, review reviewShortcut) (image
 	if review.dialog == nil {
 		return image.Rectangle{Max: space}, ""
 	}
-	label := " " + p.reviewLabel(review)
+	label := " " + p.reviewLabel(review, space.X-2)
 	space.X = max(1, space.X-text.Width(label))
 	return image.Rectangle{Max: space}, label
 }
@@ -471,7 +485,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 		if t.Focused() && !showSearch {
 			footer.controls = append(footer.controls, footerControl{action: openReview, area: grid.Area(0, 0, width, 1)})
 		}
-		add(&bottom, openReview, p.reviewLabel(footer.review), reviewShortcutStyle(p.theme))
+		add(&bottom, openReview, p.reviewLabel(footer.review, bottom.Dx()-2), reviewShortcutStyle(p.theme))
 	}
 	if !t.scroll.FollowingEnd() && t.endOffset > 0 {
 		label := fmt.Sprintf("%s %d below", p.theme.Glyphs.Descending, t.endOffset)
@@ -497,7 +511,7 @@ func (p *promptView) drawFooter(frame scene.Frame, title string, showSearch bool
 	mode := p.approvals.current.label()
 	modeWidth := text.Width(" " + mode + " ")
 	if parked {
-		add(&bottom, openReview, p.interrupts.requestLabel(), p.theme.Text)
+		add(&bottom, openReview, p.interrupts.requestLabel(bottom.Dx()-2), p.theme.Text)
 	} else if !t.Focused() {
 		// The mode decides what may run without another question. Reserve
 		// its label and a border cell before fitting the draft controls.

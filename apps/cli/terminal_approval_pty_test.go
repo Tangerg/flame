@@ -214,6 +214,10 @@ func TestInteractiveStopReachesAWaitingRunOnlyFromAnEmptyComposer(t *testing.T) 
 	if waiting := readPTYSession(t, connection); len(waiting.Interrupts) != 1 {
 		t.Fatalf("clearing the draft settled the question: %+v", waiting.Interrupts)
 	}
+	if err := session.Resize(ptytest.Size{Cols: 24, Rows: 16}); err != nil {
+		t.Fatal(err)
+	}
+	waitForVisibleTerminalText(t, session, "waiting", "ctrl+c stop", "tab question")
 	writeTerminalInput(t, session, "\x03")
 	waitForVisibleTerminalText(t, session, "Not answered", "Canceled", "tab read")
 	requireSingleCanceledRun(t, readPTYSession(t, connection).Items.Runs)

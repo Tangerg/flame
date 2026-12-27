@@ -195,8 +195,14 @@ func (p *interruptPrompts) resumeReview(shown reviewShortcut) {
 	}
 }
 
-func (p *interruptPrompts) requestLabel() string {
+func (p *interruptPrompts) requestLabel(room int) string {
+	// A few cells next to a review shortcut can identify the risk,
+	// but an ellipsis alone says nothing about the request.
+	const preview = 6
 	if p.questionnaire != nil {
+		if room < preview {
+			return ""
+		}
 		if _, ok := p.questionnaire.request.(conversation.PlanReview); ok {
 			return p.questionnaire.Title()
 		}
@@ -204,7 +210,7 @@ func (p *interruptPrompts) requestLabel() string {
 	}
 	label := p.approvalPane.title
 	if p.approvalOverride != nil {
-		return statusLineText(label + " · edited arguments")
+		return fitPromptLabel(room, statusLineText(label+" · edited arguments"), "edited arguments", "edited")
 	}
 	if call := p.approval.Tool; call != nil {
 		_, total := p.review.Position()
@@ -218,7 +224,11 @@ func (p *interruptPrompts) requestLabel() string {
 			label += " · " + call.Path
 		}
 	}
-	return statusLineText(string(p.approval.Risk) + " risk · " + label)
+	risk := string(p.approval.Risk)
+	if room < text.Width(risk+" risk · ")+preview {
+		return fitPromptLabel(room, risk+" risk", risk)
+	}
+	return statusLineText(risk + " risk · " + label)
 }
 
 func (p *interruptPrompts) restoreDraftFocus() {

@@ -166,7 +166,10 @@ never go out by themselves.
   A command that needs the original draft controls when to consume it.
   `/attach <path>` checks the file, model capabilities and draft limits
   before replacing the command. A rejection stays with that version of
-  the draft. Background notices keep their own reading time.
+  the draft. Background notices keep their own reading time. The composer
+  checks a stop reminder against the Run it described on each paint.
+  Clearing a draft can still be acknowledged after that Run ends, even
+  if a queued prompt has already started a new one.
   [Inline suggestions](internal/delivery/terminal/prompt_suggestion.go)
   are painted from the attached transcript. Accepting a visible suffix
   checks the prompt origin and caret again before one editor transaction.

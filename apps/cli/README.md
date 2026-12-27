@@ -119,7 +119,8 @@ Once you type a message or attach a file, the footer shows the send key.
 Press `Shift+Enter` to add a line or `F2` to switch to multiline editing and
 see both keys. During a Run, the footer shows how to queue a follow-up.
 Add text to see the key for steering the Run. The line above the
-composer shows what the Run is doing and how to stop it. When a short reply
+composer shows what the Run is doing and how to stop it. In narrow windows,
+the action and stop control take priority over elapsed time. When a short reply
 finishes, its status, elapsed time and cost appear below the reply if space
 permits. Notices and controls for ongoing work stay by the composer.
 
@@ -249,9 +250,11 @@ and `Ctrl+Home` and `Ctrl+End` select the first and last row. `Home` and
 `End` move in the search text.
 
 While a Run is active or waits for a decision, `Ctrl+C` in an empty composer
-requests cancellation. With a draft, click `[stop]` to do the same and keep
-your text. The final status comes from Runtime. In a dialog, `Ctrl+C` closes
-only the dialog. Click the queue count to manage waiting prompts or
+requests cancellation. With a draft, the first press clears it to prompt
+history. Press `Up` to find it again. The reminder to press again to stop
+applies only to the current Run. To stop and keep editing the draft in place,
+click `[stop]`. The final status comes from Runtime. In a dialog, `Ctrl+C`
+closes only the dialog. Click the queue count to manage waiting prompts or
 a row to edit that prompt. Terminals shorter than 30 rows show only the next
 prompt and the current plan step. The header shows the context size, and a
 settled turn its rounded cost. Click either one or run `/usage` for exact

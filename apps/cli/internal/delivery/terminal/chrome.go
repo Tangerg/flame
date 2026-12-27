@@ -436,18 +436,14 @@ func (s *statusView) Reset() {
 	*s = statusView{theme: s.theme, session: s.session, doing: idleActivity, problem: s.problem, offline: s.offline}
 }
 
-// stopControl names the key only while it stops the Run at once. With a draft
-// the same key first clears the text, which leaves the stop to a click.
-func (a *app) stopControl(clickable bool) keyHint {
-	key := firstKey(a.keys.application, cancelRun)
-	switch {
-	case a.runs.stopping(), a.status.stopping():
-	case key != "" && (a.composer.vacant() || a.runs.preparingSteer()):
-		return keyHint{key: key, label: "stop"}
-	case clickable:
-		return keyHint{label: "[stop]"}
-	}
-	return keyHint{}
+func (a *app) offersStop() bool {
+	return a.runs.stoppable() && !a.runs.stopping() && !a.status.stopping()
+}
+
+// The stop key clears a draft first, except while the files of a
+// steering message are being read and the text is still in the editor.
+func (a *app) cancelClearsDraft() bool {
+	return !a.composer.vacant() && !a.runs.preparingSteer()
 }
 
 func (a *app) liveControl() keyHint {
@@ -497,20 +493,32 @@ func (a *app) statusRow() scene.Element {
 	// keys stand at the right end. The state keeps some cells beside each.
 	keys := func(width int) (placed []keyControl, room int) {
 		room = width
-		place := func(hint keyHint, state int, target statusTarget) {
+		place := func(hint keyHint, state int, target statusTarget) bool {
 			line := hint.line(a.status.theme)
 			used := line.Width()
-			if used == 0 || used+controlGap+state > room {
-				return
+			gap := min(controlGap, room-used-state)
+			if used == 0 || gap < 2 {
+				return false
 			}
 			target.session = a.lifecycle.state.context
 			placed = append(placed, keyControl{statusControl{target, grid.Area(room-used, 0, used, 1)}, line})
-			room -= used + controlGap
+			room -= used + gap
+			return true
 		}
 		current := a.runs.session
-		if a.runs.stoppable() {
-			place(a.stopControl(a.settings.UI.Mouse && canStop()), 12, statusTarget{action: cancelRun, run: current.runID(), condition: current.cancelCondition()})
-			if entry := a.transcript.liveEntry(); entry != nil && !a.prompts.parked() {
+		if a.offersStop() {
+			stop := statusTarget{action: cancelRun, run: current.runID(), condition: current.cancelCondition()}
+			const minimumState = 10
+			shownKey := false
+			if key := firstKey(a.keys.application, cancelRun); key != "" && !a.cancelClearsDraft() {
+				shownKey = place(keyHint{key: key, label: "stop"}, minimumState, stop)
+			}
+			if !shownKey && a.settings.UI.Mouse && canStop() {
+				place(keyHint{label: "[stop]"}, minimumState, stop)
+			}
+		}
+		if a.runs.stoppable() && !a.prompts.parked() {
+			if entry := a.transcript.liveEntry(); entry != nil {
 				place(a.liveControl(), 24, statusTarget{action: showLiveOutput, entry: entry})
 			}
 		}
@@ -647,7 +655,12 @@ func (s *statusView) draw(view grid.View, room int, finding, atEnd bool) (used i
 		status := s.status
 		status.Theme = s.theme
 		status.Label, status.Elapsed = statusLineText(s.doing), s.elapsed
-		used = min(width, status.Width()+1)
+		n := status.Width()
+		if n > width && status.Elapsed != "" {
+			status.Elapsed = ""
+			n = status.Width()
+		}
+		used = min(width, n+1)
 		status.Draw(view.Sub(grid.Area(0, 0, used, 1)))
 		if label := runningDescendantsLabel(s.session.RunningDescendants()); label != "" && used+controlGap+text.Width(label) <= width {
 			used += controlGap + view.Text(used+controlGap, 0, label, s.theme.Subtle)
@@ -675,6 +688,8 @@ func (s *statusView) runState(width int, atEnd bool) text.Line {
 		if latest := "Latest run " + label; !atEnd && outcome.Kind != "" && statusTextColumn+text.Width(latest) <= width {
 			label = latest
 		}
+	} else if label == statusWaitingForAnswers && statusTextColumn+text.Width(label) > width {
+		label = "waiting"
 	}
 	var state text.Line
 	switch outcome.Kind {
