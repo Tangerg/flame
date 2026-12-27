@@ -72,6 +72,9 @@ func (s *Handler) feedbackCommand(ctx context.Context, in protocol.FeedbackReque
 	if in.Target.Type != "Item" || in.Target.ID == "" || in.HistoryID == "" {
 		return zero, protocol.ErrInvalidParams
 	}
+	if in.IfAbsent && in.SupersedesID != "" {
+		return zero, protocol.ErrInvalidParams
+	}
 	source := annotationSource(in.Source)
 	if err := source.Validate(); err != nil {
 		return zero, protocol.InvalidParameters(err)
@@ -137,7 +140,14 @@ func (s *Handler) feedbackCommand(ctx context.Context, in protocol.FeedbackReque
 	default:
 		return zero, protocol.ErrAudienceForbidden
 	}
-	return feedback.Command{Subject: annotation.Subject{SessionID: row.SessionID(), RunID: row.RunID(), ItemID: row.ID(), HistoryID: row.HistoryID, Digest: item.EvidenceDigest}, Component: component, Source: source, Payload: payload, Position: position, SupersedesID: in.SupersedesID}, nil
+	return feedback.Command{
+		Subject: annotation.Subject{
+			SessionID: row.SessionID(), RunID: row.RunID(), ItemID: row.ID(),
+			HistoryID: row.HistoryID, Digest: item.EvidenceDigest,
+		},
+		Component: component, Source: source, Payload: payload, Position: position,
+		SupersedesID: in.SupersedesID, IfAbsent: in.IfAbsent,
+	}, nil
 }
 
 func presentAnnotation(note annotation.Entry) (*protocol.Annotation, error) {

@@ -1459,6 +1459,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     block: integer(),
     digest: allOf([text(), minLength(1)]),
     historyId: allOf([text(), minLength(1)]),
+    ifAbsent: flag(),
     location: ref(() => CHECKS.ReviewLocation),
     payload: anything(),
     sessionId: allOf([text(), minLength(1)]),

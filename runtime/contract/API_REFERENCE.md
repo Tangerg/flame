@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.2c7d8c6e9ecb69f396845b2a3a3293374612acf4d29b74e0d5b5dee8b41be1ea` · 131 methods
+Protocol `flame.rpc.e1b5cb16f77e57e329ff98ca684fcb9ee70b6e26e6a2be3715dbde885e0d54ae` · 131 methods
 
 ## Methods
 
@@ -1244,7 +1244,7 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `bindings.roles`, `bindings.choose`, `bindings.compositions`, `bindings.compose`, `bindings.resolve`, `plugins.call`, `commands.get`
 - **`authors_outlive_releases`** — A Goal, each Plan version and each Skill proposal name their author by installation, contribution and contract. Another release of that installation continues the work. No other installation decides for a Goal, presents a Plan version it did not write or settles another's proposal. The selected provider writes the next Plan version. Restoring, copying or rolling back a recorded Plan needs no provider.
   - maintained by: `goals.start`, `goals.resume`, `runs.respond`, `history.restore`, `history.fork`, `history.rollback`, `skills.proposals`, `skills.review`
-- **`consent_and_opinions_outlive_releases`** — Trust in repository hooks covers the directory, rule files, rules and the provider's installation, contribution and contract. A later observation may supersede one by the same author, provider and subject. Another release of the same installation changes neither.
+- **`consent_and_opinions_outlive_releases`** — Trust in repository hooks covers the directory, rule files, rules and the provider's installation, contribution and contract. A later observation may supersede one by the same author, provider and subject. At commit, ifAbsent rejects a current observation for the same author, provider, subject and position. These identities survive release changes.
   - maintained by: `hooks.list`, `hooks.setTrust`, `feedback.record`, `trajectory.list`
 - **`selection_changes_invalidate_dependent_resources`** — A changed effective source invalidates bindings and the catalogs resolved from that role. Neither a replay nor an unchanged selection advances a catalog.
   - maintained by: `bindings.choose`, `plugins.select`, `plugins.setEnabled`, `runtime.watch`

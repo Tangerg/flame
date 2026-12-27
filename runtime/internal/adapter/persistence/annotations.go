@@ -23,10 +23,15 @@ var (
 
 type annotationStore struct{ db *database }
 
-func (s *annotationStore) Append(ctx context.Context, e annotation.Entry) error {
+func (s *annotationStore) Append(ctx context.Context, e annotation.Entry, ifAbsent bool) error {
 	return s.db.write(ctx, func(ctx context.Context) error {
 		if err := e.Validate(); err != nil {
 			return err
+		}
+		if ifAbsent {
+			if err := s.requireAbsent(ctx, e); err != nil {
+				return err
+			}
 		}
 		if e.SupersedesID != "" {
 			previous, err := scanAnnotation(s.db.connection(ctx).QueryRowContext(ctx, selectAnnotations+` WHERE command_id = ?`, e.SupersedesID))
@@ -51,6 +56,27 @@ func (s *annotationStore) Append(ctx context.Context, e annotation.Entry) error 
 		}
 		return err
 	})
+}
+
+func (s *annotationStore) requireAbsent(ctx context.Context, e annotation.Entry) error {
+	rows, err := s.db.connection(ctx).QueryContext(ctx, selectAnnotations+`
+		WHERE item_id = ? AND position = ? AND NOT EXISTS (
+			SELECT 1 FROM session_annotations newer WHERE newer.supersedes_id = session_annotations.command_id
+		)`, e.Subject.ItemID, annotatedPosition.Of(e.Position))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		current, err := scanAnnotation(rows)
+		if err != nil {
+			return err
+		}
+		if e.SameSubjectAndParties(current) {
+			return annotation.ErrConflict
+		}
+	}
+	return rows.Err()
 }
 
 const (

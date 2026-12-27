@@ -75,6 +75,10 @@ captured link:
   Close the editor, reopen it from the reply and check the original result.
   With `&feedback=conflict`, change the comment and choose a negative rating.
   Compare both fields, keep one from each version and continue editing.
+  Repeat with `&feedback=first` to start with two empty editors. The other
+  window saves first and the same choices should appear. Choose a positive
+  rating and enter `Please link the change log.` on a fresh load to match
+  the other window. The editor should close without asking you to compare.
   With `&feedback=interrupted`, change just the comment, refresh after the
   failed read, keep the local text and save again. The second change needs
   a fresh choice. With `&feedback=changed`, the source itself has changed

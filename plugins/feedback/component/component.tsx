@@ -33,7 +33,13 @@ import {
   ThumbsDown,
 } from "@flame/icons/react";
 import { catalogs } from "./catalogs";
-import { edit, MessageRatings, type Action, type Rating } from "./ratings";
+import {
+  edit,
+  MessageRatings,
+  sameFeedback,
+  type Action,
+  type Rating,
+} from "./ratings";
 import { ratings } from "./ratings.generated";
 import { type Review, reviewFeedback } from "./review";
 
@@ -93,8 +99,7 @@ export const RateResponse = defineComponent<
     const draft = !comparing && typeof editor === "object" ? editor : undefined;
     const refresh = failure?.refresh && failure.action === editor;
     const locked = unknown || refresh;
-    const unchanged =
-      draft && accepted.text === draft.text && accepted.rating === draft.rating;
+    const unchanged = draft && sameFeedback(accepted, draft);
     const options = [
       { value: ratings.positive, label: t("good"), icon: ThumbsUp },
       { value: ratings.negative, label: t("poor"), icon: ThumbsDown },

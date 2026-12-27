@@ -15,9 +15,10 @@ It retains the comment unless edited, including line breaks and whitespace.
 Named assessments survive the change. Each criterion can be `met`,
 `partiallyMet` or `unmet`.
 
-If another window has already changed the same assessment, the editor reads
-its latest version and compares the rating and comment separately. Choose
-between competing edits to the same field. **Continue editing** returns to
+The first save uses `ifAbsent`. Later edits name the version they replace.
+If another window saves the same rating and comment first, the editor
+closes without adding a duplicate. Otherwise, choose between competing
+edits to each field. **Continue editing** returns to
 the combined draft. Only **Save** submits it against the new version. A
 failed read keeps the draft visible and **Refresh** only repeats the read.
 

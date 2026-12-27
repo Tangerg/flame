@@ -32,7 +32,7 @@ type Entry struct {
 	CreatedAt    time.Time
 }
 
-var ErrConflict = errors.New("annotation: command already produced another observation")
+var ErrConflict = errors.New("annotation: feedback changed")
 
 func (e Entry) Validate() error {
 	if e.CommandID == "" || e.SupersedesID == e.CommandID || e.Subject.HistoryID == "" || e.CreatedAt.IsZero() {
@@ -55,8 +55,11 @@ func (e Entry) Validate() error {
 // Supersedes reports whether e is its author's later view of the same evidence
 // through the same provider.
 func (e Entry) Supersedes(previous Entry) bool {
-	return e.SupersedesID == previous.CommandID && e.Subject == previous.Subject &&
-		sameParty(&e.Source, &previous.Source) && sameParty(e.Component, previous.Component)
+	return e.SupersedesID == previous.CommandID && e.SameSubjectAndParties(previous)
+}
+
+func (e Entry) SameSubjectAndParties(other Entry) bool {
+	return e.Subject == other.Subject && sameParty(&e.Source, &other.Source) && sameParty(e.Component, other.Component)
 }
 
 // Every release of an installed contribution speaks for the same party.

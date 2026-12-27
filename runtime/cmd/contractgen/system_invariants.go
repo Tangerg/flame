@@ -40,7 +40,7 @@ func systemInvariants() []invariantEntry {
 		Boundaries: []string{"goals.start", "goals.resume", "runs.respond", "history.restore", "history.fork", "history.rollback", "skills.proposals", "skills.review"},
 	}, {
 		Key:        "consent_and_opinions_outlive_releases",
-		Why:        "Trust in repository hooks covers the directory, rule files, rules and the provider's installation, contribution and contract. A later observation may supersede one by the same author, provider and subject. Another release of the same installation changes neither.",
+		Why:        "Trust in repository hooks covers the directory, rule files, rules and the provider's installation, contribution and contract. A later observation may supersede one by the same author, provider and subject. At commit, ifAbsent rejects a current observation for the same author, provider, subject and position. These identities survive release changes.",
 		Boundaries: []string{"hooks.list", "hooks.setTrust", "feedback.record", "trajectory.list"},
 	}, {
 		Key:        "selection_changes_invalidate_dependent_resources",

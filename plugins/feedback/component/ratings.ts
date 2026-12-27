@@ -21,6 +21,10 @@ export type Draft = {
   text: string;
 };
 
+export function sameFeedback(a: Draft, b: Draft) {
+  return a.rating === b.rating && a.text === b.text;
+}
+
 export function edit(previous?: Annotation): Draft {
   const payload = previous?.payload;
   const { rating, text } = isJSONObject(payload) ? payload : {};
@@ -96,7 +100,7 @@ function requestFor(
     target: { type: "Item", id: itemId },
     digest,
     payload,
-    supersedesId: previous?.id,
+    ...(previous ? { supersedesId: previous.id } : { ifAbsent: true }),
   };
 }
 
@@ -218,7 +222,8 @@ export class MessageRatings {
           accepted,
           failure: { action: draft, refresh: "changed" },
         });
-      this.publish(key, { accepted, observed });
+      const latest = this.publish(key, { accepted, observed });
+      if (sameFeedback(draft, edit(accepted))) return latest;
       return { accepted, compare: draft };
     };
     if (retryRead && typeof action === "object") return refresh(action);
