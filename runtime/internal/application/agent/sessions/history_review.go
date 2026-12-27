@@ -14,6 +14,7 @@ type HistorySelection struct {
 	HistoryID        string
 	RunID            identity.RunID
 	Before, Latest   bool
+	SourceVersion    string
 	Destination      *session.Draft
 	Files, FilesOnly bool
 }
@@ -40,6 +41,9 @@ func (c *Coordinator) ReviewHistory(ctx context.Context, selection HistorySelect
 	}
 	basis := material.Info.RemovableBasis
 	if selection.Destination != nil {
+		if selection.SourceVersion != "" && material.Info.Version() != selection.SourceVersion {
+			return out, session.ErrRevisionConflict
+		}
 		if err := c.requireProject(ctx, selection.Destination.Project); err != nil {
 			return out, err
 		}

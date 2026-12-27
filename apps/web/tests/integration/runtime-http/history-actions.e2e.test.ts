@@ -3,6 +3,7 @@ import { readArchive, restoreArchive } from "./transfer";
 import { asItemId, asRunId, asSessionId } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { describe, expect, it, onTestFinished } from "vitest";
+import { forkSession, previewSessionFork } from "@/features/agent/application/session/forkSession";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import { messageContextMenuModel } from "@/features/chat/message-actions/application/messageContextMenuModel";
 import { restoreCheckpoint } from "@/features/chat/message-actions/public/messageActions";
@@ -19,6 +20,87 @@ import {
 
 describe("Web history actions through Runtime", () => {
   const fixture = useRuntimeFixture("history-actions", { packages: ["providers"] });
+
+  it("forks only from the observed Session and confirms the displayed preview", async () => {
+    const created = await fixture.client.sessions.create({
+      workspaceId: fixture.workspaceId,
+      title: "Reviewed source",
+    });
+    const sessionId = asSessionId(created.card.session.id);
+    const run = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "Keep this turn in the fork." }],
+    });
+    await awaitRun(fixture.client, run);
+    const archive = await readArchive(fixture.client, sessionId);
+    const methods: string[] = [];
+    const client = fixture.createRuntimeClient((url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "sessions.get" || method?.startsWith("history.")) methods.push(method);
+      return fetch(url, init);
+    });
+    const web = openWebSession(client, sessionId);
+    const { access, dependencies } = web.agent;
+    const { runtime } = dependencies;
+    const sessions = [sessionId];
+    try {
+      if (!run.userItemId) throw new Error("missing source opening");
+      await expect(
+        access.rollbackSessionFromMessage(sessionId, {
+          id: run.userItemId,
+          runId: run.runId,
+        }),
+      ).resolves.toEqual({ status: "unavailable" });
+      await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
+      const source = access.activeAgentConversation()?.session;
+      if (!source) throw new Error("the observed Session is missing");
+      const preview = await previewSessionFork(runtime, source, "shared");
+      expect(preview.review.proposal).toMatchObject({
+        sourceVersion: source.version,
+        destination: { workspaceId: source.workspaceId, isolated: source.isolated },
+        boundary: { position: "latest" },
+      });
+      await fixture.client.sessions.update({
+        sessionId,
+        version: source.version,
+        title: "Changed after review",
+      });
+      const conflict = { data: { code: "version_conflict" } };
+      await expect(forkSession(dependencies, preview.review)).rejects.toMatchObject(conflict);
+      await expect(previewSessionFork(runtime, source, "shared")).rejects.toMatchObject(conflict);
+
+      // The replacement has the same Run IDs. The old message cannot select it.
+      const replaced = await restoreArchive(fixture.client, fixture.workspaceId, archive);
+      expect(replaced.session.historyId).not.toBe(source.historyId);
+      await expect(
+        previewSessionFork(runtime, source, { fromRunId: run.runId }),
+      ).rejects.toMatchObject({
+        data: { code: "history_changed" },
+      });
+      expect(access.getActiveSessionId()).toBe(sessionId);
+      await expect(access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
+      const current = access.activeAgentConversation()?.session;
+      if (!current) throw new Error("missing replacement Session");
+      await access.forkAgentSession(current, run.runId);
+      const forked = asSessionId(access.getActiveSessionId());
+      expect(forked).not.toBe(sessionId);
+      sessions.push(forked);
+      expect((await fixture.client.runs.list({ sessionId: forked })).items).toHaveLength(1);
+      expect(methods).toEqual([
+        "history.preview",
+        "history.fork",
+        "history.preview",
+        "history.preview",
+        "history.preview",
+        "history.fork",
+      ]);
+    } finally {
+      web.dispose();
+      await client.close();
+      for (const id of sessions)
+        await fixture.client.sessions.delete(await fixture.deletionTarget(id));
+    }
+  }, 30_000);
 
   it("reads the oldest page beside another reader and keeps it through the next turn", async () => {
     const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });

@@ -1853,6 +1853,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       newTask: flag(),
       scope: ref(() => CHECKS.RollbackScope),
       sessionId: allOf([text(), minLength(1)]),
+      sourceVersion: allOf([text(), minLength(1)]),
     }, ["boundary", "historyId", "kind", "sessionId"]),
     ifThen(
       fields({
@@ -1869,6 +1870,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         destination: absent(),
         newTask: absent(),
+        sourceVersion: absent(),
       }, ["scope"]),
     ),
   ]),

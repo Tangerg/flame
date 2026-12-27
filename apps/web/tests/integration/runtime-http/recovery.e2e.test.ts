@@ -371,9 +371,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       };
       try {
         await within(listing.promise, "the pending Session catalog read");
-        openingSession = (
-          action === "create" ? openFromDraft() : access.forkAgentSession(sessionId, opening.runId)
-        ).then(access.getActiveSessionId);
+        const forkFromMessage = async () => {
+          await expect.poll(() => access.activeAgentConversation()?.session.id).toBe(sessionId);
+          const conversation = access.activeAgentConversation();
+          if (!conversation) throw new Error("the source is not on the page");
+          await access.forkAgentSession(conversation.session, opening.runId);
+        };
+        openingSession = (action === "create" ? openFromDraft() : forkFromMessage()).then(
+          access.getActiveSessionId,
+        );
         const newId = await within(
           openingSession,
           "opening a Session while its catalog read is held",
@@ -1131,6 +1137,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     };
     const first = open("decision");
     try {
+      await expect(first.access.synchronizeRewrittenSessionView(sessionId)).resolves.toBe(true);
       await expect(
         first.access.resendRunMessage(sessionId, run.runId, {
           handBack: () => {

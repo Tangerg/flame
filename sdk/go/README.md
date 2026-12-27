@@ -84,6 +84,9 @@ session. Refresh both on `protocol.TopicPolicy`.
   flow. Human-readable messages may change.
 - To pin or unpin a Session, use the preference version from the card you
   displayed. `ListSessions` and `WatchSession` both carry it in `Preferences.Version`.
+- Use `Session.Key()` from the displayed view for `PreviewHistory`. When a fork
+  depends on the current source settings, also pass that Session's `Version`
+  as `SourceVersion`. Confirm the returned preview.
 - `WatchSession` returns the Session view and a stream of its changes. Use
   `SessionView.Apply` for each change and `SessionView.Extend` for an earlier
   page of `ListItems`. A changed history needs a new watch. On deletion,

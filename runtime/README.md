@@ -566,6 +566,11 @@ won. A canceled Run can also contain previously settled Items.
 
 `history.preview` binds the session's history generation, root boundary,
 operation and any workspace evidence to a short-lived preview.
+For a fork that depends on the source still having the displayed settings,
+pass the observed session's `version` as `sourceVersion`. If the source has
+changed, the preview fails with `version_conflict`. Omit `sourceVersion`
+when the chosen destination stands on its own. Both forms require the
+observed `historyId` and bind the source at preview time.
 `newTask` requests an isolated fork for a new task. Its worktree preview
 includes `plannedRoot` when a destination is known. Ordinary forks follow
 the reviewed destination. A planned location is never proof of creation.

@@ -1,8 +1,10 @@
 import { useCallback } from "react";
 import { useAgentDependencies } from "../agentContext";
-import { type AgentRuntimeGateway } from "../runtimeGateway";
+import type { HistoryPreview } from "@flame/runtime-client/wire";
+import type { ObservedSession } from "@/features/agent/public/sessionView";
+import { type AgentRuntimeGateway, type SessionForkReview } from "../runtimeGateway";
 import { reportSessionError } from "./reportSessionError";
-import { forkSession } from "./forkSession";
+import { forkSession, previewSessionFork } from "./forkSession";
 
 export function useSetSessionModel() {
   const agent = useAgentDependencies();
@@ -25,9 +27,16 @@ export function useSessionFork() {
   const agent = useAgentDependencies();
   return {
     preview: useCallback(
-      (id: string, signal?: AbortSignal) => {
+      (source: ObservedSession, kind: SessionForkReview["kind"], signal?: AbortSignal) => {
         const owner = agent.commands.current();
-        return owner.run(() => agent.runtime.previewSessionFork(id, signal));
+        return owner.run((active) =>
+          previewSessionFork(
+            agent.runtime,
+            source,
+            kind,
+            signal ? AbortSignal.any([active, signal]) : active,
+          ),
+        );
       },
       [agent],
     ),
@@ -38,10 +47,6 @@ export function useSessionFork() {
       },
       [agent],
     ),
-    confirm: useCallback(
-      (request: Parameters<AgentRuntimeGateway["forkSession"]>[0]) =>
-        forkSession(agent, request, "caller"),
-      [agent],
-    ),
+    confirm: useCallback((review: HistoryPreview) => forkSession(agent, review), [agent]),
   };
 }

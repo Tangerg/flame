@@ -63,6 +63,73 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     packages: ["providers", "trajectory", "goals"],
   });
 
+  it("does not roll back a replacement history that arrived while stopping a turn", async () => {
+    const session = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const first = await fixture.client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "The other client keeps this turn." }],
+    });
+    await awaitRun(fixture.client, first);
+    if (!first.userItemId) throw new Error("the opening message is missing");
+
+    const gate = createProviderGate("E2E_STOP_BEFORE_REWRITE");
+    const release = Promise.withResolvers<void>();
+    let delayed = false;
+    let rollbacks = 0;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
+      if (method === "history.rollback") rollbacks++;
+      const response = await fetch(url, init);
+      if (method !== "sessions.watch") return response;
+      return holdSessionChanges(response, () => (delayed ? release.promise : undefined));
+    });
+    const web = await openWebConversation(fixture.baseUrl, client, sessionId);
+    const { access, dependencies } = web.agent;
+    try {
+      fixture.providerGate = gate;
+      const active = await fixture.client.runs.start({
+        target: await fixture.startTarget(sessionId),
+        input: [{ kind: "text", text: gate.marker }],
+      });
+      await within(gate.arrived.promise, "the active turn");
+      await expect
+        .poll(() => dependencies.view.getCurrentView().runsById.get(active.runId)?.status)
+        .toBe("running");
+      const finished = awaitRun(fixture.client, active);
+      delayed = true;
+      const rollback = access.rollbackSessionFromMessage(sessionId, {
+        id: first.userItemId,
+        runId: first.runId,
+      });
+      void rollback.catch(() => {});
+      await expect(finished).resolves.toMatchObject({ outcome: { kind: "canceled" } });
+      const replaced = await fixture.client.history.rollback(
+        await fixture.client.history.preview({
+          ...sessionKey(active),
+          kind: "rollback",
+          scope: "history",
+          boundary: { position: "through", runId: first.runId },
+        }),
+      );
+      const restored = replaced.maintenance.historyId;
+      expect(restored).not.toBe(first.historyId);
+      // Reopen on the other client's generation before the old watch reports the stop.
+      delayed = false;
+      await access.synchronizeRewrittenSessionView(sessionId, restored);
+      await expect(rollback).rejects.toMatchObject({ data: { code: "history_changed" } });
+      expect(rollbacks).toBe(0);
+      const kept = (await fixture.client.runs.list({ sessionId })).items;
+      expect(kept).toMatchObject([{ id: first.runId, historyId: restored }]);
+    } finally {
+      release.resolve();
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+      web.dispose();
+      await client.close();
+    }
+  }, 30_000);
+
   it("does not hold the session or record a model call after a proven failed dial", async () => {
     const socket = createServer().listen(0, "127.0.0.1");
     await once(socket, "listening");
@@ -635,7 +702,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       );
       const { view } = web.agent.dependencies;
       const stopView = view.subscribeSessions((sessions) => {
-        const id = sessions[sessionId]?.view.historyId;
+        const id = sessions[sessionId]?.view.session?.historyId;
         if (restored && id && id !== restored && id !== original.historyId) rewritten.resolve();
       });
       try {
@@ -1487,7 +1554,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       const replaced = Promise.withResolvers<void>();
       const unsubscribe = view.subscribeSessions((sessions) => {
         const entry = sessions[sessionId];
-        if (entry?.actions && entry.view.historyId !== historyId) replaced.resolve();
+        if (entry?.actions && entry.view.session?.historyId !== historyId) replaced.resolve();
       });
       let unbind: (() => void) | undefined;
       try {

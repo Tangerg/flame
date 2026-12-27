@@ -73,7 +73,11 @@ export function createAgentCommands() {
       return this.#cohort.run(start);
     }
 
-    runSessionFork<T>(sessionId: string, key: string, execute: () => Promise<T>): Promise<T> {
+    runSessionFork<T>(
+      sessionId: string,
+      key: string,
+      execute: (signal: AbortSignal) => Promise<T>,
+    ): Promise<T> {
       this.assertCurrent();
       const existing = this.#forks.get(key);
       if (existing) return existing.flight as Promise<T>;

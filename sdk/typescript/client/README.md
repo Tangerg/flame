@@ -68,6 +68,9 @@ and principal that returned it.
   reconnect. Abort or return the iterator to unsubscribe.
 - `sessions.list` returns the favorite flag and its version in `card.preferences`.
   Pass that version to `sessions.setFavorite` when the user acts on the card.
+- Use the displayed Session's ID and history ID for `history.preview`. For a fork
+  that depends on the current source settings, also pass `card.session.version`
+  as `sourceVersion`. Pass that review to `history.fork`.
 - `sessions.watch({ sessionId }, signal)` returns the Session view as `result`
   and its changes as `events`. `applySessionChange(view, event.change)` returns
   the next view and `withEarlierHistory(view, page)` adds an earlier page of

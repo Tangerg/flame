@@ -8,6 +8,7 @@ export type { AgentMessagePhase, AgentRunStatus };
 import { type CapturedToolResult, type RecordedFileChange } from "@flame/component-sdk";
 import type {
   Action,
+  Session,
   Item,
   Request,
   Effect,
@@ -110,8 +111,13 @@ export interface AgentRunView {
   finishedAt: string | null;
 }
 
+export type ObservedSession = Pick<
+  Session,
+  "id" | "historyId" | "version" | "workspaceId" | "projectId" | "isolated"
+>;
+
 export interface AgentSessionView {
-  historyId: string | null;
+  session: ObservedSession | null;
   messages: Message[];
   beforeItems: string | null;
   toolCalls: Record<string, ToolCall>;
@@ -128,7 +134,7 @@ export interface AgentSessionView {
 }
 
 export const EMPTY_AGENT_SESSION_VIEW: AgentSessionView = {
-  historyId: null,
+  session: null,
   messages: [],
   beforeItems: null,
   toolCalls: {},

@@ -311,7 +311,7 @@ export function bindAgentSession(
         !entry ||
         entry.openingCommands.length ||
         request.sessionId !== sessionId ||
-        entry.view.historyId !== request.historyId ||
+        entry.view.session?.historyId !== request.historyId ||
         entry.view.requests[0]?.answer.condition !== request.condition
       )
         return false;

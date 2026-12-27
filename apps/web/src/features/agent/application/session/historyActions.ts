@@ -5,6 +5,7 @@ import {
   messageRowKey,
   selectOpeningUserMessage,
   type Message,
+  type ObservedSession,
 } from "@/features/agent/public/sessionView";
 import { t } from "@/lib/i18n/index";
 import {
@@ -37,19 +38,16 @@ type MessageResendResult =
   | RollbackRefusal;
 
 interface ActiveAgentConversation {
-  sessionId: string;
+  session: ObservedSession;
   messages: Message[];
 }
 
 export function activeAgentConversation(
   agentAccess: AgentDependencies,
 ): ActiveAgentConversation | null {
-  const sessionId = agentAccess.state.getActiveSessionId();
-  if (!sessionId) return null;
-  return {
-    sessionId,
-    messages: selectRootNarrativeMessages(agentAccess.view.getCurrentView()),
-  };
+  const view = agentAccess.view.getCurrentView();
+  if (!view.session) return null;
+  return { session: view.session, messages: selectRootNarrativeMessages(view) };
 }
 
 export function rollbackSessionFromMessage(
@@ -60,9 +58,8 @@ export function rollbackSessionFromMessage(
   handBack?: HandBack,
 ): Promise<{ status: "committed" } | RollbackRefusal> {
   const rewrite = restoreType === "files" ? null : { runId, resending: null };
-  return withSessionRollback(agentAccess, sessionId, rewrite, async (owner) => {
-    const replaced = agentAccess.view.getSession(sessionId)?.view.historyId ?? null;
-    const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType, {
+  return withSessionRollback(agentAccess, sessionId, rewrite, async (owner, source) => {
+    const rollback = await rollbackBeforeRun(agentAccess, owner, source, runId, restoreType, {
       openingItemId: id,
       handoff: handBack !== undefined,
     });
@@ -72,7 +69,7 @@ export function rollbackSessionFromMessage(
     const refreshed = await refreshAfterRollback(agentAccess, owner, sessionId, restored);
     if (refreshed && rewrite)
       await owner.run((signal) =>
-        restoredOnPage(agentAccess, sessionId, { restored, replaced }, signal),
+        restoredOnPage(agentAccess, sessionId, { restored, replaced: source.historyId }, signal),
       );
     return { status: "committed" };
   });
@@ -97,12 +94,12 @@ export function resendRunMessage(
 ): Promise<MessageResendResult> {
   const resend = async (
     owner: AgentCommandOwner,
+    source: ObservedSession,
     resent: () => void,
   ): Promise<MessageResendResult> => {
-    const { messages = [], historyId: replaced = null } =
-      agentAccess.view.getSession(sessionId)?.view ?? {};
+    const messages = agentAccess.view.getSession(sessionId)?.view.messages ?? [];
     const message = selectOpeningUserMessage(messages, runId);
-    const rollback = await rollbackBeforeRun(agentAccess, owner, sessionId, runId, restoreType, {
+    const rollback = await rollbackBeforeRun(agentAccess, owner, source, runId, restoreType, {
       handoff: true,
     });
     if (rollback.status !== "committed") return rollback;
@@ -115,7 +112,7 @@ export function resendRunMessage(
       handBack(sending, draftId, acknowledge);
       return { status: "handedBack", refusal };
     };
-    const history = { restored: restoredHistoryId, replaced };
+    const history = { restored: restoredHistoryId, replaced: source.historyId };
     const session =
       refreshed &&
       (await owner.run((signal) =>
@@ -185,12 +182,12 @@ async function seenOnPage<T>(
 function restoredOnPage(
   agentAccess: AgentDependencies,
   sessionId: string,
-  { restored, replaced }: { restored: string | undefined; replaced: string | null },
+  { restored, replaced }: { restored: string | undefined; replaced: string },
   signal: AbortSignal,
   ready: (session: AgentSessionViewEntry) => boolean = () => true,
 ): Promise<AgentSessionViewEntry | null> {
   return seenOnPage(agentAccess, sessionId, signal, (session) => {
-    const { historyId } = session.view;
+    const historyId = session.view.session?.historyId;
     if (!historyId || historyId === replaced || !ready(session)) return undefined;
     return historyId === restored ? session : null;
   });
@@ -224,13 +221,15 @@ async function withSessionRollback<T>(
   agentAccess: AgentDependencies,
   sessionId: string,
   rewrite: HistoryRewrite | null,
-  execute: (owner: AgentCommandOwner, resent: () => void) => Promise<T>,
+  execute: (owner: AgentCommandOwner, source: ObservedSession, resent: () => void) => Promise<T>,
 ): Promise<T | RollbackRefusal> {
+  const source = agentAccess.view.getSession(sessionId)?.view.session;
+  if (!source) return { status: "unavailable" };
   const owner = agentAccess.commands.current();
   const lease = owner.beginSessionRollback(sessionId, rewrite);
   if (!lease) return { status: "inFlight" };
   try {
-    const result = await execute(owner, lease.resent);
+    const result = await execute(owner, source, lease.resent);
     owner.assertCurrent();
     return result;
   } catch (error) {
@@ -244,19 +243,25 @@ async function withSessionRollback<T>(
 async function rollbackBeforeRun(
   agentAccess: AgentDependencies,
   owner: AgentCommandOwner,
-  sessionId: string,
+  source: ObservedSession,
   runId: string,
   restoreType: RollbackScope,
   { openingItemId, handoff }: { openingItemId?: string; handoff: boolean },
 ): Promise<SessionRollbackResult> {
-  const { connection, runtime, view } = agentAccess;
+  const { connection, runtime } = agentAccess;
+  const { id: sessionId, historyId } = source;
   if (!(await endCurrentTurn(agentAccess, owner, sessionId))) return { status: "unavailable" };
-  const historyId = view.getSession(sessionId)?.view.historyId ?? undefined;
   const result = await acrossConnections(connection, owner, async () => {
     const sent = runtime
       .pendingHistory(sessionId)
-      .find((action) => action.kind === "rollback" && action.runId === runId);
-    if (sent?.kind === "rollback" && sent.scope === restoreType) return sent.recover();
+      .find(
+        (action) =>
+          action.kind === "rollback" &&
+          action.historyId === historyId &&
+          action.runId === runId &&
+          action.scope === restoreType,
+      );
+    if (sent) return sent.recover();
     return runtime.rollbackSession({
       sessionId,
       historyId,

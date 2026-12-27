@@ -111,7 +111,6 @@ export interface AgentSessionViewEntry {
   view: AgentSessionView;
   viewEpoch: bigint;
   viewRevision: bigint;
-  hasAuthoritativeSnapshot: boolean;
   actions: AgentSessionActions | null;
   synchronize: SynchronizeSessionAction | null;
   openingCommands: readonly AgentOpeningCommand[];
@@ -120,7 +119,7 @@ export interface AgentSessionViewEntry {
 export type SessionContent = "loading" | "empty" | "present";
 
 export function sessionContent(entry: AgentSessionViewEntry | undefined): SessionContent {
-  if (!entry?.hasAuthoritativeSnapshot) return "loading";
+  if (!entry?.view.session) return "loading";
   const empty =
     entry.openingCommands.length === 0 &&
     entry.view.messages.length === 0 &&

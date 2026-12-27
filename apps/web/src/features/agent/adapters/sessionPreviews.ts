@@ -86,8 +86,8 @@ export function withSessionPreviews(view: AgentSessionView, previews: readonly S
       }
       continue;
     }
-    const assistant = view.historyId
-      ? { sessionId: run.sessionId, historyId: view.historyId, runId, itemId, block: 0 }
+    const assistant = view.session
+      ? { sessionId: run.sessionId, historyId: view.session.historyId, runId, itemId, block: 0 }
       : undefined;
     messages.set(
       itemId,

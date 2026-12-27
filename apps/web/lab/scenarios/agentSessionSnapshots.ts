@@ -22,6 +22,7 @@ import {
   VISUAL_COMPONENT_INSTALLATION,
   VISUAL_CONTEXT_TOKENS,
   VISUAL_MEMORY_INSTALLATION,
+  VISUAL_WORKSPACE_ID,
 } from "./agentFixtureFacts";
 import { interactionText } from "@/features/agent/public/interactionInput";
 import { choices, GENUI_REPORT } from "./genuiReport";
@@ -2507,7 +2508,19 @@ export function unresolvedEffects(items: readonly Item[]): Effect[] {
   );
 }
 
+export function visualSessionSource(projectSession: RuntimeAgentSessionSnapshot["projectSession"]) {
+  return {
+    id: SESSION_ID,
+    historyId: SCOPE.historyId,
+    version: "visual_7",
+    projectId: projectSession?.projectId,
+    workspaceId: VISUAL_WORKSPACE_ID,
+    isolated: false,
+  };
+}
+
 export function projectRuntimeAgentSnapshot({
+  projectSession,
   earlierPage,
   requests = [],
   inputs = [],
@@ -2518,7 +2531,7 @@ export function projectRuntimeAgentSnapshot({
   const root = runs.findLast((r) => !r.parentRunId);
   const unresolved = unresolvedEffects(items);
   return {
-    historyId: SCOPE.historyId,
+    session: visualSessionSource(projectSession),
     plan,
     inputs,
     requests,

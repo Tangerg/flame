@@ -124,10 +124,13 @@ export function retainLocalMessages(
       if (message.steer.delivery && !message.steer.receipt) pending.push(message);
       else if (
         message.steer.receipt === "retired" &&
-        previous.historyId === authoritative.historyId
+        previous.session?.historyId === authoritative.session?.historyId
       )
         pending.push(message);
-    } else if (message.runId === null && previous.historyId === authoritative.historyId) {
+    } else if (
+      message.runId === null &&
+      previous.session?.historyId === authoritative.session?.historyId
+    ) {
       if (admission) {
         pending.push({ ...message, id });
         continue;

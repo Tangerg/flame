@@ -77,8 +77,10 @@ permissions. Keep IPC, launch credentials and local paths behind the host.
    pages extend it, and the page is drawn from it without another read. Only
    referenced content is fetched, once for each record. Commit metadata,
    details and action conditions together. A retired receipt never authorizes
-   attachment to a reused Run ID. Report a failed refresh separately from the
-   command result.
+   attachment to a reused Run ID. Bind forks to the history and version on the
+   selected Session. Confirm the displayed preview. Rollback keeps the original
+   history even while it waits for a turn to stop. Report a failed refresh
+   separately from the command result.
 4. [Session projection](src/features/agent/application/session/sessionSnapshot.ts)
    joins each input to its committed user Item by ID. Delivery and model
    observation come from Runtime. A pending input can be visible before an

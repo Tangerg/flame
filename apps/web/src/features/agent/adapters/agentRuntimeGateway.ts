@@ -8,12 +8,15 @@ import {
 } from "@flame/runtime-client";
 import {
   type AgentRuntimeGateway,
+  type SessionForkReview,
+  type SessionForkProposal,
   type PendingHistoryAction,
   type RecoveredOpening,
   type AgentOpeningCommand,
   type RecordedRunCommand,
   type AgentUnresolvedSteer,
 } from "@/features/agent/application/runtimeGateway";
+import type { HistoryPreview } from "@flame/runtime-client/wire";
 import { type AgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { pendingInput, stageInput, openingDraft, RecordedContents } from "./runtimeContent";
 import {
@@ -85,41 +88,19 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     );
   }
 
-  async #previewFork(
-    sessionId: string,
-    fromRunId?: string,
-    newTask = false,
-    expectedWorkspaceId?: string,
+  async previewSessionFork(
+    proposal: SessionForkProposal,
     signal?: AbortSignal,
-  ) {
+  ): Promise<SessionForkReview> {
     const client = this.runtimeClient();
-    const {
-      card: { session },
-    } = await client.sessions.get(asSessionId(sessionId), signal);
-    const { workspaceId, projectId, isolated, historyId } = session;
-    if (expectedWorkspaceId && workspaceId !== expectedWorkspaceId)
-      throw new Error("the session workspace has changed");
-    return client.history.preview(
-      {
-        sessionId,
-        historyId,
-        kind: "fork",
-        boundary: fromRunId ? { position: "through", runId: fromRunId } : { position: "latest" },
-        destination: { workspaceId, projectId, isolated },
-        newTask,
-      },
-      signal,
-    );
-  }
-  async previewSessionFork(sessionId: string, signal?: AbortSignal) {
-    const client = this.runtimeClient();
-    const review = await this.#previewFork(sessionId, undefined, true, undefined, signal);
+    const review = await client.history.preview(proposal, signal);
+    if (!proposal.newTask) return { kind: "shared", review };
     const destination = review.worktree?.plannedRoot?.hostPath;
     if (!destination || !review.worktree) throw new Error("missing checkout review");
     const patch = new TextDecoder("utf-8", { fatal: true }).decode(
       await client.content.read(review.worktree.patch, signal),
     );
-    return { review, destination, patch };
+    return { kind: "new", review, destination, patch };
   }
 
   async listAvailableTaskWorktrees(workspaceId: string, signal?: AbortSignal) {
@@ -132,19 +113,8 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     );
   }
 
-  async forkSession(input: Parameters<AgentRuntimeGateway["forkSession"]>[0]) {
+  async forkSession(review: HistoryPreview) {
     const client = this.runtimeClient();
-    const review =
-      input.review ??
-      (await this.#previewFork(input.sessionId, input.fromRunId, false, input.expectedWorkspaceId));
-    if (
-      review.proposal.kind !== "fork" ||
-      review.proposal.sessionId !== input.sessionId ||
-      (input.expectedWorkspaceId &&
-        review.proposal.destination?.workspaceId !== input.expectedWorkspaceId) ||
-      review.proposal.boundary.runId !== input.fromRunId
-    )
-      throw new Error("the fork review belongs to another session");
     const fork = await this.#sessionMutations.settle((signal) =>
       client.history.fork(review, signal),
     );
@@ -281,11 +251,9 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     handoff,
   }: Parameters<AgentRuntimeGateway["rollbackSession"]>[0]) {
     const client = this.runtimeClient();
-    const originalHistory =
-      historyId ?? (await client.sessions.get(asSessionId(sessionId))).card.session.historyId;
     const review = await client.history.preview({
       sessionId,
-      historyId: originalHistory,
+      historyId,
       kind: "rollback",
       scope,
       boundary: { position: "before", runId },
@@ -309,7 +277,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       client,
       result,
       sessionId,
-      originalHistory,
+      historyId,
       runId,
       openingItemId,
       delivery?.acknowledge,

@@ -131,13 +131,13 @@ const SESSIONS: AgentSessionSummary[] = [
 export function visualShellSessionCatalog(state: VisualWorkIndexState): SessionCard[] {
   if (state !== "populated") return [];
   return SESSIONS.map(
-    ({ time, workspace, preferences, id, title, status, version, historyId }) => ({
+    ({ time, workspace, preferences, id, title, status, version, historyId, isolated }) => ({
       session: {
         id,
         title,
         version,
         historyId,
-        isolated: false,
+        isolated,
         workspaceId: workspace.id,
         lastActivityAt: time,
         createdAt: time,
@@ -162,6 +162,7 @@ function session(
   return {
     id,
     historyId: "history-" + id,
+    isolated: false,
     version: "visual_7",
     title,
     status,

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.111c961c13cbc782fce1afd663bdef08852dc0adf88e16ec542af1f06e380111";
+export const PROTOCOL_VERSION = "flame.rpc.2b2264ce5f8b52c95933faf44abe1f53e58916e024c542a3fb43f2917bf87063";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -1365,6 +1365,7 @@ export interface HistoryProposal {
   newTask?: boolean;
   scope?: RollbackScope;
   sessionId: string;
+  sourceVersion?: string;
 }
 
 export interface Hook {

@@ -51,6 +51,7 @@ function toWorkSession(
     id: session.id,
     version: session.version,
     historyId: session.historyId,
+    isolated: session.isolated,
     lastRootId: session.lastRootId,
     title: session.title,
     status: session.status,

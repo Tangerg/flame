@@ -19,9 +19,10 @@ import {
   useHiddenSessions,
   useSetSessionHidden,
   useToggleFavorite,
-  type AgentSessionSummary,
   type SessionListEntry,
+  type AgentSessionSummary,
 } from "@/features/agent/public/session";
+import type { ObservedSession } from "@/features/agent/public/sessionView";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import {
   SESSION_ACTION,
@@ -36,14 +37,13 @@ import { useLocale, useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
 import { type IconName } from "@/ui/icons/index";
 
-interface SessionTarget extends CapturedSession, Omit<SessionListEntry, "id"> {
-  projectId?: string;
-  preferences: AgentSessionSummary["preferences"];
-  workspaceId?: string;
-  workspacePath: string;
-  historyId: string;
-  lastRootId?: string;
-}
+type SessionTarget = CapturedSession &
+  SessionListEntry &
+  ObservedSession & {
+    preferences: AgentSessionSummary["preferences"];
+    workspacePath: string;
+    lastRootId?: string;
+  };
 
 interface MenuAction {
   id: string;

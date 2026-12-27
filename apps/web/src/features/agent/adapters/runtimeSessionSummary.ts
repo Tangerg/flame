@@ -108,6 +108,7 @@ async function summary(
   return {
     id: session.id,
     historyId: session.historyId,
+    isolated: session.isolated,
     lastRootId,
     version: session.version,
     title: session.title,

@@ -6,6 +6,7 @@ import type {
   SetFavoriteRequest,
   Policy,
   HistoryPreview,
+  HistoryProposal,
   InputBlock,
   Action,
   Answer,
@@ -20,14 +21,13 @@ import type {
 } from "@flame/runtime-client/wire";
 import { type RollbackScope } from "@/foundation/protocolValues.generated";
 export type { RollbackScope };
-import type { AgentRunView } from "@/features/agent/public/sessionView";
-import { type AgentPlan } from "@/features/agent/public/sessionView";
+import type { AgentPlan, AgentRunView, ObservedSession } from "@/features/agent/public/sessionView";
 import type { RunAdmission } from "@flame/runtime-client";
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 export type AgentSteerInput = { runId: string; userItemId: string; input: DraftPart[] };
 
 export interface AgentSessionSnapshot {
-  historyId: string;
+  session: ObservedSession;
   /** Oldest first, with their whole content. */
   items: readonly Item[];
   runs: readonly AgentRunView[];
@@ -95,6 +95,15 @@ export interface PendingHistoryAction {
   recover(): Promise<RecoveredOpening & { forkedId?: string }>;
 }
 
+export type SessionForkProposal = HistoryProposal & {
+  kind: "fork";
+  sourceVersion: string;
+};
+
+export type SessionForkReview =
+  | { kind: "shared"; review: HistoryPreview }
+  | { kind: "new"; review: HistoryPreview; destination: string; patch: string };
+
 export interface AgentRuntimeGateway {
   setSessionModel(input: {
     sessionId: string;
@@ -117,19 +126,14 @@ export interface AgentRuntimeGateway {
     effectIds: string[];
   }): Promise<void>;
   previewSessionFork(
-    sessionId: string,
+    proposal: SessionForkProposal,
     signal?: AbortSignal,
-  ): Promise<{ review: HistoryPreview; destination: string; patch: string }>;
+  ): Promise<SessionForkReview>;
   listAvailableTaskWorktrees(
     workspaceId: string,
     signal?: AbortSignal,
   ): Promise<{ id: string; workspaceId: string; path: string }[]>;
-  forkSession(input: {
-    sessionId: string;
-    fromRunId?: string;
-    expectedWorkspaceId?: string;
-    review?: HistoryPreview;
-  }): Promise<string>;
+  forkSession(review: HistoryPreview): Promise<string>;
   loadSessionMaterial(
     sessionId: string,
     signal?: AbortSignal,
@@ -139,7 +143,7 @@ export interface AgentRuntimeGateway {
   subscribePending(notify: () => void): () => void;
   rollbackSession(input: {
     sessionId: string;
-    historyId?: string;
+    historyId: string;
     runId: string;
     openingItemId?: string;
     scope: RollbackScope;

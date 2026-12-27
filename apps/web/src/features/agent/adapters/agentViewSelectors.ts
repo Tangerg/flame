@@ -223,7 +223,7 @@ export function createAgentViewSelectors(
     useUnknownOutcomes,
     useSteerInputs,
     useTranscriptRows,
-    useHistoryId: () => useActiveAgentView((view) => view.historyId),
+    useHistoryId: () => useActiveAgentView((view) => view.session?.historyId ?? null),
     useEarlierHistoryCursor: () => useActiveAgentView((view) => view.beforeItems),
     useAgentProblem,
     useAgentSharedMaterial,

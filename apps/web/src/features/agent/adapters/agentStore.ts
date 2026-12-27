@@ -90,7 +90,6 @@ const emptyEntry = (viewEpoch: bigint): SessionEntry => ({
   problem: ProblemPresentation.empty,
   viewEpoch,
   viewRevision: initialProjectionCounter,
-  hasAuthoritativeSnapshot: false,
   refreshSequence: initialProjectionCounter,
   actions: null,
   synchronize: null,
@@ -213,7 +212,7 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
         }
         commit = "committed";
         const previous = entry.view;
-        if (entry.hasAuthoritativeSnapshot && previous.historyId === view.historyId) {
+        if (previous.session && previous.session.historyId === view.session?.historyId) {
           const roots = new Set([
             selectCurrentRootRun(previous)?.id,
             selectCurrentRootRun(view)?.id,
@@ -228,7 +227,6 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           view: openingCommands ? withUnansweredMessages(view, openingCommands) : view,
           ...(openingCommands ? { openingCommands } : {}),
           viewRevision: advanceProjectionCounter(entry.viewRevision),
-          hasAuthoritativeSnapshot: true,
         });
       });
       if (commit === "committed") publishSettlements(token.generation, settlements);
@@ -265,7 +263,6 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
             problem: ProblemPresentation.empty,
             viewEpoch,
             viewRevision: advanceProjectionCounter(entry.viewRevision),
-            hasAuthoritativeSnapshot: false,
             refreshSequence: advanceProjectionCounter(entry.refreshSequence),
           });
         }

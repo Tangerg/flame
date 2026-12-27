@@ -38,7 +38,7 @@ export async function runtimeSessionMaterial(
   signal?.throwIfAborted();
   return {
     snapshot: {
-      historyId: card.session.historyId,
+      session: card.session,
       items,
       runs: runs.map(runtimeRun),
       inputs,

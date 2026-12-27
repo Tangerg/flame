@@ -24,12 +24,17 @@ func TestForkUsesTheConfirmedSessionWorkspace(t *testing.T) {
 	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		Title: "parent", WorkspaceID: testWorkspaceID(t, r.api, source),
 	}}, fixtureCommandKey("create-fork-parent")).(*protocol.SessionInfo)
-	request := protocol.Confirmation{Preview: reviewFork(t, r.Endpoint(), parent.ID, "", "", false).Preview}
+	selection := historyProposal(t, r.Endpoint(), parent.ID, "", protocol.HistoryFork)
+	selection.SourceVersion = parent.Version
+	request := protocol.Confirmation{Preview: reviewChange(t, r.Endpoint(), selection).Preview}
 	moved := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
 		SessionID: parent.ID, Version: parent.Version,
 		WorkspaceID: protocol.Set(testWorkspaceID(t, r.api, destination)),
 	}, fixtureCommandKey("move-fork-parent")).(*protocol.Session)
 
+	if result := r.invoke("history.preview", selection, ""); !errors.Is(result.Failure, protocol.ErrVersionConflict) {
+		t.Fatalf("preview accepted a stale source workspace: %+v", result)
+	}
 	const method delivery.Name = "history.fork"
 	if result := r.invoke(method, request, fixtureCommandKey("stale-fork-folder")); !errors.Is(result.Failure, protocol.ErrVersionConflict) {
 		t.Fatalf("fork accepted a folder the user did not confirm: %+v", result)

@@ -26,6 +26,7 @@ export interface AgentSessionChildFailure extends AgentSessionRootOutcome {
 
 export interface AgentSessionSummary {
   historyId: string;
+  isolated: boolean;
   lastRootId?: string;
   id: string;
   version: string;

@@ -86,6 +86,7 @@ import {
 import { visualCheckout } from "./worktreeSnapshot";
 import {
   projectRuntimeAgentSnapshot,
+  visualSessionSource,
   type RuntimeAgentSessionSnapshot,
   VISUAL_LIVE_ITEMS,
   VISUAL_HISTORY_ID,
@@ -220,13 +221,11 @@ function visualSession(
   snapshot: RuntimeAgentSessionSnapshot,
 ): AgentSessionSummary {
   const root = snapshot.runs.find((run) => run.id === VISUAL_ROOT_RUN_ID);
+  const { workspaceId, ...source } = visualSessionSource(snapshot.projectSession);
   return {
-    id: VISUAL_SESSION_ID,
-    historyId: VISUAL_HISTORY_ID,
-    version: "visual_7",
+    ...source,
     preferences: { version: "visual-preferences", favorite: false },
     title: snapshot.projectSession?.title ?? `Agent · ${state}`,
-    projectId: snapshot.projectSession?.projectId,
     status: root && root.status !== "finished" ? root.status : "idle",
     defaults: {
       version: "visual_defaults",
@@ -237,7 +236,7 @@ function visualSession(
       },
     },
     workspace: {
-      id: VISUAL_WORKSPACE_ID,
+      id: workspaceId,
       path: VISUAL_WORKSPACE_PATH,
       availability: state === "cwd-missing" ? "unavailable" : "available",
     },
@@ -339,11 +338,26 @@ function visualAgentRuntimeGateway(
       );
       publish();
     },
-    previewSessionFork: async () => {
-      throw new Error("The visual fixture has no repository checkout");
+    previewSessionFork: async (proposal) => {
+      if (proposal.newTask) throw new Error("The visual fixture has no repository checkout");
+      return {
+        kind: "shared",
+        review: {
+          proposal,
+          preview: {
+            id: crypto.randomUUID(),
+            condition: "visual",
+            expiresAt: "2026-07-31T08:05:00Z",
+          },
+          affectedRoots: [],
+          attachments: 0,
+          removed: 0,
+          retained: snapshot.runs.length,
+        },
+      };
     },
     listAvailableTaskWorktrees: async () => [],
-    forkSession: async ({ sessionId }) => {
+    forkSession: async ({ proposal: { sessionId } }) => {
       const session = sessions.get(sessionId);
       if (!session) throw new Error("Visual Session is unavailable");
       const id = `${session.id}_fork`;

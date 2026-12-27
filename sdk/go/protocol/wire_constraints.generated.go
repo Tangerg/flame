@@ -242,9 +242,17 @@ func (h HistoryProposal) validateWire(object wireObject) []FieldError {
 	violations.add(
 		nonEmptyText("sessionId", h.SessionID),
 		nonEmptyText("historyId", h.HistoryID),
+	)
+	if object.present("sourceVersion") {
+		violations.add(
+			nonEmptyText("sourceVersion", h.SourceVersion),
+		)
+	}
+	violations.add(
 		requiredWhen(object.equals("kind", "fork"), "destination", object),
 		forbiddenWhen(object.equals("kind", "fork"), "scope", object),
 		requiredWhen(object.equals("kind", "rollback"), "scope", object),
+		forbiddenWhen(object.equals("kind", "rollback"), "sourceVersion", object),
 		forbiddenWhen(object.equals("kind", "rollback"), "destination", object),
 		forbiddenWhen(object.equals("kind", "rollback"), "newTask", object),
 	)

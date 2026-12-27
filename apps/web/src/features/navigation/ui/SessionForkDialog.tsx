@@ -15,8 +15,8 @@ import {
 import { color, radius, space, type, weight } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { isErrorType } from "@flame/runtime-client";
-import type { HistoryPreview } from "@flame/runtime-client/wire";
-import { useSessionFork } from "@/features/agent/public/session";
+import type { ObservedSession } from "@/features/agent/public/sessionView";
+import { useSessionFork, type SessionForkReview } from "@/features/agent/public/session";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
@@ -40,19 +40,31 @@ type WorktreeReview =
       kind: "existing";
       worktrees: Awaited<ReturnType<ReturnType<typeof useSessionFork>["listWorktrees"]>>;
     }
-  | { kind: "new"; preview: { review: HistoryPreview; destination: string; patch: string } };
+  | SessionForkReview;
+
+interface ReviewError {
+  message: string;
+  reopen?: boolean;
+}
+
+function reviewError(failure: unknown, fallback: string): ReviewError {
+  return {
+    message: rpcErrorText(failure) ?? fallback,
+    reopen: isErrorType(failure, "history_changed") || isErrorType(failure, "version_conflict"),
+  };
+}
 
 export function SessionForkDialog({
   session,
   close,
   finalFocus,
 }: {
-  session: { id: string; workspaceId?: string; workspacePath: string; projectId?: string };
+  session: ObservedSession & { workspacePath: string };
   close(): void;
   finalFocus: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
-  const { id, workspaceId, workspacePath, projectId } = session;
+  const { workspaceId, workspacePath, projectId } = session;
   const title = t("session.fork.title");
   const locationLabel = useId();
   const firstLocation = useRef<HTMLButtonElement>(null);
@@ -65,14 +77,13 @@ export function SessionForkDialog({
   const onClosed = useRef<(() => void) | null>(null);
   const [existingId, setExistingId] = useState<string | null>(null);
   const [review, setReview] = useState<WorktreeReview>();
-  const [error, setError] = useState<string>();
-  const [reviewAttempt, setReviewAttempt] = useState(0);
+  const [error, setError] = useState<ReviewError>();
   const [submitting, setSubmitting] = useState(false);
-  const [sharedFolderChanged, setSharedFolderChanged] = useState(false);
+  const reopen = error?.reopen === true;
   const location = canUseWorktrees ? choice : "shared";
 
   useEffect(() => {
-    if (!available || !workspaceId || location === "shared") return;
+    if (!available || !workspaceId || review?.kind === location || error) return;
     const request = new AbortController();
     const result: Promise<WorktreeReview> =
       location === "existing"
@@ -80,23 +91,18 @@ export function SessionForkDialog({
             kind: "existing",
             worktrees,
           }))
-        : preview(id, request.signal).then((value) => ({ kind: "new", preview: value }));
+        : preview(session, location, request.signal);
     void result.then(
       (value) => {
-        if (!request.signal.aborted) {
-          setReview(value);
-          setError(undefined);
-        }
+        if (!request.signal.aborted) setReview(value);
       },
       (failure: unknown) => {
-        if (!request.signal.aborted) {
-          setReview(undefined);
-          setError(rpcErrorText(failure) ?? t("session.fork.locationError"));
-        }
+        if (!request.signal.aborted)
+          setError(reviewError(failure, t("session.fork.locationError")));
       },
     );
     return () => request.abort();
-  }, [available, location, workspaceId, id, listWorktrees, preview, reviewAttempt, t]);
+  }, [available, location, workspaceId, session, listWorktrees, preview, review, error, t]);
 
   const choices: { value: Location; label: string; description: string }[] = [
     {
@@ -122,18 +128,18 @@ export function SessionForkDialog({
   const existing =
     location === "existing" && review?.kind === "existing" ? review.worktrees : undefined;
   const selectedWorktree = existing?.find((worktree) => worktree.id === existingId);
-  const proposal = location === "new" && review?.kind === "new" ? review.preview : undefined;
+  const proposal = review?.kind === location && review.kind !== "existing" ? review : undefined;
   const destination =
-    location === "shared" ? workspacePath : (selectedWorktree?.path ?? proposal?.destination);
+    location === "shared"
+      ? workspacePath
+      : proposal?.kind === "new"
+        ? proposal.destination
+        : selectedWorktree?.path;
   const existingLabels = workspaceLabels(existing?.map((tree) => tree.path) ?? []);
-  const loading = available && location !== "shared" && !existing && !proposal && !error;
-  const canSubmit = available && Boolean(destination) && !submitting && !sharedFolderChanged;
+  const loading = available && !!workspaceId && !existing && !proposal && !error;
+  const canSubmit =
+    available && Boolean(destination && (selectedWorktree || proposal)) && !submitting && !reopen;
 
-  const reload = () => {
-    setReview(undefined);
-    setError(undefined);
-    setReviewAttempt((attempt) => attempt + 1);
-  };
   const apply = async () => {
     if (!canSubmit) return;
     setSubmitting(true);
@@ -145,30 +151,32 @@ export function SessionForkDialog({
         if (current?.workspaceId !== selectedWorktree.workspaceId) {
           setReview({ kind: "existing", worktrees });
           setExistingId(null);
-          setError(t("session.fork.worktreeChanged"));
+          setError({ message: t("session.fork.worktreeChanged") });
           return;
         }
         const folder = { workspaceId: current.workspaceId, path: current.path };
         onClosed.current = () => actions.startSessionInFolder(folder, projectId);
       } else if (proposal) {
-        await confirm({ sessionId: id, review: proposal.review });
-      } else {
-        await confirm({ sessionId: id, expectedWorkspaceId: workspaceId });
-      }
+        await confirm(proposal.review);
+      } else return;
       setOpen(false);
     } catch (failure) {
-      if (
-        isErrorType(failure, "version_conflict") ||
-        isErrorType(failure, "preview_changed") ||
-        isErrorType(failure, "workspace_changed")
-      ) {
-        if (location === "new") setReview(undefined);
-        if (location === "shared") setSharedFolderChanged(true);
+      if (isErrorType(failure, "workspace_changed")) {
+        setReview(undefined);
         setError(
-          t(location === "shared" ? "session.fork.folderChanged" : "session.fork.worktreeChanged"),
+          location === "shared"
+            ? { message: t("session.fork.folderChanged"), reopen: true }
+            : { message: t("session.fork.worktreeChanged") },
         );
       } else {
-        setError(rpcErrorText(failure) ?? t("session.error.fork"));
+        const problem = reviewError(failure, t("session.error.fork"));
+        if (
+          problem.reopen ||
+          isErrorType(failure, "preview_changed") ||
+          isErrorType(failure, "preview_expired")
+        )
+          setReview(undefined);
+        setError(problem);
       }
     } finally {
       setSubmitting(false);
@@ -208,7 +216,7 @@ export function SessionForkDialog({
                   value={[location]}
                   values={choices.map(({ value }) => value)}
                   aria-labelledby={locationLabel}
-                  pending={submitting || sharedFolderChanged}
+                  pending={submitting || reopen}
                   onValueChange={([value]) => {
                     const next = choices.find((entry) => entry.value === value)?.value;
                     if (next && next !== location) {
@@ -227,7 +235,7 @@ export function SessionForkDialog({
                       selected={value === location}
                       label={label}
                       description={description}
-                      pending={submitting || sharedFolderChanged}
+                      pending={submitting || reopen}
                     >
                       <span {...stylex.props(styles.option)}>
                         <span {...stylex.props(vocab.wrapText, styles.label)}>{label}</span>
@@ -269,15 +277,20 @@ export function SessionForkDialog({
                       </code>
                     </Metadata>
                   )}
-                  {proposal?.patch && (
+                  {proposal?.kind === "new" && proposal.patch && (
                     <details>
                       <summary>{t("session.fork.reviewPatch")}</summary>
                       <pre {...stylex.props(styles.patch)}>{proposal.patch}</pre>
                     </details>
                   )}
-                  {error && <Metadata role="alert">{error}</Metadata>}
-                  {error && location !== "shared" && !review && available && (
-                    <Button onClick={reload} variant="tertiary" size="sm">
+                  {error && <Metadata role="alert">{error.message}</Metadata>}
+                  {error && !reopen && !review && available && (
+                    <Button
+                      type="button"
+                      onClick={() => setError(undefined)}
+                      variant="tertiary"
+                      size="sm"
+                    >
                       {t("common.retry")}
                     </Button>
                   )}
