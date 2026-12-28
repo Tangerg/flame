@@ -5,7 +5,7 @@ import path from "node:path";
 import { STYLEX_CONDITIONS, stylexPlugin } from "./stylex.vite.mjs";
 import { pluginModules } from "./pluginModules.vite.mjs";
 import { webArtifacts } from "./webArtifacts.vite.mjs";
-import { BROWSER_TARGETS } from "@flame/component-sdk/build";
+import profile from "@flame/component-sdk/profile" with { type: "json" };
 import { artifactGraph } from "./artifactGraph.vite.mjs";
 
 // The dev-server port is declared once, as VITE_PORT in the Taskfile, and handed to both
@@ -183,6 +183,6 @@ export default defineConfig({
         },
       },
     },
-    target: [...BROWSER_TARGETS],
+    target: profile.browserTargets,
   },
 });

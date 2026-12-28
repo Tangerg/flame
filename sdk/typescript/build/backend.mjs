@@ -1,33 +1,26 @@
 import { isBuiltin } from "node:module";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import protocol from "@flame/backend-sdk/protocol" with { type: "json" };
+import { compile } from "./compile.mjs";
 
 export async function buildBackend({
   input,
   directory,
-  compiler,
-  target,
   entryFileName = "start.mjs",
 }) {
-  if (
-    typeof target !== "string" ||
-    !/^node[1-9][0-9]*(?:\.[0-9]+)*$/.test(target)
-  )
-    throw new TypeError("an explicit Node compiler target is required");
-  if (typeof compiler !== "function")
-    throw new TypeError("backend compiler is required");
   if (!/^[a-zA-Z0-9._-]+\.mjs$/.test(entryFileName))
     throw new TypeError("backend entry file must be an mjs filename");
   const entry = resolve(input);
   const bootstrap = "\0flame:backend-bootstrap";
-  const sdk = fileURLToPath(new URL("./src/start.ts", import.meta.url));
-  const bundle = await compiler({
+  const sdk = fileURLToPath(import.meta.resolve("@flame/backend-sdk/start"));
+  const bundle = await compile({
     input: bootstrap,
     platform: "node",
     // Machine-relative module comments change chunk hashes and disclose checkout paths.
     experimental: { attachDebugInfo: "none" },
     resolve: { mainFields: ["module", "main"] },
-    transform: { target: target },
+    transform: { target: protocol.constants.nodeTarget },
     external: (id) => isBuiltin(id),
     plugins: [
       {
@@ -45,48 +38,8 @@ export async function buildBackend({
           if (id === bootstrap)
             return `import { startBackend } from "flame:bootstrap-sdk";\nawait startBackend({ load: () => import("flame:author-backend") });\n`;
         },
-        moduleParsed(info) {
-          if (info.code === null || info.id.endsWith(".json")) return;
-          const ast = this.parse(info.code, {
-            lang: /\.[cm]?tsx?$/.test(info.id) ? "ts" : "js",
-          });
-          const visit = (node) => {
-            if (!node || typeof node !== "object") return;
-            if (
-              node.type === "ImportExpression" &&
-              (node.source.type !== "Literal" ||
-                typeof node.source.value !== "string")
-            )
-              throw new Error(
-                "backend dynamic imports must name a build-time module",
-              );
-            if (
-              node.type === "CallExpression" &&
-              node.callee.type === "Identifier" &&
-              node.callee.name === "require" &&
-              (node.arguments.length !== 1 ||
-                node.arguments[0].type !== "Literal" ||
-                typeof node.arguments[0].value !== "string")
-            )
-              throw new Error("backend require must name a build-time module");
-            for (const [key, child] of Object.entries(node)) {
-              if (["loc", "start", "end"].includes(key)) continue;
-              if (Array.isArray(child)) child.forEach(visit);
-              else visit(child);
-            }
-          };
-          visit(ast);
-        },
       },
     ],
-    onwarn(warning, report) {
-      if (
-        warning.code === "UNRESOLVED_IMPORT" ||
-        warning.code === "UNRESOLVED_ENTRY"
-      )
-        throw new Error(warning.message);
-      report(warning);
-    },
   });
   try {
     const result = await bundle.write({

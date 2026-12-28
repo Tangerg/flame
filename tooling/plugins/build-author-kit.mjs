@@ -145,6 +145,7 @@ try {
   const component = await exists(join(output, "component/component.tsx"));
   let scripts;
   if (component || managed) {
+    const builder = "sdk/typescript/build";
     const packageDirectories = [
       "sdk/typescript/client",
       ...(component
@@ -164,6 +165,7 @@ try {
     await frozen.materialize(
       [
         ...packageDirectories,
+        builder,
         "package.json",
         "package-lock.json",
         "plugins/package.json",
@@ -203,7 +205,12 @@ try {
           ...(managed ? ["@flame/backend-sdk"] : []),
         ],
       });
-    const packedDependencies = [];
+    const compiler = await packConsumerDependency(
+      join(frozenTree, builder),
+      output,
+    );
+    devDependencies[compiler.manifest.name] = compiler.resolved;
+    const packedDependencies = [compiler];
     for (const {
       directory: packageDirectory,
       manifest,

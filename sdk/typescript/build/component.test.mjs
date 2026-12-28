@@ -4,12 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { rolldown } from "rolldown";
 import { parseSync } from "rolldown/utils";
-import { buildComponent } from "./build.mjs";
-import profile from "./runtime-profile.generated.json" with { type: "json" };
+import { buildComponent } from "./component.mjs";
+import profile from "@flame/component-sdk/profile" with { type: "json" };
 
-async function build(t, entry, files, compiler = rolldown) {
+async function build(t, entry, files) {
   const directory = await mkdtemp(join(tmpdir(), "flame-component-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await writeFile(join(directory, "package.json"), '{"type":"module"}');
@@ -20,7 +19,6 @@ async function build(t, entry, files, compiler = rolldown) {
   const emitted = await buildComponent({
     input: join(directory, entry),
     output,
-    compiler,
   });
   const graph = JSON.parse(
     await readFile(
@@ -76,15 +74,11 @@ test("embeds exact PNG, literal and raw text bytes without executing the raw sou
 });
 
 test("bundles private imports for the Host target and preserves resource disposal", async (t) => {
-  const targets = [];
-  const { code, output, exports } = await build(
-    t,
-    "entry.ts",
-    {
-      "entry.ts":
-        'export { value } from "./value.ts"; export const lazy = () => import("./lazy.ts");',
-      "value.ts": "export const value = 7;",
-      "lazy.ts": `export const value = 9;
+  const { code, output, exports } = await build(t, "entry.ts", {
+    "entry.ts":
+      'export { value } from "./value.ts"; export const lazy = () => import("./lazy.ts");',
+    "value.ts": "export const value = 7;",
+    "lazy.ts": `export const value = 9;
         export function inspect() {
           const events = [];
           {
@@ -93,14 +87,9 @@ test("bundles private imports for the Host target and preserves resource disposa
           }
           return events;
         }`,
-    },
-    (options) => {
-      targets.push(options.transform.target);
-      return rolldown(options);
-    },
-  );
-  assert.deepEqual(targets, [profile.browserTargets]);
+  });
   assert.deepEqual([...exports].sort(), ["lazy", "value"]);
+  assert.match(code, /\busing /);
   assert.doesNotMatch(code, /value\.ts|lazy\.ts/);
   assert.deepEqual(parseSync(output, code, { lang: "js" }).errors, []);
   const component = await import(pathToFileURL(output));
@@ -120,13 +109,46 @@ test("refuses invalid UTF-8 in captured text", async (t) => {
   );
 });
 
-test("refuses a computed dynamic import", async (t) => {
-  await assert.rejects(
-    build(t, "entry.ts", {
-      "entry.ts": "export const load = (name) => import(name);",
-    }),
-    /component dynamic imports must name a build-time module/,
-  );
+for (const [name, expression, problem] of [
+  ["dynamic import", "import(name)", /dynamic imports/],
+  ["source import", "import.source(name)", /dynamic imports/],
+  ["commented import", "import /* lazy */ (name)", /dynamic imports/],
+  ["typed require", "(require as NodeRequire)(name)", /require/],
+  ["escaped require", "re\\u0071uire(name)", /require/],
+]) {
+  test(`refuses a computed ${name} even in unused code`, async (t) => {
+    await assert.rejects(
+      build(t, "entry.ts", {
+        "entry.ts": `export const value = 1; function open(name: string) { return ${expression}; }`,
+      }),
+      (error) => {
+        assert.match(
+          error.message,
+          /entry\.ts: .*must name a build-time module/,
+        );
+        assert.match(error.message, problem);
+        return true;
+      },
+    );
+  });
+}
+
+test("bundles typed literal requests and leaves raw template data intact", async (t) => {
+  const { output } = await build(t, "entry.ts", {
+    "entry.ts": [
+      'export const load = () => require!(("./value.cjs" as const));',
+      "export const lazy = () => import(`./lazy.ts`);",
+      "export const raw = String.raw`first \\n \t  \nlast`;",
+      'export const text = "plain \\nline";',
+    ].join("\n"),
+    "value.cjs": "module.exports = 42;",
+    "lazy.ts": "export const value = 7;",
+  });
+  const entry = await import(pathToFileURL(output));
+  assert.equal(entry.load(), 42);
+  assert.equal((await entry.lazy()).value, 7);
+  assert.equal(entry.raw, "first \\n \t  \nlast");
+  assert.equal(entry.text, "plain \nline");
 });
 
 for (const dependency of ["node:fs", "fs", "missing-author-dependency"]) {

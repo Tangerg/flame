@@ -4,20 +4,18 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./build": "./build.mjs",
     "./browser-policy": "./src/browser-policy.generated.ts",
     "./notifications": "./src/notificationAuthorization.ts",
     "./recorded-result": "./src/recorded-result/index.ts",
     "./runtime-profile": "./src/runtime-profile.generated.ts",
     "./session-search": "./src/sessionSearch.ts",
-    "./view-reference": "./src/viewReference.ts"
+    "./view-reference": "./src/viewReference.ts",
+    "./profile": "./runtime-profile.json"
   },
   "files": [
     "src",
-    "build.mjs",
     "README.md",
-    "runtime-profile.json",
-    "runtime-profile.generated.json"
+    "runtime-profile.json"
   ],
   "peerDependencies": {
     "react": "^19.3.1",
@@ -29,13 +27,11 @@
   "devDependencies": {
     "@types/react": "^19.3.4",
     "typescript": "^7.1.2",
-    "rolldown": "^1.6.0",
     "prettier": "^3.10.3"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test build.test.mjs",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck"
   },
   "dependencies": {
     "@frame/sdk": "https://github.com/Tangerg/frame/releases/download/v0.32.1/frame-sdk-0.32.1.tgz"

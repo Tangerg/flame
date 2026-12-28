@@ -3,8 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildComponent } from "@flame/component-sdk/build";
-import { rolldown } from "rolldown";
+import { buildComponent } from "@flame/plugin-build/component";
 import { build } from "vite";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -19,7 +18,6 @@ try {
   const { graph } = await buildComponent({
     input: resolve(root, "scripts/fixtures/host-consumer.mjs"),
     output: join(directory, "component.js"),
-    compiler: rolldown,
   });
   for (const specifier of [...graph.sharedSpecifiers, "@flame/runtime-client"])
     assert.equal(

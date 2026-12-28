@@ -48,6 +48,7 @@ export function createConsumerLock(rootLock, consumer, artifacts) {
       integrity,
       dependencies: manifest.dependencies,
       peerDependencies: manifest.peerDependencies,
+      peerDependenciesMeta: manifest.peerDependenciesMeta,
     };
     // A workspace can use a different version than the one hoisted at root.
     // Its nested selections move with it when the tarball replaces the link.

@@ -89,6 +89,15 @@ func copyProjectPackage(ctx context.Context, project, destination string) error 
 	return nil
 }
 
+func buildNodeFixture(t *testing.T, entry, directory string) {
+	t.Helper()
+	const fixtures = "../testsupport/testdata"
+	build := exec.CommandContext(t.Context(), "node", filepath.Join(fixtures, "build-backend.mjs"), filepath.Join(fixtures, entry), directory)
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build %s: %s: %v", entry, output, err)
+	}
+}
+
 // packageWithBackendFixture is the package of a first-party plugin whose Node
 // backend was built from another entry.
 func packageWithBackendFixture(t *testing.T, plugin, entry string) string {
@@ -100,11 +109,7 @@ func packageWithBackendFixture(t *testing.T, plugin, entry string) string {
 	if err := os.RemoveAll(filepath.Join(source, "backend")); err != nil {
 		t.Fatal(err)
 	}
-	build := exec.CommandContext(t.Context(), "node", "../../../sdk/typescript/backend/testing/build.mjs",
-		filepath.Join(source, "backend"), filepath.Join("../testsupport/testdata", entry))
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build the backend of %s: %s: %v", plugin, output, err)
-	}
+	buildNodeFixture(t, entry, filepath.Join(source, "backend"))
 	authorPluginPackage(t, source)
 	return source
 }

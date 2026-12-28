@@ -2,15 +2,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import { dirname, extname, join, resolve } from "node:path";
 import { parseSync, transform } from "rolldown/utils";
-
-const SPECIFIER_FIELDS = new Map([
-  ["ImportDeclaration", "source"],
-  ["ExportAllDeclaration", "source"],
-  ["ExportNamedDeclaration", "source"],
-  ["ImportExpression", "source"],
-  ["TSImportType", "source"],
-  ["TSExternalModuleReference", "expression"],
-]);
+import { literalImports } from "@flame/plugin-build/imports";
 
 function packageName(specifier) {
   if (isBuiltin(specifier) || specifier.startsWith(".")) return;
@@ -48,43 +40,16 @@ function testEnvironment(program, comments) {
 function fileDependencies(code, filename, lang, test = false) {
   const found = new Set();
   const relative = new Set();
-  const add = (source) => {
-    if (source?.type !== "Literal" || typeof source.value !== "string")
-      throw new Error(
-        `author import must name a build-time module: ${filename}`,
-      );
-    if (source.value.startsWith(".")) relative.add(source.value);
-    const name = packageName(source.value);
-    if (name) found.add(name);
-  };
-  const requireSpecifier = (node) => {
-    if (
-      node.type !== "CallExpression" ||
-      node.callee.type !== "Identifier" ||
-      node.callee.name !== "require"
-    )
-      return undefined;
-    if (node.arguments.length !== 1)
-      throw new Error(`invalid author require: ${filename}`);
-    return node.arguments[0];
-  };
-  function visit(node) {
-    if (!node || typeof node !== "object") return;
-    const field = SPECIFIER_FIELDS.get(node.type);
-    const specifier = field ? node[field] : requireSpecifier(node);
-    if (specifier) add(specifier);
-    for (const [key, child] of Object.entries(node)) {
-      if (["loc", "start", "end"].includes(key)) continue;
-      if (Array.isArray(child)) child.forEach(visit);
-      else visit(child);
-    }
-  }
   const parsed = parseSync(filename, code, { lang });
   if (parsed.errors.length)
     throw new Error(`author source parsing failed: ${filename}`, {
       cause: parsed.errors,
     });
-  visit(parsed.program);
+  for (const id of literalImports(parsed.program, filename)) {
+    if (id.startsWith(".")) relative.add(id);
+    const name = packageName(id);
+    if (name) found.add(name);
+  }
   if (test) {
     const environment = testEnvironment(parsed.program, parsed.comments);
     if (environment) found.add(environment);

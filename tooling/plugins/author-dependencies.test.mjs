@@ -125,7 +125,7 @@ test("author SDK subpath imports include packed dependency and peer closure", ()
   project(
     {
       "component/component.ts":
-        'import type { ComponentProps } from "@flame/component-sdk"; export const builder = import("@flame/component-sdk/build");',
+        'import type { PluginComponentProps } from "@flame/component-sdk"; export const reference = import("@flame/component-sdk/view-reference");',
     },
     async (source) => {
       const packages = [
@@ -369,5 +369,42 @@ test("a helper reached from production is a production module even when tests us
           required: [],
         }),
         /author source imports undeclared dependency: @modelcontextprotocol\/sdk/,
+      ),
+  ));
+
+test("an author kit includes literal dependencies behind type assertions", () =>
+  project(
+    {
+      "backend/start.ts":
+        'export const load = () => (require as NodeRequire)("marked");',
+    },
+    async (source) => {
+      const kit = await authorDependencies({
+        source,
+        manifest,
+        lock,
+        packages: [],
+        required: [],
+      });
+      assert.deepEqual(kit.dependencies, { marked: "18.1.1" });
+    },
+  ));
+
+test("a computed request fails while collecting author dependencies", () =>
+  project(
+    {
+      "backend/start.ts":
+        "export const load = (name: string) => require!(name);",
+    },
+    (source) =>
+      assert.rejects(
+        authorDependencies({
+          source,
+          manifest,
+          lock,
+          packages: [],
+          required: [],
+        }),
+        /start\.ts: require must name a build-time module/,
       ),
   ));

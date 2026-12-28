@@ -1,4 +1,3 @@
-import protocol from "@flame/backend-sdk/protocol" with { type: "json" };
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
@@ -17,8 +16,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildPlugin } from "./build.mjs";
-import { buildBackend } from "@flame/backend-sdk/build";
-import { rolldown } from "rolldown";
+import { buildBackend } from "@flame/plugin-build/backend";
 
 test("exported native author plans load without a Node backend SDK", async () => {
   const root = await mkdtemp(join(tmpdir(), "flame-native-author-"));
@@ -75,10 +73,8 @@ test("managed release bytes are independent of the checkout name", async () => {
     await mkdir(project);
     await writeFile(input, 'export default { name: "example" };\n');
     await buildBackend({
-      target: protocol.constants.nodeTarget,
       input,
       directory,
-      compiler: rolldown,
     });
     const files = new Map();
     for (const file of await readdir(directory))
@@ -113,6 +109,11 @@ for (const [kind, content, problem] of [
     "const name=process.env.MODULE; require(name);",
     /require must name/,
   ],
+  [
+    "a typed computed require",
+    "const name=process.env.MODULE; require!(name);",
+    /require must name/,
+  ],
   ["native addon", 'import "./binding.node";', /native addons/],
 ])
   test(`portable backend refuses ${kind} before publication`, async () => {
@@ -122,10 +123,8 @@ for (const [kind, content, problem] of [
       await writeFile(input, content + "\nexport default {};\n");
       await assert.rejects(
         buildBackend({
-          target: protocol.constants.nodeTarget,
           input,
           directory: join(directory, "output"),
-          compiler: rolldown,
         }),
         problem,
       );

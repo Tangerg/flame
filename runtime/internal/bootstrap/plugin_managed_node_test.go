@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,10 +24,7 @@ import (
 
 func TestManagedNodeInstalledOperationAndOrdinaryToolUseTheirCallingHost(t *testing.T) {
 	source := t.TempDir()
-	build := exec.CommandContext(t.Context(), "node", "../../../sdk/typescript/backend/testing/build.mjs", source, "../../../runtime/internal/testsupport/testdata/managed-backend.ts")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build managed fixture: %s: %v", output, err)
-	}
+	buildNodeFixture(t, "managed-backend.ts", source)
 	method, err := frame.NewTypedMethod[protocol.UsageReportRequest, framevalue.JSON](frame.MethodConfig{Name: "fixture.usage", Kind: frame.Query, Target: extension.ScopeInstallation, Description: "Read core accounting through the calling host."})
 	if err != nil {
 		t.Fatal(err)

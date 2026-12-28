@@ -78,6 +78,7 @@
   },
   "devDependencies": {
     "@babel/core": "^8.1.9",
+    "@flame/plugin-build": "*",
     "@stylexjs/stylex": "^0.19.2",
     "@stylexjs/unplugin": "^0.19.2",
     "@tanstack/react-devtools": "^0.10.17",

@@ -2,28 +2,18 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import { basename, dirname, extname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import profile from "./runtime-profile.generated.json" with { type: "json" };
-export const HOST_MODULES = Object.freeze(profile.modules);
-export const HOST_MODULE_PROFILE = profile.profile;
-export const BROWSER_TARGETS = Object.freeze([...profile.browserTargets]);
+import { Visitor } from "rolldown/utils";
+import profile from "@flame/component-sdk/profile" with { type: "json" };
+import { compile } from "./compile.mjs";
 
-export async function buildComponent({
-  input,
-  output,
-  compiler,
-  expectedExports,
-}) {
-  if (typeof compiler !== "function")
-    throw new TypeError("component compiler is required");
+const trailingSpace = /[ \t]+\r?\n/;
+
+export async function buildComponent({ input, output, expectedExports }) {
   if (typeof output !== "string" || extname(output) !== ".js")
     throw new TypeError("component output must name a .js file");
   if (expectedExports !== undefined && !Array.isArray(expectedExports))
     throw new TypeError("expected component exports must be an array");
-  const { code, graph } = await compileComponent(
-    input,
-    basename(output),
-    compiler,
-  );
+  const { code, graph } = await compileComponent(input, basename(output));
   const exports = graph.modules[0].exports;
   if (
     expectedExports !== undefined &&
@@ -42,14 +32,14 @@ export async function buildComponent({
   return { exports, graph };
 }
 
-async function compileComponent(input, filename, compiler) {
-  const bundle = await compiler({
+async function compileComponent(input, filename) {
+  const bundle = await compile({
     input,
     platform: "browser",
     moduleTypes: { ".png": "dataurl" },
-    external: (id) => HOST_MODULES.includes(id),
+    external: (id) => profile.modules.includes(id),
     transform: {
-      target: BROWSER_TARGETS,
+      target: profile.browserTargets,
       jsx: { runtime: "automatic", development: false },
       define: { "process.env.NODE_ENV": JSON.stringify("production") },
     },
@@ -78,32 +68,26 @@ async function compileComponent(input, filename, compiler) {
         name: "flame-component-literal-whitespace",
         generateBundle(_options, outputs) {
           for (const output of Object.values(outputs)) {
-            if (output.type !== "chunk") continue;
+            if (output.type !== "chunk" || !trailingSpace.test(output.code))
+              continue;
             const edits = [];
-            const visit = (node, parent) => {
-              if (!node || typeof node !== "object") return;
-              if (
-                node.type === "TemplateLiteral" &&
-                node.expressions.length === 0 &&
-                parent?.type !== "TaggedTemplateExpression" &&
-                /[ \t]+\r?\n/.test(node.quasis[0].value.raw)
-              ) {
-                // Literal whitespace is data; escape it without trimming the captured value.
-                edits.push({
-                  start: node.start,
-                  end: node.end,
-                  text: JSON.stringify(node.quasis[0].value.cooked),
-                });
-                return;
-              }
-              for (const [key, child] of Object.entries(node)) {
-                if (["loc", "start", "end"].includes(key)) continue;
-                if (Array.isArray(child))
-                  child.forEach((value) => visit(value, node));
-                else visit(child, node);
-              }
-            };
-            visit(this.parse(output.code));
+            // Tags observe the raw text. Escape only ordinary string data.
+            const tagged = new Set();
+            new Visitor({
+              TaggedTemplateExpression({ quasi }) {
+                tagged.add(quasi);
+              },
+              TemplateLiteral(node) {
+                if (node.expressions.length || tagged.has(node)) return;
+                const { raw, cooked } = node.quasis[0].value;
+                if (trailingSpace.test(raw))
+                  edits.push({
+                    start: node.start,
+                    end: node.end,
+                    text: JSON.stringify(cooked),
+                  });
+              },
+            }).visit(this.parse(output.code));
             for (const edit of edits.toSorted(
               (left, right) => right.start - left.start,
             ))
@@ -123,66 +107,8 @@ async function compileComponent(input, filename, compiler) {
           if (kind === "import-statement" && isBuiltin(id))
             return { id, external: true };
         },
-        moduleParsed(info) {
-          if (
-            info.code === null ||
-            info.id.endsWith(".json") ||
-            info.id.endsWith(".png")
-          )
-            return;
-          const ast = this.parse(info.code, {
-            lang: info.id.endsWith(".tsx")
-              ? "tsx"
-              : info.id.endsWith(".jsx")
-                ? "jsx"
-                : /\.[cm]?ts$/.test(info.id)
-                  ? "ts"
-                  : "js",
-          });
-          const visit = (node) => {
-            if (!node || typeof node !== "object") return;
-            if (
-              node.type === "ImportExpression" &&
-              (node.source.type !== "Literal" ||
-                typeof node.source.value !== "string")
-            )
-              throw new Error(
-                "component dynamic imports must name a build-time module",
-              );
-            if (
-              node.type === "CallExpression" &&
-              node.callee.type === "Identifier" &&
-              node.callee.name === "require" &&
-              (node.arguments.length !== 1 ||
-                node.arguments[0].type !== "Literal" ||
-                typeof node.arguments[0].value !== "string")
-            )
-              throw new Error(
-                "component require must name a build-time module",
-              );
-            for (const [key, child] of Object.entries(node)) {
-              if (["loc", "start", "end"].includes(key)) continue;
-              if (Array.isArray(child)) child.forEach(visit);
-              else visit(child);
-            }
-          };
-          visit(ast);
-        },
       },
     ],
-    onwarn(warning, report) {
-      if (
-        warning.code === "UNRESOLVED_IMPORT" ||
-        warning.code === "UNRESOLVED_ENTRY"
-      )
-        throw new Error(warning.message);
-      if (
-        warning.code === "MODULE_LEVEL_DIRECTIVE" &&
-        warning.message.includes("use client")
-      )
-        return;
-      report(warning);
-    },
   });
   try {
     const { output } = await bundle.generate({
@@ -211,14 +137,14 @@ async function compileComponent(input, filename, compiler) {
       ...new Set([...module.imports, ...module.dynamicImports]),
     ].sort();
     for (const dependency of sharedSpecifiers) {
-      if (!HOST_MODULES.includes(dependency))
+      if (!profile.modules.includes(dependency))
         throw new Error(
           `could not resolve ${dependency} for browser component output`,
         );
     }
     const graph = {
       schemaVersion: profile.moduleGraph.schemaVersion,
-      runtimeProfile: HOST_MODULE_PROFILE,
+      runtimeProfile: profile.profile,
       entry: filename,
       modules: [module],
       sharedSpecifiers,

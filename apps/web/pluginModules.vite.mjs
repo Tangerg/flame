@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { HOST_MODULES } from "@flame/component-sdk/build";
+import profile from "@flame/component-sdk/profile" with { type: "json" };
 
 const prefix = "virtual:flame-plugin-module:";
 const require = createRequire(import.meta.url);
@@ -20,7 +20,7 @@ export function pluginModules() {
     name: "flame-public-plugin-modules",
     configResolved(value) {
       config = value;
-      modules = [...HOST_MODULES];
+      modules = profile.modules.toSorted();
       for (const module of modules) {
         if (!reactModules.has(module)) continue;
         namedExports.set(

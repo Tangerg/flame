@@ -163,14 +163,8 @@ async function buildNativeBackend(entry, { source, output, os, arch }) {
 }
 
 async function buildNodeBackend(entry, { source, output }) {
-  const { default: protocol } = await import("@flame/backend-sdk/protocol", {
-    with: { type: "json" },
-  });
-  const { buildBackend } = await import("@flame/backend-sdk/build");
-  const { rolldown } = await import("rolldown");
+  const { buildBackend } = await import("@flame/plugin-build/backend");
   await buildBackend({
-    target: protocol.constants.nodeTarget,
-    compiler: rolldown,
     input: join(source, entry.slice(0, -4) + ".ts"),
     directory: dirname(join(output, entry)),
     entryFileName: basename(entry),
@@ -202,12 +196,8 @@ export async function buildDeclaredComponent({ project, resources }) {
   if (entries.size !== 1)
     throw new Error("component contributions must share one declared entry");
   const [entry] = entries;
-  const [{ rolldown }, { buildComponent }] = await Promise.all([
-    import("rolldown"),
-    import("@flame/component-sdk/build"),
-  ]);
+  const { buildComponent } = await import("@flame/plugin-build/component");
   await buildComponent({
-    compiler: rolldown,
     input: join(project, "component/component.tsx"),
     output: await resolvePackageResource(resources, entry),
     expectedExports: components.map((component) => component.export),

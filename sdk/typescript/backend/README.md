@@ -150,18 +150,16 @@ cursors match `CURSOR_PATTERN` and stay valid when an entry is removed.
 List streaming queries that start each subscription with a full snapshot
 in the descriptor's `snapshotStreams`. This promise participates in identity.
 
-Build with the compiler provided by the Flame authoring project:
+Use `@flame/plugin-build` as a development dependency alongside the
+Backend SDK. The [builder](../build/backend.mjs) uses this SDK's
+bootstrap and Node target.
 
 ```js
-import { rolldown } from "rolldown";
-import { buildBackend } from "@flame/backend-sdk/build";
-import protocol from "@flame/backend-sdk/protocol" with { type: "json" };
+import { buildBackend } from "@flame/plugin-build/backend";
 
 await buildBackend({
   input: absoluteSource,
   directory: absoluteOutput,
-  compiler: rolldown,
-  target: protocol.constants.nodeTarget,
 });
 ```
 

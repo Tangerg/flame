@@ -6,13 +6,11 @@
     ".": "./src/index.ts",
     "./sqlite": "./src/sqlite/index.ts",
     "./start": "./src/start.ts",
-    "./protocol": "./src/protocol.generated.json",
-    "./build": "./build.mjs"
+    "./protocol": "./src/protocol.generated.json"
   },
   "files": [
     "src",
-    "README.md",
-    "build.mjs"
+    "README.md"
   ],
   "dependencies": {
     "@frame/sdk": "https://github.com/Tangerg/frame/releases/download/v0.32.1/frame-sdk-0.32.1.tgz"
