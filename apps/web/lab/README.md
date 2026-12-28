@@ -427,8 +427,10 @@ captured link:
   that three uses cost exactly 0.3 credits. Both the change and remainder
   are zero. Compare two and four. Clear the input, reset and finish.
   The grouped sum is 0.3 and 1.005 rounds to 1.01.
-- In `journey` use arrows and click the last step, then play, pause and
-  reset. The explanation, radio choice and copied sentence must agree.
+- Open `journey` at wide and narrow widths. Focus the last step as soon
+  as it appears. Check that a wide row or narrow column stays in place.
+  Use the arrow keys, click the last step, then play, pause and reset.
+  The explanation, radio choice and copied sentence must agree.
   Resize with keyboard focus on a step and review at 320 px with large text.
 - In `trail` change the vertical radius and sweep direction. Check the starting
   point at 0°, bottom at 90°, top at −90° and closed trails at ±360°.

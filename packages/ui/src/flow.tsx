@@ -160,10 +160,12 @@ export function Flow({
   const font = useFontSize();
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width);
-    });
-    observer.observe(root.current!);
+    const container = root.current!;
+    const measure = () => setWidth(container.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    // A step can already have focus by the first resize notification.
+    measure();
     return () => observer.disconnect();
   }, []);
   const stacked = width < items.length * 6 * font;
