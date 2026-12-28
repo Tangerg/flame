@@ -9,6 +9,7 @@ import {
   Toolbar,
   useCopy,
   type ReviewFile,
+  type ReviewView,
 } from "@flame/ui";
 import type { VisualDiff } from "./visualDiff";
 
@@ -36,13 +37,9 @@ export function ChangesToolbar({
   onMode,
   accepted,
   files,
-  onJump,
-  onFind,
-  split,
-  onSplit,
+  view,
   refreshing,
   onRefresh,
-  onFoldsChange,
   openTerminal,
 }: {
   t: Translate;
@@ -52,13 +49,9 @@ export function ChangesToolbar({
   accepted: VisualDiff | undefined;
   /** The files on the page, which stay there while another comparison is read. */
   files: readonly ReviewFile[];
-  onJump(path: string): void;
-  onFind(): void;
-  split: boolean;
-  onSplit(split: boolean): void;
+  view: ReviewView;
   refreshing: boolean;
   onRefresh(): void;
-  onFoldsChange(folds: ReadonlyMap<string, boolean>): void;
   openTerminal?: () => void;
 }) {
   const copyPatch = useCopy(accepted?.patch ?? "", t("patch.copy"));
@@ -85,11 +78,7 @@ export function ChangesToolbar({
             fold: t("files.fold"),
             unfold: t("files.unfold"),
           }}
-          onJump={onJump}
-          onFind={onFind}
-          split={split}
-          onSplitChange={onSplit}
-          onFoldsChange={onFoldsChange}
+          view={view}
           menuPending={refreshing}
           menu={
             <>

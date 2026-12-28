@@ -126,7 +126,7 @@ promise settles.
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
-| Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, folds, what each note is about and its text                                    |
+| Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
 | Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
@@ -390,9 +390,12 @@ Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value
 can share the available width independently and wrap when needed.
 
-Pass `draft` to `ReviewNoteEditor` for an unsaved note. Escape then closes only
-an empty editor, even after leaving the review and returning. Keep the text and
-its position together until the save is confirmed or the reader cancels.
+Give `ReviewNoteEditor` the draft in `text` and the last saved note in
+`savedText` (empty for a new note). Escape closes only an unchanged editor,
+including after reopening a file. Keep the draft with its line until the save
+is confirmed or the reader cancels. Call `view.focusNote(id)` before opening
+a note or editor, and pass `takesFocus={view.takesFocus(id)}` to both. That
+request applies once, even if a long file renders the note several times.
 
 Give `CommentThread` messages in reading order. The closed row shows an excerpt
 of the opening comment and the time of the last message. The open thread shows
@@ -590,8 +593,12 @@ line number and takes focus when the picker closes. Put additional commands
 in a `Dropdown.Section` of `MoreMenu.Item`s.
 
 `ReviewControls` combines `ReviewJump`, layout, find, wrapping and bulk
-folding. Pass the same files as `ReviewBody` and keep the selected layout
-and folds with the reading position. Move focus to the reader on a jump.
+folding. Share one `useReviewView()` and the same files with `ReviewBody`.
+Keep the view above any switch that hides the reader. Each file supplies its
+default `collapsed` state. Call `view.fold(path, undefined)` to return to that
+default. For a narrow reader the view combines the columns and keeps the
+reader's side-by-side preference for when both fit. To leave the page
+altogether, save `view.bookmark()` and pass it as `initial` on return.
 Use the `actions` slot for visible commands and `menu` for extra menu items.
 With no files, only those commands remain.
 

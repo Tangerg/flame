@@ -1,4 +1,3 @@
-import type { RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { Copy, Refresh, Trash } from "@flame/icons/react";
 import {
@@ -10,9 +9,8 @@ import {
   SegmentedControl,
   Tooltip,
   type ReviewFile,
-  type ReviewReader,
+  type ReviewView,
 } from "@flame/ui";
-import type { ReadingPlace } from "./changes";
 import type { Version } from "./operations";
 import { shortCommit } from "./references";
 
@@ -23,8 +21,7 @@ export function ReviewToolbar({
   part,
   onPart,
   files,
-  place,
-  reader,
+  view,
   versions,
   selected,
   onVersion,
@@ -38,8 +35,7 @@ export function ReviewToolbar({
   onPart(part: Part): void;
   /** The files on the page. */
   files: readonly ReviewFile[];
-  place: ReadingPlace;
-  reader: RefObject<ReviewReader | null>;
+  view: ReviewView;
   versions: readonly Version[];
   selected: Version | undefined;
   onVersion(id: string): void;
@@ -96,14 +92,7 @@ export function ReviewToolbar({
           fold: t("files.fold"),
           unfold: t("files.unfold"),
         }}
-        onJump={(path) => {
-          reader.current?.focus();
-          reader.current?.reveal(path);
-        }}
-        onFind={() => reader.current?.find?.()}
-        split={place.split}
-        onSplitChange={place.setSplit}
-        onFoldsChange={place.setFolds}
+        view={view}
         actions={
           selected && (
             <Tooltip.Button

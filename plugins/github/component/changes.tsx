@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -22,7 +21,7 @@ import {
   ReviewNoteEditor,
   type DiffLineRange,
   type ReviewFile,
-  type ReviewPosition,
+  useReviewView,
   type ReviewReader,
 } from "@flame/ui";
 import { FileDiff } from "@flame/icons/react";
@@ -35,39 +34,22 @@ import { gitPatch, showsLine } from "./patch";
 import type { Command } from "./useCommand";
 
 const WRITING = "writing";
-const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
 
-/** Where the reader is in the changed files, kept while another part is read. */
-export function useReadingPlace(writing: ReturnType<typeof useFindingDraft>) {
-  const [split, setSplit] = useState(false);
-  const [folds, setFolds] = useState(NO_FOLDS);
-  // The finding whose line the reader asked for.
+export function useReadingPlace(
+  writing: ReturnType<typeof useFindingDraft>,
+  reader: RefObject<ReviewReader | null>,
+) {
+  const view = useReviewView({ reader });
+  const { focusNote } = view;
   const [wanted, setWanted] = useState<string>();
-  // The note that takes the focus as soon as it is on the page.
-  const focusing = useRef<string>(undefined);
-  const position = useRef<ReviewPosition>(undefined);
-  const show = useCallback((finding: string) => {
-    focusing.current = finding;
-    setWanted(finding);
-  }, []);
-  const fold = useCallback(
-    (path: string, folded: boolean) =>
-      setFolds((folds) => new Map(folds).set(path, folded)),
-    [],
+  const show = useCallback(
+    (finding: string) => {
+      focusNote(finding);
+      setWanted(finding);
+    },
+    [focusNote],
   );
-  return {
-    split,
-    setSplit,
-    folds,
-    setFolds,
-    fold,
-    ...writing,
-    wanted,
-    setWanted,
-    show,
-    focusing,
-    position,
-  };
+  return { view, ...writing, wanted, setWanted, show };
 }
 
 export type ReadingPlace = ReturnType<typeof useReadingPlace>;
@@ -97,7 +79,7 @@ function statusOf(
 export function useReviewFiles(
   changed: readonly ChangedFile[] | undefined,
   findings: readonly Finding[],
-  { folds, draft }: ReadingPlace,
+  { draft }: ReadingPlace,
   t: Translate,
 ) {
   const writing = draft?.subject;
@@ -117,8 +99,7 @@ export function useReviewFiles(
         return {
           path,
           patch,
-          collapsed:
-            folds.get(path) ?? (status === "removed" && writing?.path !== path),
+          collapsed: status === "removed" && writing?.path !== path,
           // The viewer tells notes apart by their number. The first one stays the
           // same field, whatever is found meanwhile.
           notes:
@@ -135,13 +116,12 @@ export function useReviewFiles(
             : undefined,
         };
       }) ?? [],
-    [changed, findings, folds, writing, t],
+    [changed, findings, writing, t],
   );
 }
 
 interface DraftProps {
   place: ReadingPlace;
-  reader: RefObject<ReviewReader | null>;
   command: Command;
   onRecord(
     finding: NewFinding,
@@ -152,8 +132,7 @@ interface DraftProps {
 }
 
 export function FindingDraft({
-  place: { draft, keep, focusing, show },
-  reader,
+  place: { draft, keep, view, show },
   command,
   onRecord,
   resume,
@@ -192,7 +171,6 @@ export function FindingDraft({
   return (
     <ReviewNoteEditor
       key={`${path} ${side} ${lines.end}`}
-      draft
       detail={!inline && detail}
       text={text}
       labels={{
@@ -203,17 +181,13 @@ export function FindingDraft({
       }}
       isPending={command.running}
       disabled={command.busy}
-      takesFocus={() => {
-        if (focusing.current !== WRITING) return false;
-        focusing.current = undefined;
-        return true;
-      }}
+      takesFocus={view.takesFocus(WRITING)}
       onTextChange={(text) => keep({ subject, text })}
       onSave={(summary) =>
         onRecord(
           { path, side, summary, line: lines.end },
           (id) => {
-            focusing.current = id;
+            view.focusNote(id);
             keep(undefined);
           },
           (pending) => keep({ ...draft, pending }),
@@ -221,7 +195,7 @@ export function FindingDraft({
       }
       onCancel={() => {
         keep(undefined);
-        reader.current?.focus();
+        view.reader.current?.focus();
       }}
     />
   );
@@ -232,7 +206,6 @@ export function Changes({
   files,
   findings,
   place,
-  reader,
   limitReached,
   feedback,
   command,
@@ -248,10 +221,10 @@ export function Changes({
   feedback: ReactNode;
   onDecide(finding: Finding, opener: HTMLElement): void;
 } & DraftProps) {
-  const { split, fold, draft, keep, wanted, setWanted, focusing, position } =
-    place;
+  const { view, draft, keep, wanted, setWanted } = place;
+  const { reader, fold, focusNote, isCollapsed } = view;
   const writing = draft?.subject;
-  const editor = { place, reader, command, onRecord, t };
+  const editor = { place, command, onRecord, t };
   const [missing, setMissing] = useState<string>();
 
   useEffect(() => {
@@ -262,33 +235,22 @@ export function Changes({
         .map(({ lines }) => ({ file, lines })),
     )[0];
     // Its lines have no place until the file is open.
-    if (noted?.file.collapsed) return fold(noted.file.path, false);
+    if (noted && isCollapsed(noted.file)) return fold(noted.file.path, false);
     setWanted(undefined);
     if (noted) reader.current?.reveal(noted.file.path, noted.lines);
     else setMissing(findings.find(({ id }) => id === wanted)?.path);
-  }, [wanted, changed, files, findings, fold, setWanted, reader]);
-
-  const attach = useCallback(
-    (reading: ReviewReader | null) => {
-      reader.current = reading;
-      return () => {
-        position.current = reading?.position();
-        reader.current = null;
-      };
-    },
-    [reader, position],
-  );
+  }, [wanted, changed, files, findings, fold, setWanted, reader, isCollapsed]);
 
   const writeAbout = useCallback(
     (path: string, lines: DiffLineRange) => {
       // What is being written moves along to another line.
-      focusing.current = WRITING;
+      focusNote(WRITING);
       const previousPath = changed?.find(
         (file) => file.path === path,
       )?.previousPath;
       keep({ subject: { path, previousPath, lines }, text: draft?.text ?? "" });
     },
-    [focusing, changed, keep, draft],
+    [focusNote, changed, keep, draft],
   );
   const comment = useMemo(
     () => ({ label: t("finding.record"), select: writeAbout }),
@@ -297,11 +259,6 @@ export function Changes({
 
   function renderNote(id: string) {
     if (id === WRITING) return <FindingDraft {...editor} inline />;
-    const takesFocus = () => {
-      const takes = focusing.current === id;
-      if (takes) focusing.current = undefined;
-      return takes;
-    };
     const finding = findings.find((finding) => finding.id === id);
     if (!finding) return null;
     const decision = finding.decisions.at(-1);
@@ -319,7 +276,7 @@ export function Changes({
             .filter(Boolean)
             .join(" · ") || undefined
         }
-        takesFocus={takesFocus}
+        takesFocus={view.takesFocus(id)}
         onEdit={(note) => onDecide(finding, note)}
       >
         {finding.summary}
@@ -333,15 +290,12 @@ export function Changes({
   else
     body = (
       <ReviewBody
-        ref={attach}
+        view={view}
         label={t("part.changes")}
         files={files}
-        layout={split ? "split" : "unified"}
-        onCollapsedChange={fold}
         renderNote={renderNote}
         subject={writing}
         comment={comment}
-        position={position.current}
       />
     );
   return (

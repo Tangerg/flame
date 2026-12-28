@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
+  Button,
   CodeBody,
   CodeMenu,
   ReviewBody,
@@ -8,7 +9,9 @@ import {
   ReviewJump,
   Toolbar,
   type ReviewFile,
-  type ReviewReader,
+  ReviewNote,
+  ReviewNoteEditor,
+  useReviewView,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
@@ -127,25 +130,26 @@ function jumpLabels(locale: LabLocale) {
   };
 }
 
+const oneFile = changes.slice(0, 1);
+
 export function ReviewControlsExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  const reader = useRef<ReviewReader>(null);
-  const [split, setSplit] = useState(variant === views.split.id);
-  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const files = useMemo(
-    () =>
-      (variant === views.oneFile.id ? changes.slice(0, 1) : changes).map((file) => ({
-        ...file,
-        collapsed: folds.get(file.path),
-      })),
-    [variant, folds],
-  );
+  const view = useReviewView({ initial: { split: variant === views.split.id } });
+  const files = variant === views.oneFile.id ? oneFile : changes;
+  const collapsed = files.filter(view.isCollapsed).length;
+  const previous = useRef({ split: view.split, collapsed });
+  useEffect(() => {
+    if (previous.current.collapsed !== collapsed) observe("collapsed", collapsed);
+    if (previous.current.split !== view.split) observe("splitChange", view.split);
+    previous.current = { split: view.split, collapsed };
+  }, [view.split, collapsed, observe]);
   return (
     <div {...stylex.props(styles.reader)}>
       <Toolbar
         label={copy.changedFiles}
         actions={
           <ReviewControls
+            view={view}
             files={files}
             labels={{
               jump: jumpLabels(locale),
@@ -156,41 +160,113 @@ export function ReviewControlsExample({ locale, variant, observe }: LabExamplePr
               fold: copy.foldAll,
               unfold: copy.unfoldAll,
             }}
-            split={split}
-            onSplitChange={(next) => {
-              setSplit(next);
-              observe("splitChange", next);
-            }}
-            onJump={(path) => {
-              reader.current?.focus();
-              reader.current?.reveal(path);
-              observe("jump", path);
-            }}
-            onFind={() => {
-              reader.current?.find?.();
-              observe("find");
-            }}
-            onFoldsChange={(next) => {
-              setFolds(next);
-              observe("collapsed", Array.from(next.values()).filter(Boolean).length);
-            }}
           />
         }
       >
         {copy.changedFiles}
       </Toolbar>
+      <ReviewBody view={view} label={copy.changedFiles} files={files} />
+    </div>
+  );
+}
+
+const noteId = "minutes";
+const annotated = changes.map((file, index): ReviewFile =>
+  index === 0
+    ? {
+        ...file,
+        notes: [{ id: noteId, lines: { side: "after", start: 1, end: 1 } }],
+      }
+    : file,
+);
+
+function useComment({ locale, variant, observe }: LabExampleProps, editor = false) {
+  const copy = foundationMessages[locale];
+  const view = useReviewView({ initial: { split: variant === views.split.id } });
+  const [saved, setSaved] = useState(editor ? "" : copy.commentExample);
+  const [editing, setEditing] = useState(editor);
+  const draft = useRef(variant === views.empty.id ? "" : copy.commentExample);
+  const detail = variant === views.editable.id ? "src/trips/speed.ts:1" : undefined;
+  function edit() {
+    draft.current = saved;
+    view.focusNote(noteId);
+    setEditing(true);
+    observe("edit");
+  }
+  function finish(text: string) {
+    setSaved(text);
+    setEditing(false);
+    if (text) view.focusNote(noteId);
+  }
+  const note = editing ? (
+    <ReviewNoteEditor
+      savedText={saved}
+      text={draft.current}
+      detail={detail}
+      labels={{
+        field: copy.commentLabel,
+        placeholder: copy.commentHint,
+        save: copy.commentSave,
+        cancel: copy.cancel,
+      }}
+      isPending={variant === views.pending.id}
+      takesFocus={view.takesFocus(noteId)}
+      onTextChange={(text) => {
+        draft.current = text;
+        observe("textChange", text.length);
+      }}
+      onSave={(text) => {
+        finish(text);
+        observe("save", text.length);
+      }}
+      onCancel={() => {
+        finish(saved);
+        observe("cancel");
+      }}
+    />
+  ) : saved ? (
+    <ReviewNote
+      detail={detail}
+      takesFocus={view.takesFocus(noteId)}
+      onEdit={edit}
+      removal={{
+        label: copy.commentRemove,
+        remove() {
+          finish("");
+          observe("remove");
+        },
+      }}
+    >
+      {saved}
+    </ReviewNote>
+  ) : (
+    <Button size="sm" variant="ghost" autoFocus onClick={edit}>
+      {copy.commentHint}
+    </Button>
+  );
+  return { view, note };
+}
+
+export function ReviewBodyExample(props: LabExampleProps) {
+  const { view, note } = useComment(props);
+  return (
+    <div {...stylex.props(styles.reader)}>
       <ReviewBody
-        ref={reader}
-        label={copy.changedFiles}
-        files={files}
-        layout={split ? "split" : "unified"}
-        onCollapsedChange={(path, collapsed) => {
-          setFolds((current) => new Map(current).set(path, collapsed));
-          observe("collapse", collapsed);
-        }}
+        view={view}
+        label={foundationMessages[props.locale].changedFiles}
+        files={annotated}
+        renderNote={() => note}
       />
     </div>
   );
+}
+
+export function ReviewNoteExample(props: LabExampleProps) {
+  return useComment(props).note;
+}
+
+export function ReviewNoteEditorExample(props: LabExampleProps) {
+  return useComment(props, true).note;
 }
 
 const modules = ["timer", "distance", "hours", "index", "filter", "types", "sort", "calendar"];

@@ -354,6 +354,11 @@ export { ReviewJump } from "./review-jump";
 export { ReviewControls, type ReviewControlsProps } from "./review-controls";
 export { CodeMenu, type CodeMenuProps } from "./code-menu";
 export { ReviewNote, ReviewNoteEditor } from "./review-note";
+export {
+  useReviewView,
+  type ReviewView,
+  type ReviewBookmark,
+} from "./review-view";
 export { CommentThread, type CommentThreadProps } from "./comment-thread";
 export {
   copyText,

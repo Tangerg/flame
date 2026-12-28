@@ -94,7 +94,14 @@ const styles = stylex.create({
   },
   editor: {
     display: "grid",
+    minWidth: 0,
+    gridTemplateColumns: "minmax(0, 1fr)",
     borderRadius: radius.lg,
+    outline: {
+      default: "none",
+      ":has(> textarea:focus-visible)": "var(--focus-ring)",
+    },
+    outlineOffset: "var(--focus-inset-offset)",
     backgroundColor: surface.card,
     boxShadow: "var(--surface-shadow), var(--shadow-raised, 0 0 transparent)",
   },
@@ -151,8 +158,7 @@ export function ReviewNote({
   const note = useRef<HTMLButtonElement>(null);
   const appears = useRef(takesFocus);
   useLayoutEffect(() => {
-    if (appears.current())
-      note.current?.focus({ preventScroll: true, focusVisible: false });
+    if (appears.current()) note.current?.focus({ preventScroll: true });
   }, []);
   return (
     <div data-slot="review-note" {...stylex.props(styles.place, type.uiMd)}>
@@ -189,7 +195,7 @@ export function ReviewNote({
 export function ReviewNoteEditor({
   detail,
   text,
-  draft = false,
+  savedText = "",
   labels,
   isPending = false,
   disabled = false,
@@ -201,7 +207,7 @@ export function ReviewNoteEditor({
   detail?: ReactNode;
   /** What the field starts with. The field then owns what is written in it. */
   text: string;
-  draft?: boolean;
+  savedText?: string;
   labels: { field: string; placeholder: string; save: string; cancel: string };
   /** The note is being saved. The editor stays for the answer. */
   isPending?: boolean;
@@ -213,7 +219,6 @@ export function ReviewNoteEditor({
   onSave(text: string): void;
   onCancel(): void;
 }) {
-  const [started] = useState(draft ? "" : text);
   const [written, setWritten] = useState(text);
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -251,9 +256,8 @@ export function ReviewNoteEditor({
         }}
         onKeyDown={(event) => {
           if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
-          // Nothing written is lost to a key: only an untouched note closes on Escape.
           const closes =
-            event.key === "Escape" && written === started && !isPending;
+            event.key === "Escape" && written === savedText && !isPending;
           const saves =
             event.key === "Enter" && (event.metaKey || event.ctrlKey);
           event.stopPropagation();
@@ -271,7 +275,7 @@ export function ReviewNoteEditor({
           rows={2}
           aria-label={labels.field}
           placeholder={labels.placeholder}
-          disabled={isPending}
+          readOnly={isPending}
           value={written}
           onChange={(event) => {
             setWritten(event.target.value);

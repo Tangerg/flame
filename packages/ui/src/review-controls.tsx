@@ -1,4 +1,5 @@
 import { Columns, Fold, UnfoldVertical } from "@flame/icons/react";
+import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactNode } from "react";
 import { CodeMenu } from "./code-menu";
 import { Dropdown } from "./dropdown";
@@ -6,8 +7,13 @@ import { Icon } from "./font-scale";
 import { MoreMenu } from "./more-menu";
 import { ReviewJump } from "./review-jump";
 import type { ReviewFile } from "./review";
+import type { ReviewView } from "./review-view";
 import { ToggleButton } from "./toggle-button";
 import { Tooltip } from "./tooltip";
+
+const styles = stylex.create({
+  narrow: { display: { default: null, ":not(:focus)": "none" } },
+});
 
 export interface ReviewControlsProps {
   files: readonly ReviewFile[];
@@ -20,11 +26,7 @@ export interface ReviewControlsProps {
     fold: string;
     unfold: string;
   };
-  split: boolean;
-  onSplitChange(split: boolean): void;
-  onFoldsChange(folds: ReadonlyMap<string, boolean>): void;
-  onJump(path: string): void;
-  onFind(): void;
+  view: ReviewView;
   actions?: ReactNode;
   menu?: ReactNode;
   menuPending?: boolean;
@@ -33,32 +35,35 @@ export interface ReviewControlsProps {
 export function ReviewControls({
   files,
   labels,
-  split,
-  onSplitChange,
-  onFoldsChange,
-  onJump,
-  onFind,
+  view,
   actions,
   menu,
   menuPending,
 }: ReviewControlsProps) {
   const reading = files.length > 0;
   const foldable = files.filter(({ patch }) => patch !== undefined);
-  const foldAll = (folded: boolean) =>
-    onFoldsChange(new Map(files.map(({ path }) => [path, folded])));
   return (
     <>
       {reading && (
         <>
-          <ReviewJump files={files} labels={labels.jump} onJump={onJump} />
+          <ReviewJump
+            files={files}
+            labels={labels.jump}
+            onJump={(path) => {
+              view.reader.current?.focus();
+              view.reader.current?.reveal(path);
+            }}
+          />
           <Tooltip>
             <ToggleButton
               aria-label={labels.split}
               variant="ghost"
               size="sm"
               isIconOnly
-              pressed={split}
-              onPressedChange={onSplitChange}
+              aria-disabled={!view.canSplit || undefined}
+              pressed={view.split}
+              onPressedChange={view.canSplit ? view.setSplit : undefined}
+              {...stylex.props(!view.canSplit && styles.narrow)}
             >
               <Icon glyph={Columns} size="md" />
             </ToggleButton>
@@ -71,7 +76,14 @@ export function ReviewControls({
         <CodeMenu
           label={labels.more}
           isPending={menuPending}
-          find={reading ? { label: labels.find, onFind } : undefined}
+          find={
+            reading
+              ? {
+                  label: labels.find,
+                  onFind: () => view.reader.current?.find?.(),
+                }
+              : undefined
+          }
           wrapLabel={reading ? labels.wrap : undefined}
         >
           {foldable.length > 1 && (
@@ -79,14 +91,14 @@ export function ReviewControls({
               <MoreMenu.Item
                 icon={Fold}
                 label={labels.fold}
-                disabled={foldable.every(({ collapsed }) => collapsed)}
-                onClick={() => foldAll(true)}
+                disabled={foldable.every(view.isCollapsed)}
+                onClick={() => view.foldAll(foldable, true)}
               />
               <MoreMenu.Item
                 icon={UnfoldVertical}
                 label={labels.unfold}
-                disabled={!foldable.some(({ collapsed }) => collapsed)}
-                onClick={() => foldAll(false)}
+                disabled={!foldable.some(view.isCollapsed)}
+                onClick={() => view.foldAll(foldable, false)}
               />
             </Dropdown.Section>
           )}

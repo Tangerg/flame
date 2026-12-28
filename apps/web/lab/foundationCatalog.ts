@@ -1258,6 +1258,57 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationReview").then((module) => ({ default: module.ReviewJumpExample })),
   },
   {
+    id: "review-body",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ReviewBody", "zh-CN": "文件对比 ReviewBody" },
+    summary: {
+      en: "Collapse a patch while editing and return to the same draft.",
+      "zh-CN": "编辑时折起文件，再展开接着写。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/review.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.split],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.ReviewBodyExample })),
+  },
+  {
+    id: "review-note",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ReviewNote", "zh-CN": "行内评论 ReviewNote" },
+    summary: {
+      en: "Read a comment in place or with its file and line number.",
+      "zh-CN": "查看行内评论或带文件和行号的评论。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/review-note.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.inline, views.editable],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.ReviewNoteExample })),
+  },
+  {
+    id: "review-note-editor",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ReviewNoteEditor", "zh-CN": "评论编辑器 ReviewNoteEditor" },
+    summary: {
+      en: "Edit, cancel an untouched comment or save with Ctrl or ⌘ and Enter.",
+      "zh-CN": "试写评论，用 Esc 退出未修改的评论，按 Ctrl 或 ⌘ 加回车保存。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/review-note.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.empty, views.retained, views.pending],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.ReviewNoteEditorExample })),
+  },
+  {
     id: "passage-reader",
     kind: "component",
     panel: "foundation",

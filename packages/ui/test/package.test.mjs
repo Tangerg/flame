@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -152,6 +152,28 @@ const ask = disclosure => renderToStaticMarkup(h(RequestCard, {
 }, h('input', {'aria-labelledby': 'birds'})));
 assert.match(ask({}), /aria-expanded="false".*Where did they land.*inert="".*Earlier question.*1 \\/ 2.*Later question.*Continue/);
 assert.doesNotMatch(ask(), /aria-expanded=|inert=/);
+function ReviewPreview({folds}) {
+  const view = useReviewView({initial: {folds}});
+  const files = [
+    {path: 'time.ts', patch: 'Minutes', collapsed: true},
+    {path: 'speed.ts', patch: 'Speed'}
+  ];
+  return h(ReviewBody, {view, files, label: 'Changes'});
+}
+const previous = new Map([['time.ts', false], ['speed.ts', true]]);
+const resumed = renderToStaticMarkup(h(ReviewPreview, {folds: previous}));
+assert.match(resumed, /Minutes/);
+assert.doesNotMatch(resumed, /Speed/);
+const separate = renderToStaticMarkup(h(ReviewPreview));
+assert.match(separate, /Speed/);
+assert.doesNotMatch(separate, /Minutes/);
+const saving = renderToStaticMarkup(h(ReviewNoteEditor, {
+  text: 'local draft', savedText: 'last saved', isPending: true,
+  labels: {field: 'Note', placeholder: 'Add note', save: 'Save', cancel: 'Cancel'},
+  takesFocus: () => false, onTextChange() {}, onSave() {}, onCancel() {}
+}));
+assert.match(saving, /<textarea[^>]*readonly[^>]*>local draft/i);
+assert.doesNotMatch(saving, /<textarea[^>]*disabled|last saved/i);
 const viewMenu = renderToStaticMarkup(h(ChoiceMenu, {
   label: 'View', value: 'current', isPending: true, onValueChange() {},
   options: [{value: 'past', label: 'Earlier'}, {value: 'current', label: 'Today', detail: '12:30'}]
