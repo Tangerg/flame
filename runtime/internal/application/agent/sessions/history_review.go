@@ -71,7 +71,7 @@ func (c *Coordinator) ReviewHistory(ctx context.Context, selection HistorySelect
 		if through.IsZero() {
 			return out, ErrCheckpointUnavailable
 		}
-		out.Evidence, err = c.checkpoints.Review(ctx, selection.SessionID, out.Workspace.Path(), through)
+		out.Evidence, err = c.checkpoints.Review(ctx, selection.SessionID, out.Workspace, through)
 		if err != nil {
 			return out, err
 		}

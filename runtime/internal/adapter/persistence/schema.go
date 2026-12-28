@@ -357,7 +357,7 @@ func currentSchema() []string {
  before_tree TEXT NOT NULL,
  target_tree TEXT NOT NULL,
 			session_id     TEXT    PRIMARY KEY REFERENCES sessions(id) ON DELETE RESTRICT,
-			cwd            TEXT    NOT NULL,
+			workspace_id   TEXT    NOT NULL REFERENCES workspace_roots(id),
 			to_run_id      TEXT    NOT NULL,
 			restore_history INTEGER NOT NULL CHECK (restore_history IN (0,1)),
 			receipt_key    TEXT    NOT NULL UNIQUE REFERENCES idempotency_records(key) ON DELETE RESTRICT,

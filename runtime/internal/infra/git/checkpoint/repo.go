@@ -16,36 +16,22 @@ import (
 const commonExcludes = "node_modules/\n.venv/\nvenv/\n__pycache__/\ndist/\nbuild/\ntarget/\n.next/\n.DS_Store\n"
 
 const (
-	maxSourceAlternatesBytes  = 64 << 10
-	maxSourceAlternates       = 256
-	maxWorkspaceIdentityBytes = 64 << 10
-	workspaceIdentityFile     = "flame-source-workspace"
+	maxSourceAlternatesBytes = 64 << 10
+	maxSourceAlternates      = 256
 )
 
-func (s *Store) ensureRepo(ctx context.Context, sessionID, cwd string) (string, error) {
-	gitDir := s.gitDir(sessionID, cwd)
+func (s *Store) ensureRepo(ctx context.Context, gitDir, cwd string) error {
 	present, err := repoExists(gitDir)
-	if err != nil {
-		return "", err
+	if err != nil || present {
+		return err
 	}
-	if present {
-		matches, err := repositoryMatchesWorkspace(ctx, gitDir, cwd)
-		if err != nil {
-			return "", err
-		}
-		if !matches {
-			return "", errors.New("checkpoint: workspace digest collision")
-		}
-		return gitDir, nil
-	}
-
 	parent := filepath.Dir(gitDir)
 	if err := os.MkdirAll(parent, filesystem.SharedDirectoryMode); err != nil {
-		return "", fmt.Errorf("checkpoint: create repository parent: %w", err)
+		return fmt.Errorf("checkpoint: create repository parent: %w", err)
 	}
 	stagingDir, err := os.MkdirTemp(parent, "."+filepath.Base(gitDir)+".init-")
 	if err != nil {
-		return "", fmt.Errorf("checkpoint: create repository staging directory: %w", err)
+		return fmt.Errorf("checkpoint: create repository staging directory: %w", err)
 	}
 	published := false
 	defer func() {
@@ -59,30 +45,19 @@ func (s *Store) ensureRepo(ctx context.Context, sessionID, cwd string) (string, 
 	}()
 
 	if err := s.git(ctx, stagingDir, cwd, "init", "-q"); err != nil {
-		return "", err
+		return err
 	}
 	if err := s.seedFrom(ctx, stagingDir, cwd); err != nil {
-		return "", err
+		return err
 	}
 	if err := os.WriteFile(filepath.Join(stagingDir, "info", "exclude"), []byte(commonExcludes), filesystem.SharedFileMode); err != nil {
-		return "", fmt.Errorf("checkpoint: write excludes: %w", err)
-	}
-	if err := os.WriteFile(filepath.Join(stagingDir, workspaceIdentityFile), []byte(cwd), filesystem.PrivateFileMode); err != nil {
-		return "", fmt.Errorf("checkpoint: write workspace identity: %w", err)
+		return fmt.Errorf("checkpoint: write excludes: %w", err)
 	}
 	if err := publishRepo(stagingDir, gitDir); err != nil {
-		return "", err
+		return err
 	}
 	published = true
-	return gitDir, nil
-}
-
-func repositoryMatchesWorkspace(ctx context.Context, gitDir, cwd string) (bool, error) {
-	data, err := filesystem.At(filepath.Join(gitDir, workspaceIdentityFile)).Read(ctx, maxWorkspaceIdentityBytes)
-	if err != nil {
-		return false, fmt.Errorf("checkpoint: read workspace identity: %w", err)
-	}
-	return string(data) == cwd, nil
+	return nil
 }
 
 // The staging directory is a sibling of dst so the rename cannot cross

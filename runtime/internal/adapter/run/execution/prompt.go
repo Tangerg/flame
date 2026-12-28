@@ -17,7 +17,7 @@ import (
 )
 
 func (w *WorkingContextComposer) instructions(ctx context.Context, scope runs.ExecutionScope, contributed []PluginContext) (string, error) {
-	sections := []string{strings.TrimSpace(w.config.DistributionInstructions), environmentPrompt(scope.CWD, w.config.Now())}
+	sections := []string{strings.TrimSpace(w.config.DistributionInstructions), environmentPrompt(scope.Directory().Path(), w.config.Now())}
 	if !scope.Project.IsZero() {
 		current, err := w.config.Projects.Get(ctx, scope.Project)
 		if err != nil {

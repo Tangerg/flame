@@ -101,8 +101,8 @@ type Snapshot struct {
 }
 
 type WorkspaceCheckpoints interface {
-	Review(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID) (CheckpointEvidence, error)
-	Restore(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID, approved CheckpointEvidence) error
+	Review(ctx context.Context, sessionID identity.SessionID, root session.Workspace, runID identity.RunID) (CheckpointEvidence, error)
+	Restore(ctx context.Context, sessionID identity.SessionID, root session.Workspace, runID identity.RunID, approved CheckpointEvidence) error
 }
 
 type sandboxDiscarder interface {

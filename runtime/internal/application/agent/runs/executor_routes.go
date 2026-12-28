@@ -69,7 +69,7 @@ func (c *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*e
 		segmentID: spec.SegmentID,
 		rootRunID: spec.RunID,
 		reducer: newReducer(reducerConfig{
-			Opened: opened, WorkspaceCWD: spec.WorkspaceCWD, Isolated: spec.Isolated,
+			Opened: opened, Workspace: spec.Workspace, Isolated: spec.Isolated,
 			Now: c.publications.nowUTC,
 		}),
 	}

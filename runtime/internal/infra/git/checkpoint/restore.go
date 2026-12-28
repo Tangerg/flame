@@ -10,21 +10,20 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/frame/sdk/go"
 )
 
 // Restore also finishes a checkout that was stopped. Every path then holds its
 // approved or its target content, and anything else is new work it must keep.
-func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string, approved Evidence) error {
-	if err := s.checkStorageBoundary(ctx, cwd); err != nil {
-		return err
-	}
-	release, err := s.acquireWorkspace(ctx, sessionID, cwd)
+func (s *Store) Restore(ctx context.Context, sessionID string, root session.Workspace, runID string, approved Evidence) error {
+	gitDir, release, err := s.acquireWorkspace(ctx, sessionID, root)
 	if err != nil {
 		return err
 	}
 	defer release()
-	gitDir := s.gitDir(sessionID, cwd)
+	cwd := root.Path()
 	if err := s.requireBoundary(ctx, gitDir, cwd, runID); err != nil {
 		return err
 	}
@@ -58,6 +57,11 @@ func (s *Store) Restore(ctx context.Context, sessionID, cwd, runID string, appro
 		return ErrChanged
 	}
 	if err := s.checkRestoreConflicts(ctx, gitDir, cwd, tagFor(runID)); err != nil {
+		return err
+	}
+	// The archive above can take time. Git checks content at checkout,
+	// but a different directory can have exactly the approved contents.
+	if err := directoryid.Verify(root); err != nil {
 		return err
 	}
 	// Checkout also checks for changes after the archive and preflight. Unlike
@@ -111,13 +115,6 @@ func (s *Store) requireBoundary(ctx context.Context, gitDir, cwd, runID string) 
 		return err
 	}
 	if !present {
-		return ErrUnavailable
-	}
-	matches, err := repositoryMatchesWorkspace(ctx, gitDir, cwd)
-	if err != nil {
-		return err
-	}
-	if !matches {
 		return ErrUnavailable
 	}
 	if err := s.git(ctx, gitDir, cwd, "rev-parse", "-q", "--verify", "refs/tags/"+tagFor(runID)); err != nil {
@@ -245,16 +242,13 @@ func (s *Store) evidence(ctx context.Context, gitDir, cwd, runID string) (Eviden
 	}
 	return Evidence{Before: strings.TrimSpace(string(current)), Target: strings.TrimSpace(string(target))}, nil
 }
-func (s *Store) Review(ctx context.Context, sessionID, cwd, runID string) (Evidence, error) {
-	if err := s.checkStorageBoundary(ctx, cwd); err != nil {
-		return Evidence{}, err
-	}
-	release, err := s.acquireWorkspace(ctx, sessionID, cwd)
+func (s *Store) Review(ctx context.Context, sessionID string, root session.Workspace, runID string) (Evidence, error) {
+	gitDir, release, err := s.acquireWorkspace(ctx, sessionID, root)
 	if err != nil {
 		return Evidence{}, err
 	}
 	defer release()
-	gitDir := s.gitDir(sessionID, cwd)
+	cwd := root.Path()
 	if err := s.requireBoundary(ctx, gitDir, cwd, runID); err != nil {
 		return Evidence{}, err
 	}

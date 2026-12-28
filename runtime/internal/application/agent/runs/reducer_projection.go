@@ -34,6 +34,6 @@ func (r *reducer) settleItem(p *reduction, settlement transcript.Replacement, pa
 	// Isolated tools mutate their scratch checkout. Only shared workspace changes
 	// need a file invalidation after the commit.
 	if len(paths) > 0 && !r.cfg.Isolated {
-		p.fileChange = &workspace.FileChangeNotice{CWD: r.cfg.WorkspaceCWD, Paths: slices.Clone(paths)}
+		p.fileChange = &workspace.FileChangeNotice{CWD: r.cfg.Workspace.Path(), Paths: slices.Clone(paths)}
 	}
 }

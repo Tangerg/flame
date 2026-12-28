@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
@@ -53,13 +54,15 @@ func TestRestoringAPathDoesNotAuthorizeEditingAnUnreadFile(t *testing.T) {
 	target := filepath.Join(dir, "notes")
 	check(os.WriteFile(target, []byte("first\nA\n"), 0o600))
 	check(os.WriteFile(filepath.Join(dir, "substitute"), []byte("first\nB\n"), 0o600))
-	root, executor, closeFiles, err := openFilesystem(dir)
+	directory, err := directoryid.Bind(dir)
+	check(err)
+	root, executor, closeFiles, err := openFilesystem(directory)
 	check(err)
 	t.Cleanup(func() { check(closeFiles()) })
 	tracker := newReadTracker()
 	session, err := identity.NewSession("local")
 	check(err)
-	ctx := executionctx.WithSessionScope(t.Context(), session, dir)
+	ctx := executionctx.WithSessionScope(t.Context(), session, directory)
 	invoke := func(op tool.Tool, name, args string) error {
 		t.Helper()
 		bound, err := tool.Bind(op)

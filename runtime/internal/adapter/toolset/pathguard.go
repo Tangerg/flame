@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 
@@ -16,7 +17,7 @@ import (
 // so it stays read-only regardless of approval mode.
 var protectedDirs = []string{repository.MetadataDirectory}
 
-func withPathGuard(inner toolcontract.Tool, root *filesystemRoot) toolcontract.Tool {
+func withPathGuard(inner toolcontract.Tool, root *os.Root) toolcontract.Tool {
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 		paths, err := mutationPaths(inner, invocation)
 		if err != nil {
@@ -31,7 +32,7 @@ func withPathGuard(inner toolcontract.Tool, root *filesystemRoot) toolcontract.T
 	})
 }
 
-func guardMutationPath(root *filesystemRoot, path string) (refusal string, ok bool) {
+func guardMutationPath(root *os.Root, path string) (refusal string, ok bool) {
 	resolved, err := resolveRootPath(root, path)
 	if errors.Is(err, fs.ErrPathOutsideRoot) {
 		return fmt.Sprintf("%s is outside the workspace; file tools change only files inside it.", path), false
@@ -39,7 +40,7 @@ func guardMutationPath(root *filesystemRoot, path string) (refusal string, ok bo
 	if err != nil {
 		return fmt.Sprintf("%s cannot be resolved safely: %v", path, err), false
 	}
-	if dir := protectedDirHit(filepath.Join(root.identity, resolved)); dir != "" {
+	if dir := protectedDirHit(filepath.Join(root.Name(), resolved)); dir != "" {
 		return fmt.Sprintf("%s is inside %s, which file tools cannot change; use git through shell instead.", path, dir), false
 	}
 	return "", true

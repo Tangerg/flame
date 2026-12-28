@@ -110,7 +110,7 @@ func (r *RunStore) requireWorkspaceAdmission(ctx context.Context, sessionID iden
 			}
 			return fmt.Errorf("sqlite: read Run workspace: %w", err)
 		}
-		rows, err := connection.QueryContext(ctx, `SELECT session_id, cwd FROM pending_workspace_mutations`)
+		rows, err := connection.QueryContext(ctx, `SELECT session_id, path FROM pending_workspace_mutations JOIN workspace_roots ON id=workspace_id`)
 		if err != nil {
 			return fmt.Errorf("sqlite: inspect pending workspace mutations: %w", err)
 		}

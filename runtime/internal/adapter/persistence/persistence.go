@@ -83,7 +83,7 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 	}
 	db, installations, err := openFrameworkDatabase(ctx, dataDirectory.DatabasePath(), config.ValidateDirectory)
 	if err != nil {
-		return nil, fmt.Errorf("persistence: open %s: %w", dataDirectory.DatabasePath(), err)
+		return nil, fmt.Errorf("could not open the Runtime database in %q: %w. If the schema differs, move this whole folder aside to start with fresh data", dataDirectory.Path(), err)
 	}
 	receipts, err := openIdempotencyStore(ctx, db)
 	if err != nil {

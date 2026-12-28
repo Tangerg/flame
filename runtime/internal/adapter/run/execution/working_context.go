@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/shell"
 	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -42,7 +42,7 @@ type projectReader interface {
 }
 
 type workingContextHookResolver interface {
-	For(ctx context.Context, cwd string) (*apphooks.Bound, error)
+	For(ctx context.Context, location session.Workspace) (*apphooks.Bound, error)
 }
 
 type WorkingContextComposer struct {
@@ -79,9 +79,6 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	if err := input.SessionID.Validate(); err != nil {
 		return runs.WorkingContext{}, fmt.Errorf("execution: working context: %w", err)
 	}
-	if !filepath.IsAbs(input.CWD) {
-		return runs.WorkingContext{}, errors.New("execution: working context requires an absolute CWD")
-	}
 	injected, err := w.promptHookText(ctx, input)
 	if err != nil {
 		return runs.WorkingContext{}, err
@@ -109,7 +106,7 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 // promptHookText is what lifecycle hooks add to the message. A hook can also
 // refuse it.
 func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.WorkingContextInput) (string, error) {
-	bound, err := w.config.Hooks.For(ctx, input.WorkspaceCWD)
+	bound, err := w.config.Hooks.For(ctx, input.Workspace)
 	if err != nil {
 		return "", fmt.Errorf("execution: resolve prompt lifecycle hooks: %w", err)
 	}
@@ -117,16 +114,16 @@ func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.
 	var events []hookdata.Input
 	if input.FirstRun {
 		events = append(events, hookdata.Input{
-			Event: hookdata.SessionStart, SessionID: input.SessionID.String(), CWD: input.CWD,
+			Event: hookdata.SessionStart, SessionID: input.SessionID.String(),
 		})
 	}
 	events = append(events, hookdata.Input{
 		Event: hookdata.UserPromptSubmit, SessionID: input.SessionID.String(),
-		CWD: input.CWD, Prompt: input.Message.Text(),
+		Prompt: input.Message.Text(),
 	})
 	var injected []string
 	for _, event := range events {
-		decision, err := bound.Run(ctx, event)
+		decision, err := bound.Run(ctx, input.Directory(), event)
 		if err != nil {
 			return "", err
 		}
@@ -148,14 +145,13 @@ func (w *WorkingContextComposer) beforeToolUse(
 	ctx context.Context,
 	input toolHookInput,
 ) (toolHookDecision, error) {
-	bound, err := w.config.Hooks.For(ctx, input.WorkspaceCWD)
+	bound, err := w.config.Hooks.For(ctx, input.Workspace)
 	if err != nil {
 		return toolHookDecision{}, fmt.Errorf("execution: resolve pre-Tool hooks: %w", err)
 	}
-	decision, err := bound.Run(ctx, hookdata.Input{
+	decision, err := bound.Run(ctx, input.Directory(), hookdata.Input{
 		Event:     hookdata.PreToolUse,
 		SessionID: input.SessionID.String(),
-		CWD:       input.CWD,
 		Tool: &hookdata.ToolInput{
 			Name:      input.ToolName,
 			Arguments: input.Arguments.Canonical(),
@@ -183,14 +179,13 @@ func (w *WorkingContextComposer) afterToolUse(
 	ctx context.Context,
 	input toolHookInput,
 ) error {
-	bound, err := w.config.Hooks.For(ctx, input.WorkspaceCWD)
+	bound, err := w.config.Hooks.For(ctx, input.Workspace)
 	if err != nil {
 		return fmt.Errorf("execution: resolve post-Tool hooks: %w", err)
 	}
-	_, err = bound.Run(ctx, hookdata.Input{
+	_, err = bound.Run(ctx, input.Directory(), hookdata.Input{
 		Event:     hookdata.PostToolUse,
 		SessionID: input.SessionID.String(),
-		CWD:       input.CWD,
 		Tool: &hookdata.ToolInput{
 			Name:      input.ToolName,
 			Arguments: input.Arguments.Canonical(),
@@ -203,46 +198,46 @@ func (w *WorkingContextComposer) afterToolUse(
 
 func (w *WorkingContextComposer) beforeCompaction(
 	ctx context.Context,
-	sessionID identity.SessionID, cwd string,
+	sessionID identity.SessionID, workspace session.Workspace,
 ) (bool, error) {
-	bound, err := w.config.Hooks.For(ctx, cwd)
+	bound, err := w.config.Hooks.For(ctx, workspace)
 	if err != nil {
 		return false, fmt.Errorf("execution: resolve pre-compaction hooks: %w", err)
 	}
-	decision, err := bound.Run(ctx, hookdata.Input{
-		Event: hookdata.PreCompact, SessionID: sessionID.String(), CWD: cwd,
+	decision, err := bound.Run(ctx, workspace, hookdata.Input{
+		Event: hookdata.PreCompact, SessionID: sessionID.String(),
 	})
 	return err == nil && decision.Verdict != hookdata.CommandDeny, err
 }
 
 func (w *WorkingContextComposer) NotifyWaiting(
 	ctx context.Context,
-	sessionID identity.SessionID, cwd string,
+	sessionID identity.SessionID, workspace session.Workspace,
 ) error {
-	return w.runObserveOnlyHook(ctx, hookdata.Notification, sessionID, cwd, waitingHookReason)
+	return w.runObserveOnlyHook(ctx, hookdata.Notification, sessionID, workspace, waitingHookReason)
 }
 
 func (w *WorkingContextComposer) NotifyStopped(
 	ctx context.Context,
-	sessionID identity.SessionID, cwd string,
+	sessionID identity.SessionID, workspace session.Workspace,
 	outcome runoutcome.Kind,
 ) error {
 	ctx, cancel := context.WithTimeout(ctx, auxiliaryOperationTimeout)
 	defer cancel()
-	return w.runObserveOnlyHook(ctx, hookdata.Stop, sessionID, cwd, string(outcome))
+	return w.runObserveOnlyHook(ctx, hookdata.Stop, sessionID, workspace, string(outcome))
 }
 
 func (w *WorkingContextComposer) runObserveOnlyHook(
 	ctx context.Context,
 	event hookdata.Event,
-	sessionID identity.SessionID, cwd, reason string,
+	sessionID identity.SessionID, workspace session.Workspace, reason string,
 ) error {
-	bound, err := w.config.Hooks.For(ctx, cwd)
+	bound, err := w.config.Hooks.For(ctx, workspace)
 	if err != nil {
 		return fmt.Errorf("execution: resolve lifecycle notification hooks: %w", err)
 	}
-	_, err = bound.Run(ctx, hookdata.Input{
-		Event: event, SessionID: sessionID.String(), CWD: cwd, Reason: reason,
+	_, err = bound.Run(ctx, workspace, hookdata.Input{
+		Event: event, SessionID: sessionID.String(), Reason: reason,
 	})
 	return err
 }

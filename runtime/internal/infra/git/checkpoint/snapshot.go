@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/frame/sdk/go"
 )
 
@@ -21,17 +22,23 @@ const (
 	gitPathRecordSeparator = "\x00"
 )
 
-func (s *Store) Snapshot(ctx context.Context, sessionID, cwd, runID string) error {
-	if err := s.checkStorageBoundary(ctx, cwd); err != nil {
-		return err
-	}
-	release, err := s.acquireWorkspace(ctx, sessionID, cwd)
+func (s *Store) Snapshot(ctx context.Context, sessionID string, root session.Workspace, runID string) error {
+	gitDir, release, err := s.acquireWorkspace(ctx, sessionID, root)
 	if err != nil {
 		return err
 	}
 	defer release()
-	gitDir, err := s.ensureRepo(ctx, sessionID, cwd)
+	// Only a Git repository has a .gitignore to bound the whole-tree add.
+	// A plain directory such as home could stage millions of files.
+	cwd := root.Path()
+	repository, err := s.backend.IsRepo(ctx, cwd)
 	if err != nil {
+		return fmt.Errorf("checkpoint: inspect workspace: %w", err)
+	}
+	if !repository {
+		return nil
+	}
+	if err := s.ensureRepo(ctx, gitDir, cwd); err != nil {
 		return err
 	}
 	if err := s.archiveWorkspace(ctx, gitDir, cwd, "run "+runID); err != nil {

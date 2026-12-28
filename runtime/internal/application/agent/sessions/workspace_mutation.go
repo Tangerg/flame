@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -27,7 +28,7 @@ type WorkspaceRollbackReceipt struct {
 
 type WorkspaceMutation struct {
 	WorkspaceRollbackSpec
-	CWD       string
+	Workspace session.Workspace
 	Operation Maintenance
 }
 

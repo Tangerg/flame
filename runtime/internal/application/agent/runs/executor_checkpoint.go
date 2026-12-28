@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -15,17 +16,22 @@ var ErrExecutorCheckpointNotFound = errors.New("executor checkpoint not found")
 
 var ErrInvalidExecutorCheckpoint = errors.New("invalid executor checkpoint")
 
-// ExecutionScope is where a Run works. CWD follows it into an isolated copy, and
-// WorkspaceCWD stays the Session's own directory.
+// ExecutionScope keeps the Session's binding. Only isolated Runs have a
+// separate directory for their files and commands.
 type ExecutionScope struct {
 	SessionID         identity.SessionID
-	CWD               string
-	WorkspaceCWD      string
+	Workspace         session.Workspace
+	IsolatedCopy      session.Workspace
 	Project           identity.ProjectID
 	GoalIncarnationID goalref.IncarnationID
 }
 
-func (e ExecutionScope) Isolated() bool { return e.CWD != e.WorkspaceCWD }
+func (e ExecutionScope) Directory() session.Workspace {
+	if !e.IsolatedCopy.Empty() {
+		return e.IsolatedCopy
+	}
+	return e.Workspace
+}
 
 type ExecutorCheckpoint struct {
 	// Plugins are the releases that the execution was given.

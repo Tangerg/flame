@@ -125,14 +125,10 @@ func (r Resolver) Resolve(path string) (workspaceapp.Info, error) {
 	return workspace, nil
 }
 
-func (r Resolver) Bind(path string) (session.Workspace, error) {
-	resolved, err := r.ResolveExistingDir(path)
-	if err != nil {
-		return session.Workspace{}, err
-	}
-	id, err := directoryid.Of(resolved)
+func (Resolver) Bind(path string) (session.Workspace, error) {
+	bound, err := directoryid.Bind(path)
 	if err != nil {
 		return session.Workspace{}, unavailableWorkspace(path, err)
 	}
-	return session.NewWorkspace(id, resolved)
+	return bound, nil
 }

@@ -2,13 +2,14 @@ package toolset
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func withPathLock(inner toolcontract.Tool, paths func(toolcontract.Invocation) ([]string, error), locker *keylock.Set, root *filesystemRoot) toolcontract.Tool {
+func withPathLock(inner toolcontract.Tool, paths func(toolcontract.Invocation) ([]string, error), locker *keylock.Set, root *os.Root) toolcontract.Tool {
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 		requested, err := paths(invocation)
 		if err != nil {
@@ -20,7 +21,7 @@ func withPathLock(inner toolcontract.Tool, paths func(toolcontract.Invocation) (
 			if err != nil {
 				return toolcontract.Result{}, err
 			}
-			locked = append(locked, filepath.Join(root.identity, resolved))
+			locked = append(locked, filepath.Join(root.Name(), resolved))
 		}
 		release, err := locker.AcquireAll(ctx, cleanPathList(locked)...)
 		if err != nil {

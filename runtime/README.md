@@ -737,6 +737,12 @@ the original Session. Null `workspaceId` detaches a directory and null
 before execution. History, a Goal or pending work locks the binding. A title
 change on its own remains available.
 
+A Run keeps the directory identity captured by its Session. A file Tool can
+continue to use an open directory handle after a rename. Before starting a
+shell or giving a plugin a workspace path, Runtime checks that the path still
+names the captured directory. An isolated Run binds its private copy separately.
+These checks cannot pin a pathname while another process opens it.
+
 Workspace content search opens candidate files as needed under one captured
 root. Its `remainingPaths` coverage counts uninspected catalog paths, including
 tracked paths whose current existence has yet to be checked. A file or folder
@@ -755,10 +761,12 @@ See [Task worktrees](../plugins/task-worktrees/README.md) and
 [workspace ownership](docs/ARCHITECTURE.md#composition-and-lifecycle).
 
 History rollback restores the captured opening input. A workspace rollback
-also retains a file intent until its receipt commits. Startup finishes a
-retained intent before admitting affected writes. Files changed after the
-interruption are kept, and the rollback then ends as `failed`. Keyed retries
-read their original results, including after a later history change.
+also retains a file intent until its receipt commits. The intent and file
+checkpoints belong to the captured workspace ID. Startup finishes a retained
+intent before admitting affected writes. If the directory was replaced or a
+file now differs from both the reviewed and target versions, the rollback ends
+as `failed` and preserves the new work. Keyed retries read their original
+results, including after a later history change.
 
 ### Shell output
 

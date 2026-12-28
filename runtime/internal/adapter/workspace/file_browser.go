@@ -81,7 +81,7 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 	if cause := frame.ContextError(ctx); cause != nil {
 		return workspaceapp.FileReadResult{}, cause
 	}
-	rootHandle, err := openBoundRoot(root)
+	rootHandle, err := OpenRoot(root)
 	if err != nil {
 		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: open read root: %w", err)
 	}

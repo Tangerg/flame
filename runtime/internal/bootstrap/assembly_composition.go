@@ -20,6 +20,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	gitprocess "github.com/Tangerg/flame/runtime/internal/infra/git/process"
@@ -134,7 +135,7 @@ func buildWorkspaceComposition(ctx context.Context, cfg assemblyConfig) (workspa
 }
 
 type workspaceIsolation interface {
-	Workspace(ctx context.Context, sessionID identity.SessionID, repositoryRoot string) (string, error)
+	Isolate(ctx context.Context, sessionID identity.SessionID, source session.Workspace) (session.Workspace, error)
 	Discard(sessionID identity.SessionID) error
 }
 
@@ -190,7 +191,7 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build hook resolver: %w", err)
 	}
-	hooks, err := apphooks.NewCatalog(workspaceServices.scope, hookResolver, cfg.stores.Trust, policy.invalidations.publish)
+	hooks, err := apphooks.NewCatalog(hookResolver, cfg.stores.Trust, policy.invalidations.publish)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build hook management: %w", err)
 	}

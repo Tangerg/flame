@@ -103,18 +103,20 @@ plugin during a call that never returns to check.
 
 ## Frame refusal of another schema
 
-`sqlite.OpenSchema` of Frame v0.32.1 refuses a database that another build created
-with `use a new file`. The error is not exported, so a caller cannot tell it from
+`sqlite.OpenSchema` and `sqlite.Open` of Frame v0.32.1 refuse a database that another
+build created with `use a new file`. The error is unexported, so a caller cannot tell it from
 a locked or unreadable file. The advice is incomplete as well. SQLite applies a
 `-wal` file that is left beside a new database of the same name, so the whole
 folder has to go.
 
 [Local state](../../apps/cli/internal/adapter/localstate/database.go) of the CLI
 therefore adds to every failure which folder to move away, also where that does
-not help.
+not help. The [Runtime store](../../runtime/internal/adapter/persistence/persistence.go)
+also has to include conditional advice on every open failure. Opening the
+database with a changed owner schema reproduces the same refusal.
 
-Remove that when the error can be matched. Open a database with another table to
-check.
+Limit both messages to schema refusals once the error can be matched. Check a
+changed schema and a locked database separately.
 
 ## Scope Delegate answers
 

@@ -190,25 +190,31 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	defer runAdmission.Discard()
 
 	cmd = preparation.command
+	sess := preparation.session
 	draft := preparation.draft
-	hasRootRun, err := c.rootRuns.HasRootRun(ctx, preparation.session.ID())
+	hasRootRun, err := c.rootRuns.HasRootRun(ctx, sess.ID())
 	if err != nil {
 		return StartResult{}, err
 	}
 	draft.RunID = c.segments.newRunID()
-	history, err := c.conversation.View(ctx, preparation.session.ID())
+	history, err := c.conversation.View(ctx, sess.ID())
 	if err != nil {
 		return StartResult{}, fmt.Errorf(
-			"runs: read conversation for session %q: %w", preparation.session.ID(), err,
+			"runs: read conversation for session %q: %w", sess.ID(), err,
 		)
 	}
-	directory, err := c.executionDirectory(ctx, preparation.session)
-	if err != nil {
+	if err := c.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
 		return StartResult{}, err
 	}
 	draft.ExecutionScope = ExecutionScope{
-		SessionID: preparation.session.ID(), CWD: directory, WorkspaceCWD: preparation.session.Workspace().Path(),
-		Project: preparation.session.Project(), GoalIncarnationID: cmd.GoalIncarnationID,
+		SessionID: sess.ID(), Workspace: sess.Workspace(),
+		Project: sess.Project(), GoalIncarnationID: cmd.GoalIncarnationID,
+	}
+	if sess.Isolated() {
+		draft.IsolatedCopy, err = c.isolation.Isolate(ctx, sess.ID(), sess.Workspace())
+		if err != nil {
+			return StartResult{}, fmt.Errorf("%w: %w", ErrIsolationUnavailable, err)
+		}
 	}
 	composed, err := c.workingContexts.ComposeWorkingContext(ctx, WorkingContextInput{
 		ExecutionScope: draft.ExecutionScope,
@@ -252,15 +258,15 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	createdAt := c.segments.publications.nowUTC()
 	var initial *session.Session
 	if cmd.NewSession != nil {
-		initial = &preparation.session
+		initial = &sess
 	}
 	owner, err := c.segments.openSegment(ctx, segmentSpec{
-		RunID:        runID,
-		SegmentID:    segmentID,
-		SessionID:    preparation.session.ID(),
-		WorkspaceCWD: preparation.session.Workspace().Path(),
-		Isolated:     preparation.session.Isolated(),
-		ExecutorID:   ref.ExecutorID,
+		RunID:      runID,
+		SegmentID:  segmentID,
+		SessionID:  sess.ID(),
+		Workspace:  sess.Workspace(),
+		Isolated:   sess.Isolated(),
+		ExecutorID: ref.ExecutorID,
 		Opening: rootOpening{
 			ModelSelection:    draft.ModelSelection,
 			GoalIncarnationID: cmd.GoalIncarnationID, GoalRevision: cmd.GoalRevision,
@@ -284,9 +290,9 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		},
 	})
 	if err != nil {
-		return StartResult{}, c.resolveOpeningError(ctx, preparation.session.ID(), err)
+		return StartResult{}, c.resolveOpeningError(ctx, sess.ID(), err)
 	}
-	c.segments.publications.publishRunMoved(preparation.session.ID(), runID)
+	c.segments.publications.publishRunMoved(sess.ID(), runID)
 	return StartResult{
 		RunID: runID,
 		Wait: func(ctx context.Context) (*run.Run, error) {
@@ -431,18 +437,4 @@ func (c *Openings) activeRootConflict(ctx context.Context, sessionID identity.Se
 		return nil, err
 	}
 	return &ActiveRunConflictError{Root: *root}, nil
-}
-
-func (c *Openings) executionDirectory(ctx context.Context, sess session.Session) (string, error) {
-	if err := c.sessionReader.RequireWorkspace(sess.Workspace()); err != nil {
-		return "", err
-	}
-	if !sess.Isolated() {
-		return sess.Workspace().Path(), nil
-	}
-	isolated, err := c.isolation.Workspace(ctx, sess.ID(), sess.Workspace().Path())
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrIsolationUnavailable, err)
-	}
-	return isolated, nil
 }

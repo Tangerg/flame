@@ -78,7 +78,7 @@ func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspac
 	if err != nil {
 		return fileCatalog{}, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
 	}
-	handle, err := openBoundRoot(scope.root)
+	handle, err := OpenRoot(scope.root)
 	if err != nil {
 		return fileCatalog{}, fmt.Errorf("open listing root: %w", err)
 	}
@@ -484,7 +484,7 @@ func (c fileCatalog) listEntries(ctx context.Context, backend git.Workspace, pla
 
 // Check the directory through the handle that will service the read. A
 // second path lookup cannot prove which occupant OpenRoot captured.
-func openBoundRoot(workspace session.Workspace) (*os.Root, error) {
+func OpenRoot(workspace session.Workspace) (*os.Root, error) {
 	handle, err := os.OpenRoot(workspace.Path())
 	if err != nil {
 		return nil, err

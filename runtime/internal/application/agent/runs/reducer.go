@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
@@ -19,10 +20,10 @@ var (
 )
 
 type reducerConfig struct {
-	Opened       run.Run
-	WorkspaceCWD string
-	Isolated     bool
-	Now          func() time.Time
+	Opened    run.Run
+	Workspace session.Workspace
+	Isolated  bool
+	Now       func() time.Time
 }
 
 type reducer struct {

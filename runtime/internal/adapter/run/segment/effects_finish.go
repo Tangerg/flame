@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"
@@ -26,7 +27,7 @@ const (
 )
 
 type checkpoints interface {
-	Snapshot(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID) error
+	Snapshot(ctx context.Context, sessionID identity.SessionID, workspace session.Workspace, runID identity.RunID) error
 }
 
 type taskLauncher interface {
@@ -34,8 +35,8 @@ type taskLauncher interface {
 }
 
 type lifecycleNotifier interface {
-	NotifyWaiting(ctx context.Context, sessionID identity.SessionID, cwd string) error
-	NotifyStopped(ctx context.Context, sessionID identity.SessionID, cwd string, outcome runoutcome.Kind) error
+	NotifyWaiting(ctx context.Context, sessionID identity.SessionID, workspace session.Workspace) error
+	NotifyStopped(ctx context.Context, sessionID identity.SessionID, workspace session.Workspace, outcome runoutcome.Kind) error
 }
 
 type FinalizerConfig struct {
@@ -75,12 +76,12 @@ func NewFinalizer(cfg FinalizerConfig) (*Finalizer, error) {
 // The checkpoint is a sequencing fence: admission stays held until it completes so
 // a following run cannot write into this run's snapshot.
 func (f *Finalizer) Finish(ctx context.Context, fin runs.Finish) error {
-	ctx = executionctx.WithSessionScope(ctx, fin.SessionID, fin.WorkspaceCWD)
+	ctx = executionctx.WithSessionScope(ctx, fin.SessionID, fin.Workspace)
 	var errs []error
 	// The stop hook may write files that do not belong to this Run's checkpoint.
-	if !fin.Parked() && fin.WorkspaceCWD != "" {
+	if !fin.Parked() && !fin.Workspace.Empty() {
 		if err := observeFinish(ctx, fin, checkpointMaintenance, func(ctx context.Context) error {
-			return f.snapshot(ctx, fin.SessionID, fin.WorkspaceCWD, fin.RunID)
+			return f.snapshot(ctx, fin.SessionID, fin.Workspace, fin.RunID)
 		}); err != nil {
 			errs = append(errs, err)
 		}
@@ -95,12 +96,12 @@ func (f *Finalizer) Finish(ctx context.Context, fin runs.Finish) error {
 func (f *Finalizer) launchLifecycleNotification(ctx context.Context, fin runs.Finish) error {
 	operation := waitingNotificationTask
 	notify := func(ctx context.Context) error {
-		return f.notifications.NotifyWaiting(ctx, fin.SessionID, fin.WorkspaceCWD)
+		return f.notifications.NotifyWaiting(ctx, fin.SessionID, fin.Workspace)
 	}
 	if outcome, terminal := fin.Outcome(); terminal {
 		operation = stoppedNotificationTask
 		notify = func(ctx context.Context) error {
-			return f.notifications.NotifyStopped(ctx, fin.SessionID, fin.WorkspaceCWD, outcome)
+			return f.notifications.NotifyStopped(ctx, fin.SessionID, fin.Workspace, outcome)
 		}
 	}
 	if !f.tasks.Start(ctx, func(ctx context.Context) {
@@ -142,8 +143,8 @@ func observeMaintenance(
 	return err
 }
 
-func (f *Finalizer) snapshot(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID) error {
-	if err := f.checkpoints.Snapshot(ctx, sessionID, cwd, runID); err != nil {
+func (f *Finalizer) snapshot(ctx context.Context, sessionID identity.SessionID, workspace session.Workspace, runID identity.RunID) error {
+	if err := f.checkpoints.Snapshot(ctx, sessionID, workspace, runID); err != nil {
 		return fmt.Errorf("segment: snapshot workspace for run %q: %w", runID, err)
 	}
 	return nil

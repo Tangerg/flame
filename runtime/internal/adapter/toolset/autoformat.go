@@ -21,7 +21,7 @@ type autoFormatSource struct {
 	info    os.FileInfo
 }
 
-func readAutoFormatFile(ctx context.Context, root *filesystemRoot, executor *fs.LocalExecutor, path string) (autoFormatSource, error) {
+func readAutoFormatFile(ctx context.Context, root *os.Root, executor *fs.LocalExecutor, path string) (autoFormatSource, error) {
 	if err := frame.ContextError(ctx); err != nil {
 		return autoFormatSource{}, err
 	}
@@ -62,7 +62,7 @@ func validateAutoFormatSource(info os.FileInfo) error {
 	return nil
 }
 
-func applyFormattedFile(ctx context.Context, root *filesystemRoot, executor *fs.LocalExecutor, path string, data []byte, source autoFormatSource) error {
+func applyFormattedFile(ctx context.Context, root *os.Root, executor *fs.LocalExecutor, path string, data []byte, source autoFormatSource) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}

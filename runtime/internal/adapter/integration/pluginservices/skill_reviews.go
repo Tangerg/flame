@@ -11,7 +11,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -77,11 +79,14 @@ func (s *SkillGovernance) author(ctx context.Context, choice plugin.BindingChoic
 	return resolved.Required()
 }
 
-func (s *SkillGovernance) SubmitProposal(ctx context.Context, root string, p skills.Proposal) (skills.ProposalRef, error) {
+func (s *SkillGovernance) SubmitProposal(ctx context.Context, location session.Workspace, p skills.Proposal) (skills.ProposalRef, error) {
 	var zero skills.ProposalRef
-	if err := p.Validate(); err != nil {
-		return zero, err
+	if p.Scope == skills.ScopeRepository {
+		if err := directoryid.Verify(location); err != nil {
+			return zero, err
+		}
 	}
+	root := location.Path()
 	propose, err := skillprovider.ProposeMethod()
 	if err != nil {
 		return zero, err

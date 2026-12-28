@@ -8,13 +8,14 @@ import (
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
 
-func (r *Resolver) openDiagnostic(root string, name builtincontract.Name) (_ toolcontract.Tool, _ func() error, err error) {
+func (r *Resolver) openDiagnostic(root session.Workspace, name builtincontract.Name) (_ toolcontract.Tool, _ func() error, err error) {
 	authority, executor, release, err := openFilesystem(root)
 	if err != nil {
 		return nil, nil, fmt.Errorf("toolset: construct direct filesystem executor: %w", err)
@@ -28,10 +29,7 @@ func (r *Resolver) openDiagnostic(root string, name builtincontract.Name) (_ too
 	if err != nil {
 		return nil, nil, err
 	}
-	search, err := newRuntimeSearchTools(root, r.files)
-	if err != nil {
-		return nil, nil, err
-	}
+	search := newRuntimeSearchTools(root, r.files)
 	for _, direct := range []toolcontract.Tool{readTool, search.glob, search.grep} {
 		if direct.Definition().Name == string(name) {
 			return withWorkspacePath(direct, authority), release, nil

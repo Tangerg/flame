@@ -14,6 +14,7 @@ import (
 
 	adapterhooks "github.com/Tangerg/flame/runtime/internal/adapter/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -59,14 +60,18 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bound, err := resolver.For(t.Context(), cfg.defaultWorkspacePath)
+	location, err := directoryid.Bind(cfg.defaultWorkspacePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound, err := resolver.For(t.Context(), location)
 	if err != nil {
 		t.Fatal(err)
 	}
 	writeHookSource(t, cfg.userHome, `{"hooks":[{"event":"PreToolUse","matcher":"shell","inject":"replacement"}]}`)
-	input := hook.Input{Event: hook.PreToolUse, SessionID: "session:hooks", CWD: cfg.defaultWorkspacePath, Tool: &hook.ToolInput{Name: "shell", Arguments: `{"command":"echo original"}`}}
+	input := hook.Input{Event: hook.PreToolUse, SessionID: "session:hooks", Tool: &hook.ToolInput{Name: "shell", Arguments: `{"command":"echo original"}`}}
 	for range 2 {
-		decision, err := bound.Run(t.Context(), input)
+		decision, err := bound.Run(t.Context(), location, input)
 		if err != nil || decision.Verdict != hook.CommandAsk || decision.Reason != "confirm original" || decision.InjectContext != "captured" || decision.RewriteArguments != `{"command":"echo policy"}` {
 			t.Fatalf("captured command changed its result: %+v, %v", decision, err)
 		}
@@ -74,11 +79,11 @@ func TestInstalledHooksRetainRulesAndOriginalCommandReceipt(t *testing.T) {
 	if content, err := os.ReadFile(filepath.Join(cfg.defaultWorkspacePath, "hook-effects")); err != nil || string(content) != "once\n" {
 		t.Fatalf("original command was redispatched: %q %v", content, err)
 	}
-	current, err := resolver.For(t.Context(), cfg.defaultWorkspacePath)
+	current, err := resolver.For(t.Context(), location)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if decision, err := current.Run(t.Context(), input); err != nil || decision.InjectContext != "replacement" {
+	if decision, err := current.Run(t.Context(), location, input); err != nil || decision.InjectContext != "replacement" {
 		t.Fatalf("new discovery did not see the edited source: %+v, %v", decision, err)
 	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(id, false), "disable-released-hooks")

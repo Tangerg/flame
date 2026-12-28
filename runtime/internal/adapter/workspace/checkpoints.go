@@ -8,62 +8,56 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/checkpoint"
 )
 
 type Checkpoints struct {
 	store *checkpoint.Store
-	git   git.Workspace
 }
 
 func OpenCheckpoints(ctx context.Context, checkpointDir string, backend git.Workspace) (*Checkpoints, error) {
 	if checkpointDir == "" || backend.Command.Path() == "" {
-		return &Checkpoints{git: backend}, nil
+		return &Checkpoints{}, nil
 	}
 	store, err := checkpoint.Open(ctx, checkpointDir, backend)
 	if err != nil {
 		return nil, err
 	}
-	return &Checkpoints{store: store, git: backend}, nil
+	return &Checkpoints{store: store}, nil
 }
 
 func (c *Checkpoints) CheckpointsEnabled() bool {
 	return c.store != nil
 }
 
-func (c *Checkpoints) Snapshot(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID) error {
+func (c *Checkpoints) Snapshot(ctx context.Context, sessionID identity.SessionID, root session.Workspace, runID identity.RunID) error {
 	if !c.CheckpointsEnabled() {
 		return nil
 	}
-	// Only a real git repo is checkpointed: its .gitignore bounds the whole-tree git
-	// add, while a non-repo directory such as home would stage millions of files.
-	repository, err := c.git.IsRepo(ctx, cwd)
-	if err != nil {
-		return fmt.Errorf("checkpoints: inspect workspace: %w", err)
-	}
-	if !repository {
-		return nil
-	}
-	return c.store.Snapshot(ctx, sessionID.String(), cwd, runID.String())
+	return c.store.Snapshot(ctx, sessionID.String(), root, runID.String())
 }
 
-func (c *Checkpoints) Review(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID) (sessions.CheckpointEvidence, error) {
+func (c *Checkpoints) Review(ctx context.Context, sessionID identity.SessionID, root session.Workspace, runID identity.RunID) (sessions.CheckpointEvidence, error) {
 	if !c.CheckpointsEnabled() {
 		return sessions.CheckpointEvidence{}, sessions.ErrCheckpointUnavailable
 	}
-	evidence, err := c.store.Review(ctx, sessionID.String(), cwd, runID.String())
+	evidence, err := c.store.Review(ctx, sessionID.String(), root, runID.String())
 	return sessions.CheckpointEvidence(evidence), checkpointError(err)
 }
-func (c *Checkpoints) Restore(ctx context.Context, sessionID identity.SessionID, cwd string, runID identity.RunID, approved sessions.CheckpointEvidence) error {
+
+func (c *Checkpoints) Restore(ctx context.Context, sessionID identity.SessionID, root session.Workspace, runID identity.RunID, approved sessions.CheckpointEvidence) error {
 	if !c.CheckpointsEnabled() {
 		return sessions.ErrCheckpointUnavailable
 	}
-	return checkpointError(c.store.Restore(ctx, sessionID.String(), cwd, runID.String(), checkpoint.Evidence(approved)))
+	return checkpointError(c.store.Restore(ctx, sessionID.String(), root, runID.String(), checkpoint.Evidence(approved)))
 }
+
 func checkpointError(err error) error {
 	switch {
-	case errors.Is(err, checkpoint.ErrChanged):
+	case errors.Is(err, checkpoint.ErrChanged), errors.Is(err, directoryid.ErrChanged):
 		return sessions.ErrWorkspaceChanged
 	case errors.Is(err, checkpoint.ErrUnavailable):
 		return fmt.Errorf("%w: %w", sessions.ErrCheckpointUnavailable, err)

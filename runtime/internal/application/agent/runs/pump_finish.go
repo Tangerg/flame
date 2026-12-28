@@ -116,7 +116,7 @@ func (s *segmentPump) settleMaintenanceFence() {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ownerCtx), runCleanupTimeout)
 	defer cancel()
-	finish := Finish{SessionID: s.spec.SessionID, RunID: s.spec.RunID, WorkspaceCWD: s.spec.WorkspaceCWD}
+	finish := Finish{SessionID: s.spec.SessionID, RunID: s.spec.RunID, Workspace: s.spec.Workspace}
 	if boundary != boundaryParked {
 		terminal := s.owner.terminalRun(s.spec.RunID)
 		if terminal == nil {

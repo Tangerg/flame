@@ -81,7 +81,7 @@ type interactionToolAuthorizer interface {
 }
 
 // An isolated copy was never granted the project's hook trust, so hooks resolve
-// from the WorkspaceCWD.
+// from the Session's workspace.
 type toolHookInput struct {
 	runs.ExecutionScope
 	ToolName    string
