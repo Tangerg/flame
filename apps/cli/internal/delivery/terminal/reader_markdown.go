@@ -108,7 +108,7 @@ func (p *markdownPage) layout(width int) {
 		if height >= 4 {
 			s.rows = s.tableRows(top)
 		}
-		if p.cjk && s.rows == nil && (height > 1 || width > proseColumns) {
+		if s.rows == nil && (width > proseColumns || p.cjk && height > 1) {
 			s.rows, s.margins = s.proseRows(top)
 		}
 		top = s.end

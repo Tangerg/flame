@@ -270,7 +270,7 @@ func (m *markdownBlock) setDocument(doc *markdown.Snapshot) {
 	previous := m.page
 	m.page = nil
 	// Keep the snapshot's own rendering when there is nothing to reflow.
-	if cjk := containsCJK(m.source); cjk || strings.Contains(m.source, "|") {
+	if cjk := containsCJK(m.source); cjk || len(m.source) > proseColumns || strings.Contains(m.source, "|") {
 		m.page = m.markdownPage(doc.Blocks())
 		m.page.cjk = cjk
 		// An unmeasured update has no rows to reuse. Do not retain a chain

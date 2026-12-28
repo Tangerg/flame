@@ -1160,6 +1160,38 @@ func TestInteractiveWideQuotationWrapsOnlyTheProse(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveWideReplyKeepsWordBoundariesInSearchAndQuotes(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 132, Rows: 30}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "explain the final check\r")
+	reply := waitForVisibleTerminalText(t, s, "1. Compare", "every record.", strings.Repeat("0123456789", 10), "completed")
+	x, y := terminalLabelCell(t, reply, "Compare")
+	next, line := terminalLabelCell(t, reply, "every record.")
+	if line != y+1 || next != x {
+		t.Fatalf("expected the continuation at %d,%d, got %d,%d", x, y+1, next, line)
+	}
+	writeTerminalInput(t, s, "draft!\x1b[D\x06confirms every")
+	waitForVisibleTerminalText(t, s, "1/1", "esc cancel")
+	writeTerminalInput(t, s, "\r\tv")
+	waitForVisibleTerminalText(t, s, "esc close", "1/1", "every record.")
+	writeTerminalInput(t, s, "vj")
+	waitForVisibleTerminalText(t, s, "enter quote", "2 rows")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "> Compare", "every record.", "enter send")
+	connection := observePTYRuntime(t, hosted.remote)
+	view := submitPTYTurn(t, s, connection, 2)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const item = "Compare the counts for each phase and keep the original copy until the final check confirms every record."
+	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != "draft\n> "+item+"\n!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveWrappedListKeepsItsMarkersOutOfTheQuote(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 32}, nil)

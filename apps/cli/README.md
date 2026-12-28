@@ -368,9 +368,10 @@ up to 120 cells wide. Markdown source, diffs and logs use the full width.
 In submitted prompts and replies, Flame can wrap Chinese, Japanese and
 Korean text between characters, including inside lists and quotations.
 It keeps closing punctuation with the preceding text when space permits.
-On wide screens, replies wrap these paragraphs at up to 92 cells.
-A submitted line that fits stays on one row. Code blocks, table grids
-and logs can use the full column.
+On wide screens, reply paragraphs use up to 92 cells for Chinese, Japanese
+and Korean text or 96 cells when wrapping whole words.
+A submitted line that fits stays on one row. Long unbroken words, code
+blocks, table grids and logs can use the full column.
 Narrow windows give more of the margins to the conversation. You can
 search across a soft wrap or copy a list item with its original spacing
 and without the list marker.
