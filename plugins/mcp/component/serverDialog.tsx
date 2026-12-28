@@ -40,7 +40,7 @@ export function ServerDialog({
   context,
   settings,
   locale,
-  server,
+  editing,
   finalFocus,
   t,
   onDone,
@@ -50,7 +50,7 @@ export function ServerDialog({
   settings: MCPSettings;
   locale: string;
   /** The one to edit. Without it the dialog adds one. */
-  server?: MCPServer;
+  editing?: { server: MCPServer; latest: MCPServer | undefined };
   finalFocus: FormDialogProps["finalFocus"];
   t: Translate;
   onDone(): void;
@@ -58,10 +58,14 @@ export function ServerDialog({
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
   const [attempted, setAttempted] = useState(false);
+  const server = editing?.server;
   const key = server ? serverKey(server.name) : ADD;
   const edit = state.drafts.get(key) ?? MCPServerEdit.of(server);
   const { fields, problems } = edit;
   const isBusy = settings.busy(key);
+  const changed =
+    !isBusy && editing && editing.latest?.version !== edit.original?.version;
+  const review = changed && editing.latest && edit.onto(editing.latest);
 
   const feedback = state.feedback.get(key);
   const refusal = feedback?.kind === "error" ? feedback.error : undefined;
@@ -108,7 +112,14 @@ export function ServerDialog({
       open
       size="lg"
       title={server ? t("mcp.edit", { server: server.name }) : t("mcp.add")}
+      invalidated={
+        changed &&
+        !review &&
+        t(editing.latest ? "mcp.refused.connection" : "common.confirmRemoved")
+      }
+      description={review && t("mcp.refused.changed")}
       feedback={
+        !review &&
         !refusedField && (
           <CommandFeedback
             context={context}
@@ -119,18 +130,23 @@ export function ServerDialog({
           />
         )
       }
-      submitLabel={t(server ? "common.save" : "mcp.add")}
+      submitLabel={t(
+        review ? "mcp.review" : server ? "common.save" : "mcp.add",
+      )}
       cancelLabel={t("common.cancel")}
       secondaryAction={{
         label: t("mcp.test"),
         onClick: () => attempt(() => void settings.test(context, key, edit)),
         isPending: state.probing.has(key),
-        disabled: isBusy,
+        disabled: isBusy || !!changed,
       }}
       isPending={state.commands.get(key)?.phase === "running"}
       disabled={isBusy}
       finalFocus={finalFocus}
-      onSubmit={() => attempt(() => void save())}
+      onSubmit={() => {
+        if (review) settings.edit(context, key, review);
+        else attempt(() => void save());
+      }}
       onClose={() => {
         settings.discardDraft(context, key);
         onClose();

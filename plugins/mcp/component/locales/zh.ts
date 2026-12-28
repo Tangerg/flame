@@ -19,6 +19,9 @@ export const zh: Record<string, string> = {
   "mcp.signIn": "登录",
   "mcp.signIn.continue": "请在浏览器中完成登录。",
   "mcp.signIn.open": "打开登录页",
+  "mcp.review": "核对更改",
+  "mcp.refused.connection":
+    "无法把连接信息带到新版本。请取消并重新打开服务器，编辑当前连接。",
   "mcp.refused.changed": "这个服务器刚刚被更改。请看过最新内容后再试。",
   "mcp.form.name": "名称",
   "mcp.form.name.missing": "请填写名称。",

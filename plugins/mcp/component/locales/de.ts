@@ -20,6 +20,9 @@ export const de: Record<string, string> = {
   "mcp.signIn": "Anmelden",
   "mcp.signIn.continue": "Schließe die Anmeldung im Browser ab.",
   "mcp.signIn.open": "Anmeldeseite öffnen",
+  "mcp.review": "Änderungen prüfen",
+  "mcp.refused.connection":
+    "Diese Verbindungsdaten lassen sich nicht auf die neue Version übertragen. Brich ab und öffne den Server erneut, um die aktuelle Verbindung zu bearbeiten.",
   "mcp.refused.changed":
     "Dieser Server wurde inzwischen geändert. Prüfe die neueste Version und versuche es erneut.",
   "mcp.form.name": "Name",

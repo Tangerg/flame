@@ -19,6 +19,9 @@ export const ja: Record<string, string> = {
   "mcp.signIn": "サインイン",
   "mcp.signIn.continue": "ブラウザーでサインインを完了してください。",
   "mcp.signIn.open": "サインインページを開く",
+  "mcp.review": "変更を確認",
+  "mcp.refused.connection":
+    "この接続設定は新しいバージョンに引き継げません。キャンセルしてサーバーを開き直し、現在の接続を編集してください。",
   "mcp.refused.changed":
     "このサーバーはその間に変更されました。最新の内容を確認して、もう一度お試しください。",
   "mcp.form.name": "名前",
