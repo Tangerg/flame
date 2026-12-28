@@ -412,14 +412,11 @@ export function Comments(props: CommentProps & { selection?: CommentTarget }) {
             aria-label={t("comments.filter")}
             value={!!all}
             onValueChange={setAll}
-          >
-            <SegmentedControl.Item value={false}>
-              {t("comments.open")}
-            </SegmentedControl.Item>
-            <SegmentedControl.Item value={true}>
-              {t("comments.all")}
-            </SegmentedControl.Item>
-          </SegmentedControl>
+            options={[
+              { value: false, label: t("comments.open") },
+              { value: true, label: t("comments.all") },
+            ]}
+          />
         </Toolbar>
       )}
       {writing && (

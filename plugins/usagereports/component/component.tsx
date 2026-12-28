@@ -103,13 +103,11 @@ function Archive({
               aria-label={t("capture.period.label")}
               value={period}
               onValueChange={setPeriod}
-            >
-              {PERIODS.map((value) => (
-                <SegmentedControl.Item key={value} value={value}>
-                  {t(`period.${value}.window`)}
-                </SegmentedControl.Item>
-              ))}
-            </SegmentedControl>
+              options={PERIODS.map((value) => ({
+                value,
+                label: t(`period.${value}.window`),
+              }))}
+            />
           </Hang>
           <Button
             disabled={busy}

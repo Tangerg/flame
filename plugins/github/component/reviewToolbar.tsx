@@ -54,13 +54,8 @@ export function ReviewToolbar({
           aria-label={t("part.label")}
           value={part}
           onValueChange={onPart}
-        >
-          {PARTS.map((value) => (
-            <SegmentedControl.Item key={value} value={value}>
-              {t(`part.${value}`)}
-            </SegmentedControl.Item>
-          ))}
-        </SegmentedControl>
+          options={PARTS.map((value) => ({ value, label: t(`part.${value}`) }))}
+        />
       )}
       {selected && versions.length > 1 && (
         <ChoiceMenu

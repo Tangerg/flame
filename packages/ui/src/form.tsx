@@ -421,10 +421,11 @@ function FieldBody({
   );
 }
 
-interface SettingProps extends FieldMessages {
+export interface SettingFieldProps extends FieldMessages {
   label: string;
   /** What the setting is for. */
   description?: ReactNode;
+  action?: ReactNode;
   children: ReactNode;
 }
 
@@ -436,7 +437,7 @@ export function SettingField({
   error,
   action,
   children,
-}: SettingProps & { action?: ReactNode }) {
+}: SettingFieldProps) {
   return (
     <BaseField.Root
       data-slot="form-field"
@@ -483,8 +484,8 @@ export function SettingGroup({
   hint,
   error,
   children,
-}: SettingProps) {
-  const group = useGroupMessages(error || hint, Boolean(error));
+}: Omit<SettingFieldProps, "action">) {
+  const group = useGroupMessages(error || hint, Boolean(error), description);
   return (
     <div {...group.root} {...stylex.props(styles.setting)}>
       <div {...stylex.props(styles.settingCopy)}>
@@ -496,7 +497,9 @@ export function SettingGroup({
             {label}
           </span>
         </div>
-        {description && <Metadata>{description}</Metadata>}
+        {description && (
+          <Metadata id={group.descriptionId}>{description}</Metadata>
+        )}
       </div>
       <div {...stylex.props(styles.settingControl, styles.fieldBody)}>
         <div {...stylex.props(styles.settingControls)}>{children}</div>
@@ -600,14 +603,22 @@ export function RangeField({
   );
 }
 
-function useGroupMessages(message: ReactNode, invalid: boolean) {
+function useGroupMessages(
+  message: ReactNode,
+  invalid: boolean,
+  description?: ReactNode,
+) {
   const labelId = useId();
   const messageId = useId();
+  const descriptionId = description ? `${labelId}-description` : undefined;
   return {
+    descriptionId,
     root: {
       role: "group",
       "aria-labelledby": labelId,
-      "aria-describedby": message ? messageId : undefined,
+      "aria-describedby":
+        [descriptionId, message && messageId].filter(Boolean).join(" ") ||
+        undefined,
       "data-slot": "form-field",
       "data-invalid": invalid ? "" : undefined,
     },

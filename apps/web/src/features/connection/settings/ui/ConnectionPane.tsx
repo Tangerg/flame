@@ -337,17 +337,12 @@ export function ConnectionPane() {
                 setMode(next);
                 setFailure(null);
               }}
-            >
-              <SegmentedControl.Item value="direct" ref={registration ? undefined : modeField.ref}>
-                {t("settings.connection.direct")}
-              </SegmentedControl.Item>
-              <SegmentedControl.Item
-                value="registered"
-                ref={registration ? modeField.ref : undefined}
-              >
-                {t("settings.connection.registerRemote")}
-              </SegmentedControl.Item>
-            </SegmentedControl>
+              selectedRef={modeField.ref}
+              options={[
+                { value: "direct", label: t("settings.connection.direct") },
+                { value: "registered", label: t("settings.connection.registerRemote") },
+              ]}
+            />
           </FormField>
           <FormField label={urlField.label} error={urlError && endpointRejectionText(urlError, t)}>
             <Input

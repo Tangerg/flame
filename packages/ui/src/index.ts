@@ -85,7 +85,7 @@ export {
 export {
   SegmentedControl,
   type SegmentedControlProps,
-  type SegmentedControlItemProps,
+  type SegmentOption,
 } from "./segmented-control";
 export { Alert, type AlertProps } from "./alert";
 export { Chip, type ChipProps } from "./chip";
@@ -240,11 +240,13 @@ export {
   RecordForm,
   FormField,
   SettingField,
+  type SettingFieldProps,
   SettingGroup,
   FormGroup,
   RangeField,
   type RangeFieldProps,
 } from "./form";
+export { SettingChoice, type SettingChoiceProps } from "./setting-choice";
 export { refusedControl } from "./form-attempt";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export {

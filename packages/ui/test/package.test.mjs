@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -232,6 +232,26 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+const segments = (value, other) => ({
+  value, options: [{value, label: 'Hide'}, {value: other, label: 'Show', detail: '3', 'aria-label': 'Show three'}],
+  onValueChange() {}
+});
+for (const options of [segments(0, 1), segments(false, true)]) {
+  const radio = renderToStaticMarkup(h(SegmentedControl, options));
+  assert.match(radio, /aria-checked="true"[^>]*>[^]*Hide</);
+  assert.match(radio, /aria-checked="false"[^>]*aria-label="Show three"/);
+  assert.equal((radio.match(/data-slot="item-highlight"/g) ?? []).length, 1);
+  assert.doesNotMatch(renderToStaticMarkup(h(SegmentedControl, {...options, value: null})), /aria-checked="true"|item-highlight/);
+}
+const preference = segmented => renderToStaticMarkup(h(SettingChoice, {label: 'Notes', segmented, ...segments(0, 1)}));
+assert.match(preference(true), /Notes.*role="radiogroup"/);
+assert.match(preference(false), /Notes.*role="combobox".*Hide/);
+const quiet = renderToStaticMarkup(h(SettingGroup, {
+  label: 'Quiet days', description: 'Mute reminders', error: 'Choose a day'
+}, 'Saturday'));
+const describedBy = quiet.match(/aria-describedby="([^"]+)"/)[1].split(' ');
+assert.equal(describedBy.length, 2);
+assert.ok(quiet.includes('id="' + describedBy[0] + '"') && quiet.includes('id="' + describedBy[1] + '"'));
 const fields = (rows, disabled) => renderToStaticMarkup(h(FieldList, {
   rows, disabled, maxRows: 2, createRow: () => '', onRowsChange() {},
   addLabel: 'Add an item', removeLabel: position => 'Remove item ' + position

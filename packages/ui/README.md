@@ -191,6 +191,11 @@ For a text correction, keep the same `FormDialog` open while switching
 between `RevisionChoice` and `TextEditorField`. Bring the chosen text back
 to the editor for review before saving it.
 
+`SegmentedControl` takes an array of `options` with a value, a short label
+and an optional `detail` such as a count. Give an option an `aria-label` when
+the count needs a name. Use `null` until a choice is made. A `selectedRef`
+follows the chosen button as the selection changes.
+
 `ChoiceField` labels its own options. Pass `compact` for short choices.
 Filtering keeps all selections and names those outside the results through
 `search.hiddenSelection`. A `NumberField` reports the displayed text through
@@ -204,11 +209,15 @@ In a `RangeField`, keep `value` at the last accepted number and supply
 `input.edit` while the reader corrects a rejected value. Use the same
 `formatValue` for bounds and corrections.
 
-In a list of settings that apply at once, a `SettingField` puts the name and
-what the setting is for beside its control. Use its `action` for a command
-on that value, such as entering a model name by hand. A `SettingGroup` does so for
-several controls that keep their own names. Both take the messages of a
-`FormField`.
+For settings that apply at once, use `SettingChoice` for one choice. Use
+`segmented` to keep a few short options in view. Otherwise it uses `Select`,
+including search for a growing list. Give it the setting's focus ref to reach
+the chosen segment or the select trigger from search.
+
+Use `SettingField` for one other control beside its name, and `SettingGroup`
+for several controls that keep their own names. All three take a description
+and the messages of a `FormField`. A single setting can have an `action` on
+its value, such as entering a model name by hand.
 
 Wrap the fields of a page in a `Form` whose primary action is the submit
 button. It takes Enter and the focus as a `FormDialog` does. For a live editor

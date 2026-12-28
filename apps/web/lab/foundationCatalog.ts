@@ -207,7 +207,7 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/segmented-control.tsx",
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
-    variants: [views.editable, views.sizes, views.disabled],
+    variants: [views.editable, views.counts, views.sizes, views.disabled],
     load: () =>
       import("./foundationFeedback").then((module) => ({
         default: module.SegmentedControlExample,
@@ -684,6 +684,57 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.editable, views.invalid],
     load: () =>
       import("./foundationComposition").then((module) => ({ default: module.FormExample })),
+  },
+  {
+    id: "setting-choice",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SettingChoice", "zh-CN": "选项设置 SettingChoice" },
+    summary: {
+      en: "Change a setting directly or search a longer list.",
+      "zh-CN": "在行内切换选项，或从较长的列表中搜索。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/setting-choice.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.segmented, views.list, views.searched, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationSettings").then((module) => ({ default: module.SettingChoiceExample })),
+  },
+  {
+    id: "setting-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SettingField", "zh-CN": "单项设置 SettingField" },
+    summary: {
+      en: "Toggle a setting or correct a value beside its name.",
+      "zh-CN": "切换开关，或在设置名称旁修正输入。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/form.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationSettings").then((module) => ({ default: module.SettingFieldExample })),
+  },
+  {
+    id: "setting-group",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SettingGroup", "zh-CN": "组合设置 SettingGroup" },
+    summary: {
+      en: "Change independent controls and check a shared message.",
+      "zh-CN": "分别调整开关，检查整组的提示与错误。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/form.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationSettings").then((module) => ({ default: module.SettingGroupExample })),
   },
   {
     id: "field-list",

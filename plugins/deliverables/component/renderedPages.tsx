@@ -216,14 +216,14 @@ function ReviewForm({
         <SegmentedControl
           value={value.verdict}
           onValueChange={(verdict) => onEdit({ ...value, verdict })}
-        >
-          <SegmentedControl.Item value="changes_requested">
-            {t("review.changes_requested")}
-          </SegmentedControl.Item>
-          <SegmentedControl.Item value="accepted">
-            {t("review.accepted")}
-          </SegmentedControl.Item>
-        </SegmentedControl>
+          options={[
+            {
+              value: "changes_requested",
+              label: t("review.changes_requested"),
+            },
+            { value: "accepted", label: t("review.accepted") },
+          ]}
+        />
       </FormField>
     </CommentForm>
   );

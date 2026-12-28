@@ -86,11 +86,16 @@ const BUTTON_VARIANTS = [
 function SegmentedControlSpecimen() {
   const [value, setValue] = useState("trace");
   return (
-    <SegmentedControl aria-label="Diagnostics" value={value} onValueChange={setValue}>
-      <SegmentedControl.Item value="trace">Trace</SegmentedControl.Item>
-      <SegmentedControl.Item value="metrics">Metrics</SegmentedControl.Item>
-      <SegmentedControl.Item value="logs">Logs</SegmentedControl.Item>
-    </SegmentedControl>
+    <SegmentedControl
+      aria-label="Diagnostics"
+      value={value}
+      onValueChange={setValue}
+      options={[
+        { value: "trace", label: "Trace" },
+        { value: "metrics", label: "Metrics" },
+        { value: "logs", label: "Logs" },
+      ]}
+    />
   );
 }
 
@@ -227,10 +232,11 @@ function AtomsGallery() {
           aria-label="Unavailable diagnostics"
           value="trace"
           onValueChange={noop}
-        >
-          <SegmentedControl.Item value="trace">Trace</SegmentedControl.Item>
-          <SegmentedControl.Item value="metrics">Metrics</SegmentedControl.Item>
-        </SegmentedControl>
+          options={[
+            { value: "trace", label: "Trace" },
+            { value: "metrics", label: "Metrics" },
+          ]}
+        />
         <span id="atoms-disabled-choice">Unavailable choices</span>
         <ChoiceList
           disabled

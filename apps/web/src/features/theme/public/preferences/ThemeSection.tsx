@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { type Scheme } from "@/lib/appearance";
 import { type ColorThemeSpec } from "@/features/theme/public/types";
-import { Select, SettingField } from "@flame/ui";
+import { SettingChoice } from "@flame/ui";
 import { labelText, useT } from "@/lib/i18n/index";
 import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
@@ -98,25 +98,24 @@ export function ThemeSection() {
   const { setTheme } = useAppearanceEdit();
 
   return (
-    <SettingField label={field.label}>
-      <Select
-        ref={field.ref}
-        value={themes.some(({ id }) => id === theme) ? theme : SYSTEM_THEME}
-        onValueChange={setTheme}
-        options={[
-          {
-            value: SYSTEM_THEME,
-            label: t("settings.theme.system"),
-            preview: <SystemSwatch themes={themes} />,
-          },
-          ...themes.map((spec) => ({
-            value: spec.id,
-            label: labelText(spec.label, t),
-            preview: <ThemeSwatch {...previewTokens(spec, themes)} />,
-          })),
-        ]}
-        search={{ label: t("settings.theme.search"), empty: t("settings.theme.search.none") }}
-      />
-    </SettingField>
+    <SettingChoice
+      {...field}
+
+      value={themes.some(({ id }) => id === theme) ? theme : SYSTEM_THEME}
+      onValueChange={setTheme}
+      options={[
+        {
+          value: SYSTEM_THEME,
+          label: t("settings.theme.system"),
+          preview: <SystemSwatch themes={themes} />,
+        },
+        ...themes.map((spec) => ({
+          value: spec.id,
+          label: labelText(spec.label, t),
+          preview: <ThemeSwatch {...previewTokens(spec, themes)} />,
+        })),
+      ]}
+      search={{ label: t("settings.theme.search"), empty: t("settings.theme.search.none") }}
+    />
   );
 }

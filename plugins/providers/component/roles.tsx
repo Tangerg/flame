@@ -7,13 +7,7 @@ import {
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
-import {
-  Button,
-  ListRow,
-  Select,
-  type SelectOption,
-  SettingField,
-} from "@flame/ui";
+import { Button, ListRow, type SelectOption, SettingChoice } from "@flame/ui";
 import { CommandFeedback } from "./feedback";
 import type { ProviderSettings, RoleKind } from "./settings";
 
@@ -124,7 +118,7 @@ export function RoleRow({
   const held = settings.isHeld(role);
   return (
     <ListRow>
-      <SettingField
+      <SettingChoice
         label={t(`providers.${role}`)}
         description={t(`providers.${role}.use`)}
         action={
@@ -142,22 +136,19 @@ export function RoleRow({
           )
         }
         {...(isRead && message())}
-      >
-        <Select
-          ref={trigger}
-          disabled={!isRead || options.length === 1 || held}
-          placeholder={t(isUnread ? "providers.role.unread" : "common.loading")}
-          value={
-            isRead ? (command?.phase === "running" && picked) || saved : null
-          }
-          onValueChange={(value) => void pick(value)}
-          options={options}
-          search={{
-            label: t("common.search"),
-            empty: t("common.noMatches"),
-          }}
-        />
-      </SettingField>
+        ref={trigger}
+        disabled={!isRead || options.length === 1 || held}
+        placeholder={t(isUnread ? "providers.role.unread" : "common.loading")}
+        value={
+          isRead ? (command?.phase === "running" && picked) || saved : null
+        }
+        onValueChange={(value) => void pick(value)}
+        options={options}
+        search={{
+          label: t("common.search"),
+          empty: t("common.noMatches"),
+        }}
+      />
       {!editing && (
         <CommandFeedback
           context={context}

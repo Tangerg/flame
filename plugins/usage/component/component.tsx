@@ -83,13 +83,11 @@ export function Usage({ context, locale }: PluginComponentProps) {
                 setDay(undefined);
                 setPeriod(next);
               }}
-            >
-              {PERIODS.map((value) => (
-                <SegmentedControl.Item key={value} value={value}>
-                  {t(`period.${value}`)}
-                </SegmentedControl.Item>
-              ))}
-            </SegmentedControl>
+              options={PERIODS.map((value) => ({
+                value,
+                label: t(`period.${value}`),
+              }))}
+            />
           </Hang>
         </Toolbar>
       }

@@ -61,13 +61,11 @@ function SkillText({
             aria-label={t("instructions.for", { name })}
             value={view}
             onValueChange={setView}
-          >
-            {(["formatted", "source"] as const).map((value) => (
-              <SegmentedControl.Item key={value} value={value}>
-                {t(`instructions.${value}`)}
-              </SegmentedControl.Item>
-            ))}
-          </SegmentedControl>
+            options={(["formatted", "source"] as const).map((value) => ({
+              value,
+              label: t(`instructions.${value}`),
+            }))}
+          />
         }
       >
         <div ref={instructionsRef}>
