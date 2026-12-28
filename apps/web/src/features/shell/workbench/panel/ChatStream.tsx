@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { isConcealed, type RequestCardHandle } from "@flame/ui";
+import { isConcealed, TranscriptLoading, type RequestCardHandle } from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
 import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
@@ -22,10 +22,10 @@ import { ComposerSurface } from "@/features/shell/workbench/panel/ComposerSurfac
 import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingComposer";
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionWelcome } from "@/features/shell/workbench/panel/SessionWelcome";
-import { TranscriptSkeleton } from "@/features/shell/workbench/panel/TranscriptSkeleton";
 import {
   TranscriptReadingSurface,
   pendingQuestionRequest,
+  readingColumn,
   revealTranscriptInterrupt,
   revealTranscriptRunOutcome,
   transcriptInterruptMessageId,
@@ -320,7 +320,20 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
               </div>
             </ChatErrorBoundary>
           )}
-          {blank && sessionId && content === "loading" && <TranscriptSkeleton />}
+          {blank && sessionId && content === "loading" && (
+            <div className="msg-scroll-viewport">
+              <TranscriptLoading
+                label={t("common.loading")}
+                columnClassName={
+                  stylex.props(
+                    readingColumn.box,
+                    readingColumn.gutter,
+                    readingColumn.messageTextStart,
+                  ).className
+                }
+              />
+            </div>
+          )}
           <SessionWelcome shown={welcome} />
         </TranscriptReadingSurface>
         <FloatingComposer

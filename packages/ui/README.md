@@ -114,7 +114,7 @@ promise settles.
 | Ask before taking something away               | `ConfirmDialog`                                                                                       | Which record goes, what that leads to and the command                                   |
 | Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
 | Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
-| Hold the place of what is being read           | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one              |
+| Hold the place of what is being read           | `SkeletonForm`, `SkeletonList`, `SkeletonText`, `TranscriptLoading`, or shapes in one `SkeletonGroup` | The words read aloud, and showing the last value instead once there is one              |
 | Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
 | Navigate to a record                           | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
 | Read a record in place                         | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger                                     | Expanded content and any retained editor state                                          |
@@ -273,6 +273,14 @@ the last value during refresh so rows stay mounted and usable. On failure
 the notice shows the reason and a retry action. Its `staleTitle` tells readers
 when they are looking at earlier results. Omit the child function when the
 results live elsewhere in the same view.
+
+Use `SkeletonForm` for a labeled control or `variant="dialog"` for a single
+input followed by two actions. These follow control density, target size and
+type scale. When fields in a row arrive at different times, use
+`layout.labeledFieldHeight` to reserve the same minimum height for the row.
+`TranscriptLoading` uses the conversation column by default. Pass
+`columnClassName` when the reader sets its own width and gutters. Each group
+announces one loading label and keeps its shapes out of the tab order.
 
 ## Dialogs
 

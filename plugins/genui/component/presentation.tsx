@@ -1,8 +1,8 @@
 import { Component, type ReactNode } from "react";
-import * as token from "@flame/ui/tokens.stylex";
 import {
   Metadata,
   Skeleton,
+  SkeletonForm,
   SkeletonGroup,
   SkeletonList,
   SkeletonText,
@@ -37,13 +37,9 @@ export class ReadingBoundary extends Component<
   }
 }
 
-// Match a one-line FormField at the current density and text scale.
-export const pendingFieldHeight = `calc(${token.fontSize.uiSm} * ${token.leading.body} + ${token.layout.labelGap} + max(var(--control-target-min, 0px), var(--control-height-md)))`;
-
 const heights = {
   line: "1.5em",
   section: "2.25rem",
-  field: pendingFieldHeight,
   metric: "3em",
   plot: "14em",
   sparkline: "3.5em",
@@ -62,15 +58,14 @@ export function PendingView({
   if (kind === "table")
     return <SkeletonList label={description} variant="label" />;
   if (kind === "diff") return <SkeletonText label={description} />;
+  const flexGrow = typeof weight === "number" ? weight : undefined;
+  if (kind === "field")
+    return (
+      <SkeletonForm label={description} style={{ width: "16rem", flexGrow }} />
+    );
   const diagram = kind === "diagram";
   const preferred =
-    kind === "field"
-      ? "16rem"
-      : kind === "metric"
-        ? "12em"
-        : kind === "line"
-          ? "10em"
-          : "100%";
+    kind === "metric" ? "12em" : kind === "line" ? "10em" : "100%";
   return (
     <SkeletonGroup
       label={description}
@@ -78,7 +73,7 @@ export function PendingView({
         minWidth: 0,
         maxWidth: "100%",
         width: preferred,
-        flexGrow: typeof weight === "number" ? weight : undefined,
+        flexGrow,
       }}
     >
       {(diagram || kind === "plot") && typeof label === "string" && (

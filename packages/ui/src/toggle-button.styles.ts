@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { layout } from "./tokens.stylex";
 import { controlStyles } from "./control.styles";
 import { joinedButtonStyles } from "./button-group.styles";
 
@@ -72,8 +73,7 @@ const styles = stylex.create({
   },
   md: {
     "@layer components": {
-      "--button-size":
-        "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
+      "--button-size": layout.controlHeight,
     },
   },
   lg: {

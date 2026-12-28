@@ -518,6 +518,57 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationAsync").then((module) => ({ default: module.AsyncContentExample })),
   },
   {
+    id: "skeleton-form",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SkeletonForm", "zh-CN": "表单占位 SkeletonForm" },
+    summary: {
+      en: "Switch between a loading form and its fields at the current text size.",
+      "zh-CN": "切换加载与完成状态，对照当前字号下的表单高度。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/skeleton.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.field, views.dialog],
+    load: () =>
+      import("./foundationAsync").then((module) => ({ default: module.SkeletonFormExample })),
+  },
+  {
+    id: "skeleton-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SkeletonList", "zh-CN": "列表占位 SkeletonList" },
+    summary: {
+      en: "Reserve space for rows with a second line, an icon or a single label.",
+      "zh-CN": "预留双行、图标加文字或单行列表的空间。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/skeleton.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.stacked, views.compact, views.singleLine],
+    load: () =>
+      import("./foundationAsync").then((module) => ({ default: module.SkeletonListExample })),
+  },
+  {
+    id: "skeleton-text",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SkeletonText", "zh-CN": "段落占位 SkeletonText" },
+    summary: {
+      en: "Hold a paragraph in place with a single loading announcement.",
+      "zh-CN": "预留一段文字的空间，只播报一次加载状态。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/skeleton.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.loading],
+    load: () =>
+      import("./foundationAsync").then((module) => ({ default: module.SkeletonTextExample })),
+  },
+  {
     id: "steps",
     kind: "component",
     panel: "foundation",

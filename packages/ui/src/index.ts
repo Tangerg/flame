@@ -115,6 +115,7 @@ export {
 } from "./progress-bar";
 export {
   Skeleton,
+  SkeletonForm,
   SkeletonGroup,
   SkeletonList,
   SkeletonText,

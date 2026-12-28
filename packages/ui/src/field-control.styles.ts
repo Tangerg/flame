@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { layout } from "./tokens.stylex";
 import { controlStyles } from "./control.styles";
 const styles = stylex.create({
   base: {
@@ -26,8 +27,7 @@ const styles = stylex.create({
         ":focus": "var(--field-border-focus)",
       },
       backgroundColor: "var(--field-current-fill)",
-      minHeight:
-        "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
+      minHeight: layout.controlHeight,
       paddingInline: "0.75rem",
       paddingBlock:
         "min(0.5rem, max(0px, calc((var(--control-height-md, 2.25rem) - 1lh) / 2)))",
@@ -93,8 +93,7 @@ const styles = stylex.create({
   textarea: {
     "@layer components": {
       fieldSizing: "content",
-      minHeight:
-        "calc(max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem)) + (var(--field-rows) - 1) * 1lh)",
+      minHeight: `calc(${layout.controlHeight} + (var(--field-rows) - 1) * 1lh)`,
       maxHeight: "min(24lh, 60dvh)",
       resize: "vertical",
     },

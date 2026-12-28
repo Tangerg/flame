@@ -51,11 +51,7 @@ import {
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/validation";
 import { text, useDisplay, usePreference, type Renderers } from "./display";
-import {
-  pendingFieldHeight,
-  PendingView,
-  ReadingBoundary,
-} from "./presentation";
+import { PendingView, ReadingBoundary } from "./presentation";
 import { controls } from "./controls";
 import { readings, tileInlineSize } from "./readings";
 import { diagram } from "./diagram";
@@ -338,7 +334,7 @@ const components = createReactComponents(trustedComponentApis, {
           );
         })
       )
-        minHeight = pendingFieldHeight;
+        minHeight = token.layout.labeledFieldHeight;
     }
     return (
       <div
