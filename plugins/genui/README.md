@@ -75,8 +75,9 @@ access. A weakly keyed snapshot retains edited draft values and completed
 operation results for an unchanged block while scrolling or resizing.
 For a growing block, restore only fields actually edited in the same
 source prefix. Check the component ID, type, draft path and value shape.
-A cleared field stays absent. New defaults apply to untouched values,
-including siblings in a replacement object. Reset uses the final defaults.
+A cleared field stays absent. Replacing the draft without an edited field
+keeps its control mounted. New defaults apply to untouched values, including
+siblings in a replacement object. Reset uses the final defaults.
 The same snapshot retains tab selection, expanded panels and table order
 outside templates. A position in a dynamic list cannot identify a record
 across edits. Template controls keep their choices locally. Dialogs, focus,

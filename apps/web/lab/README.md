@@ -338,8 +338,9 @@ captured link:
   completion, scrolling and reflow. **Replay** starts a fresh source.
 - In `stream-edits&stream` set Seats to 0, clear Note and turn off Annual
   billing before the final defaults. Leave the reading viewport and
-  return. Type a note and keep focus through the late check and closure.
-  The total stays zero and the switch stays off. Reset restores 5, Final
+  return. Type a note and keep focus through the late check, the draft
+  replacement that omits Note and closure. The total stays zero and the
+  switch stays off. Reset restores 5, Final
   and annual billing. Repeat with an empty seat count and with a composed
   note. Stop before closure and inspect unsent edits. Try `stream-invalid`
   and `stream-conflict` with streaming and a changed count. No active

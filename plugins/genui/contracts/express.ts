@@ -100,7 +100,12 @@ export class ExpressBlock {
     this.#stream = reader.openStream({ wrapped: false });
   }
 
-  update(text: string, closed: boolean, present: Presentation) {
+  update(
+    text: string,
+    closed: boolean,
+    present: Presentation,
+    isEdited?: (path: string) => boolean,
+  ) {
     const suffix = this.#source.extend(text);
     const stream = this.#stream;
     if (closed) {
@@ -117,7 +122,7 @@ export class ExpressBlock {
     if (end > start) {
       stream.feed(text.slice(start, end));
       const surface = inspectSurface(stream.state, false);
-      if (surface) present(surface, admitSurface(surface, false));
+      if (surface) present(surface, admitSurface(surface, false, isEdited));
     }
     if (end < text.length && stream.feed(text.slice(end)).length) {
       const surface = inspectSurface(stream.state, false);

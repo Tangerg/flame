@@ -51,6 +51,7 @@ function admitExpressions(
   surface: SurfaceModel,
   { id, type, properties }: ComponentModel,
   waiting?: Set<string>,
+  isEdited?: (path: string) => boolean,
 ) {
   const write = properties.action?.functionCall;
 
@@ -58,7 +59,8 @@ function admitExpressions(
     if (
       waiting &&
       typeof path === "string" &&
-      (!path.startsWith("/") || !surface.dataModel.hasPath(path))
+      (!path.startsWith("/") ||
+        (!surface.dataModel.hasPath(path) && !isEdited?.(path)))
     )
       waiting.add(id);
   }
@@ -121,6 +123,8 @@ function admitExpressions(
     for (const item of Object.values(value)) visit(item, groupAllowed);
   }
 
+  // Button destinations are literal paths, unlike field and selection bindings.
+  read(write?.args?.path);
   // A field cannot validate a group containing itself.
   for (const [key, value] of Object.entries(properties))
     visit(value, key !== "@checks" || !fieldValueSchemas.has(type));
@@ -197,7 +201,6 @@ function admitBindings(surface: SurfaceModel, waiting?: Set<string>) {
           }
         }
         if (waiting) {
-          if (!surface.dataModel.hasPath(path)) waiting.add(id);
           // A numeric position can refer to a different row on the next update.
           for (
             let end = path.indexOf("/", 7);
@@ -293,6 +296,7 @@ export function inspectSurface(state: RendererState, closed: boolean) {
 export function admitSurface(
   surface: SurfaceModel,
   closed: boolean,
+  isEdited?: (path: string) => boolean,
 ): SurfaceBindings {
   const waiting = closed ? undefined : new Set<string>();
   const operations = new Set<string>();
@@ -450,7 +454,7 @@ export function admitSurface(
         operations.add(id);
       }
     }
-    admitExpressions(surface, component, waiting);
+    admitExpressions(surface, component, waiting, isEdited);
   }
   for (const id of results)
     if (closed && !operations.has(id))

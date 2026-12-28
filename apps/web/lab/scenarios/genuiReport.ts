@@ -260,8 +260,9 @@ send = Button(submitLabel,"primary",Event("followup",{message:"Review",payload:{
 submitLabel = Text("Review")
 reset = Button(resetLabel,_,Event("resetDraft"))
 resetLabel = Text("Reset")
-$/draft = {seats:5,note:"Final",annual:true}
+$/draft = {seats:4,annual:true}
 explanation = Text("Reset restores the final defaults.")
+$/draft = {seats:5,note:"Final",annual:true}
 `;
 
 export const local = `root = Column([headline, settings, totals, actions, notice, details, submit])

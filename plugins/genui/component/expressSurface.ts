@@ -150,8 +150,13 @@ export class ExpressSurface {
       if (!saved.closed) this.#writers = saved.writers;
     }
     try {
-      this.#block.update(text, closed, (source, bindings) =>
-        this.#present(source, bindings),
+      this.#block.update(
+        text,
+        closed,
+        (source, bindings) => this.#present(source, bindings),
+        // Replacing /draft can omit an edited field. Its current value,
+        // including a deliberate clear, is still initialized for the reader.
+        (path) => this.#writers.has(path),
       );
       if (closed) this.#block = undefined;
     } catch (error) {
