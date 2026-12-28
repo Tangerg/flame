@@ -40,6 +40,7 @@ export const ja: Record<string, string> = {
   "interaction.messageDescription":
     "この会話に送信するメッセージとデータを確認してください。",
   "interaction.sendMessage": "送信",
+  "block.readOnly": "直前のプレビュー · 読み取り専用、未完成",
   "block.incomplete": "画面の生成が中断されました。",
   "block.copyRepair": "修正依頼をコピー",
   "block.repairRequest":

@@ -990,6 +990,27 @@ export const cases = [
       "Enter 京 with an IME during generation. Two cities and 30 people. Type 海 and verify one city and 8. Clear the search before closing and expect 38.",
       1,
     ],
+    [
+      "stream-checklist",
+      "ui",
+      "做一张本地可编辑的出发清单，依次为护照、车票、雨伞、充电线。每项可勾选、改名和上下移动，显示完成数和进度，提供重置。不提交。",
+      "Before close check the ticket and rename the umbrella. Preserve both on close and after moving the ticket up. Progress is one of four. Reset restores all four original labels and no checks.",
+      1,
+    ],
+    [
+      "stream-flow",
+      "ui",
+      "Let me select any step in a parcel's path from label to pickup to sorting to delivery. Start at pickup. Show an explanation of what happens and a practical tip for just the selected step. Do not ship anything.",
+      "Select delivery before descriptions finish. Keep selection and keyboard focus, and show only the matching explanation and tip. Return to pickup.",
+      1,
+    ],
+    [
+      "stream-lines",
+      "ui",
+      "Build one editable packing list. Start with two 300 g bottles, one 90 g hat and three 20 g bars. Change each whole-number count between 0 and 9, display total grams and let me remove a row or reset.",
+      "Set bottles to zero before close. Expect 150 g, then 60 g after removing the hat. Reset restores 750 g. No submission.",
+      1,
+    ],
   ]),
   [
     "reviews-handoff",

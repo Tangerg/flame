@@ -46,6 +46,8 @@ export const es: Record<string, string> = {
   "interaction.messageDescription":
     "Revisa el mensaje y los datos que se enviarán a esta conversación.",
   "interaction.sendMessage": "Enviar mensaje",
+  "block.readOnly":
+    "Última vista previa disponible · incompleta y de solo lectura",
   "block.incomplete": "La generación de la interfaz se interrumpió.",
   "block.copyRepair": "Copiar solicitud de corrección",
   "block.repairRequest":

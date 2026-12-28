@@ -40,6 +40,7 @@ export const ko: Record<string, string> = {
   "interaction.messageDescription":
     "이 대화에 보낼 메시지와 데이터를 확인하세요.",
   "interaction.sendMessage": "메시지 보내기",
+  "block.readOnly": "마지막 미리보기 · 읽기 전용이며 완성되지 않았습니다",
   "block.incomplete": "화면 생성이 중단되었습니다.",
   "block.copyRepair": "수정 요청 복사",
   "block.repairRequest":

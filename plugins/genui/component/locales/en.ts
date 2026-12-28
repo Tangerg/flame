@@ -41,6 +41,7 @@ export const en: Record<string, string> = {
   "interaction.messageDescription":
     "Check the message and data that will be sent to this conversation.",
   "interaction.sendMessage": "Send message",
+  "block.readOnly": "Last available preview · read-only and incomplete",
   "block.incomplete": "Generation stopped before the interface was ready.",
   "block.copyRepair": "Copy repair request",
   "block.repairRequest":

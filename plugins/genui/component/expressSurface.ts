@@ -13,15 +13,28 @@ import { A2UI_VERSION, CATALOG_ID } from "../contracts/catalog";
 import { OPERATION_RESULTS_PATH } from "../contracts/surfaceData";
 import type { ViewPreferences } from "./display";
 import { displayCatalog } from "./renderingCatalog";
+import { BUILTIN_ACTIONS } from "../contracts/policy";
 import {
-  BUILTIN_ACTIONS,
+  type DraftRow,
   InvalidBinding,
   writePath,
   type SurfaceBindings,
-} from "../contracts/policy";
+} from "../contracts/bindings";
 import { diagnostic, ExpressBlock } from "../contracts/express";
 
-type Writer = { id: string; type: string; shape: string };
+type Writer = {
+  id: string;
+  type: string;
+  shape: string;
+  field: string;
+  row?: DraftRow;
+  path: string;
+};
+
+function editKey(field: string, row?: DraftRow) {
+  return row ? JSON.stringify([row.list, row.id, field]) : field;
+}
+
 type Edits = {
   text: string;
   preferences: ViewPreferences;
@@ -29,7 +42,7 @@ type Edits = {
 };
 export type BlockEdits = Edits &
   (
-    | { closed: false; writers: Map<string, Writer> }
+    | { closed: false; through: number; writers: Map<string, Writer> }
     | { closed: true; results: Record<string, unknown> }
   );
 
@@ -47,20 +60,34 @@ function editedDraft(
   source: SurfaceModel,
   draft: Record<string, unknown>,
   writers: ReadonlyMap<string, Writer>,
+  bindings: SurfaceBindings,
 ) {
   const next = new DataModel({ draft: source.dataModel.get("/draft") ?? {} });
   const edits = new DataModel({ draft });
-  for (const [path, writer] of writers) {
+  const projected = new Map<string, Writer>();
+  for (const [key, writer] of writers) {
+    const { field, row } = writer;
     const component = source.componentsModel.get(writer.id);
+    let path = field;
+    if (row) {
+      const index = bindings.keyedLists.get(row.list)?.get(row.id);
+      if (index === undefined)
+        throw new InvalidBinding("edited record lost its stable id");
+      path = row.list + "/" + index + "/" + field;
+    }
     if (
       component?.type !== writer.type ||
-      writePath(component) !== path ||
+      writePath(component) !== field ||
       (next.hasPath(path) && shape(next.get(path)) !== writer.shape)
     )
       throw new InvalidBinding("edited field changed its binding or type");
-    next.set(path, edits.get(path));
+    next.set(path, edits.get(writer.path));
+    projected.set(key, { ...writer, path });
   }
-  return next.get<Record<string, unknown>>("/draft");
+  return {
+    draft: next.get<Record<string, unknown>>("/draft"),
+    writers: projected,
+  };
 }
 
 export class ExpressSurface {
@@ -69,6 +96,7 @@ export class ExpressSurface {
   readonly #renderer: RendererState;
   #block?: ExpressBlock = new ExpressBlock();
   #text = "";
+  #through = 0;
   #initial: unknown = {};
   #writers = new Map<string, Writer>();
   #failure?: ReturnType<typeof diagnostic>;
@@ -104,18 +132,36 @@ export class ExpressSurface {
     const surface = this.surface;
     if (!surface || surface.disposed || dataContext.surface !== surface)
       return false;
-    if (this.#bindings?.closed) return true;
+    const bindings = this.#bindings;
+    if (bindings?.closed) return true;
     const { id, type } = componentModel;
-    if (dataContext.path !== "/" || !this.#bindings?.ready.has(id))
-      return false;
-    const path = writePath(componentModel);
-    if (!path) return false;
-    if (!this.#writers.has(path))
-      this.#writers.set(path, {
+    const scope = dataContext.path;
+    if (!this.#block || !bindings?.isReady(id, scope)) return false;
+    const field = writePath(componentModel);
+    if (!field) return false;
+    let row: DraftRow | undefined;
+    if (scope !== "/") {
+      const list = scope.slice(0, scope.lastIndexOf("/"));
+      const key = surface.dataModel.get(scope + "/id");
+      if (
+        typeof key !== "string" ||
+        list + "/" + bindings.keyedLists.get(list)?.get(key) !== scope
+      )
+        return false;
+      row = { list, id: key };
+    }
+    const key = editKey(field, row);
+    if (!this.#writers.has(key)) {
+      const path = dataContext.resolvePath(field);
+      this.#writers.set(key, {
         id,
         type,
+        field,
+        row,
+        path,
         shape: shape(surface.dataModel.get(path)),
       });
+    }
     return true;
   };
 
@@ -123,21 +169,27 @@ export class ExpressSurface {
     const saved = this.edits();
     if (!saved || saved.closed || !saved.writers.size) return;
     const fields = new DataModel({ draft: saved.draft });
-    return Object.fromEntries(
-      Array.from(saved.writers.keys(), (path) => [
-        path,
-        fields.get(path) ?? null,
-      ]),
-    );
+    return Array.from(saved.writers.values(), ({ row, field, path }) => ({
+      ...(row ? { ...row, field } : { path }),
+      value: fields.get(path) ?? null,
+    }));
   }
 
   accepts(input: AssistantBlockInput): boolean {
     if (this.#block || this.#failure) return input.text.startsWith(this.#text);
+    if (!this.#bindings?.closed)
+      return (
+        input.status !== "running" && !input.closed && input.text === this.#text
+      );
     return input.closed && input.text === this.#text;
   }
 
-  update({ text, closed }: AssistantBlockInput, saved?: BlockEdits) {
-    if (!this.#block || (!closed && this.#text === text)) return;
+  update({ text, closed, status }: AssistantBlockInput, saved?: BlockEdits) {
+    if (
+      !this.#block ||
+      (!closed && status === "running" && this.#text === text)
+    )
+      return;
     this.#text = text;
     if (
       saved &&
@@ -147,23 +199,56 @@ export class ExpressSurface {
     ) {
       this.#saved = saved;
       this.preferences = saved.preferences;
-      if (!saved.closed) this.#writers = saved.writers;
+      if (!saved.closed) {
+        this.#writers = saved.writers;
+        this.#through = saved.through;
+      }
     }
+    const edited = (field: string, row?: DraftRow) =>
+      this.#writers.has(editKey(field, row));
     try {
       this.#block.update(
         text,
         closed,
-        (source, bindings) => this.#present(source, bindings),
+        (source, through, bindings) => {
+          this.#present(source, bindings);
+          if (bindings && source.componentsModel.has(source.rootId))
+            this.#through = through;
+        },
         // Replacing /draft can omit an edited field. Its current value,
         // including a deliberate clear, is still initialized for the reader.
-        (path) => this.#writers.has(path),
+        edited,
       );
       if (closed) this.#block = undefined;
+      if (closed || status === "running") return;
     } catch (error) {
       this.#failure = diagnostic(error);
-      this.#saved = this.edits();
-      this.dispose();
     }
+    this.#block = undefined;
+    this.#saved = this.edits();
+    if (
+      !this.#through ||
+      this.#failure?.kind === "capacity" ||
+      this.#failure?.kind === "policy"
+    ) {
+      this.dispose();
+      return;
+    }
+    // Discard SDK-healed text. Only the exact prefix previously admitted on
+    // this fence may be displayed after interruption, with no write authority.
+    const prefix = text.slice(0, this.#through);
+    let restored = false;
+    new ExpressBlock().update(
+      prefix,
+      false,
+      (source, through, bindings) => {
+        if (!bindings || through !== prefix.length) return;
+        this.#present(source, bindings);
+        restored = true;
+      },
+      edited,
+    );
+    if (!restored) this.dispose();
   }
 
   // The parser's state owns declarations and defaults. Project changed
@@ -207,6 +292,7 @@ export class ExpressSurface {
         },
       });
     }
+    let projected: ReturnType<typeof editedDraft> | undefined;
     if (bindings) {
       const data = source.dataModel.get("/data");
       if (!equalJSON(model?.get("/data") ?? null, data ?? null))
@@ -217,22 +303,19 @@ export class ExpressSurface {
       const initial =
         source.dataModel.get<Record<string, unknown>>("/draft") ?? {};
       const saved = this.#saved;
-      const draft = saved?.closed
-        ? saved.draft
-        : this.#writers.size
-          ? editedDraft(
-              source,
-              saved?.draft ?? model?.get("/draft") ?? {},
-              this.#writers,
-            )
-          : initial;
+      if (!saved?.closed && this.#writers.size)
+        projected = editedDraft(
+          source,
+          saved?.draft ?? model?.get("/draft") ?? {},
+          this.#writers,
+          bindings,
+        );
+      const draft = saved?.closed ? saved.draft : (projected?.draft ?? initial);
       if (!equalJSON(model?.get("/draft") ?? {}, draft))
         messages.push({
           version,
           updateDataModel: { surfaceId, path: "/draft", value: draft },
         });
-      if (bindings.closed) this.#initial = captureJSONInput(initial);
-      this.#bindings = bindings;
     }
     if (components.length)
       messages.push({ version, updateComponents: { surfaceId, components } });
@@ -244,6 +327,12 @@ export class ExpressSurface {
       if (messages.length) state.apply(messages);
       if (bindings?.closed) state.checkTopology([surfaceId]);
     });
+    if (bindings) {
+      this.#bindings = bindings;
+      if (projected) this.#writers = projected.writers;
+      if (bindings.closed)
+        this.#initial = captureJSONInput(source.dataModel.get("/draft") ?? {});
+    }
     if (bindings && this.#saved) {
       if (this.#saved.closed && Object.keys(this.#saved.results).length)
         this.surface!.dataModel.set(
@@ -262,8 +351,14 @@ export class ExpressSurface {
     const draft = data.get<Record<string, unknown>>("/draft") ?? {};
     const snapshot = { text: this.#text, draft, preferences: this.preferences };
     if (!this.#bindings?.closed || this.#failure) {
-      if (!this.preferences.size && !this.#writers.size) return;
-      return { ...snapshot, closed: false, writers: this.#writers };
+      if (!this.preferences.size && !this.#writers.size && !this.#through)
+        return;
+      return {
+        ...snapshot,
+        closed: false,
+        through: this.#through,
+        writers: this.#writers,
+      };
     }
     const results = Object.fromEntries(
       Object.entries(

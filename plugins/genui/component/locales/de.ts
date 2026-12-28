@@ -45,6 +45,8 @@ export const de: Record<string, string> = {
   "interaction.messageDescription":
     "Prüfen Sie die Nachricht und die Daten für diese Unterhaltung.",
   "interaction.sendMessage": "Nachricht senden",
+  "block.readOnly":
+    "Letzte verfügbare Vorschau · schreibgeschützt und unvollständig",
   "block.incomplete": "Die Erstellung der Ansicht wurde unterbrochen.",
   "block.copyRepair": "Korrekturanfrage kopieren",
   "block.repairRequest":

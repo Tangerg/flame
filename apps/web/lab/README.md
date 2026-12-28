@@ -366,7 +366,7 @@ captured link:
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk** until Seats arrives. Change
   seats before the estimate appears. Check the new count, toggle annual
-  billing and try the local buttons. Reset and list edits wait for
+  billing and try the local buttons. Reset and structural list actions wait for
   **Close block**. Only **Finish** enables submission. Values must survive
   completion, scrolling and reflow. **Replay** starts a fresh source.
 - In `stream-edits&stream` set Seats to 0, clear Note and turn off Annual
@@ -380,6 +380,30 @@ captured link:
   controls survive a rejected graph or an incompatible field type.
   Open `stream-conflict` directly. The invalid default must be rejected
   even without an edit.
+- Add `&lines` to a streaming fixture to advance one source line at a
+  time. Observe `[data-genui-state]` and `data-genui-closed` for the actual
+  client lifecycle. The motion preference can change independently.
+- In `stream-rows&stream&lines`, focus the second checkbox as soon as
+  it appears. Step to the name and count fields at a width that fits
+  the row. The checkbox should stay in place and keep keyboard focus.
+  Change North to East, tick it and set
+  Cases to 0. West initially has no Cases editor. Move up and Reset stay
+  disabled until closure. Close and check West has 3, East has 0 and its
+  check mark, and total cases is 3. Reset restores West and Updated with
+  3 and 4. Repeat with a cleared count, a missing name and after reflow.
+  In `stream-unkeyed` no position-only editor can be used before closure.
+- Repeat with `stream-duplicate` and `stream-removed` after editing North.
+  Its last confirmed value must stay read-only. Check the unsent fields
+  include the north ID. In `stream-invalid-tail` check the unfinished text
+  is confined to the source disclosure. Stop on an earlier line and return
+  after unmounting. No input, playback or submission may resume.
+- In `stream-flow&stream&lines` choose Transit before descriptions arrive.
+  Stage reads 2. Arrival of Dispatch must leave Transit selected. Check
+  only the matching detail appears. Use arrows, pause, close and replay.
+- In `stream-readings&stream&lines`, check the control and price above the
+  pending diagram and chart. Change Quantity to 0 before Radius arrives.
+  The unavailable radius must leave the total at 0. Restore 2 and check
+  the circle and USD 18 recover. Check narrow and wide widths and motion off.
 - In `scopes&stream`, wait for the Notes tab to become available, type
   a note and close the block. Check the active tab, note and focus.
   In `validation&stream` open the dialog and edit its note before closing

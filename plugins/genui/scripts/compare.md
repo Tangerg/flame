@@ -9,8 +9,8 @@ a live amount, put both in one `Sentence`.
 ```a2ui render
 root = Column([jobs, costs, recommendation])
 $/draft/jobs = 20
-$/data/flat = 30
 jobs = Slider("Monthly jobs", 0, 50, $/draft/jobs, steps=50)
+$/data/flat = 30
 metered = multiply(2,$/draft/jobs)
 saving = subtract(metered,$/data/flat)
 costs = Facts([{label:"Metered",value:metered},{label:"Flat fee",value:$/data/flat},{label:"Savings with flat fee",value:saving}])

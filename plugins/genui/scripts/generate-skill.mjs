@@ -19,6 +19,7 @@ const common = [
   "Slider",
   "NumberField",
   "TextField",
+  "CheckBox",
   "Metric",
   "Facts",
   "Sentence",
@@ -50,6 +51,17 @@ const common = [
 const math = ["power", "sqrt"];
 const angles = ["sinDeg", "cosDeg", "atan2Deg"];
 const selected = ["lookup", "get"];
+const records = [
+  "DataTable",
+  "Plot",
+  "Search",
+  "search",
+  "groupBy",
+  "aggregate",
+  "sort",
+  "filter",
+  "derive",
+];
 const dates = [
   "DateTimeInput",
   "dateEquals",
@@ -89,39 +101,26 @@ const tasks = {
     ],
   },
   explore: {
-    goal: "Search, filter, sort, group, copy or inspect table rows",
+    goal: "Search, group, filter or sort tables, including linked charts",
     entries: [
       ...selected,
-      "DataTable",
+      ...records,
       "Evidence",
-      "Search",
       "ChoicePicker",
-      "search",
-      "filter",
-      "sort",
       "slice",
       "contains",
-      "derive",
-      "groupBy",
-      "aggregate",
       "formatDate",
     ],
   },
   plot: {
-    goal: "Data plots, trends, intervals and waveforms",
+    goal: "Plots with samples, linked tables, trends, intervals and waves",
     entries: [
       ...selected,
-      "Plot",
+      ...records,
       "Sparkline",
       ...angles,
       "sequence",
-      "derive",
-      "groupBy",
-      "aggregate",
-      "sort",
-      "filter",
-      "power",
-      "sqrt",
+      ...math,
     ],
   },
   explain: {
@@ -152,7 +151,6 @@ const tasks = {
     entries: [
       ...dates,
       "ChoicePicker",
-      "CheckBox",
       "Switch",
       "email",
       "regex",
@@ -166,10 +164,9 @@ const tasks = {
     ],
   },
   checklist: {
-    goal: "Editable checklists and reordering",
+    goal: "Editable lists, checklists with progress and reordering",
     entries: [
       "List",
-      "CheckBox",
       "ButtonGroup",
       "append",
       "remove",
@@ -215,7 +212,7 @@ function section(names) {
 const skill = new SkillGenerator(new ExpressFormat([catalog])).generateSkill({
   name: "flame-genui",
   description:
-    "Load first for interactive answers in chat. When readers want to adjust, vary, select, drag, play or try values, give them controls even for a simple calculation. Covers live totals and recommendations, sortable tables, plots, selectable paths, diagrams, playback, checklists, forms, switchable revisions and installed plugin buttons. Write A2UI Express directly without shell or workspace tools. Keep fixed answers in Markdown.",
+    "Load first to make an interactive reply, including a form with validation or a review button. Use A2UI Express directly in chat. No shell, scripts, search or workspace tools for local views. Give readers controls to adjust, vary, select, drag, play or try values even for simple calculations. Covers live totals and recommendations, sortable tables, plots, paths, diagrams, playback, checklists, switchable revisions and installed plugin buttons. Keep fixed answers in Markdown.",
 });
 
 // The SDK's short signatures omit literal choices. Read them from its JSON

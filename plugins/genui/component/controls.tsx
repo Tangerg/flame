@@ -40,11 +40,8 @@ import {
   useInteractions,
   type Renderers,
 } from "./display";
-import {
-  BUILTIN_ACTIONS,
-  externalAction,
-  listAction,
-} from "../contracts/policy";
+import { BUILTIN_ACTIONS, externalAction } from "../contracts/policy";
+import { listAction } from "../contracts/bindings";
 
 const placement = {
   minWidth: 0,
@@ -181,9 +178,8 @@ export const controls = {
     const { t, activeButton, setActiveButton, bindings, edit } = useDisplay();
     const permitted =
       bindings?.closed ||
-      (context.dataContext.path === "/" &&
-        action?.functionCall &&
-        bindings?.ready.has(context.componentModel.id));
+      (action?.functionCall &&
+        bindings?.isReady(context.componentModel.id, context.dataContext.path));
     const [failure, setFailure] = useState<"failed" | { list: string }>();
     const id = useId();
     const trigger = useRef<HTMLButtonElement>(null);
@@ -331,7 +327,10 @@ export const controls = {
         }
       >
         <Flow
-          items={steps}
+          items={steps.map(({ label, detail }) => ({
+            label,
+            detail: typeof detail === "string" ? detail : undefined,
+          }))}
           value={selected}
           connector={props.connector}
           disabled={props.disabled}
@@ -534,7 +533,8 @@ export const controls = {
     const { t, locale, bindings } = useDisplay();
     // React's resolved child token is for buildChild. Admission uses model IDs.
     const diagram = context.componentModel.properties.diagram;
-    const diagramReady = !diagram || bindings?.ready.has(diagram);
+    const diagramReady =
+      !diagram || bindings?.isReady(diagram, context.dataContext.path);
     const min = props.min ?? 0;
     const value = props.value ?? min;
     const range = sliderRange(min, props.max, props.steps);

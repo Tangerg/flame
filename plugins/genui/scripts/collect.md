@@ -1,21 +1,44 @@
 # Collect and validate input
 
-Use only the fields and constraints the user requested. For a message,
-label the button as sending a message. A local form needs no button. Never imply that a follow-up will
-run an installed command. Use the actions page for a real operation.
+Put each check on its field once. The button's `?areComponentsValid`
+automatically disables submission until those fields are valid. Omit
+`disabled`. Use `?length` only for explicit length limits. It checks a
+bound and returns a validation result. Never use it to count characters.
+Use `_` for an omitted bound.
 
 ```a2ui render
 root = Column([note, send])
 $/draft/note = ""
-note = TextField("Feedback", $/draft/note, ?required($/draft/note,"Enter feedback."))
+note = TextField("Feedback", $/draft/note, ?length($/draft/note,8,_,"Enter at least eight characters."))
 send = Button(caption, "primary", Event("followup", {message:"Discuss my feedback",payload:{note:$/draft/note}}), ?areComponentsValid(["note"],"Check your feedback."))
 caption = Text("Send feedback")
 ```
 
-Append checks only for requested constraints. Use `?length($/draft/note,8,_,"Enter at least eight characters.")`
-only for an explicit length limit. Use `_` for an omitted bound.
 A button checks all and only the inputs it needs, by ID in the same scope.
 Hidden fields still count. Never use group checks inside a field.
+
+For a quote, adapt this pattern to the requested inputs and price rule.
+Write the first field and the total before notes and actions. Let the
+reader review the actual choices. Send only on explicit request. A local
+form needs no submit button. Use the actions page for installed commands.
+
+```a2ui render
+root = Column([quantity, total, express, message, review, actions])
+$/draft/copies = 1
+$/draft/rush = false
+quantity = NumberField("Copies",$/draft/copies,1,50)
+amount = add(multiply($/draft/copies,2),select($/draft/rush,4,0))
+total = Metric("Print cost",amount,"credits")
+express = Switch("Rush order (+4 credits)",$/draft/rush)
+$/draft/note = ""
+message = TextField("Instructions",$/draft/note,?required($/draft/note,"Add instructions."))
+review = Facts([{label:"Copies",value:$/draft/copies},{label:"Service",value:select($/draft/rush,"Rush","Standard")},{label:"Instructions",value:$/draft/note}])
+actions = Row([send, reset])
+sendLabel = Text("Send choices to chat")
+send = Button(sendLabel,"primary",Event("followup",{message:"Review print choices",payload:{copies:$/draft/copies,rush:$/draft/rush,note:$/draft/note,credits:amount}}),?areComponentsValid(["quantity","express","message"],"Check the order."))
+resetLabel = Text("Reset")
+reset = Button(resetLabel,action=Event("resetDraft"))
+```
 
 ChoicePicker binds an array of stable strings even for one selected option.
 Use `required` to check for a nonempty selection. For a segmented choice

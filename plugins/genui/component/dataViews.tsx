@@ -9,7 +9,6 @@ import {
   RecordHeading,
   useCopy,
   Metadata,
-  Skeleton,
   Table,
 } from "@flame/ui";
 import type { TableColumnKind } from "../contracts/catalog";
@@ -256,10 +255,8 @@ function RowResults({
   source?: SourceView;
   render: (view: RowView) => React.ReactNode;
 }) {
-  const { t, bindings, edit } = useDisplay();
+  const { t, readOnly, edit } = useDisplay();
   const selected = valueText(selection?.value);
-  if (!bindings?.closed && !Array.isArray(data))
-    return <Skeleton style={{ height: "3rem" }} />;
   if (!Array.isArray(data)) return <Metadata>{t("data.unavailable")}</Metadata>;
   const rows = projectRows(data, selection, original);
   if (!rows)
@@ -281,14 +278,14 @@ function RowResults({
       {hidden && signal && selection && (
         <HiddenSelection
           selection={signal}
-          clear={numeric ? undefined : () => select("")}
+          clear={readOnly || numeric ? undefined : () => select("")}
         />
       )}
       {render({
         context,
         rows,
         selected,
-        onSelect: selection && select,
+        onSelect: !readOnly && selection ? select : undefined,
         source,
       })}
     </>

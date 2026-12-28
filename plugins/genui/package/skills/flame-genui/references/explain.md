@@ -7,23 +7,24 @@ Keep the first and last states readable when paused and at narrow widths.
 Animate only changes that explain the answer. Use slow steps for discrete
 events.
 
-Use Flow alone for a selectable path. It numbers the stops and displays
-the chosen detail. For geometry use Diagram with fixed dimensions and
+Use Flow for a selectable path as shown in the core. For spatial
+relationships use Diagram with fixed dimensions and
 a top-left origin. Leave room around the edges. Units are logical,
 including distances on a drag track.
 
 A Slider can own a `diagram`. Add `handle` only to drag directly on it.
-Include only the Slider in the layout. Put the initial value in the
-draft. Give the first live reading before defining the diagram. Slider takes min and max in the displayed units. Bind the value directly
+For an integrated figure put the live reading above the Slider. Refer to
+the drawing by name and define it last. Never repeat it in the layout.
+Slider takes min and max in the displayed units. Bind the value directly
 so the exact input agrees with the drawing. Map min and max to start and
 end in the diagram, even across zero. For an upward axis use
 `axis:"y", x:40, start:160, end:20`.
 
 ```a2ui render
-root = Column([offset, distance])
+root = Column([distance, offset])
 $/draft/x = -0.5
-offset = Slider("Position",-2.5,2.5,$/draft/x,steps=10,diagram=axis,handle={axis:"x",start:20,end:300,y:28})
 distance = Metric("Distance",abs($/draft/x))
+offset = Slider("Position",-2.5,2.5,$/draft/x,steps=10,diagram=axis,handle={axis:"x",start:20,end:300,y:28})
 axis = Diagram("Position relative to zero",320,66,[{kind:"line",x:20,y:28,x2:300,y2:28},{kind:"label",x:160,y:52,text:"0"}])
 ```
 
@@ -32,10 +33,10 @@ the right. For direct offsets use x,y plus value times positive scale
 (default 1) along x or y. Keep both ends inside the canvas.
 
 ```a2ui render
-root = Column([radius, area])
+root = Column([area, radius])
 $/draft/r = 40
-radius = Slider("Radius", 5, 70, $/draft/r, steps=65, diagram=drawing, handle={axis:"radius",x:100,y:80})
 area = Metric("Area", round(multiply(3.141593,multiply($/draft/r,$/draft/r)),2), "units²")
+radius = Slider("Radius", 5, 70, $/draft/r, steps=65, diagram=drawing, handle={axis:"radius",x:100,y:80})
 edge = add(100, $/draft/r)
 drawing = Diagram("Radius from the center to the rim", 200, 160, [{kind:"circle",x:100,y:80,r:$/draft/r,tone:"accent"},{kind:"line",x:100,y:80,x2:edge,y2:80},{kind:"point",x:100,y:80},{kind:"label",x:100,y:64,text:"r"}])
 ```
@@ -83,14 +84,31 @@ and repeat it with `rotateField:"value"`. For 12 copies use
 `sequence(22.5,337.5,45)`. Omit duplicate end samples. Keep groups
 at the top level. Never repeat groups, traces or other repeats.
 
+For meshing gears adapt the two groups below directly. Use simple
+rectangular teeth. Choose pitch radii proportional to tooth counts.
+Separate centers by the sum of these radii. Start a tooth on the right
+of the driver, a gap on the left of the driven wheel. For N teeth use
+pitch 360/N and N samples. For an even driven count offset its teeth by
+half a pitch. Keep this drawing offset out of the signed output angle.
+Only change the counts, radii, centers and ranges that need to change.
+
 ```a2ui render
-root = Column([turn, note],gap="tight")
-$/draft/minute = 0
-turn = Slider("Minutes",0,60,$/draft/minute,steps=60,playback="motion",diagram=clock)
-ticks = sequence(0,330,30)
-angle = multiply(6,$/draft/minute)
-clock = Diagram("One revolution per hour",240,180,[{kind:"group",translateX:120,translateY:90,shapes:[{kind:"circle",x:0,y:0,r:77,fill:"none",tone:"muted"},{kind:"repeat",rows:ticks,rotateField:"value",shapes:[{kind:"line",x:0,y:-75,x2:0,y2:-66}]}]},{kind:"group",translateX:120,translateY:90,rotate:angle,tone:"accent",shapes:[{kind:"arrow",x:0,y:6,x2:0,y2:-58,stroke:"strong"},{kind:"point",x:0,y:0}]}])
-note = Facts([{label:"Elapsed",value:$/draft/minute,unit:"min"},{label:"Rotation",value:angle,unit:"°"}])
+root = Column([angles, turn],gap="tight")
+$/draft/angle = 0
+output = divide(multiply(-8,$/draft/angle),12)
+angles = Facts([{label:"8 teeth",value:$/draft/angle,unit:"°"},{label:"12 teeth",value:output,unit:"°"}])
+turn = Slider("Input (°)",0,360,$/draft/angle,steps=360,playback="motion",diagram=pair)
+driver = sequence(0,315,45)
+driven = sequence(15,345,30)
+pair = Diagram("Eight teeth drive twelve in reverse",256,150,[
+  {kind:"group",translateX:68,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[
+    {kind:"repeat",rows:driver,rotateField:"value",shapes:[{kind:"rect",x:34,y:-7,width:10,height:14,fill:"solid",stroke:"none"}]},
+    {kind:"circle",x:0,y:0,r:35,fill:"soft"},{kind:"line",x:0,y:0,x2:0,y2:-31,stroke:"strong"},{kind:"point",x:0,y:0}]},
+  {kind:"group",translateX:168,translateY:75,rotate:output,tone:"warning",shapes:[
+    {kind:"repeat",rows:driven,rotateField:"value",shapes:[{kind:"rect",x:54,y:-7,width:10,height:14,fill:"solid",stroke:"none"}]},
+    {kind:"circle",x:0,y:0,r:55,fill:"soft"},{kind:"line",x:0,y:0,x2:0,y2:-51,stroke:"strong"},{kind:"point",x:0,y:0}]},
+  {kind:"arc",x:68,y:75,r:52,start:135,end:225,marker:"arrow"},
+  {kind:"arc",x:168,y:75,r:72,start:45,end:-45,marker:"arrow"}])
 ```
 
 For distinct selectable instances add `keyField` and `labelField` together.
