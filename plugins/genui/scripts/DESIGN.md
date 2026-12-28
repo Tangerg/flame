@@ -10,8 +10,9 @@ Markdown. Show each result once. Omit usage instructions.
 
 Let the reader change one value and see the correct answer immediately.
 Write that pair before extra fields, explanations, drawings and actions.
-Keep the control and result in place as the rest arrives. Close as soon
-as the view is complete. No padding.
+Keep the control and result in place as the rest arrives. A total needs
+all its inputs. If a discount comes later, label the earlier amount
+as a subtotal or wait. Close as soon as the view is complete.
 
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.

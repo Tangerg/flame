@@ -167,6 +167,19 @@ parse when the SDK enforces unique definitions across chunks and identifies
 complete statements separately from healed text. Check `invalid-shadow`
 in the UI lab on first render and replay.
 
+The Express compiler excludes standard component envelope keys from
+ordinary arguments. In 0.4.1 it emits checks from check rules, but has
+no corresponding argument for `@accessibility`. The React renderer has
+separate targets for controls and visible errors. When authoring support
+lands, check a distinct spoken label, a changing description and a hidden
+control in the installed renderer before publishing syntax in the Skill.
+
+The Skill build uses the public experimental `CatalogSchemaInspector`
+for Express property order and restrictions. Move to the SDK's stable
+catalog model when it exposes the same information. Compare the generated
+references and replay captured answers on both versions, including
+positional arguments, validation and inline children.
+
 ## TanStack Hotkeys recording guard
 
 The [recording guard](https://github.com/TanStack/hotkeys/blob/main/packages/hotkeys/src/_recording-guard.ts)

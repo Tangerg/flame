@@ -44,7 +44,10 @@ export const es: Record<string, string> = {
   "playback.restart": "Volver al inicio",
   "interaction.reviewMessage": "Revisar mensaje",
   "interaction.messageDescription":
-    "Revisa el mensaje y los datos que se enviarán a esta conversación.",
+    "Revisa lo que se enviará a esta conversación.",
+  "interaction.emptyMessage": "No se envió nada. El mensaje está vacío.",
+  "interaction.messageTooLarge":
+    "No se envió nada. El mensaje y los datos superan el límite de tamaño.",
   "interaction.sendMessage": "Enviar mensaje",
   "block.readOnly":
     "Última vista previa disponible · incompleta y de solo lectura",

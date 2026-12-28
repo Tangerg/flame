@@ -110,7 +110,7 @@ export interface SegmentOption<Value extends SegmentValue> {
 
 export interface SegmentedControlProps<Value extends SegmentValue> extends Pick<
   RadioGroup.Props<Value>,
-  "aria-label" | "aria-labelledby" | "aria-describedby" | "disabled"
+  "ref" | "aria-label" | "aria-labelledby" | "aria-describedby" | "disabled"
 > {
   options: readonly SegmentOption<Value>[];
   value: Value | null;
@@ -128,13 +128,13 @@ export function SegmentedControl<Value extends SegmentValue>({
   size = "md",
   fullWidth = false,
   disabled = false,
-  ...aria
+  ...group
 }: SegmentedControlProps<Value>) {
   const layoutId = useId();
   return (
     <RadioGroup<Value | null>
       data-slot="segmented-control"
-      {...aria}
+      {...group}
       value={value}
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);

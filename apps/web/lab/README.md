@@ -373,9 +373,11 @@ captured link:
   billing before the final defaults. Leave the reading viewport and
   return. Type a note and keep focus through the late check, the draft
   replacement that omits Note and closure. The total stays zero and the
-  switch stays off. Reset restores 5, Final
-  and annual billing. Repeat with an empty seat count and with a composed
-  note. Stop before closure and inspect unsent edits. Try `stream-invalid`
+  switch stays off. Clear and retype the note after finishing the reply.
+  Check that Reset keeps its height when the error beneath Review appears
+  and clears. Reset restores 5 seats, the note “Final” and annual billing.
+  Repeat with an empty seat count and with a composed note. Stop before
+  closure and inspect unsent edits. Try `stream-invalid`
   and `stream-conflict` with streaming and a changed count. No active
   controls survive a rejected graph or an incompatible field type.
   Open `stream-conflict` directly. The invalid default must be rejected
@@ -409,12 +411,28 @@ captured link:
   In `validation&stream` open the dialog and edit its note before closing
   the block. In `stream`, toggle Checklist, then collapse and reopen
   Before purchasing while the rest of the view arrives.
+- In `registration&stream&lines`, change Workshop seats to 3 and check
+  that Materials shows 24 credits. Keep typing as the form closes.
+  Inspect the accessibility tree at Contact name. Its required error
+  should be described once, then disappear as the name becomes valid.
+  Tab past the note while it is hidden. Enable it and enter a note.
+  Review the resolved name, count and note. Cancel and change the name
+  before opening the review again. Start over restores two seats, clears
+  errors from unfinished input and hides the note. It sends nothing.
+  Check `invalid-button-group`, `invalid-drawing`, `invalid-followup`,
+  `invalid-context` and `invalid-reset` show source without a live action.
+- In `message-only`, review an empty message, whitespace and a message
+  larger than 16 KiB. Each should show a localized reason without opening
+  a confirmation or submitting anything. A short message opens a review
+  with just the text. Cancel it and verify the field keeps its value.
 - In `decimal&stream` close the block, copy the live sentence and verify
   that three uses cost exactly 0.3 credits. Both the change and remainder
   are zero. Compare two and four. Clear the input, reset and finish.
   The grouped sum is 0.3 and 1.005 rounds to 1.01.
-- In `journey` use arrows and click the last step, then play, pause and
-  reset. The explanation, radio choice and copied sentence must agree.
+- Open `journey` at wide and narrow widths. Focus the last step as soon
+  as it appears. Check that a wide row or narrow column stays in place.
+  Use the arrow keys, click the last step, then play, pause and reset.
+  The explanation, radio choice and copied sentence must agree.
   Resize with keyboard focus on a step and review at 320 px with large text.
 - In `trail` change the vertical radius and sweep direction. Check the starting
   point at 0°, bottom at 90°, top at −90° and closed trails at ±360°.
@@ -504,7 +522,8 @@ captured link:
   Check that the captured payload includes both the train and the bike.
   Try `&locale=de&font-size=17` on a narrow screen. The standalone A2UI
   page accepts the same eight locale tags as the workspace fixture.
-- Add `&receipt=lost` to `choices` or `scopes`. Submit and press Tab to
+- Add `&receipt=lost` to `choices` or `scopes`. Confirm the reviewed
+  message and data, then press Tab to
   check the result. The first check leaves the same action to try again.
   Edit a field, then check again. The captured submission must still show
   the original values. In `scopes`, submit South and check that only that

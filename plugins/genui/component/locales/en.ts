@@ -39,7 +39,10 @@ export const en: Record<string, string> = {
   "playback.restart": "Return to start",
   "interaction.reviewMessage": "Review message",
   "interaction.messageDescription":
-    "Check the message and data that will be sent to this conversation.",
+    "Check what will be sent to this conversation.",
+  "interaction.emptyMessage": "Nothing was sent. The message is empty.",
+  "interaction.messageTooLarge":
+    "Nothing was sent. The message and data exceed the size limit.",
   "interaction.sendMessage": "Send message",
   "block.readOnly": "Last available preview · read-only and incomplete",
   "block.incomplete": "Generation stopped before the interface was ready.",

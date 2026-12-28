@@ -49,7 +49,7 @@ import {
   trustedComponentApis,
   type Pending,
 } from "../contracts/catalog";
-import { bindFields } from "../contracts/validation";
+import { bindFields } from "../contracts/form";
 import { text, useDisplay, usePreference, type Renderers } from "./display";
 import { PendingView, ReadingBoundary } from "./presentation";
 import { controls } from "./controls";
@@ -282,10 +282,10 @@ const components = createReactComponents(trustedComponentApis, {
   ),
   buttonGroup: ({ props, buildChild }) => (
     <ButtonGroup
-      role="group"
       aria-label={text(props.label)}
       style={{
         flexWrap: "wrap",
+        alignItems: "start",
         justifyContent: "start",
         gap: token.space.s1,
         minWidth: 0,

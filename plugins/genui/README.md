@@ -2,6 +2,9 @@
 
 An answer can mix Markdown and A2UI Express. Each top-level `a2ui render`
 fence describes one independent surface. A plain `a2ui` fence shows source.
+Keep fixed explanations in Markdown. An interactive answer lives in the
+assistant message. It needs no presentation tool. Discover installed
+operations only when the user wants to act on an actual service.
 
 ````markdown
 Choose how many results to review.
@@ -10,8 +13,7 @@ Choose how many results to review.
 root = Column([count, send])
 $/draft/count = 5
 count = Slider("Results", 1, 10, $/draft/count, steps=9)
-send = Button(label, "primary", Event("followup", {message: "Review these results", payload: {count: $/draft/count}}), ?areComponentsValid(["count"], "Check the result count."))
-label = Text("Review results")
+send = Button(Text("Review results"), variant="primary", action=Event("followup", {count: $/draft/count}, userMessage="Review these results"), ?areComponentsValid(["count"], "Check the result count."))
 ```
 
 You can also reply with a number.
@@ -45,8 +47,12 @@ Keep summaries stable. Put the changing conclusion in the same surface
 as its inputs. Each task page supplies an example and the extra
 signatures needed for that job. Names can recur across tasks.
 Their sole definitions live in the renderer catalog.
-Run `make generate` to refresh the Skill. Each SDK signature includes the
-literal choices from its catalog schema. A star marks literal structure. Examples must pass the strict
+Run `make generate` to refresh the Skill. The SDK's Express rules supply
+argument, identifier and escape conventions. Its pruning transforms scope
+each reference. The build reads ordered component properties from the
+SDK's experimental catalog inspector and function arguments from the
+catalog document. Check these against the official signatures on upgrades.
+A star marks literal structure. Examples must pass the strict
 processor with only the core and the current page available. The same
 admission policy applies at render time.
 Use the SDK's positional arguments for leading values and name optional
@@ -63,7 +69,11 @@ In an exported author kit, run
 
 The Runtime streams and stores the original text. Web and Desktop dispatch
 the fence to [GenUIBlock](component/component.tsx). [ExpressBlock](contracts/express.ts)
-feeds appended text to the SDK's Express stream. Its RendererState owns
+feeds appended text to the SDK's Express stream with `wrapped: false`.
+The host owns the Markdown boundary. The SDK emits v1.0 messages. Each
+block creates its own surface and updates its components and data.
+Model instructions cannot grant permission for any message or action.
+The SDK's RendererState owns
 the declared components and defaults. [ExpressSurface](component/expressSurface.ts)
 projects changes to one mounted React processor. Only this live DataModel
 holds the reader's current values. The Host supplies an opaque identity scoped
@@ -155,7 +165,10 @@ Recorded images resolve only after completion. External actions connect only
 after the answer completes. Only recorded command references require a
 command subscription. Rendering and replay never invoke actions.
 
-- `resetDraft` restores the initial draft. `setValue`, `adjustValue` and
+- `resetDraft()` is a renderer-only function. A button can restore the
+  closed block's declared defaults and discard unfinished browser edits.
+  Reset never sends an event or restores the reader's early edits as defaults.
+  `setValue`, `adjustValue` and
   `toggleValue` are renderer-only button actions with SDK user activation.
   Template-relative edits require a list in the draft. All editable paths
   are checked against the component graph, including empty templates.
@@ -165,7 +178,7 @@ command subscription. Rendering and replay never invoke actions.
   Only structural actions can change list membership and order. Moving
   or removing an item waits for unfinished native input in that list.
   A record taking over a template position gets fresh editor state.
-- [Group checks](contracts/validation.ts) use A2UI's resolved field validity
+- [Group checks](contracts/form.ts) use A2UI's resolved field validity
   and the browser's unfinished edits. Each group names only the inputs it
   needs in the same data scope. A hidden field's declared checks still apply.
   Groups cannot recursively validate themselves. A partial native date, time
@@ -193,7 +206,12 @@ command subscription. Rendering and replay never invoke actions.
   cannot request passwords.
 - Button content is Text or a labeled Icon. Results, inputs and copy
   actions cannot be nested in the activation target.
-- `followup` sends only the specified message and payload as ordinary Agent
+- `Event("followup",{count:$/draft/count},userMessage="...")` requires a
+  nonempty message. A binding or calculation can supply it. List only
+  the fields to send in the optional context map. The keys `message` and
+  `userMessage` are reserved so that text has a single source. Resolve
+  the message and context at activation, check the size and show both
+  for approval. Confirmation sends only those values as ordinary Agent
   input for the captured Session, Run, Item and block. Recover an uncertain
   submission through its original receipt. The Host observes pending
   Agent input for the lifetime of that transcript block and Runtime.
@@ -215,6 +233,8 @@ command subscription. Rendering and replay never invoke actions.
   reads the earlier Tool record from this installation in the same Run.
   The record pins the source release, contract digest, operation and target.
   Missing or ambiguous records leave the actions unavailable.
+  Their event context contains method input only. Supplying `userMessage`
+  on an operation is an error.
 - Invoking a query or confirming a command uses the captured route and current
   Runtime authorization. Commands retain their intent through recovery.
   Confirmation presents scalar arguments as fields, nested inputs as
@@ -234,7 +254,13 @@ calendar comparison, group checks and draft actions following the
 These are Flame catalog entries on the published SDK. A future official
 replacement must retain draft isolation and user activation.
 
+The catalog declares which children Button, ButtonGroup and Slider allow.
+The SDK checks their types. Flame checks icon labels and drawing geometry.
 The renderer composes `@flame/ui` controls and uses a fixed icon vocabulary.
+Controls attach the official React accessibility and validation refs to
+their focus or group target and the visible error. Keep useful visible
+labels. The pinned Express compiler does not expose the protocol's
+`@accessibility` envelope as a named argument. Do not invent one.
 The SDK's currency, number, date and plural functions use the client locale.
 Changing locale rebuilds the catalog with the same saved edits as a remount.
 Only the shared Plot and Diagram renderers draw geometry. Generated text
@@ -424,8 +450,8 @@ only after a successful observation of a matching action in the same block.
 Read the observed fields from the operation's data path. A refresh removes
 the previous result while the request is pending. The child can filter,
 select and look up the current record. The [actions example](scripts/actions.md)
-shows a Reviews handoff. When a block has installed methods, its follow-up
-shows the exact outgoing message and payload for approval. Cancel sends
+shows a Reviews handoff. Every follow-up shows the exact outgoing
+message and payload for approval. Cancel sends
 nothing. A confirmed submission uses the captured conversation input
 and its original recovery receipt. Continue with the submitted values
 in a new answer. Drafts, timers and invocation targets do not cross turns.
@@ -436,12 +462,15 @@ source identifiers. Editing, copying and search use that full text.
 
 ## Migration and verification
 
-Publish the 16.0.0 renderer, generated Skill and catalog v11 with
-the matching Host `@flame/ui`. The wire format is unchanged. No Runtime
-or persisted data migration is required. A top-level draft template with
-unique string IDs now reserves those IDs even without action buttons.
-Replace absolute writes to its positions with relative field bindings.
-Incorrect field defaults in those rows are rejected.
+Publish the 17.0.0 renderer, generated Skill and catalog v12 with the
+matching Host `@flame/ui`. Keep the Runtime protocol and stored Markdown.
+Move follow-up text out of the event context into the standard
+`userMessage` argument. Put submitted fields directly in `context`.
+Replace reset events with a local `resetDraft()` call. Earlier event
+shapes fail admission. No field is silently reinterpreted.
+Compare historical answers on both releases with the
+[offline reviewer](../../tooling/genui/README.md#compare-historical-answers).
+Review changed values, action targets and rejections before publishing.
 Historical Markdown stays unchanged. Replay uses the installed catalog.
 Rejected blocks remain available to read or copy. For a completed answer
 the reader can copy a correction request from the source disclosure.

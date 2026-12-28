@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type ComponentPropsWithRef,
+  type Ref,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -327,6 +328,7 @@ interface FieldMessages {
   hint?: ReactNode;
   /** What to correct. It takes the hint's line. */
   error?: ReactNode;
+  errorRef?: Ref<HTMLDivElement>;
 }
 
 const hintProps = () => {
@@ -366,6 +368,7 @@ export function FormField({
   label,
   hint,
   error,
+  errorRef,
   action,
   children,
 }: FormFieldProps) {
@@ -386,7 +389,12 @@ export function FormField({
           {label}
         </BaseField.Label>
       )}
-      <FieldBody hint={hint} error={error} withAction={withAction}>
+      <FieldBody
+        hint={hint}
+        error={error}
+        errorRef={errorRef}
+        withAction={withAction}
+      >
         {children}
       </FieldBody>
       {action && <div {...stylex.props(styles.fieldAction)}>{action}</div>}
@@ -403,6 +411,7 @@ export function FieldOption({ children }: { children: ReactElement }) {
 function FieldBody({
   hint,
   error,
+  errorRef,
   withAction,
   children,
 }: FieldMessages & { children: ReactNode; withAction?: boolean }) {
@@ -410,7 +419,7 @@ function FieldBody({
     <div {...stylex.props(styles.fieldBody, withAction && styles.fullLine)}>
       <InField value>{children}</InField>
       {error ? (
-        <BaseField.Error match {...errorProps()}>
+        <BaseField.Error match ref={errorRef} {...errorProps()}>
           {error}
         </BaseField.Error>
       ) : (
@@ -436,6 +445,7 @@ export function SettingField({
   description,
   hint,
   error,
+  errorRef,
   action,
   children,
 }: SettingFieldProps) {
@@ -462,7 +472,7 @@ export function SettingField({
         )}
       </div>
       <div {...stylex.props(styles.settingControl)}>
-        <FieldBody hint={hint} error={error}>
+        <FieldBody hint={hint} error={error} errorRef={errorRef}>
           <div
             {...stylex.props(
               styles.settingLine,
@@ -484,9 +494,10 @@ export function SettingGroup({
   description,
   hint,
   error,
+  errorRef,
   children,
 }: Omit<SettingFieldProps, "action">) {
-  const group = useGroupMessages(error || hint, Boolean(error), description);
+  const group = useGroupMessages({ error, hint, errorRef }, description);
   return (
     <div {...group.root} {...stylex.props(styles.setting)}>
       <div {...stylex.props(styles.settingCopy)}>
@@ -515,12 +526,13 @@ export function FormGroup({
   label,
   hint,
   error,
+  errorRef,
   children,
 }: FieldMessages & {
   label: string;
   children: ReactNode;
 }) {
-  const group = useGroupMessages(error || hint, Boolean(error));
+  const group = useGroupMessages({ error, hint, errorRef });
   return (
     <div {...group.root} {...stylex.props(styles.field)}>
       <span {...group.label} {...stylex.props(styles.fieldLabel, type.uiSm)}>
@@ -535,6 +547,9 @@ export function FormGroup({
 }
 
 export interface RangeFieldProps {
+  ref?: Ref<HTMLInputElement>;
+  errorRef?: Ref<HTMLDivElement>;
+  "aria-label"?: string;
   label: string;
   exactLabel: string;
   field: ReturnType<typeof useRangeField>;
@@ -542,6 +557,9 @@ export interface RangeFieldProps {
 }
 
 export function RangeField({
+  ref,
+  errorRef,
+  "aria-label": name,
   label,
   exactLabel,
   field,
@@ -549,7 +567,7 @@ export function RangeField({
 }: RangeFieldProps) {
   const { input, min, max, step, value, disabled, format } = field;
   const error = field.issue ?? externalError;
-  const group = useGroupMessages(error, Boolean(error));
+  const group = useGroupMessages({ error, errorRef });
   const bounds = { min, max, disabled };
   return (
     <div {...group.root} {...stylex.props(styles.field)}>
@@ -574,7 +592,9 @@ export function RangeField({
         </span>
         <Slider
           {...bounds}
-          aria-labelledby={group.label.id}
+          ref={ref}
+          aria-label={name}
+          aria-labelledby={name ? undefined : group.label.id}
           aria-describedby={group.root["aria-describedby"]}
           step={step}
           value={value ?? min}
@@ -590,10 +610,11 @@ export function RangeField({
 }
 
 function useGroupMessages(
-  message: ReactNode,
-  invalid: boolean,
+  { error, hint, errorRef }: FieldMessages,
   description?: ReactNode,
 ) {
+  const message = error || hint;
+  const invalid = Boolean(error);
   const labelId = useId();
   const messageId = useId();
   const descriptionId = description ? `${labelId}-description` : undefined;
@@ -610,7 +631,11 @@ function useGroupMessages(
     },
     label: { id: labelId },
     message: message && (
-      <div id={messageId} {...(invalid ? errorProps() : hintProps())}>
+      <div
+        ref={invalid ? errorRef : undefined}
+        id={messageId}
+        {...(invalid ? errorProps() : hintProps())}
+      >
         {message}
       </div>
     ),

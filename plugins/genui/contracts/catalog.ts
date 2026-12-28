@@ -33,7 +33,7 @@ import { diagramSchema } from "./diagram.ts";
 import { sliderHandle } from "./slider.ts";
 import { fieldPath } from "./surfaceData.ts";
 
-export const CATALOG_ID = "https://flame.app/a2ui/catalog/v11";
+export const CATALOG_ID = "https://flame.app/a2ui/catalog/v12";
 export const A2UI_VERSION = SpecVersion.V1_0;
 const DialogApi = {
   name: "Dialog",
@@ -151,22 +151,22 @@ export type Pending =
   | "diff";
 
 function view<Shape extends z.ZodRawShape>(
-  api: {
+  api: Pick<ComponentApi, "allowedChildren" | "allowedParents"> & {
     name: string;
     schema: z.ZodObject<Shape, "strict">;
   },
   pending?: Pending,
 ) {
-  return { name: api.name, schema: api.schema.extend(visibility), pending };
+  return { ...api, schema: api.schema.extend(visibility), pending };
 }
 function control<Shape extends z.ZodRawShape>(
-  api: {
+  api: Pick<ComponentApi, "allowedChildren" | "allowedParents"> & {
     name: string;
     schema: z.ZodObject<Shape, "strict">;
   },
   pending: Pending | "button" = "field",
 ) {
-  return { name: api.name, schema: api.schema.extend(interaction), pending };
+  return { ...api, schema: api.schema.extend(interaction), pending };
 }
 
 const tone = z.enum(["default", "accent", "success", "warning", "danger"]);
@@ -248,6 +248,7 @@ const inputs = {
   checkbox: control(CheckBoxApi, "line"),
   slider: control({
     name: SliderApi.name,
+    allowedChildren: ["Diagram"],
     schema: SliderApi.schema.extend({
       playback: z.enum(["steps", "motion"]).optional(),
       diagram: componentId().optional(),
@@ -297,7 +298,10 @@ export const trustedComponentApis = {
   list: view(ListApi),
   card: view(CardApi),
   divider: view(DividerApi),
-  button: control(ButtonApi, "button"),
+  button: control(
+    { ...ButtonApi, allowedChildren: [TextApi.name, "Icon"] },
+    "button",
+  ),
   tabs: view(TabsApi, "section"),
   dialog: view(DialogApi, "section"),
   operationResult: view({
@@ -419,6 +423,7 @@ export const trustedComponentApis = {
   }),
   buttonGroup: view({
     name: "ButtonGroup",
+    allowedChildren: [ButtonApi.name],
     schema: z.object({ children: ChildListSchema, label }).strict(),
   }),
   metric: view(

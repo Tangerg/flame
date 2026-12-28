@@ -159,6 +159,7 @@ export interface ChoiceListProps<Value extends string = string> extends Pick<
   multiple?: boolean;
   value: Value[];
   options: readonly ChoiceOption<Value>[];
+  ref?: Ref<HTMLDivElement>;
   selectedRef?: Ref<HTMLButtonElement>;
   autoFocus?: boolean;
   bleed?: boolean;

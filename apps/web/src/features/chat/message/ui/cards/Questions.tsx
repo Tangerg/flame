@@ -26,7 +26,7 @@ import {
 import { useRequestAnswer } from "@/features/chat/message/application/questionRequest";
 import { Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
-import type { QuestionProps } from "./QuestionCard";
+import type { QuestionProps } from "./questionProps";
 import { RequestText, type RequestControlState } from "./RequestControls";
 import { SettledAnswer, SettledRequest } from "./SettledRequest";
 

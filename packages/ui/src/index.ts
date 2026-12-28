@@ -78,6 +78,7 @@ export { Label, Header } from "./menu-text";
 export { Checkbox, type CheckboxProps } from "./checkbox";
 export { Switch, type SwitchProps } from "./switch";
 export { Slider, type SliderProps } from "./slider";
+export { useSharedRef } from "./shared-ref";
 export {
   ToggleButton,
   ToggleButtonGroup,

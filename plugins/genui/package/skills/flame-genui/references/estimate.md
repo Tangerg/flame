@@ -62,17 +62,17 @@ end = Metric("End date", addDays($/draft/start, $/draft/length))
 
 ## Additional signatures
 
-• power(a, b)
-• sqrt(value)
-• DateTimeInput(value, enableDate*, enableTime*, min?, max?, label?, weight?*, disabled?, visible?, checks?*)
-• dateEquals(a, b)
-• dateIsBefore(a, b)
-• dateIsBeforeOrEqual(a, b)
-• addDays(date, days)
-• daysBetween(a, b)
-• formatDate(value, format)
-• ButtonGroup(children, label, visible?)
-• Banner(text, tone?*, title?, visible?)  tone="default"|"accent"|"success"|"warning"|"danger"
-• adjustValue(path, delta, min?, max?)
-• aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
-• numeric(value, min?, max?)
+DateTimeInput(value,enableDate*,enableTime*,min?,max?,label?,weight?*,disabled?,visible?) bind value ?checks
+Banner(text,tone?*,title?,visible?) tone="default"|"accent"|"success"|"warning"|"danger"
+ButtonGroup(children,label,visible?) children=Button
+numeric(value,min?,max?)
+formatDate(value,format)
+power(a,b)
+sqrt(value)
+dateEquals(a,b)
+dateIsBefore(a,b)
+dateIsBeforeOrEqual(a,b)
+daysBetween(a,b)
+addDays(date,days)
+aggregate(items,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
+adjustValue(path,delta,min?,max?)

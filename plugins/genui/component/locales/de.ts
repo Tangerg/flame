@@ -43,7 +43,11 @@ export const de: Record<string, string> = {
   "playback.restart": "Zum Anfang",
   "interaction.reviewMessage": "Nachricht prüfen",
   "interaction.messageDescription":
-    "Prüfen Sie die Nachricht und die Daten für diese Unterhaltung.",
+    "Prüfe, was an diese Unterhaltung gesendet wird.",
+  "interaction.emptyMessage":
+    "Die Nachricht ist leer und wurde nicht gesendet.",
+  "interaction.messageTooLarge":
+    "Nachricht und Daten sind zu groß. Es wurde nichts gesendet.",
   "interaction.sendMessage": "Nachricht senden",
   "block.readOnly":
     "Letzte verfügbare Vorschau · schreibgeschützt und unvollständig",

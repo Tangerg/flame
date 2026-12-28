@@ -8,14 +8,15 @@ Put each check on its field once. The button's `?areComponentsValid`
 automatically disables submission until those fields are valid. Omit
 `disabled`. Use `?length` only for explicit length limits. It checks a
 bound and returns a validation result. Never use it to count characters.
-Use `_` for an omitted bound.
+Use `_` for an omitted bound. For a followup list the fields directly in
+the context map. Close the map before `userMessage=`. The reader reviews
+both before sending. Use `resetDraft()` for a local reset.
 
 ```a2ui render
 root = Column([note, send])
 $/draft/note = ""
 note = TextField("Feedback", $/draft/note, ?length($/draft/note,8,_,"Enter at least eight characters."))
-send = Button(caption, "primary", Event("followup", {message:"Discuss my feedback",payload:{note:$/draft/note}}), ?areComponentsValid(["note"],"Check your feedback."))
-caption = Text("Send feedback")
+send = Button(Text("Send feedback"), variant="primary", action=Event("followup", {note:$/draft/note}, userMessage="Discuss my feedback"), ?areComponentsValid(["note"],"Check your feedback."))
 ```
 
 A button checks all and only the inputs it needs, by ID in the same scope.
@@ -38,10 +39,8 @@ $/draft/note = ""
 message = TextField("Instructions",$/draft/note,?required($/draft/note,"Add instructions."))
 review = Facts([{label:"Copies",value:$/draft/copies},{label:"Service",value:select($/draft/rush,"Rush","Standard")},{label:"Instructions",value:$/draft/note}])
 actions = Row([send, reset])
-sendLabel = Text("Send choices to chat")
-send = Button(sendLabel,"primary",Event("followup",{message:"Review print choices",payload:{copies:$/draft/copies,rush:$/draft/rush,note:$/draft/note,credits:amount}}),?areComponentsValid(["quantity","express","message"],"Check the order."))
-resetLabel = Text("Reset")
-reset = Button(resetLabel,action=Event("resetDraft"))
+send = Button(Text("Send choices to chat"),variant="primary",action=Event("followup", {copies:$/draft/copies,rush:$/draft/rush,note:$/draft/note,credits:amount}, userMessage="Review print choices"),?areComponentsValid(["quantity","express","message"],"Check the order."))
+reset = Button(Text("Reset"),action=resetDraft())
 ```
 
 ChoicePicker binds an array of stable strings even for one selected option.
@@ -64,21 +63,21 @@ reminder = Switch("Include reminder", $/draft/remind)
 
 ## Additional signatures
 
-• DateTimeInput(value, enableDate*, enableTime*, min?, max?, label?, weight?*, disabled?, visible?, checks?*)
-• dateEquals(a, b)
-• dateIsBefore(a, b)
-• dateIsBeforeOrEqual(a, b)
-• addDays(date, days)
-• daysBetween(a, b)
-• formatDate(value, format)
-• ChoicePicker(label?, variant?*, options*, value, displayStyle?*, filterable?*, weight?*, disabled?, visible?, checks?*)  variant="multipleSelection"|"mutuallyExclusive"  displayStyle="checkbox"|"chips"
-• Switch(label, value, weight?*, disabled?, visible?, checks?*)
-• email(value)
-• regex(value, pattern)
-• length(value, min?, max?)
-• numeric(value, min?, max?)
-• and(values)
-• or(values)
-• not(value)
-• contains(items, value)
-• areComponentsValid(componentIds)
+Switch(label,value,weight?*,disabled?,visible?) bind value ?checks
+ChoicePicker(label?,variant?*,options*,value,displayStyle?*,filterable?*,weight?*,disabled?,visible?) variant="multipleSelection"|"mutuallyExclusive" displayStyle="checkbox"|"chips" bind value ?checks
+DateTimeInput(value,enableDate*,enableTime*,min?,max?,label?,weight?*,disabled?,visible?) bind value ?checks
+regex(value,pattern)
+length(value,min?,max?)
+numeric(value,min?,max?)
+email(value)
+formatDate(value,format)
+and(values)
+or(values)
+not(value)
+dateEquals(a,b)
+dateIsBefore(a,b)
+dateIsBeforeOrEqual(a,b)
+daysBetween(a,b)
+addDays(date,days)
+areComponentsValid(componentIds)
+contains(items,value)

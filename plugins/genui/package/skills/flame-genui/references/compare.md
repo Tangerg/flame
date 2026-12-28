@@ -51,16 +51,16 @@ draft key and use lookup on the visible rows for details.
 
 ## Additional signatures
 
-• power(a, b)
-• sqrt(value)
-• lookup(items, selection)
-• get(record, field)
-• Disclosure(label, child (component ID), expanded?*, visible?)
-• DataTable(label, columns*, rows, selection?*, visible?)
-• Plot(label, xField*, series*, rows, axis?*, selection?*, threshold?, band?*, visible?)  axis="category"|"number"|"time"
-• sequence(start, end, step?)
-• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
-• aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
-• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
-• sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
-• slice(items, start, end?)
+DataTable(label,columns*,rows,selection?*,visible?)
+Plot(label,xField*,series*,rows,axis?*,selection?*,threshold?,band?*,visible?) axis="category"|"number"|"time"
+Disclosure(label,child,expanded?*,visible?)
+power(a,b)
+sqrt(value)
+derive(items,name,op,a,b?) op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
+filter(items,field,op,value) op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
+sort(items,field,direction,kind) direction="asc"|"desc" kind="text"|"quantity"
+slice(items,start,end?)
+aggregate(items,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
+sequence(start,end,step?)
+lookup(items,selection)
+get(record,field)
