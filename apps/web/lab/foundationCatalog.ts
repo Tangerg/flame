@@ -1442,6 +1442,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationData").then((module) => ({ default: module.TableExample })),
   },
   {
+    id: "number-matrix",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "NumberMatrix", "zh-CN": "数值表格编辑 NumberMatrix" },
+    summary: {
+      en: "Rename rows and columns. Leave a reading blank or submit text to find the first invalid cell.",
+      "zh-CN": "可修改行列名称。数值可以留空，提交非数字内容会定位到首个错误格。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/number-matrix.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.unnamed, views.scrolling, views.readOnly],
+    load: () =>
+      import("./foundationPlots").then((module) => ({ default: module.NumberMatrixExample })),
+  },
+  {
     id: "stat-switch",
     kind: "component",
     panel: "foundation",

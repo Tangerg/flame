@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -232,6 +232,25 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+function Values({ readOnly }) {
+  const initial = {rows: ['Morning',''],columns:[{name:'Journeys',values:[0,null]},{name:'',values:[1.75,-5]}]};
+  const field = useNumberMatrix(initial);
+  assert.deepEqual(field.read(), initial);
+  return h(NumberMatrix, {
+    field, label: 'Counts', readOnly,
+    labels: {corner: 'Time', row: n => 'Row ' + n, column: n => 'Column ' + n, invalid: 'Enter a number'},
+    maxLength: {row: 18, column: 24}
+  });
+}
+const dataTable = renderToStaticMarkup(h(Values, { readOnly: true }));
+assert.match(dataTable, /<caption[^>]*>Counts<[/]caption>/);
+assert.equal(dataTable.match(/input[Mm]ode="decimal"/g).length, 4);
+assert.equal(dataTable.match(/readOnly=""/gi).length, 8);
+assert.match(dataTable, /aria-label="Journeys · Morning"[^>]*value="0"/);
+assert.match(dataTable, /aria-label="Journeys · Row 2"[^>]*value=""/);
+assert.match(dataTable, /aria-label="Column 2 · Row 2"[^>]*value="-5"/);
+assert.match(dataTable, /aria-label="Row 1"[^>]*maxLength="18"/i);
+assert.match(dataTable, /aria-label="Column 2"[^>]*maxLength="24"/i);
 const glance = renderToStaticMarkup(h(Glance, {label: "Overview", trigger: h(Button, null, "Show notes")}, "Notes"));
 assert.match(glance, /aria-haspopup="dialog"/);
 assert.match(glance, /aria-expanded="false"/);

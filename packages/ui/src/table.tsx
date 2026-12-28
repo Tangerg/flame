@@ -32,6 +32,7 @@ const scrolledBlock = ":is([data-overflow-y-start])";
 // Narrower than this, a pinned column would leave too little room for the others.
 const canPin = "@container table (min-width: 22rem)";
 const stacked = "@container control-table (width < 25rem)";
+const fields = ':is([data-table-layout="fields"] *)';
 
 const styles = stylex.create({
   root: {
@@ -64,6 +65,13 @@ const styles = stylex.create({
     },
   },
   controls: { containerName: "control-table" },
+  fields: {
+    "--field-column-width": "clamp(5.5rem, 33cqi, 7.5rem)",
+    "--pinned-field-width": {
+      default: "0px",
+      [canPin]: "var(--field-column-width)",
+    },
+  },
   header: {
     position: { default: null, [stacked]: "absolute" },
     clipPath: { default: null, [stacked]: "inset(50%)" },
@@ -84,16 +92,16 @@ const styles = stylex.create({
   },
   cell: {
     boxSizing: "border-box",
-    minWidth: "8ch",
+    minWidth: { default: "8ch", [fields]: "var(--field-column-width)" },
     maxWidth: "36ch",
     // The outer edges match the row bleed. Between columns, less keeps a narrow table whole.
     "--cell-start": { default: space.s2, ":first-child": space.s3 },
     "--cell-end": { default: space.s2, ":last-child": space.s3 },
-    paddingBlock: layout.controlGap,
-    paddingInlineStart: "var(--cell-start)",
-    paddingInlineEnd: "var(--cell-end)",
+    paddingBlock: { default: layout.controlGap, [fields]: space.s0_5 },
+    paddingInlineStart: { default: "var(--cell-start)", [fields]: space.s1 },
+    paddingInlineEnd: { default: "var(--cell-end)", [fields]: space.s1 },
     textAlign: "start",
-    verticalAlign: "baseline",
+    verticalAlign: { default: "baseline", [fields]: "top" },
     overflowWrap: "break-word",
     fontWeight: weight.regular,
   },
@@ -119,7 +127,7 @@ const styles = stylex.create({
     position: "sticky",
     insetBlockStart: 0,
     zIndex: 2,
-    verticalAlign: "bottom",
+    verticalAlign: { default: "bottom", [fields]: "middle" },
     // The width it is left with must not break a word that has no spaces.
     wordBreak: "keep-all",
     color: color.muted,
@@ -163,8 +171,8 @@ const styles = stylex.create({
   // A model or path name breaks at every hyphen, so other columns must not squeeze it.
   name: {
     display: "block",
-    width: "max-content",
-    maxWidth: "min(36ch, 45cqi)",
+    width: { default: "max-content", [fields]: "auto" },
+    maxWidth: { default: "min(36ch, 45cqi)", [fields]: "none" },
     overflowWrap: "anywhere",
   },
   fluidHeader: { width: "100%", minWidth: { default: "16ch", [stacked]: 0 } },
@@ -321,7 +329,7 @@ const OPENS_DETAILS: RowAction = { kind: "details" };
 export interface TableProps {
   label: string;
   /** Control columns move below each row heading when space is short. */
-  layout?: "columns" | "controls";
+  layout?: "columns" | "controls" | "fields";
   /** Set to false where neighbors or a clipping edge leave no gutter for the row fills. */
   bleed?: boolean;
   /** Such as a height limit, which makes the rows scroll under their headings. */
@@ -353,8 +361,14 @@ function TableRoot({
         contentElement={
           <table
             data-slot="table"
+            data-table-layout={layout}
             role="table"
-            {...stylex.props(styles.table, styles.block, type.uiMd)}
+            {...stylex.props(
+              styles.table,
+              styles.block,
+              layout === "fields" && styles.fields,
+              type.uiMd,
+            )}
           />
         }
       >

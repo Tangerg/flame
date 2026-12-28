@@ -345,6 +345,12 @@ export {
   type SortDirection,
   type TableProps,
 } from "./table";
+export {
+  NumberMatrix,
+  useNumberMatrix,
+  type NumberMatrixProps,
+  type NumberMatrixData,
+} from "./number-matrix";
 export { useFieldVisibility } from "./field-visibility";
 export {
   type DiffFileSummary,

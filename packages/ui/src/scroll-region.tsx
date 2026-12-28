@@ -62,12 +62,14 @@ export function horizontalPlacement(
     bounds.width > region.clientWidth + SUBPIXEL
   )
     return { frame, displacement: null };
-  const edge = Math.min(
-    padding,
-    Math.max(0, (region.clientWidth - bounds.width) / 2),
-  );
-  const left = region.getBoundingClientRect().left + region.clientLeft + edge;
-  const right = left + region.clientWidth - 2 * edge;
+  const style = getComputedStyle(target);
+  const before = padding + parseFloat(style.scrollMarginLeft);
+  const after = padding + parseFloat(style.scrollMarginRight);
+  const room = Math.max(0, region.clientWidth - bounds.width);
+  const scale = before + after > room ? room / (before + after) : 1;
+  const start = region.getBoundingClientRect().left + region.clientLeft;
+  const left = start + before * scale;
+  const right = start + region.clientWidth - after * scale;
   // Whole pixels keep a truncated scroll offset from re-clipping a fractional edge.
   const displacement =
     bounds.left < left - SUBPIXEL

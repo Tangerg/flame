@@ -119,6 +119,7 @@ promise settles.
 | Show how things stand without leaving the page | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end            | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
 | Look back on what happened                     | `DaySections` with `RecordEntry` or `Disclosure`                                                      | The records in their order and how earlier ones are reached                             |
+| Edit numbers by row and column                 | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
@@ -590,6 +591,19 @@ different `questionId` per prompt. Use that ID to label the controls. Returning
 to a question focuses its choice or the first available field.
 
 ## Tables
+
+Use `NumberMatrix` when both the headings and the numbers are editable.
+Start the draft once with `useNumberMatrix({ rows, columns })`. Each column
+has a `name` and one value per row. Use `null` for an empty cell. Pass the
+draft as `field` and supply row and column labels that take a one-based
+number. They also name cells where a heading is blank. Limit heading text
+with `maxLength` as the underlying record requires.
+
+Call `field.read()` from a `Form` or `FormDialog` on submit. It returns the
+revised names and finite numbers, preserving the difference between zero
+and an empty cell. On invalid input it returns `undefined` and marks the
+cells for correction. The form focuses the first error. Keep the same draft
+when a new revision arrives and pass `readOnly` until the editor reopens.
 
 `Table` compares records column by column. Its `Table.RowHeader` names the row
 and stays in view while the others scroll sideways. Pass `fluid` when that name

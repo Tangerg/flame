@@ -45,6 +45,7 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  unnamed: { id: "unnamed", title: { en: "Empty headings", "zh-CN": "名称留空" } },
   singleLine: { id: "single-line", title: { en: "Single line", "zh-CN": "单行" } },
   multiline: { id: "multiline", title: { en: "Multiple lines", "zh-CN": "多行" } },
   numeric: { id: "numeric", title: { en: "Number", "zh-CN": "数值" } },
