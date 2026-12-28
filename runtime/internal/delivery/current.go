@@ -68,12 +68,9 @@ func (s *handler) startAction(ctx context.Context, entry sessions.Info) (protoco
 }
 
 func (s *handler) presentInfo(ctx context.Context, entry sessions.Info) (*protocol.SessionInfo, error) {
-	card := presentCard(entry.CatalogEntry)
+	card := presentCard(entry.Card(s.RunStreams.RootControlState))
 	start, _, _ := s.startAction(ctx, entry)
 	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(s.Approvals.Resolve(entry.Policy), card.ID), Unresolved: presentEffects(entry.Unresolved)}
-	if entry.ActiveRoot != nil {
-		card.Activity = protocol.SessionStatus(entry.CurrentActivity(s.RunStreams.ControlState(*entry.ActiveRoot)))
-	}
 	if entry.Goal != nil {
 		goal, err := presentGoal(*entry.Goal, entry.HistoryID)
 		if err != nil {

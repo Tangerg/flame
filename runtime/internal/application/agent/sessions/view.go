@@ -47,14 +47,10 @@ func (i Info) OpeningBasis() (runs.OpeningBasis, error) {
 		return runs.OpeningBasis{}, err
 	}
 	value := i.Session
-	basis := runs.OpeningBasis{
-		SessionID: value.ID(), HistoryID: i.HistoryID, WorkspaceID: value.Workspace().ID(),
+	return runs.OpeningBasis{
+		SessionID: value.ID(), HistoryID: i.HistoryID, LatestRoot: i.LastRootID(), WorkspaceID: value.Workspace().ID(),
 		Project: value.Project(), ProjectRevision: i.Project.Revision(), Isolated: value.Isolated(), DefaultsVersion: value.Defaults().Version,
-	}
-	if i.LastRoot != nil {
-		basis.LatestRoot = i.LastRoot.ID()
-	}
-	return basis, nil
+	}, nil
 }
 
 // unlimited is the limit of a walk that ends with its filter.
@@ -88,11 +84,11 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 		view.Info = info
 		var members []identity.RunID
 		if info.ActiveRoot != nil {
-			view.Position.active = info.ActiveRoot.ID()
-			members = append(members, info.ActiveRoot.ID())
+			view.Position.active = info.ActiveRoot.ID
+			members = append(members, info.ActiveRoot.ID)
 		}
 		if info.LastRoot != nil {
-			members = append(members, info.LastRoot.ID())
+			members = append(members, info.LastRoot.ID)
 		}
 		if since != nil {
 			view.Position.newest = since.newest
@@ -173,7 +169,7 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 		if err != nil || info.ActiveRoot == nil {
 			return err
 		}
-		active := slices.IndexFunc(view.Runs, func(record RunRecord) bool { return record.ID() == info.ActiveRoot.ID() })
+		active := slices.IndexFunc(view.Runs, func(record RunRecord) bool { return record.ID() == info.ActiveRoot.ID })
 		view.Requests, err = c.requestSet(tx, view.Runs[active])
 		if err != nil {
 			return err

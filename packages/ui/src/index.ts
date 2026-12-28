@@ -200,6 +200,7 @@ export {
   type OpenedRecord,
   type RecordPanelProps,
 } from "./record-panel";
+export { useMoreRows } from "./more-rows";
 export { SearchList, type SearchListProps } from "./search-list";
 export {
   SelectionBar,
@@ -279,7 +280,18 @@ export {
 export { ScrollFrame } from "./scroll-frame";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
 export { Flow, type FlowProps } from "./flow";
+export {
+  Playback,
+  type PlaybackProps,
+  type PlaybackControlsProps,
+} from "./playback";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
+export {
+  EditList,
+  type EditListProps,
+  type EditItem,
+  type EditLine,
+} from "./edit-list";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
 export {
   FileChanges,
@@ -377,7 +389,13 @@ export {
   type ReviewView,
   type ReviewBookmark,
 } from "./review-view";
-export { CommentThread, type CommentThreadProps } from "./comment-thread";
+export {
+  CommentList,
+  CommentThread,
+  type CommentListProps,
+  type CommentThreadProps,
+} from "./comment-thread";
+export { CommentForm, type CommentFormProps } from "./comment-form";
 export {
   copyText,
   useCopy,

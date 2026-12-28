@@ -104,6 +104,7 @@ promise settles.
 | Show a measured share                          | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
 | Show task completion                           | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Choose a step on an ordered path               | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
+| Play a path or sweep through a range           | `Playback` with one or more `Playback.Controls`                                                       | The current stop, the number of stops and a way to change the value                     |
 | Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Read a selection or inspect a result           | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
@@ -131,9 +132,12 @@ promise settles.
 | Explore observations                           | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
+| Compare edits across several fields            | `EditList`                                                                                            | Targets, before and after values, optional selection and localized descriptions         |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
-| Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
+| Read an open discussion                        | `CommentList`                                                                                         | Ordered messages with their authors, times and actions                                  |
+| Discuss a document or a selection              | `CommentThread` in a record list with a `CommentForm` for replies                                     | The subject, quote, messages, actions and reply draft                                   |
+| Write a comment or a review                    | `CommentForm`                                                                                         | The draft, length limit, context and submission                                         |
 | Preview a few changed files together           | `PatchPreview`                                                                                        | Paths, patches, counts and rename information                                           |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
@@ -414,10 +418,18 @@ is confirmed or the reader cancels. Call `view.focusNote(id)` before opening
 a note or editor, and pass `takesFocus={view.takesFocus(id)}` to both. That
 request applies once, even if a long file renders the note several times.
 
-Give `CommentThread` messages in reading order. The closed row shows an excerpt
-of the opening comment and the time of the last message. The open thread shows
-each message once, with its own author, time and actions. Put the reply form
-in its children. Hold drafts outside the thread so they survive filtering.
+Give `CommentList` messages in reading order. Each has an author, time, text
+and optional actions. Use `renderText` to read formatted comments such as
+Markdown under the author heading. For a discussion attached to a passage,
+use `CommentThread`. The closed row shows an excerpt of the opening comment
+and the time of the last message. Opening it reveals the quote, the list of
+plain text messages and any controls after them.
+
+Place a `CommentForm` in the thread for replies or on its own for a new
+comment. Hold the draft outside the form so it survives closing and filtering.
+The form preserves whitespace as you type and checks `limit` against the
+trimmed text it submits. Keep `submitDisabled` on while the reader can still
+edit but cannot post. Put other fields such as a review verdict in its children.
 
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out
@@ -429,6 +441,12 @@ Repeated Find selects the current query. Close returns focus to its origin
 or a page-specific `returnFocus` target. Use `dismiss()` to leave focus alone.
 When one search takes over from another, `captureInput()` transfers the
 focused query, its selection and the original return target to `show(input)`.
+
+For a long local list use `useMoreRows(items, {initial, step, label})`.
+Render `rows` and then `more`. Attach `refFor(item)` to each row’s trigger
+or to a focusable read-only row. The first newly visible record takes
+focus when more appear, even across day headings. Omit `step` to show
+everything on the first press.
 
 In a history, `DaySections` lists the records under the days they happened on.
 The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordSummary`
@@ -558,6 +576,20 @@ the chosen number. Only the selected detail is shown. The same radio
 group stacks at narrow widths and large text sizes. Use `connector="line"`
 for stops without a direction. Use `Steps` for work status.
 
+Wrap related controls and their readings in `Playback`. Give each
+`Playback.Controls` a name, translated button labels, the zero-based
+`index` of the current stop and the total `count`, including both ends.
+For a `Flow`, subtract one from the step and add it back in `onIndexChange`.
+For a slider, map each index to a value using the same stops as the thumb.
+The callback updates the displayed value. It must be safe to call on a timer.
+
+Playback starts only by request. The default visits each stop. Use
+`mode="motion"` for a sweep that can skip intermediate stops.
+Reduced motion keeps the slower steps. Hiding the controls, changing the
+motion preference or interacting elsewhere in the same group pauses playback.
+The group suppresses reading transitions during a drag or sweep. Set
+`suppressTransitions` while the initial values arrive.
+
 `Diagram` fits a fixed logical view box. Coordinates start at the top left.
 Provide a caption for the relationship. Give each selectable shape a unique
 key and label. Decorations leave underlying targets clickable. Both figures
@@ -598,14 +630,22 @@ either direction. A radius handle also takes its horizontal `center` and
 tracks pointer distance from that center. The owner supplies a bounded
 value and keyboard step and snaps changes using the associated control.
 
+Use `EditList` for related edits. Group fields in an item's `lines`,
+provide a short `status` for a move or removal, and supply `describe` for
+readers who cannot see insertions or deletions. An item with a `target`
+can open the revised content through `onOpen`. Keep removed items without
+a destination. Use `page` for a long review. Supply `selection` when the
+reader can accept some of the edits. All options stay visible while choosing.
+
 `TextDiff` computes a word comparison in the reader's locale. When most
 words on both sides change, it shows the two versions on separate lines. For code it
 uses the Host's diff and source renderers. The changes view copies the
 revision, the original view copies the original. Long results scroll within
 the reader. Both full versions remain available when the edit budget is
 exceeded. Use `InlineDiff` for a single change within a record. It uses the
-same word comparison and shows both complete values if the budget runs out.
-When the record is a choice, name the target and describe the old and new
+same word comparison. A complete replacement or a numeric value such as
+a time shows both values together when space permits. If the budget runs
+out, both full versions remain readable. When the record is a choice, name the target and describe the old and new
 values for people who cannot see the insertions and deletions.
 
 ## Panels and reading

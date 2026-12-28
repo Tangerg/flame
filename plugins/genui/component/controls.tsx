@@ -10,6 +10,7 @@ import {
   type SyntheticEvent,
 } from "react";
 import { effect, type ComponentContext } from "@a2ui/web_core";
+import type { Translate } from "@flame/component-sdk";
 import {
   bequeathFocus,
   Button,
@@ -22,6 +23,7 @@ import {
   Metadata,
   Notice,
   NumberField,
+  Playback,
   SearchField,
   RangeField,
   RecordGroup,
@@ -33,7 +35,6 @@ import * as token from "@flame/ui/tokens.stylex";
 import { DiagramHandle } from "./diagram";
 import { InteractionFeedback } from "./interaction";
 import { handleTrack, sliderRange } from "../contracts/slider";
-import { Playback } from "./playback";
 import { rejectEdit, hasUnfinishedEdit } from "../contracts/form";
 import {
   text,
@@ -49,6 +50,16 @@ const placement = {
   maxWidth: "100%",
   overflowWrap: "anywhere",
 } as const;
+
+function playbackLabels(t: Translate) {
+  return {
+    play: t("playback.play"),
+    pause: t("playback.pause"),
+    previous: t("playback.previous"),
+    next: t("playback.next"),
+    restart: t("playback.restart"),
+  };
+}
 
 function Field({
   weight,
@@ -335,14 +346,13 @@ export const controls = {
         ? value
         : null;
     const invalid = !props.disabled && value != null && selected === null;
-    const range =
-      props.playback && sliderRange(1, steps.length, steps.length - 1);
+    const label = text(props.label);
     useRejectedEdit(context, invalid);
     return (
       <Field
         errorRef={validationErrorsRef}
         weight={props.weight}
-        label={text(props.label)}
+        label={label}
         errors={
           invalid
             ? [t("number.range", { min: 1, max: steps.length })]
@@ -361,13 +371,14 @@ export const controls = {
           disabled={props.disabled}
           onValueChange={change}
         />
-        {range && (
-          <Playback
-            mode="steps"
-            range={range}
-            value={selected ?? 1}
-            disabled={!!props.disabled || selected === null}
-            onChange={change}
+        {props.playback && (
+          <Playback.Controls
+            label={label}
+            labels={playbackLabels(t)}
+            count={steps.length}
+            index={(selected ?? 1) - 1}
+            disabled={props.disabled || selected === null}
+            onIndexChange={(index) => change(index + 1)}
           />
         )}
       </Field>
@@ -694,12 +705,14 @@ export const controls = {
           }}
         />
         {props.playback && props.steps && (
-          <Playback
+          <Playback.Controls
+            label={label}
+            labels={playbackLabels(t)}
             mode={props.playback}
-            range={range}
-            value={value}
+            count={range.steps + 1}
+            index={range.index(value)}
             disabled={!!props.disabled || !!issue || !active || !diagramReady}
-            onChange={change}
+            onIndexChange={(index) => change(range.at(index))}
           />
         )}
         {props.diagram && (

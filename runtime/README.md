@@ -417,6 +417,9 @@ activity unchanged. Each card carries the favorite flag and its version in
 `preferences`. It also distinguishes the latest root outcome,
 current activity, open requests and child failure. Continue with `next`
 and the original filters. A moved row can disappear from a continuation.
+Rollback and replacement issue a new preference version, so a conversation
+whose last activity moves back does not appear twice. Rollback keeps the
+favorite choice and replacement takes it from the archive.
 Refresh from the first page to include new or reordered Sessions.
 
 `sessions.get` returns the card, current state and defaults.

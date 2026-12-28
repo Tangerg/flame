@@ -2,17 +2,14 @@ import type { ReactNode } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
 import {
   formatMoment,
-  HeadingLevel,
+  CommentList,
   Markdown,
   Metadata,
   PanelSection,
-  RecordGroup,
-  RecordHeading,
-  RecordMeta,
 } from "@flame/ui";
 import { ExternalLink } from "./checks";
 import type { Comment, Work } from "./operations";
-import { QuotableRow } from "./quotableRow";
+import { QuoteButton } from "./quotableRow";
 import { commentQuote } from "./quotes";
 
 /** Each comment as it reads now. The review also keeps how it read before. */
@@ -52,38 +49,36 @@ export function Discussion({
     >
       {feedback}
       {comments.length > 0 ? (
-        <RecordGroup variant="list">
-          {comments.map((comment) => (
-            <QuotableRow
-              key={String(comment.id)}
-              head={
-                <RecordHeading
-                  title={comment.author}
-                  status={
-                    <RecordMeta>
-                      <ExternalLink href={comment.url} quiet>
-                        <time dateTime={comment.createdAt}>
-                          {formatMoment(locale, comment.createdAt)}
-                        </time>
-                      </ExternalLink>
-                      {comment.updatedAt !== comment.createdAt && (
-                        <span>{t("comment.edited")}</span>
-                      )}
-                    </RecordMeta>
-                  }
-                />
-              }
-              onQuote={onQuote && (() => onQuote(commentQuote(work, comment)))}
-              t={t}
-            >
-              <HeadingLevel>
-                <Markdown size="sm" breaks html>
-                  {comment.body}
-                </Markdown>
-              </HeadingLevel>
-            </QuotableRow>
-          ))}
-        </RecordGroup>
+        <CommentList
+          messages={comments.map((comment) => ({
+            id: String(comment.id),
+            author: comment.author,
+            time: (
+              <>
+                <ExternalLink href={comment.url} quiet>
+                  <time dateTime={comment.createdAt}>
+                    {formatMoment(locale, comment.createdAt)}
+                  </time>
+                </ExternalLink>
+                {comment.updatedAt !== comment.createdAt && (
+                  <span>{t("comment.edited")}</span>
+                )}
+              </>
+            ),
+            text: comment.body,
+            actions: onQuote && (
+              <QuoteButton
+                t={t}
+                onQuote={() => onQuote(commentQuote(work, comment))}
+              />
+            ),
+          }))}
+          renderText={(text) => (
+            <Markdown size="sm" breaks html>
+              {text}
+            </Markdown>
+          )}
+        />
       ) : (
         <Metadata>{t("discussion.empty")}</Metadata>
       )}

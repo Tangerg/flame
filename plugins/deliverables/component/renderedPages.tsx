@@ -12,8 +12,7 @@ import {
   Disclosure,
   EvidenceImage,
   Facts,
-  Form,
-  FormActions,
+  CommentForm,
   FormField,
   Metadata,
   RecordBody,
@@ -21,7 +20,6 @@ import {
   RecordMeta,
   RecordSummary,
   SegmentedControl,
-  TextArea,
   Toolbar,
   imageSizeFromBytes,
   type PixelSize,
@@ -176,18 +174,21 @@ function ReviewForm({
   onSave(notes: string): void;
   t: Translate;
 }) {
-  const notes = value.notes.trim();
-  const error =
-    notes.length > FIELD_LIMITS.reviewNotes
-      ? t("review.tooLong", { max: FIELD_LIMITS.reviewNotes })
-      : undefined;
-  const disabled = blocked || !value.pages.length || !notes;
+  const max = FIELD_LIMITS.reviewNotes;
   return (
-    <Form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!disabled && !error) onSave(notes);
+    <CommentForm
+      labels={{
+        field: t("review.notes"),
+        actions: t("review.actions"),
+        submit: t("review.submit"),
       }}
+      value={value.notes}
+      rows={3}
+      limit={{ max, message: t("review.tooLong", { max }) }}
+      auxiliaryAction={<Metadata>{t("review.help")}</Metadata>}
+      submitDisabled={blocked || !value.pages.length}
+      onValueChange={(notes) => onEdit({ ...value, notes })}
+      onSubmit={onSave}
     >
       <Toolbar
         label={t("review.pages")}
@@ -224,23 +225,7 @@ function ReviewForm({
           </SegmentedControl.Item>
         </SegmentedControl>
       </FormField>
-      <FormField label={t("review.notes")} error={error}>
-        <TextArea
-          value={value.notes}
-          required
-          rows={3}
-          onChange={(event) => onEdit({ ...value, notes: event.target.value })}
-        />
-      </FormField>
-      <FormActions
-        label={t("review.actions")}
-        auxiliaryAction={<Metadata>{t("review.help")}</Metadata>}
-      >
-        <Button type="submit" variant="primary" disabled={disabled}>
-          {t("review.submit")}
-        </Button>
-      </FormActions>
-    </Form>
+    </CommentForm>
   );
 }
 

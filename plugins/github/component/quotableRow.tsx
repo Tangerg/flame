@@ -13,7 +13,20 @@ const HEAD = {
   gap: layout.contentGap,
 };
 
-/** A record that can be handed to the agent from the end of its first line. */
+export function QuoteButton({ onQuote, t }: { onQuote(): void; t: Translate }) {
+  return (
+    <Tooltip.Button
+      aria-label={t("quote")}
+      variant="ghost"
+      size="sm"
+      isIconOnly
+      onClick={onQuote}
+    >
+      <Icon glyph={Quote} />
+    </Tooltip.Button>
+  );
+}
+
 export function QuotableRow({
   head,
   onQuote,
@@ -31,15 +44,7 @@ export function QuotableRow({
         {head}
         {onQuote && (
           <span {...stylex.props(vocab.firstLine)}>
-            <Tooltip.Button
-              aria-label={t("quote")}
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              onClick={onQuote}
-            >
-              <Icon glyph={Quote} />
-            </Tooltip.Button>
+            <QuoteButton onQuote={onQuote} t={t} />
           </span>
         )}
       </div>

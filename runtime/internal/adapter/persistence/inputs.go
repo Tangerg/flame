@@ -40,11 +40,6 @@ func (s *SessionStore) checkHistory(ctx context.Context, sessionID identity.Sess
 	return nil
 }
 
-func (s *SessionStores) replaceHistoryID(ctx context.Context, sessionID identity.SessionID) error {
-	_, err := s.db.connection(ctx).ExecContext(ctx, `UPDATE sessions SET history_id=lower(hex(randomblob(16))) WHERE id=?`, sessionID)
-	return err
-}
-
 // Admission order survives delayed application. The index never owns a second
 // copy of the body or a mutable disposition.
 func (db *database) indexInput(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, itemID identity.ItemID, origin transcript.UserInputOrigin, at time.Time, key string) error {

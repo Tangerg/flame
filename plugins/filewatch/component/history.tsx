@@ -1,12 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type Ref,
-  type ReactElement,
-} from "react";
+import { useEffect, useState, type Ref, type ReactElement } from "react";
 import {
   failureText,
   problemText,
@@ -16,8 +9,8 @@ import {
 } from "@flame/component-sdk";
 import { ArrowUpRight } from "@flame/icons/react";
 import {
-  Button,
   DaySections,
+  useMoreRows,
   Disclosure,
   Facts,
   Icon,
@@ -66,8 +59,11 @@ export function History({
   ...props
 }: HistoryProps & { observations: readonly Observation[] }) {
   const { t, locale, context } = props;
-  const [shown, setShown] = useState(PAGE);
-  const rows = observations.slice(0, shown);
+  const { rows, refFor, more } = useMoreRows(observations, {
+    initial: PAGE,
+    step: PAGE,
+    label: () => t("history.earlier"),
+  });
   const runs = useRuns(context, rows);
   const elsewhere = ({ destination }: Observation) =>
     destination &&
@@ -76,12 +72,6 @@ export function History({
       ? destination.sessionId
       : undefined;
   const leadsElsewhere = rows.some(elsewhere);
-  const continued = observations[shown - PAGE]?.id;
-  const firstRevealed = useRef<HTMLButtonElement>(null);
-  // The button that revealed these rows may be gone, and reading goes on here.
-  useLayoutEffect(() => {
-    if (shown > PAGE) firstRevealed.current?.focus({ preventScroll: true });
-  }, [shown]);
   return (
     <>
       {runs.error !== undefined && (
@@ -114,22 +104,11 @@ export function History({
               observation.destination &&
               runs.value?.get(observation.destination.runId)
             }
-            triggerRef={
-              observation.id === continued ? firstRevealed : undefined
-            }
+            triggerRef={refFor(observation)}
           />
         )}
       </DaySections>
-      {observations.length > shown && (
-        <div>
-          <Button
-            variant="tertiary"
-            onClick={() => setShown((current) => current + PAGE)}
-          >
-            {t("history.earlier")}
-          </Button>
-        </div>
-      )}
+      {more}
     </>
   );
 }

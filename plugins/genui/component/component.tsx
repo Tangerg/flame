@@ -16,6 +16,7 @@ import {
   RecordHeading,
   Disclosure,
   Metadata,
+  Playback,
   RecordGroup,
   Skeleton,
 } from "@flame/ui";
@@ -23,7 +24,7 @@ import { ExpressSurface, type BlockEdits } from "./expressSurface";
 import { InteractionController } from "./interactionController";
 import { InteractionFeedback } from "./interaction";
 import { imageReader } from "./imageReader";
-import { CatalogDisplay, type ActivePlayback } from "./display";
+import { CatalogDisplay } from "./display";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -222,27 +223,7 @@ const DisplaySurface = memo(function DisplaySurface({
   locale: string;
   t: Translate;
 }) {
-  const [playback, setPlayback] = useState<ActivePlayback>();
-  const [dragging, setDragging] = useState(false);
   const [interaction, setInteraction] = useState<typeof bindings>();
-  function interrupt(event: React.SyntheticEvent) {
-    if (!closed && !readOnly) setInteraction(bindings);
-    if (playback && !event.nativeEvent.composedPath().includes(playback.button))
-      setPlayback(undefined);
-  }
-  useLayoutEffect(() => {
-    if (!dragging) return;
-    const stop = () => setDragging(false);
-    // Range controls can finish their gesture outside this block.
-    window.addEventListener("pointerup", stop, true);
-    window.addEventListener("pointercancel", stop, true);
-    window.addEventListener("blur", stop);
-    return () => {
-      window.removeEventListener("pointerup", stop, true);
-      window.removeEventListener("pointercancel", stop, true);
-      window.removeEventListener("blur", stop);
-    };
-  }, [dragging]);
   const images = useMemo(() => {
     if (readOnly || status === "incomplete") return "unavailable";
     return closed && status === "complete" ? imageReader(context) : "loading";
@@ -285,22 +266,15 @@ const DisplaySurface = memo(function DisplaySurface({
       {controller && !activeButton && (
         <InteractionFeedback controller={controller} t={t} />
       )}
-      <div
+      <Playback
         data-genui-closed={closed}
         data-genui-state={readOnly ? "readonly" : closed ? status : "streaming"}
-        data-reduce-motion={
-          readOnly ||
-          (!closed && (!interaction || bindings !== interaction)) ||
-          dragging ||
-          playback?.continuous ||
-          undefined
+        suppressTransitions={
+          readOnly || (!closed && (!interaction || bindings !== interaction))
         }
-        onPointerDownCapture={interrupt}
-        onPointerMoveCapture={(event) => {
-          if (!dragging && event.isPrimary && event.buttons === 1)
-            setDragging(true);
+        onInteract={() => {
+          if (!closed && !readOnly) setInteraction(bindings);
         }}
-        onKeyDownCapture={interrupt}
       >
         <CatalogDisplay
           value={{
@@ -310,8 +284,6 @@ const DisplaySurface = memo(function DisplaySurface({
             bindings,
             readOnly,
             edit,
-            playback,
-            setPlayback,
             preferences,
             t,
             locale,
@@ -320,7 +292,7 @@ const DisplaySurface = memo(function DisplaySurface({
         >
           <A2uiSurface key={readOnly ? "frozen" : "live"} surface={surface} />
         </CatalogDisplay>
-      </div>
+      </Playback>
       {notice && (
         <div role="status">
           <Metadata>{t(notice)}</Metadata>

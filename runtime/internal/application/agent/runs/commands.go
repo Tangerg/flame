@@ -369,8 +369,15 @@ func (e *PluginContextError) Error() string {
 func (e *PluginContextError) Unwrap() error { return e.Err }
 
 type ActiveRoot struct {
-	RunID identity.RunID
-	State run.State
+	ID        identity.RunID
+	SegmentID identity.SegmentID
+}
+
+func (root ActiveRoot) State() run.State {
+	if root.SegmentID.IsZero() {
+		return run.Waiting
+	}
+	return run.Running
 }
 
 type ActiveRunConflictError struct {
@@ -378,7 +385,7 @@ type ActiveRunConflictError struct {
 }
 
 func (a *ActiveRunConflictError) Error() string {
-	return fmt.Sprintf("runs: session already has a %s run %q", a.Root.State, a.Root.RunID)
+	return fmt.Sprintf("runs: session already has a %s run %q", a.Root.State(), a.Root.ID)
 }
 
 func (a *ActiveRunConflictError) Unwrap() error { return ErrRunAdmissionBusy }

@@ -14,6 +14,7 @@ import {
   RecordGroup,
   RecordPanel,
   RecordSummary,
+  useMoreRows,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
@@ -45,24 +46,36 @@ function fieldNotes(locale: LabLocale) {
 }
 
 export function DaySectionsExample({ locale, variant, observe }: LabExampleProps) {
+  const { rows, refFor, more } = useMoreRows(
+    fieldNotes(locale),
+    variant === views.incremental.id
+      ? {
+          initial: 1,
+          step: 1,
+          label: () => foundationMessages[locale].showEarlier,
+        }
+      : undefined,
+  );
   return (
     <div {...stylex.props(styles.stack)}>
       <DaySections
-        records={fieldNotes(locale)}
+        records={rows}
         at={(note) => note.at}
         locale={locale}
         precision={variant === views.seconds.id ? "second" : "minute"}
       >
-        {({ id, title, body }, time) => (
+        {(note, time) => (
           <Disclosure
-            key={id}
-            summary={<RecordSummary title={title} time={time} />}
-            onOpenChange={(open) => observe(open ? "open" : "close", id)}
+            key={note.id}
+            triggerRef={refFor(note)}
+            summary={<RecordSummary title={note.title} time={time} />}
+            onOpenChange={(open) => observe(open ? "open" : "close", note.id)}
           >
-            <RecordBody>{body}</RecordBody>
+            <RecordBody>{note.body}</RecordBody>
           </Disclosure>
         )}
       </DaySections>
+      {more}
     </div>
   );
 }
