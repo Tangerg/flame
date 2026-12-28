@@ -192,6 +192,7 @@ export const rowInset = stylex.defineConsts({
 
 // Resolve layout at the control so a panel can override its spacing locally.
 export const layout = stylex.defineConsts({
+  readingWidth: "45rem",
   pageWidth: "var(--layout-page-width)",
   pageGutter: "var(--layout-page-gutter)",
   pageBlock: "var(--layout-page-block)",

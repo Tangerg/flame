@@ -642,13 +642,27 @@ captured link:
   Repeat with the context menu and the Dock open.
   With `&without=selection-quote`, copying should still work and the
   quote action should disappear from both places.
+- `/lab/fixture.html?fixture=agent&state=wide-tables&font-size=18`
+  shows three bus services and the stop records. Scroll the first table to
+  stop 16. Open the preview with Enter. The service names should stay beside
+  the times as you scroll sideways. Check the header, alternating rows and
+  hover across that boundary. Escape should return to the same control and
+  column. Hover and drag the horizontal thumb. All three rows should keep
+  their height, with the times clear of the thumb. Open the second table
+  and Tab to a file. The link must stay clear
+  of the first column. Repeat at 14 px and check that a table that fits has
+  no pinned column or horizontal scrollbar.
 - `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
   shows 80 observations. Both tables should fill the reading column.
   Add `&stream-arrival` to compare a model's HTML table with its source.
   Check that complete rows appear as a grid while the fenced example stays
   code. Quote the second Pine Grove stop and check the evening row on return.
   Hover the two-row summary. The headers should stay in place and clear
-  of the actions. Open `README.md` in `fixture=workspace&state=dock-files`
+  of the actions. Open the summary with Enter. Its preview should keep
+  the reading width. Align the first header with the title, with a short
+  keyboard cue beside it. Tab to the file link. The cue should disappear
+  and the link should have focus. Reopen by mouse and check for no cue.
+  Open `README.md` in `fixture=workspace&state=dock-files`
   and compare the table width with the code above it.
   Align row 18 just below the header and narrow the
   window until the owner names wrap. Row 18 should still lead the visible

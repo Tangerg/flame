@@ -1304,6 +1304,27 @@ const TABLE_READING_MARKDOWN = [
   "All 80 observations account for 3,240 checks.",
 ].join("\n");
 
+const stops = Array.from({ length: 16 }, (_, i) => i);
+const twoDigits = (n: number) => String(n).padStart(2, "0");
+const timetable = (hour: number) =>
+  stops.map((stop) => {
+    const minutes = 2 + stop * 7;
+    return `${twoDigits(hour + Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}:00`;
+  });
+const stopHeading = [
+  `| 班次 | ${stops.map((i) => `第${twoDigits(i + 1)}站`).join(" | ")} |`,
+  "| --- |" + " --- |".repeat(stops.length),
+];
+const WIDE_TABLES = [
+  ...stopHeading,
+  `| 早班 | ${timetable(7).join(" | ")} |`,
+  `| 午班 | ${timetable(12).join(" | ")} |`,
+  `| 晚班 | ${timetable(19).join(" | ")} |`,
+  "",
+  ...stopHeading,
+  `| 记录 | ${stops.map((i) => `\`README.md:${i + 1}\``).join(" | ")} |`,
+].join("\n");
+
 // Overflow both the transcript's render window and the turn rail at desktop size.
 const LONG_CONVERSATION = Array.from({ length: 80 }, (_, index) => {
   const turn = index + 1;
@@ -2275,6 +2296,18 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       }),
     ],
     items: [PROMPT, message("assistant", "item_table_reading", TABLE_READING_MARKDOWN)],
+  },
+  "wide-tables": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "completed" },
+      }),
+    ],
+    items: [
+      message("user", "item_schedule_prompt", "对比三班车的到站时间，列出各站的记录。"),
+      message("assistant", "item_schedule", WIDE_TABLES),
+    ],
   },
   "diagram-reading": {
     runs: [

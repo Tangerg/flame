@@ -846,11 +846,13 @@
   }
   /* One or two shaded rows read as a selection, not as a reading aid. */
   :where(tbody:has(> tr:nth-child(3))) > &:nth-child(odd) > :is(th, td) {
-    background-color: var(--default-soft);
+    --table-row-fill: var(--default-soft);
+    background-color: var(--table-row-fill);
   }
   @media (hover: hover) {
     &:hover > :is(th, td) {
-      background-color: var(--default);
+      --table-row-fill: var(--default);
+      background-color: var(--table-row-fill);
     }
   }
 }

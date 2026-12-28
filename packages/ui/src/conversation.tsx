@@ -7,9 +7,8 @@ import { selectionDurationMs } from "./selection-motion";
 import { Skeleton, SkeletonGroup } from "./skeleton";
 import { corner, edge, layout, space } from "./tokens.stylex";
 
-const READING_WIDTH = "45rem";
 const besides = (width: string) =>
-  `max(${layout.edgeGutter}, (${width} - ${READING_WIDTH}) / 2)`;
+  `max(${layout.edgeGutter}, (${width} - ${layout.readingWidth}) / 2)`;
 
 const holdsNotice = ":has(> [data-slot='notice'])";
 

@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { FileReferencePresentationContext } from "@/features/workspace/public/FileRefLink";
 import { copyRichText } from "@/lib/clipboard";
@@ -377,6 +378,50 @@ function previewColumnOffset(
   return (rtl ? -1 : 1) * Math.ceil(distance);
 }
 
+function TablePreview({
+  tableRef,
+  children,
+}: {
+  tableRef: RefObject<HTMLTableElement | null>;
+  children: ReactNode;
+}) {
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    const port = table?.closest<HTMLElement>('[role="region"]');
+    const columns = Array.from(table?.tHead?.rows[0]?.cells ?? []);
+    const first = columns[0];
+    if (!table || !port || !first || columns.length < 3) return;
+    // Don't leave links or a whole column behind the row labels.
+    if (table.querySelector("a, button, input, [tabindex]")) return;
+    const measure = () => {
+      const width = port.clientWidth;
+      const label = first.offsetWidth;
+      table.toggleAttribute(
+        "data-pinned-column",
+        table.offsetWidth > width &&
+          label <= width / 3 &&
+          columns.every((cell) => cell.offsetWidth <= width - label),
+      );
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(port);
+    for (const cell of columns) resize.observe(cell);
+    return () => {
+      resize.disconnect();
+      table.removeAttribute("data-pinned-column");
+    };
+  }, [tableRef, children]);
+
+  return (
+    <div className="md md-table-preview" data-prose="">
+      <table ref={tableRef} dir="auto" data-slot="prose-table">
+        {children}
+      </table>
+    </div>
+  );
+}
+
 export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props) {
   const t = useT();
   const visible = useContentVisible();
@@ -558,11 +603,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
               },
             }}
           >
-            <div className="md md-table-preview" data-prose="">
-              <table ref={previewTableRef} dir="auto" data-slot="prose-table">
-                {children}
-              </table>
-            </div>
+            <TablePreview tableRef={previewTableRef}>{children}</TablePreview>
           </FileReferencePresentationContext>
         </LightboxDialog>
         <CopyButton

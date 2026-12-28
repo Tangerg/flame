@@ -137,6 +137,12 @@ as a grid, including when the selection starts or ends partway through a
 cell. Keep line numbers and pinned headers clear of selected text. Highlight
 the focused reading surface outside its scroll mask.
 
+Give an expanded table at least one reading column when space permits.
+Align the first header with the dialog title. Use the extra width for
+columns before asking the reader to scroll. Leave the type at the user's
+chosen size. Keep a short first column in view only if each other column
+can fit beside it. Leave tables with links free to scroll to the focused cell.
+
 When a reply's table separator is off by one cell, use the matching header
 and data widths to recover the grid. Preserve the original Markdown for
 copying. Leave ambiguous rows as written so no values disappear.

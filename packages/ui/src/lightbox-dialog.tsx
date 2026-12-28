@@ -30,13 +30,14 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     width: "fit-content",
-    minWidth: "min(408px, 80vw)",
-    maxWidth: "80vw",
+    minWidth: `min(calc(${layout.readingWidth} + 2 * ${layout.cardPadding}), 80vw)`,
+    maxWidth: `min(1400px, 100vw - 2 * ${layout.pageGutter})`,
     maxHeight: "90vh",
     overflow: "hidden",
     padding: 0,
   },
   documentHeader: {
+    position: "relative",
     display: "flex",
     alignItems: "center",
     gap: layout.contentGap,
@@ -45,6 +46,21 @@ const styles = stylex.create({
     paddingInline: layout.cardPadding,
     paddingBlockStart: layout.cardPadding,
     paddingBlockEnd: layout.fieldGap,
+    // Keep the reader focus mark clear of sticky headers and horizontal scroll.
+    ":has(+ [role='region']:focus-visible)": {
+      "::after": {
+        content: '""',
+        position: "absolute",
+        insetInlineStart: space.s1,
+        insetBlockStart: `calc(100% + ${space.s2})`,
+        height: "var(--control-height-sm)",
+        borderInlineStartWidth: 2,
+        borderInlineStartStyle: "solid",
+        borderInlineStartColor: surface.controlEdge,
+        borderRadius: "var(--shape-pill)",
+        pointerEvents: "none",
+      },
+    },
   },
   documentTitle: {
     flex: 1,
@@ -57,7 +73,9 @@ const styles = stylex.create({
   documentBody: {
     minHeight: 0,
     overscrollBehavior: "contain",
-    paddingInline: layout.cardPadding,
+    marginInline: layout.controlGap,
+    "--document-inset": `calc(${layout.cardPadding} - ${layout.controlGap})`,
+    paddingInline: "var(--document-inset)",
     paddingBlockStart: 0,
     paddingBlockEnd: layout.cardPadding,
     scrollPaddingBlock: layout.controlGap,
@@ -178,6 +196,7 @@ export function LightboxDialog(props: LightboxDialogProps) {
               <ScrollRegion
                 ref={documentRef}
                 label={props.contentLabel}
+                data-chrome-focus=""
                 data-focus-inset=""
                 styles={styles.documentBody}
                 onKeyDown={(event) => {

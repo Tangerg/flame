@@ -160,6 +160,8 @@
 }
 .md-table-scroller > table {
   margin: 0;
+  /* Leave the thumb clear of text without resizing the last row on overflow. */
+  padding-block-end: var(--spacing);
   font-size: var(--fs-ui-md);
   line-height: var(--leading-body);
 }
@@ -178,12 +180,12 @@
   padding: 0.5em;
 }
 /* Keep an end-aligned first column near the leading edge of a full-width table. */
-.md-table-scroller
+:is(.md-table-scroller, .md-table-preview)
   > table:dir(ltr)
   > thead
   > tr
   > th:first-child:not(:only-child)[data-align="right"],
-.md-table-scroller
+:is(.md-table-scroller, .md-table-preview)
   > table:dir(rtl)
   > thead
   > tr
@@ -192,9 +194,6 @@
 }
 .md-table-scroller[data-has-overflow-y] > table > :is(thead, tbody, tfoot) > tr > :last-child {
   padding-inline-end: 1em;
-}
-.md-table-scroller[data-has-overflow-x] > table > tbody > tr:last-child > td {
-  padding-block-end: 1em;
 }
 :is(.md-table-scroller, .md-table-preview)
   > table
@@ -245,11 +244,50 @@
   font-variant-numeric: tabular-nums;
 }
 .md-table-preview {
+  --cell-inset: var(--document-inset);
   width: max-content;
-  min-width: 100%;
+  min-width: calc(100% + 2 * var(--cell-inset));
+  margin-inline: calc(-1 * var(--cell-inset));
 }
 .md-table-preview > table {
   min-width: max-content;
+}
+.md-table-preview > table > :is(thead, tbody) > tr > :not(:first-child, :last-child) {
+  padding-inline: 0.5em;
+}
+.md-table-preview > table[data-pinned-column] > :is(thead, tbody) > tr > :first-child {
+  position: sticky;
+  z-index: 1;
+  background-color: var(--overlay);
+  background-image: linear-gradient(
+    var(--table-row-fill, transparent),
+    var(--table-row-fill, transparent)
+  );
+}
+/* Fade only through the next cell's padding so whole numbers stay legible. */
+.md-table-preview > table[data-pinned-column] > :is(thead, tbody) > tr > :first-child::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(100% + 1px);
+  width: 0.5em;
+  pointer-events: none;
+  background: inherit;
+  mask-image: linear-gradient(var(--column-edge), black, transparent);
+  direction: var(--column-direction);
+}
+/* Cells follow their own text direction. The column follows the table. */
+.md-table-preview > table[data-pinned-column]:dir(ltr) > :is(thead, tbody) > tr > :first-child {
+  --column-direction: ltr;
+  --column-edge: to right;
+  left: calc(-1 * var(--cell-inset));
+  box-shadow: 1px 0 var(--border);
+}
+.md-table-preview > table[data-pinned-column]:dir(rtl) > :is(thead, tbody) > tr > :first-child {
+  --column-direction: rtl;
+  --column-edge: to left;
+  right: calc(-1 * var(--cell-inset));
+  box-shadow: -1px 0 var(--border);
 }
 .md-table-scroller > table > thead,
 .md-table-preview > table > thead {
