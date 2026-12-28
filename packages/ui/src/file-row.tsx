@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import type { RefCallback } from "react";
 import { ButtonPrimitive } from "./button-primitive";
 import { DiffFileTooltip } from "./diff-files";
 import { FileIcon } from "./file-icon";
@@ -55,15 +56,18 @@ export function FileRow({
   file,
   onOpen,
   tabIndex = 0,
+  ref,
 }: {
   file: FileSummary;
   onOpen?(origin: HTMLButtonElement): void;
   tabIndex?: number;
+  ref?: RefCallback<HTMLElement>;
 }) {
   return (
     <DiffFileTooltip file={file}>
       {onOpen ? (
         <ButtonPrimitive
+          ref={ref}
           tabIndex={tabIndex}
           onClick={({ currentTarget }) => onOpen(currentTarget)}
           {...stylex.props(fileRow.row, fileRow.action)}
@@ -72,7 +76,8 @@ export function FileRow({
         </ButtonPrimitive>
       ) : (
         <div
-          tabIndex={file.previous ? 0 : undefined}
+          ref={ref}
+          tabIndex={file.previous ? 0 : ref ? -1 : undefined}
           {...stylex.props(fileRow.row)}
         >
           <FileLabel file={file} />

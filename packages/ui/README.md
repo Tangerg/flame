@@ -127,6 +127,7 @@ promise settles.
 | Explore observations                           | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
+| Compare edits across several fields            | `EditList`                                                                                            | Targets, before and after values, optional selection and localized descriptions         |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
 | Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
@@ -426,6 +427,12 @@ or a page-specific `returnFocus` target. Use `dismiss()` to leave focus alone.
 When one search takes over from another, `captureInput()` transfers the
 focused query, its selection and the original return target to `show(input)`.
 
+For a long local list use `useMoreRows(items, {initial, step, label})`.
+Render `rows` and then `more`. Attach `refFor(item)` to each row’s trigger
+or to a focusable read-only row. The first newly visible record takes
+focus when more appear, even across day headings. Omit `step` to show
+everything on the first press.
+
 In a history, `DaySections` lists the records under the days they happened on.
 The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordSummary`
 to show the clock at the end of the title line. The day and clock both come
@@ -594,14 +601,22 @@ either direction. A radius handle also takes its horizontal `center` and
 tracks pointer distance from that center. The owner supplies a bounded
 value and keyboard step and snaps changes using the associated control.
 
+Use `EditList` for related edits. Group fields in an item's `lines`,
+provide a short `status` for a move or removal, and supply `describe` for
+readers who cannot see insertions or deletions. An item with a `target`
+can open the revised content through `onOpen`. Keep removed items without
+a destination. Use `page` for a long review. Supply `selection` when the
+reader can accept some of the edits. All options stay visible while choosing.
+
 `TextDiff` computes a word comparison in the reader's locale. When most
 words on both sides change, it shows the two versions on separate lines. For code it
 uses the Host's diff and source renderers. The changes view copies the
 revision, the original view copies the original. Long results scroll within
 the reader. Both full versions remain available when the edit budget is
 exceeded. Use `InlineDiff` for a single change within a record. It uses the
-same word comparison and shows both complete values if the budget runs out.
-When the record is a choice, name the target and describe the old and new
+same word comparison. A complete replacement or a numeric value such as
+a time shows both values together when space permits. If the budget runs
+out, both full versions remain readable. When the record is a choice, name the target and describe the old and new
 values for people who cannot see the insertions and deletions.
 
 ## Panels and reading

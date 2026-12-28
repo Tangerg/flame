@@ -1,14 +1,11 @@
-import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./button";
 import { CARD_SURFACE } from "./control-surface";
 import { DiffStat } from "./diff-stat";
 import { FileRow, type FileSummary } from "./file-row";
 import { useHeadingTag } from "./heading-level";
-import { Icon } from "./font-scale";
+import { useMoreRows } from "./more-rows";
 import { color, space, type, weight } from "./tokens.stylex";
-import { vocab } from "./vocabulary";
 
 const SHOWN = 4;
 
@@ -39,7 +36,6 @@ const styles = stylex.create({
     marginInlineEnd: `calc(-1 * ${space.s1})`,
   },
   files: { margin: 0, padding: 0, listStyle: "none" },
-  more: { justifySelf: "start" },
 });
 
 export interface ChangedFile extends FileSummary {
@@ -62,14 +58,10 @@ export function FileChanges({
   review,
 }: FileChangesProps) {
   const Tag = useHeadingTag();
-  const [expanded, setExpanded] = useState(false);
-  const firstNew = useRef<HTMLLIElement>(null);
-  const shown =
-    expanded || files.length <= SHOWN + 1 ? files : files.slice(0, SHOWN);
-  useLayoutEffect(() => {
-    const row = firstNew.current;
-    if (expanded && row) (row.querySelector("button") ?? row).focus();
-  }, [expanded]);
+  const { rows, refFor, more } = useMoreRows(files, {
+    initial: files.length === SHOWN + 1 ? files.length : SHOWN,
+    label: moreLabel,
+  });
 
   if (!files.length) return null;
   return (
@@ -94,27 +86,13 @@ export function FileChanges({
         </div>
       )}
       <ul role="list" aria-label={title} {...stylex.props(styles.files)}>
-        {shown.map((file, index) => (
-          <li
-            key={file.path}
-            ref={index === SHOWN ? firstNew : undefined}
-            tabIndex={index === SHOWN && !file.onOpen ? -1 : undefined}
-          >
-            <FileRow file={file} onOpen={file.onOpen} />
+        {rows.map((file) => (
+          <li key={file.path}>
+            <FileRow ref={refFor(file)} file={file} onOpen={file.onOpen} />
           </li>
         ))}
       </ul>
-      {shown.length < files.length && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className={stylex.props(styles.more, vocab.muted).className}
-          onClick={() => setExpanded(true)}
-        >
-          {moreLabel(files.length - shown.length)}
-          <Icon glyph={ChevronDown} size="xs" />
-        </Button>
-      )}
+      {more}
     </div>
   );
 }

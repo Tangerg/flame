@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EditList, EvidenceImage, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -166,6 +166,37 @@ const waiting = find({pending: 'Loading text'});
 assert.match(waiting, /aria-label="Loading text"/);
 assert.ok(!waiting.includes('1/2'));
 assert.match(waiting.match(/<button [^>]*>/)[0], /disabled/);
+const editItems = [
+  {key: 'room', title: 'Reading room', target: 0, lines: [{label: 'Seats', original: 'Room for 30', revised: 'Room for 40'}]},
+  {key: 'cafe', title: 'Cafe', status: 'Removed', lines: []},
+  {key: 'hours', title: 'Opening hours', target: 1, lines: [{original:'Saturday',revised:'Sunday'}]}
+];
+const renderEdits = (props) => renderToStaticMarkup(h(EditList, {
+  label: 'Changes', locale: 'en', items: editItems, describe: (a,b) => 'Before ' + a + '. Now ' + b, ...props
+}));
+const pageEdits = renderEdits({onOpen() {}, page:{size:2, label:n=>'Next ' + n}});
+assert.match(pageEdits, /aria-label="Reading room" aria-description="Seats Before Room for 30. Now Room for 40"/);
+assert.match(pageEdits, /<del [^>]*>30<.del>.*<ins [^>]*>40<.ins>.*Cafe.*Removed.*Next 1/);
+assert.equal(pageEdits.match(/<button /g)?.length,2);
+assert.doesNotMatch(pageEdits, /Sunday/);
+const chooseEdits = renderEdits({selection: { value:['room'], onValueChange() {} }});
+assert.equal(chooseEdits.match(/role="checkbox"/g)?.length,3);
+assert.equal(chooseEdits.match(/aria-checked="true"/g)?.length,1);
+assert.match(chooseEdits, /aria-description="Before Saturday. Now Sunday"/);
+const hours = renderToStaticMarkup(h(InlineDiff, { original:'09:00', revised:'10:00', locale:'en' }));
+assert.match(hours, /<del [^>]*>09:00<.del>.*<ins [^>]*>10:00<.ins>/);
+const comparisonLabels = {
+  changes: 'Changes', original:'Original', revised:'Revised', copyOriginal:'Copy original',
+  copyRevised:'Copy revised', copied:'Copied', unchanged:'Unchanged', tooLarge:'Too long',
+};
+const compareText = (original,revised,language) => renderToStaticMarkup(h(TextDiff,{
+  label:'Report',original,revised,language,labels:comparisonLabels
+}));
+assert.match(compareText('same','same'), /Unchanged/);
+assert.match(compareText('Before','After'), /<del [^>]*>Before<.del>.*<ins [^>]*>After<.ins>/);
+const compareCode = compareText('const previous = 1;', 'const next = 2;', 'ts');
+assert.equal(compareCode.match(/role="region"/g)?.length,1);
+assert.match(compareCode, /const next = 2/);
 const previewPatch = (files, omitSingleHeading = false) =>
   renderToStaticMarkup(h(PatchPreview, {files, omitSingleHeading}));
 assert.equal(previewPatch([]), '');
