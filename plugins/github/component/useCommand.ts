@@ -27,7 +27,7 @@ export function useCommand<M extends CommandMethod>(
     settled,
     refused,
   }: {
-    settled(output: MethodOutputs[M]): void;
+    settled?(output: MethodOutputs[M]): void;
     refused?(error: unknown): void;
   },
 ) {
@@ -51,7 +51,7 @@ export function useCommand<M extends CommandMethod>(
     try {
       const output = await answer;
       if (context.signal.aborted) return;
-      settled(output);
+      settled?.(output);
       next.current?.(output);
       next.current = undefined;
     } catch (cause) {

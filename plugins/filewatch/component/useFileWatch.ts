@@ -1,5 +1,4 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { compareJSONNumbers } from "@frame/sdk/json";
 import {
   bindOperations,
   contributionTopic,
@@ -140,18 +139,9 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
     },
   );
 
-  const adopt = (settings: Settings) =>
-    reading.adopt((current) =>
-      current &&
-      compareJSONNumbers(current.settings.revision, settings.revision) < 0
-        ? { ...current, settings }
-        : current,
-    );
-
   async function updateEditor() {
     const latest = await operations.query(METHODS.get, {});
     if (context.signal.aborted || task?.kind !== "edit") return;
-    adopt(latest);
     setTask((current) =>
       current === task ? { ...task, revision: latest.revision } : current,
     );
@@ -165,7 +155,6 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
       const settings = await execute();
       if (context.signal.aborted) return;
       if (unconfirmed) reading.reload();
-      else adopt(settings);
       setTask(undefined);
       setSaid(t(settings.trigger ? "said.saved" : "said.stopped"));
     } catch (error) {

@@ -128,7 +128,7 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     };
   }
 
-  function settle(method: string, { id, decision }: Sent, output: unknown) {
+  function settle(method: string, { decision }: Sent, output: unknown) {
     if (task?.kind === "add") {
       const { changed } = output as MethodOutputs[typeof METHODS.add];
       if (!changed) {
@@ -138,20 +138,6 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     }
     const removed = method === METHODS.delete || decision === "reject";
     if (unconfirmed) reading.reload();
-    else if (removed || decision)
-      reading.adopt(
-        (current) =>
-          current && {
-            ...current,
-            items: current.items.flatMap((item) =>
-              item.id !== id
-                ? item
-                : removed
-                  ? []
-                  : { ...item, status: "active" as const },
-            ),
-          },
-      );
     setSent(undefined);
     setTask(undefined);
     setSaid(t(removed ? "said.removed" : "said.saved"));

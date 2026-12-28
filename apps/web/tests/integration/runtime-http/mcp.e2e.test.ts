@@ -5,7 +5,7 @@ import { parseMcpImport } from "../../../../../plugins/mcp/component/import";
 import { directoryTarget } from "../../../../../plugins/mcp/component/model";
 import { ADD, IMPORT, MCPSettings, serverKey } from "../../../../../plugins/mcp/component/settings";
 import { MCPServerEdit } from "../../../../../plugins/mcp/component/draft";
-import { changeTool, readTools, SWITCHES } from "../../../../../plugins/tools/component/tools";
+import { readTools, SWITCHES } from "../../../../../plugins/tools/component/tools";
 import { createServer as createHttpServer, type IncomingMessage } from "node:http";
 import { describe, expect, it } from "vitest";
 import { RpcError, asSessionId, type FlameClient } from "@flame/runtime-client";
@@ -943,18 +943,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     const ping = (tools: Awaited<ReturnType<typeof read>>) =>
       tools.find((tool) => tool.name === name)!;
     try {
-      const before = await read();
-      const sent = ping(before);
+      const sent = ping(await read());
       expect(sent).toMatchObject({ enabled: true, source: { kind: "server", title: server } });
-      const { change } = SWITCHES.enabled.turn(client, sent, false);
+      const change = SWITCHES.enabled.turn(client, sent, false);
       await within(committed.promise, "acknowledgement of the tool switch");
       expect(ping(await read())).toMatchObject({ enabled: false });
       await fixture.client.tools.setEnabled({ tool: sent.identity, enabled: true });
       const after = await read();
       release.resolve();
-      const answer = await change;
-      expect(ping(changeTool(before, sent, answer))).toMatchObject({ enabled: false });
-      expect(ping(changeTool(after, sent, answer))).toMatchObject({ enabled: true });
+      await expect(change).resolves.toMatchObject({ enabled: false });
+      expect(ping(after)).toMatchObject({ enabled: true });
+      await expect(change.retry({ signal: lifetime.signal })).resolves.toMatchObject({
+        enabled: false,
+      });
+      expect(ping(await read())).toMatchObject({ enabled: true });
     } finally {
       release.resolve();
       lifetime.abort();
@@ -1064,7 +1066,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     try {
       const undecided = await read();
       expect(isOn(undecided)).toBe(false);
-      await turn(client, undecided, true).change;
+      await turn(client, undecided, true);
       const approved = await read();
       expect(isOn(approved)).toBe(true);
 
@@ -1077,16 +1079,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
           decision: "deny",
         },
       });
-      await expect(turn(client, approved, false).change).rejects.toMatchObject({
+      await expect(turn(client, approved, false)).rejects.toMatchObject({
         data: { code: "version_conflict" },
       });
       const denied = await read();
       expect(denied.rule).toMatchObject({ id: approved.rule!.id, decision: "deny" });
 
-      await turn(client, denied, true).change;
+      await turn(client, denied, true);
       const approvedAgain = await read();
       expect(isOn(approvedAgain)).toBe(true);
-      await turn(client, approvedAgain, false).change;
+      await turn(client, approvedAgain, false);
       expect((await read()).rule).toBeUndefined();
     } finally {
       lifetime.abort();

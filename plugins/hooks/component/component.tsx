@@ -162,7 +162,6 @@ function FolderHooks({
 }
 
 interface Unsettled {
-  version: Rules["version"];
   phase: "refused" | "unanswered" | "checking";
   error: unknown;
   answer: MutationPromise<Rules>;
@@ -175,24 +174,17 @@ function useTrust(
 ) {
   const [unsettled, setUnsettled] = useContextState<Unsettled>(context);
 
-  async function settle(
-    version: Rules["version"],
-    answer: MutationPromise<Rules>,
-    reply = answer,
-  ) {
+  async function settle(answer: MutationPromise<Rules>, reply = answer) {
     try {
-      const saved = await reply;
+      await reply;
       if (context.signal.aborted) return;
-      reading.adopt((current) =>
-        current?.version === version ? saved : current,
-      );
       setUnsettled(undefined);
     } catch (error) {
       if (context.signal.aborted) return;
       const phase = mutationSettlementIsUnknown(error)
         ? "unanswered"
         : "refused";
-      setUnsettled({ phase, version, error, answer });
+      setUnsettled({ phase, error, answer });
       if (isErrorType(error, "workspace_changed")) reading.reload();
     }
   }
@@ -201,17 +193,15 @@ function useTrust(
     change(version: Rules["version"], trusted: boolean) {
       setUnsettled(undefined);
       return settle(
-        version,
         context.track(() =>
           context.runtime.hooks.setTrust({ workspaceId, version, trusted }),
         ),
       );
     },
     check(pending: Unsettled) {
-      const { answer, version } = pending;
+      const { answer } = pending;
       setUnsettled({ ...pending, phase: "checking" });
       void settle(
-        version,
         answer,
         context.track(() => answer.retry({ signal: context.signal })),
       );

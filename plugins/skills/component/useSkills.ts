@@ -125,7 +125,6 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
       : { title: t("change.failed"), text: failureText(error, t) };
   }
 
-  /** `settle` shows what the answer changed, and says what is still wrong with it. */
   async function send<Answer>(
     about: Pick<Sent, "id" | "decision">,
     answer: MutationPromise<Answer>,
@@ -210,18 +209,6 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
           }),
         ),
         ({ state }) => {
-          reading.adopt(
-            (current) =>
-              current && {
-                ...current,
-                proposals: {
-                  ...current.proposals,
-                  items: current.proposals.items?.filter(
-                    (item) => item.id !== id,
-                  ),
-                },
-              },
-          );
           setOpened((current) =>
             current?.record.id === id ? undefined : current,
           );
@@ -239,19 +226,7 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
         context.track(() =>
           runtime.skills.setState({ skillId: id, version, state: next }),
         ),
-        (moved) => {
-          reading.adopt(
-            (current) =>
-              current && {
-                ...current,
-                library: {
-                  ...current.library,
-                  items: current.library.items?.map((item) =>
-                    item.id === id && item.version === version ? moved : item,
-                  ),
-                },
-              },
-          );
+        () => {
           setSaid(t(`said.${next}`, { name }));
         },
       );
