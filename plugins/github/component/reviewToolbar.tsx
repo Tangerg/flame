@@ -1,31 +1,17 @@
 import type { RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
-import {
-  ChevronDown,
-  Columns,
-  Copy,
-  Fold,
-  Refresh,
-  TextSearch,
-  Trash,
-  UnfoldVertical,
-  WrapText,
-} from "@flame/icons/react";
+import { ChevronDown, Copy, Refresh, Trash } from "@flame/icons/react";
 import {
   Button,
   Dropdown,
-  findKeyLabel,
   Icon,
   Label,
   MoreMenu,
   RecordActions,
   RecordMeta,
-  ReviewJump,
+  ReviewControls,
   SegmentedControl,
-  setCodeWrap,
-  ToggleButton,
   Tooltip,
-  useCodeWrap,
   type ReviewFile,
   type ReviewReader,
 } from "@flame/ui";
@@ -67,11 +53,6 @@ export function ReviewToolbar({
   onRemove?(): void;
   t: Translate;
 }) {
-  const wrapped = useCodeWrap();
-  const reading = part === "changes" && files.length > 0;
-  const foldable = files.filter(({ patch }) => patch !== undefined);
-  const foldAll = (folded: boolean) =>
-    place.setFolds(new Map(files.map(({ path }) => [path, folded])));
   const nameOf = (version: Version) =>
     t("version.name", { count: versions.indexOf(version) + 1 });
   return (
@@ -125,105 +106,65 @@ export function ReviewToolbar({
           </Dropdown.Popover>
         </Dropdown>
       )}
-      {reading && (
-        <>
-          <ReviewJump
-            files={files}
-            labels={{
-              open: t("jump.open"),
-              find: t("jump.find"),
-              clear: t("common.clearSearch"),
-              none: t("common.noMatches"),
-            }}
-            onJump={(path) => {
-              reader.current?.focus();
-              reader.current?.reveal(path);
-            }}
-          />
-          <Tooltip>
-            <ToggleButton
-              aria-label={t("layout.split")}
+      <ReviewControls
+        files={part === "changes" ? files : []}
+        labels={{
+          jump: {
+            open: t("jump.open"),
+            find: t("jump.find"),
+            clear: t("common.clearSearch"),
+            none: t("common.noMatches"),
+          },
+          split: t("layout.split"),
+          more: t("more"),
+          find: t("find"),
+          wrap: t("wrap"),
+          fold: t("files.fold"),
+          unfold: t("files.unfold"),
+        }}
+        onJump={(path) => {
+          reader.current?.focus();
+          reader.current?.reveal(path);
+        }}
+        onFind={() => reader.current?.find?.()}
+        split={place.split}
+        onSplitChange={place.setSplit}
+        onFoldsChange={place.setFolds}
+        actions={
+          selected && (
+            <Tooltip.Button
+              aria-label={t("refresh")}
               variant="ghost"
               size="sm"
               isIconOnly
-              pressed={place.split}
-              onPressedChange={place.setSplit}
+              focusableWhenDisabled
+              {...refresh}
             >
-              <Icon glyph={Columns} size="md" />
-            </ToggleButton>
-            <Tooltip.Content>{t("layout.split")}</Tooltip.Content>
-          </Tooltip>
-        </>
-      )}
-      {selected && (
-        <Tooltip.Button
-          aria-label={t("refresh")}
-          variant="ghost"
-          size="sm"
-          isIconOnly
-          focusableWhenDisabled
-          {...refresh}
-        >
-          <Icon glyph={Refresh} />
-        </Tooltip.Button>
-      )}
-      {(reading || onCopyLink || onRemove) && (
-        <MoreMenu label={t("more")}>
-          {reading && (
-            <MoreMenu.Item
-              shortcut={findKeyLabel()}
-              onAfterClose={() => reader.current?.find?.()}
-              icon={TextSearch}
-              label={t("find")}
-            />
-          )}
-          {reading && (
-            <Dropdown.Section
-              selectionMode="multiple"
-              selectedKeys={wrapped ? ["wrap"] : []}
-              onSelectionChange={(keys) => setCodeWrap(keys.has("wrap"))}
-            >
-              <Dropdown.Item id="wrap" textValue={t("wrap")}>
-                <Icon glyph={WrapText} size="md" />
-                <Label>{t("wrap")}</Label>
-                <Dropdown.ItemIndicator placement="end" />
-              </Dropdown.Item>
-            </Dropdown.Section>
-          )}
-          {reading && foldable.length > 1 && (
-            <Dropdown.Section>
-              <MoreMenu.Item
-                disabled={foldable.every(({ collapsed }) => collapsed)}
-                onClick={() => foldAll(true)}
-                icon={Fold}
-                label={t("files.fold")}
-              />
-              <MoreMenu.Item
-                disabled={!foldable.some(({ collapsed }) => collapsed)}
-                onClick={() => foldAll(false)}
-                icon={UnfoldVertical}
-                label={t("files.unfold")}
-              />
-            </Dropdown.Section>
-          )}
-          <Dropdown.Section>
-            {onCopyLink && (
-              <MoreMenu.Item
-                onClick={onCopyLink}
-                icon={Copy}
-                label={t("link.copy")}
-              />
-            )}
-            {onRemove && (
-              <MoreMenu.Item
-                onClick={onRemove}
-                icon={Trash}
-                label={t("remove")}
-              />
-            )}
-          </Dropdown.Section>
-        </MoreMenu>
-      )}
+              <Icon glyph={Refresh} />
+            </Tooltip.Button>
+          )
+        }
+        menu={
+          (onCopyLink || onRemove) && (
+            <>
+              {onCopyLink && (
+                <MoreMenu.Item
+                  onClick={onCopyLink}
+                  icon={Copy}
+                  label={t("link.copy")}
+                />
+              )}
+              {onRemove && (
+                <MoreMenu.Item
+                  onClick={onRemove}
+                  icon={Trash}
+                  label={t("remove")}
+                />
+              )}
+            </>
+          )
+        }
+      />
     </RecordActions>
   );
 }

@@ -581,9 +581,7 @@ export function ChangesView({
             onSplit={setSplit}
             refreshing={refreshing}
             onRefresh={() => void refreshNow()}
-            onFoldAll={(folded) =>
-              setFolds(new Map(files.map(({ path }) => [path, folded])))
-            }
+            onFoldsChange={setFolds}
             openTerminal={
               workspaceFiles?.openTerminal ? openTerminal : undefined
             }

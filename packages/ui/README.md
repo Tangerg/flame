@@ -122,8 +122,9 @@ promise settles.
 | Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
 | Explore observations                           | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
+| Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
-| Review many files on one page                  | `ReviewBody`, with `ReviewJump`, `ReviewNote` and `ReviewNoteEditor`                                  | Patches, folds, what each note is about and its text                                    |
+| Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, folds, what each note is about and its text                                    |
 | Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
@@ -515,6 +516,18 @@ When the record is a choice, name the target and describe the old and new
 values for people who cannot see the insertions and deletions.
 
 ## Panels and reading
+
+Use `CodeMenu` to share line wrapping with code blocks and reviews. The
+find and line actions run after the menu closes. The range describes the
+lines on screen. The reader can fetch a different part for any positive
+line number and takes focus when the picker closes. Put additional commands
+in a `Dropdown.Section` of `MoreMenu.Item`s.
+
+`ReviewControls` combines `ReviewJump`, layout, find, wrapping and bulk
+folding. Pass the same files as `ReviewBody` and keep the selected layout
+and folds with the reading position. Move focus to the reader on a jump.
+Use the `actions` slot for visible commands and `menu` for extra menu items.
+With no files, only those commands remain.
 
 Pair `ReviewPath` with `DiffFileTooltip` around its row or disclosure trigger.
 The full path appears on hover or focus when the row runs out of room. A rename

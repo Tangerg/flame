@@ -1,31 +1,14 @@
-import { type ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
-import {
-  ChevronDown,
-  Columns,
-  Copy,
-  Ellipsis,
-  Fold,
-  Refresh,
-  Terminal,
-  TextSearch,
-  UnfoldVertical,
-  WrapText,
-} from "@flame/icons/react";
+import { ChevronDown, Copy, Refresh, Terminal } from "@flame/icons/react";
 import type { ComparisonMode } from "@flame/runtime-client/wire";
 import {
   Button,
   DiffStat,
   Dropdown,
-  findKeyLabel,
   Icon,
-  Label,
-  ReviewJump,
-  setCodeWrap,
-  ToggleButton,
+  MoreMenu,
+  ReviewControls,
   Toolbar,
-  Tooltip,
-  useCodeWrap,
   useCopy,
   type ReviewFile,
 } from "@flame/ui";
@@ -61,7 +44,7 @@ export function ChangesToolbar({
   onSplit,
   refreshing,
   onRefresh,
-  onFoldAll,
+  onFoldsChange,
   openTerminal,
 }: {
   t: Translate;
@@ -77,125 +60,67 @@ export function ChangesToolbar({
   onSplit(split: boolean): void;
   refreshing: boolean;
   onRefresh(): void;
-  onFoldAll(folded: boolean): void;
+  onFoldsChange(folds: ReadonlyMap<string, boolean>): void;
   openTerminal?: () => void;
 }) {
-  const wrapped = useCodeWrap();
   const copyPatch = useCopy(accepted?.patch ?? "", t("patch.copy"));
   const reading = files.length > 0;
   const added = accepted && total(accepted.files, "addedLines");
   const removed = accepted && total(accepted.files, "deletedLines");
-  const foldable = files.filter(({ patch }) => patch !== undefined);
-  const command = (glyph: typeof Copy, label: ReactNode) => (
-    <>
-      <Icon glyph={glyph} size="md" />
-      <Label>{label}</Label>
-    </>
-  );
   return (
     <Toolbar
       label={t("panel.title")}
       actions={
-        <>
-          {reading && (
+        <ReviewControls
+          files={files}
+          labels={{
+            jump: {
+              open: t("jump.open"),
+              find: t("jump.find"),
+              clear: t("jump.clear"),
+              none: t("jump.none"),
+            },
+            split: t("layout.split"),
+            more: t("more"),
+            find: t("find"),
+            wrap: t("wrap"),
+            fold: t("files.fold"),
+            unfold: t("files.unfold"),
+          }}
+          onJump={onJump}
+          onFind={onFind}
+          split={split}
+          onSplitChange={onSplit}
+          onFoldsChange={onFoldsChange}
+          menuPending={refreshing}
+          menu={
             <>
-              <ReviewJump
-                files={files}
-                labels={{
-                  open: t("jump.open"),
-                  find: t("jump.find"),
-                  clear: t("jump.clear"),
-                  none: t("jump.none"),
-                }}
-                onJump={onJump}
+              {accepted?.patch && (
+                <MoreMenu.Item
+                  icon={Copy}
+                  label={t(
+                    accepted.patches.size < accepted.files.length
+                      ? "patch.copyText"
+                      : "patch.copy",
+                  )}
+                  onClick={() => void copyPatch()}
+                />
+              )}
+              {openTerminal && (
+                <MoreMenu.Item
+                  icon={Terminal}
+                  label={t("terminal.open")}
+                  onClick={openTerminal}
+                />
+              )}
+              <MoreMenu.Item
+                icon={Refresh}
+                label={t("common.refresh")}
+                onClick={onRefresh}
               />
-              <Tooltip>
-                <ToggleButton
-                  aria-label={t("layout.split")}
-                  variant="ghost"
-                  size="sm"
-                  isIconOnly
-                  pressed={split}
-                  onPressedChange={onSplit}
-                >
-                  <Icon glyph={Columns} size="md" />
-                </ToggleButton>
-                <Tooltip.Content>{t("layout.split")}</Tooltip.Content>
-              </Tooltip>
             </>
-          )}
-          <Dropdown>
-            <Tooltip.Button
-              aria-label={t("more")}
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              isPending={refreshing}
-            >
-              <Icon glyph={Ellipsis} />
-            </Tooltip.Button>
-            <Dropdown.Popover placement="bottom end" offset={6}>
-              <Dropdown.Menu aria-label={t("more")}>
-                {reading && (
-                  <Dropdown.Item
-                    shortcut={findKeyLabel()}
-                    onAfterClose={onFind}
-                  >
-                    {command(TextSearch, t("find"))}
-                  </Dropdown.Item>
-                )}
-                <Dropdown.Section
-                  selectionMode="multiple"
-                  selectedKeys={wrapped ? ["wrap"] : []}
-                  onSelectionChange={(keys) => setCodeWrap(keys.has("wrap"))}
-                >
-                  <Dropdown.Item id="wrap" textValue={t("wrap")}>
-                    {command(WrapText, t("wrap"))}
-                    <Dropdown.ItemIndicator placement="end" />
-                  </Dropdown.Item>
-                </Dropdown.Section>
-                {foldable.length > 1 && (
-                  <Dropdown.Section>
-                    <Dropdown.Item
-                      disabled={foldable.every(({ collapsed }) => collapsed)}
-                      onClick={() => onFoldAll(true)}
-                    >
-                      {command(Fold, t("files.fold"))}
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      disabled={!foldable.some(({ collapsed }) => collapsed)}
-                      onClick={() => onFoldAll(false)}
-                    >
-                      {command(UnfoldVertical, t("files.unfold"))}
-                    </Dropdown.Item>
-                  </Dropdown.Section>
-                )}
-                <Dropdown.Section>
-                  {accepted?.patch && (
-                    <Dropdown.Item onClick={() => void copyPatch()}>
-                      {command(
-                        Copy,
-                        t(
-                          accepted.patches.size < accepted.files.length
-                            ? "patch.copyText"
-                            : "patch.copy",
-                        ),
-                      )}
-                    </Dropdown.Item>
-                  )}
-                  {openTerminal && (
-                    <Dropdown.Item onClick={openTerminal}>
-                      {command(Terminal, t("terminal.open"))}
-                    </Dropdown.Item>
-                  )}
-                  <Dropdown.Item onClick={onRefresh}>
-                    {command(Refresh, t("common.refresh"))}
-                  </Dropdown.Item>
-                </Dropdown.Section>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
-        </>
+          }
+        />
       }
     >
       <Dropdown>
