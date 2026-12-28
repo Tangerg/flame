@@ -116,7 +116,7 @@ promise settles.
 | Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
 | Navigate to a record                           | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
 | Read a record in place                         | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger                                     | Expanded content and any retained editor state                                          |
-| Show how things stand without leaving the page | `Glance` in a `Popover`, with a `GlanceRow` for each thing                                            | What each row says, where it leads and what can be done from it                         |
+| Show how things stand without leaving the page | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end            | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
 | Look back on what happened                     | `DaySections` with `RecordEntry` or `Disclosure`                                                      | The records in their order and how earlier ones are reached                             |
 | Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
@@ -412,6 +412,18 @@ opening a dialog. It receives the trigger, where focus returns when the
 dialog closes. Put a risky command last,
 mark it as `danger` and confirm deletion in a `ConfirmDialog` that names the
 record.
+
+Use `Glance` to show a short overview from a button. Give it a `trigger`
+and a `label`. Pass `open` and `onOpenChange` when a command can also open it.
+The arrow keys move among rows. Tab reaches their actions. Escape returns
+to the button or, after a command, to the previous editing position.
+A row's `onPress` receives the trigger so a new page or dialog can return to
+it. Set `stays` when the action happens in place.
+
+A `GlanceSection` groups rows under an optional title. For a longer group
+pass `items`, `initial`, `moreLabel` and a function that renders the visible
+items. The last item takes the place of a button that would show just one.
+Expanding moves focus to the first newly available control.
 
 When a `ListRow` leaves with focus inside it, the next record takes focus.
 Use `ref={bequeathFocus}` on a temporary card, command or `Toolbar` such as

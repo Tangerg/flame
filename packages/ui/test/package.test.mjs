@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -232,6 +232,17 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+const glance = renderToStaticMarkup(h(Glance, {label: "Overview", trigger: h(Button, null, "Show notes")}, "Notes"));
+assert.match(glance, /aria-haspopup="dialog"/);
+assert.match(glance, /aria-expanded="false"/);
+assert.match(glance, /Show notes/);
+const section = (items) => renderToStaticMarkup(h(GlanceSection, {
+  title: "Notes", items, initial: 2, moreLabel: n => 'Read ' + n + ' more'
+}, (shown) => shown.map(label => h(GlanceRow, {key: label, label, icon: Brain, onPress() {}}))));
+assert.match(section(["Aster", "Bluebell", "Cedar"]), /Notes.*Aster.*Bluebell.*Cedar/);
+const shortened = section(["Aster", "Bluebell", "Cedar", "Dahlia"]);
+assert.match(shortened, /Aster.*Bluebell.*Read 2 more/);
+assert.doesNotMatch(shortened, /Cedar|Dahlia/);
 const coordinate = renderToStaticMarkup(h(CommitField, {
   label: "Position", type: "number", value: "0", step: 0.01, onCommit() {}
 }));

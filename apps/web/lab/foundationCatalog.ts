@@ -568,6 +568,22 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationOverlays").then((module) => ({ default: module.PopoverExample })),
   },
   {
+    id: "glance",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Glance", "zh-CN": "概览浮层 Glance" },
+    summary: {
+      en: "Use the arrows to browse a group. Open a note or act on it without leaving the list.",
+      "zh-CN": "用方向键浏览分组，打开笔记或直接在行尾操作。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/glance.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.summary, views.collapsed, views.row, views.states],
+    load: () => import("./foundationGlance").then((module) => ({ default: module.GlanceExample })),
+  },
+  {
     id: "content-dialog",
     kind: "component",
     panel: "foundation",
