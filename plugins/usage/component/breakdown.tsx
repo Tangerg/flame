@@ -6,6 +6,7 @@ import {
   EmptyState,
   Facts,
   FilterBar,
+  MissingValue,
   PanelSection,
   Select,
   Table,
@@ -22,7 +23,6 @@ import {
   type Formatters,
   type Measure,
 } from "./figures";
-import { Missing } from "./overview";
 import { GROUPS, type Grouping, type Sources } from "./reports";
 
 /** Fewer sources than this are read faster than they are searched. */
@@ -164,7 +164,9 @@ export function Breakdown({
                   </Table.RowHeader>
                   {MEASURES.map((field) => (
                     <Table.Cell key={field} numeric>
-                      {cells[field](bucket) || <Missing t={t} />}
+                      {cells[field](bucket) || (
+                        <MissingValue label={t("cost.notReported")} />
+                      )}
                     </Table.Cell>
                   ))}
                 </Table.Row>

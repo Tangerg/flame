@@ -9,6 +9,7 @@ import {
   RecordHeading,
   useCopy,
   Metadata,
+  MissingValue,
   Table,
 } from "@flame/ui";
 import type { TableColumnKind } from "../contracts/catalog";
@@ -22,7 +23,6 @@ import {
 import { sourceRecords } from "../contracts/projections";
 import { isDraftPath, rowFields } from "../contracts/surfaceData";
 import { useDisplay, useInteractions, usePreference } from "./display";
-import { MissingValue } from "./readings";
 
 type DataRow = {
   index: number;
@@ -433,6 +433,9 @@ export function DataTable(
             >
               {values.map((value, j) => {
                 const content = valueText(value);
+                const cell = content ?? (
+                  <MissingValue label={t("data.missing")} />
+                );
                 return namesRow(j) ? (
                   <Table.RowHeader
                     key={j}
@@ -442,7 +445,7 @@ export function DataTable(
                         : undefined
                     }
                   >
-                    {content ?? <MissingValue />}
+                    {cell}
                   </Table.RowHeader>
                 ) : (
                   <Table.Cell
@@ -452,7 +455,7 @@ export function DataTable(
                       (content === undefined || quantity(value) !== undefined)
                     }
                   >
-                    {content ?? <MissingValue />}
+                    {cell}
                   </Table.Cell>
                 );
               })}

@@ -417,6 +417,15 @@ export function RecordExcerpt({
   );
 }
 /** Quiet words about a record. A tone marks the one that needs a look. */
+export function MissingValue({ label }: { label: string }) {
+  return (
+    <>
+      <span aria-hidden>—</span>
+      <span className="sr-only">{label}</span>
+    </>
+  );
+}
+
 export function RecordMeta({
   tone = "default",
   children,

@@ -4,6 +4,7 @@ import {
   Label,
   Metadata,
   Meter,
+  MissingValue,
   ProgressBar,
   Stats,
 } from "@flame/ui";
@@ -30,24 +31,16 @@ export function readingText(value: unknown, locale: string, signed = false) {
   );
 }
 
-export function MissingValue() {
-  const { t } = useDisplay();
-  return (
-    <>
-      <span aria-hidden="true">—</span>
-      <span className="sr-only">{t("data.missing")}</span>
-    </>
-  );
-}
-
 function reading(
   value: unknown,
   locale: string,
+  missing: string,
   unit?: string,
   signed?: boolean,
 ) {
   const content = readingText(value, locale, signed);
-  if (!content?.trim()) return { text: "—", element: <MissingValue /> };
+  if (!content?.trim())
+    return { text: "—", element: <MissingValue label={missing} /> };
   const suffix = unit ? (unit === "%" || unit === "°" ? unit : " " + unit) : "";
   return {
     text: content + suffix,
@@ -113,7 +106,8 @@ export const readings = {
   sentence: ({ props, context }) => {
     const { t, locale } = useDisplay();
     const parts = props.parts.map((value) => readingText(value, locale));
-    if (parts.includes(undefined)) return <MissingValue />;
+    if (parts.includes(undefined))
+      return <MissingValue label={t("data.missing")} />;
     const source = context.componentModel.properties.parts;
     return (
       <div style={resultLayout}>
@@ -149,12 +143,13 @@ export const readings = {
     const { t, locale } = useDisplay();
     const label = text(props.label);
     const unit = props.unit && text(props.unit);
-    const main = reading(props.value, locale, unit);
+    const main = reading(props.value, locale, t("data.missing"), unit);
     const delta = props.baseline && {
       label: text(props.baseline.label),
       ...reading(
         calculate("subtract", props.value, props.baseline.value),
         locale,
+        t("data.missing"),
         unit,
         true,
       ),
@@ -194,7 +189,7 @@ export const readings = {
     const { t, locale } = useDisplay();
     const entries = props.entries.map(({ label, value, unit }) => ({
       label: text(label),
-      ...reading(value, locale, unit && text(unit)),
+      ...reading(value, locale, t("data.missing"), unit && text(unit)),
     }));
     return (
       <div style={resultLayout}>

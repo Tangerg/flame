@@ -94,7 +94,7 @@ promise settles.
 | Write what is often the same                   | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Choose a color                                 | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
 | Take a file from the disk                      | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
-| Choose which figure to examine                 | `StatSwitch`                                                                                          | The figures, how they are written and what follows the choice                           |
+| Choose which figure to examine                 | `StatSwitch`, `MetricTrend`                                                                           | The figures, how they are written and what follows the choice                           |
 | Show a measured share                          | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
 | Show task completion                           | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Choose a step on an ordered path               | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
@@ -498,9 +498,19 @@ finite numeric positions in ascending order for number and time axes
 (UTC milliseconds for time). Category plots preserve row order. Values carry
 a display string distinct from the numeric estimate used for geometry.
 A range supplies both endpoints. A category plot of ranges shows horizontal
-intervals. Use the compact presentation for a small trend. Set `isBare` when
-the view around the plot names it, and show the row from `onPreviewChange`
-there.
+intervals. Use the compact presentation for a small trend. Supply `readout` to replace
+the caption and legend with a summary of the active row.
+
+Use `MetricTrend` to switch between figures above a plot. Supply the series
+for the current metric in `plot`. The `readout` receives the row under the
+pointer or keyboard cursor, then the selected row when the preview ends.
+An undefined row calls for totals. Only `onSelectionChange` changes the
+selection used by a breakdown. Clearing it returns focus to the chosen
+metric. A single observation shows the figures alone.
+
+Return a null or undefined figure for a missing reading. Use `disabled`
+only for measures unavailable across the whole period. Use `MissingValue`
+in a table to give the same dash a spoken label. Keep zero as a number.
 
 Use `Flow` for a controlled, selectable sequence. Wrap it in `FormField`
 with a label or provide `aria-label`. Pass `items` in reading order and

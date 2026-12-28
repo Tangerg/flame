@@ -248,6 +248,7 @@ export {
   RecordGroup,
   RecordHeading,
   RecordExcerpt,
+  MissingValue,
   RecordMeta,
   RecordTitle,
   RecordSummary,
@@ -270,6 +271,7 @@ export { Flow, type FlowProps } from "./flow";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
 export { FileEdit, type FileEditProps } from "./file-edit";
+export { MetricTrend, type MetricTrendProps } from "./metric-trend";
 export { Plot, type PlotProps } from "./plot";
 export type { PlotRow, PlotSeries, PlotValue } from "./plot-layout";
 export {

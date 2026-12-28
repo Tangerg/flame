@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -99,6 +99,27 @@ assert.equal(minutes.split('data-record-id=').length - 1, times.length);
 assert.ok(minutes.includes('<time dateTime="' + times[0] + '">19:05</time>'));
 assert.ok(minutes.indexOf(times[0]) < minutes.indexOf(times[1]));
 assert.ok(history('second').includes('<time dateTime="' + times[2] + '">19:05:08</time>'));
+const observations = [0, 6].map((value, i) => ({
+  label: ['Morning', 'Afternoon'][i], key: String(i),
+  values: [{ value, text: String(value) }]
+}));
+const trend = (rows, selectedKey) => renderToStaticMarkup(h(MetricTrend, {
+  label: 'Daily readings',
+  labels: { metrics: 'Totals', plot: 'Sightings', missing: 'Not counted', navigate: 'Use arrows', clear: 'Show day' },
+  value: 'boats', onValueChange() {}, selectedKey, onSelectionChange() {},
+  plot: {rows, series: [{kind: 'bar', label: 'Boats'}]},
+  readout: row => ({
+    summary: row?.label ?? 'All day',
+    metrics: [
+      { value: 'boats', label: 'Boats', figure: row?.values[0].value ?? 6 },
+      { value: 'bikes', label: 'Bikes', disabled: true }
+    ]
+  })
+}));
+const single = trend(observations.slice(0, 1));
+assert.match(single, /All day.*Boats.*Not counted/);
+assert.doesNotMatch(single, /role="listbox"|Show day/);
+assert.match(trend(observations, '0'), /Morning.*Show day.*Boats.*>0<.*Not counted.*role="listbox"/);
 const labels = { unfold: 'View original', fold: 'Show summary' };
 const message = renderToStaticMarkup(h(SentMessage, { labels, preview: 'Short note' }, 'Complete note'));
 assert.match(message, /data-reading-preview=.*Short note.*aria-hidden="true".*Complete note.*aria-expanded="false".*View original/);

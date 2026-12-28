@@ -1,16 +1,6 @@
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { X } from "@flame/icons/react";
-import {
-  Button,
-  Icon,
-  Plot,
-  RecordMeta,
-  StatSwitch,
-  Tooltip,
-  type PlotRow,
-} from "@flame/ui";
-import * as token from "@flame/ui/tokens.stylex";
+import { MetricTrend } from "@flame/ui";
 import {
   costText,
   measured,
@@ -24,12 +14,6 @@ import type { Days } from "./reports";
 const MOST_BARS = 92;
 
 const NO_CALLS = { calls: 0, reported: 0, priced: 0 };
-
-/** Taller than the line it stands on, it must not move the figures when it appears. */
-const clearDay: CSSProperties = {
-  display: "inline-flex",
-  marginBlock: `calc(-1 * ${token.space.s1})`,
-};
 
 export function Overview({
   days: { totals, days },
@@ -50,30 +34,21 @@ export function Overview({
   fmt: Formatters;
   locale: string;
 }) {
-  const [preview, setPreview] = useState<string | null>(null);
-  const chosen = useRef<HTMLElement>(null);
   const currency = totals.cost?.currency ?? "USD";
-  const shown = preview ?? day;
-  const bucket = shown
-    ? days.find((entry) => entry.day === shown)?.bucket
-    : totals;
   const label = (field: Measure) =>
     t(field === "cost" ? "fact.estimatedCost" : `fact.tokens.${field}Tokens`);
-  const text = (field: Measure) => {
-    if (!bucket) return field === "cost" ? fmt.money(0, currency) : "0";
-    if (field === "cost") return costText(bucket, fmt);
-    const value = measured(bucket, field);
-    return value === undefined ? "" : fmt.figure(value);
-  };
   const measureLabel = label(measure);
   const plot = useMemo(() => {
     const cost = measure === "cost";
     return {
-      rows: days.map(({ day, bucket }): PlotRow => {
+      locale,
+      axis: "time" as const,
+      rows: days.map(({ day, bucket }) => {
         // A day without calls used nothing; one whose calls went unreported is unknown.
         const value = bucket ? measured(bucket, measure) : 0;
         return {
           key: day,
+          bucket,
           label: fmt.day(day),
           x: Date.parse(day),
           values: [
@@ -94,92 +69,60 @@ export function Overview({
       ],
       formatTick: cost ? fmt.moneyTick(currency) : undefined,
     };
-  }, [days, measure, measureLabel, currency, fmt]);
-  const { calls, reported, priced } = bucket ?? NO_CALLS;
+  }, [days, measure, measureLabel, currency, fmt, locale]);
   return (
-    <section
-      aria-label={t("overview.title")}
-      style={{ display: "grid", gap: token.layout.contentGap }}
-    >
-      <RecordMeta>
-        <span>
-          {shown ? fmt.day(shown) : fmt.days(days[0]!.day, days.at(-1)!.day)}
-        </span>
-        <span>
-          {t(
-            reported === calls && priced === calls
-              ? "overview.calls"
-              : "overview.summary",
-            {
-              count: calls,
-              calls: fmt.count(calls),
-              reported: fmt.count(reported),
-              priced: fmt.count(priced),
-            },
-          )}
-        </span>
-        {day && (
-          <span style={clearDay}>
-            <Tooltip>
-              <Button
-                aria-label={t("day.clear")}
-                onClick={() => {
-                  onDayChange(undefined);
-                  chosen.current?.focus();
-                }}
-                variant="ghost"
-                isIconOnly
-                size="sm"
-              >
-                <Icon glyph={X} />
-              </Button>
-              <Tooltip.Content>{t("day.clear")}</Tooltip.Content>
-            </Tooltip>
-          </span>
-        )}
-      </RecordMeta>
-      <StatSwitch
-        aria-label={t("totals.label")}
-        value={measure}
-        onValueChange={onMeasureChange}
-      >
-        {MEASURES.map((field) => (
-          <StatSwitch.Item
-            key={field}
-            ref={field === measure ? chosen : undefined}
-            value={field}
-            label={label(field)}
-            disabled={measured(totals, field) === undefined}
-          >
-            {text(field) || <Missing t={t} />}
-          </StatSwitch.Item>
-        ))}
-      </StatSwitch>
-      {days.length > 1 && (
-        <Plot
-          isBare
-          label={t("trend.label", { measure: measureLabel })}
-          labels={{
-            missing: t("cost.notReported"),
-            navigate: t("trend.navigate"),
-          }}
-          {...plot}
-          axis="time"
-          locale={locale}
-          selectedKey={day}
-          onSelectionChange={(key) => onDayChange(key ?? undefined)}
-          onPreviewChange={setPreview}
-        />
-      )}
-    </section>
-  );
-}
-
-export function Missing({ t }: { t: Translate }) {
-  return (
-    <>
-      <span aria-hidden>—</span>
-      <span className="sr-only">{t("cost.notReported")}</span>
-    </>
+    <MetricTrend
+      label={t("overview.title")}
+      labels={{
+        metrics: t("totals.label"),
+        plot: t("trend.label", { measure: measureLabel }),
+        missing: t("cost.notReported"),
+        navigate: t("trend.navigate"),
+        clear: t("day.clear"),
+      }}
+      plot={plot}
+      value={measure}
+      onValueChange={onMeasureChange}
+      selectedKey={day}
+      onSelectionChange={(key) => onDayChange(key ?? undefined)}
+      readout={(row) => {
+        const bucket = row ? row.bucket : totals;
+        const { calls, reported, priced } = bucket ?? NO_CALLS;
+        function figure(field: Measure) {
+          if (!bucket) return field === "cost" ? fmt.money(0, currency) : "0";
+          if (field === "cost") return costText(bucket, fmt);
+          const value = measured(bucket, field);
+          return value === undefined ? "" : fmt.figure(value);
+        }
+        return {
+          summary: (
+            <>
+              <span>
+                {row?.label ?? fmt.days(days[0]!.day, days.at(-1)!.day)}
+              </span>
+              <span>
+                {t(
+                  reported === calls && priced === calls
+                    ? "overview.calls"
+                    : "overview.summary",
+                  {
+                    count: calls,
+                    calls: fmt.count(calls),
+                    reported: fmt.count(reported),
+                    priced: fmt.count(priced),
+                  },
+                )}
+              </span>
+            </>
+          ),
+          metrics: MEASURES.map((field) => ({
+            value: field,
+            label: label(field),
+            disabled: measured(totals, field) === undefined,
+            figure: figure(field) || undefined,
+          })),
+        };
+      }}
+    />
   );
 }
