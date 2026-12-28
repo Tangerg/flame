@@ -223,7 +223,7 @@ const document: Components = {
   table(props) {
     const { table } = useMarkdownLabels();
     return (
-      <ScrollRegion label={table}>
+      <ScrollRegion label={table} focusMode="overflow" data-focus-inset="">
         <Table {...props} />
       </ScrollRegion>
     );

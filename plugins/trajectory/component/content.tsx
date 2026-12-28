@@ -23,12 +23,10 @@ import {
   ImageNotice,
   Metadata,
   PanelSection,
-  RecordBody,
-  ScrollFrame,
+  ReadingBlock,
   type Fact,
   SkeletonText,
 } from "@flame/ui";
-import * as token from "@flame/ui/tokens.stylex";
 import type { ObservationRow } from "./evidence";
 import type { Formatters } from "./format";
 import { answerText, blockText, itemText } from "./recordedText";
@@ -164,30 +162,6 @@ function RecordedValue({
   );
 }
 
-/** Words read as text. Many of them scroll in place, so what follows stays near. */
-function RecordedProse({
-  label,
-  children,
-}: {
-  label: string;
-  children: string;
-}) {
-  const body = <RecordBody>{children}</RecordBody>;
-  if (isLine(children)) return body;
-  return (
-    <ScrollFrame
-      role="region"
-      aria-label={label}
-      style={{
-        maxHeight: "min(24rem, 60vh)",
-        paddingInlineEnd: token.space.s3,
-      }}
-    >
-      {body}
-    </ScrollFrame>
-  );
-}
-
 function RecordedBlocks({
   blocks,
   label,
@@ -223,7 +197,7 @@ function RecordedBlocks({
             {text}
           </Reader>
         ) : (
-          <RecordedProse label={label}>{text}</RecordedProse>
+          <ReadingBlock label={label}>{text}</ReadingBlock>
         )}
         {block.kind === "excerpt" && (
           <Metadata>
@@ -265,9 +239,7 @@ function RecordedAnswer({
     <>
       <SnapshotStatus snapshot={answer} failed={t("read.failed")} t={t} />
       {answer.value && (
-        <RecordedProse label={t("evidence.output")}>
-          {answer.value}
-        </RecordedProse>
+        <ReadingBlock label={t("evidence.output")}>{answer.value}</ReadingBlock>
       )}
     </>
   );
@@ -300,7 +272,7 @@ export function RecordedContent({
     case "question": {
       const values = body.resolution?.values;
       if (!values)
-        return <RecordedProse label={label}>{itemText(body)}</RecordedProse>;
+        return <ReadingBlock label={label}>{itemText(body)}</ReadingBlock>;
       return (
         <Facts
           layout="rows"
@@ -348,7 +320,7 @@ export function RecordedContent({
     }
     default: {
       const text = itemText(body);
-      return text && <RecordedProse label={label}>{text}</RecordedProse>;
+      return text && <ReadingBlock label={label}>{text}</ReadingBlock>;
     }
   }
 }

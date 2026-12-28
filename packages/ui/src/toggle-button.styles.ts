@@ -44,10 +44,6 @@ const styles = stylex.create({
         "@media (hover: hover)": { ":hover": "var(--toggle-hover)" },
       },
       color: "var(--toggle-ink)",
-      boxShadow: {
-        ":focus-visible":
-          "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
-      },
     },
   },
   icon: {
@@ -149,6 +145,7 @@ export function toggleButtonVariants(
 ) {
   return stylex.props(
     styles.base,
+    controlStyles.buttonFocus,
     styles.icon,
     styles[size],
     isIconOnly && styles.iconOnly,

@@ -1,9 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps } from "react";
 import { CopyButton } from "./copy-button";
-import { scrollReaderWithForeignSelection } from "./reader-selection";
-import { ScrollFrame } from "./scroll-frame";
-import { scrollWithHorizontalArrow } from "./scroll-region";
+import { ReadingBlock } from "./reading-block";
 import { color, face, space, surface, type } from "./tokens.stylex";
 import { WELL_SURFACE } from "./well-surface";
 
@@ -53,7 +51,7 @@ const styles = stylex.create({
     userSelect: "text",
   },
   raw: { whiteSpace: "pre", overflowWrap: "normal" },
-  viewport: { maxHeight: "min(15rem, 50dvh)", overscrollBehaviorX: "contain" },
+  viewport: { maxHeight: "min(15rem, 50dvh)" },
   changes: {
     minWidth: 0,
     paddingInline: 0,
@@ -97,22 +95,9 @@ function LiteralPane({
 }) {
   const change = empty !== undefined;
   return (
-    <ScrollFrame
-      {...stylex.props(styles.viewport, change && styles.half)}
-      render={(props, state) => {
-        const scroll = state.hasOverflowX || state.hasOverflowY;
-        return (
-          <div
-            {...props}
-            role={scroll ? "region" : undefined}
-            aria-label={scroll ? label : undefined}
-          />
-        );
-      }}
-      onKeyDown={(event) => {
-        scrollWithHorizontalArrow(event);
-        scrollReaderWithForeignSelection(event, "both");
-      }}
+    <ReadingBlock
+      label={label}
+      styles={[styles.viewport, change && styles.half]}
     >
       <code
         dir="ltr"
@@ -130,7 +115,7 @@ function LiteralPane({
             </span>
           ))}
       </code>
-    </ScrollFrame>
+    </ReadingBlock>
   );
 }
 

@@ -4,11 +4,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { Button } from "./button";
 import { Icon } from "./font-scale";
 import { Popover } from "./popover";
-import {
-  scrollReaderWithForeignSelection,
-  scrollReaderWithLocalArrow,
-} from "./reader-selection";
-import { ScrollFrame } from "./scroll-frame";
+import { ReadingBlock } from "./reading-block";
 import { Steps, type StepsProps } from "./steps";
 import { color, leading, space, type, weight } from "./tokens.stylex";
 
@@ -145,18 +141,13 @@ function StepReader({
     return () => cancelAnimationFrame(frame);
   }, [ref]);
   return (
-    <ScrollFrame
+    <ReadingBlock
       ref={ref}
-      role="region"
-      aria-label={label}
-      data-slot="step-reader"
-      onKeyDown={(event) => {
-        scrollReaderWithForeignSelection(event, "both");
-        scrollReaderWithLocalArrow(event);
-      }}
-      {...stylex.props(styles.reader, type.uiMd)}
+      label={label}
+      focusMode="always"
+      styles={[styles.reader, type.uiMd]}
     >
       <Steps ref={list} items={items} statusLabel={statusLabel} />
-    </ScrollFrame>
+    </ReadingBlock>
   );
 }

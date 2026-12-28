@@ -1,11 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  CodeFrame,
-  ScrollFrame,
-  vocab,
-  scrollReaderWithForeignSelection,
-  selectAllInReader,
-} from "@flame/ui";
+import { CodeFrame, ReadingBlock } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 import { useT } from "@/lib/i18n/index";
@@ -18,19 +12,10 @@ const styles = stylex.create({
 export function ToolReply({ text }: { text: string }) {
   const t = useT();
   return (
-    <CodeFrame styles={vocab.previewHeight}>
-      <ScrollFrame
-        role="region"
-        aria-label={t("toolInspector.result")}
-        tabIndex={0}
-        onKeyDown={(event) => {
-          selectAllInReader(event);
-          scrollReaderWithForeignSelection(event, "both", "nearest");
-        }}
-        {...stylex.props(styles.text)}
-      >
+    <CodeFrame>
+      <ReadingBlock label={t("toolInspector.result")} focusMode="always" styles={styles.text}>
         <MarkdownMessage text={text} status="complete" />
-      </ScrollFrame>
+      </ReadingBlock>
     </CodeFrame>
   );
 }

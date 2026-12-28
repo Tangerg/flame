@@ -1,6 +1,17 @@
 import * as stylex from "@stylexjs/stylex";
 
 export const controlStyles = stylex.create({
+  buttonFocus: {
+    "@layer components": {
+      scrollMarginInline: {
+        ":focus-visible": "calc(2px + var(--ring-offset-width))",
+      },
+      boxShadow: {
+        ":focus-visible":
+          "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
+      },
+    },
+  },
   disabled: {
     "@layer components": {
       opacity: "var(--disabled-opacity)",

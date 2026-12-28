@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -585,6 +585,18 @@ assert.match(reading, /aria-label="Copy departures"/);
 assert.equal(reading.match(/<table\\b/g)?.length, 1);
 assert.match(reading, /<thead>.*Destination.*<tbody>.*East pier/);
 assert.doesNotMatch(reading, /Authored source|View all departures/);
+const note = renderToStaticMarkup(h(ReadingBlock, { label: 'Journal' }, 'Met at the ferry'));
+assert.match(note, /<p data-copyable=""[^>]*>Met at the ferry<\\/p>/);
+assert.doesNotMatch(note, /role="region"|aria-label="Journal"|tab[Ii]ndex="0"/);
+const result = renderToStaticMarkup(h(ReadingBlock, { label: 'Result', focusMode: 'always' }, h('strong', null, 'On time')));
+assert.match(result, /role="region"/);
+assert.match(result, /aria-label="Result"/);
+assert.match(result, /tab[Ii]ndex="0"/);
+assert.match(result, /<strong>On time<\\/strong>/);
+assert.doesNotMatch(result, /<p /);
+const inline = renderToStaticMarkup(h(ScrollRegion, { as:'span', label: 'Timetable', focusMode: 'overflow' }, '12:40'));
+assert.match(inline, /^<span /);
+assert.doesNotMatch(inline, /role="region"|aria-label|tab[Ii]ndex/);
 const report = renderToStaticMarkup(h(ScrollFrame, {contentElement: h('table')},
   h('tbody', null, h('tr', null, h('td', null, 'Cycle distance')))));
 assert.match(report, /<table\\b[^>]*>/);

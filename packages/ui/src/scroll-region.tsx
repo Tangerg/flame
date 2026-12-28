@@ -13,6 +13,8 @@ import {
 import { useContentVisible } from "./content-visibility";
 import { isImeKey } from "./keyboard";
 import { scrollReaderWithForeignSelection } from "./reader-selection";
+import { useScrollReach } from "./scroll-reach";
+import { useSharedRef } from "./shared-ref";
 import { space } from "./tokens.stylex";
 
 const styles = stylex.create({
@@ -63,8 +65,9 @@ export function horizontalPlacement(
   )
     return { frame, displacement: null };
   const style = getComputedStyle(target);
-  const before = padding + parseFloat(style.scrollMarginLeft);
-  const after = padding + parseFloat(style.scrollMarginRight);
+  const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+  const before = padding + Math.max(ring, parseFloat(style.scrollMarginLeft));
+  const after = padding + Math.max(ring, parseFloat(style.scrollMarginRight));
   const room = Math.max(0, region.clientWidth - bounds.width);
   const scale = before + after > room ? room / (before + after) : 1;
   const start = region.getBoundingClientRect().left + region.clientLeft;
@@ -158,6 +161,7 @@ export function scrollWithHorizontalArrow(
 export function ScrollRegion({
   as: Tag = "div",
   label,
+  focusMode = "always",
   children,
   className,
   styles: extra,
@@ -169,6 +173,7 @@ export function ScrollRegion({
   | (ComponentPropsWithRef<"span"> & { as: "span" })
 ) & {
   label: string;
+  focusMode?: "overflow" | "always";
   styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
 }) {
   const styled = stylex.props(styles.region, extra);
@@ -181,6 +186,12 @@ export function ScrollRegion({
     [Tag],
   );
   const visible = useContentVisible();
+  const reach = useScrollReach().props;
+  const scrollRef = useSharedRef(
+    regionRef,
+    visible && focusMode === "overflow" ? reach.ref : undefined,
+  );
+  const reading = focusMode === "always" || reach.tabIndex === 0;
   useLayoutEffect(() => {
     const region = regionRef.current;
     if (!visible || !region) return;
@@ -285,14 +296,15 @@ export function ScrollRegion({
     Tag,
     {
       ...props,
-      ref: regionRef,
-      role: "region",
-      "aria-label": label,
-      tabIndex: props.tabIndex ?? 0,
+      ref: scrollRef,
+      role: reading ? "region" : undefined,
+      "aria-label": reading ? label : undefined,
+      tabIndex: reading ? (props.tabIndex ?? 0) : undefined,
       ...styled,
       className: cn(styled.className, className),
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         callerKeyDown?.(event);
+        if (!reading) return;
         scrollWithHorizontalArrow(event);
         scrollReaderWithForeignSelection(event, "both", "nearest");
       },

@@ -126,6 +126,7 @@ promise settles.
 | Edit numbers by row and column                 | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Expand a table while reading                   | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
+| Show a note or reply within a record           | `ReadingBlock`                                                                                        | A short accessible name and plain text or a rendered body                               |
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                   | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
@@ -949,6 +950,16 @@ Pass the original text to `copy.material`. A custom `copy.write` receives that
 text and the rendered table HTML. Wrap the preview with `renderPreview` when
 a link can move to another view. Pass its `origin` along and call `onOpen`
 when that view takes focus. Use `Table` for sorting and row controls.
+
+Use `ReadingBlock` to keep a long reply within reading height. A string keeps
+its line breaks and wraps to the reading measure. Supply children for an
+already formatted reply. Tab reaches the block when its contents overflow,
+and Select All on the block selects just its contents. Use `focusMode="always"`
+for a focus destination or a reply that should be selectable even when short.
+
+Use `ScrollRegion` to keep a wide formula or a row of controls within the
+page. Set `focusMode="overflow"` to skip it in the tab order while it fits.
+The region keeps a focused child in view as the window changes size.
 
 [Document styles](src/document.css) define shared prose, tables and code.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and

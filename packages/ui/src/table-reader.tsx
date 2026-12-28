@@ -14,10 +14,6 @@ import { useContentVisible } from "./content-visibility";
 import { CopyButton } from "./copy-button";
 import { Icon } from "./font-scale";
 import { LightboxDialog } from "./lightbox-dialog";
-import {
-  scrollReaderWithForeignSelection,
-  scrollReaderWithLocalArrow,
-} from "./reader-selection";
 import { ScrollFrame } from "./scroll-frame";
 import { useScrollReach } from "./scroll-reach";
 import {
@@ -345,11 +341,7 @@ export function TableReader({
         aria-label={reachable ? labels.content : undefined}
         aria-describedby={rows ? rowCountId : undefined}
         data-focus-inset={reachable ? "" : undefined}
-        onKeyDown={(event) => {
-          tabToVisibleBodyAction(event, tableRef.current);
-          scrollReaderWithForeignSelection(event, "both", "nearest");
-          scrollReaderWithLocalArrow(event);
-        }}
+        onKeyDown={(event) => tabToVisibleBodyAction(event, tableRef.current)}
       >
         {children}
       </ScrollFrame>

@@ -300,6 +300,7 @@ export {
   trackHorizontalScroll,
 } from "./scroll-region";
 export { useScrollReach } from "./scroll-reach";
+export { ReadingBlock, type ReadingBlockProps } from "./reading-block";
 export { ScrollFrame } from "./scroll-frame";
 export { JumpRail, type JumpMark, type JumpRailProps } from "./jump-rail";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";

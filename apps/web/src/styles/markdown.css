@@ -73,14 +73,6 @@
 [data-slot="message-text"] > .md > [data-prose-level] + [data-prose-level] {
   margin-block-start: 0;
 }
-.md .katex-display {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  /* Positioned fractions need vertical inset inside the horizontal scrollport. */
-  padding-block: calc(var(--prose-space) * 2);
-}
 .md .katex-display > .katex {
   width: max-content;
   min-width: 100%;

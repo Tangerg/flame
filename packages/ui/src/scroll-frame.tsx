@@ -2,6 +2,12 @@ import { ScrollArea } from "@base-ui/react/scroll-area";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import type { ComponentPropsWithRef, ReactElement } from "react";
+import {
+  isReaderKey,
+  scrollReaderWithForeignSelection,
+  scrollReaderWithLocalArrow,
+} from "./reader-selection";
+import { scrollWithHorizontalArrow } from "./scroll-region";
 import { color, radius } from "./tokens.stylex";
 
 const inlineFade =
@@ -105,6 +111,7 @@ export function ScrollFrame({
   children,
   className,
   contentElement,
+  onKeyDown,
   pinnedHeader,
   pinnedStart,
   ...viewport
@@ -126,6 +133,13 @@ export function ScrollFrame({
       <ScrollArea.Viewport
         {...viewport}
         className={clsx(port.className, className)}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (!isReaderKey(event, event.currentTarget)) return;
+          scrollWithHorizontalArrow(event);
+          scrollReaderWithForeignSelection(event, "both", "nearest");
+          scrollReaderWithLocalArrow(event);
+        }}
       >
         <ScrollArea.Content
           render={contentElement}
