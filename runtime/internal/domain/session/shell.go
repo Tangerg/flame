@@ -1,7 +1,9 @@
 package session
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -18,13 +20,15 @@ type ShellOrigin struct {
 
 type Shell struct {
 	ShellOrigin
-	Version  string
-	Stopping bool
-	Next     int64
 	ID       string
 	Command  string
+	Stopping bool
+	Next     int64
+	Exit     *ShellExit
+}
 
-	Exit *ShellExit
+func (s Shell) Version() string {
+	return fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s:%d:%t:%t", s.ID, s.Next, s.Stopping, s.Exit != nil)))
 }
 
 type ShellExit struct {
@@ -37,14 +41,15 @@ type ShellExit struct {
 }
 
 type ShellOutput struct {
-	ShellID string
-	Text    string
+	Shell   Shell
+	Offset  int64
+	Bytes   []byte
 	Dropped bool
 	// Fault is why the log ends early or why a process may remain. The page is
 	// what the log holds either way.
-	Fault      error
-	Offset     int64
-	NextOffset int64
-	HasMore    bool
-	Exit       *ShellExit
+	Fault error
 }
+
+func (p ShellOutput) NextOffset() int64 { return p.Offset + int64(len(p.Bytes)) }
+
+func (p ShellOutput) HasMore() bool { return p.NextOffset() < p.Shell.Next }

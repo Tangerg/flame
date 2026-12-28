@@ -215,7 +215,7 @@ func (p *shellPreview) drain(ctx context.Context, sh *shell.Shell) {
 			p.publish = nil
 			return
 		}
-		text := page.Text
+		text := string(page.Bytes)
 		for i, char := range text {
 			if char != utf8.RuneError {
 				continue
@@ -235,7 +235,7 @@ func (p *shellPreview) drain(ctx context.Context, sh *shell.Shell) {
 			return
 		}
 		p.offset += int64(len(text))
-		if !page.HasMore {
+		if !page.HasMore() {
 			return
 		}
 	}
@@ -274,16 +274,16 @@ func shellPage(output session.ShellOutput, err error) (string, error) {
 		Killed     bool            `json:"killed,omitzero"`
 		Duration   string          `json:"duration,omitzero"`
 	}
-	result := response{ShellID: output.ShellID, Status: "still running", Stdout: content.New([]byte(output.Text)),
-		Dropped: output.Dropped, Offset: output.Offset, NextOffset: output.NextOffset, HasMore: output.HasMore}
+	result := response{ShellID: output.Shell.ID, Status: "still running", Stdout: content.New(output.Bytes),
+		Dropped: output.Dropped, Offset: output.Offset, NextOffset: output.NextOffset(), HasMore: output.HasMore()}
 	if output.Fault != nil {
 		result.Problem = strings.ToValidUTF8(output.Fault.Error(), "\uFFFD")
 	}
-	if output.Exit != nil {
-		result.Status = "finished (" + output.Exit.Info + ")"
-		result.ExitCode = &output.Exit.Code
-		result.Killed = output.Exit.Killed
-		result.Duration = output.Exit.Duration.String()
+	if exit := output.Shell.Exit; exit != nil {
+		result.Status = "finished (" + exit.Info + ")"
+		result.ExitCode = &exit.Code
+		result.Killed = exit.Killed
+		result.Duration = exit.Duration.String()
 	}
 	encoded, err := json.Marshal(result)
 	return string(encoded), err

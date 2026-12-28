@@ -312,6 +312,9 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		}
 		next := page.Data.Next
 		page.Data.Next = "0"
+		page.Data.HasMore = true
+		clear(page.Data.Bytes)
+		page.Data.Bytes = nil
 		if end, err, ok := last(); !ok || err != nil || end.Exit == nil || end.Exit.Signal == "" || end.Exit.Next != next {
 			t.Fatalf("original terminal log exit: %+v %v", end, err)
 		}
