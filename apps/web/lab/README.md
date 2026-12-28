@@ -143,6 +143,11 @@ captured link:
   that it does not close settings too. Release and press Escape again.
   The conversation and open Dock should return together. Repeat with a
   search that has no matches and an input method composing text.
+- In a desktop conversation, type a draft and select two words backwards.
+  Open Settings with Cmd+, or Ctrl+, and focus its search. Return with Escape.
+  Type a digit immediately, without clicking. It must replace just those
+  words. Confirm Undo restores them. Repeat in native WebKit with a caret
+  between two words. Opening Settings from a button returns to that button.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open the
   middle picture. Move through the set with Left and Right. Resize before
   and after zooming, save the current PNG and close back to the middle tile.

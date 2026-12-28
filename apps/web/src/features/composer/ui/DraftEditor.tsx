@@ -195,9 +195,12 @@ export function DraftEditor({
     >
       <div ref={frame} {...stylex.props(styles.host)}>
         <PlainTextPlugin
+          // WebKit needs an editable DOM target when the workspace restores focus.
+          // Lexical's editable listener updates its rendered prop one commit later.
           contentEditable={
             <ContentEditable
               ref={inputRef}
+              contentEditable={visible}
               ariaAutoComplete="list"
               aria-label={label}
               aria-describedby={describedBy}
