@@ -1,9 +1,10 @@
-import { createContext, use, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { use, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { SkeletonText } from "@flame/ui";
 import { useAppearance } from "@/features/theme/public/appearance";
 import { useT } from "@/lib/i18n/index";
 import { deferred, Waiting } from "@/ui/deferred";
 import { useVisibleTextMaterial } from "@/features/chat/message/ui/messageVisibleMaterial";
+import { TranscriptReaders } from "@/features/chat/message/ui/TranscriptReaders";
 import { StreamPacer, useStreamReveal, type StreamUnit } from "@/ui/atoms/stream-reveal";
 import type { AssistantTextSource, BlockStatus } from "@/features/agent/public/contentBlock";
 import { renderFences, streamingMarkdown } from "./streamMarkdown";
@@ -21,12 +22,6 @@ function PendingMarkdown() {
     </div>
   );
 }
-
-// An Item can move from a commentary row to its own final answer at completion.
-export const TranscriptReaders = createContext<{
-  streams: Map<string, StreamPacer>;
-  fences: Map<string, object>;
-} | null>(null);
 
 export function markdownStreamId(itemId: string | undefined, assistant?: AssistantTextSource) {
   return assistant

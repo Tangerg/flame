@@ -123,9 +123,11 @@ measure. An icon-only action needs an accessible name on its control.
 
 Keep prompt, response and tool activity on one reading measure. Group by
 turn and use tighter spacing within a response. Wide code, tables and diagrams
-scroll within the content block. Fit table actions beside a short table or
-in unused header space when they clear the label. For clipped code and
-tables, keep a thin position indicator visible and widen it in place on
+scroll within the content block. Fill the reading column with every table,
+including short summaries. Keep actions in the last column when they clear
+the label, on either side of it. Keep a leading number column near the
+start of the line. For clipped code and tables, keep a thin position
+indicator visible and widen it in place on
 approach. Count only body rows in a table's reading range. Open the
 expanded reader at the first row shown in that range. Copy selected cells
 as a grid, including when the selection starts or ends partway through a
@@ -238,6 +240,10 @@ touch without shifting adjacent text. Editing or regenerating waits for the
 relevant Run to settle. A Run stopped before its answer still offers
 regenerate on its last row.
 
+Offer selection actions when a drag ends inside one reader. Keep the selected
+words visible and still. Escape dismisses the actions and keeps the selection
+available to copy. Returning to a quote should never open the actions again.
+
 ## Authoring and decisions
 
 Group attachments and permissions at the start of the toolbar. Keep the
@@ -260,8 +266,10 @@ scrolling space.
 
 Place attachments above the draft and the sent message. Show pictures first,
 then chips, each in authored order. Hover to read the text. Press a reference
-to return to the quoted passage. Name each remove action with its attachment.
-Check two references to different passages of the same file.
+to return to the quoted passage. If a phrase occurs several times, identify
+later occurrences on their chips. Reveal the words inside the table, code
+block or folded message before moving the conversation. Preserve the draft
+selection when adding a quote. Name each remove action with its attachment.
 
 Identify a pasted block by its first line and length. Open long text at the
 top. On Save or Cancel, restore the draft selection for a pointer and focus

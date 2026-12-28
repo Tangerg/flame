@@ -64,7 +64,7 @@ export function createTextSelectionActionRegistration(
     };
     const prepare = () => {
       const selection = captureTextSelection(captureAddReference);
-      return selection ? () => entry.run(selection) : null;
+      return selection ? () => entry.run(selection.invocation) : null;
     };
     const menu = lifetime.add(TEXT_SELECTION_ACTION, entry);
     const command = lifetime.add(COMMAND, {

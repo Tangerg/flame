@@ -4,10 +4,10 @@ import { clsx } from "clsx";
 import type { ComponentPropsWithRef, ReactElement } from "react";
 import { color, radius } from "./tokens.stylex";
 
-const inlineFade =
-  "linear-gradient(var(--frame-direction), transparent, #000 min(var(--frame-start), var(--scroll-area-overflow-x-start, 0px)), #000 calc(100% - min(20px, var(--scroll-area-overflow-x-end, 0px))), transparent)";
-const blockFade =
-  "linear-gradient(to bottom, transparent, #000 min(var(--frame-top), var(--scroll-area-overflow-y-start, 0px)), #000 calc(100% - min(16px, var(--scroll-area-overflow-y-end, 0px))), transparent)";
+const inlineEdge = "20px";
+const blockEdge = "16px";
+const inlineFade = `linear-gradient(var(--frame-direction), transparent, #000 min(var(--frame-start), var(--scroll-area-overflow-x-start, 0px)), #000 calc(100% - min(${inlineEdge}, var(--scroll-area-overflow-x-end, 0px))), transparent)`;
+const blockFade = `linear-gradient(to bottom, transparent, #000 min(var(--frame-top), var(--scroll-area-overflow-y-start, 0px)), #000 calc(100% - min(${blockEdge}, var(--scroll-area-overflow-y-end, 0px))), transparent)`;
 
 const styles = stylex.create({
   frame: {
@@ -35,8 +35,18 @@ const styles = stylex.create({
   viewport: {
     outline: { ":focus-visible": "none" },
     "--frame-direction": { default: "to right", ":dir(rtl)": "to left" },
-    "--frame-start": "20px",
-    "--frame-top": "16px",
+    "--frame-start": inlineEdge,
+    "--frame-top": blockEdge,
+    // Leave a revealed word clear of the fade and any pinned content.
+    scrollPaddingInlineStart: {
+      ":is([data-has-overflow-x])": "var(--frame-start)",
+    },
+    scrollPaddingInlineEnd: { ":is([data-has-overflow-x])": inlineEdge },
+    scrollPaddingBlockStart: {
+      ":is([data-has-overflow-y])":
+        "var(--frame-header-height, var(--frame-top))",
+    },
+    scrollPaddingBlockEnd: { ":is([data-has-overflow-y])": blockEdge },
     maskComposite: "intersect",
     maskImage: {
       "@media (forced-colors: none)": {
@@ -125,6 +135,7 @@ export function ScrollFrame({
     <ScrollArea.Root data-slot="scroll-frame" {...stylex.props(styles.frame)}>
       <ScrollArea.Viewport
         {...viewport}
+        data-reading-scroll=""
         className={clsx(port.className, className)}
       >
         <ScrollArea.Content

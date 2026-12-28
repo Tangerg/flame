@@ -837,6 +837,7 @@
   "composer.textAttachment.chars_other": "{{count}} caracteres",
   "composer.textAttachment.remove": "Quitar el bloque de texto",
   "composer.reference.added": "Se añadió {{name}} al mensaje",
+  "composer.reference.occurrence": "Coincidencia {{position}}",
   "composer.reference.remove": "Quitar la referencia",
   "file.quote.versionChanged": "El archivo cambió después de citarlo, así que estas líneas pueden no coincidir.",
   "reference.sourceUnavailable": "No se encontró el origen de esta referencia.",

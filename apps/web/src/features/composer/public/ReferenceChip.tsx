@@ -62,6 +62,7 @@ function webAddress(text: string): URL | undefined {
 
 interface QuoteChipProps {
   label: string;
+  detail?: string;
   quote: Quote;
   icon: IconName;
   onOpen?: (trigger: HTMLElement) => void;
@@ -92,9 +93,12 @@ function SourcedQuoteChip({
 }: Omit<QuoteChipProps, "icon" | "onOpen"> & { source: ReferenceSource }) {
   const views = useWorkspaceViews();
   const openSource = useOpenReferenceSource();
+  const t = useT();
+  const position = "kind" in source && source.kind !== "file" && source.occurrence;
   return (
     <QuoteChip
       icon={sourceIcon(source, views)}
+      detail={position ? t("composer.reference.occurrence", { position }) : undefined}
       onOpen={(trigger) => void openSource(source, trigger, { quote: chip.quote.text })}
       {...chip}
     />

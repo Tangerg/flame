@@ -239,6 +239,12 @@
   }
 }
 
+/* Keep the last measured frame until the new reader can paint in its place. */
+::view-transition-old(reading-window),
+::view-transition-new(reading-window) {
+  animation-timing-function: step-end;
+}
+
 /* Legend can retain an inline min-width measured while a hidden list returns.
    Rows must still wrap to the current viewport when it narrows. */
 .reading-list-content > :has([data-reading-key]) {
@@ -761,7 +767,7 @@
   color: inherit;
 }
 :where([data-slot="document-body"] table, table[data-slot="prose-table"]) {
-  width: fit-content;
+  width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: auto;
@@ -787,6 +793,15 @@
   color: var(--muted);
   font-weight: var(--fw-semibold);
   overflow-wrap: normal;
+}
+/* Short tables have no stripes to connect the columns across a wide page. */
+:where([data-slot="document-body"] table, table[data-slot="prose-table"]):not(
+    :has(> tbody > tr:nth-child(3))
+  )
+  > thead
+  > tr:last-child
+  > th {
+  border-block-end: 1px solid var(--border);
 }
 :where([data-slot="document-body"], [data-slot="prose-table"])
   th:not([scope="row"]) {

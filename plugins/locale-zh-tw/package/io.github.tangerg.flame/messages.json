@@ -129,6 +129,7 @@
   "composer.textAttachment.chars_other": "{{count}} 字元",
   "composer.textAttachment.remove": "移除文字區塊",
   "composer.reference.added": "已將「{{name}}」加入訊息",
+  "composer.reference.occurrence": "第 {{position}} 處",
   "composer.reference.remove": "移除引用",
   "file.quote.versionChanged": "引用之後檔案改過了，行號可能對不上。",
   "reference.sourceUnavailable": "找不到這則引用的來源。",

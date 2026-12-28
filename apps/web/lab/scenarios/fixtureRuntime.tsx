@@ -590,7 +590,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         );
       const withoutPlugins = new Set(query.get("without")?.split(",") ?? []);
       for (const plugin of withoutPlugins)
-        if (plugin !== "coding-prompts" && plugin !== "goals" && plugin !== "genui")
+        if (!["coding-prompts", "goals", "genui", "selection-quote"].includes(plugin))
           throw new Error(`The Agent fixture cannot withdraw "${plugin}"`);
       extendRecordedSource(snapshot);
       const sessions = new VisualShellSessions("empty", null);

@@ -492,6 +492,10 @@ in place of such content stands in a `PanelCenter`.
 [ReadingList](src/reading-list.tsx) delegates virtualization, anchor correction
 and end following to Legend. Use its handle for navigation. Stable keys let
 the list retain selected rows and rows with focus, composition or open portals.
+While `renderAll` makes every row available to a search, keep the list
+mounted. When the search ends, the windowed list restores the visible row
+and its nested `ScrollFrame` positions. Keep disclosure state that should
+survive virtualization with the owner of the rows.
 User scrolling releases automatic reveal. An expanded disclosure keeps
 its focused trigger and as much of its content as fits in view. A focused
 invalid field stays visible with its feedback when both fit.
@@ -538,6 +542,10 @@ show the source where somebody has to approve all of a text.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and
 focus props address the native viewport. Supply a `contentElement` when the
 measured content must keep its semantics, such as a table with a sticky header.
+For a pinned header, set `--frame-header-height` to its measured height.
+Use [`readingRangeLayout`](src/reading-range.ts) to reveal a selection or
+search hit inside nested readers. It respects scroll padding and returns the
+passage bounds to the owner of the outer scrollport for final positioning.
 
 For a compact navigation strip, use `ScrollShadow` with `hideScrollBar` to
 fade only the edges with more items. Keep keyboard navigation and scroll the

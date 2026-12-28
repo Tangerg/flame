@@ -35,20 +35,27 @@ interface Props {
 
 const SCROLL_EDGE_TOLERANCE = 0.5;
 
-function headerFitsActions(table: HTMLTableElement, direction: string, space: number) {
+function headerActionInset(
+  table: HTMLTableElement,
+  direction: string,
+  width: number,
+): number | undefined {
   const head = table.tHead;
-  if (head?.rows.length !== 1 || getComputedStyle(table).direction !== direction) return false;
+  if (head?.rows.length !== 1 || getComputedStyle(table).direction !== direction) return;
   const cells = head.rows[0]!.cells;
   const end = cells.item(cells.length - 1);
-  if (!end) return false;
+  if (!end) return;
   const box = end.getBoundingClientRect();
-  if (box.width < space) return false;
-  // Measure the rendered label, including wrapping and author-specified alignment.
+  if (box.width < width) return;
+  const gap = parseFloat(getComputedStyle(end).paddingInlineStart);
+  // A right-aligned number column can leave the free space before its label.
   const content = table.ownerDocument.createRange();
   content.selectNodeContents(end);
   const label = content.getBoundingClientRect();
-  const gap = direction === "rtl" ? label.left - box.left : box.right - label.right;
-  return gap >= space;
+  const after = direction === "rtl" ? label.left - box.left : box.right - label.right;
+  if (!label.width || after >= width + gap) return 0;
+  const inset = after + label.width + gap;
+  return box.width - inset >= width ? inset : undefined;
 }
 
 interface BodyRowAnchor {
@@ -401,19 +408,19 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       const cell = table.querySelector(":scope > tbody > tr > :is(td, th)");
       const toolbar = actions.getBoundingClientRect();
       const header = head?.getBoundingClientRect();
+      root.style.setProperty("--frame-header-height", `${header?.height ?? 0}px`);
       const style = getComputedStyle(root);
-      // Measure the intrinsic table, so placing the controls never forces a horizontal scroll.
-      const space = toolbar.width + parseFloat(style.columnGap);
-      const compact = !reachable && header && header.height >= toolbar.height;
-      if (compact && header.width + space <= root.getBoundingClientRect().width)
-        root.dataset.tableActions = "beside";
-      else if (compact && headerFitsActions(table, style.direction, space))
-        root.dataset.tableActions = "header";
-      else delete root.dataset.tableActions;
+      // Only overlay unused header space. The controls never affect column widths.
+      const inset =
+        !reachable && header && header.height >= toolbar.height
+          ? headerActionInset(table, style.direction, toolbar.width)
+          : undefined;
+      root.toggleAttribute("data-table-actions", inset !== undefined);
+      root.style.setProperty("--table-action-inset", `${inset ?? 0}px`);
       // Keep one body line visible below the sticky header in a short reading viewport.
       let height =
         (header?.height ?? 0) +
-        (root.dataset.tableActions ? 0 : toolbar.height + parseFloat(style.rowGap));
+        (inset !== undefined ? 0 : toolbar.height + parseFloat(style.rowGap));
       if (cell) {
         const line = getComputedStyle(cell);
         height +=
@@ -438,11 +445,15 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
     // The table resizes with its header and rows, so streamed cells are measured after
     // layout instead of on every render.
     resize.observe(table);
+    const end = table.tHead?.rows.item(0)?.lastElementChild;
+    if (end) resize.observe(end);
     return () => {
       resize.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
       delete root.dataset.tableActions;
       root.style.removeProperty("--table-min-height");
+      root.style.removeProperty("--table-action-inset");
+      root.style.removeProperty("--frame-header-height");
     };
   }, [visible, reachable]);
   const writeTable = useCallback(

@@ -26,7 +26,8 @@ import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
 import { TurnErrorBoundary } from "@/features/chat/message/ui/TurnErrorBoundary";
 import { ToolPathRoot, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { changesByMessage, type TurnChange } from "@/features/chat/message/application/turnChanges";
-import { markdownStreamId, TranscriptReaders } from "./markdown/MarkdownMessage";
+import { markdownStreamId } from "./markdown/MarkdownMessage";
+import { TranscriptReaders } from "./TranscriptReaders";
 import { StreamPacer } from "@/ui/atoms/stream-reveal";
 
 const styles = stylex.create({ dayPad: { paddingBlock: space.s1 } });
@@ -239,7 +240,7 @@ export function MessageTranscript({
     else streams.clear();
   }, [isRunning, rows, streams]);
   const readers = useMemo(
-    () => ({ streams, fences: new Map<string, object>() }),
+    () => ({ streams, fences: new Map<string, object>(), expandedPrompts: new Set<string>() }),
     [sessionId, session?.historyId, streams],
   );
   return (

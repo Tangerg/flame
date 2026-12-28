@@ -1,10 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, use, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAppearanceProjection } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { Icon, TextButton } from "@/ui/index";
 import { motion } from "@flame/ui/tokens.stylex";
+import { TranscriptReaders } from "./TranscriptReaders";
 
 // Use the last line for the trigger. Finding overflow must not resize the
 // transcript row while the list is measuring that same row.
@@ -100,9 +101,11 @@ function resizeFold(
 }
 
 export function UserMessageFold({
+  rowKey,
   children,
   preview,
 }: {
+  rowKey: string;
   children: ReactNode;
   preview?: ReactNode;
 }) {
@@ -116,8 +119,13 @@ export function UserMessageFold({
   const [long, setLong] = useState(false);
   const hasPreview = preview != null;
   const overflows = hasPreview || long;
-  const [expanded, setExpanded] = useState(false);
+  const prompts = use(TranscriptReaders)?.expandedPrompts;
+  const [expanded, setExpanded] = useState(() => prompts?.has(rowKey) ?? false);
   const wasExpanded = useRef(expanded);
+  useLayoutEffect(() => {
+    if (expanded) prompts?.add(rowKey);
+    else prompts?.delete(rowKey);
+  }, [expanded, prompts, rowKey]);
 
   function toggleMessage() {
     const element = frame.current;

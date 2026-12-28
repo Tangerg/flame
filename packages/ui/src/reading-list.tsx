@@ -13,6 +13,7 @@ import {
   type Ref,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useContentVisible } from "./content-visibility";
 import { handoffFocus } from "./focus";
@@ -434,10 +435,11 @@ function pinnedKeys(
   selected: readonly string[],
   focused: string | null,
   composing: string | null,
+  restoring: string | null,
 ): string[] {
   return [
     ...new Set(
-      [...selected, focused, composing].filter(
+      [...selected, focused, composing, restoring].filter(
         (key): key is string => key !== null && keys.has(key),
       ),
     ),
@@ -565,11 +567,94 @@ function useTail<T>({
   };
 }
 
-// The first windowed list, before any complete render handed it an anchor.
-function freshWindow(windowed: {
+const ESTIMATED_ITEM_SIZE = 160;
+
+type FrameOffset = { index: number; top: number; left: number };
+
+function visibleFrames(list: ReadingListHandle) {
+  const state = list.getState();
+  const frames = new Map<string, FrameOffset[]>();
+  for (let i = state.start; i <= state.end; i++) {
+    const item: HTMLElement | null = state.elementAtIndex(i);
+    const row = item?.querySelector<HTMLElement>("[data-reading-key]");
+    if (!row) continue;
+    const offsets: FrameOffset[] = [];
+    row
+      .querySelectorAll<HTMLElement>("[data-reading-scroll]")
+      .forEach((frame, index) => {
+        const { scrollTop: top, scrollLeft: left } = frame;
+        if (top || left) offsets.push({ index, top, left });
+      });
+    if (offsets.length) frames.set(row.dataset.readingKey!, offsets);
+  }
+  return frames;
+}
+
+function restoreFrames(
+  list: ReadingListHandle,
+  frames: Map<string, FrameOffset[]>,
+) {
+  const state = list.getState();
+  for (const [key, offsets] of frames) {
+    const row = state.indexByKey(key);
+    if (row === undefined) continue;
+    const item: HTMLElement | null = state.elementAtIndex(row);
+    const ports = item?.querySelectorAll<HTMLElement>("[data-reading-scroll]");
+    for (const { index, top, left } of offsets)
+      ports?.[index]?.scrollTo({ top, left, behavior: "instant" });
+  }
+}
+
+// WebKit truncates fractional initial offsets. Keep the nearest pixel on
+// this row, even as the surrounding rows replace their estimated heights.
+function alignWindow(list: ReadingListHandle, key: string, offset: number) {
+  const actual = list.anchorVisibleContent({ key, hold: false });
+  if (!actual) return;
+  const delta = Math.round(offset - actual.offset);
+  if (delta)
+    void list.scrollToKey({
+      key,
+      viewOffset: -actual.offset - delta,
+      animated: false,
+    });
+}
+
+// Legend hides a new window until it has measured the rows. Keep the old
+// pixels in place during that layout without mounting a second live reader.
+function replaceWindow(
+  node: HTMLElement,
+  mount: (transition?: ViewTransition) => void,
+) {
+  const doc = node.ownerDocument;
+  if (!doc.startViewTransition || doc.activeViewTransition || doc.hidden)
+    return mount();
+  node.style.viewTransitionName = "reading-window";
+  const transition = doc.startViewTransition(() => {
+    flushSync(() => mount(transition));
+  });
+  // A fast layout or a reopened search can release the snapshot before
+  // WebKit creates its pseudo-elements. Only ready rejects on that path.
+  void transition.ready.catch((error: unknown) => {
+    if (!(error instanceof DOMException && error.name === "AbortError"))
+      throw error;
+  });
+  void transition.finished.finally(() => {
+    node.style.removeProperty("view-transition-name");
+  });
+}
+
+type ReadingWindow = {
   generation: number;
   anchor: { index: number; viewOffset: number } | null;
-}): boolean {
+  restoring?: {
+    key?: string;
+    frames: Map<string, FrameOffset[]>;
+    transition?: ViewTransition;
+  };
+};
+
+// The first windowed list, before any complete render handed it an anchor.
+function freshWindow(windowed: ReadingWindow): boolean {
   return windowed.generation === 0 && windowed.anchor === null;
 }
 
@@ -637,10 +722,7 @@ export function ReadingList<T>({
   );
   const currentList = useRef<ReadingListHandle | null>(null);
   const resumeFollowing = useRef<ReadingListHandle | null>(null);
-  const [windowed, setWindowed] = useState<{
-    generation: number;
-    anchor: { index: number; viewOffset: number } | null;
-  }>(() => {
+  const [windowed, setWindowed] = useState<ReadingWindow>(() => {
     const index = initialPlace ? data.length - 1 - initialPlace.below : -1;
     return {
       generation: 0,
@@ -760,28 +842,49 @@ export function ReadingList<T>({
       currentList.current !== list
     )
       return;
-    const active = node.ownerDocument.activeElement;
-    if (
-      active &&
-      (node.contains(active) || focusOwner.current?.target === active)
-    )
-      return;
+    const ownsFocus = () => {
+      const active = node.ownerDocument.activeElement;
+      return (
+        active &&
+        (node.contains(active) || focusOwner.current?.target === active)
+      );
+    };
+    if (ownsFocus()) return;
 
     renderedAll.current = false;
     // Legend keeps every container it has filled, so ending a complete render
     // starts a fresh windowed list once the reader can release its focus owner.
     const state = list.getState();
-    const anchor = state.isAtEnd
-      ? undefined
-      : list.anchorVisibleContent({ hold: false });
-    const index = anchor && state.indexByKey(anchor.key);
-    setWindowed((previous) => ({
-      generation: previous.generation + 1,
-      anchor:
-        anchor && index !== undefined
-          ? { index, viewOffset: -anchor.offset }
-          : null,
-    }));
+    // A fresh list already allocates a viewport of estimated rows plus its buffer.
+    if (
+      state.data.length <=
+        Math.ceil(state.scrollLength / ESTIMATED_ITEM_SIZE) ||
+      (state.startBuffered === 0 && state.endBuffered === state.data.length - 1)
+    )
+      return;
+    replaceWindow(node, (transition) => {
+      // Focus or a new search may have arrived while the snapshot was taken.
+      if (currentList.current === list && ownsFocus())
+        renderedAll.current = true;
+      if (currentList.current !== list || renderedAll.current) {
+        transition?.skipTransition();
+        return;
+      }
+      const state = list.getState();
+      const anchor = state.isAtEnd
+        ? undefined
+        : list.anchorVisibleContent({ hold: false });
+      const index = anchor && state.indexByKey(anchor.key);
+      const frames = visibleFrames(list);
+      setWindowed((previous) => ({
+        generation: previous.generation + 1,
+        restoring: { key: anchor?.key, frames, transition },
+        anchor:
+          anchor && index !== undefined
+            ? { index, viewOffset: -anchor.offset }
+            : null,
+      }));
+    });
   });
   useLayoutEffect(() => {
     if (renderAll) renderedAll.current = true;
@@ -856,12 +959,44 @@ export function ReadingList<T>({
     visible,
     retain: retainFocusVisibility,
   });
+  // A tall row's saved offset can land several estimated rows past its start.
+  // Measure that row in the first window before releasing it to virtualization.
+  const { restoring } = windowed;
   const pinned = pinnedKeys(
     new Set(data.map(keyExtractor)),
     selected,
     focused?.key ?? null,
     composing,
+    restoring?.key ?? null,
   );
+  // Search can reopen before the first measurement. Expanding the new
+  // window then would apply its anchor correction twice.
+  const alwaysRender =
+    renderAll && !restoring ? { top: data.length } : { keys: pinned };
+  useLayoutEffect(() => {
+    if (!renderAll || restoring || !list || currentList.current !== list)
+      return;
+    const frames = visibleFrames(list);
+    if (!list.getState().isAtEnd) {
+      list.cancelScroll();
+      list.anchorVisibleContent();
+    }
+    // WebKit clears the scroll offset when Legend moves an existing row
+    // into document order. Wait for that layout commit, before paint.
+    if (frames.size)
+      queueMicrotask(() => {
+        if (currentList.current === list) restoreFrames(list, frames);
+      });
+  }, [list, renderAll, restoring]);
+  const ready = () => {
+    const reader = currentList.current;
+    if (!restoring || !reader) return;
+    if (windowed.anchor && restoring.key)
+      alignWindow(reader, restoring.key, -windowed.anchor.viewOffset);
+    restoreFrames(reader, restoring.frames);
+    restoring.transition?.skipTransition();
+    setWindowed(({ generation, anchor }) => ({ generation, anchor }));
+  };
   return (
     <div
       ref={root}
@@ -904,7 +1039,7 @@ export function ReadingList<T>({
         data={data}
         extraData={renderItem}
         keyExtractor={keyExtractor}
-        estimatedItemSize={160}
+        estimatedItemSize={ESTIMATED_ITEM_SIZE}
         recycleItems={false}
         maintainVisibleContentPosition={{
           data: true,
@@ -912,12 +1047,12 @@ export function ReadingList<T>({
         }}
         maintainScrollAtEnd={allowFollow && followEnd}
         maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
-        onReady={initialEnd.onReady}
+        onReady={restoring ? ready : initialEnd.onReady}
         onLayout={initialEnd.onLayout}
         anchoredEndSpace={space}
         initialScrollAtEnd={windowed.anchor === null}
         initialScrollIndex={windowed.anchor ?? undefined}
-        alwaysRender={renderAll ? { top: data.length } : { keys: pinned }}
+        alwaysRender={alwaysRender}
         style={{
           width: "100%",
           height: "100%",

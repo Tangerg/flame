@@ -3,7 +3,7 @@ import { useId } from "react";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { AgentActivityDisclosure, settledApprovalFocus, ToolText } from "@/ui/agent/index";
 import { settledApproval, type ToolMetaItem } from "@/features/agent/public/messagePresentation";
-import { DiffStat, vocab } from "@flame/ui";
+import { DiffStat, quoteSourceProps, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { toolCardModel } from "@/features/chat/tools/application/toolCardModel";
 import { toolCallIconFor } from "@/features/agent/public/toolIcon";
@@ -45,6 +45,8 @@ const tc = stylex.create({
   },
 });
 
+const TOOL_QUOTE_SOURCE = quoteSourceProps({ kind: "tool-output" });
+
 export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: Props) {
   const t = useT();
   const model = toolCardModel(t, tool, useToolPathRoot());
@@ -63,6 +65,7 @@ export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: P
     <div
       id={tool.id}
       {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}
+      {...TOOL_QUOTE_SOURCE}
       {...(approval && settledApprovalFocus([tool.id], `${decision} · ${tool.fn}`))}
     >
       {inlineRenderer && <InlineToolResult tool={tool} renderer={inlineRenderer} />}

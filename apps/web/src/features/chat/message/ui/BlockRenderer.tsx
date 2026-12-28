@@ -310,7 +310,8 @@ export function renderMessageBlocks(
   if (!user || rendered.length === 0) return rendered;
   return [
     <UserMessageFold
-      key="text"
+      key={rowKey}
+      rowKey={rowKey}
       preview={
         submission && <InteractionPreview action={submission.action} payload={submission.payload} />
       }

@@ -573,17 +573,42 @@ captured link:
   While a reply is still streaming, focus a control in the open block.
   Continue typing or using the arrow keys after the reply completes.
   Verify focus and the edited value survive without a second click.
+- `/lab/fixture.html?fixture=agent&state=prose-blocks&sidebar=open&motion=full`
+  contains two copies of `accepted result` in one reply. Select a word
+  backwards in the draft, then drag over the second copy in the reply. The
+  quote action should appear when you release the pointer. Quote it and
+  type to replace just the word selected in the draft. Add the first copy
+  with Ctrl+Shift+Q. Open each chip and check which copy is selected.
+  No actions should appear on return. Drag again, press Escape and copy.
+  Repeat with the context menu and the Dock open.
+  With `&without=selection-quote`, copying should still work and the
+  quote action should disappear from both places.
 - `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
-  shows 80 observations. Align row 18 just below the header and narrow the
+  shows 80 observations. Both tables should fill the reading column.
+  Hover the two-row summary. The headers should stay in place and clear
+  of the actions. Open `README.md` in `fixture=workspace&state=dock-files`
+  and compare the table width with the code above it.
+  Align row 18 just below the header and narrow the
   window until the owner names wrap. Row 18 should still lead the visible
   range. Open the full table at that row and press Escape to return to the
-  same control.
+  same control. Quote `Observation 6`, scroll down inside the table and
+  activate the chip. The words should be visible below the pinned header.
+  Try the same with `observation06` in `state=code-reading`.
+  Find `Observation 58` in the table at the default text size. Toggle the
+  Dock by pointer. The search field should keep focus and the highlighted
+  row should remain visible, including the wrapped owner. Repeat with
+  keyboard focus on the Dock toggle. Scroll away, toggle again and
+  check that Find leaves the reading position alone.
 - `/lab/fixture.html?fixture=agent&state=pasted-text&motion=full&sidebar=open`
   shows two timing reports, one sent and one in the draft. From the bottom,
+  hover the two-column table. Elapsed and Trials should keep their number
+  alignment on opposite sides of the column. Clear the pointer, then
   expand the sent report without scrolling first. Its first visible lines
   should stay in place. Collapse it with the keyboard and find `Trial 26`.
   Try entering the whole phrase at once in a narrow window with motion off.
   The first match should appear clear of the search bar without pressing Enter.
+  Quote `Trial 11` and collapse the report. Open the chip and check that
+  the report expands to show the selection.
   Select a few words backwards in the draft and click the attachment.
   Check the first line, edit the last one and save. Type immediately to
   replace the selection. Undo that change and move the report into the message. Undo
@@ -614,6 +639,19 @@ Scroll over the marks to see earlier turns. The edges should fade where
 more turns are available, with no visible scrollbar. Drag across the marks,
 reverse direction and release outside the rail. Check that the preview
 closes and the last turn reached stays in view.
+
+Find `Trial 22`, `Observation 58` and `observation43` in turn 40. For
+each search, open and close the Dock, then press Escape. The long prompt
+should stay expanded and the table or code should keep the line in view
+as the reader releases the rest of the history. Repeat after scrolling
+away inside the table. Closing Find should leave the new position intact.
+Press Escape and immediately reopen Find several times. Leave the field
+empty on alternate attempts. The same table row should stay in place
+before you type, and the draft selection should return when you finish.
+Repeat with motion off in the native app.
+Quote `observation43` in the code. The word and number in separate cells
+above it should not count as another copy. Jump to the bottom, open the
+Dock and follow the chip back. Only the code identifier should be selected.
 
 Select part of a draft. Click an earlier turn in the margin, then jump to
 the bottom. Typing should replace just the selection. Leave the pointer

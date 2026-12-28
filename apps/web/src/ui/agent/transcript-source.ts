@@ -1,8 +1,11 @@
+import { quoteOccurrence } from "./quoted-range";
+
 export interface TranscriptSource {
   readonly kind: "message" | "tool";
   readonly sessionId: string;
   readonly itemId: string;
   readonly childRunId?: string;
+  readonly occurrence?: number;
 }
 
 export const TRANSCRIPT_MESSAGE_ITEM = "data-transcript-message";
@@ -24,12 +27,11 @@ function nearest(node: Node, attribute: string): Element | null {
 
 export function transcriptSourceAt(
   kind: TranscriptSource["kind"],
-  startNode: Node,
-  endNode: Node = startNode,
+  origin: Node | { range: StaticRange; text: string },
 ): TranscriptSource | undefined {
   const attribute = kind === "message" ? TRANSCRIPT_MESSAGE_ITEM : TRANSCRIPT_TOOL_ITEM;
-  const start = nearest(startNode, attribute);
-  const end = nearest(endNode, attribute);
+  const start = nearest(origin instanceof Node ? origin : origin.range.startContainer, attribute);
+  const end = origin instanceof Node ? start : nearest(origin.range.endContainer, attribute);
   const itemId = start?.getAttribute(attribute);
   const scope = start?.closest(`[${TRANSCRIPT_SESSION}]`);
   const sessionId = scope?.getAttribute(TRANSCRIPT_SESSION);
@@ -42,12 +44,31 @@ export function transcriptSourceAt(
     end.closest(`[${TRANSCRIPT_SESSION}]`) !== scope
   )
     return;
-  return { kind, sessionId, itemId, childRunId: scope.getAttribute(CHILD_RUN) ?? undefined };
+  const source = {
+    kind,
+    sessionId,
+    itemId,
+    childRunId: scope.getAttribute(CHILD_RUN) ?? undefined,
+  };
+  if (!(origin instanceof Node)) {
+    // A prompt can hold several text blocks from the same Item.
+    const message = scope.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(itemId)}"]`);
+    const occurrence = message && quoteOccurrence(message, origin.text, origin.range);
+    if (occurrence && occurrence > 1) return { ...source, occurrence };
+  }
+  return source;
 }
 
-export function transcriptSourceHref({ kind, sessionId, itemId, childRunId }: TranscriptSource) {
+export function transcriptSourceHref({
+  kind,
+  sessionId,
+  itemId,
+  childRunId,
+  occurrence,
+}: TranscriptSource) {
   const address = new URLSearchParams({ session: sessionId, item: itemId });
   if (childRunId) address.set("child", childRunId);
+  if (occurrence) address.set("occurrence", String(occurrence));
   return `flame://transcript/${kind}?${address}`;
 }
 
@@ -64,6 +85,19 @@ export function readTranscriptSource(link: URL): TranscriptSource | undefined {
   const sessionId = link.searchParams.get("session");
   const itemId = link.searchParams.get("item");
   const childRunId = link.searchParams.get("child") ?? undefined;
-  if (!sessionId || !itemId || link.searchParams.size !== (childRunId ? 3 : 2)) return;
-  return { kind: link.pathname === "/tool" ? "tool" : "message", sessionId, itemId, childRunId };
+  const value = link.searchParams.get("occurrence");
+  const occurrence = value === null ? undefined : Number(value);
+  const kind = link.pathname === "/tool" ? "tool" : "message";
+  if (
+    occurrence !== undefined &&
+    (!Number.isSafeInteger(occurrence) || occurrence < 2 || String(occurrence) !== value)
+  )
+    return;
+  if (
+    !sessionId ||
+    !itemId ||
+    link.searchParams.size !== (childRunId ? 3 : 2) + (occurrence ? 1 : 0)
+  )
+    return;
+  return { kind, sessionId, itemId, childRunId, occurrence };
 }

@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import {
   Children,
   createContext,
@@ -48,6 +49,11 @@ import { rehypeTypesetting } from "./typesetting";
 
 const WEB = /^https?:/i;
 const ELSEWHERE = { target: "_blank", rel: "noopener noreferrer" };
+
+const styles = stylex.create({
+  // The row fills extend by one cell inset on both sides of the text column.
+  tableRegion: { maxWidth: "none" },
+});
 
 /** What is inside a link opens nothing of its own. */
 const Linked = createContext(false);
@@ -223,7 +229,7 @@ const document: Components = {
   table(props) {
     const { table } = useMarkdownLabels();
     return (
-      <ScrollRegion label={table}>
+      <ScrollRegion label={table} styles={styles.tableRegion}>
         <Table {...props} />
       </ScrollRegion>
     );

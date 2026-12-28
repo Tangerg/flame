@@ -323,6 +323,7 @@ export const markdownComponents: Components = {
     return (
       <th
         className={className}
+        data-align={style?.textAlign ?? align}
         align={align}
         colSpan={colSpan}
         rowSpan={rowSpan}

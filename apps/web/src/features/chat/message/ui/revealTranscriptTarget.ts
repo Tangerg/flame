@@ -1,5 +1,5 @@
 import type { ReadingListHandle } from "@flame/ui";
-import { isConcealed } from "@flame/ui";
+import { isConcealed, readingRangeLayout } from "@flame/ui";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
@@ -9,7 +9,7 @@ import {
   type TranscriptSource,
 } from "@/ui/agent/transcript-source";
 import { BLOCK_ANCHOR_ATTR, itemBlockAnchor } from "../application/renderUnitAnchor";
-import { quotedRange } from "./quotedRange";
+import { quotedRange } from "@/ui/agent/quoted-range";
 import { revealUserMessageFold } from "./UserMessageFold";
 
 export function transcriptInterruptMessageId(rows: readonly TranscriptRow[], itemId: string) {
@@ -131,24 +131,18 @@ export async function revealTranscriptSource(
   signal: AbortSignal,
   quote?: string,
 ) {
-  const id = CSS.escape(source.itemId);
-  if (source.kind === "tool")
-    return revealTranscriptTarget(
-      list,
-      rowKey,
-      `[${TRANSCRIPT_TOOL_ITEM}="${id}"] [data-slot="agent-activity-trigger"]`,
-      signal,
-    );
-  const selector = `[${TRANSCRIPT_MESSAGE_ITEM}="${id}"]`;
-  if (quote && selectQuote(list, selector, quote, "onScreen")) return true;
+  const tool = source.kind === "tool";
+  const attribute = tool ? TRANSCRIPT_TOOL_ITEM : TRANSCRIPT_MESSAGE_ITEM;
+  const selector = `[${attribute}="${CSS.escape(source.itemId)}"]`;
+  if (quote && selectQuote(list, selector, quote, source.occurrence)) return true;
   const revealed = await revealTranscriptTarget(
     list,
     rowKey,
-    selector,
+    tool ? `${selector} [data-slot="agent-activity-trigger"]` : selector,
     signal,
-    `[${TRANSCRIPT_SESSION}]`,
+    tool ? undefined : `[${TRANSCRIPT_SESSION}]`,
   );
-  if (revealed && quote) selectQuote(list, selector, quote);
+  if (revealed && quote) selectQuote(list, selector, quote, source.occurrence);
   return revealed;
 }
 
@@ -157,24 +151,20 @@ function selectQuote(
   list: ReadingListHandle,
   selector: string,
   quote: string,
-  only?: "onScreen",
+  occurrence: number | undefined,
 ): boolean {
   const viewport = list.getScrollableNode();
   const message = viewport?.querySelector<HTMLElement>(selector);
-  const range = message && !isConcealed(message) && quotedRange(message, quote);
+  const range = message && !isConcealed(message) && quotedRange(message, quote, occurrence);
   if (!viewport || !message || !range) return false;
-  const fold = message.querySelector<HTMLElement>('[data-slot="user-message-fold"]');
-  if (only && fold?.getAttribute("aria-hidden") === "true" && fold.contains(range.startContainer))
-    return false;
-  if (fold && !only) revealUserMessageFold(fold, range);
+  const words = readingRangeLayout(range, viewport).reveal(revealUserMessageFold);
+  if (!words) return false;
   const frame = viewport.getBoundingClientRect();
   const insets = getComputedStyle(viewport);
   const top = frame.top + (parseFloat(insets.scrollPaddingTop) || 0);
   const bottom = frame.bottom - (parseFloat(insets.scrollPaddingBottom) || 0);
-  const words = range.getBoundingClientRect();
   if (words.top < top || words.bottom > bottom) {
-    if (only) return false;
-    const above = Math.max(0, (bottom - top - words.height) / 2);
+    const above = Math.max(0, (bottom - top - (words.bottom - words.top)) / 2);
     void list.scrollToOffset({
       offset: Math.max(0, viewport.scrollTop + words.top - top - above),
       animated: false,

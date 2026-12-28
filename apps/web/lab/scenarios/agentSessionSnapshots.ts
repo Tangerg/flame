@@ -1251,24 +1251,6 @@ export function timingReport(after: boolean): string {
   ].join("\n");
 }
 
-// Overflow both the transcript's render window and the turn rail at desktop size.
-const LONG_CONVERSATION = Array.from({ length: 80 }, (_, index) => {
-  const turn = index + 1;
-  return [
-    message("user", `item_conversation_prompt_${turn}`, `Question ${turn}: what changed?`),
-    message(
-      "assistant",
-      `item_conversation_answer_${turn}`,
-      [
-        `Checkpoint ${turn} records the change as marker${turn}.`,
-        "",
-        "The reader keeps this paragraph long enough to give every answer a realistic height,",
-        "so the conversation extends far beyond one viewport and its render window.",
-      ].join("\n"),
-    ),
-  ];
-}).flat();
-
 const CODE_READING_SOURCE = Array.from(
   { length: 48 },
   (_, index) =>
@@ -1310,6 +1292,30 @@ const TABLE_READING_MARKDOWN = [
   "",
   "All 80 observations account for 3,240 checks.",
 ].join("\n");
+
+// Overflow both the transcript's render window and the turn rail at desktop size.
+const LONG_CONVERSATION = Array.from({ length: 80 }, (_, index) => {
+  const turn = index + 1;
+  const question = `Question ${turn}: what changed?`;
+  return [
+    message(
+      "user",
+      `item_conversation_prompt_${turn}`,
+      turn === 40 ? [question, timingReport(false)] : question,
+    ),
+    message(
+      "assistant",
+      `item_conversation_answer_${turn}`,
+      [
+        `Checkpoint ${turn} records the change as marker${turn}.`,
+        "",
+        "The reader keeps this paragraph long enough to give every answer a realistic height,",
+        "so the conversation extends far beyond one viewport and its render window.",
+        ...(turn === 40 ? ["", TABLE_READING_MARKDOWN, "", CODE_READING_MARKDOWN] : []),
+      ].join("\n"),
+    ),
+  ];
+}).flat();
 
 export const READING_BLOCKS_MARKDOWN = [
   "## Reading notes",
