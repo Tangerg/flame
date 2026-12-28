@@ -111,6 +111,10 @@ func (c Chat) AdmitInput(request *chat.Request) error {
 	return nil
 }
 
+// ErrInputTooLarge is a refusal before dispatch. The input may be
+// partitioned without repeating any generation.
+var ErrInputTooLarge = errors.New("model: input exceeds capacity")
+
 func (c Chat) AdmitRequest(ctx context.Context, request *chat.Request) error {
 	if err := c.AdmitInput(request); err != nil {
 		return &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
@@ -135,7 +139,10 @@ func (c Chat) AdmitRequest(ctx context.Context, request *chat.Request) error {
 		return err
 	}
 	if count > ceiling {
-		return &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: fmt.Errorf("model: %s requires %d tokens; selected model permits %d after output reservation", measurement, count, ceiling)}
+		return &coreinvocation.Failure{
+			Kind:  coreinvocation.FailureNotExecuted,
+			Cause: fmt.Errorf("%w: %s requires %d tokens, selected model permits %d after output reservation", ErrInputTooLarge, measurement, count, ceiling),
+		}
 	}
 	return nil
 }

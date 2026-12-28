@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -12,9 +13,8 @@ import (
 )
 
 const (
-	compactionTranscriptChunkBytes       = 384 * 1024
-	compactionSummaryOutputTokens  int64 = 4096
-	compactionModelPrefix                = "[Earlier conversation summary]\n"
+	compactionSummaryOutputTokens int64 = 4096
+	compactionModelPrefix               = "[Earlier conversation summary]\n"
 )
 
 func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string, error) {
@@ -23,32 +23,41 @@ func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string,
 		return "", err
 	}
 	transcript := modeladapter.RenderCompactionTranscript(msgs)
+	if transcript == "" {
+		return "", errors.New("maintenance: cannot summarize an empty transcript")
+	}
 	for {
-		chunks := compactionChunks(transcript, compactionTranscriptChunkBytes)
-		if len(chunks) == 0 {
-			return "", errors.New("maintenance: cannot summarize an empty transcript")
-		}
 		var summaries strings.Builder
-		for index, chunk := range chunks {
+		parts := []string{transcript}
+		for index := 0; index < len(parts); {
 			if err := ctx.Err(); err != nil {
 				return "", err
 			}
-			input := chunk
-			if len(chunks) > 1 {
-				input = fmt.Sprintf("[Consecutive transcript portion %d of %d; a message may continue across portions. Preserve exact facts from this portion for the combined summary.]\n", index+1, len(chunks)) + chunk
+			part := parts[index]
+			input := part
+			if len(parts) > 1 {
+				input = fmt.Sprintf("[Transcript portion %d. A message may continue across portions. Preserve exact facts for the combined summary.]\n", index+1) + part
 			}
 			text, err := c.writer.Write(ctx, modeladapter.UtilityPrompt{
-				Task:         modeladapter.CompactionTask,
-				Instructions: instructions, Input: input,
-				MaxOutputTokens: compactionSummaryOutputTokens,
+				Task: modeladapter.CompactionTask, Instructions: instructions,
+				Input: input, MaxOutputTokens: compactionSummaryOutputTokens,
 			})
+			// Only admission knows the capacity after routing, input transforms
+			// and output reservation. Never replay a dispatched model call.
+			if errors.Is(err, modeladapter.ErrInputTooLarge) {
+				if left, right := splitTranscript(part); right != "" {
+					parts = slices.Replace(parts, index, index+1, left, right)
+					continue
+				}
+			}
 			if err != nil {
 				return "", err
 			}
-			if len(chunks) == 1 {
+			if len(parts) == 1 {
 				return strings.TrimSpace(text), nil
 			}
-			fmt.Fprintf(&summaries, "[Summary of consecutive portion %d of %d]\n%s\n", index+1, len(chunks), strings.TrimSpace(text))
+			fmt.Fprintf(&summaries, "[Summary of consecutive portion %d]\n%s\n", index+1, strings.TrimSpace(text))
+			index++
 		}
 		if summaries.Len() >= len(transcript) {
 			return "", errors.New("maintenance: partial summaries did not reduce the transcript")
@@ -57,21 +66,17 @@ func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string,
 	}
 }
 
-func compactionChunks(text string, limit int) []string {
-	var chunks []string
-	for len(text) > limit {
-		end := limit
-		if newline := strings.LastIndexByte(text[limit/2:limit], '\n'); newline >= 0 {
-			end = limit/2 + newline + 1
+func splitTranscript(text string) (string, string) {
+	at := len(text) / 2
+	if newline := strings.LastIndexByte(text[at/2:at], '\n'); newline >= 0 {
+		at = at/2 + newline + 1
+	} else {
+		for at > 0 && !utf8.RuneStart(text[at]) {
+			at--
 		}
-		for end > 0 && !utf8.RuneStart(text[end]) {
-			end--
+		if at == 0 {
+			_, at = utf8.DecodeRuneInString(text)
 		}
-		chunks = append(chunks, text[:end])
-		text = text[end:]
 	}
-	if text != "" {
-		chunks = append(chunks, text)
-	}
-	return chunks
+	return text[:at], text[at:]
 }

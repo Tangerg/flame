@@ -152,18 +152,6 @@ func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := func(input string) *chat.Request {
-		t.Helper()
-		started, changes, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: input}}, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		info := awaitBoundary(t, changes, input).Info
-		if info.LastRootID != started.RunID || info.LastRootOutcome == nil || info.LastRootOutcome.Kind != runoutcome.Completed {
-			t.Fatalf("%s: %s", input, generatedJSON(t, info.LastRootOutcome))
-		}
-		return last.Load()
-	}
 	buildLog := func() protocol.Shell {
 		t.Helper()
 		page, err := api.query[*protocol.Page[protocol.Shell]](ctx, "shells.list", protocol.ListShellsRequest{SessionID: session.ID})
@@ -173,7 +161,8 @@ func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
 		return page.Data[0]
 	}
 	marker := executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextRetainedShells)
-	first := run("Build and give a detailed report.")
+	runContextTurn(t, api, session.ID, "Build and give a detailed report.")
+	first := last.Load()
 	log := buildLog()
 	if !requestContainsText(first, marker) {
 		t.Fatal("the build request did not see its retained output")
@@ -189,7 +178,8 @@ func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	compacted := run("Which build logs can I read?")
+	runContextTurn(t, api, session.ID, "Which build logs can I read?")
+	compacted := last.Load()
 	history, tail := splitRuntimeTail(compacted.Messages)
 	if !messagesContainText(history, summary) || messagesContainText(history, marker) {
 		t.Fatal("the compacted history must contain the summary without the live shell list")
@@ -202,8 +192,75 @@ func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if current := run("Check the build logs again."); requestContainsText(current, marker) {
+	runContextTurn(t, api, session.ID, "Check the build logs again.")
+	if requestContainsText(last.Load(), marker) {
 		t.Fatalf("the request still advertises released output %q", log.ID)
+	}
+}
+
+func TestCompactionFitsTheSelectedUtilityModel(t *testing.T) {
+	ctx := t.Context()
+	const characters = 70_001
+	const combined = "The report covers both regions."
+	const followUp = "Which regions did the report cover?"
+	var seen atomic.Int64
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if isCompactionRequest(request) {
+			input := request.Messages[len(request.Messages)-1].Text()
+			if n := strings.Count(input, "界"); n > 0 {
+				seen.Add(int64(n))
+				switch {
+				case strings.Contains(input, "north"):
+					return completedTextResponse("Northern region"), nil
+				case strings.Contains(input, "south"):
+					return completedTextResponse("Southern region"), nil
+				default:
+					return completedTextResponse("Measurements"), nil
+				}
+			}
+			if !strings.Contains(input, "Northern region") || !strings.Contains(input, "Southern region") {
+				return nil, errors.New("lost a region while combining partial summaries")
+			}
+			return completedTextResponse(combined), nil
+		}
+		if requestContainsText(request, followUp) {
+			if !requestContainsText(request, combined) {
+				return nil, errors.New("the next Run did not receive the combined summary")
+			}
+			return completedTextResponse("Both regions."), nil
+		}
+		return completedTextResponse("north " + strings.Repeat("界", characters) + " south"), nil
+	})
+	cfg := testRuntimeConfig(t)
+	cfg.utilityModel = testsupport.MustModelSelection("anthropic", "short-context")
+	cfg.modelProviders = scriptedProviders{model: model, facts: &catalog.Model{
+		ID: "short-context", Limits: catalog.Limits{ContextWindow: 32_768},
+		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
+	}}
+	host, api := buildProtocolRuntime(t, cfg, cfg.stores.DataDirectory)
+	activateContinuityCompaction(t, host)
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, cfg.defaultWorkspacePath), Title: "Regional report",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runContextTurn(t, api, session.ID, "Report on the covered regions.")
+	runContextTurn(t, api, session.ID, strings.Repeat("詳", 32_000)+"\n"+followUp)
+	if got := seen.Load(); got != characters {
+		t.Fatalf("the utility model received %d report characters, want %d", got, characters)
+	}
+}
+
+func runContextTurn(t *testing.T, api *protocolFixture, sessionID, input string) {
+	t.Helper()
+	started, changes, err := api.startObserved(t.Context(), sessionID, []protocol.InputBlock{{Kind: protocol.InputText, Text: input}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := awaitBoundary(t, changes, "context preparation").Info
+	if info.LastRootID != started.RunID || info.LastRootOutcome == nil || info.LastRootOutcome.Kind != runoutcome.Completed {
+		t.Fatalf("Run %s: %s", started.RunID, generatedJSON(t, info.LastRootOutcome))
 	}
 }
 
