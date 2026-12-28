@@ -26,22 +26,26 @@ import { faultUnaryResponse } from "./transportFaults";
 describe("Memory commands over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("memory", { packages: ["memory", "providers"] });
 
-  function memorySource() {
-    const installation = fixture.initialManagedInstallation("memory");
+  async function openMemory() {
+    const installation = await fixture.packageNamed("flame.memory");
     const component = installation.release.components.find(({ id }) => id === "memory")!;
     expect(component.scope).toBe("client");
-    return operationBinding(installation, component);
-  }
-  function bindView(runtime: FlameClient, signal: AbortSignal) {
-    return bindMemoryOperations({
-      binding: memorySource(),
-      runtime,
-      signal,
-      track: (operation) => operation(signal),
-    });
+    const source = operationBinding(installation, component)!;
+    return {
+      source,
+      bindView(runtime: FlameClient, signal: AbortSignal) {
+        return bindMemoryOperations({
+          binding: source,
+          runtime,
+          signal,
+          track: (operation) => operation(signal),
+        });
+      },
+    };
   }
 
   it("recovers the original saved Memory after the authoring client closes", async () => {
+    const { bindView } = await openMemory();
     const storage = new MemoryMutationStorage();
     const originalLifetime = new AbortController();
     const replacementLifetime = new AbortController();
@@ -147,6 +151,7 @@ describe("Memory commands over Runtime HTTP", () => {
 
   it("keeps scoped facts and their revisions through duplicate saves, lost replies and withdrawal", async () => {
     const lifetime = new AbortController();
+    const { source, bindView } = await openMemory();
     const view = bindView(fixture.client, lifetime.signal);
     const cwd = fixture.root;
     const project = { scope: "project" as const, cwd, content: "Project fact" };
@@ -161,7 +166,7 @@ describe("Memory commands over Runtime HTTP", () => {
     };
     const observe = () =>
       watchCatalog(fixture.client, {
-        topics: [{ name: "contribution", source: memorySource() }, { name: "sessions" }],
+        topics: [{ name: "contribution", source }, { name: "sessions" }],
       });
     let { events } = await observe();
     const changed = () => nextInvalidation(events, "contribution");
@@ -247,9 +252,8 @@ describe("Memory commands over Runtime HTTP", () => {
       await changed();
       expect(await read("project")).toEqual([updated]);
 
-      const installationId = fixture.initialManagedInstallation("memory").id;
       const disabled = await fixture.client.plugins.setEnabled({
-        ...installationTarget(await fixture.getInstallation(installationId)),
+        ...installationTarget(await fixture.getInstallation(source.installationId)),
         enabled: false,
       });
       try {

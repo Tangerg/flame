@@ -38,8 +38,8 @@ function observeResolutions(client: FlameClient) {
 describe("Schedules commands over Runtime HTTP", () => {
   const fixture = useRuntimeFixture("schedules", { packages: ["providers", "schedules"] });
 
-  const bindView = (runtime: FlameClient, signal: AbortSignal, componentId = "schedules") => {
-    const installed = fixture.initialManagedInstallation("schedules");
+  const bindView = async (runtime: FlameClient, signal: AbortSignal, componentId = "schedules") => {
+    const installed = await fixture.packageNamed("flame.schedules");
     const component = installed.release.components.find(({ id }) => id === componentId)!;
     return bindScheduleOperations({
       binding: operationBinding(installed, component),
@@ -83,7 +83,7 @@ describe("Schedules commands over Runtime HTTP", () => {
     const replacementLifetime = new AbortController();
     let original: Promise<unknown> | undefined;
     try {
-      const first = bindView(client, originalLifetime.signal);
+      const first = await bindView(client, originalLifetime.signal);
       const schedule = await first.submit(METHODS.create, {
         title: "Manual run receipt",
         instructions: "Report the manual run receipt.",
@@ -106,7 +106,7 @@ describe("Schedules commands over Runtime HTTP", () => {
         ]),
         "the original Schedule run commit",
       );
-      const second = bindView(client, replacementLifetime.signal);
+      const second = await bindView(client, replacementLifetime.signal);
       expect(second.originalCommand()).toMatchObject({
         state: "active",
         method: METHODS.runNow,
@@ -168,7 +168,7 @@ describe("Schedules commands over Runtime HTTP", () => {
     const other = await fixture.client.projects.create({ name: "Independent project" });
     const lifetime = new AbortController();
     try {
-      const schedules = bindView(fixture.client, lifetime.signal, "project-schedules");
+      const schedules = await bindView(fixture.client, lifetime.signal, "project-schedules");
       const created: string[] = [];
       for (const [index, projectId] of [project.id, other.id, project.id].entries()) {
         const schedule = await schedules.submit(METHODS.create, {
@@ -243,7 +243,7 @@ describe("Schedules commands over Runtime HTTP", () => {
         (operation) => operation(replacementLifetime.signal),
       );
       expect(management.snapshot()?.read).toMatchObject({ type: "ready", commands: [] });
-      const first = bindView(client, originalLifetime.signal);
+      const first = await bindView(client, originalLifetime.signal);
       const draft = {
         title: "Retired before HTTP delivery",
         instructions: "Report the original delivery.",
@@ -280,7 +280,7 @@ describe("Schedules commands over Runtime HTTP", () => {
         },
       ]);
       expect(management.snapshot()?.read).toMatchObject({ type: "ready", commands: [] });
-      const replacement = bindView(client, replacementLifetime.signal);
+      const replacement = await bindView(client, replacementLifetime.signal);
       expect(replacement.originalCommand()).toBeUndefined();
       const reply = await delayed.send();
       await expect(reply.json()).resolves.toMatchObject({
@@ -319,7 +319,7 @@ describe("Schedules commands over Runtime HTTP", () => {
     const lifetime = new AbortController();
     const { resolutions, stop } = observeResolutions(client);
     try {
-      const view = bindView(client, lifetime.signal);
+      const view = await bindView(client, lifetime.signal);
       const schedule = await view.submit(METHODS.create, {
         title: "Original Schedule revision",
         instructions: "Report the Schedule revision.",

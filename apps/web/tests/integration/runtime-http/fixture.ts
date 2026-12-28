@@ -45,12 +45,6 @@ const mcpFixtureSource = fileURLToPath(new URL("./mcp-ping.mjs", import.meta.url
 
 export const managedSkillName = "runtime-http-e2e";
 
-const managedPackageTools = [
-  ["memory", "memory_search"],
-  ["schedules", "schedules_list"],
-] as const;
-type ManagedPackage = (typeof managedPackageTools)[number][0];
-
 /** The plugin or the MCP server that offers a tool. */
 type ToolSource = { installationId: string } | { server: string };
 
@@ -158,10 +152,6 @@ export function useRuntimeFixture(
   const runtimeExecutable = join(distribution, "flame-e2e");
   const worktreeWriterExecutable = join(distribution, worktreeWriterName);
   const cliExecutable = join(environmentRoot, "flame-cli-e2e");
-  const initialManagedInstallations = new Map<ManagedPackage, InstalledPackage>();
-  const managedPackages = managedPackageTools.filter(
-    ([name]) => packages === "all" || packages.includes(name),
-  );
 
   const current = () => {
     if (!connection) throw new Error("runtime client was not initialized");
@@ -184,12 +174,6 @@ export function useRuntimeFixture(
     if (found.length !== 1)
       throw new Error(`expected one distribution package ${name}, got ${found.length}`);
     return withRelease(found[0]!);
-  };
-
-  const initialManagedInstallation = (feature: ManagedPackage) => {
-    const installation = initialManagedInstallations.get(feature);
-    if (!installation) throw new Error(`this fixture did not capture flame.${feature} at startup`);
-    return installation;
   };
 
   /** The tool that its source calls `name`, once the source offers it. */
@@ -356,18 +340,6 @@ export function useRuntimeFixture(
       const description = connection.discovery;
       expect(description.instanceId).not.toBe(previous.instanceId);
       expect(description.scope).toBe(previous.scope);
-    }
-    if (managedPackages.length && initialManagedInstallations.size === 0) {
-      for (const [feature] of managedPackages) {
-        const name = `flame.${feature}`;
-        const installation = await packageNamed(name);
-        if (!installation?.enabled) throw new Error(`the distribution did not enable ${name}`);
-        initialManagedInstallations.set(feature, installation);
-      }
-    }
-    for (const [feature, toolName] of managedPackages) {
-      const { id: installationId } = initialManagedInstallation(feature);
-      await awaitTool({ installationId }, toolName, readyBefore);
     }
   };
 
@@ -553,7 +525,6 @@ export function useRuntimeFixture(
     root,
     runtimeHome,
     runtimeStore,
-    initialManagedInstallation,
     get baseUrl() {
       return current().baseUrl;
     },
