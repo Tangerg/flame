@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import {
   failureText,
   PageControls,
@@ -7,7 +8,6 @@ import {
   DaySections,
   Disclosure,
   EmptyState,
-  formatClock,
   Notice,
   RecordMeta,
   RecordSummary,
@@ -41,23 +41,23 @@ function openEnded(
 }
 
 function Operation({
-  entry: { id, method, admittedAt, settled },
+  time,
+  entry: { id, method, settled },
   running,
   view,
 }: {
+  time: ReactElement;
   entry: HistoryEntry;
   running: boolean;
   view: View;
 }) {
-  const { locale, t } = view;
+  const { t } = view;
   return (
     <Disclosure
       summary={
         <RecordSummary
           title={t(ACTIONS[method] ?? method)}
-          time={
-            <time dateTime={admittedAt}>{formatClock(locale, admittedAt)}</time>
-          }
+          time={time}
           status={
             !settled && (
               <RecordMeta tone={running ? "default" : "warning"}>
@@ -117,8 +117,9 @@ export function History({
         at={({ admittedAt }) => admittedAt}
         locale={locale}
       >
-        {(entry) => (
+        {(entry, time) => (
           <Operation
+            time={time}
             key={entry.id}
             entry={entry}
             running={!entry.settled && pending.includes(entry)}

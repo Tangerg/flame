@@ -34,6 +34,7 @@ export const zh: Record<string, string> = {
   "interaction.reviewMessage": "检查消息",
   "interaction.messageDescription": "请核对将发送到当前会话的消息和数据。",
   "interaction.sendMessage": "发送消息",
+  "block.readOnly": "上次可用的预览 · 只读，内容尚不完整",
   "block.incomplete": "界面生成已中断。",
   "block.copyRepair": "复制修正请求",
   "block.repairRequest":

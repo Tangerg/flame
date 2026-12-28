@@ -9,6 +9,7 @@ import {
   FindBar,
   isConcealed,
   readingRangeLayout,
+  useFindBar,
   type ReadingRangePosition,
 } from "@flame/ui";
 import {
@@ -70,7 +71,11 @@ function Search({
     [highlightId, reader.literalSource],
   );
   const { scrollport, requestComplete } = reader;
-  const [open, setOpen] = useState(false);
+  const finder = useFindBar({ captureFocusReturn: context.captureFocusReturn });
+  const {
+    open,
+    bar: { ref: barRef },
+  } = finder;
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
   const currentRange = search.matches[search.activeIndex]?.range;
   const readingWitness = useRef<{
@@ -84,27 +89,12 @@ function Search({
         : undefined,
     [open, requestComplete],
   );
-  const barRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const openingInput = useRef<ClientCommandInput | undefined>(undefined);
-  const focusReturn = useRef<(() => boolean) | null>(null);
 
   const requestOpen = useEffectEvent((initial?: ClientCommandInput) => {
     if (isConcealed(scrollport)) return;
 
-    // Repeated Find from inside the bar keeps the original opener.
-    if (!open || !barRef.current?.contains(document.activeElement)) {
-      focusReturn.current =
-        initial?.restoreFocus ?? captureFocusReturn(context.captureFocusReturn);
-    }
-    if (!open) {
-      openingInput.current = initial;
-      if (initial?.value) changeQuery(initial.value);
-      setOpen(true);
-      return;
-    }
-    inputRef.current?.focus();
-    inputRef.current?.select();
+    if (!open && initial?.value) changeQuery(initial.value);
+    finder.show(initial);
   });
 
   useEffect(
@@ -123,21 +113,6 @@ function Search({
 
   // Retire the old registry entries before a replacement reader paints the same names.
   useLayoutEffect(() => () => highlights.clear(), [highlights]);
-
-  useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (!open || !input) return;
-    const initial = openingInput.current;
-    openingInput.current = undefined;
-    input.focus();
-    if (initial)
-      input.setSelectionRange(
-        initial.selectionStart,
-        initial.selectionEnd,
-        initial.selectionDirection,
-      );
-    else input.select();
-  }, [open]);
 
   const refreshMatches = useEffectEvent(() => {
     if (!open || !search.query) return;
@@ -248,23 +223,11 @@ function Search({
     };
   }, [open, currentRange, reader, scrollport]);
 
-  const reset = () => {
+  const close = () => {
     highlights.clear();
-    focusReturn.current = null;
     readingWitness.current = { frame: [] };
     setSearch(EMPTY_SEARCH);
-    setOpen(false);
-  };
-
-  const close = () => {
-    const bar = barRef.current;
-    const active = document.activeElement;
-    const ownsFocus =
-      !active || active === document.body || !!bar?.contains(active);
-    const restore = focusReturn.current;
-    const region = owningRegion(bar);
-    reset();
-    if (ownsFocus && !restore?.()) region?.focus({ preventScroll: true });
+    finder.close();
   };
 
   const present = (range: Range | undefined) => {
@@ -322,8 +285,7 @@ function Search({
     <>
       <style>{highlights.stylesheet()}</style>
       <FindBar
-        ref={barRef}
-        inputRef={inputRef}
+        {...finder.bar}
         labels={{
           find: t("find"),
           previous: t("previous"),
@@ -339,26 +301,6 @@ function Search({
       />
     </>
   );
-}
-
-function owningRegion(bar: HTMLElement | null): HTMLElement | null {
-  return bar?.closest<HTMLElement>('[role="region"]') ?? null;
-}
-
-function captureFocusReturn(
-  captureEditorFocus: SessionComponentContext["captureFocusReturn"],
-): (() => boolean) | null {
-  const element = document.activeElement;
-  if (!(element instanceof HTMLElement) || element === document.body)
-    return null;
-  const restoreEditor = captureEditorFocus?.(element);
-  return () => {
-    if (!element.isConnected || isConcealed(element)) return false;
-    if (restoreEditor) restoreEditor();
-    else element.focus({ preventScroll: true });
-    // A focus call on unrendered material is a no-op; only a landed focus counts.
-    return document.activeElement === element;
-  };
 }
 
 function sameFrame(previous: number[], next: number[]): boolean {

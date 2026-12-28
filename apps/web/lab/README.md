@@ -33,9 +33,11 @@ captured link:
 - `/lab/fixture.html?fixture=agent&state=file-review&sidebar=open`
   Open the first file below the reply. Step through the three edits and
   back. Only the second was revised at approval. The third adds a line
-  break. Reveal the last two files with Enter and use Tab to move between
-  them. Check the original proposal in the tool details. Failed and
-  declined changes must stay out of the file list.
+  break. With the Dock open, Tab to the renamed file and check both paths.
+  Escape closes the paths and keeps focus on the row. Reveal the last two
+  files with Enter and use Tab to move between them. Check the original
+  proposal in the tool details. Failed and declined changes must stay out
+  of the file list.
 - `/lab/fixture.html?fixture=agent&state=stopped-before-reply&sidebar=open`
   Check that **Regenerate response** appears beside **Stopped**. Compare
   with `canceled`, where the reply already has a regenerate action, and
@@ -392,7 +394,7 @@ captured link:
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
   Select **Show interface** and **Next chunk** until Seats arrives. Change
   seats before the estimate appears. Check the new count, toggle annual
-  billing and try the local buttons. Reset and list edits wait for
+  billing and try the local buttons. Reset and structural list actions wait for
   **Close block**. Only **Finish** enables submission. Values must survive
   completion, scrolling and reflow. **Replay** starts a fresh source.
 - In `stream-edits&stream` set Seats to 0, clear Note and turn off Annual
@@ -406,6 +408,30 @@ captured link:
   controls survive a rejected graph or an incompatible field type.
   Open `stream-conflict` directly. The invalid default must be rejected
   even without an edit.
+- Add `&lines` to a streaming fixture to advance one source line at a
+  time. Observe `[data-genui-state]` and `data-genui-closed` for the actual
+  client lifecycle. The motion preference can change independently.
+- In `stream-rows&stream&lines`, focus the second checkbox as soon as
+  it appears. Step to the name and count fields at a width that fits
+  the row. The checkbox should stay in place and keep keyboard focus.
+  Change North to East, tick it and set
+  Cases to 0. West initially has no Cases editor. Move up and Reset stay
+  disabled until closure. Close and check West has 3, East has 0 and its
+  check mark, and total cases is 3. Reset restores West and Updated with
+  3 and 4. Repeat with a cleared count, a missing name and after reflow.
+  In `stream-unkeyed` no position-only editor can be used before closure.
+- Repeat with `stream-duplicate` and `stream-removed` after editing North.
+  Its last confirmed value must stay read-only. Check the unsent fields
+  include the north ID. In `stream-invalid-tail` check the unfinished text
+  is confined to the source disclosure. Stop on an earlier line and return
+  after unmounting. No input, playback or submission may resume.
+- In `stream-flow&stream&lines` choose Transit before descriptions arrive.
+  Stage reads 2. Arrival of Dispatch must leave Transit selected. Check
+  only the matching detail appears. Use arrows, pause, close and replay.
+- In `stream-readings&stream&lines`, check the control and price above the
+  pending diagram and chart. Change Quantity to 0 before Radius arrives.
+  The unavailable radius must leave the total at 0. Restore 2 and check
+  the circle and USD 18 recover. Check narrow and wide widths and motion off.
 - In `scopes&stream`, wait for the Notes tab to become available, type
   a note and close the block. Check the active tab, note and focus.
   In `validation&stream` open the dialog and edit its note before closing
@@ -796,11 +822,21 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Inspect                                          | Lab example                                                            | Production owner                                                                                                                                       |
 | ------------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Separate selection from commands                 | Foundation `select` and `dropdown`                                     | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx)                            |
-| Read or open a record                            | Foundation `records`, Business `business-navigation`                   | [Saved reports](../../../plugins/usagereports/component/views.tsx)                                                                                     |
+| Choose with number keys or filter selected items | Foundation `choice-list`, `choice-field`                               | [Plan review](../src/features/chat/message/ui/cards/PlanReview.tsx), [Generated controls](../../../plugins/genui/component/controls.tsx)               |
+| Read or open a record                            | Foundation `records`, `record-entry`, `record-panel`                   | [Saved reports](../../../plugins/usagereports/component/views.tsx)                                                                                     |
+| Group history by day                             | Foundation `day-sections`                                              | [Sessions](../../../plugins/acp/component/sessionList.tsx), [Document history](../../../plugins/deliverables/component/archive.tsx)                    |
+| Switch views or filter rows                      | Foundation `choice-menu`, `filter-menu`, `view-switcher`               | [Comparison modes](../../../plugins/diff/component/ChangesToolbar.tsx), [Memory filters](../../../plugins/memory/component/controls.tsx)               |
 | Move from a menu into a field                    | Foundation `more-menu`, `text-editor-dialog`, `code-menu`              | [File reader](../src/features/workspace/ui/files/FileToolbar.tsx)                                                                                      |
 | Find a file and read its path                    | Foundation `file-path`, `file-result`, `file-filter`, `search-overlay` | [File browser](../../../plugins/file-browser/component/tree.tsx), [Quick open](../src/features/command/menu/ui/useWorkbenchSearch.tsx)                 |
+| Preview proposed and applied edits               | Foundation `patch-preview`, `file-edit`                                | [Tool changes](../src/features/chat/tools/ui/ToolPreview.tsx), [Edit permission](../../../plugins/acp/component/permissionCard.tsx)                    |
+| Write or resume a comment                        | Foundation `review-body`, `review-note`, `review-note-editor`          | [Inline comments](../../../plugins/diff/component/ChangesView.tsx), [Findings](../../../plugins/github/component/changes.tsx)                          |
+| Find within a reader                             | Foundation `find-bar`                                                  | [Chat](../../../plugins/conversation-search/component/component.tsx), [Terminal](../../../plugins/workspace-console/component/terminal.tsx)            |
 | Navigate and fold changed files                  | Foundation `review-controls`, `review-jump`                            | [Diff review](../../../plugins/diff/component/ChangesToolbar.tsx), [Pull request review](../../../plugins/github/component/reviewToolbar.tsx)          |
+| Select and read an exact passage                 | Foundation `passage-reader`, `selection-bar`                           | [Research material](../../../plugins/knowledgebase/component/materialPage.tsx), [Skill instructions](../../../plugins/skills/component/component.tsx)  |
+| Preview and select an observation                | Foundation `metric-trend`, `plot`, `stat-switch`                       | [Usage](../../../plugins/usage/component/overview.tsx), [Generated chart](../../../plugins/genui/component/plot.tsx)                                   |
 | Retry without losing previous results            | Foundation `notice` and `async-content`                                | [Provider selection](../src/features/plugins/ui/ProviderSelections.tsx), [Live plugin reads](../../../sdk/typescript/component/src/snapshotStatus.tsx) |
 | Confirm changes and return focus                 | Foundation `dialog`                                                    | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx)        |
-| Handle waiting input and streaming changes       | Agent `question` and `long-content` fixtures                           | [Conversation blocks](../src/features/chat/message/ui/BlockRenderer.tsx)                                                                               |
+| Answer or fold a question                        | Foundation `request-card`                                              | [Questions](../src/features/chat/message/ui/cards/Questions.tsx), [ACP permissions](../../../plugins/acp/component/permissionCard.tsx)                 |
+| Read and reply while a request waits             | Foundation `conversation`, `transcript`, `message-field`               | [ACP](../../../plugins/acp/component/sessionPage.tsx)                                                                                                  |
+| Reveal long messages and inspect actions         | Foundation `sent-message`, `activity-line`                             | [Chat](../src/features/chat/message/ui/MessageBlock.tsx), [ACP](../../../plugins/acp/component/transcript.tsx)                                         |
 | Inspect captured file and installed report reads | Workspace `dock-review` and `dock-usage-reports`                       | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md)                                                |

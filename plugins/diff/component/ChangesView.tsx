@@ -33,8 +33,8 @@ import {
   type DiffLineRange,
   type ReviewFile,
   type ReviewNotePlace,
-  type ReviewPosition,
-  type ReviewReader,
+  type ReviewBookmark,
+  useReviewView,
 } from "@flame/ui";
 import { motion } from "@flame/ui/tokens.stylex";
 import { ChangesToolbar } from "./ChangesToolbar";
@@ -61,17 +61,13 @@ interface Editing extends CommentSubject {
 }
 
 /** Where the reader left the page. */
-export interface Bookmark {
+export interface Bookmark extends ReviewBookmark {
   readonly mode: ComparisonMode;
-  readonly split: boolean;
-  readonly folds: ReadonlyMap<string, boolean>;
   readonly focusRevision: bigint;
   readonly editing?: Editing;
   readonly written: string;
-  readonly position?: ReviewPosition;
 }
 
-const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
 const NO_FILES: readonly ReviewFile[] = [];
 const NO_COMMENTS: readonly ReviewComment[] = [];
 const unobserved = () => () => undefined;
@@ -114,15 +110,13 @@ export function ChangesView({
   const references = context.composer?.references;
   const visible = useContentVisible();
   const [mode, setMode] = useState<ComparisonMode>(bookmark?.mode ?? "all");
-  const [split, setSplit] = useState(bookmark?.split ?? false);
-  const [folds, setFolds] = useState(bookmark?.folds ?? NO_FOLDS);
+  const view = useReviewView({ initial: bookmark });
+  const { fold, reader } = view;
   const [review, setReview] = useState(heldReview);
   const [editing, setEditing] = useState(bookmark?.editing);
   const [refreshing, setRefreshing] = useState(false);
   const [problem, setProblem] = useState<"comment" | "terminal">();
   const written = useRef(bookmark?.written ?? "");
-  const focusing = useRef<string>(undefined);
-  const reader = useRef<ReviewReader>(null);
   const { read, refresh, observationFailed } = useDiffRead({
     runtime,
     signal,
@@ -193,7 +187,7 @@ export function ChangesView({
         return {
           path,
           patch: readable ? patch.source : undefined,
-          collapsed: folds.get(path) ?? (finished || kind === "deleted"),
+          collapsed: finished || kind === "deleted",
           notes: notes.get(path),
           status: fileStatus(t, change, readable),
           added: addedLines,
@@ -205,30 +199,17 @@ export function ChangesView({
           done: finished,
         };
       }) ?? NO_FILES,
-    [accepted, done, folds, notes, t],
-  );
-
-  const fold = useCallback(
-    (path: string, folded: boolean | undefined) =>
-      setFolds((current) => {
-        const next = new Map(current);
-        if (folded === undefined) next.delete(path);
-        else next.set(path, folded);
-        return next;
-      }),
-    [],
+    [accepted, done, notes, t],
   );
 
   const bookmarked = useRef<() => Bookmark>(undefined);
   useLayoutEffect(() => {
     bookmarked.current = () => ({
       mode,
-      split,
-      folds,
+      ...view.bookmark(),
       focusRevision,
       editing,
       written: written.current,
-      position: reader.current?.position() ?? bookmark?.position,
     });
   });
   const leave = useRef(onLeave);
@@ -252,7 +233,7 @@ export function ChangesView({
     if (!file) return;
     fold(file.path, false);
     reader.current?.reveal(file.path);
-  }, [wanted, accepted, read.loading, fold]);
+  }, [wanted, accepted, read.loading, fold, reader]);
 
   const put = useCallback(
     (id: string, comments: readonly ReviewComment[]) =>
@@ -296,13 +277,13 @@ export function ChangesView({
     if (editing && written.current.trim())
       if (!save(editing, written.current.trim())) return;
     written.current = text;
-    focusing.current = next.id;
+    view.focusNote(next.id);
     setEditing(next);
   }
 
   function closeEditor(id: string, kept: boolean) {
     written.current = "";
-    focusing.current = kept ? id : undefined;
+    view.focusNote(kept ? id : undefined);
     setEditing(undefined);
     if (!kept) reader.current?.focus();
   }
@@ -340,24 +321,20 @@ export function ChangesView({
     const place = places.get(id);
     if (!place) return null;
     const kept = comments.find((comment) => comment.id === id);
-    const takesFocus = () => {
-      const takes = focusing.current === id;
-      if (takes) focusing.current = undefined;
-      return takes;
-    };
     if (editing?.id === id)
       return (
         <ReviewNoteEditor
           key={id}
           detail={noteDetail(place)}
           text={written.current}
+          savedText={kept?.text}
           labels={{
             field: t("comment.add"),
             placeholder: t("comment.placeholder"),
             save: t(kept ? "common.save" : "comment.add"),
             cancel: t("common.cancel"),
           }}
-          takesFocus={takesFocus}
+          takesFocus={view.takesFocus(id)}
           onTextChange={(text) => {
             written.current = text;
           }}
@@ -379,7 +356,7 @@ export function ChangesView({
               reader.current?.focus();
             },
           }}
-          takesFocus={takesFocus}
+          takesFocus={view.takesFocus(id)}
           onEdit={() => {
             const { text, ...subject } = kept;
             edit(subject, text);
@@ -536,17 +513,14 @@ export function ChangesView({
         }}
       >
         <ReviewBody
-          ref={reader}
+          view={view}
           label={t("panel.title")}
           files={files}
-          layout={split ? "split" : "unified"}
           actions={actions}
           mark={mark}
-          onCollapsedChange={fold}
           renderNote={renderNote}
           subject={subject}
           comment={comment}
-          position={bookmark?.position}
         />
       </div>
     );
@@ -572,16 +546,9 @@ export function ChangesView({
             }}
             accepted={settled ? accepted : undefined}
             files={shown ? files : NO_FILES}
-            onJump={(path) => {
-              reader.current?.focus();
-              reader.current?.reveal(path);
-            }}
-            onFind={find}
-            split={split}
-            onSplit={setSplit}
+            view={view}
             refreshing={refreshing}
             onRefresh={() => void refreshNow()}
-            onFoldsChange={setFolds}
             openTerminal={
               workspaceFiles?.openTerminal ? openTerminal : undefined
             }

@@ -58,7 +58,7 @@ func (i *InteractionExecutor) StageRoot(
 	if err != nil {
 		return runs.ExecutorRef{}, err
 	}
-	messages := append([]corechat.Message{start.SystemMessage()}, cloneChatMessages(start.Conversation)...)
+	messages := slices.Concat([]corechat.Message{start.SystemMessage()}, start.Conversation)
 	if err := deployments.toolGroups[domaintool.GroupRoot].manifest.RebindDisclosures(messages); err != nil {
 		return runs.ExecutorRef{}, fmt.Errorf("execution: Interaction: %w", err)
 	}
@@ -85,9 +85,9 @@ func (i *InteractionExecutor) assembleInteraction(
 	if err != nil {
 		return nil, fmt.Errorf("execution: resolve Interaction chat: %w", err)
 	}
-	if checkpoint == nil {
-		if err := validateModelOutputReservation(selected.TokenLimits(), start.Options); err != nil {
-			return nil, err
+	if checkpoint == nil && start.Options != nil {
+		if _, err := selected.TokenLimits().InputCeiling(start.Options.MaxOutputTokens); err != nil {
+			return nil, fmt.Errorf("%w: %w", runs.ErrInvalidRunOptions, err)
 		}
 	}
 	telemetry, err := otelagent.NewObserver(otelagent.ObserverConfig{})

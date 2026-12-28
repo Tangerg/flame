@@ -40,7 +40,7 @@ func (o *observedInteractionTool) bindCall(arguments tool.Arguments, admission t
 }
 
 func (o *observedInteractionTool) admit(ctx context.Context, callID string, arguments tool.Arguments, admission toolcontract.Admission) (toolAdmission, error) {
-	hook, err := o.hooks.BeforeToolUse(ctx, InteractionToolHookInput{
+	hook, err := o.hooks.beforeToolUse(ctx, toolHookInput{
 		ExecutionScope: o.start.ExecutionScope, ToolName: o.contract.Name(), Arguments: arguments,
 	})
 	if err != nil {

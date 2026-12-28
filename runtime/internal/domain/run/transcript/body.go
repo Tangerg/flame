@@ -3,11 +3,13 @@ package transcript
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
@@ -67,10 +69,7 @@ func (p ToolCallBody) Denied() bool {
 	return p.Approval != nil && p.Approval.Decision() == approval.Deny
 }
 
-type CompactionBody struct {
-	Summary         string
-	DroppedMessages int
-}
+type CompactionBody struct{ conversation.Compaction }
 
 func (UserMessageBody) Kind() ItemKind  { return UserMessage }
 func (AgentMessageBody) Kind() ItemKind { return AgentMessage }
@@ -199,16 +198,7 @@ func (p CompactionBody) validate(status ItemStatus, _ time.Time) error {
 	if status != ItemCompleted {
 		return errors.New("transcript: compaction must be complete")
 	}
-	if strings.TrimSpace(p.Summary) == "" {
-		return errors.New("transcript: compaction summary is required")
-	}
-	if p.Summary != strings.TrimSpace(p.Summary) {
-		return errors.New("transcript: compaction summary is not canonical")
-	}
-	if p.DroppedMessages < 0 {
-		return errors.New("transcript: dropped messages must not be negative")
-	}
-	return nil
+	return p.Compaction.Validate()
 }
 
 func validateMessageContent(content []ContentBlock, validate func(ContentBlock) error) error {
@@ -253,7 +243,7 @@ func (p ToolCallBody) cloned() ToolCallBody {
 	return p
 }
 
-func (p CompactionBody) clone() Body { return p }
+func (p CompactionBody) clone() Body { return CompactionBody{p.Compaction.Clone()} }
 
 func (p UserMessageBody) equal(other Body) bool {
 	o, ok := other.(UserMessageBody)
@@ -285,7 +275,7 @@ func (p ToolCallBody) equal(other Body) bool {
 
 func (p CompactionBody) equal(other Body) bool {
 	o, ok := other.(CompactionBody)
-	return ok && p == o
+	return ok && reflect.DeepEqual(p.Compaction, o.Compaction)
 }
 
 func equalPointers[T comparable](left, right *T) bool {

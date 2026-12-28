@@ -121,10 +121,21 @@ export function numeric(): WireCheck {
   }, projectNumber);
 }
 
+// Schema lengths count Unicode code points. UTF-16 length is an upper bound.
+function hasCodePoints(value: string, minimum: number): boolean {
+  if (value.length < minimum) return false;
+  if (minimum <= 1) return true;
+  let count = 0;
+  for (const _ of value) {
+    if (++count === minimum) return true;
+  }
+  return false;
+}
+
 // A schema may refine an inherited string without restating its type.
 export function minLength(least: number): WireCheck {
   return (value, path, out) => {
-    if (typeof value === "string" && Array.from(value).length < least) {
+    if (typeof value === "string" && !hasCodePoints(value, least)) {
       out.push({ path, detail: `expected at least ${least} character(s)` });
     }
   };
@@ -132,7 +143,7 @@ export function minLength(least: number): WireCheck {
 
 export function maxLength(most: number): WireCheck {
   return (value, path, out) => {
-    if (typeof value === "string" && Array.from(value).length > most) {
+    if (typeof value === "string" && hasCodePoints(value, most + 1)) {
       out.push({ path, detail: `expected at most ${most} character(s)` });
     }
   };

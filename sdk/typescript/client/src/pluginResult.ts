@@ -10,7 +10,7 @@ import { validateWire } from "./generated/wire.validate.generated";
 import { failureMessage, isErrorType, OperationFailure, RpcProtocolError } from "./errors";
 import { MutationLookupError } from "./mutation";
 import type { PluginDeliveryMethod } from "./request";
-import type { MutationReservation } from "./mutationJournal";
+import type { MutationAttempt } from "./mutationJournal";
 import type { WireCallPath } from "./wireCallPath";
 
 function mismatch(path: string): never {
@@ -59,11 +59,9 @@ export async function lookupPluginCommand(
   wire: Pick<WireCallPath, "callDirect">,
   method: PluginDeliveryMethod,
   binding: InvocationTarget,
-  reservation: MutationReservation,
-  signal?: AbortSignal,
+  attempt: MutationAttempt,
 ): Promise<PluginOutput> {
-  const scope = reservation.lookup().namespace;
-  const key = reservation.idempotencyKey;
+  const { namespace: scope, idempotencyKey: key, signal } = attempt;
   const result = await inspectCommand(wire.callDirect, method, key, scope, signal, binding);
   if (!result.decision) throw MutationLookupError.observed(result);
   return pluginDecision(result.decision, binding);

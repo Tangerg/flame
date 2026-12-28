@@ -34,6 +34,7 @@ export const zhTW: Record<string, string> = {
   "interaction.reviewMessage": "檢查訊息",
   "interaction.messageDescription": "請核對將傳送到目前對話的訊息和資料。",
   "interaction.sendMessage": "傳送訊息",
+  "block.readOnly": "上次可用的預覽 · 唯讀，內容尚不完整",
   "block.incomplete": "介面生成已中斷。",
   "block.copyRepair": "複製修正請求",
   "block.repairRequest":

@@ -13,10 +13,12 @@ import {
   type Ref,
 } from "react";
 import { Announcement } from "./announcement";
-import { closestPanelBody } from "./panel";
+import { isImeKey } from "./keyboard";
+import { SelectionBar, type SelectionBarProps } from "./selection-bar";
 import { isSamePassage, passageAt, passageText, type Passage } from "./passage";
 import {
   copyReaderSelection,
+  nearestVerticalScrollport,
   readerLineProps,
   readerSourceProps,
   selectAllInReader,
@@ -94,19 +96,20 @@ const Line = memo(function Line({
   number,
   text,
   chosen,
-  tabbable,
+  tabStop,
 }: {
   number: number;
   text: string;
   chosen: boolean;
-  tabbable: boolean;
+  tabStop?: Ref<HTMLButtonElement>;
 }) {
   return (
     <div {...stylex.props(styles.row)}>
       <button
         type="button"
         aria-pressed={chosen}
-        tabIndex={tabbable ? 0 : -1}
+        ref={tabStop}
+        tabIndex={tabStop ? 0 : -1}
         {...stylex.props(styles.number)}
       >
         {number}
@@ -129,8 +132,7 @@ const numberOf = (target: EventTarget) =>
 const numberAt = (content: HTMLElement, line: number) =>
   content.children[line - 1]!.firstElementChild as HTMLButtonElement;
 
-function rangeOf(content: HTMLElement, text: string, passage: Passage) {
-  if (passageText(text, passage) === undefined) return;
+function rangeOf(content: HTMLElement, passage: Passage) {
   const { firstLine, lastLine, firstColumn, lastColumn } = passage;
   const lineAt = (line: number) =>
     content.children[line - 1]!.lastElementChild!;
@@ -158,12 +160,25 @@ function paint(range: Range) {
   return () => void chosen.delete(range);
 }
 
-function bringIntoView(range: Range, region: Element) {
-  const passage = range.getBoundingClientRect();
+function bringIntoView(
+  target: Range | HTMLElement,
+  region: HTMLElement,
+  bar: HTMLElement | null,
+) {
+  const box = target.getBoundingClientRect();
   const view = region.getBoundingClientRect();
-  if (passage.top >= view.top && passage.bottom <= view.bottom) return;
-  const lead = Math.max(view.height / 8, (view.height - passage.height) / 2);
-  region.scrollBy({ top: passage.top - view.top - lead, behavior: "instant" });
+  const top = view.top + 4;
+  const bottom =
+    Math.min(view.bottom, bar?.getBoundingClientRect().top ?? view.bottom) - 4;
+  if (box.top >= top && box.bottom <= bottom) return;
+  const room = bottom - top - box.height;
+  const lead =
+    target instanceof Range
+      ? Math.max(0, room / 2)
+      : box.top < top
+        ? 0
+        : Math.max(0, room);
+  region.scrollBy({ top: box.top - top - lead, behavior: "instant" });
 }
 
 export interface PassageReaderProps {
@@ -176,6 +191,10 @@ export interface PassageReaderProps {
   onPassageChange(passage: Passage | undefined): void;
   /** Says a place aloud once it is chosen, such as "Lines 12–14". */
   nameOf(passage: Passage): string;
+  actions?: {
+    clearLabel: string;
+    items(passage: Passage, excerpt: string): SelectionBarProps["actions"];
+  };
 }
 
 /**
@@ -190,9 +209,13 @@ export function PassageReader({
   passage,
   onPassageChange,
   nameOf,
+  actions,
 }: PassageReaderProps) {
   const lines = useMemo(() => text.split("\n"), [text]);
   const content = useRef<HTMLDivElement>(null);
+  const tabStop = useRef<HTMLButtonElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const excerpt = passage && passageText(text, passage);
   const chosenHere = useRef<Passage>(undefined);
   const anchor = useRef<number>(undefined);
   const [place, setPlace] = useState(passage?.firstLine ?? 1);
@@ -222,6 +245,7 @@ export function PassageReader({
     if (!selected && !pressed) return;
     const next = selected ? passageAt(text, ...selected) : undefined;
     anchor.current = next?.firstLine;
+    if (next) setPlace(next.firstLine);
     if (!isSamePassage(next, passage)) choose(next);
   });
 
@@ -268,14 +292,14 @@ export function PassageReader({
         selection!.removeAllRanges();
       return;
     }
-    const range = rangeOf(reader, text, passage);
-    if (!range) return;
+    if (excerpt === undefined) return;
+    const range = rangeOf(reader, passage);
     if (!isOwn) {
       anchor.current = passage.firstLine;
       setPlace(passage.firstLine);
-      const body = closestPanelBody(reader);
+      const body = nearestVerticalScrollport(reader);
       if (body) {
-        bringIntoView(range, body);
+        bringIntoView(range, body, bar.current);
         arriveAt(body);
       }
     }
@@ -287,6 +311,14 @@ export function PassageReader({
     passage?.firstColumn,
     passage?.lastColumn,
   ]);
+
+  useLayoutEffect(() => {
+    const line = tabStop.current;
+    if (!line || line.ownerDocument.activeElement !== line) return;
+    const region = nearestVerticalScrollport(line);
+    if (region) bringIntoView(line, region, bar.current);
+    else line.scrollIntoView({ block: "nearest" });
+  }, [place, excerpt]);
 
   function pressNumber(event: MouseEvent<HTMLElement>) {
     const number = numberOf(event.target);
@@ -303,6 +335,17 @@ export function PassageReader({
 
   function moveAmongNumbers(event: KeyboardEvent<HTMLElement>) {
     selectAllInReader(event, content.current!);
+    if (
+      event.key === "Escape" &&
+      passage &&
+      !event.defaultPrevented &&
+      !isImeKey(event.nativeEvent)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) onPassageChange(undefined);
+      return;
+    }
     if (
       event.defaultPrevented ||
       event.altKey ||
@@ -322,7 +365,6 @@ export function PassageReader({
     if (next < 1 || next > lines.length) return;
     const number = numberAt(content.current!, next);
     number.focus({ preventScroll: true });
-    number.scrollIntoView({ block: "nearest" });
     setPlace(next);
     if (event.shiftKey) extendTo(next);
     else anchor.current = next;
@@ -361,11 +403,21 @@ export function PassageReader({
                 passage.firstLine <= number &&
                 number <= passage.lastLine
               }
-              tabbable={number === place}
+              tabStop={number === place ? tabStop : undefined}
             />
           );
         })}
       </div>
+      {actions && passage && excerpt?.trim() && (
+        <SelectionBar
+          ref={bar}
+          label={nameOf(passage)}
+          clearLabel={actions.clearLabel}
+          onClear={() => onPassageChange(undefined)}
+          returnFocus={tabStop}
+          actions={actions.items(passage, excerpt)}
+        />
+      )}
     </>
   );
 }

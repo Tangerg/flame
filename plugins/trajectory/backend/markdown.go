@@ -56,7 +56,10 @@ func renderSessionMarkdown(archive protocol.Archive) (string, error) {
 		case protocol.ItemQuestion:
 			renderQuestionMarkdown(&b, item.Body)
 		case protocol.ItemCompaction:
-			fmt.Fprintf(&b, "## Context compacted\n\n- dropped messages: %d\n\n%s\n\n", item.DroppedMessages, item.Body.Summary)
+			if item.Compaction == nil {
+				return "", fmt.Errorf("trajectory: missing context boundary for item %q", item.ID)
+			}
+			fmt.Fprintf(&b, "## Context compacted\n\n- original messages covered: %d\n\n%s\n\n", item.Compaction.CoveredMessages, item.Body.Summary)
 		}
 	}
 	if len(results) != 0 {

@@ -66,7 +66,7 @@ every such block to pass. First tool, canceled first tools, missing Skill loads
 and call limits include incomplete attempts. The first tool is a coarse
 category, with `flame-genui` reserved for loading that specific Skill.
 Missing observations have no timing or token value. Only successful reads of `flame-genui` count toward
-`skillLoads` and `resourceReads`. `resourceErrors` counts unsuccessful
+`skillLoads` and `resourceReads`. `nonSkillCalls` counts tools other than Skill loads and resource reads. `scriptCalls` counts shell and script attempts, including failures. Inspect these when a local task stalls before its first text. `resourceErrors` counts unsuccessful
 `read_skill_resource` calls across all Skills because rejected calls may
 omit arguments. Measure correct plain answers and admitted interactive
 answers separately. Every distribution reports its sample count, median and nearest-rank p90.
@@ -122,22 +122,55 @@ For a contiguous preview matching the stored message, the scorer also
 feeds the recorded chunks through the installed Express contract. The
 first editable block has `earlyEdit` when a reachable editor with its
 dependencies arrived in a chunk before closure. `firstEligibleMs` is that
-chunk's arrival time. `eligibleLeadMs` measures the remaining time to the
+chunk's arrival time. `textToEligibleMs` starts with the first text, while `openToEligibleMs` starts at `firstEditableOpenMs` for this same block. `eligibleLeadMs` measures the remaining time to the
 same closing fence. A single-chunk block contributes a negative observation
 to early coverage and no lead sample. A missing preview contributes
 neither. `streamFailures` identifies blocks that passed whole-source
 admission but failed during delivery. Replays never report live timings.
 
-The `streaming` suite covers interaction during a drawing, a quote with
-checks, computed samples and a search with composed text. Observe the
-client independently. From the same Run request clock record
-`firstSurfaceMs`, `firstControlMs`, `firstInteractiveMs` (an enabled
-control that actually accepts an edit) and `clientClosedMs` for its block.
-`interactionLeadMs` is signed, positive for early access. Never substitute
-CLI eligibility or a closing fence arrival for an observed interaction.
-Record `editPreserved` and `focusPreserved` as booleans after appending
-content and closing. Count `unexpectedRemounts` during ordinary appends and
-`prematureExternalActions` before completion. Omit unobserved values.
+## Time to the first useful result
+
+The `streaming` suite covers a drawing, a checked quote, a computed plot,
+search with composed text, editable records, a path and a packing total.
+For each client observation use the same public Run request clock in
+milliseconds. Record the first editable block, not an earlier static one.
+Keep these measurements separate from CLI timing. Use the rendered
+`[data-genui-state]` and its `data-genui-closed` flag. Never infer closure
+from animation preferences. No input, draft or answer text is needed.
+
+- Record `firstSurfaceMs` when the first meaningful content is visible,
+  `firstControlMs` when its control appears and `firstInteractiveMs` when
+  it accepts an edit. Placeholders and disabled inputs do not qualify.
+- Record `firstInputMs` at the accepted input event. Record `firstUsefulMs`
+  at the first visible frame with the correct changed result and unit.
+  Verify this result against the task, including the direction, selected
+  record or result set. A correct initial value never qualifies. Include
+  waiting for a late result in `inputToUsefulMs`.
+- Record `clientClosedMs` when that block's closed flag first turns true
+  and `clientFinishedMs` when the client observes the completed Run.
+  `interactionLeadMs` and `usefulLeadMs` are signed. Positive means before
+  closure. Retain a valid first result even if a later check fails. Give
+  `firstUsefulMs` the value null only after reviewing a case that never
+  produced the correct changed result. Omit unobserved fields entirely.
+- With the result mounted, record successive accepted input events to
+  visible correct frames as an array `feedbackMs`. The client summary
+  pools these samples. The comparison pairs the p90 within each Run.
+  Include zero counts for observed `unexpectedRemounts` and
+  `prematureExternalActions`. Measure `maxControlShiftPx` as the greatest
+  absolute vertical movement of the focused editor during ordinary
+  appends at fixed viewport size, excluding intentional navigation.
+- Check `editPreserved`, `focusPreserved` and `compositionPreserved` after
+  ordinary appends, late defaults and closure. Use `recoveredReadOnly`
+  after stopping or rejecting a preview. Record booleans only for
+  inspected behavior. Report client failures even for rejected answers.
+
+Review bad layouts and late or missing results alongside paired medians.
+For complex tasks target a 20% shorter paired median to first useful
+result. For mounted local readings aim for p90 feedback within 100 ms.
+Compare the same model, effort, prompt, delivery conditions and device.
+Record sample counts. A small live sample or a replay does not establish
+a general performance improvement. Treat lost edits, writes to the wrong
+record and premature external actions as release blockers.
 
 ## Review in the client
 
@@ -167,11 +200,7 @@ interactive block is still mounting. It must become usable without a component
 error. Leaving the Session during setup must retire that mount.
 
 The 30 prompts from `orbit-sweep` through `ramp` cover dynamic explanations.
-Run them separately from the earlier comparison. For live interactions record
-`firstUsefulMs` from the public Run request through the first observed correct
-result **after an edit**. Report the sample count. A disabled control, initial
-label, missing value or incorrectly linked curve does not qualify. Replays
-cannot supply live latency. Check pause, endpoints, keyboard, interruption,
+Run them separately from the earlier comparison. Replays cannot supply live latency. Check pause, endpoints, keyboard, interruption,
 reduced motion and remounts. In `reviews-handoff`, verify the selection against
 the real query response and read the submitted fields from the new user item.
 No command authorization carries over to the next turn.

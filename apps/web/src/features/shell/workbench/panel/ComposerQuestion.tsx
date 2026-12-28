@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { handoffFocus, isImeKey } from "@flame/ui";
+import { useCallback, type Ref } from "react";
+import { handoffFocus, type RequestCardHandle } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import {
   QuestionCard,
@@ -19,24 +19,13 @@ const styles = stylex.create({
   },
 });
 
-export interface ComposerQuestionHandle {
-  open(): void;
-}
-
 export function ComposerQuestion({
   request,
   ref,
 }: {
   request: PendingQuestionRequest;
-  ref?: Ref<ComposerQuestionHandle>;
+  ref?: Ref<RequestCardHandle>;
 }) {
-  const [opening, setOpening] = useState<{ origin: Element | null } | null>(null);
-  const open = opening !== null;
-  const toggle = useRef<HTMLButtonElement>(null);
-  const openQuestion = useCallback(() => {
-    setOpening({ origin: toggle.current?.ownerDocument.activeElement ?? null });
-  }, []);
-  useImperativeHandle(ref, () => ({ open: openQuestion }), [openQuestion]);
   const retainFocus = useCallback((source: HTMLDivElement | null) => {
     if (!source) return;
     const conversation = source.closest<HTMLElement>('[role="region"]');
@@ -45,34 +34,9 @@ export function ComposerQuestion({
     };
   }, []);
 
-  const close = () => {
-    toggle.current?.focus({ preventScroll: true });
-    setOpening(null);
-  };
-
   return (
-    <div
-      ref={retainFocus}
-      data-slot="composer-question"
-      {...stylex.props(styles.request)}
-      onKeyDown={(event) => {
-        if (
-          !open ||
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent)
-        )
-          return;
-        event.preventDefault();
-        event.stopPropagation();
-        close();
-      }}
-    >
-      <QuestionCard
-        body={request.block.body}
-        request={request.request}
-        disclosure={{ opening, toggle, onToggle: open ? close : openQuestion }}
-      />
+    <div ref={retainFocus} data-slot="composer-question" {...stylex.props(styles.request)}>
+      <QuestionCard body={request.block.body} request={request.request} disclosure={{ ref }} />
     </div>
   );
 }

@@ -9,7 +9,7 @@ import type { ComponentApi, ComponentContext } from "@a2ui/web_core";
 import type { imageReader } from "./imageReader";
 import type { Translate } from "@flame/component-sdk";
 import type { trustedComponentApis } from "../contracts/catalog";
-import type { SurfaceBindings } from "../contracts/policy";
+import type { SurfaceBindings } from "../contracts/bindings";
 import type { InteractionController } from "./interactionController";
 
 type Preferences = {
@@ -32,6 +32,7 @@ export const CatalogDisplay = createContext<{
   activeButton?: string;
   setActiveButton: React.Dispatch<React.SetStateAction<string | undefined>>;
   bindings?: SurfaceBindings;
+  readOnly: boolean;
   edit: (context: ComponentContext) => boolean;
   preferences: ViewPreferences;
   playback?: ActivePlayback;
@@ -89,9 +90,11 @@ export function useInteractions(external = true) {
   );
   return current;
 }
+export class InvalidReading extends Error {}
+
 export function text(value: unknown): string {
   if (typeof value !== "string")
-    throw new Error("genui: expected a resolved string");
+    throw new InvalidReading("genui: expected a resolved string");
   return value;
 }
 

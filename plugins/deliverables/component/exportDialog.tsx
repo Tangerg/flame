@@ -2,7 +2,7 @@ import { useState, type RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   ChoiceList,
-  ChoiceOption,
+  type ChoiceOption,
   FormDialog,
   FormField,
   Metadata,
@@ -18,13 +18,6 @@ import { DialogNotice } from "./notices";
 import { preparedFile } from "./useAssetSave";
 import type { DocumentRead } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
-
-type Format = {
-  kind: ExportV1Input["kind"];
-  label: string;
-  description?: string;
-  disabled?: boolean;
-};
 
 export function ExportDialog({
   state,
@@ -57,26 +50,26 @@ export function ExportDialog({
   const pdfs = view.renders.filter((render) =>
     render.assets.some((asset) => asset.mime === ASSET_MIME.pdf),
   );
-  const formats: Format[] = [
-    { kind: "native", label: t(`format.${revision.format}`) },
+  const formats: ChoiceOption<ExportV1Input["kind"]>[] = [
+    { value: "native", label: t(`format.${revision.format}`) },
   ];
   if (revision.format !== "pdf")
     formats.push({
-      kind: "pdf",
+      value: "pdf",
       label: "PDF",
       disabled: !pdfs.length,
       description: pdfs.length ? undefined : t("export.needsPreview"),
     });
   if (revision.format === "xlsx" && sheets.length)
-    formats.push({ kind: "csv", label: "CSV" });
+    formats.push({ value: "csv", label: "CSV" });
   formats.push({
-    kind: "bundle",
+    value: "bundle",
     label: "ZIP",
     description: t(
       view.renders.length ? "export.withPreview" : "export.withoutPreview",
     ),
   });
-  const [kind, setKind] = useState<Format["kind"]>("native");
+  const [kind, setKind] = useState<ExportV1Input["kind"]>("native");
   const [sheet, setSheet] = useState(sheetId ?? sheets[0]?.id);
   const [preview, setPreview] = useState(view.selection?.id);
   const choices = assessmentChoices(
@@ -125,27 +118,13 @@ export function ExportDialog({
       <FormField label={t("author.format")}>
         <ChoiceList
           aria-label={t("author.format")}
-          multiple={false}
           value={[kind]}
-          values={formats.map((format) => format.kind)}
+          options={formats}
           disabled={disabled}
           onValueChange={([value]) => {
-            const next = formats.find((format) => format.kind === value);
-            if (next && !next.disabled) setKind(next.kind);
+            if (value !== undefined) setKind(value);
           }}
-        >
-          {formats.map((format) => (
-            <ChoiceOption
-              key={format.kind}
-              multiple={false}
-              value={format.kind}
-              label={format.label}
-              description={format.description}
-              selected={kind === format.kind}
-              disabled={format.disabled}
-            />
-          ))}
-        </ChoiceList>
+        />
       </FormField>
       {kind === "csv" && (
         <FormField label={t("author.sheet")}>

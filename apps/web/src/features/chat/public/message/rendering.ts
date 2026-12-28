@@ -9,7 +9,6 @@ export { QuestionCard } from "@/features/chat/message/ui/cards/QuestionCard";
 export { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 export { MESSAGE_CONTENT_SELECTOR } from "@/features/chat/message/ui/messageContent";
 export { isMermaidDiagramText } from "@/features/chat/message/ui/markdown/MermaidBlock";
-export { revealUserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 export {
   pendingQuestionRequest,
   type PendingQuestionRequest,

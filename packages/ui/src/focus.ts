@@ -93,6 +93,12 @@ function firstPresented(places: readonly HTMLElement[]) {
       !candidate.matches(":disabled") &&
       candidate.checkVisibility({ visibilityProperty: true }),
   );
+  if (place?.matches(RECORD)) {
+    const button = place.querySelector<HTMLElement>(
+      ':scope > [data-slot="record-button"]',
+    );
+    if (availableFocusTarget(button)) return button;
+  }
   if (place && place.tabIndex < 0) place.tabIndex = -1;
   return place;
 }
@@ -106,7 +112,13 @@ export function bequeathFocus(record: HTMLElement | null) {
   if (!record) return;
   return () => {
     const { ownerDocument: page } = record;
-    if (!record.contains(page.activeElement)) return;
+    const active = page.activeElement;
+    if (!record.contains(active)) {
+      const trigger = active
+        ?.closest('[role="menu"]')
+        ?.getAttribute("aria-labelledby");
+      if (!trigger || !record.contains(page.getElementById(trigger))) return;
+    }
     const heirs = heirsOf(record);
     // By then the owner has placed the focus itself, or the record is back.
     queueMicrotask(() => {

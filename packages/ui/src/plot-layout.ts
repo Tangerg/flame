@@ -19,8 +19,8 @@ export interface PlotRow {
   values: readonly (PlotValue | undefined)[];
 }
 
-export interface PlotData {
-  rows: readonly PlotRow[];
+export interface PlotData<Row extends PlotRow = PlotRow> {
+  rows: readonly Row[];
   series: readonly PlotSeries[];
   axis?: "category" | "number" | "time";
   threshold?: { value: number; label: string };
@@ -201,12 +201,12 @@ export function plotLayout(
         locale,
         formatTick,
       ).map((tick) => tick.label);
-  // As wide as the longest name, so the names start where the text around the plot does.
+  const labelPadding = intervals ? 2 * LABEL_GAP : LABEL_GAP;
   const left = isCompact
     ? 6
     : Math.min(
         width * 0.32,
-        (Math.max(...names.map(labelWidth)) + LABEL_GAP) * font,
+        (Math.max(...names.map(labelWidth)) + labelPadding) * font,
       );
   const right = Math.max(left + 1, width - (isCompact ? 6 : 0));
   const span = intervals ? bottom - top : right - left;
@@ -253,6 +253,7 @@ export function plotLayout(
     left,
     right,
     intervals,
+    labelCapacity: left / font - labelPadding + 0.01,
     y,
     centers,
     step,

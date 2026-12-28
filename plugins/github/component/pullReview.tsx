@@ -110,7 +110,7 @@ export function PullReview({
     selected?.id,
     command.idempotencyKey,
   );
-  const place = useReadingPlace(writing);
+  const place = useReadingPlace(writing, reader);
   const findings = work?.findings ?? NO_FINDINGS;
   const files = useReviewFiles(
     isCurrent ? changed?.files : undefined,
@@ -219,8 +219,7 @@ export function PullReview({
         part={part}
         onPart={onPart}
         files={files}
-        place={place}
-        reader={reader}
+        view={place.view}
         versions={work?.versions ?? []}
         selected={selected}
         onVersion={(id) =>
@@ -266,7 +265,6 @@ export function PullReview({
             files={files}
             findings={findings}
             place={place}
-            reader={reader}
             limitReached={changed?.limitReached ?? false}
             feedback={
               <>
@@ -395,7 +393,6 @@ export function PullReview({
                     <FindingDraft
                       key={selected.id}
                       place={place}
-                      reader={reader}
                       command={command}
                       onRecord={record}
                       resume={isCurrent ? () => onPart("changes") : undefined}

@@ -1,8 +1,10 @@
 import { X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import type { ReactNode } from "react";
+import type { Ref, RefObject } from "react";
+import { Button } from "./button";
 import { FLOATING_FACE } from "./floating-surface";
-import { Icon } from "./font-scale";
+import { Icon, type IconGlyph } from "./font-scale";
+import { isImeKey } from "./keyboard";
 import { motion, radius, space, type, weight } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
@@ -39,38 +41,79 @@ const styles = stylex.create({
   },
 });
 
-/**
- * What can be done with what is chosen in the body of a panel. It is the last
- * child of that body and floats over its foot until the choice is taken back.
- */
-export function SelectionBar({
-  label,
-  clearLabel,
-  onClear,
-  children,
-}: {
-  /** What is chosen. */
+export interface SelectionAction {
+  label: string;
+  icon?: IconGlyph;
+  disabledReason?: string;
+  onClick(opener: HTMLButtonElement): void;
+}
+
+export interface SelectionBarProps {
+  ref?: Ref<HTMLDivElement>;
   label: string;
   clearLabel: string;
   onClear(): void;
-  /** Buttons, the likeliest first. */
-  children: ReactNode;
-}) {
+  returnFocus: RefObject<HTMLElement | null>;
+  actions: readonly (SelectionAction | false | undefined)[];
+}
+
+export function SelectionBar({
+  ref,
+  label,
+  clearLabel,
+  onClear,
+  returnFocus,
+  actions,
+}: SelectionBarProps) {
+  function clear() {
+    onClear();
+    returnFocus.current?.focus();
+  }
   return (
     <div
+      ref={ref}
       role="group"
+      data-slot="selection-bar"
       aria-label={label}
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          isImeKey(event.nativeEvent) ||
+          !event.currentTarget.contains(event.target as Node)
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) clear();
+      }}
       {...stylex.props(FLOATING_FACE, styles.bar, type.uiSm)}
     >
       <span {...stylex.props(styles.label)}>{label}</span>
-      {children}
+      {actions
+        .filter((action) => !!action)
+        .map(({ label, icon, disabledReason, onClick }, i) => (
+          <Tooltip key={label} disabled={!disabledReason}>
+            <Button
+              variant={i === 0 ? "tertiary" : "ghost"}
+              size="sm"
+              disabled={!!disabledReason}
+              focusableWhenDisabled
+              onClick={(event) => onClick(event.currentTarget)}
+            >
+              {icon && <Icon glyph={icon} size="sm" />}
+              {label}
+            </Button>
+            <Tooltip.Content>{disabledReason}</Tooltip.Content>
+          </Tooltip>
+        ))}
       <Tooltip.Button
         aria-label={clearLabel}
         shortcut="Esc"
         variant="ghost"
         size="sm"
         isIconOnly
-        onClick={onClear}
+        onClick={clear}
       >
         <Icon glyph={X} />
       </Tooltip.Button>

@@ -10,7 +10,6 @@ import {
 } from "@flame/component-sdk";
 import type { Outcome, Request } from "@flame/runtime-client/wire";
 import {
-  bequeathFocus,
   Button,
   Facts,
   formatDuration,
@@ -21,12 +20,11 @@ import {
   PanelSection,
   RecordActions,
   RecordBody,
-  RecordButton,
+  RecordEntry,
   RecordExcerpt,
   RecordGroup,
   RecordMeta,
   RecordPanel,
-  RecordSummary,
 } from "@flame/ui";
 import { ResearchInbox, useInboxProjects } from "./researchInbox";
 import {
@@ -95,38 +93,34 @@ function PendingRequest({
   const { title, status } = requestSummary(request, t);
   return (
     <>
-      <RecordButton
-        ref={bequeathFocus}
+      <RecordEntry
         disabled={!open || opening}
-        onClick={() =>
+        onOpen={() =>
           open?.(sessionId, {
             request: { itemId, childRunId: runId === rootRunId ? null : runId },
           })
         }
-      >
-        <RecordSummary
-          title={
-            <bdi>
-              <RecordExcerpt>{title}</RecordExcerpt>
-            </bdi>
-          }
-          status={status && <RecordMeta>{status}</RecordMeta>}
-          time={
-            <time dateTime={createdAt}>{formatMoment(locale, createdAt)}</time>
-          }
-          description={
-            <>
-              <bdi>{session}</bdi>
-              {project && (
-                <>
-                  {" "}
-                  · <bdi>{project}</bdi>
-                </>
-              )}
-            </>
-          }
-        />
-      </RecordButton>
+        title={
+          <bdi>
+            <RecordExcerpt>{title}</RecordExcerpt>
+          </bdi>
+        }
+        status={status && <RecordMeta>{status}</RecordMeta>}
+        time={
+          <time dateTime={createdAt}>{formatMoment(locale, createdAt)}</time>
+        }
+        description={
+          <>
+            <bdi>{session}</bdi>
+            {project && (
+              <>
+                {" "}
+                · <bdi>{project}</bdi>
+              </>
+            )}
+          </>
+        }
+      />
       {failure && <Notice status="warning">{failure.text}</Notice>}
     </>
   );
@@ -238,38 +232,35 @@ export function WorkspaceInbox(props: InboxProps) {
         <PanelSection title={t("inboxRuns")}>
           <RecordGroup variant="list">
             {issues.map(({ id, title, projectId, state, at, outcome }) => (
-              <RecordButton
+              <RecordEntry
                 key={id}
                 recordId={id}
-                ref={bequeathFocus}
-                onClick={({ currentTarget }) => {
+
+                onOpen={(opener) => {
                   select({
                     id,
-                    row: currentTarget,
+                    row: opener,
                     title: title || untitled,
                     projectId,
                   });
                   views?.replaceTarget?.(id);
                 }}
-              >
-                <RecordSummary
-                  title={<bdi>{title || untitled}</bdi>}
-                  status={
-                    <RecordMeta>
-                      <RecordMeta
-                        tone={outcome.kind === "lost" ? "warning" : "danger"}
-                      >
-                        {t(state)}
-                      </RecordMeta>
-                      {projectName(projectId) && (
-                        <bdi>{projectName(projectId)}</bdi>
-                      )}
+                title={<bdi>{title || untitled}</bdi>}
+                status={
+                  <RecordMeta>
+                    <RecordMeta
+                      tone={outcome.kind === "lost" ? "warning" : "danger"}
+                    >
+                      {t(state)}
                     </RecordMeta>
-                  }
-                  time={<time dateTime={at}>{formatMoment(locale, at)}</time>}
-                  description={issueDescription(t, outcome)}
-                />
-              </RecordButton>
+                    {projectName(projectId) && (
+                      <bdi>{projectName(projectId)}</bdi>
+                    )}
+                  </RecordMeta>
+                }
+                time={<time dateTime={at}>{formatMoment(locale, at)}</time>}
+                description={issueDescription(t, outcome)}
+              />
             ))}
           </RecordGroup>
         </PanelSection>

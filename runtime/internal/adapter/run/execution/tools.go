@@ -82,7 +82,7 @@ type interactionToolAuthorizer interface {
 
 // An isolated copy was never granted the project's hook trust, so hooks resolve
 // from the WorkspaceCWD.
-type InteractionToolHookInput struct {
+type toolHookInput struct {
 	runs.ExecutionScope
 	ToolName    string
 	Arguments   tool.Arguments
@@ -90,26 +90,19 @@ type InteractionToolHookInput struct {
 	FailureKind toolcontract.FailureKind
 }
 
-type InteractionToolHookDecision struct {
+type toolHookDecision struct {
 	reason          string
 	arguments       *tool.Arguments
 	requireApproval bool
 }
 
-func allowToolHook(requireApproval bool, arguments *tool.Arguments) InteractionToolHookDecision {
+func allowToolHook(requireApproval bool, arguments *tool.Arguments) toolHookDecision {
 	if arguments != nil {
 		arguments = new(*arguments)
 	}
-	return InteractionToolHookDecision{arguments: arguments, requireApproval: requireApproval}
+	return toolHookDecision{arguments: arguments, requireApproval: requireApproval}
 }
 
-func denyToolHook(reason string) InteractionToolHookDecision {
-	return InteractionToolHookDecision{reason: refusalReason(reason, hookRefusal)}
-}
-
-// PostToolUse is observational and cannot rewrite a completed result.
-// Implementations must be safe for concurrent calls from one Tool batch.
-type interactionToolHooks interface {
-	BeforeToolUse(ctx context.Context, input InteractionToolHookInput) (InteractionToolHookDecision, error)
-	AfterToolUse(ctx context.Context, input InteractionToolHookInput) error
+func denyToolHook(reason string) toolHookDecision {
+	return toolHookDecision{reason: refusalReason(reason, hookRefusal)}
 }

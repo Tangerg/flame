@@ -9,7 +9,7 @@ export interface FilterMenuProps {
   label: string;
   /** It narrows the list at the moment. */
   isActive: boolean;
-  /** `FilterMenu.Choice` and `FilterMenu.Toggle`. */
+  /** `ChoiceMenu.Group` and `FilterMenu.Toggle`. */
   children: ReactNode;
 }
 
@@ -31,37 +31,6 @@ function FilterMenuRoot({ label, isActive, children }: FilterMenuProps) {
   );
 }
 
-function FilterMenuChoice<Value extends string>({
-  label,
-  value,
-  onValueChange,
-  options,
-}: {
-  label: string;
-  value: Value;
-  onValueChange(value: NoInfer<Value>): void;
-  options: readonly { value: Value; label: string }[];
-}) {
-  return (
-    <Dropdown.Section
-      aria-label={label}
-      selectionMode="single"
-      selectedKeys={[value]}
-      onSelectionChange={([key]) => {
-        const chosen = options.find((option) => option.value === key);
-        if (chosen) onValueChange(chosen.value);
-      }}
-    >
-      {options.map((option) => (
-        <Dropdown.Item key={option.value} id={option.value}>
-          {option.label}
-          <Dropdown.ItemIndicator />
-        </Dropdown.Item>
-      ))}
-    </Dropdown.Section>
-  );
-}
-
 function FilterMenuToggle({
   isOn,
   onChange,
@@ -80,13 +49,12 @@ function FilterMenuToggle({
     >
       <Dropdown.Item id="on">
         {children}
-        <Dropdown.ItemIndicator />
+        <Dropdown.ItemIndicator placement="end" />
       </Dropdown.Item>
     </Dropdown.Section>
   );
 }
 
 export const FilterMenu = Object.assign(FilterMenuRoot, {
-  Choice: FilterMenuChoice,
   Toggle: FilterMenuToggle,
 });

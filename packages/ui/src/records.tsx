@@ -17,6 +17,7 @@ import { useHeadingTag } from "./heading-level";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { CARD_SURFACE } from "./control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
+import { useSharedRef } from "./shared-ref";
 import { bequeathFocus } from "./focus";
 import type { Tone } from "./tone";
 import { toneInk } from "./tone-ink";
@@ -416,6 +417,15 @@ export function RecordExcerpt({
   );
 }
 /** Quiet words about a record. A tone marks the one that needs a look. */
+export function MissingValue({ label }: { label: string }) {
+  return (
+    <>
+      <span aria-hidden>—</span>
+      <span className="sr-only">{label}</span>
+    </>
+  );
+}
+
 export function RecordMeta({
   tone = "default",
   children,
@@ -497,6 +507,7 @@ export function RecordSummary({
   );
 }
 export function RecordButton({
+  ref,
   children,
   recordId,
   actions,
@@ -507,9 +518,15 @@ export function RecordButton({
   actions?: ReactNode;
   styles?: StyleXStyles;
 }) {
+  const row = useSharedRef<HTMLElement>(
+    actions === undefined ? bequeathFocus : null,
+    ref,
+  );
   const button = (
     <ButtonPrimitive
       {...props}
+      ref={row}
+      data-slot="record-button"
       data-record-id={recordId}
       {...stylex.props(styles.recordButton, extra)}
     >

@@ -1,27 +1,44 @@
-import type { ReactNode } from "react";
-import { dayKey, formatDayHeading } from "./date-time";
+import type { ReactElement, ReactNode } from "react";
+import {
+  type ClockPrecision,
+  dayKey,
+  formatClock,
+  formatDayHeading,
+} from "./date-time";
 import { PanelSection } from "./panel";
 import { RecordGroup } from "./records";
 
-/** The records of a history, listed under the days they happened on. */
 export function DaySections<T>({
   records,
   at,
   locale,
+  precision,
   children,
 }: {
   records: readonly T[];
-  /** When a record happened. */
   at(record: T): string;
   locale: string;
-  /** A record as a row. The day is said, so its time is the clock alone. */
-  children(record: T): ReactNode;
+  precision?: ClockPrecision;
+  children(record: T, time: ReactElement): ReactNode;
 }) {
-  const days = Map.groupBy(records, (record) => dayKey(at(record)));
+  const days = Map.groupBy(
+    records.map((record) => ({ record, instant: at(record) })),
+    ({ instant }) => dayKey(instant),
+  );
   return Array.from(days, ([day, entries]) => (
-    <PanelSection key={day} title={formatDayHeading(locale, at(entries[0]!))}>
+    <PanelSection
+      key={day}
+      title={formatDayHeading(locale, entries[0]!.instant)}
+    >
       <RecordGroup variant="list">
-        {entries.map((entry) => children(entry))}
+        {entries.map(({ record, instant }) =>
+          children(
+            record,
+            <time dateTime={instant}>
+              {formatClock(locale, instant, precision) || instant}
+            </time>,
+          ),
+        )}
       </RecordGroup>
     </PanelSection>
   ));

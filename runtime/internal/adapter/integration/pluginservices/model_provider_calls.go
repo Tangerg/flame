@@ -34,7 +34,7 @@ func (p *ModelProviders) ResolveChat(ctx context.Context, selection flamemodel.S
 	}
 	config := modeladapter.ChatConfig{Selection: selection, Profile: exchange.profile, Streamer: streamer}
 	if exchange.profile.TokenCounting {
-		config.Counter = exchange
+		config.Counter = exchange.countInputTokens
 	}
 	return modeladapter.NewChat(config)
 }
@@ -203,7 +203,7 @@ func (r *providerRelay) settle(receipt modelprovider.StreamReceipt) {
 	r.sender.fail(providerFailure(receipt.Failure))
 }
 
-func (e modelExchange) CountInputTokens(ctx context.Context, request *chat.Request) (int64, error) {
+func (e modelExchange) countInputTokens(ctx context.Context, request *chat.Request) (int64, error) {
 	method, err := modelprovider.CountMethod()
 	if err != nil {
 		return 0, notExecuted(err)

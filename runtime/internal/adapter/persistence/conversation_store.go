@@ -6,11 +6,10 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
-
-	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/frame/runtime/sqlite"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -22,32 +21,72 @@ func newConversationStore(db *database) *ConversationStore {
 	return &ConversationStore{db: db}
 }
 
-// A malformed row fails the whole read: message count is a durable Run/compaction
-// coordinate, so omitting a row would shift every later watermark.
+const compacted = `json_extract(payload, '$.kind') = '` + string(transcript.Compaction) + `'`
+
+// View selects only a root's summary. Deleting its Run deletes that item,
+// so an earlier branch automatically sees the last summary it actually kept.
+func (c *ConversationStore) View(ctx context.Context, sessionID identity.SessionID) (conversation.View, error) {
+	if err := validateResource("read model context", sessionID); err != nil {
+		return conversation.View{}, err
+	}
+	return scopedValue(ctx, c.db.read, func(ctx context.Context) (conversation.View, error) {
+		var item transcriptItemPayload
+		err := c.db.connection(ctx).QueryRowContext(ctx, `SELECT h.payload FROM history_items h
+           JOIN runs r ON r.run_id = h.run_id
+           WHERE h.session_id = ? AND r.root_run_id = '' AND `+compacted+`
+           ORDER BY h.seq DESC LIMIT 1`, sessionID).Scan(itemPayload.Into(&item))
+		covered := 0
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+		case err != nil:
+			return conversation.View{}, fmt.Errorf("sqlite: read current summary: %w", err)
+		default:
+			if item.Compaction == nil {
+				return conversation.View{}, errors.New("sqlite: compaction item has no summary")
+			}
+			if err := item.Compaction.Validate(); err != nil {
+				return conversation.View{}, err
+			}
+			covered = item.Compaction.CoveredMessages
+		}
+		recent, err := c.readAfter(ctx, sessionID, covered)
+		if err != nil {
+			return conversation.View{}, err
+		}
+		return conversation.View{Prefix: item.Compaction, Recent: recent}, nil
+	})
+}
+
+// Read returns the original messages for history operations. A Run's
+// watermark always refers to this sequence, even after compaction.
 func (c *ConversationStore) Read(ctx context.Context, sessionID identity.SessionID) ([]chat.Message, error) {
 	if err := validateResource("read conversation", sessionID); err != nil {
 		return nil, err
 	}
 	return scopedValue(ctx, c.db.read, func(ctx context.Context) ([]chat.Message, error) {
-		rows, err := c.db.connection(ctx).QueryContext(ctx, `SELECT seq, message FROM messages WHERE session_id = ? ORDER BY seq`, sessionID)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: read messages: %w", err)
-		}
-		defer rows.Close()
-		out := make([]chat.Message, 0)
-		for rows.Next() {
-			var seq int64
-			var message chat.Message
-			if err := rows.Scan(&seq, storedMessage.Into(&message)); err != nil {
-				return nil, fmt.Errorf("sqlite: read message row %d: %w", seq, err)
-			}
-			out = append(out, message)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: read messages: %w", err)
-		}
-		return out, nil
+		return c.readAfter(ctx, sessionID, 0)
 	})
+}
+
+func (c *ConversationStore) readAfter(ctx context.Context, sessionID identity.SessionID, covered int) ([]chat.Message, error) {
+	rows, err := c.db.connection(ctx).QueryContext(ctx, `SELECT seq, message FROM messages WHERE session_id = ? ORDER BY seq LIMIT -1 OFFSET ?`, sessionID, covered)
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: read messages: %w", err)
+	}
+	defer rows.Close()
+	out := make([]chat.Message, 0)
+	for rows.Next() {
+		var seq int64
+		var message chat.Message
+		if err := rows.Scan(&seq, storedMessage.Into(&message)); err != nil {
+			return nil, fmt.Errorf("sqlite: read message row %d: %w", seq, err)
+		}
+		out = append(out, message)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("sqlite: read messages: %w", err)
+	}
+	return out, nil
 }
 
 func (c *ConversationStore) Last(ctx context.Context, sessionID identity.SessionID) (chat.Message, bool, error) {
@@ -69,24 +108,14 @@ func (c *ConversationStore) Last(ctx context.Context, sessionID identity.Session
 }
 
 func (c *ConversationStore) Write(ctx context.Context, sessionID identity.SessionID, messages ...chat.Message) error {
-	err := c.append(ctx, sessionID, messages)
-	if errors.Is(err, sqlite.ErrIndeterminate) {
-		return errors.Join(runsapp.ErrConversationWriteUncertain, err)
-	}
-	return err
-}
-
-func (c *ConversationStore) append(ctx context.Context, sessionID identity.SessionID, messages []chat.Message) error {
 	if err := validateResource("write conversation", sessionID); err != nil {
 		return err
 	}
 	if len(messages) == 0 {
 		return nil
 	}
-	for index := range messages {
-		if err := messages[index].Validate(); err != nil {
-			return fmt.Errorf("sqlite: write message %d: %w", index+1, err)
-		}
+	if err := conversation.ValidateMessages(messages); err != nil {
+		return err
 	}
 	return c.db.write(ctx, func(ctx context.Context) error {
 		q := c.db.connection(ctx)
@@ -96,20 +125,6 @@ func (c *ConversationStore) append(ctx context.Context, sessionID identity.Sessi
 			}
 		}
 		return nil
-	})
-}
-
-// Clear followed by Write would lose the conversation if Write failed after Clear
-// committed, so the rewrite is one transaction.
-func (c *ConversationStore) Replace(ctx context.Context, sessionID identity.SessionID, messages ...chat.Message) error {
-	if err := validateResource("replace conversation", sessionID); err != nil {
-		return err
-	}
-	return c.db.write(ctx, func(ctx context.Context) error {
-		if err := c.Clear(ctx, sessionID); err != nil {
-			return err
-		}
-		return c.append(ctx, sessionID, messages)
 	})
 }
 

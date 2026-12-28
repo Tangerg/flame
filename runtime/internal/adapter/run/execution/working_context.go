@@ -144,13 +144,13 @@ func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.
 	return strings.Join(injected, "\n"), nil
 }
 
-func (w *WorkingContextComposer) BeforeToolUse(
+func (w *WorkingContextComposer) beforeToolUse(
 	ctx context.Context,
-	input InteractionToolHookInput,
-) (InteractionToolHookDecision, error) {
+	input toolHookInput,
+) (toolHookDecision, error) {
 	bound, err := w.config.Hooks.For(ctx, input.WorkspaceCWD)
 	if err != nil {
-		return InteractionToolHookDecision{}, fmt.Errorf("execution: resolve pre-Tool hooks: %w", err)
+		return toolHookDecision{}, fmt.Errorf("execution: resolve pre-Tool hooks: %w", err)
 	}
 	decision, err := bound.Run(ctx, hookdata.Input{
 		Event:     hookdata.PreToolUse,
@@ -162,7 +162,7 @@ func (w *WorkingContextComposer) BeforeToolUse(
 		},
 	})
 	if err != nil {
-		return InteractionToolHookDecision{}, err
+		return toolHookDecision{}, err
 	}
 	if decision.Verdict == hookdata.CommandDeny {
 		return denyToolHook(decision.Reason), nil
@@ -178,9 +178,10 @@ func (w *WorkingContextComposer) BeforeToolUse(
 	return allowToolHook(decision.Verdict == hookdata.CommandAsk, rewrittenArguments), nil
 }
 
-func (w *WorkingContextComposer) AfterToolUse(
+// PostToolUse observes a completed result and cannot rewrite it.
+func (w *WorkingContextComposer) afterToolUse(
 	ctx context.Context,
-	input InteractionToolHookInput,
+	input toolHookInput,
 ) error {
 	bound, err := w.config.Hooks.For(ctx, input.WorkspaceCWD)
 	if err != nil {
@@ -200,7 +201,7 @@ func (w *WorkingContextComposer) AfterToolUse(
 	return err
 }
 
-func (w *WorkingContextComposer) BeforeCompaction(
+func (w *WorkingContextComposer) beforeCompaction(
 	ctx context.Context,
 	sessionID identity.SessionID, cwd string,
 ) (bool, error) {
@@ -246,8 +247,4 @@ func (w *WorkingContextComposer) runObserveOnlyHook(
 	return err
 }
 
-var (
-	_ runs.WorkingContextComposer = (*WorkingContextComposer)(nil)
-	_ interactionToolHooks        = (*WorkingContextComposer)(nil)
-	_ compactionHook              = (*WorkingContextComposer)(nil)
-)
+var _ runs.WorkingContextComposer = (*WorkingContextComposer)(nil)

@@ -3,7 +3,7 @@ import { Activity, Suspense, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { ChoiceList, ChoiceOption, FilePath, SkeletonList } from "@flame/ui";
+import { ChoiceList, FilePath, SkeletonList } from "@flame/ui";
 import { TranscriptMark } from "@/ui/index";
 import { Gauge } from "@/ui/index";
 import { Loader } from "@/ui/index";
@@ -101,24 +101,11 @@ function ChoiceSpecimen({ multiple }: { multiple: boolean }) {
     <ChoiceList
       multiple={multiple}
       value={value}
-      values={values}
+      options={values.map((value) => ({ value, label: value }))}
       aria-labelledby="atoms-choice"
       numbered={!multiple}
       onValueChange={setValue}
-    >
-      {values.map((option, index) => (
-        <ChoiceOption
-          key={option}
-          multiple={multiple}
-          value={option}
-          selected={value.includes(option)}
-          ordinal={index + 1}
-          label={option}
-        >
-          {option}
-        </ChoiceOption>
-      ))}
-    </ChoiceList>
+    />
   );
 }
 
@@ -247,22 +234,11 @@ function AtomsGallery() {
         <span id="atoms-disabled-choice">Unavailable choices</span>
         <ChoiceList
           disabled
-          multiple={false}
           value={[]}
-          values={["unavailable"]}
+          options={[{ value: "unavailable", label: "Unavailable choice" }]}
           aria-labelledby="atoms-disabled-choice"
           onValueChange={noop}
-        >
-          <ChoiceOption
-            disabled
-            multiple={false}
-            value="unavailable"
-            selected={false}
-            label="Unavailable choice"
-          >
-            Unavailable choice
-          </ChoiceOption>
-        </ChoiceList>
+        />
       </Specimen>
       <Specimen name="icon-only-button">
         <div {...stylex.props(styles.row)}>

@@ -1,5 +1,3 @@
-import { MAXIMUM_PAGINATION_CURSOR_CHARACTERS } from "@flame/runtime-client/wire";
-
 export interface CursorPage<T = unknown> {
   items: T[];
   next?: string;
@@ -7,35 +5,10 @@ export interface CursorPage<T = unknown> {
 
 type PageItem<P extends CursorPage> = P["items"][number];
 
-export interface PaginationPolicy {
-  readonly maximumPageRequests: number;
-  readonly maximumRowsPerPage: number;
-  readonly maximumCollectedRows: number;
-  readonly maximumCursorCodeUnits: number;
-  readonly maximumRetainedCursorCodeUnits: number;
-}
-
-export function createPaginationPolicy(policy: PaginationPolicy): Readonly<PaginationPolicy> {
-  for (const [field, value] of Object.entries(policy)) {
-    if (!Number.isSafeInteger(value) || value <= 0) {
-      throw new TypeError(`pagination policy ${field} must be a positive safe integer`);
-    }
-  }
-  if (policy.maximumRetainedCursorCodeUnits < policy.maximumCursorCodeUnits) {
-    throw new TypeError(
-      "pagination retained cursor capacity must hold at least one maximum-size cursor",
-    );
-  }
-  return Object.freeze({ ...policy });
-}
-
-export const SDK_PAGINATION_POLICY = createPaginationPolicy({
-  maximumPageRequests: 2_048,
-  maximumRowsPerPage: 1_000,
-  maximumCollectedRows: 100_000,
-  maximumCursorCodeUnits: MAXIMUM_PAGINATION_CURSOR_CHARACTERS,
-  maximumRetainedCursorCodeUnits: 1 * 1_024 * 1_024,
-});
+const maximumPageRequests = 2_048;
+const maximumRowsPerPage = 1_000;
+const maximumCollectedRows = 100_000;
+const maximumRetainedCursorCodeUnits = 1_024 * 1_024;
 
 class PaginationError extends Error {
   constructor(detail: string) {
@@ -59,68 +32,50 @@ export interface AutoPagingPromise<P extends CursorPage>
 
 export function createAutoPagingPromise<P extends CursorPage>(
   fetchPage: (cursor?: string) => Promise<P>,
-  policy: Readonly<PaginationPolicy>,
   initialCursor?: string,
 ): AutoPagingPromise<P> {
-  const validatedPolicy = createPaginationPolicy(policy);
   const readPage = async (cursor?: string): Promise<P> => {
     const page = await fetchPage(cursor);
-    if (page.items.length > validatedPolicy.maximumRowsPerPage) {
-      throw capacityError("page row", validatedPolicy.maximumRowsPerPage, page.items.length);
+    if (page.items.length > maximumRowsPerPage) {
+      throw capacityError("page row", maximumRowsPerPage, page.items.length);
     }
-    const cursorError = cursorSizeError(page.next, validatedPolicy);
-    if (cursorError) throw cursorError;
     return page;
   };
-  const initialCursorError = cursorSizeError(initialCursor, validatedPolicy);
-  const firstPage = initialCursorError
-    ? Promise.reject<P>(initialCursorError)
-    : readPage(initialCursor);
 
-  const pages = (): AsyncIterable<P> => ({
-    async *[Symbol.asyncIterator]() {
-      const seen = new Set<string>();
-      let retainedCursorCodeUnits = 0;
-      if (initialCursor) {
-        seen.add(initialCursor);
-        retainedCursorCodeUnits = initialCursor.length;
-      }
-      let pageRequests = 1;
-
-      let page = await firstPage;
-      for (;;) {
-        const cursor = page.next;
-        if (cursor) {
-          if (seen.has(cursor)) {
-            throw new PaginationError(`cursor did not advance: ${JSON.stringify(cursor)}`);
-          }
-          if (pageRequests >= validatedPolicy.maximumPageRequests) {
-            throw capacityError(
-              "page request",
-              validatedPolicy.maximumPageRequests,
-              pageRequests + 1,
-            );
-          }
-          if (
-            retainedCursorCodeUnits >
-            validatedPolicy.maximumRetainedCursorCodeUnits - cursor.length
-          ) {
-            throw capacityError(
-              "retained cursor",
-              validatedPolicy.maximumRetainedCursorCodeUnits,
-              retainedCursorCodeUnits + cursor.length,
-            );
-          }
-          seen.add(cursor);
-          retainedCursorCodeUnits += cursor.length;
-          pageRequests += 1;
-        }
-        yield page;
-        if (!cursor) return;
-        page = await readPage(cursor);
-      }
-    },
+  // The promise hands the first page to the caller before iteration may start.
+  let firstNext: string | undefined;
+  const firstPage = readPage(initialCursor).then((page) => {
+    firstNext = page.next;
+    return page;
   });
+
+  async function* pages(): AsyncIterableIterator<P> {
+    const seen = new Set<string>();
+    let retained = 0;
+    if (initialCursor) {
+      seen.add(initialCursor);
+      retained = initialCursor.length;
+    }
+    let page = await firstPage;
+    let next = firstNext;
+    for (let requests = 1; ; requests++) {
+      if (next && seen.has(next)) {
+        throw new PaginationError("cursor did not advance");
+      }
+      yield page;
+      if (!next) return;
+      if (requests >= maximumPageRequests) {
+        throw capacityError("page request", maximumPageRequests, requests + 1);
+      }
+      retained += next.length;
+      if (retained > maximumRetainedCursorCodeUnits) {
+        throw capacityError("retained cursor", maximumRetainedCursorCodeUnits, retained);
+      }
+      seen.add(next);
+      page = await readPage(next);
+      next = page.next;
+    }
+  }
 
   const items = async function* (): AsyncIterableIterator<PageItem<P>> {
     for await (const page of pages()) {
@@ -131,10 +86,10 @@ export function createAutoPagingPromise<P extends CursorPage>(
   const autoPagingToArray = async (): Promise<PageItem<P>[]> => {
     const result: PageItem<P>[] = [];
     for await (const page of pages()) {
-      if (result.length > validatedPolicy.maximumCollectedRows - page.items.length) {
+      if (result.length > maximumCollectedRows - page.items.length) {
         throw capacityError(
           "collection row",
-          validatedPolicy.maximumCollectedRows,
+          maximumCollectedRows,
           result.length + page.items.length,
         );
       }
@@ -157,12 +112,4 @@ export function createAutoPagingPromise<P extends CursorPage>(
     autoPagingEach,
     [Symbol.asyncIterator]: items,
   });
-}
-
-function cursorSizeError(
-  cursor: string | undefined,
-  policy: Readonly<PaginationPolicy>,
-): PaginationError | undefined {
-  if (cursor === undefined || cursor.length <= policy.maximumCursorCodeUnits) return undefined;
-  return capacityError("cursor", policy.maximumCursorCodeUnits, cursor.length);
 }

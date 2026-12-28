@@ -4,6 +4,7 @@ import {
   type DurableMutationJournal,
   type DurableMutationJournalOptions,
   type DispatchPhase,
+  type PluginRecoveryAction,
 } from "./durableMutationJournal";
 import {
   mutationIdentity,
@@ -11,7 +12,7 @@ import {
   type DurableMutationIdentity,
   type MutationKey,
   type ReviewIntent,
-  type JournalMethod,
+  type JournalRequest,
   type PendingRuntimeCommand,
   type RunCommand,
   type WorktreeCommand,
@@ -26,9 +27,9 @@ import {
 } from "./mutationJournalErrors";
 import {
   isUnrecordedRefusal,
-  MutationLookupError,
   mutationHandle,
   mutationSettlementIsUnknown,
+  type MutationAttemptOptions,
   type MutationPromise,
 } from "./mutation";
 import type { CallPluginRequest, InvocationTarget } from "@flame/runtime-client/wire";
@@ -52,12 +53,15 @@ export {
 } from "./mutationJournalErrors";
 export type { MutationJournalScope, MutationJournalStorage } from "./durableMutationJournal";
 
-export interface MutationReservation {
-  readonly idempotencyKey: string;
-  lookup(): ReturnType<DurableMutationJournal["lookup"]>;
-  authorizeDispatch(): string;
+export interface MutationAttempt extends MutationKey, MutationAttemptOptions {
+  readonly needsLookup: boolean;
   markDispatched(): DispatchPhase;
-  track<T>(create: () => MutationPromise<T>): MutationPromise<T>;
+}
+
+type Execute<T> = (attempt: MutationAttempt) => Promise<T>;
+
+export interface MutationReservation {
+  run<T>(execute: Execute<T>, signal?: AbortSignal): MutationPromise<T>;
 }
 
 interface PendingWorktreeCommand {
@@ -73,16 +77,12 @@ export interface PluginCommandIdentity {
   matchesIntent(intent: string): boolean;
 }
 
-export interface PluginCommandReservation extends PluginCommandIdentity {
-  readonly state: "recoverable";
-  readonly namespace: string;
-  reserve(action: PluginRecoveryAction): MutationReservation;
-}
+export type PluginCommandEntry = PluginCommandIdentity &
+  (
+    | { readonly state: "active" }
+    | { readonly state: "recoverable"; reserve(action: PluginRecoveryAction): MutationReservation }
+  );
 
-export type ActivePluginCommand = PluginCommandIdentity & { readonly state: "active" };
-type PluginCommandEntry = ActivePluginCommand | PluginCommandReservation;
-
-type PluginRecoveryAction = "recover" | "retire";
 type PluginCommandResolution =
   | { readonly type: "confirmed" }
   | { readonly type: "retired" }
@@ -183,7 +183,7 @@ class ConfirmedMutation<T> {
 }
 
 // Caller-owned copies of admitted journal data must retain exact JSON numbers.
-function copyJournalProjection<T>(value: T): T {
+export function copyJournalProjection<T>(value: T): T {
   const copy: unknown = cloneJSON(value);
   return copy as T;
 }
@@ -250,7 +250,7 @@ export class MutationJournal {
       const identity = mutationIdentity(entry);
       return [
         {
-          request: copyJournalProjection(command.request),
+          confirmation: command.confirmation,
           intent: copyJournalProjection(command.intent),
           namespace,
           idempotencyKey,
@@ -290,7 +290,7 @@ export class MutationJournal {
       const identity = mutationIdentity(entry);
       const reference: PluginCommandIdentity = {
         idempotencyKey: identity.idempotencyKey,
-        binding: copyJournalProjection(command.binding),
+        binding: command.binding,
         method: command.method,
         matchesIntent: (intent) => {
           this.#assertCurrent();
@@ -302,7 +302,6 @@ export class MutationJournal {
         {
           ...reference,
           state: "recoverable",
-          namespace: identity.namespace,
           reserve: (action) => {
             this.#assertCurrent();
             if (this.#claimed(identity))
@@ -414,7 +413,7 @@ export class MutationJournal {
       if (command.kind !== "run" || this.#claimed(entry)) return [];
       const identity = mutationIdentity(entry);
       const pending: PendingRunCommand = {
-        ...copyJournalProjection(command.request),
+        ...command.request,
         idempotencyKey: identity.idempotencyKey,
         namespace: identity.namespace,
         acknowledge: () => this.#acknowledge(identity),
@@ -432,39 +431,40 @@ export class MutationJournal {
   }
 
   reserve(
-    method: JournalMethod,
-    params: unknown,
+    request: JournalRequest,
     requestedKey?: string,
     reviewIntent?: ReviewIntent,
   ): MutationReservation {
     this.#assertCurrent();
-    const identity = this.#journal.reserve(
-      method,
-      params,
-      requestedKey,
-      this.#claimed,
-      reviewIntent,
-    );
+    const identity = this.#journal.reserve(request, requestedKey, this.#claimed, reviewIntent);
     return this.#claim(identity);
   }
 
   #claim(identity: DurableMutationIdentity, recovery?: PluginRecoveryAction): MutationReservation {
     this.#own(identity);
     return {
+      run: (execute, signal) => this.#track(identity, execute, signal, recovery),
+    };
+  }
+
+  #beginAttempt(
+    identity: DurableMutationIdentity,
+    signal?: AbortSignal,
+    recovery?: PluginRecoveryAction,
+  ): MutationAttempt {
+    if (signal?.aborted) throw new RpcCancellationError(signal.reason);
+    this.#assertClaim(identity);
+    return {
       idempotencyKey: identity.idempotencyKey,
-      lookup: () => {
-        this.#assertClaim(identity);
-        return this.#journal.lookup(identity);
-      },
-      authorizeDispatch: () => {
-        this.#assertClaim(identity);
-        return this.#journal.authorizeDispatch(identity);
-      },
+      namespace: identity.namespace,
+      signal,
+      needsLookup: this.#journal.needsLookup(identity, recovery),
+      // Discovery and lookups can yield. Check the original durable entry
+      // again at the point the transport is about to send bytes.
       markDispatched: () => {
         this.#assertClaim(identity);
         return this.#journal.markDispatched(identity);
       },
-      track: (create) => this.#track(identity, create, recovery),
     };
   }
 
@@ -502,7 +502,8 @@ export class MutationJournal {
 
   #track<T>(
     identity: DurableMutationIdentity,
-    create: () => MutationPromise<T>,
+    execute: Execute<T>,
+    signal?: AbortSignal,
     recovery?: PluginRecoveryAction,
   ): MutationPromise<T> {
     const idempotencyKey = identity.idempotencyKey;
@@ -571,16 +572,12 @@ export class MutationJournal {
         releaseClaim();
       }
     };
-    const observe = (start: () => MutationPromise<T>): MutationPromise<T> => {
+    const observe = (attemptSignal?: AbortSignal): MutationPromise<T> => {
       this.#assertClaim(identity);
-      activeAttempts += 1;
-      let mutation: MutationPromise<T>;
-      try {
-        mutation = start();
-      } catch (cause) {
-        finish({ type: "unresolved" });
-        throw new MutationLookupError(cause);
-      }
+      activeAttempts++;
+      const mutation = Promise.resolve().then(() =>
+        execute(this.#beginAttempt(identity, attemptSignal, recovery)),
+      );
       const tracked = mutation.then(
         (value) => {
           finish({ type: "confirmed", confirmation: { type: "accepted", result: value } });
@@ -599,7 +596,7 @@ export class MutationJournal {
           throw error;
         },
       );
-      const retry: MutationPromise<T>["retry"] = (options) => {
+      const retry: MutationPromise<T>["retry"] = (options = { signal: attemptSignal }) => {
         if (observation.type === "confirmed") {
           const confirmed = observation.mutation;
           const result = Promise.resolve().then(() => {
@@ -621,14 +618,14 @@ export class MutationJournal {
             reopen = undefined;
             this.#own(identity);
           }
-          return observe(() => mutation.retry(options));
+          return observe(options.signal);
         } catch (error) {
           return mutationHandle(Promise.reject(error), idempotencyKey, retry);
         }
       };
       return mutationHandle(tracked, idempotencyKey, retry);
     };
-    return observe(create);
+    return observe(signal);
   }
 
   #cleanConfirmed<T>(confirmed: ConfirmedMutation<T>): void {

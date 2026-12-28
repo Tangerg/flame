@@ -305,37 +305,6 @@ func (r *RunStore) TerminalizeEvent(ctx context.Context, value rundomain.Run, se
 	})
 }
 
-// updated_at deliberately stays untouched: compaction does not change when the Run
-// happened.
-func (r *RunStore) RebaseMessageMark(ctx context.Context, change rundomain.Replacement) error {
-	if err := change.Validate(); err != nil {
-		return fmt.Errorf("sqlite: rebase Run message watermark: %w", err)
-	}
-	expected := change.Expected()
-	count, known := change.State().MessageMark().Count()
-	if !known {
-		return errors.New("sqlite: rebase Run message watermark: the rebased watermark is unknown")
-	}
-	return r.db.write(ctx, func(ctx context.Context) error {
-		if err := r.requireExpected(ctx, "rebase message watermark", expected); err != nil {
-			return err
-		}
-		result, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET message_mark = ?
-		 WHERE session_id = ? AND run_id = ? AND state = ? AND message_mark IS ?`, count, expected.SessionID(), expected.ID(), string(rundomain.Finished), messageMarkValue(expected.MessageMark()))
-		if err != nil {
-			return fmt.Errorf("sqlite: rebase Run %q message watermark: %w", expected.ID(), err)
-		}
-		changed, err := result.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("sqlite: inspect Run %q message watermark rebase: %w", expected.ID(), err)
-		}
-		if changed != 1 {
-			return fmt.Errorf("sqlite: rebase Run %q message watermark lost its expected-value fence", expected.ID())
-		}
-		return nil
-	})
-}
-
 // Terminalize ends a Run that no Segment executes any more.
 func (r *RunStore) Terminalize(ctx context.Context, replacement rundomain.Replacement) error {
 	if err := replacement.Validate(); err != nil {

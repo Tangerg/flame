@@ -54,21 +54,31 @@ func (m Manifest) RebindDisclosures(messages []chat.Message) error {
 	if m.discovery != nil {
 		project = m.discovery.DiscoveryProjection()
 	}
-	for _, message := range messages {
-		for _, part := range message.Parts {
+	for index, message := range messages {
+		if message.Role != chat.RoleTool {
+			continue
+		}
+		// The dispatch can share parts with the replay saved on a compaction item.
+		var parts []chat.Part
+		for j, part := range message.Parts {
 			result := part.ToolResult
 			if result == nil || result.Name != string(builtincontract.SearchTools) || result.IsError {
 				continue
 			}
-			result.Discovery = nil
-			if project == nil {
-				continue
+			updated := *result
+			updated.Discovery = nil
+			if project != nil {
+				disclosure, err := project(result.Output)
+				if err != nil {
+					return fmt.Errorf("toolset: rebind search_tools result %q: %w", result.ID, err)
+				}
+				updated.Discovery = disclosure
 			}
-			disclosure, err := project(result.Output)
-			if err != nil {
-				return fmt.Errorf("toolset: rebind search_tools result %q: %w", result.ID, err)
+			if parts == nil {
+				parts = slices.Clone(message.Parts)
+				messages[index].Parts = parts
 			}
-			result.Discovery = disclosure
+			parts[j].ToolResult = &updated
 		}
 	}
 	return nil

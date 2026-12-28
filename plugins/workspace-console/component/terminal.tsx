@@ -63,6 +63,7 @@ import {
   ViewSwitcher,
   Tooltip,
   useContentVisible,
+  useFindBar,
 } from "@flame/ui";
 import { color, space } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
@@ -135,14 +136,14 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
           items={tabs.map((tab) => ({
             value: String(tab.id),
             label: title(tab),
-            status: !!tab.last?.status && (
+            detail: tab.last?.status ? (
               <span
                 aria-label={t("status") + " " + tab.last.status}
                 style={{ color: color.dangerSoftForeground }}
               >
                 {tab.last.status}
               </span>
-            ),
+            ) : undefined,
           }))}
         />
         <Tooltip.Button
@@ -347,7 +348,6 @@ function TerminalPane({
   const [integrated, setIntegrated] = useState(false);
   const [armed, setArmed] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState(true);
   const [selected, setSelected] = useState(false);
@@ -357,12 +357,16 @@ function TerminalPane({
   const [feedback, setFeedback] = useState("");
   const [fontSize, setFontSize] = useState(13);
   const search = useRef<SearchAddon | null>(null);
-  const findInput = useRef<HTMLInputElement>(null);
   const queued = useRef(0);
   const written = useRef(0);
   const initial = useRef(true);
   const holder = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal | null>(null);
+  const finder = useFindBar({ returnFocus: () => terminal.current?.focus() });
+  const {
+    show: showFind,
+    bar: { inputRef: findInput },
+  } = finder;
   const fit = useRef<FitAddon | null>(null);
   const lastSize = useRef<string>("");
   const { state, send, open, close, dismissError } = useConsoleChannel(
@@ -486,9 +490,9 @@ function TerminalPane({
     });
     const addon = new FitAddon();
     screen.loadAddon(addon);
-    const finder = new SearchAddon();
-    search.current = finder;
-    screen.loadAddon(finder);
+    const addonSearch = new SearchAddon();
+    search.current = addonSearch;
+    screen.loadAddon(addonSearch);
     screen.open(element);
     const disconnect = integrate(
       screen,
@@ -510,11 +514,7 @@ function TerminalPane({
         (event.metaKey || (event.ctrlKey && event.shiftKey)) &&
         event.key.toLowerCase() === "f"
       ) {
-        if (event.type === "keydown") {
-          setSearching(true);
-          findInput.current?.focus();
-          findInput.current?.select();
-        }
+        if (event.type === "keydown") showFind();
         event.preventDefault();
         return false;
       }
@@ -542,7 +542,7 @@ function TerminalPane({
       terminal.current = null;
       fit.current = null;
     };
-  }, [send, context, path]);
+  }, [send, context, path, showFind]);
   useEffect(() => {
     const screen = terminal.current;
     if (screen) {
@@ -581,22 +581,12 @@ function TerminalPane({
     return () => observer.disconnect();
   }, [visible, ready, send, fontSize]);
 
-  useLayoutEffect(() => {
-    if (searching) {
-      findInput.current?.focus();
-      findInput.current?.select();
-    }
-  }, [searching]);
   function find(value: string, previous = false) {
     setQuery(value);
     const match = previous
       ? search.current?.findPrevious(value)
       : search.current?.findNext(value);
     setFound(!value || !!match);
-  }
-  function closeFind() {
-    setSearching(false);
-    terminal.current?.focus();
   }
   const reconnect = () => {
     const screen = terminal.current;
@@ -629,7 +619,7 @@ function TerminalPane({
   };
   return (
     <section aria-label={title} style={{ ...styles.pane, padding: 0 }}>
-      {searching ? (
+      {finder.open ? (
         <div
           style={{
             display: "flex",
@@ -639,7 +629,7 @@ function TerminalPane({
           }}
         >
           <FindBar
-            inputRef={findInput}
+            {...finder.bar}
             labels={{
               find: t("find"),
               previous: t("previous"),
@@ -650,7 +640,6 @@ function TerminalPane({
             onQueryChange={find}
             status={found ? "" : t("common.noMatches")}
             onMove={(direction) => find(query, direction === "previous")}
-            onClose={closeFind}
           />
         </div>
       ) : (
@@ -684,7 +673,7 @@ function TerminalPane({
               variant="ghost"
               isIconOnly
               aria-label={t("find")}
-              onClick={() => setSearching(true)}
+              onClick={() => showFind()}
             >
               <Icon glyph={Search} />
             </Tooltip.Button>

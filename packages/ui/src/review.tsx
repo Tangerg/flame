@@ -9,6 +9,7 @@ import { disclosureVariants } from "./disclosure.styles";
 import { FileIcon } from "./file-icon";
 import { splitPath } from "./file-name";
 import { useHeadingTag } from "./heading-level";
+import type { ReviewView } from "./review-view";
 import { Skeleton, SkeletonGroup } from "./skeleton";
 import {
   useReviewSource,
@@ -43,6 +44,13 @@ export interface ReviewFile extends ReviewSourceFile {
 }
 
 const styles = stylex.create({
+  viewport: {
+    display: "flex",
+    flexDirection: "column",
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
+  },
   header: {
     "--review-approach": {
       "@media (hover: hover)": {
@@ -332,22 +340,34 @@ export function ReviewLoading({ label }: { label: string }) {
  * view while its lines pass and folds it away.
  */
 export function ReviewBody({
-  files,
+  files: sourceFiles,
+  view,
   actions,
   mark,
-  onCollapsedChange,
   ...source
 }: Omit<
   ReviewSourceProps,
-  "files" | "wrapped" | "headerHeight" | "renderHeader"
+  | "ref"
+  | "layout"
+  | "position"
+  | "files"
+  | "wrapped"
+  | "headerHeight"
+  | "renderHeader"
 > & {
+  view: ReviewView;
   files: readonly ReviewFile[];
   /** Commands on a file, shown on approach. */
   actions?(file: ReviewFile): ReactNode;
   /** Where the reader keeps track of a file. It stays in view once done. */
   mark?(file: ReviewFile): ReactNode;
-  onCollapsedChange(path: string, collapsed: boolean): void;
 }) {
+  const { fold, isCollapsed } = view;
+  const files = useMemo(
+    () =>
+      sourceFiles.map((file) => ({ ...file, collapsed: isCollapsed(file) })),
+    [sourceFiles, isCollapsed],
+  );
   const wrapped = useCodeWrap();
   const Source = useReviewSource();
   const byPath = useMemo(
@@ -363,20 +383,25 @@ export function ReviewBody({
             file={file}
             actions={actions?.(file)}
             mark={mark?.(file)}
-            onCollapsedChange={onCollapsedChange}
+            onCollapsedChange={fold}
           />
         )
       );
     },
-    [byPath, actions, mark, onCollapsedChange],
+    [byPath, actions, mark, fold],
   );
   return (
-    <Source
-      {...source}
-      files={files}
-      wrapped={wrapped}
-      headerHeight={HEADER_HEIGHT}
-      renderHeader={renderHeader}
-    />
+    <div ref={view.measure} {...stylex.props(styles.viewport)}>
+      <Source
+        {...source}
+        ref={view.attach}
+        position={view.position.current}
+        layout={view.split ? "split" : "unified"}
+        files={files}
+        wrapped={wrapped}
+        headerHeight={HEADER_HEIGHT}
+        renderHeader={renderHeader}
+      />
+    </div>
   );
 }

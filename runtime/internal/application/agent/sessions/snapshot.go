@@ -42,8 +42,8 @@ func (s HistorySnapshot) validateHistory() error {
 	return s.ValidateToolResults()
 }
 
-func (s HistorySnapshot) validateRuns() (map[identity.RunID]struct{}, error) {
-	runs := make(map[identity.RunID]struct{}, len(s.Runs))
+func (s HistorySnapshot) validateRuns() (map[identity.RunID]run.MessageMark, error) {
+	runs := make(map[identity.RunID]run.MessageMark, len(s.Runs))
 	for _, run := range s.Runs {
 		if run.ID().IsZero() || run.SessionID() != s.Session.ID() {
 			return nil, fmt.Errorf("sessions: snapshot run %q belongs to session %q, want %q", run.ID(), run.SessionID(), s.Session.ID())
@@ -57,12 +57,12 @@ func (s HistorySnapshot) validateRuns() (map[identity.RunID]struct{}, error) {
 		if count, known := run.MessageMark().Count(); known && count > len(s.Messages) {
 			return nil, fmt.Errorf("sessions: snapshot run %q has invalid message watermark %s", run.ID(), run.MessageMark())
 		}
-		runs[run.ID()] = struct{}{}
+		runs[run.ID()] = run.MessageMark()
 	}
 	return runs, nil
 }
 
-func (s HistorySnapshot) validateItems(runs map[identity.RunID]struct{}) (map[identity.ItemID]transcript.Item, error) {
+func (s HistorySnapshot) validateItems(runs map[identity.RunID]run.MessageMark) (map[identity.ItemID]transcript.Item, error) {
 	items := make(map[identity.ItemID]transcript.Item, len(s.Items))
 	started := make(map[identity.RunID]struct{}, len(runs))
 	for _, item := range s.Items {
@@ -73,8 +73,14 @@ func (s HistorySnapshot) validateItems(runs map[identity.RunID]struct{}) (map[id
 			return nil, fmt.Errorf("sessions: snapshot contains duplicate item %q", item.ID())
 		}
 		items[item.ID()] = item
-		if _, found := runs[item.RunID()]; !found {
+		mark, found := runs[item.RunID()]
+		if !found {
 			return nil, fmt.Errorf("sessions: snapshot item %q references unknown run %q", item.ID(), item.RunID())
+		}
+		if item.Kind() == transcript.Compaction {
+			if limit, root := mark.Count(); root && item.Body().(transcript.CompactionBody).CoveredMessages > limit {
+				return nil, fmt.Errorf("sessions: summary %q reaches past its Run", item.ID())
+			}
 		}
 		if _, seen := started[item.RunID()]; seen && item.OpensRun() {
 			return nil, fmt.Errorf("sessions: opening item %q follows other items in run %q", item.ID(), item.RunID())

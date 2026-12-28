@@ -1,11 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Button, DiffStat, Disclosure, handoffFocus, PageStepper, Tooltip, vocab } from "@flame/ui";
+import {
+  Button,
+  DiffBody,
+  DiffStat,
+  Disclosure,
+  handoffFocus,
+  PageStepper,
+  Tooltip,
+  vocab,
+} from "@flame/ui";
 import { color, radius, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { changedLines, reviewFileName } from "@/features/agent/public/messagePresentation";
 import { useAgentSessionSummary } from "@/features/agent/public/session";
 import { type TurnChange } from "@/features/chat/message/application/turnChanges";
-import { ToolFilePatch } from "@/features/chat/public/tools/rendering";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { openWorkspaceFile, openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";
@@ -66,8 +74,14 @@ function FileSteps({ change: { patches, path } }: { change: TurnChange }) {
           {step.revised && <span>{t("approval.settled.edited")}</span>}
         </div>
       )}
-      <div ref={body}>
-        <ToolFilePatch key={page} path={path} patch={step.patch} excerpt={step.excerpt} />
+      <div ref={body} {...stylex.props(vocab.column, vocab.previewHeight, typeStep.code)}>
+        <DiffBody
+          key={page}
+          label={path}
+          patch={step.patch}
+          layout="unified"
+          excerpt={step.excerpt}
+        />
       </div>
     </div>
   );

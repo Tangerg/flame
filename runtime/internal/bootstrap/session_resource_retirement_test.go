@@ -33,7 +33,6 @@ import (
 
 type retirementFixture struct {
 	db          *persistencefixture.Stores
-	stores      sessionStores
 	coordinator *sessions.Coordinator
 	gate        *ownership.Gate
 	retirer     *sessions.ResourceRetirer
@@ -150,7 +149,7 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 			t.Error(err)
 		}
 	})
-	stores := newWriteSetStores(t, db.Bundle)
+	stores := db.SessionStores()
 	isolator, err := workspaceadapter.NewIsolator(root, filepath.Join(db.DataDirectory, "sandbox"), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +165,7 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 	}
 	resources := &retirementResources{Checkpoints: checkpoints, isolator: isolator}
 	ledger := retirementLedger{ResourceRetirementStore: db.ResourceRetirements}
-	writes := retirementWrites{SessionStores: stores.SessionStores}
+	writes := retirementWrites{SessionStores: stores}
 	crash := func() { os.Exit(77) }
 	switch cut {
 	case "commit":
@@ -195,20 +194,20 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 		t.Fatal(err)
 	}
 	coordinator, err := sessions.New(sessions.Dependencies{
-		Sessions: stores.bundle.Sessions, Transcript: stores.bundle.Transcript, Interrupts: stores.bundle.Interrupts, Runs: stores.bundle.Runs, Now: time.Now,
-		Snapshots: stores.SessionStores, Material: stores.SessionStores, Writes: writes,
-		Plan:           sessions.PlanServices{Boundaries: stores.bundle.Plan, Replacements: mustPlanCoordinator(sessions.PlanDependencies{Store: stores.bundle.Plan, Now: time.Now})},
+		Sessions: db.Sessions, Transcript: db.Transcript, Interrupts: db.Interrupts, Runs: db.Runs, Now: time.Now,
+		Snapshots: stores, Material: stores, Writes: writes,
+		Plan:           sessions.PlanServices{Boundaries: db.Plan, Replacements: mustPlanCoordinator(sessions.PlanDependencies{Store: db.Plan, Now: time.Now})},
 		TransientState: retirementTransient{}, ExecutionReleaser: retirementTransient{},
-		Paths: workspacePaths, Projects: stores.bundle.Projects, Models: acceptedModelSelections{}, DefaultModelSelection: testsupport.MustModelSelection("anthropic", "claude"),
+		Paths: workspacePaths, Projects: db.Projects, Models: acceptedModelSelections{}, DefaultModelSelection: testsupport.MustModelSelection("anthropic", "claude"),
 		Checkpoints: resources, Sandbox: resources, Goals: goals.NewSessionMutations(),
 		Mutations: db.WorkspaceMutations, Retirer: retirer, Admissions: gate,
 		NewID: newSessionID, NewRunID: newRunID, NewItemID: newItemID,
-		Invalidations: func(invalidation.Notice) {}, RollbackReceipts: delivery.RollbackReceipt(stores.bundle.Idempotency),
+		Invalidations: func(invalidation.Notice) {}, RollbackReceipts: delivery.RollbackReceipt(db.Idempotency),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &retirementFixture{db: db, stores: stores, coordinator: coordinator, gate: gate, retirer: retirer, resources: resources, workspace: filepath.Join(root, "project"), root: root}
+	return &retirementFixture{db: db, coordinator: coordinator, gate: gate, retirer: retirer, resources: resources, workspace: filepath.Join(root, "project"), root: root}
 }
 
 func (f *retirementFixture) insertSessionWithRun(t *testing.T, sessionID, title, runID string) session.Session {
@@ -218,7 +217,7 @@ func (f *retirementFixture) insertSessionWithRun(t *testing.T, sessionID, title,
 		ID: testsupport.MustSessionID(sessionID), Title: title, Workspace: testsupport.Must((workspaceadapter.Resolver{}).Bind(f.workspace)),
 		Selection: f.coordinator.DefaultModelSelection(), CreatedAt: at,
 	}))
-	if err := f.stores.bundle.Sessions.Insert(t.Context(), owner); err != nil {
+	if err := f.db.Sessions.Insert(t.Context(), owner); err != nil {
 		t.Fatal(err)
 	}
 	finished := testsupport.Must(run.Restore(run.Snapshot{
@@ -226,7 +225,7 @@ func (f *retirementFixture) insertSessionWithRun(t *testing.T, sessionID, title,
 		Lifecycle: run.Termination{Ending: run.Completed{}, FinishedAt: at, MessageMark: run.MessageMarkAt(0)},
 		CreatedAt: at, UpdatedAt: at,
 	}))
-	if err := f.stores.bundle.Runs.Restore(t.Context(), sessions.HistoryRun{Run: finished}); err != nil {
+	if err := f.db.Runs.Restore(t.Context(), sessions.HistoryRun{Run: finished}); err != nil {
 		t.Fatal(err)
 	}
 	return owner
@@ -241,7 +240,7 @@ func (f *retirementFixture) seed(t *testing.T) sessions.Snapshot {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	original := f.insertSessionWithRun(t, "ses_retirement", "original", "run_boundary")
-	if err := f.stores.history.Seed(t.Context(), original.ID(), []chat.Message{chat.NewUserMessage(chat.NewTextPart("original history"))}); err != nil {
+	if err := f.db.Conversations.Write(t.Context(), original.ID(), chat.NewUserMessage(chat.NewTextPart("original history"))); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(f.workspace, "material.txt"), []byte("boundary\n"), 0o600); err != nil {
@@ -250,7 +249,7 @@ func (f *retirementFixture) seed(t *testing.T) sessions.Snapshot {
 	if err := f.resources.Snapshot(t.Context(), original.ID(), f.workspace, testsupport.MustRunID("run_boundary")); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := f.stores.ReadSnapshot(t.Context(), original.ID())
+	snapshot, err := f.db.SessionStores().ReadSnapshot(t.Context(), original.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,11 +261,11 @@ func (f *retirementFixture) seed(t *testing.T) sessions.Snapshot {
 
 func (f *retirementFixture) assertOriginalBoundary(t *testing.T) {
 	t.Helper()
-	current, err := f.stores.bundle.Sessions.Get(t.Context(), testsupport.MustSessionID("ses_retirement"))
+	current, err := f.db.Sessions.Get(t.Context(), testsupport.MustSessionID("ses_retirement"))
 	if err != nil || current.Title() != "original" {
 		t.Fatalf("original Session = %+v, %v", current.Snapshot(), err)
 	}
-	history, err := f.stores.history.Read(t.Context(), current.ID())
+	history, err := f.db.Conversations.Read(t.Context(), current.ID())
 	if err != nil || len(history) != 1 {
 		t.Fatalf("original history = %+v, %v", history, err)
 	}
@@ -283,7 +282,7 @@ func (f *retirementFixture) assertOriginalBoundary(t *testing.T) {
 	if body, err := os.ReadFile(filepath.Join(f.workspace, "material.txt")); err != nil || string(body) != "boundary\n" {
 		t.Fatalf("restored file = %q, %v", body, err)
 	}
-	if _, pending, err := f.stores.bundle.ResourceRetirements.Lookup(t.Context(), current.ID()); err != nil || pending {
+	if _, pending, err := f.db.ResourceRetirements.Lookup(t.Context(), current.ID()); err != nil || pending {
 		t.Fatalf("refused transaction authorized cleanup: %t, %v", pending, err)
 	}
 }
@@ -346,7 +345,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 					if err := f.deleteSession(t.Context(), "ses_retirement"); err != nil {
 						t.Fatalf("committed delete reported unexecuted: %v", err)
 					}
-					if _, err := f.stores.bundle.Sessions.Get(t.Context(), testsupport.MustSessionID("ses_retirement")); !errors.Is(err, session.ErrNotFound) {
+					if _, err := f.db.Sessions.Get(t.Context(), testsupport.MustSessionID("ses_retirement")); !errors.Is(err, session.ErrNotFound) {
 						t.Fatalf("deleted Session = %v", err)
 					}
 				} else {
@@ -358,7 +357,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 						t.Fatalf("restore result = %+v", view)
 					}
 				}
-				pending, found, err := f.stores.bundle.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement"))
+				pending, found, err := f.db.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement"))
 				if err != nil || !found {
 					t.Fatalf("committed responsibility = %v, %v", found, err)
 				}
@@ -366,10 +365,10 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := f.stores.bundle.ResourceRetirements.Complete(t.Context(), wrong.Retirement()); err != nil {
+				if err := f.db.ResourceRetirements.Complete(t.Context(), wrong.Retirement()); err != nil {
 					t.Fatal(err)
 				}
-				if actual, found, err := f.stores.bundle.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || !found || actual != pending {
+				if actual, found, err := f.db.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || !found || actual != pending {
 					t.Fatalf("wrong generation cleared responsibility: %+v, %v, %v", actual, found, err)
 				}
 				if release, ok, err := f.gate.AcquireSession(t.Context(), testsupport.MustSessionID("ses_retirement")); ok || !errors.Is(err, refusal) {
@@ -382,7 +381,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 					admission.Discard()
 					t.Fatalf("Run admission did not retain the cleanup failure: %t, %v", ok, err)
 				}
-				if err := f.stores.bundle.Runs.Admit(t.Context(), run.Draft{
+				if err := f.db.Runs.Admit(t.Context(), run.Draft{
 					SessionID: testsupport.MustSessionID("ses_retirement"), RunID: testsupport.MustRunID("run_new"), SegmentID: testsupport.MustSegmentID("seg_new"),
 					ModelSelection: f.coordinator.DefaultModelSelection(), CreatedAt: time.Now().UTC(),
 				}); !errors.Is(err, run.ErrSessionBusy) {
@@ -394,7 +393,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 				if err := f.retirer.RecoverPending(t.Context(), f.gate); err != nil {
 					t.Fatalf("one Session's cleanup failure stopped recovery: %v", err)
 				}
-				if _, found, err := f.stores.bundle.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || !found {
+				if _, found, err := f.db.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || !found {
 					t.Fatalf("failed cleanup released its fence: %v, %v", found, err)
 				}
 				f.resources.dropErr, f.resources.discardErr = nil, nil
@@ -403,7 +402,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 				} else {
 					release()
 				}
-				if _, found, err := f.stores.bundle.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || found {
+				if _, found, err := f.db.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || found {
 					t.Fatalf("completed responsibility = %v, %v", found, err)
 				}
 				if _, err := f.resources.Review(t.Context(), testsupport.MustSessionID("ses_retirement"), f.workspace, testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {

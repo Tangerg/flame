@@ -172,10 +172,7 @@ func (o *observedInteractionModel) begin(
 	// Scope can supersede preparation when new steering arrives. Only the
 	// dispatched model call adopts the compaction prepared for its input.
 	if prepared.Compaction != nil {
-		boundary, err := prepared.Compaction.fact()
-		if err != nil {
-			return modelDispatch{}, err
-		}
+		boundary := runs.CompactionBoundary{Compaction: *prepared.Compaction}
 		if err := o.session.commitFact(ctx, member, boundary); err != nil {
 			return modelDispatch{}, fmt.Errorf("execution: commit prepared context compaction: %w", err)
 		}
@@ -203,14 +200,14 @@ func (o *observedInteractionModel) complete(ctx context.Context, dispatch modelD
 	if err := o.session.flushDeltas(projectionCtx); err != nil {
 		return err
 	}
-	if metadata := response.Metadata; metadata != nil && metadata.Usage != nil {
-		if err := o.session.calibrations.observe(dispatch.source.effect.Process, dispatch.estimatedTokens, metadata.Usage.InputTokens); err != nil {
-			return err
-		}
-	}
 	fact := runs.ModelCallCompleted{CallID: dispatch.callID, Message: response.Message}
 	if err := o.session.commitFact(projectionCtx, dispatch.member, fact); err != nil {
 		return err
+	}
+	if metadata := response.Metadata; metadata != nil && metadata.Usage != nil && metadata.Usage.InputTokens > 0 {
+		o.session.state.mu.Lock()
+		o.session.state.inputAdjustments[dispatch.source.effect.Process] = metadata.Usage.InputTokens - int64(dispatch.estimatedTokens)
+		o.session.state.mu.Unlock()
 	}
 	if response.Message != nil {
 		return o.session.registerDelegateCalls(dispatch.source, response.Message)

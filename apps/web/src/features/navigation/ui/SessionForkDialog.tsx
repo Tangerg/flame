@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useRef, useState } from "react";
 import {
   ChoiceList,
-  ChoiceOption,
   CodeBlock,
   Disclosure,
   FormDialog,
@@ -275,13 +274,12 @@ export function SessionForkDialog({
     >
       {check ? null : canUseWorktrees ? (
         <ChoiceList
-          multiple={false}
           value={[location]}
-          values={choices.map(({ value }) => value)}
+          options={choices}
+          selectedRef={selectedLocation}
           aria-label={t("session.directory.path")}
           pending={locked}
-          onValueChange={([value]) => {
-            const next = choices.find((entry) => entry.value === value)?.value;
+          onValueChange={([next]) => {
             if (next && next !== location) {
               setChoice(next);
               setReview(undefined);
@@ -289,20 +287,7 @@ export function SessionForkDialog({
               setExistingId(null);
             }
           }}
-        >
-          {choices.map(({ value, label, description }) => (
-            <ChoiceOption
-              key={value}
-              ref={value === location ? selectedLocation : undefined}
-              multiple={false}
-              value={value}
-              selected={value === location}
-              label={label}
-              description={description}
-              pending={locked}
-            />
-          ))}
-        </ChoiceList>
+        />
       ) : (
         <p>{t("session.fork.sharedDescription")}</p>
       )}

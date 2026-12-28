@@ -1,10 +1,5 @@
 import { inspectCommand, decisionValue } from "./commandResult";
-import {
-  createMutationPromise,
-  MutationLookupError,
-  mutationSettlementIsUnknown,
-  refusalRegistration,
-} from "./mutation";
+import { MutationLookupError, mutationSettlementIsUnknown, refusalRegistration } from "./mutation";
 import type { DispatchPhase } from "./durableMutationJournal";
 import type { MutationJournal } from "./mutationJournal";
 import type { Transport, ContentUpload } from "./transport";
@@ -32,57 +27,54 @@ export function contentClient(
       const digest = await contentDigest(data);
       signal?.throwIfAborted();
       const metadata = { purpose, mediaType, ...(name !== undefined ? { name } : {}) };
-      const original = journal.reserve("content.stage", { ...metadata, digest });
-      return original.track(() =>
-        createMutationPromise(
-          async (key, { signal }) => {
-            const { namespace, delivery } = original.lookup();
-            const prepared = { ...metadata, data, key, sha256: digest, scope: namespace };
-            if (delivery !== "reserved") {
-              const lookup = await inspectCommand(
-                wire.callDirect,
-                "content.stage",
-                key,
-                namespace,
-                signal,
+      const original = journal.reserve({
+        method: "content.stage",
+        params: { ...metadata, digest },
+      });
+      return original.run(async (attempt) => {
+        const { namespace, idempotencyKey: key, signal, needsLookup } = attempt;
+        const prepared = { ...metadata, data, key, sha256: digest, scope: namespace };
+        if (needsLookup) {
+          const lookup = await inspectCommand(
+            wire.callDirect,
+            "content.stage",
+            key,
+            namespace,
+            signal,
+          );
+          if (lookup.state !== "absent") {
+            if (lookup.body?.state === "expired")
+              throw new OperationFailure(
+                "content_gone",
+                "The original upload expired",
+                undefined,
+                lookup.receipt,
               );
-              if (lookup.state !== "absent") {
-                if (lookup.body?.state === "expired")
-                  throw new OperationFailure(
-                    "content_gone",
-                    "The original upload expired",
-                    undefined,
-                    lookup.receipt,
-                  );
-                if (!lookup.decision) throw MutationLookupError.observed(lookup);
-                const decision = lookup.decision;
-                const value = decisionValue(decision);
-                const result = { state: decision.state, receipt: decision.receipt, value };
-                const errors = validateWire("ContentDecision", result);
-                if (errors.length) throw new RpcProtocolError("Content receipt", errors);
-                return verifyUpload(prepared, result as ContentDecision);
-              }
-            }
-            let phase: DispatchPhase | undefined;
-            try {
-              return await content.stage(prepared, signal, () => {
-                phase = original.markDispatched();
-              });
-            } catch (error) {
-              if (
-                (phase === undefined && delivery === "reserved") ||
-                (error instanceof RpcTransportError &&
-                  (phase === "initial" || refusalRegistration(error) === true)) ||
-                mutationSettlementIsUnknown(error)
-              )
-                throw error;
-              throw new MutationLookupError(error);
-            }
-          },
-          original.idempotencyKey,
-          { signal },
-        ),
-      );
+            if (!lookup.decision) throw MutationLookupError.observed(lookup);
+            const decision = lookup.decision;
+            const value = decisionValue(decision);
+            const result = { state: decision.state, receipt: decision.receipt, value };
+            const errors = validateWire("ContentDecision", result);
+            if (errors.length) throw new RpcProtocolError("Content receipt", errors);
+            return verifyUpload(prepared, result as ContentDecision);
+          }
+        }
+        let phase: DispatchPhase | undefined;
+        try {
+          return await content.stage(prepared, signal, () => {
+            phase = attempt.markDispatched();
+          });
+        } catch (error) {
+          if (
+            (phase === undefined && !needsLookup) ||
+            (error instanceof RpcTransportError &&
+              (phase === "initial" || refusalRegistration(error) === true)) ||
+            mutationSettlementIsUnknown(error)
+          )
+            throw error;
+          throw new MutationLookupError(error);
+        }
+      }, signal);
     },
   };
 }

@@ -1,21 +1,13 @@
 package bootstrap
 
 import (
-	"testing"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
-
-type sessionStores struct {
-	*persistence.SessionStores
-	bundle  *persistence.Bundle
-	history *runsapp.ConversationHistory
-}
 
 func bootstrapPending(
 	runID, memberID, itemID string,
@@ -57,17 +49,4 @@ func mustPlanCoordinator(deps sessions.PlanDependencies) *sessions.PlanCoordinat
 		panic(err)
 	}
 	return coordinator
-}
-
-func newWriteSetStores(t *testing.T, db *persistence.Bundle) sessionStores {
-	t.Helper()
-	history, err := runsapp.NewConversationHistory(db.Conversations)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stores, err := db.SessionStores(history)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return sessionStores{SessionStores: stores, bundle: db, history: history}
 }

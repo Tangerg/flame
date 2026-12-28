@@ -22,7 +22,7 @@ import {
   RecordMeta,
   RecordPanel,
   SegmentedControl,
-  selectAllInReader,
+  type Passage,
   useFocusReturn,
 } from "@flame/ui";
 import {
@@ -289,9 +289,23 @@ export function Research({
     const key = recordKey(opened.part, opened.id);
     const onNewest = () => turn({ part: opened.part, id: opened.id });
     switch (opened.part) {
-      case "materials":
+      case "materials": {
+        const revision = opened.revision ?? material?.revision;
+        const select = (passage?: Passage) =>
+          turn({
+            part: "materials",
+            id: opened.id,
+            revision:
+              passage || revision !== material?.revision ? revision : undefined,
+            page: opened.page,
+            passage,
+          });
         return {
           id: key,
+          reader: {
+            source: reader,
+            clearSelection: opened.passage ? select : undefined,
+          },
           title: material?.displayTitle ?? t("part.materials"),
           view:
             reading.value &&
@@ -304,6 +318,7 @@ export function Research({
               opened={opened}
               reading={reading}
               reader={reader}
+              onPassageChange={select}
               citing={replacing ? "replace" : draft ? "add" : "conclude"}
               canCite={(quote) =>
                 !draft ||
@@ -346,6 +361,7 @@ export function Research({
             )
           ),
         };
+      }
       case "claims":
         return {
           id: key,
@@ -421,27 +437,6 @@ export function Research({
       listPending={!listing.value && listing.error === undefined}
       header={<PanelHeader title={t("title")} />}
       view={`${part} ${search}`}
-      onKeyDown={(event) => {
-        if (reader.current) selectAllInReader(event, reader.current);
-        // The passage is taken back first, then the material is left.
-        if (
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          isImeKey(event.nativeEvent) ||
-          opened?.part !== "materials" ||
-          !opened.passage ||
-          !event.currentTarget.contains(event.target as Node)
-        )
-          return;
-        event.preventDefault();
-        const { id, revision, page } = opened;
-        turn({
-          part: "materials",
-          id,
-          revision: revision === material?.revision ? undefined : revision,
-          page,
-        });
-      }}
       controls={
         <FilterBar
           label={t("title")}

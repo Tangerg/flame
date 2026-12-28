@@ -41,7 +41,7 @@ function parse(input: string | number | Date | undefined | null): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-type ClockPrecision = "minute" | "second" | "millisecond";
+export type ClockPrecision = "minute" | "second" | "millisecond";
 
 const clockOf = (precision: ClockPrecision): Intl.DateTimeFormatOptions => ({
   hour: "numeric",

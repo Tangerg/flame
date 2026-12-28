@@ -1,5 +1,5 @@
 import type { ReadingListHandle } from "@flame/ui";
-import { isConcealed, readingRangeLayout } from "@flame/ui";
+import { isConcealed, readingRangeLayout, revealMessageFold } from "@flame/ui";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
@@ -11,7 +11,6 @@ import {
 } from "@/ui/agent/transcript-source";
 import { BLOCK_ANCHOR_ATTR, itemBlockAnchor } from "../application/renderUnitAnchor";
 import { quotedRange } from "@/ui/agent/quoted-range";
-import { revealUserMessageFold } from "./UserMessageFold";
 
 export function transcriptInterruptMessageId(rows: readonly TranscriptRow[], itemId: string) {
   return rows.find(({ message }) =>
@@ -158,7 +157,7 @@ function selectQuote(
   const message = viewport?.querySelector<HTMLElement>(selector);
   const range = message && !isConcealed(message) && quotedRange(message, quote, occurrence);
   if (!viewport || !message || !range) return false;
-  const words = readingRangeLayout(range, viewport).reveal(revealUserMessageFold);
+  const words = readingRangeLayout(range, viewport).reveal(revealMessageFold);
   if (!words) return false;
   const passage = focusTranscriptPassage(range.commonAncestorContainer);
   const frame = viewport.getBoundingClientRect();

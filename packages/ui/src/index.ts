@@ -49,8 +49,14 @@ export {
 } from "./text-field";
 export { SearchField, type SearchFieldProps } from "./search-field";
 export { MoreMenu, type MoreMenuProps } from "./more-menu";
+export {
+  ChoiceMenu,
+  type ChoiceMenuProps,
+  type ChoiceMenuOption,
+} from "./choice-menu";
 export { FilterMenu, type FilterMenuProps } from "./filter-menu";
 export { BarField, FindBar, type FindBarProps } from "./find-bar";
+export { useFindBar, type FindBarInput } from "./use-find-bar";
 export {
   NumberField,
   QuantityField,
@@ -155,7 +161,8 @@ export { RankedCatalogPicker, type CatalogPickerGroup } from "./catalog-picker";
 export { ChoiceField, type ChoiceFieldProps } from "./choice-field";
 export {
   ChoiceList,
-  ChoiceOption,
+  type ChoiceListProps,
+  type ChoiceOption,
   RevisionChoice,
   type RevisionSide,
 } from "./choice-list";
@@ -193,7 +200,11 @@ export {
   type RecordPanelProps,
 } from "./record-panel";
 export { SearchList, type SearchListProps } from "./search-list";
-export { SelectionBar } from "./selection-bar";
+export {
+  SelectionBar,
+  type SelectionAction,
+  type SelectionBarProps,
+} from "./selection-bar";
 export { ItemStepper, PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";
 export { ViewSwitcher } from "./view-switcher";
@@ -204,16 +215,21 @@ export { isSamePassage, passageAt, passageText, type Passage } from "./passage";
 export { PassageReader, type PassageReaderProps } from "./passage-reader";
 export {
   Conversation,
-  SentMessage,
   Transcript,
   TranscriptLoading,
   type TranscriptPart,
   type TranscriptProps,
 } from "./conversation";
+export { SentMessage, revealMessageFold } from "./sent-message";
 export { ActivityLine, type ActivityLineProps } from "./activity-line";
 export { MessageField, type MessageFieldProps } from "./message-field";
-export { RequestCard } from "./request-card";
+export {
+  RequestCard,
+  type RequestCardProps,
+  type RequestCardHandle,
+} from "./request-card";
 export { DaySections } from "./day-sections";
+export { RecordEntry, type RecordEntryProps } from "./record-entry";
 export {
   FormRow,
   FormSection,
@@ -242,6 +258,7 @@ export {
   RecordGroup,
   RecordHeading,
   RecordExcerpt,
+  MissingValue,
   RecordMeta,
   RecordTitle,
   RecordSummary,
@@ -263,7 +280,14 @@ export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
 export { Flow, type FlowProps } from "./flow";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
-export { FileEdit, type FileEditProps } from "./file-edit";
+export {
+  FileEdit,
+  type FileEditProps,
+  PatchPreview,
+  type PatchFile,
+  type PatchPreviewProps,
+} from "./file-edit";
+export { MetricTrend, type MetricTrendProps } from "./metric-trend";
 export { Plot, type PlotProps } from "./plot";
 export type { PlotRow, PlotSeries, PlotValue } from "./plot-layout";
 export {
@@ -337,6 +361,11 @@ export { ReviewJump } from "./review-jump";
 export { ReviewControls, type ReviewControlsProps } from "./review-controls";
 export { CodeMenu, type CodeMenuProps } from "./code-menu";
 export { ReviewNote, ReviewNoteEditor } from "./review-note";
+export {
+  useReviewView,
+  type ReviewView,
+  type ReviewBookmark,
+} from "./review-view";
 export { CommentThread, type CommentThreadProps } from "./comment-thread";
 export {
   copyText,

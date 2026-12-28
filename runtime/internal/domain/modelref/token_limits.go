@@ -1,142 +1,84 @@
 package modelref
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 )
 
-var (
-	errInvalidTokenLimits               = errors.New("model token limits: invalid")
-	errInvalidOutputReservation         = errors.New("model token limits: invalid output reservation")
-	errOutputTokenLimitExceeded         = errors.New("model token limits: output maximum exceeded")
-	errOutputReservationExhaustsContext = errors.New("model token limits: output reservation exhausts context")
-)
-
-type TokenLimitValues struct {
-	ContextWindow   *int64
-	MaxInputTokens  *int64
-	MaxOutputTokens *int64
-}
-
-// Some streaming/multimodal models publish an output maximum larger than the
-// context window, so the window is an input envelope and must not be treated as a
-// shared input-plus-output budget.
+// TokenLimits retains the published units: zero means unknown.
 type TokenLimits struct {
-	contextWindow       int64
-	contextWindowKnown  bool
-	maxInputTokens      int64
-	maxInputTokensKnown bool
-	maxOutputTokens     int64
-	maxOutputKnown      bool
+	window, input, output int64
 }
 
-func NewTokenLimits(values TokenLimitValues) (TokenLimits, error) {
-	limits := TokenLimits{}
-	if values.ContextWindow != nil {
-		limits.contextWindow = *values.ContextWindow
-		limits.contextWindowKnown = true
+func NewTokenLimits(window, input, output int64) (TokenLimits, error) {
+	if window < 0 || input < 0 || output < 0 {
+		return TokenLimits{}, errors.New("model token limits: negative capacity")
 	}
-	if values.MaxInputTokens != nil {
-		limits.maxInputTokens = *values.MaxInputTokens
-		limits.maxInputTokensKnown = true
+	if window > 0 && input > window {
+		return TokenLimits{}, fmt.Errorf("model token limits: max input %d exceeds context window %d", input, window)
 	}
-	if values.MaxOutputTokens != nil {
-		limits.maxOutputTokens = *values.MaxOutputTokens
-		limits.maxOutputKnown = true
-	}
-	if err := limits.validate(); err != nil {
-		return TokenLimits{}, err
-	}
-	return limits, nil
+	return TokenLimits{window: window, input: input, output: output}, nil
 }
 
-func (t TokenLimits) validate() error {
-	for _, fact := range []struct {
-		name    string
-		value   int64
-		present bool
-	}{
-		{name: "context window", value: t.contextWindow, present: t.contextWindowKnown},
-		{name: "max input", value: t.maxInputTokens, present: t.maxInputTokensKnown},
-		{name: "max output", value: t.maxOutputTokens, present: t.maxOutputKnown},
-	} {
-		if fact.present && fact.value <= 0 {
-			return fmt.Errorf("%w: %s must be positive", errInvalidTokenLimits, fact.name)
+// InputCeiling reports zero only when neither an input limit nor a window is known.
+// Some streaming models publish a larger output than their context window. Their
+// window limits input alone, so reserving output does not reduce it.
+func (t TokenLimits) InputCeiling(maxOutput *int64) (int64, error) {
+	ceiling := cmp.Or(t.input, t.window)
+	if maxOutput == nil {
+		return ceiling, nil
+	}
+	reserved := *maxOutput
+	if reserved <= 0 {
+		return 0, errors.New("model token limits: output reservation must be positive")
+	}
+	if t.output > 0 && reserved > t.output {
+		return 0, fmt.Errorf("model token limits: requested output %d exceeds maximum %d", reserved, t.output)
+	}
+	if t.window > 0 && t.output <= t.window {
+		if reserved >= t.window {
+			return 0, fmt.Errorf("model token limits: reserved output %d exhausts context window %d", reserved, t.window)
 		}
+		ceiling = min(ceiling, t.window-reserved)
 	}
-	if !t.contextWindowKnown {
-		return nil
+	return ceiling, nil
+}
+
+// ErrInputTooLarge is determined before dispatch. A utility request can still
+// be partitioned without repeating a generation.
+var ErrInputTooLarge = errors.New("input exceeds the model's capacity")
+
+type InputBudget struct {
+	ceiling int64
+	trigger int64
+}
+
+// The threshold starts work on a shorter conversation. Only a published
+// input ceiling can rule out a request, including a protected first message.
+func (t TokenLimits) Budget(maxOutput *int64) (InputBudget, error) {
+	ceiling, err := t.InputCeiling(maxOutput)
+	if err != nil {
+		return InputBudget{}, err
 	}
-	if t.maxInputTokensKnown && t.maxInputTokens > t.contextWindow {
-		return fmt.Errorf(
-			"%w: max input %d exceeds context window %d",
-			errInvalidTokenLimits,
-			t.maxInputTokens,
-			t.contextWindow,
-		)
+	const triggerPercent = 80
+	trigger := int64(100_000)
+	if t.window > 0 {
+		trigger = max(1, t.window/100*triggerPercent+t.window%100*triggerPercent/100)
+	}
+	if ceiling > 0 {
+		trigger = min(trigger, ceiling)
+	}
+	return InputBudget{ceiling: ceiling, trigger: trigger}, nil
+}
+
+func (b InputBudget) Bounded() bool { return b.ceiling > 0 }
+
+func (b InputBudget) NeedsCompaction(tokens int64) bool { return tokens >= b.trigger }
+
+func (b InputBudget) Admit(tokens int64) error {
+	if b.ceiling > 0 && tokens > b.ceiling {
+		return fmt.Errorf("%w: %d tokens for a limit of %d", ErrInputTooLarge, tokens, b.ceiling)
 	}
 	return nil
-}
-
-func (t TokenLimits) Unknown() bool {
-	return !t.contextWindowKnown && !t.maxInputTokensKnown && !t.maxOutputKnown
-}
-
-func (t TokenLimits) ContextWindow() (int64, bool) {
-	return t.contextWindow, t.contextWindowKnown
-}
-
-func (t TokenLimits) MaxInputTokens() (int64, bool) {
-	return t.maxInputTokens, t.maxInputTokensKnown
-}
-
-func (t TokenLimits) MaxOutputTokens() (int64, bool) {
-	return t.maxOutputTokens, t.maxOutputKnown
-}
-
-type OutputReservation struct {
-	tokens  int64
-	present bool
-}
-
-func NewOutputReservation(tokens int64) (OutputReservation, error) {
-	if tokens <= 0 {
-		return OutputReservation{}, fmt.Errorf(
-			"%w: tokens must be positive",
-			errInvalidOutputReservation,
-		)
-	}
-	return OutputReservation{tokens: tokens, present: true}, nil
-}
-
-func (r OutputReservation) Tokens() (int64, bool) { return r.tokens, r.present }
-
-func (t TokenLimits) InputCeiling(reservation OutputReservation) (int64, bool, error) {
-	requestedOutput, requested := reservation.Tokens()
-	if requested && t.maxOutputKnown && requestedOutput > t.maxOutputTokens {
-		return 0, false, fmt.Errorf(
-			"%w: requested %d, maximum %d",
-			errOutputTokenLimitExceeded,
-			requestedOutput,
-			t.maxOutputTokens,
-		)
-	}
-
-	ceiling, known := t.maxInputTokens, t.maxInputTokensKnown
-	sharesOutput := !t.maxOutputKnown || t.maxOutputTokens <= t.contextWindow
-	if requested && t.contextWindowKnown && sharesOutput {
-		if requestedOutput >= t.contextWindow {
-			return 0, false, fmt.Errorf(
-				"%w: requested %d, context window %d",
-				errOutputReservationExhaustsContext,
-				requestedOutput,
-				t.contextWindow,
-			)
-		}
-		remaining := t.contextWindow - requestedOutput
-		if !known || remaining < ceiling {
-			ceiling, known = remaining, true
-		}
-	}
-	return ceiling, known, nil
 }

@@ -1,23 +1,61 @@
+import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, use, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
-import { useAppearanceProjection } from "@/lib/appearance";
-import { useT } from "@/lib/i18n/index";
-import { Icon, TextButton } from "@/ui/index";
-import { motion } from "@flame/ui/tokens.stylex";
-import { TranscriptReaders } from "./TranscriptReaders";
+import { ButtonPrimitive } from "./button-primitive";
+import { Icon } from "./font-scale";
+import { selectionDurationMs } from "./selection-motion";
+import {
+  color,
+  corner,
+  leading,
+  motion,
+  radius,
+  space,
+  type,
+} from "./tokens.stylex";
 
-// Use the last line for the trigger. Finding overflow must not resize the
-// transcript row while the list is measuring that same row.
 const FOLDED_LINES = 8;
 const FOLDED_HEIGHT = `${FOLDED_LINES}lh`;
 const FADE_LINES = 3;
 const FADE_MASK = `linear-gradient(to bottom, #000 calc(100% - ${FADE_LINES}lh), transparent calc(100% - 1lh))`;
 
 const styles = stylex.create({
+  sent: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-end",
+    containerType: "inline-size",
+    lineHeight: leading.body,
+  },
+  bubble: {
+    position: "relative",
+    zIndex: 1,
+    minWidth: 0,
+    maxInlineSize: "min(100cqi, max(75cqi, 24rem))",
+    paddingInline: space.s4,
+    paddingBlock: space.s2_5,
+    color: color.foreground,
+    backgroundColor: "var(--app-user-message-surface)",
+  },
+  editing: { width: "100%", maxInlineSize: "none" },
+  words: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   frame: { position: "relative" },
   content: { display: "flow-root" },
-  original: { height: 0, overflow: "hidden", contain: "inline-size", userSelect: "none" },
+  original: {
+    height: 0,
+    overflow: "hidden",
+    contain: "inline-size",
+    userSelect: "none",
+  },
   folded: { maxHeight: FOLDED_HEIGHT, overflow: "hidden" },
   fade: {
     maskImage: FADE_MASK,
@@ -30,6 +68,16 @@ const styles = stylex.create({
     alignItems: "center",
     position: "relative",
     height: "1lh",
+  },
+  action: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: space.s1_5,
+    color: { default: color.muted, ":hover": color.foreground },
+    borderRadius: radius.sm,
+    transitionProperty: "color",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
   },
   caret: {
     display: "inline-flex",
@@ -53,7 +101,10 @@ function containsRange(frame: HTMLElement, range: Range): boolean {
   return true;
 }
 
-export function revealUserMessageFold(element: HTMLElement, range?: Range): boolean {
+export function revealMessageFold(
+  element: HTMLElement,
+  range?: Range,
+): boolean {
   const reveal = (element as FoldFrame)[revealFold];
   if (!reveal) return false;
   if (range) reveal(range);
@@ -67,10 +118,15 @@ function resizeFold(
   running: Animation | null,
 ): Animation | null {
   const start = element.getBoundingClientRect();
-  const reader = element.closest<HTMLElement>(".transcript-edges");
+  const reader = element.closest<HTMLElement>(
+    '[data-slot="reading-list"] > [tabindex]',
+  );
   const viewport = reader?.getBoundingClientRect();
   const style = getComputedStyle(element);
-  const timing = { duration, easing: style.getPropertyValue("--ease-state").trim() };
+  const timing = {
+    duration,
+    easing: style.getPropertyValue("--ease-state").trim(),
+  };
   let from = start.height;
   let margin = style.marginBlockEnd;
   running?.cancel();
@@ -85,7 +141,8 @@ function resizeFold(
     reader.scrollBy({ top: -travel, behavior: "instant" });
     from = start.height - travel + line;
     margin = "-1lh";
-    if (from <= limit + 1) return duration ? element.animate({ opacity: [0.65, 1] }, timing) : null;
+    if (from <= limit + 1)
+      return duration ? element.animate({ opacity: [0.65, 1] }, timing) : null;
   }
   if (!duration) return null;
   const visible = viewport ? viewport.bottom - start.top : element.scrollHeight;
@@ -100,17 +157,21 @@ function resizeFold(
   );
 }
 
-export function UserMessageFold({
-  rowKey,
+type FoldLabels = { unfold: string; fold: string };
+
+function MessageBody({
   children,
+  labels,
   preview,
+  defaultExpanded = false,
+  onExpandedChange,
 }: {
-  rowKey: string;
   children: ReactNode;
+  labels: FoldLabels;
   preview?: ReactNode;
+  defaultExpanded?: boolean;
+  onExpandedChange?(expanded: boolean): void;
 }) {
-  const t = useT();
-  const appearance = useAppearanceProjection();
   const frameId = useId();
   const frame = useRef<FoldFrame>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -119,25 +180,30 @@ export function UserMessageFold({
   const [long, setLong] = useState(false);
   const hasPreview = preview != null;
   const overflows = hasPreview || long;
-  const prompts = use(TranscriptReaders)?.expandedPrompts;
-  const [expanded, setExpanded] = useState(() => prompts?.has(rowKey) ?? false);
+  const [expanded, updateExpanded] = useState(defaultExpanded);
   const wasExpanded = useRef(expanded);
-  useLayoutEffect(() => {
-    if (expanded) prompts?.add(rowKey);
-    else prompts?.delete(rowKey);
-  }, [expanded, prompts, rowKey]);
+  const setExpanded = useCallback(
+    (next: boolean) => {
+      updateExpanded(next);
+      onExpandedChange?.(next);
+    },
+    [onExpandedChange],
+  );
 
   function toggleMessage() {
     const element = frame.current;
     if (!element) return;
-    // The trigger follows the last line. Leave focus on the first page when opening.
-    if (!expanded) element.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
-    const { motion, motionScale } = appearance.read();
+    if (!expanded)
+      element
+        .closest<HTMLElement>("[tabindex]")
+        ?.focus({ preventScroll: true });
     if (!hasPreview) {
       transition.current = resizeFold(
         element,
         expanded,
-        motion.mediumMs * motionScale,
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? 0
+          : selectionDurationMs("med"),
         transition.current,
       );
     }
@@ -148,14 +214,20 @@ export function UserMessageFold({
     const element = frame.current;
     const body = content.current;
     if (!element || !body || hasPreview) return;
-    // The Dock can reflow a message even while it's open. Measure its full
-    // text independently of the frame's animated clipping height.
+
     const observer = new ResizeObserver(([entry]) => {
-      const limit = FOLDED_LINES * parseFloat(getComputedStyle(element).lineHeight);
+      const limit =
+        FOLDED_LINES * parseFloat(getComputedStyle(element).lineHeight);
       const nextOverflows = entry!.contentRect.height > limit + 1;
       const retiring = toggle.current;
-      if (!nextOverflows && retiring && retiring === retiring.ownerDocument.activeElement) {
-        element.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
+      if (
+        !nextOverflows &&
+        retiring &&
+        retiring === retiring.ownerDocument.activeElement
+      ) {
+        element
+          .closest<HTMLElement>("[tabindex]")
+          ?.focus({ preventScroll: true });
       }
       flushSync(() => setLong(nextOverflows));
     });
@@ -169,12 +241,12 @@ export function UserMessageFold({
     wasExpanded.current = expanded;
     if (!element) return;
     if (!expanded) {
-      // Writing scrollTop forces a layout, so only a collapse rewinds the frame.
       if (collapsed) element.scrollTop = 0;
       return;
     }
     const focused = element.ownerDocument.activeElement;
-    if (focused && element.contains(focused)) focused.scrollIntoView({ block: "nearest" });
+    if (focused && element.contains(focused))
+      focused.scrollIntoView({ block: "nearest" });
   }, [expanded]);
 
   useLayoutEffect(() => {
@@ -189,7 +261,8 @@ export function UserMessageFold({
         return;
       }
       const clip = element.getBoundingClientRect();
-      const clearBottom = clip.bottom - (FADE_LINES * clip.height) / FOLDED_LINES;
+      const clearBottom =
+        clip.bottom - (FADE_LINES * clip.height) / FOLDED_LINES;
       const obscured = [...range.getClientRects()].some(
         (box) =>
           box.width > 0 &&
@@ -199,13 +272,12 @@ export function UserMessageFold({
             box.top < clip.top - 0.5 ||
             box.bottom > clearBottom + 0.5),
       );
-      // Find measures the transcript row immediately after this explicit reveal.
       if (obscured) flushSync(() => setExpanded(true));
     };
     return () => {
       delete element[revealFold];
     };
-  }, [expanded, overflows, hasPreview]);
+  }, [expanded, overflows, hasPreview, setExpanded]);
 
   const folded = !expanded;
   return (
@@ -215,7 +287,7 @@ export function UserMessageFold({
         ref={frame}
         aria-hidden={(folded && hasPreview) || undefined}
         id={frameId}
-        data-slot="user-message-fold"
+        data-slot="message-fold"
         data-folded={folded && overflows ? "" : undefined}
         onFocusCapture={() => {
           transition.current?.cancel();
@@ -233,27 +305,74 @@ export function UserMessageFold({
       </div>
       {overflows && (
         <div {...stylex.props(styles.toggle)}>
-          <TextButton
+          <ButtonPrimitive
             ref={toggle}
-            tone="muted"
-            size="sm"
+            {...stylex.props(styles.action, type.uiMd)}
             aria-expanded={expanded}
             aria-controls={frameId}
             onClick={toggleMessage}
           >
             <span {...stylex.props(styles.caret, expanded && styles.up)}>
-              <Icon name="chevron-down" size="xs" />
+              <Icon glyph={ChevronDown} size="xs" />
             </span>
-            {hasPreview
-              ? expanded
-                ? t("message.user.summary")
-                : t("message.user.original")
-              : expanded
-                ? t("message.user.fold")
-                : t("message.user.unfold")}
-          </TextButton>
+            {expanded ? labels.fold : labels.unfold}
+          </ButtonPrimitive>
         </div>
       )}
     </>
   );
 }
+
+function MessageBubble({
+  editor,
+  children,
+  ref,
+}: {
+  editor?: ReactNode;
+  children: ReactNode;
+  ref?: Ref<HTMLDivElement>;
+}) {
+  if (!editor && !children) return null;
+  return (
+    <div
+      ref={ref}
+      data-slot="sent-message"
+      tabIndex={editor ? undefined : -1}
+      data-reading-focus={editor ? "group" : "passage"}
+      {...stylex.props(
+        styles.bubble,
+        corner.bubble,
+        !!editor && styles.editing,
+      )}
+    >
+      {editor || children}
+    </div>
+  );
+}
+
+function SentMessageRoot({
+  labels,
+  preview,
+  children,
+}: {
+  labels: FoldLabels;
+  preview?: ReactNode;
+  children: string;
+}) {
+  return (
+    <div {...stylex.props(styles.sent, type.uiMd)}>
+      <MessageBubble>
+        <MessageBody labels={labels} preview={preview}>
+          <div data-copyable="" dir="auto" {...stylex.props(styles.words)}>
+            {children}
+          </div>
+        </MessageBody>
+      </MessageBubble>
+    </div>
+  );
+}
+
+export const SentMessage = Object.assign(SentMessageRoot, {
+  Bubble: MessageBubble,
+  Body: MessageBody,
+});

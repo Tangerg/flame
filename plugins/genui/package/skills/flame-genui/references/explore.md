@@ -8,14 +8,19 @@ available when none match. Show only new details below a selection.
 Every table header already sorts both ways. Exact decimal strings use
 `kind:"quantity"`. Use sort only for a derived ranking. The table menu copies all visible rows or the selected row as Markdown. Search and filter
 before totals, selection and actions. Show secondary details on demand.
+For a linked chart pass those same matching rows to
+`Plot("Distance (m)","site",[{kind:"bar",field:"distance",label:"Distance"}],matches)`.
+Plot includes a table. Use a separate DataTable only for an explicit
+side-by-side view, extra fields or independent ranking.
 
 ```a2ui render
-root = Column([query, table, detail])
-$/data/sites = [{site:"North", distance:"421.50", gate:"A"}, {site:"South", distance:"310.00", gate:"B"}]
+root = Column([query, count, table, detail])
 $/draft/query = ""
-$/draft/site = ""
 query = Search("Find a site", $/draft/query)
+$/data/sites = [{site:"North", distance:"421.50", gate:"A"}, {site:"South", distance:"310.00", gate:"B"}]
 matches = search($/data/sites, $/draft/query)
+count = Metric("Matching sites",aggregate(matches,"count"))
+$/draft/site = ""
 choice = {field:"site", value:$/draft/site}
 table = DataTable("Sites", [{field:"site", label:"Site", kind:"rowHeader"}, {field:"distance", label:"Distance (m)", kind:"quantity"}], matches, selection=choice)
 current = lookup(matches, choice)
@@ -63,15 +68,16 @@ byTeam = DataTable("Coverage", [{field:"key",label:"Team",kind:"rowHeader"},{fie
 • lookup(items, selection)
 • get(record, field)
 • DataTable(label, columns*, rows, selection?*, visible?)
-• Evidence(title, location, excerpt, child?*, visible?)
+• Plot(label, xField*, series*, rows, axis?*, selection?*, threshold?, band?*, visible?)  axis="category"|"number"|"time"
 • Search(label, value, placeholder?, weight?*, disabled?, visible?, checks?*)
-• ChoicePicker(label?, variant?*, options*, value, displayStyle?*, filterable?*, weight?*, disabled?, visible?, checks?*)  variant="multipleSelection"|"mutuallyExclusive"  displayStyle="checkbox"|"chips"
 • search(items, query)
-• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
-• sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
-• slice(items, start, end?)
-• contains(items, value)
-• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
 • groupBy(items, by, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
 • aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
+• sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
+• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
+• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
+• Evidence(title, location, excerpt, child?*, visible?)
+• ChoicePicker(label?, variant?*, options*, value, displayStyle?*, filterable?*, weight?*, disabled?, visible?, checks?*)  variant="multipleSelection"|"mutuallyExclusive"  displayStyle="checkbox"|"chips"
+• slice(items, start, end?)
+• contains(items, value)
 • formatDate(value, format)

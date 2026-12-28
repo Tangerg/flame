@@ -565,6 +565,12 @@ yield neither a provider throughput nor a proved provider completion. A
 reported zero, absent usage, and unknown cost are distinct. The usage of a Run,
 a Goal and a report adds up these calls.
 
+Runtime tries to shorten older history as the context fills. A protected
+message can use the available window. If the final input, including plugin
+changes, exceeds the selected model's capacity, the Run fails with
+`model_input_too_large` before that request reaches the provider. Shorten
+the message or select a model with a larger input window.
+
 A completed model call records the exchange and its usage. A conversation
 Run can still fail with `incomplete_output` when the final candidate has only
 reasoning or whitespace, or ends at a length or content filter boundary.
@@ -606,8 +612,11 @@ messages omit private reasoning text without changing the local conversation,
 message positions or tool exchanges. Export rejects opaque reasoning state and
 messages with no remaining portable part. Import rejects private reasoning.
 Run `activeMs` and `contextTokens` carry execution measurements. An Item can carry its
-closed question `fields`, Plan `proposal`, block-indexed `citations` or compaction
-`droppedMessages`. Omitted optional evidence adds no new activity or links. The selected
+closed question `fields`, Plan `proposal`, block-indexed `citations` or a
+`compaction`. A compaction names the number of original messages covered
+by its summary and carries any required `replay` messages. The archive retains
+the original messages at each Run boundary. A rollback or fork never applies
+a summary created after that boundary. The selected
 [Trajectory renderer](../plugins/trajectory/README.md) uses that graph for
 Markdown. The `trajectory` format is evidence for inspection only. It admits
 up to 100,000 source records and 64 MiB of stored input. Oversize exports

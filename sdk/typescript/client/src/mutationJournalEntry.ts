@@ -1,8 +1,9 @@
-import { canonicalJSON, cloneJSON } from "@frame/sdk/json";
+import { canonicalJSON } from "@frame/sdk/json";
 import {
   WIRE_METHOD_POLICY,
   wireMethodRequiresIdempotency,
   type WireMethodName,
+  type WireParams,
   type WireMutationMethodName,
 } from "@flame/runtime-client/methods";
 import { z } from "zod";
@@ -13,8 +14,9 @@ import type {
   HistoryProposal,
   RestorePreview,
 } from "@flame/runtime-client/wire";
-import { checkRequest } from "./request";
-import { validateWire } from "./generated/wire.validate.generated";
+import type { PluginDeliveryMethod } from "./request";
+import type { ContentUpload } from "./transport";
+import { validateMethodParams, validateWire } from "./generated/wire.validate.generated";
 import { MutationJournalError } from "./mutationJournalErrors";
 import { isIdempotencyKey } from "./idempotencyKey";
 
@@ -30,7 +32,16 @@ export const CREATE_TASK_WORKTREE = "tasks.create";
 export const APPLY_WORKTREE_HANDOFF = "tasks.handoff";
 export const RELEASE_TASK_WORKTREE = "tasks.release";
 
+export type CommandMethod = WireMutationMethodName | PluginDeliveryMethod;
 export type JournalMethod = WireMethodName | "content.stage";
+
+export type WireCommand = {
+  [M in CommandMethod]: { method: M; params: WireParams<M> };
+}[CommandMethod];
+
+export type JournalRequest =
+  | WireCommand
+  | { method: "content.stage"; params: Omit<ContentUpload, "data"> & { digest: string } };
 
 export type RuntimeCommandMethod = Exclude<
   WireMutationMethodName,
@@ -56,14 +67,7 @@ export function isRuntimeCommandMethod(value: unknown): value is RuntimeCommandM
 }
 
 function commandParams<M extends WireMethodName>(method: M) {
-  return z.custom<ReturnType<typeof checkRequest<M>>>((value) => {
-    try {
-      checkRequest(method, value);
-      return true;
-    } catch {
-      return false;
-    }
-  });
+  return z.custom<WireParams<M>>((value) => validateMethodParams(method, value).length === 0);
 }
 
 const runCommand = z.discriminatedUnion("operation", [
@@ -74,19 +78,14 @@ const runCommand = z.discriminatedUnion("operation", [
 
 export type RunCommand = z.infer<typeof runCommand>;
 
+function worktreeRequest<M extends WireMutationMethodName>(method: M) {
+  return z.strictObject({ method: z.literal(method), params: commandParams(method) });
+}
+
 const worktreeCommand = z.discriminatedUnion("method", [
-  z.strictObject({
-    method: z.literal(CREATE_TASK_WORKTREE),
-    params: commandParams(CREATE_TASK_WORKTREE),
-  }),
-  z.strictObject({
-    method: z.literal(APPLY_WORKTREE_HANDOFF),
-    params: commandParams(APPLY_WORKTREE_HANDOFF),
-  }),
-  z.strictObject({
-    method: z.literal(RELEASE_TASK_WORKTREE),
-    params: commandParams(RELEASE_TASK_WORKTREE),
-  }),
+  worktreeRequest(CREATE_TASK_WORKTREE),
+  worktreeRequest(APPLY_WORKTREE_HANDOFF),
+  worktreeRequest(RELEASE_TASK_WORKTREE),
 ]);
 
 export type WorktreeCommand = z.infer<typeof worktreeCommand>;
@@ -165,10 +164,9 @@ const journalCommand = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("history"),
     intent: reviewIntent,
-    request: z.strictObject({
-      method: z.enum(["history.restore", "history.fork", "history.rollback"]),
-      params: z.custom<Confirmation>((value) => validateWire("Confirmation", value).length === 0),
-    }),
+    confirmation: z.custom<Confirmation>(
+      (value) => validateWire("Confirmation", value).length === 0,
+    ),
   }),
   z.strictObject({
     kind: z.literal("plugin"),
@@ -221,26 +219,19 @@ export function commandMethod(command: JournalCommand): JournalMethod {
       return "content.stage";
     case "run":
       return `runs.${command.request.operation}`;
-    case "plugin":
-      return command.method;
     case "history":
+      return `history.${command.intent.kind}`;
     case "worktree":
       return command.request.method;
+    case "plugin":
     case "method":
       return command.method;
   }
 }
 
 export function runtimeCommandMethod(command: JournalCommand): RuntimeCommandMethod | undefined {
-  switch (command.kind) {
-    case "method":
-      return command.method;
-    case "history":
-    case "worktree":
-      return command.request.method;
-    default:
-      return undefined;
-  }
+  const method = commandMethod(command);
+  return isRuntimeCommandMethod(method) ? method : undefined;
 }
 
 export function validText(value: unknown, maximum: number): value is string {
@@ -252,76 +243,60 @@ export function decodeJournalEntry(value: unknown): JournalEntry | undefined {
   if (!admission.success) return undefined;
   const entry = admission.data;
   if (entry.expiresAt <= entry.createdAt) return undefined;
-  if (
-    entry.command.kind === "history" &&
-    entry.command.request.method !== `history.${entry.command.intent.kind}`
-  )
-    return undefined;
-  if (
-    (entry.command.kind === "run" ||
-      entry.command.kind === "history" ||
-      entry.command.kind === "worktree") &&
-    !matchesCommand(entry, commandMethod(entry.command), entry.command.request.params)
-  )
-    return undefined;
+  const { command } = entry;
+  const params =
+    command.kind === "history"
+      ? command.confirmation
+      : command.kind === "run" || command.kind === "worktree"
+        ? command.request.params
+        : undefined;
+  if (params && !matchesCommand(entry, commandMethod(command), params)) return undefined;
   return entry;
 }
 
 export function captureJournalCommand(
-  method: JournalMethod,
-  params: unknown,
+  request: JournalRequest,
   salt: string,
   intent: string | ReviewIntent | null,
 ): JournalCommand {
+  const { method, params } = request;
   switch (method) {
     case "content.stage":
       return { kind: "upload" };
     case "history.fork":
     case "history.rollback":
     case "history.restore":
-      if (!intent) return { kind: "method", method };
-      if (typeof intent === "string" || method !== `history.${intent.kind}`)
+      if (!intent || typeof intent === "string" || method !== `history.${intent.kind}`)
         throw new MutationJournalError("Incorrect history confirmation");
       return {
         kind: "history",
         intent,
-        request: { method, params: checkRequest(method, cloneJSON(params)) },
+        confirmation: params,
       };
     case "runs.start":
       return {
         kind: "run",
-        request: { operation: "start", params: checkRequest(method, cloneJSON(params)) },
+        request: { operation: "start", params },
       };
     case "runs.respond":
       return {
         kind: "run",
-        request: { operation: "respond", params: checkRequest(method, cloneJSON(params)) },
+        request: { operation: "respond", params },
       };
     case "runs.steer":
       return {
         kind: "run",
-        request: { operation: "steer", params: checkRequest(method, cloneJSON(params)) },
+        request: { operation: "steer", params },
       };
     case CREATE_TASK_WORKTREE:
-      return {
-        kind: "worktree",
-        request: { method, params: checkRequest(method, cloneJSON(params)) },
-      };
     case APPLY_WORKTREE_HANDOFF:
-      return {
-        kind: "worktree",
-        request: { method, params: checkRequest(method, cloneJSON(params)) },
-      };
     case RELEASE_TASK_WORKTREE:
-      return {
-        kind: "worktree",
-        request: { method, params: checkRequest(method, cloneJSON(params)) },
-      };
+      return { kind: "worktree", request };
     case "plugins.call":
     case "plugins.stream": {
       if (intent !== null && typeof intent !== "string")
         throw new MutationJournalError("Incorrect plugin intent");
-      const { source, operation, target } = checkRequest(method, cloneJSON(params));
+      const { source, operation, target } = params;
       return {
         kind: "plugin",
         method,

@@ -20,6 +20,8 @@ type processProgress struct {
 	Member          bool            `json:"member"`
 	Status          scoperun.Status `json:"status"`
 	PreparedEffects uint64          `json:"preparedEffects"`
+	// The previous call calibrates this process. Its usage stays on the model call.
+	InputAdjustment int64 `json:"inputAdjustment,omitzero"`
 }
 
 type interactionInputTarget struct {
@@ -49,14 +51,7 @@ func (p handoffProgress) member(id scoperun.ProcessID) (scoperun.ProcessID, bool
 	return scoperun.ProcessID{}, false
 }
 
-func (i *interactionSession) encodeInteractionHandoff(inspection scoperun.TreeInspection) (*interactionHandoffWire, error) {
-	progress := make(handoffProgress, len(inspection.Processes))
-	for _, snapshot := range inspection.Processes {
-		progress[snapshot.ID] = processProgress{
-			Member: !i.state.deployments.interactionChild(snapshot.Program),
-			Status: snapshot.Status, PreparedEffects: snapshot.Usage.PreparedEffects,
-		}
-	}
+func (i *interactionSession) handoff(inspection scoperun.TreeInspection, progress handoffProgress) *interactionHandoffWire {
 	wire := &interactionHandoffWire{Processes: progress}
 	for _, input := range i.pendingInputs(inspection) {
 		wait := input.WaitID()
@@ -70,7 +65,7 @@ func (i *interactionSession) encodeInteractionHandoff(inspection scoperun.TreeIn
 		wire.Inputs = append(wire.Inputs, wait)
 	}
 	slices.SortFunc(wire.Inputs, compareWaits)
-	return wire, nil
+	return wire
 }
 
 func compareWaits(a, b scoperun.WaitID) int { return strings.Compare(a.String(), b.String()) }

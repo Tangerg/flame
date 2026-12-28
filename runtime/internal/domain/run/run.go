@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -281,21 +280,6 @@ func (r Run) Terminate(termination Termination) (Run, error) {
 	}
 	r.updatedAt = termination.FinishedAt.UTC()
 	return r.withTermination(termination)
-}
-
-func (r Run) RebaseConversation(compaction conversation.Compaction) (Run, error) {
-	if !r.State().IsTerminal() || r.lineage.IsChild() {
-		return r, nil
-	}
-	count, known := r.MessageMark().Count()
-	if !known {
-		return Run{}, errors.New("run: terminal root Run has no message watermark")
-	}
-	mark, err := compaction.RebaseMessageMark(count)
-	if err != nil {
-		return Run{}, err
-	}
-	return r.WithMessageMark(mark)
 }
 
 func (r Run) WithMessageMark(messageMark int) (Run, error) {

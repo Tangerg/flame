@@ -42,6 +42,9 @@ import {
   tasks,
   local,
   streamingEdits,
+  streamingRows,
+  streamingFlow,
+  streamingReadings,
   forms,
   pickup,
   choices,
@@ -158,6 +161,18 @@ const examples: Record<string, string> = {
   numbers,
   scopes,
   stream: local,
+  "stream-flow": streamingFlow,
+  "stream-readings": streamingReadings,
+  "stream-rows":
+    streamingRows +
+    '$/draft/items = [{id:"west",name:"West",qty:3,done:false},{id:"north",name:"Updated",qty:4,done:false}]\n',
+  "stream-duplicate":
+    streamingRows +
+    '$/draft/items = [{id:"north",name:"West",qty:3,done:false},{id:"north",name:"Updated",qty:4,done:false}]\n',
+  "stream-removed": streamingRows + '$/draft/items = [{id:"west",name:"West",qty:3,done:false}]\n',
+  "stream-unkeyed":
+    'root = List(_template($/draft/items, item))\n$/draft/items = [{name:"First"},{name:"Second"}]\nitem = TextField("Item",$name)\n$/draft/items = [{name:"Other"}]\n',
+  "stream-invalid-tail": streamingEdits + 'note2 = Text("Discard the incomplete line',
   "stream-edits": streamingEdits,
   "stream-invalid": streamingEdits + 'extra = Text("Unreachable")\n',
   "stream-conflict": streamingEdits + '$/draft/seats = [{name:"Not a count"}]\n',
@@ -193,6 +208,8 @@ function Document({
   const { length, status } = arrival;
   const running = status === "running";
   const closed = length === text.length;
+  const lineEnd = query.has("lines") ? text.indexOf("\n", length) : -1;
+  const next = lineEnd < 0 ? Math.min(length + 100, text.length) : lineEnd + 1;
   const [context, setContext] = useState<SessionComponentContext>();
   useLayoutEffect(() => {
     // Each Activity activation captures fresh capabilities, just like an installed component.
@@ -227,7 +244,7 @@ function Document({
       {streaming && (
         <>
           <Button
-            onClick={() => setArrival({ length: Math.min(length + 100, text.length), status })}
+            onClick={() => setArrival({ length: next, status })}
             disabled={!running || closed}
           >
             Next chunk

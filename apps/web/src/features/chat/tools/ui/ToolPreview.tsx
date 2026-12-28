@@ -8,17 +8,19 @@ import {
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { ToolInspector, ToolResultLayout } from "@/features/chat/tools/ui/ToolInspector";
 import { useCallback, type ReactNode } from "react";
-import { useContentVisible, vocab } from "@flame/ui";
+import { PatchPreview, useContentVisible, vocab } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { ToolText } from "@/ui/agent/index";
 import {
   builtinToolName,
+  reviewFileName,
   toolFileChanges,
   toolArguments,
 } from "@/features/agent/public/messagePresentation";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { searchToolResult } from "@/features/chat/public/tools/toolResult";
-import { ToolFileChanges } from "@/features/chat/tools/ui/ToolFileChanges";
+import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
+import { useT, type Translate } from "@/lib/i18n/index";
 import { ToolMatches } from "@/features/chat/tools/ui/ToolMatches";
 import { ToolReadLines } from "@/features/chat/tools/ui/ToolReadLines";
 import { ToolReply } from "@/features/chat/tools/ui/ToolReply";
@@ -101,11 +103,22 @@ export function InlineToolResult({
 }
 
 /** How Flame shows the results it can tell more about than their text. */
-function ownResult(tool: ToolCall): ReactNode {
+function ownResult(tool: ToolCall, t: Translate, root?: string): ReactNode {
   const name = builtinToolName(tool);
   const changes = toolFileChanges(tool);
   if (changes.length > 0 && (name === "apply_patch" || changes.some((file) => file.patch)))
-    return <ToolFileChanges changes={changes} />;
+    return (
+      <PatchPreview
+        omitSingleHeading
+        files={changes.map((change) => ({
+          ...reviewFileName(t, change, root),
+          added: change.added,
+          removed: change.removed,
+          patch: change.patch,
+          excerpt: change.excerpt,
+        }))}
+      />
+    );
   if (name === "delegate_task") {
     const text = tool.status === "ok" ? tool.result : toolArguments(tool)?.instructions;
     return typeof text === "string" && text ? <ToolReply text={text} /> : undefined;
@@ -127,7 +140,9 @@ export function ToolPreview({
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
   const match = toolRenderers(renderers, tool);
   const { renderer, control } = useRendererChoice("tool", match?.target, match?.candidates ?? []);
-  const own = raw || renderer ? undefined : ownResult(tool);
+  const t = useT();
+  const root = useToolPathRoot();
+  const own = raw || renderer ? undefined : ownResult(tool, t, root);
   const declined = tool.status === "denied" || tool.status === "canceled";
   // Flame's own view shows what a failed call was about, not what it returned.
   const reason =

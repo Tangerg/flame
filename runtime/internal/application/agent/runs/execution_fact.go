@@ -183,11 +183,8 @@ func (t ToolCallPrepared) validate() error {
 }
 
 type CompactionBoundary struct {
-	Rewrite *conversation.Compaction
 	executionFactBase
-	Summary        string
-	MessagesBefore int
-	MessagesAfter  int
+	Compaction conversation.Compaction
 }
 
 type MemberInterruption struct {

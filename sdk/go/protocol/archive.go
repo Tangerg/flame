@@ -71,7 +71,12 @@ type ArchiveItem struct {
 	FinishedAt time.Time          `json:"finishedAt"`
 	Body       ItemBody           `json:"body"`
 
-	DroppedMessages int `json:"droppedMessages,omitzero"`
+	Compaction *ArchiveCompaction `json:"compaction,omitzero"`
+}
+
+type ArchiveCompaction struct {
+	CoveredMessages int              `json:"coveredMessages"`
+	Replay          []jsontext.Value `json:"replay,omitempty"`
 }
 
 type ModelMessage struct {

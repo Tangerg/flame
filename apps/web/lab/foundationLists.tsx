@@ -2,6 +2,7 @@ import { Search } from "@flame/icons/react";
 import {
   Button,
   FilterBar,
+  ChoiceMenu,
   FilterMenu,
   ListRow,
   RecordGroup,
@@ -76,7 +77,7 @@ function Filters({ model }: { model: ReturnType<typeof useFormats> }) {
       label={count ? copy.filterFormats + " (" + count + ")" : copy.filterFormats}
       isActive={count > 0}
     >
-      <FilterMenu.Choice
+      <ChoiceMenu.Group
         label={copy.formatTypes}
         value={scope}
         options={options}

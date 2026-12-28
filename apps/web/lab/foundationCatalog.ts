@@ -161,6 +161,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.SelectExample })),
   },
   {
+    id: "choice-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ChoiceList", "zh-CN": "选项列表 ChoiceList" },
+    summary: {
+      en: "Pick a numbered option, toggle several items or inspect a pending selection.",
+      "zh-CN": "按数字选择，切换多项，或查看等待生效的选项。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/choice-list.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.numbered, views.multiple, views.pending],
+    load: () =>
+      import("./foundationChoices").then((module) => ({ default: module.ChoiceListExample })),
+  },
+  {
+    id: "choice-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ChoiceField", "zh-CN": "可筛选的选择项 ChoiceField" },
+    summary: {
+      en: "Narrow the options without losing selections, or switch to compact choices.",
+      "zh-CN": "筛选时保留已选项，或用紧凑布局选择。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/choice-field.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.searched, views.compact, views.multiple, views.invalid],
+    load: () =>
+      import("./foundationChoices").then((module) => ({ default: module.ChoiceFieldExample })),
+  },
+  {
     id: "segmented-control",
     kind: "component",
     panel: "foundation",
@@ -534,6 +568,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationNote").then((module) => ({ default: module.MoreMenuExample })),
   },
   {
+    id: "choice-menu",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ChoiceMenu", "zh-CN": "单选菜单 ChoiceMenu" },
+    summary: {
+      en: "Switch the current item and keep short details in the menu.",
+      "zh-CN": "切换当前项，展开时查看每项的简短信息。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/choice-menu.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.withDetails, views.pending],
+    load: () =>
+      import("./foundationOverlays").then((module) => ({ default: module.ChoiceMenuExample })),
+  },
+  {
     id: "dropdown",
     kind: "component",
     panel: "foundation",
@@ -672,6 +723,57 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationLists").then((module) => ({ default: module.SearchListExample })),
   },
   {
+    id: "record-entry",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RecordEntry", "zh-CN": "可打开的记录 RecordEntry" },
+    summary: {
+      en: "Open a record or use a separate action without activating the row.",
+      "zh-CN": "打开记录，或单独使用行尾操作。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/record-entry.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.row, views.menu, views.disabled],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.RecordEntryExample })),
+  },
+  {
+    id: "day-sections",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "DaySections", "zh-CN": "按日分组 DaySections" },
+    summary: {
+      en: "Expand entries grouped by local date, with minute or second precision.",
+      "zh-CN": "按本地日期查看记录，展开正文，切换两种时间精度。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/day-sections.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.minutes, views.seconds],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.DaySectionsExample })),
+  },
+  {
+    id: "record-panel",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RecordPanel", "zh-CN": "列表与详情 RecordPanel" },
+    summary: {
+      en: "Open a row, return to it or remove it and continue at the next record.",
+      "zh-CN": "从列表或链接打开详情，返回原行或移除后继续阅读。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/record-panel.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.direct],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.RecordPanelExample })),
+  },
+  {
     id: "records",
     kind: "component",
     panel: "foundation",
@@ -737,6 +839,114 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.filtered, views.noMatches, views.retry, views.list],
     load: () =>
       import("./foundationFiles").then((module) => ({ default: module.FileFilterExample })),
+  },
+  {
+    id: "conversation",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Conversation", "zh-CN": "对话 Conversation" },
+    summary: {
+      en: "Read and write locally, or draft a message while a request awaits an answer.",
+      "zh-CN": "在本地读写消息，有待答请求时仍可起草下一条。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/conversation.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.plain, views.held],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.ConversationExample,
+      })),
+  },
+  {
+    id: "transcript",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Transcript", "zh-CN": "对话记录 Transcript" },
+    summary: {
+      en: "Read back through messages and jump to the latest reply.",
+      "zh-CN": "向上回看消息，或跳到最新回复。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/conversation.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.scrolling, views.plain, views.loading],
+    load: () =>
+      import("./foundationConversation").then((module) => ({ default: module.TranscriptExample })),
+  },
+  {
+    id: "sent-message",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SentMessage", "zh-CN": "已发消息 SentMessage" },
+    summary: {
+      en: "Read a long message, switch between summary and original, or edit in place.",
+      "zh-CN": "展开长消息，在摘要与原文之间切换，或就地编辑。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/sent-message.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.folding, views.summary, views.editable],
+    load: () =>
+      import("./foundationConversation").then((module) => ({ default: module.SentMessageExample })),
+  },
+  {
+    id: "message-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "MessageField", "zh-CN": "消息输入 MessageField" },
+    summary: {
+      en: "Send with Enter, insert a line with Shift+Enter or stop an active task.",
+      "zh-CN": "回车发送，Shift + 回车换行，或停止当前任务。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/message-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.running, views.held, views.pending],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.MessageFieldExample,
+      })),
+  },
+  {
+    id: "activity-line",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ActivityLine", "zh-CN": "操作记录 ActivityLine" },
+    summary: {
+      en: "Read a command, inspect a file or expand a failure.",
+      "zh-CN": "查看命令和文件，展开失败详情。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/activity-line.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.running, views.warning],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.ActivityLineExample,
+      })),
+  },
+  {
+    id: "request-card",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RequestCard", "zh-CN": "待答问题 RequestCard" },
+    summary: {
+      en: "Turn between questions, collapse a draft or review a long request with its actions in reach.",
+      "zh-CN": "切换问题、收起草稿，或在滚动长内容时操作底部按钮。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/request-card.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.paged, views.plain, views.scrolling, views.pending],
+    load: () =>
+      import("./foundationRequests").then((module) => ({ default: module.RequestCardExample })),
   },
   {
     id: "attachment-chip",
@@ -948,6 +1158,39 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationData").then((module) => ({ default: module.StatSwitchExample })),
   },
   {
+    id: "metric-trend",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "MetricTrend", "zh-CN": "指标趋势 MetricTrend" },
+    summary: {
+      en: "Switch the measure, preview a day and select it to keep its figures.",
+      "zh-CN": "切换指标，移动到某天预览，选中后保留当天的读数。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/metric-trend.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.plain, views.pinnedPoint, views.singlePoint],
+    load: () =>
+      import("./foundationPlots").then((module) => ({ default: module.MetricTrendExample })),
+  },
+  {
+    id: "plot",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Plot", "zh-CN": "交互图表 Plot" },
+    summary: {
+      en: "Read a gap in a line, compare intervals and inspect a compact series.",
+      "zh-CN": "查看折线的缺口、比较区间，或逐点查看紧凑图。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/plot.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.gaps, views.intervals, views.compact],
+    load: () => import("./foundationPlots").then((module) => ({ default: module.PlotExample })),
+  },
+  {
     id: "code-block",
     kind: "component",
     panel: "foundation",
@@ -962,6 +1205,22 @@ export const foundationStories: readonly LabStory[] = [
     height: READING_HEIGHT,
     variants: [views.short, views.long],
     load: () => import("./foundationReading").then((module) => ({ default: module.CodeExample })),
+  },
+  {
+    id: "find-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FindBar", "zh-CN": "页内查找 FindBar" },
+    summary: {
+      en: "Step through matches, try forward-only search or type while a reader loads.",
+      "zh-CN": "前后定位匹配项，试用单向查找和加载时输入。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/find-bar.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.matches, views.forward, views.pending],
+    load: () => import("./foundationFind").then((module) => ({ default: module.FindBarExample })),
   },
   {
     id: "code-menu",
@@ -979,6 +1238,40 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.line, views.short],
     load: () =>
       import("./foundationReview").then((module) => ({ default: module.CodeMenuExample })),
+  },
+  {
+    id: "patch-preview",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "PatchPreview", "zh-CN": "改动预览 PatchPreview" },
+    summary: {
+      en: "Read a patch, collapse a file or inspect a rename.",
+      "zh-CN": "阅读补丁、折起单个文件，查看改名前后的路径。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/file-edit.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.oneFile, views.inline],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.PatchPreviewExample })),
+  },
+  {
+    id: "file-edit",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileEdit", "zh-CN": "编辑预览 FileEdit" },
+    summary: {
+      en: "Compare proposed text with an excerpt, a new file or unchanged text.",
+      "zh-CN": "对照一段文字的修改，或查看新建和内容未变的文件。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/file-edit.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.excerpt, views.newFile, views.unchanged],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.FileEditExample })),
   },
   {
     id: "review-controls",
@@ -1013,6 +1306,91 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.list, views.scrolling],
     load: () =>
       import("./foundationReview").then((module) => ({ default: module.ReviewJumpExample })),
+  },
+  {
+    id: "review-body",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ReviewBody", "zh-CN": "文件对比 ReviewBody" },
+    summary: {
+      en: "Collapse a patch while editing and return to the same draft.",
+      "zh-CN": "编辑时折起文件，再展开接着写。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/review.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.split],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.ReviewBodyExample })),
+  },
+  {
+    id: "review-note",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ReviewNote", "zh-CN": "行内评论 ReviewNote" },
+    summary: {
+      en: "Read a comment in place or with its file and line number.",
+      "zh-CN": "查看行内评论或带文件和行号的评论。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/review-note.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.inline, views.editable],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.ReviewNoteExample })),
+  },
+  {
+    id: "review-note-editor",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ReviewNoteEditor", "zh-CN": "评论编辑器 ReviewNoteEditor" },
+    summary: {
+      en: "Edit, cancel an untouched comment or save with Ctrl or ⌘ and Enter.",
+      "zh-CN": "试写评论，用 Esc 退出未修改的评论，按 Ctrl 或 ⌘ 加回车保存。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/review-note.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.empty, views.retained, views.pending],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.ReviewNoteEditorExample })),
+  },
+  {
+    id: "passage-reader",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "PassageReader", "zh-CN": "原文选段 PassageReader" },
+    summary: {
+      en: "Select text, extend a line range with Shift or follow an existing selection.",
+      "zh-CN": "拖选文字、按住 Shift 扩选行，或定位到已有选段。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/passage-reader.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.range, views.plain, views.characters],
+    load: () =>
+      import("./foundationSelection").then((module) => ({ default: module.PassageReaderExample })),
+  },
+  {
+    id: "selection-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SelectionBar", "zh-CN": "选区操作 SelectionBar" },
+    summary: {
+      en: "Change the selection, inspect it and clear it to return to the source.",
+      "zh-CN": "调整选择并查看内容，清除后回到原处。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/selection-bar.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.disabled],
+    load: () =>
+      import("./foundationSelection").then((module) => ({ default: module.SelectionBarExample })),
   },
   {
     id: "markdown",

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
@@ -32,8 +33,7 @@ type transcriptItemPayload struct {
 	Approval               *approval.Resolution       `json:"approval,omitzero"`
 	Failure                *toolFailurePayload        `json:"failure,omitzero"`
 	AcknowledgedAt         *int64                     `json:"acknowledgedAt,omitzero"`
-	Summary                string                     `json:"summary,omitempty"`
-	DroppedMessages        int                        `json:"droppedMessages,omitzero"`
+	Compaction             *conversation.Compaction   `json:"compaction,omitzero"`
 }
 
 type questionPayload struct {
@@ -69,7 +69,7 @@ func newTranscriptItemPayload(item transcript.Item) (transcriptItemPayload, erro
 	case transcript.QuestionBody:
 		payload.Question = new(questionPayload(variant.Question))
 	case transcript.CompactionBody:
-		payload.Summary, payload.DroppedMessages = variant.Summary, variant.DroppedMessages
+		payload.Compaction = &variant.Compaction
 	case transcript.ToolCallBody:
 		payload.recordToolCall(variant)
 	default:
@@ -112,7 +112,10 @@ func (payload transcriptItemPayload) snapshot() (transcript.ItemSnapshot, error)
 		}
 		snapshot.Body = transcript.QuestionBody{Question: transcript.Question(*payload.Question)}
 	case transcript.Compaction:
-		snapshot.Body = transcript.CompactionBody{Summary: payload.Summary, DroppedMessages: payload.DroppedMessages}
+		if payload.Compaction == nil {
+			return transcript.ItemSnapshot{}, errors.New("compaction item has no summary")
+		}
+		snapshot.Body = transcript.CompactionBody{Compaction: *payload.Compaction}
 	case transcript.ToolCall:
 		call, err := payload.toolCall()
 		if err != nil {

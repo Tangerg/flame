@@ -3,73 +3,66 @@ package conversation
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/Tangerg/scope/core/chat"
 )
 
+// Compaction describes a prefix of the original conversation. The transcript
+// item that records it determines whether a fork or rollback can see it.
 type Compaction struct {
-	expectedCount int
-	cutoff        int
-	prefixAfter   int
-	replacement   []chat.Message
+	Summary         string         `json:"summary"`
+	CoveredMessages int            `json:"coveredMessages"`
+	Replay          []chat.Message `json:"replay,omitempty"`
 }
 
-func NewCompaction(expectedCount, cutoff, prefixAfter int, messages []chat.Message) (Compaction, error) {
-	switch {
-	case expectedCount < 0:
-		return Compaction{}, errors.New("conversation: compaction expected count must not be negative")
-	case cutoff < 0 || cutoff > expectedCount:
-		return Compaction{}, fmt.Errorf("conversation: compaction cutoff %d is outside [0,%d]", cutoff, expectedCount)
-	case prefixAfter < 0:
-		return Compaction{}, errors.New("conversation: compaction replacement prefix must not be negative")
-	case cutoff == 0 && prefixAfter != 0:
-		return Compaction{}, errors.New("conversation: content-only compaction cannot introduce a replacement prefix")
-	case cutoff > 0 && prefixAfter == 0:
-		return Compaction{}, errors.New("conversation: folded compaction requires a replacement prefix")
+func (c Compaction) Validate() error {
+	if c.CoveredMessages < 1 {
+		return errors.New("conversation: compaction must cover at least one message")
 	}
-	if err := ValidateMessages(messages); err != nil {
-		return Compaction{}, err
+	if c.Summary == "" || strings.TrimSpace(c.Summary) != c.Summary {
+		return errors.New("conversation: compaction requires a nonempty trimmed summary")
 	}
-	wantCount := prefixAfter + expectedCount - cutoff
-	if len(messages) != wantCount {
-		return Compaction{}, fmt.Errorf(
-			"conversation: compaction replacement has %d messages, want %d",
-			len(messages), wantCount,
-		)
+	if len(c.Replay) > 0 {
+		if err := chat.ValidateTranscript(c.Replay); err != nil {
+			return fmt.Errorf("conversation: compaction replay: %w", err)
+		}
 	}
-	return Compaction{
-		expectedCount: expectedCount,
-		cutoff:        cutoff,
-		prefixAfter:   prefixAfter,
-		replacement:   cloneMessages(messages),
-	}, nil
+	return nil
 }
 
-func (c Compaction) RebaseMessageMark(mark int) (int, error) {
-	if mark < 0 || mark > c.expectedCount {
-		return 0, fmt.Errorf(
-			"conversation: message watermark %d is outside [0,%d]",
-			mark, c.expectedCount,
-		)
+func (c Compaction) Clone() Compaction {
+	c.Replay = slices.Clone(c.Replay)
+	for i := range c.Replay {
+		c.Replay[i] = c.Replay[i].Clone()
 	}
-	if mark == 0 || c.cutoff == 0 {
-		return mark, nil
-	}
-	if mark <= c.cutoff {
-		return c.prefixAfter, nil
-	}
-	return c.prefixAfter + mark - c.cutoff, nil
+	return c
 }
 
-func (c Compaction) ExpectedCount() int       { return c.expectedCount }
-func (c Compaction) Cutoff() int              { return c.cutoff }
-func (c Compaction) PrefixAfter() int         { return c.prefixAfter }
-func (c Compaction) Messages() []chat.Message { return cloneMessages(c.replacement) }
+// View borrows its messages. Callers that change parts must first copy them.
+type View struct {
+	Prefix *Compaction
+	Recent []chat.Message
+}
 
-func cloneMessages(messages []chat.Message) []chat.Message {
-	cloned := make([]chat.Message, len(messages))
-	for index, message := range messages {
-		cloned[index] = message.Clone()
+func (v View) Messages() []chat.Message {
+	if v.Prefix == nil {
+		return v.Recent
 	}
-	return cloned
+	summary := chat.NewSystemMessage("[Earlier conversation summary]\n" + v.Prefix.Summary)
+	return slices.Concat([]chat.Message{summary}, v.Prefix.Replay, v.Recent)
+}
+
+// The new summary takes in the previous one and its replay as a unit.
+// Count only additional original messages beyond that prefix.
+func (v View) CoveredThrough(cutoff int) (int, error) {
+	if v.Prefix == nil {
+		return cutoff, nil
+	}
+	additional := cutoff - 1 - len(v.Prefix.Replay)
+	if additional < 0 {
+		return 0, errors.New("conversation: compaction cuts through the previous replay")
+	}
+	return v.Prefix.CoveredMessages + additional, nil
 }

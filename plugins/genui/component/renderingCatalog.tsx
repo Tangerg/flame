@@ -41,16 +41,21 @@ import {
   Tabs,
   TileGrid,
   Separator,
-  Skeleton,
 } from "@flame/ui";
 import {
   catalogFunctions,
   createCatalog,
   fieldValueSchemas,
   trustedComponentApis,
+  type Pending,
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/validation";
 import { text, useDisplay, usePreference, type Renderers } from "./display";
+import {
+  pendingFieldHeight,
+  PendingView,
+  ReadingBoundary,
+} from "./presentation";
 import { controls } from "./controls";
 import { readings, tileInlineSize } from "./readings";
 import { diagram } from "./diagram";
@@ -130,15 +135,19 @@ const justification = {
   stretch: "stretch",
 } as const;
 
-function createReactComponents<Components extends Record<string, ComponentApi>>(
-  components: Components,
-  renderers: Renderers<Components>,
-) {
+function createReactComponents<
+  Components extends Record<
+    string,
+    ComponentApi & { pending?: Pending | "button" }
+  >,
+>(components: Components, renderers: Renderers<Components>) {
   const implementations: ReactCatalogComponent[] = [];
   for (const name in components) {
     const Render = renderers[name];
+    const { pending } = components[name];
     const entry = createComponentImplementation(components[name], (options) => {
       const { props, context } = options;
+      const { bindings, readOnly, t } = useDisplay();
       const { properties } = context.componentModel;
       if (
         properties.visible !== undefined &&
@@ -152,7 +161,26 @@ function createReactComponents<Components extends Record<string, ComponentApi>>(
         (!("text" in props) || props.text == null)
       )
         return null;
-      return createElement(Render, options);
+      if (
+        pending &&
+        pending !== "button" &&
+        !bindings?.isReady(context.componentModel.id, context.dataContext.path)
+      )
+        return readOnly ? null : <PendingView kind={pending} values={props} />;
+      const disabled =
+        readOnly &&
+        (pending === "button" ||
+          fieldValueSchemas.has(context.componentModel.type));
+      return (
+        <ReadingBoundary value={props} fallback={t("data.unavailable")}>
+          {createElement(
+            Render,
+            disabled
+              ? { ...options, props: { ...props, disabled: true } }
+              : options,
+          )}
+        </ReadingBoundary>
+      );
     });
     const View = entry.view;
     if (!View) throw new Error("genui: a resolved component view is required");
@@ -161,29 +189,10 @@ function createReactComponents<Components extends Record<string, ComponentApi>>(
       view(options) {
         const { node } = options;
         const surface = useA2uiSurface();
-        const { bindings } = useDisplay();
         useLayoutEffect(() => {
           if (surface && node.componentId === surface.rootId)
             return bindFields(surface.dataModel, node);
         }, [node, surface]);
-        if (
-          !bindings?.closed &&
-          (!bindings?.ready.has(node.componentId) || node.dataPath !== "/") &&
-          (fieldValueSchemas.has(node.type) ||
-            name === "dialog" ||
-            name === "diff" ||
-            name === "tabs" ||
-            name === "disclosure" ||
-            name === "diagram" ||
-            name === "metric" ||
-            name === "facts" ||
-            name === "sentence" ||
-            name === "dataTable" ||
-            name === "plot" ||
-            name === "sparkline")
-        ) {
-          return <Skeleton aria-busy="true" style={{ height: "2rem" }} />;
-        }
         return <View {...options} />;
       },
     });
@@ -309,22 +318,46 @@ const components = createReactComponents(trustedComponentApis, {
       <InlineMarkdown>{text(props.text)}</InlineMarkdown>
     </span>
   ),
-  row: ({ props, buildChild }) => (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        flexGrow: props.weight,
-        maxWidth: "100%",
-        justifyContent: justification[props.justify ?? "start"],
-        alignItems: props.align,
-        gap: spacing[props.gap ?? "normal"],
-        minWidth: 0,
-      }}
-    >
-      {useChildren(props.children, buildChild)}
-    </div>
-  ),
+  row: ({ props, buildChild, context }) => {
+    const { bindings, readOnly } = useDisplay();
+    const { surface, path } = context.dataContext;
+    const graph = surface?.componentsModel;
+    let minHeight: string | undefined;
+    // A compact editor may arrive first in every repeated row. A late
+    // labeled field would move the focused control once for each earlier row.
+    if (graph && path !== "/" && bindings && !bindings.closed && !readOnly) {
+      const children = graph.getChildIds(context.componentModel.id);
+      if (
+        children.some((id) => !graph.has(id)) &&
+        children.some((id) => {
+          const child = graph.get(id);
+          return (
+            child &&
+            fieldValueSchemas.has(child.type) &&
+            bindings.isReady(id, path)
+          );
+        })
+      )
+        minHeight = pendingFieldHeight;
+    }
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          flexGrow: props.weight,
+          maxWidth: "100%",
+          justifyContent: justification[props.justify ?? "start"],
+          alignItems: props.align,
+          gap: spacing[props.gap ?? "normal"],
+          minHeight,
+          minWidth: 0,
+        }}
+      >
+        {useChildren(props.children, buildChild)}
+      </div>
+    );
+  },
   column: ({ props, buildChild }) => (
     <div
       style={{
@@ -388,7 +421,12 @@ const components = createReactComponents(trustedComponentApis, {
               <Tabs.Tab
                 key={index}
                 value={index}
-                disabled={!bindings?.ready.has(declared[index].child)}
+                disabled={
+                  !bindings?.isReady(
+                    declared[index].child,
+                    context.dataContext.path,
+                  )
+                }
               >
                 {text(tab.title)}
                 <Tabs.Indicator />

@@ -139,17 +139,34 @@ const interaction = {
   ...visibility,
 };
 
-function view<Shape extends z.ZodRawShape>(api: {
-  name: string;
-  schema: z.ZodObject<Shape, "strict">;
-}) {
-  return { name: api.name, schema: api.schema.extend(visibility) };
+export type Pending =
+  | "field"
+  | "line"
+  | "section"
+  | "table"
+  | "metric"
+  | "plot"
+  | "sparkline"
+  | "diagram"
+  | "diff";
+
+function view<Shape extends z.ZodRawShape>(
+  api: {
+    name: string;
+    schema: z.ZodObject<Shape, "strict">;
+  },
+  pending?: Pending,
+) {
+  return { name: api.name, schema: api.schema.extend(visibility), pending };
 }
-function control<Shape extends z.ZodRawShape>(api: {
-  name: string;
-  schema: z.ZodObject<Shape, "strict">;
-}) {
-  return { name: api.name, schema: api.schema.extend(interaction) };
+function control<Shape extends z.ZodRawShape>(
+  api: {
+    name: string;
+    schema: z.ZodObject<Shape, "strict">;
+  },
+  pending: Pending | "button" = "field",
+) {
+  return { name: api.name, schema: api.schema.extend(interaction), pending };
 }
 
 const tone = z.enum(["default", "accent", "success", "warning", "danger"]);
@@ -228,7 +245,7 @@ const inputs = {
         .optional(),
     }),
   }),
-  checkbox: control(CheckBoxApi),
+  checkbox: control(CheckBoxApi, "line"),
   slider: control({
     name: SliderApi.name,
     schema: SliderApi.schema.extend({
@@ -237,7 +254,7 @@ const inputs = {
       handle: sliderHandle.optional(),
     }),
   }),
-  switch: control({ name: "Switch", schema: CheckBoxApi.schema }),
+  switch: control({ name: "Switch", schema: CheckBoxApi.schema }, "line"),
   choicePicker: control(ChoicePickerApi),
   dateTimeInput: control({
     name: DateTimeInputApi.name,
@@ -280,9 +297,9 @@ export const trustedComponentApis = {
   list: view(ListApi),
   card: view(CardApi),
   divider: view(DividerApi),
-  button: control(ButtonApi),
-  tabs: view(TabsApi),
-  dialog: view(DialogApi),
+  button: control(ButtonApi, "button"),
+  tabs: view(TabsApi, "section"),
+  dialog: view(DialogApi, "section"),
   operationResult: view({
     name: "OperationResult",
     schema: z
@@ -292,64 +309,76 @@ export const trustedComponentApis = {
       })
       .strict(),
   }),
-  dataTable: view(DataTableApi),
-  plot: view({ name: "Plot", schema: plot }),
-  sparkline: view({
-    name: "Sparkline",
-    schema: z
-      .object({
-        label,
-        xField: rowField,
-        valueField: rowField,
-        rows: plot.shape.rows,
-        selection,
-        threshold: plot.shape.threshold,
-      })
-      .strict(),
-  }),
-  diff: view({
-    name: "Diff",
-    schema: z
-      .object({
-        label,
-        original: DynamicStringSchema,
-        revised: DynamicStringSchema,
-        language: z
-          .string()
-          .regex(/^[a-zA-Z0-9_+-]+$/)
-          .optional()
-          .describe("File extension for code. Omit for prose."),
-      })
-      .strict(),
-  }),
-  diagram: view({ name: "Diagram", schema: diagramSchema }),
-  sentence: view({
-    name: "Sentence",
-    schema: z
-      .object({
-        parts: z
-          .array(DynamicStringSchema.or(DynamicNumberSchema))
-          .min(1)
-          .describe(
-            "Ordered text, bindings and numeric or text expressions. Include literal spaces and units.",
-          ),
-      })
-      .strict(),
-  }),
-  facts: view({
-    name: "Facts",
-    schema: z
-      .object({
-        entries: z
-          .array(reading.extend({ label }))
-          .min(1)
-          .describe(
-            "Related scalar readings copied together, each with an optional unit.",
-          ),
-        layout: z.enum(["columns", "rows"]).optional(),
-      })
-      .strict(),
-  }),
+  dataTable: view(DataTableApi, "table"),
+  plot: view({ name: "Plot", schema: plot }, "plot"),
+  sparkline: view(
+    {
+      name: "Sparkline",
+      schema: z
+        .object({
+          label,
+          xField: rowField,
+          valueField: rowField,
+          rows: plot.shape.rows,
+          selection,
+          threshold: plot.shape.threshold,
+        })
+        .strict(),
+    },
+    "sparkline",
+  ),
+  diff: view(
+    {
+      name: "Diff",
+      schema: z
+        .object({
+          label,
+          original: DynamicStringSchema,
+          revised: DynamicStringSchema,
+          language: z
+            .string()
+            .regex(/^[a-zA-Z0-9_+-]+$/)
+            .optional()
+            .describe("File extension for code. Omit for prose."),
+        })
+        .strict(),
+    },
+    "diff",
+  ),
+  diagram: view({ name: "Diagram", schema: diagramSchema }, "diagram"),
+  sentence: view(
+    {
+      name: "Sentence",
+      schema: z
+        .object({
+          parts: z
+            .array(DynamicStringSchema.or(DynamicNumberSchema))
+            .min(1)
+            .describe(
+              "Ordered text, bindings and numeric or text expressions. Include literal spaces and units.",
+            ),
+        })
+        .strict(),
+    },
+    "line",
+  ),
+  facts: view(
+    {
+      name: "Facts",
+      schema: z
+        .object({
+          entries: z
+            .array(reading.extend({ label }))
+            .min(1)
+            .describe(
+              "Related scalar readings copied together, each with an optional unit.",
+            ),
+          layout: z.enum(["columns", "rows"]).optional(),
+        })
+        .strict(),
+    },
+    "metric",
+  ),
   evidence: view(EvidenceApi),
   grid: view({
     name: "Grid",
@@ -361,10 +390,13 @@ export const trustedComponentApis = {
       })
       .strict(),
   }),
-  disclosure: view({
-    name: "Disclosure",
-    schema: DialogApi.schema.extend({ expanded: z.boolean().optional() }),
-  }),
+  disclosure: view(
+    {
+      name: "Disclosure",
+      schema: DialogApi.schema.extend({ expanded: z.boolean().optional() }),
+    },
+    "section",
+  ),
   icon: view({
     name: "Icon",
     schema: z.object({ name: iconNames, label: label.optional() }).strict(),
@@ -389,42 +421,51 @@ export const trustedComponentApis = {
     name: "ButtonGroup",
     schema: z.object({ children: ChildListSchema, label }).strict(),
   }),
-  metric: view({
-    name: "Metric",
-    schema: z
-      .object({
-        label,
-        ...reading.shape,
-        baseline: z
-          .object({ label, value: level })
-          .strict()
-          .optional()
-          .describe(
-            "Show the signed change from this labeled value in the same unit.",
-          ),
-      })
-      .strict(),
-  }),
-  meter: view({
-    name: "Meter",
-    schema: z
-      .object({
-        label,
-        value: DynamicNumberSchema,
-        max: DynamicNumberSchema.describe("The total for this share."),
-      })
-      .strict(),
-  }),
-  progressIndicator: view({
-    name: "ProgressIndicator",
-    schema: z
-      .object({
-        label,
-        value: DynamicNumberSchema,
-        max: DynamicNumberSchema.optional(),
-      })
-      .strict(),
-  }),
+  metric: view(
+    {
+      name: "Metric",
+      schema: z
+        .object({
+          label,
+          ...reading.shape,
+          baseline: z
+            .object({ label, value: level })
+            .strict()
+            .optional()
+            .describe(
+              "Show the signed change from this labeled value in the same unit.",
+            ),
+        })
+        .strict(),
+    },
+    "metric",
+  ),
+  meter: view(
+    {
+      name: "Meter",
+      schema: z
+        .object({
+          label,
+          value: DynamicNumberSchema,
+          max: DynamicNumberSchema.describe("The total for this share."),
+        })
+        .strict(),
+    },
+    "field",
+  ),
+  progressIndicator: view(
+    {
+      name: "ProgressIndicator",
+      schema: z
+        .object({
+          label,
+          value: DynamicNumberSchema,
+          max: DynamicNumberSchema.optional(),
+        })
+        .strict(),
+    },
+    "field",
+  ),
 } as const;
 
 // Navigation is a host action, never an agent-invoked renderer function.

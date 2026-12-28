@@ -22,10 +22,11 @@ import {
   Transcript,
   TranscriptLoading,
   useCopy,
+  useReviewView,
 } from "@flame/ui";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { isSettled } from "./activity";
-import { FIRST_PLACE, FolderChanges } from "./folderChanges";
+import { FolderChanges } from "./folderChanges";
 import { METHODS } from "./methods";
 import type { Operations, Turn } from "./operations";
 import { PermissionCard, questionOf } from "./permissionCard";
@@ -251,7 +252,7 @@ export function SessionPage({
     commands.find((action) => action.unanswered) ??
     commands.find((action) => action.error !== undefined);
   const [isSending, setSending] = useState(false);
-  const review = useRef(FIRST_PLACE);
+  const review = useReviewView();
   const takesFocus = useRef(false);
 
   const isNew = !id;
@@ -332,7 +333,7 @@ export function SessionPage({
               context={context}
               cwd={cwd}
               revision={`${turn?.id} ${turn?.status} ${settled}`}
-              place={review}
+              view={review}
               t={t}
             />
           )

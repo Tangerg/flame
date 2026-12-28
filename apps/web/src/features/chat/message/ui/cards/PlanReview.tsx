@@ -1,13 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import type { AnswerDecision, PlanStep } from "@flame/runtime-client/wire";
-import { Steps } from "@flame/ui";
+import { ChoiceList, RequestCard, Steps } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { type AnswerContent } from "@/features/agent/public/hitl";
 import { useRequestAnswer } from "@/features/chat/message/application/questionRequest";
 import { useT, type MessageKey } from "@/lib/i18n/index";
-import { RequestAction, RequestCard, type QuestionProps } from "./RequestCard";
-import { RequestChoices, RequestText } from "./RequestControls";
+import type { QuestionProps } from "./QuestionCard";
+import { RequestText } from "./RequestControls";
 import { SettledAnswer, SettledRequest } from "./SettledRequest";
 
 const styles = stylex.create({ reviewed: { paddingBlockEnd: space.s4 } });
@@ -61,29 +61,31 @@ export function PlanReview({
   const answer = planAnswer(decision, changes);
   return (
     <RequestCard
-      promptId={promptId}
-      prompt={t("plan.review.title")}
+      questionId={promptId}
+      question={t("plan.review.title")}
       disclosure={disclosure}
-      pending={pending}
-      actions={
-        <RequestAction
+      pendingLabel={pending ? t("common.loading") : undefined}
+      answers={
+        <RequestCard.Action
           variant="primary"
           disabled={controls.disabled || controls.readOnly || !answer}
           onClick={() => answer && submit(answer)}
         >
           {t("plan.review.submit")}
-        </RequestAction>
+        </RequestCard.Action>
       }
     >
       <div {...stylex.props(styles.reviewed)}>
         <PlanSteps steps={plan.steps} />
       </div>
-      <RequestChoices
-        {...controls}
-        labelledBy={promptId}
-        choices={CHOICES.map(({ value, label }) => ({ value, label: t(label) }))}
-        chosen={decision ? [decision] : []}
-        onChange={([chosen]) => setDecision(chosen)}
+      <ChoiceList
+        numbered
+        disabled={controls.disabled}
+        pending={controls.readOnly}
+        aria-labelledby={promptId}
+        options={CHOICES.map(({ value, label }) => ({ value, label: t(label) }))}
+        value={decision ? [decision] : []}
+        onValueChange={([chosen]) => setDecision(chosen)}
       />
       {decision === "requestChanges" && (
         <RequestText

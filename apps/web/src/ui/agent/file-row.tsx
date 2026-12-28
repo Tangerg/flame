@@ -79,7 +79,13 @@ export function AgentFileRow({
           {content}
         </ButtonPrimitive>
       ) : (
-        <div {...stylex.props(fileRow.row)}>{content}</div>
+        <div
+          tabIndex={file.previous ? 0 : undefined}
+          data-focus-inset=""
+          {...stylex.props(fileRow.row)}
+        >
+          {content}
+        </div>
       )}
     </DiffFileTooltip>
   );

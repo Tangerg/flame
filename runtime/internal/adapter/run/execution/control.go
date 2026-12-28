@@ -174,12 +174,6 @@ func (i *interactionState) removePendingInputs(signals ...scoperun.SignalID) {
 	}
 }
 
-func (i *interactionSession) hasPendingInputs() bool {
-	i.state.mu.Lock()
-	defer i.state.mu.Unlock()
-	return len(i.state.pendingInputs) != 0
-}
-
 // Resume input joins the root mailbox before any answer settles a wait, so
 // Scope orders it with Steer inputs by admission and applies it after the
 // settled Tool results.

@@ -1,7 +1,6 @@
 import { useCallback, useState, type RefObject } from "react";
 import { codeLabels, type Translate } from "@flame/component-sdk";
 import {
-  Button,
   CodeBlock,
   Disclosure,
   FileEdit,
@@ -139,9 +138,8 @@ export function PermissionCard({
       question={question}
       note={others > 0 ? t("ask.others", { count: others }) : undefined}
       answers={answers.map((option, index) => (
-        <Button
+        <RequestCard.Action
           key={option.id}
-          size="sm"
           variant={
             index === answers.length - 1 && option.kind.startsWith("allow")
               ? "primary"
@@ -149,15 +147,13 @@ export function PermissionCard({
           }
           disabled={isHeld || isSending}
           isPending={isSending && chosen === option.id}
-          onClick={({ detail }) => {
-            // The second click of a double click may meet the next request.
-            if (detail > 1) return;
+          onClick={() => {
             setChosen(option.id);
             onAnswer(option);
           }}
         >
           {nameOf(option, t)}
-        </Button>
+        </RequestCard.Action>
       ))}
     >
       {truncated && <Notice status="warning">{t("ask.truncated")}</Notice>}

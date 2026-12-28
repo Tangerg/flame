@@ -25,9 +25,8 @@ type ChatModels interface {
 	Pending(context.Context, flamemodel.Selection) error
 }
 
-type InputTokenCounter interface {
-	CountInputTokens(context.Context, *chat.Request) (int64, error)
-}
+// A provider counter borrows the request for the duration of the call.
+type InputTokenCounter func(context.Context, *chat.Request) (int64, error)
 
 type ChatConfig struct {
 	Selection flamemodel.Selection
@@ -47,13 +46,14 @@ func NewChat(config ChatConfig) (Chat, error) {
 	if err := config.Selection.ValidateExact(); err != nil {
 		return Chat{}, err
 	}
-	if lo.IsNil(config.Streamer) || config.Counter != nil && lo.IsNil(config.Counter) {
-		return Chat{}, errors.New("model: a chat model requires its streamer and no typed nil counter")
+	if lo.IsNil(config.Streamer) {
+		return Chat{}, errors.New("model: a chat model requires its streamer")
 	}
 	if config.Profile.ID != config.Selection.Provider() {
 		return Chat{}, fmt.Errorf("model: %s cannot use the profile of %q", config.Selection, config.Profile.ID)
 	}
-	limits, err := publishedTokenLimits(config.Profile, config.Selection.Model())
+	facts, _ := config.Profile.Model(config.Selection.Model())
+	limits, err := modelref.NewTokenLimits(facts.Limits.ContextWindow, facts.Limits.MaxInputTokens, facts.Limits.MaxOutputTokens)
 	if err != nil {
 		return Chat{}, err
 	}
@@ -111,53 +111,29 @@ func (c Chat) AdmitInput(request *chat.Request) error {
 	return nil
 }
 
-// ErrInputTooLarge is a refusal before dispatch. The input may be
-// partitioned without repeating any generation.
-var ErrInputTooLarge = errors.New("model: input exceeds capacity")
-
-func (c Chat) AdmitRequest(ctx context.Context, request *chat.Request) error {
+// AdmitRequest checks the final request and returns its uncalibrated size for
+// comparison with the usage reported by this call.
+func (c Chat) AdmitRequest(ctx context.Context, request *chat.Request) (int, error) {
 	if err := c.AdmitInput(request); err != nil {
-		return &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
+		return 0, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
 	}
-	reservation := modelref.OutputReservation{}
-	if request.Options.MaxOutputTokens != nil {
-		var err error
-		reservation, err = modelref.NewOutputReservation(*request.Options.MaxOutputTokens)
+	budget, err := c.limits.Budget(request.Options.MaxOutputTokens)
+	if err != nil {
+		return 0, err
+	}
+	estimate, err := flamemodel.EstimateRequestTokens(request)
+	if err != nil {
+		return 0, fmt.Errorf("model: estimate provider input: %w", err)
+	}
+	count := int64(estimate)
+	if budget.Bounded() && c.config.Counter != nil {
+		count, err = c.config.Counter(ctx, request)
 		if err != nil {
-			return err
+			return 0, fmt.Errorf("model: count provider input: %w", err)
 		}
 	}
-	ceiling, known, err := c.limits.InputCeiling(reservation)
-	if err != nil {
-		return err
+	if err := budget.Admit(count); err != nil {
+		return 0, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
 	}
-	if !known {
-		return nil
-	}
-	measurement, count, err := c.measure(ctx, request)
-	if err != nil {
-		return err
-	}
-	if count > ceiling {
-		return &coreinvocation.Failure{
-			Kind:  coreinvocation.FailureNotExecuted,
-			Cause: fmt.Errorf("%w: %s requires %d tokens, selected model permits %d after output reservation", ErrInputTooLarge, measurement, count, ceiling),
-		}
-	}
-	return nil
-}
-
-func (c Chat) measure(ctx context.Context, request *chat.Request) (string, int64, error) {
-	if c.config.Counter == nil {
-		estimated, err := flamemodel.EstimateRequestTokens(request)
-		return "estimated input", int64(estimated), err
-	}
-	count, err := c.config.Counter.CountInputTokens(ctx, request.Clone())
-	if err != nil {
-		return "", 0, fmt.Errorf("model: count selected provider input: %w", err)
-	}
-	if count <= 0 {
-		return "", 0, errors.New("model: selected provider returned a non-positive input count")
-	}
-	return "provider input", count, nil
+	return estimate, nil
 }

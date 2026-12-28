@@ -50,12 +50,14 @@ func (i *interactionSession) bindContinuationTree(ctx context.Context, continuat
 }
 
 func (i *interactionSession) stageRecovery(checkpoint interactionCheckpointState, boundary interactionBoundary) {
-	i.calibrations.restore(checkpoint.contextByProcess)
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
 	i.latestChange.Store(&treeChange{after: checkpoint.tree})
 	i.state.restoreHead = checkpoint.tree.head
 	i.state.pendingInputs = checkpoint.pendingInputs
+	for id, progress := range checkpoint.handoff.progress {
+		i.state.inputAdjustments[id] = progress.InputAdjustment
+	}
 	i.state.toolMetadata = make(map[string]toolCallMetadata, len(checkpoint.recoverableCalls))
 	for id, capture := range checkpoint.recoverableCalls {
 		i.state.toolMetadata[id] = toolCallMetadata{toolCallCapture: capture}

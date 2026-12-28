@@ -196,7 +196,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		return StartResult{}, err
 	}
 	draft.RunID = c.segments.newRunID()
-	history, err := c.conversation.Read(ctx, preparation.session.ID())
+	history, err := c.conversation.View(ctx, preparation.session.ID())
 	if err != nil {
 		return StartResult{}, fmt.Errorf(
 			"runs: read conversation for session %q: %w", preparation.session.ID(), err,
@@ -218,7 +218,7 @@ func (c *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 	if err != nil {
 		return StartResult{}, fmt.Errorf("runs: compose working context: %w", err)
 	}
-	draft.Instructions, draft.Conversation = composed.Instructions, append(history, composed.Message)
+	draft.Instructions, draft.Conversation = composed.Instructions, append(history.Messages(), composed.Message)
 	request := &corechat.Request{Messages: append([]corechat.Message{draft.SystemMessage()}, draft.Conversation...)}
 	if draft.Options != nil {
 		request.Options = draft.Options.Clone()

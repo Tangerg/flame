@@ -1,5 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+  type ReactElement,
+} from "react";
 import {
   failureText,
   problemText,
@@ -13,7 +20,6 @@ import {
   DaySections,
   Disclosure,
   Facts,
-  formatClock,
   Icon,
   Metadata,
   Notice,
@@ -96,10 +102,11 @@ export function History({
         at={({ observedAt }) => observedAt}
         locale={locale}
       >
-        {(observation) => (
+        {(observation, time) => (
           <ObservationRow
             key={observation.id}
             {...props}
+            time={time}
             observation={observation}
             elsewhere={elsewhere(observation)}
             leadsElsewhere={leadsElsewhere}
@@ -129,24 +136,17 @@ export function History({
 
 function ObservationRow({
   t,
-  locale,
+  time,
   context,
   operations,
   title,
-  observation: {
-    id,
-    kind,
-    firstPath,
-    pathCount,
-    observedAt,
-    destination,
-    refusal,
-  },
+  observation: { id, kind, firstPath, pathCount, destination, refusal },
   elsewhere,
   leadsElsewhere,
   run,
   triggerRef,
 }: HistoryProps & {
+  time: ReactElement;
   observation: Observation;
   /** The other Session the work went to. */
   elsewhere: string | undefined;
@@ -187,11 +187,7 @@ function ObservationRow({
                 </RecordMeta>
               )
             }
-            time={
-              <time dateTime={observedAt}>
-                {formatClock(locale, observedAt)}
-              </time>
-            }
+            time={time}
           />
           <Disclosure.Indicator />
         </Disclosure.Trigger>

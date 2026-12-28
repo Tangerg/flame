@@ -409,6 +409,8 @@ func currentSchema() []string {
 			ON history_items(session_id, seq)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_run
 			ON history_items(run_id, seq)`,
+		`CREATE INDEX IF NOT EXISTS idx_history_items_compaction
+            ON history_items(session_id, seq) WHERE ` + compacted,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_trajectory
 			ON history_items(session_id, occurred_at, item_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_tool_results

@@ -250,10 +250,7 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 	if err != nil {
 		return sessionAssembly{}, fmt.Errorf("runtime: session admission: %w", err)
 	}
-	sessionStores, err := cfg.stores.SessionStores(execution.conversation.messages)
-	if err != nil {
-		return sessionAssembly{}, fmt.Errorf("runtime: session write-set stores: %w", err)
-	}
+	sessionStores := cfg.stores.SessionStores()
 	sessionDependencies := sessions.Dependencies{
 		Sessions:              cfg.stores.Sessions,
 		Transcript:            cfg.stores.Transcript,

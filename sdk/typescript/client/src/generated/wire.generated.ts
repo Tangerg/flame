@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.85af1adbe06dbc32c3c38ad9fe9fa2bdf486863a34da7dd2277a6d3a1816c3ef";
+export const PROTOCOL_VERSION = "flame.rpc.bd73feb463a89079f50e55ed36dfa7ffa9ed161c44ca4e98c11ae7d934f93f2d";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -535,11 +535,16 @@ export interface ArchiveCitations {
   values: Citation[];
 }
 
+export interface ArchiveCompaction {
+  coveredMessages: number;
+  replay?: unknown[];
+}
+
 export interface ArchiveItem {
   body: ItemBody;
   citations?: ArchiveCitations[];
+  compaction?: ArchiveCompaction;
   createdAt: string;
-  droppedMessages?: number;
   finishedAt: string;
   id: string;
   kind: ItemKind;

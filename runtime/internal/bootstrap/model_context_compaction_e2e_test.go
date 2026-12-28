@@ -19,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -113,11 +114,116 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 			t.Fatalf("durable history message %d stores the per-request deferred catalog", index)
 		}
 	}
-	if len(history) >= 1+2*modelCallsBeforeMidRunCompaction ||
-		!strings.HasPrefix(history[0].Text(), "[Earlier conversation summary]") ||
+	if len(history) < 1+2*modelCallsBeforeMidRunCompaction ||
+		history[0].Role != chat.RoleUser ||
 		history[len(history)-1].Text() != "long Run completed after compaction" {
-		t.Fatalf("durable history was not compacted in place: %#v", history)
+		t.Fatal("a summary replaced original messages in the session history")
 	}
+}
+
+func TestHistoryRestoresTheModelContextAtEachBoundary(t *testing.T) {
+	home := disttest.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	const first = "Keep the cedar desk."
+	const second = "Remove the brass lamp."
+	const third = "Restore the green cabinet."
+	const fourth = "Polish the walnut chair."
+	const fifth = "Repair the oak floor."
+	const sixth = "Install the glass door."
+	const firstSummary = "Earlier furniture: " + first + " " + second
+	const secondSummary = "Furniture decisions: " + first + " " + second + " " + third + " " + fourth
+
+	// A discarded fact can survive inside a summary even after it vanishes
+	// from the transcript. Observe the actual input to the next model call.
+	model := chat.ModelFunc(func(_ context.Context, req *chat.Request) (*chat.Response, error) {
+		has := func(text string) bool { return requestContainsText(req, text) }
+		switch {
+		case isCompactionRequest(req):
+			if has(firstSummary) && has(fourth) {
+				return completedTextResponse(secondSummary), nil
+			}
+			if has(first) && has(second) {
+				return completedTextResponse(firstSummary), nil
+			}
+			return nil, errors.New("unexpected summary input")
+		case has("Check the original decision"):
+			if !has(first) || has(second) || has(third) || has(fourth) || has(fifth) || has(sixth) {
+				return nil, errors.New("the first turn acquired a later decision")
+			}
+		case has("Check the first summary"):
+			if !has(firstSummary) || !has(third) || !has(fourth) || has(fifth) || has(sixth) {
+				return nil, errors.New("the retained summary or its suffix does not belong to this turn")
+			}
+		case has("Check the latest summary"):
+			if !has(secondSummary) || !has(fifth) || !has(sixth) || has(firstSummary) {
+				return nil, errors.New("the restored context did not use its latest summary")
+			}
+		}
+		return completedTextResponse("Noted."), nil
+	})
+	host, api, _ := openLongContextRuntime(t, model)
+	activateContinuityCompaction(t, host)
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home), Title: "Restore earlier turns"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := func(input string, size int) string {
+		return runContextTurn(t, api, session.ID, input+strings.Repeat("界", size))
+	}
+	original := turn(first, 27_000)
+	turn(second, 27_000)
+	turn(third, 9_000)
+	middle := turn(fourth, 24_000)
+	turn(fifth, 21_000)
+	turn(sixth, 29_000)
+
+	archive, err := api.exportArchive(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var summary *protocol.ArchiveCompaction
+	for _, item := range archive.Items {
+		if item.RunID == middle && item.Compaction != nil {
+			summary = item.Compaction
+			break
+		}
+	}
+	if summary == nil {
+		t.Fatal("archive lost the first summary")
+	}
+	// A plausible position in the archive can still be in this Run's future.
+	covered := summary.CoveredMessages
+	summary.CoveredMessages = len(archive.Messages)
+	if _, err := previewArchive(ctx, host.Endpoint(), *archive, session.WorkspaceID); !errors.Is(err, protocol.ErrArchiveInvalid) {
+		t.Fatalf("summary covering later turns: %v", err)
+	}
+	summary.CoveredMessages = covered
+	if _, err := restoreArchive(ctx, host.Endpoint(), *archive); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.Close(); err != nil {
+		t.Fatal(err)
+	}
+	host, api, _ = openLongContextRuntime(t, model)
+	runContextTurn(t, api, session.ID, "Check the latest summary")
+
+	review := reviewFork(t, host.Endpoint(), session.ID, original, "First decision", false)
+	fork, err := api.command[*protocol.Forked](ctx, "history.fork", protocol.Confirmation{Preview: review.Preview})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runContextTurn(t, api, fork.Session.ID, "Check the original decision")
+	rollback := func(id, check string) {
+		t.Helper()
+		review := reviewRollback(t, host.Endpoint(), session.ID, id, protocol.RollbackHistory)
+		if _, err := callSessionRollback(ctx, host.Endpoint(), review, fixtureCommandKey("rollback-"+id)); err != nil {
+			t.Fatal(err)
+		}
+		runContextTurn(t, api, session.ID, check)
+	}
+	rollback(middle, "Check the first summary")
+	rollback(original, "Check the original decision")
 }
 
 func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
@@ -198,6 +304,65 @@ func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
 	}
 }
 
+func TestRunUsesTheSelectedWindowBeforeAndAfterInputContributions(t *testing.T) {
+	const window = 32_768
+	var calls atomic.Int32
+	var firstTokens atomic.Int64
+	cfg := testRuntimeConfig(t)
+	cfg.modelProviders = scriptedProviders{
+		model: chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+			tokens, err := flamemodel.EstimateRequestTokens(request)
+			if err != nil {
+				return nil, err
+			}
+			if calls.Add(1) == 1 {
+				firstTokens.Store(int64(tokens))
+			}
+			return completedTextResponse("accepted"), nil
+		}),
+		facts: &catalog.Model{
+			ID: cfg.defaultSelection.Model(), ToolCall: true, Limits: catalog.Limits{ContextWindow: window},
+			Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
+		},
+	}
+	r := poMCPOpen(t, cfg)
+	session := func(key string) string {
+		t.Helper()
+		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+			SessionDestination: protocol.SessionDestination{Title: "Final request budget"},
+		}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo).ID
+	}
+	turn := func(sessionID, key, text string) *protocol.RunDetail {
+		t.Helper()
+		runID := r.runText(sessionID, text, fixtureCommandKey("start-"+key))
+		return r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail)
+	}
+	expectRefusal := func(detail *protocol.RunDetail) {
+		t.Helper()
+		outcome := detail.Run.Outcome
+		if outcome == nil || outcome.Kind != runoutcome.Failed || outcome.Problem == nil || outcome.Problem.Code != protocol.ProblemModelInputTooLarge {
+			t.Fatalf("oversized input outcome = %s", generatedJSON(t, outcome))
+		}
+		if detail.LocalCallsUsed != 0 || detail.Run.Usage.Calls != 0 || calls.Load() != 1 {
+			t.Fatalf("calls for refused input = %d, usage = %+v, total provider calls = %d", detail.LocalCallsUsed, detail.Run.Usage, calls.Load())
+		}
+	}
+	// With no earlier turns to summarize, the opening can use the whole window.
+	original := session("plain")
+	accepted := turn(original, "protected", strings.Repeat("界", 22_000)).Run.Outcome
+	if accepted == nil || accepted.Kind != runoutcome.Completed || firstTokens.Load() <= window*8/10 || firstTokens.Load() > window {
+		t.Fatalf("opening used %d tokens in a %d token window, outcome = %+v", firstTokens.Load(), window, accepted)
+	}
+	// The new message alone cannot fit, even without the existing history.
+	expectRefusal(turn(original, "oversized", strings.Repeat("界", 33_000)))
+
+	// This contributor expands each X to a longer label without reserving output.
+	contract := testsupport.Must(pluginsdk.ModelInputContract())
+	contributor := installCallContributor(t, r, fixturePath("call-contributor"), "model-input", "X", contract)
+	r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, contributor.source("contributor")), fixtureCommandKey("expand-input"))
+	expectRefusal(turn(session("contributed"), "expanded", strings.Repeat("X", 8192)))
+}
+
 func TestCompactionFitsTheSelectedUtilityModel(t *testing.T) {
 	ctx := t.Context()
 	const characters = 70_001
@@ -252,7 +417,7 @@ func TestCompactionFitsTheSelectedUtilityModel(t *testing.T) {
 	}
 }
 
-func runContextTurn(t *testing.T, api *protocolFixture, sessionID, input string) {
+func runContextTurn(t *testing.T, api *protocolFixture, sessionID, input string) string {
 	t.Helper()
 	started, changes, err := api.startObserved(t.Context(), sessionID, []protocol.InputBlock{{Kind: protocol.InputText, Text: input}}, nil)
 	if err != nil {
@@ -262,6 +427,7 @@ func runContextTurn(t *testing.T, api *protocolFixture, sessionID, input string)
 	if info.LastRootID != started.RunID || info.LastRootOutcome == nil || info.LastRootOutcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run %s: %s", started.RunID, generatedJSON(t, info.LastRootOutcome))
 	}
+	return started.RunID
 }
 
 func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) {
@@ -345,9 +511,7 @@ func activateContinuityCompaction(t *testing.T, host *Instance) {
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "trajectory"), "continuity-compaction", pluginsdk.CompactionReference, "continuity-compaction")
 }
 
-// The long-context fixtures declare their window so the 80% trigger fires once,
-// well inside one summary portion. The unknown-model default lands where the
-// transcript straddles the portion size.
+// This window triggers one compaction in the middle of the scripted tool rounds.
 func openLongContextRuntime(t *testing.T, model chat.Model) (*Instance, *protocolFixture, *persistence.Bundle) {
 	t.Helper()
 	stores := openProtocolStores(t)

@@ -9,13 +9,9 @@ import {
   failureMessage,
 } from "./errors";
 import { MutationLookupError } from "./mutation";
-import type {
-  MutationReservation,
-  PluginCommandInput,
-  PluginCommandBinding,
-} from "./mutationJournal";
+import type { MutationAttempt, PluginCommandInput, PluginCommandBinding } from "./mutationJournal";
 import type { WireCallPath } from "./wireCallPath";
-import { lookupPluginCommand, pluginDecision, pluginError, pluginRefusal } from "./pluginResult";
+import { lookupPluginCommand, pluginDecision, pluginRefusal } from "./pluginResult";
 import {
   PLUGIN_CHUNK,
   PLUGIN_RESULT,
@@ -37,7 +33,7 @@ async function receiveStream(
   request: CallPluginRequest,
   consume: Consumer,
   parent?: AbortSignal,
-  reservation?: MutationReservation,
+  attempt?: MutationAttempt,
 ): Promise<PluginOutput> {
   const controller = new AbortController();
   const signal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal;
@@ -49,27 +45,27 @@ async function receiveStream(
   );
   const fail = (error: unknown) => {
     if (signal.aborted) return;
-    done.reject(reservation ? new MutationLookupError(error) : error);
+    done.reject(attempt ? new MutationLookupError(error) : error);
     controller.abort();
   };
   const abort = () => done.reject(new RpcCancellationError(signal.reason));
   signal.addEventListener("abort", abort, { once: true });
-  const observe = (start: PluginStart): StreamObservation => {
+  const observe = (start: PluginStart, binding: CallPluginRequest): StreamObservation => {
     if (
-      start.operation !== request.operation ||
-      canonicalJSON(start.source) !== canonicalJSON(request.source) ||
-      canonicalJSON(start.target) !== canonicalJSON(request.target)
+      start.operation !== binding.operation ||
+      canonicalJSON(start.source) !== canonicalJSON(binding.source) ||
+      canonicalJSON(start.target) !== canonicalJSON(binding.target)
     )
       mismatch("invocation");
     const { receipt } = start;
-    if (reservation) {
+    if (attempt) {
       if (!receipt) mismatch("receipt");
       verifyCommandReceipt(
         receipt,
         "plugins.stream",
-        reservation.idempotencyKey,
-        reservation.lookup().namespace,
-        request,
+        attempt.idempotencyKey,
+        attempt.namespace,
+        binding,
       );
     } else if (receipt) mismatch("receipt");
     let next = 0n;
@@ -98,13 +94,13 @@ async function receiveStream(
               canonicalJSON(result.decision.receipt) !== canonicalJSON(receipt)
             )
               mismatch("decision");
-            done.resolve(pluginDecision(result.decision, request));
+            done.resolve(pluginDecision(result.decision, binding));
           } else {
             if (result.kind !== "query") mismatch("kind");
             const { failure, value } = result;
             if (failure)
               throw failure.plugin
-                ? pluginRefusal(failure.plugin, request)
+                ? pluginRefusal(failure.plugin, binding)
                 : new OperationFailure(failure.code, failureMessage(failure));
             if (!value) mismatch("value");
             done.resolve(value);
@@ -127,14 +123,12 @@ async function receiveStream(
     };
   };
   try {
-    if (reservation)
-      await wire.dispatchCommand("plugins.stream", request, reservation, { signal, observe });
+    if (attempt)
+      await wire.dispatchCommand("plugins.stream", request, attempt, { signal, observe });
     else await wire.callDirect("plugins.stream", request, { signal, observe });
     const result = await outcome;
     if ("error" in result) throw result.error;
     return result.value;
-  } catch (error) {
-    throw pluginError(error, request);
   } finally {
     signal.removeEventListener("abort", abort);
     controller.abort();
@@ -157,14 +151,12 @@ export async function callPluginStream<T>(
     prepare,
     signal,
   );
-  const result = await wire.openMutation(
-    "plugins.stream",
-    request,
-    (prepared, original, attemptSignal) =>
-      original.lookup().delivery === "reserved"
-        ? receiveStream(wire, prepared, consume, attemptSignal, original)
-        : lookupPluginCommand(wire, "plugins.stream", prepared, original, attemptSignal),
-    { signal, original: { reserve: () => reservation } },
+  const result = await reservation.run(
+    (attempt) =>
+      attempt.needsLookup
+        ? lookupPluginCommand(wire, "plugins.stream", request, attempt)
+        : receiveStream(wire, request, consume, attempt.signal, attempt),
+    signal,
   );
   return decode(result.output);
 }

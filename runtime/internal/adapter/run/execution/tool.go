@@ -34,7 +34,7 @@ type observedInteractionTool struct {
 	contract      toolcontract.Contract
 	session       *interactionSession
 	authorizer    interactionToolAuthorizer
-	hooks         interactionToolHooks
+	hooks         *WorkingContextComposer
 	offloadPolicy toolResultOffloadPolicy
 	start         runs.RootExecutionStart
 	// scriptCatalog holds every Tool of the Run when this Tool is run_script.
@@ -330,7 +330,7 @@ func (o *observedInteractionTool) runAfterToolUseHook(
 	name := o.contract.Name()
 	result, err := hookToolOutput(output)
 	if err == nil {
-		err = o.hooks.AfterToolUse(hookCtx, InteractionToolHookInput{
+		err = o.hooks.afterToolUse(hookCtx, toolHookInput{
 			ExecutionScope: o.start.ExecutionScope, ToolName: name, Arguments: arguments, Result: result, FailureKind: failureKind,
 		})
 	}
@@ -424,7 +424,7 @@ func (w toolWrapping) observe(executable toolcontract.Tool) (*observedInteractio
 	observed := &observedInteractionTool{
 		identity: identity, inner: executable, contract: binding.Contract(), session: w.session,
 		authorizer: w.config.ToolAuthorizer,
-		hooks:      w.config.ToolHooks, offloadPolicy: w.offloadPolicy,
+		hooks:      w.config.WorkingContexts, offloadPolicy: w.offloadPolicy,
 		start: w.start,
 	}
 	if identity.Ref.IsBuiltIn(builtincontract.RunScript) {

@@ -14,12 +14,12 @@ import {
 import type { ComponentModel, SurfaceModel } from "@a2ui/web_core";
 import { fieldValueSchemas, catalog } from "./catalog.ts";
 import { ExpressSource, InterfaceLimit, InvalidInterface } from "./capacity.ts";
+import { admitSurface, inspectSurface } from "./policy.ts";
 import {
-  admitSurface,
-  inspectSurface,
   InvalidBinding,
+  type Edited,
   type SurfaceBindings,
-} from "./policy.ts";
+} from "./bindings.ts";
 
 function expressParser(catalog: CatalogApi) {
   return new ExpressParser(catalog, undefined, undefined, {
@@ -84,6 +84,7 @@ function recordNames(source: string, names: Set<string>) {
 
 export type Presentation = (
   surface: SurfaceModel,
+  through: number,
   bindings?: SurfaceBindings,
 ) => void;
 
@@ -104,7 +105,7 @@ export class ExpressBlock {
     text: string,
     closed: boolean,
     present: Presentation,
-    isEdited?: (path: string) => boolean,
+    isEdited?: Edited,
   ) {
     const suffix = this.#source.extend(text);
     const stream = this.#stream;
@@ -113,7 +114,7 @@ export class ExpressBlock {
       stream.close();
       recordNames(text, new Set());
       const surface = inspectSurface(stream.state, true)!;
-      present(surface, admitSurface(surface, true));
+      present(surface, text.length, admitSurface(surface, true));
       return;
     }
     if (!suffix) return;
@@ -122,11 +123,12 @@ export class ExpressBlock {
     if (end > start) {
       stream.feed(text.slice(start, end));
       const surface = inspectSurface(stream.state, false);
-      if (surface) present(surface, admitSurface(surface, false, isEdited));
+      if (surface)
+        present(surface, end, admitSurface(surface, false, isEdited));
     }
     if (end < text.length && stream.feed(text.slice(end)).length) {
       const surface = inspectSurface(stream.state, false);
-      if (surface) present(surface);
+      if (surface) present(surface, text.length);
     }
   }
 

@@ -1006,6 +1006,7 @@
   "rpcError.reply_interrupted": "连接中断，没有收到完整的回复。",
   "rpcError.provider_rejected": "模型服务没有接受这次请求。请检查账户余额和模型设置。",
   "rpcError.incomplete_output": "模型的回复不完整。可以缩短要求，或分步提问。",
+  "rpcError.model_input_too_large": "输入超出了模型的上下文窗口。请缩短消息，或改用上下文窗口更大的模型。",
   "rpcError.model_call_limit": "这一轮的模型调用次数已用完。",
   "rpcError.model_unavailable": "这个模型现在用不了，换一个再试。",
   "rpcError.agent_stuck": "这一轮没有进展，已停下。换个说法，或把任务拆小。",

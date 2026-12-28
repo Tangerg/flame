@@ -24,6 +24,11 @@ const styles = stylex.create({
     paddingInlineStart: space.s3,
     paddingInlineEnd: space.s1,
     borderRadius: radius.floatingPanel,
+    outline: {
+      default: "none",
+      ":has(> input:focus-visible)": "var(--focus-ring)",
+    },
+    outlineOffset: "var(--focus-inset-offset)",
     animationName: appear,
     animationDuration: motion.fast,
     animationTimingFunction: motion.easeOut,
@@ -43,7 +48,6 @@ const styles = stylex.create({
       ":is([aria-invalid=true])": color.dangerSoftForeground,
     },
     fontFamily: "inherit",
-    // The caret shows where typing goes, and nothing else in the bar takes text.
     outline: "none",
   },
   count: {
@@ -81,20 +85,28 @@ export function BarField({
   );
 }
 
+type FindNavigation = {
+  pending?: never;
+  onMove(direction: "previous" | "next"): void;
+};
+
 export type FindBarProps = {
   ref?: Ref<HTMLDivElement>;
   inputRef?: Ref<HTMLInputElement>;
   labels: { find: string; previous?: string; next: string; close: string };
   query: string;
   onQueryChange(query: string): void;
-  /** Says that there is nothing to search yet. */
-  pending?: string;
-  onMove(direction: "previous" | "next"): void;
   onClose(): void;
 } & (
-  | { current: number; total: number; status?: never }
-  /** A search engine that only reports whether it found anything. */
-  | { status: string; current?: never; total?: never }
+  | {
+      pending: string;
+      onMove?: never;
+      current?: never;
+      total?: never;
+      status?: never;
+    }
+  | (FindNavigation & { current: number; total: number; status?: never })
+  | (FindNavigation & { status: string; current?: never; total?: never })
 );
 
 /** Finds text on a page. The page places the bar over its top corner. */
@@ -111,7 +123,7 @@ export function FindBar({
   onMove,
   onClose,
 }: FindBarProps) {
-  const disabled = total === undefined ? !query : total === 0;
+  const move = !query || total === 0 ? undefined : onMove;
   return (
     <div
       ref={ref}
@@ -138,9 +150,14 @@ export function FindBar({
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key !== "Enter" || isImeKey(event.nativeEvent)) return;
+          if (
+            event.defaultPrevented ||
+            event.key !== "Enter" ||
+            isImeKey(event.nativeEvent)
+          )
+            return;
           event.preventDefault();
-          onMove(event.shiftKey && labels.previous ? "previous" : "next");
+          move?.(event.shiftKey && labels.previous ? "previous" : "next");
         }}
       />
       <span
@@ -148,7 +165,7 @@ export function FindBar({
         title={status || undefined}
         {...stylex.props(styles.count, type.uiSm)}
       >
-        {pending ? (
+        {pending !== undefined ? (
           <Spinner size="sm" aria-label={pending} />
         ) : (
           query && (status ?? `${current}/${total}`)
@@ -161,9 +178,9 @@ export function FindBar({
           variant="ghost"
           size="sm"
           isIconOnly
-          disabled={disabled}
+          disabled={!move}
           focusableWhenDisabled
-          onClick={() => onMove("previous")}
+          onClick={() => move?.("previous")}
         >
           <Icon glyph={ChevronUp} />
         </Tooltip.Button>
@@ -174,9 +191,9 @@ export function FindBar({
         variant="ghost"
         size="sm"
         isIconOnly
-        disabled={disabled}
+        disabled={!move}
         focusableWhenDisabled
-        onClick={() => onMove("next")}
+        onClick={() => move?.("next")}
       >
         <Icon glyph={ChevronDown} />
       </Tooltip.Button>

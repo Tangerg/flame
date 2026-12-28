@@ -1,8 +1,7 @@
 import { area, line } from "d3-shape";
 import * as stylex from "@stylexjs/stylex";
 import {
-  useEffect,
-  useEffectEvent,
+  type ReactNode,
   useId,
   useLayoutEffect,
   useMemo,
@@ -44,9 +43,10 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
     overflowWrap: "anywhere",
   },
-  title: { fontWeight: weight.medium, marginBlockEnd: space.s1 },
+  title: { fontWeight: weight.medium, marginBlockEnd: space.s2 },
   selected: { color: color.foreground, fontWeight: weight.medium },
   key: {
+    marginBlockStart: space.s2,
     display: "flex",
     flexWrap: "wrap",
     alignItems: "baseline",
@@ -79,21 +79,18 @@ interface PlotLabels {
   navigate: string;
 }
 
-export type PlotProps = PlotData & {
+export type PlotProps<Row extends PlotRow = PlotRow> = PlotData<Row> & {
   label: string;
   selectedKey?: string;
   onSelectionChange?: (key: string | null) => void;
 } & (
     | {
-        isBare?: false;
         labels: PlotLabels & { preview: string; selected: string };
-        onPreviewChange?: undefined;
+        readout?: undefined;
       }
     | {
-        /** Shows only the plot. What surrounds it names it and reads out the previewed row. */
-        isBare: true;
         labels: PlotLabels;
-        onPreviewChange: (key: string | null) => void;
+        readout(row: Row | undefined): ReactNode;
       }
   );
 
@@ -143,7 +140,7 @@ function Axes({ layout: l, font }: { layout: Layout; font: number }) {
           dy="0.32em"
         >
           <title>{label}</title>
-          {shorten(label, left / font - LABEL_GAP + 0.01)}
+          {shorten(label, l.labelCapacity)}
         </text>
       ))}
       {xTicks.map(({ at, label }, i) => {
@@ -348,7 +345,7 @@ function Datum({
   );
 }
 
-export function Plot(props: PlotProps) {
+export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
   const {
     rows,
     series,
@@ -362,7 +359,6 @@ export function Plot(props: PlotProps) {
     formatTick,
     selectedKey,
     onSelectionChange,
-    onPreviewChange,
   } = props;
   const id = useId();
   const canvas = useRef<SVGSVGElement>(null);
@@ -406,11 +402,6 @@ export function Plot(props: PlotProps) {
   const preview =
     rows.find((row) => row.key === hover) ??
     (keyboard && cursor !== undefined ? rows[focused] : undefined);
-  const publishPreview = useEffectEvent((key: string | null) =>
-    onPreviewChange?.(key),
-  );
-  const previewKey = preview?.key ?? null;
-  useEffect(() => publishPreview(previewKey), [previewKey]);
   const chosen = rows[selected];
   const active = preview ?? chosen;
   const readout = active ?? (isCompact ? rows.at(-1) : undefined);
@@ -456,7 +447,9 @@ export function Plot(props: PlotProps) {
   }
   return (
     <figure {...stylex.props(styles.root)} data-slot="plot">
-      {!props.isBare && (
+      {props.readout ? (
+        <figcaption>{props.readout(active)}</figcaption>
+      ) : (
         <figcaption {...stylex.props(styles.title)}>{label}</figcaption>
       )}
       <svg
@@ -599,7 +592,7 @@ export function Plot(props: PlotProps) {
           </>
         )}
       </svg>
-      {!props.isBare && (
+      {!props.readout && (
         <div {...stylex.props(styles.key)} data-copyable="">
           {chosen && (
             <span {...stylex.props(styles.selected)}>

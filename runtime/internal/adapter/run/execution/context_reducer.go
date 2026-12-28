@@ -1,16 +1,15 @@
 package execution
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/compaction"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
-
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	"github.com/Tangerg/flame/sdk/go/model"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -18,10 +17,8 @@ import (
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
-const rootOpeningMessageCount = 1
-
 type interactionModelContextReducer struct {
-	compactor    ModelContextCompactor
+	compactor    *compaction.Compactor
 	composer     *WorkingContextComposer
 	session      *interactionSession
 	instructions corechat.Message
@@ -30,7 +27,7 @@ type interactionModelContextReducer struct {
 }
 
 func newInteractionModelContextReducer(
-	compactor ModelContextCompactor,
+	compactor *compaction.Compactor,
 	composer *WorkingContextComposer,
 	session *interactionSession,
 	instructions corechat.Message,
@@ -62,8 +59,8 @@ func (i *interactionModelContextReducer) PrepareContext(
 func (i *interactionModelContextReducer) prepare(ctx context.Context, preparation interaction.ContextInvocation) (interaction.PreparedContext, error) {
 	request := preparation.Request()
 	invocation := modelSource(preparation.Effect, preparation.Sequence())
-	if i == nil || i.session == nil || request == nil || !invocation.valid() {
-		return interaction.PreparedContext{}, errors.New("execution: model-context reduction requires an attributed Interaction request")
+	if request == nil || !invocation.valid() {
+		return interaction.PreparedContext{}, errors.New("execution: model preparation requires an attributed request")
 	}
 	if err := i.session.awaitDispatchSegment(ctx); err != nil {
 		return interaction.PreparedContext{}, err
@@ -71,226 +68,164 @@ func (i *interactionModelContextReducer) prepare(ctx context.Context, preparatio
 	if err := i.session.commitRejectedToolFeedback(ctx, invocation, request); err != nil {
 		return interaction.PreparedContext{}, err
 	}
-	if err := i.requireInstructions(request); err != nil {
-		return interaction.PreparedContext{}, err
+	if len(request.Messages) < 2 || !reflect.DeepEqual(request.Messages[0], i.instructions) {
+		return interaction.PreparedContext{}, fmt.Errorf("execution: model context lost its frozen instructions or its conversation (messages=%d)", len(request.Messages))
 	}
-	calling, contextView, candidate, err := i.prepareContextView(ctx, invocation, request)
+	id, err := modelInvocationID(invocation)
 	if err != nil {
 		return interaction.PreparedContext{}, err
 	}
-	return i.compactContext(calling, preparation, invocation, contextView, candidate)
+	calling, err := i.session.modelCallContext(ctx, invocation, id.String())
+	if err != nil {
+		return interaction.PreparedContext{}, err
+	}
+	state, err := i.composer.currentSessionState(calling, i.session.start.SessionID)
+	if err != nil {
+		return interaction.PreparedContext{}, err
+	}
+	return i.reduce(calling, preparation, invocation, request, slices.Concat(state, i.catalog))
 }
 
-func (i *interactionModelContextReducer) requireInstructions(request *corechat.Request) error {
-	instructed, err := sameInteractionMessages(request.Messages[:min(len(request.Messages), 1)], []corechat.Message{i.instructions})
-	if err != nil {
-		return err
-	}
-	if !instructed || len(request.Messages) == 1 {
-		return fmt.Errorf("execution: model context lost its frozen instructions or its conversation (messages=%d)", len(request.Messages))
-	}
-	return nil
-}
-
-func (i *interactionModelContextReducer) prepareContextView(ctx context.Context, invocation modelCallSource, request *corechat.Request) (context.Context, modelRequestContext, []corechat.Message, error) {
-	identity, err := modelInvocationID(invocation)
-	if err != nil {
-		return nil, modelRequestContext{}, nil, err
-	}
-	calling, err := i.session.modelCallContext(ctx, invocation, identity.String())
-	if err != nil {
-		return nil, modelRequestContext{}, nil, err
-	}
-	tail, err := i.tail(calling)
-	if err != nil {
-		return nil, modelRequestContext{}, nil, err
-	}
-	contextView := modelRequestContext{request: request, instructions: request.Messages[:1], tail: tail}
-	return calling, contextView, slices.Clip(request.Messages[1:]), nil
-}
-
-// compactContext retains the reduced history and commits the request the call
-// sends: the history followed by call-only context, after model input plugins.
-func (i *interactionModelContextReducer) compactContext(calling context.Context, preparation interaction.ContextInvocation, invocation modelCallSource, contextView modelRequestContext, candidate []corechat.Message) (interaction.PreparedContext, error) {
-	preCompact := func(ctx context.Context) (bool, error) {
-		return i.session.compactionHook.BeforeCompaction(ctx, i.session.start.SessionID, i.session.start.WorkspaceCWD)
-	}
-	calibration := i.session.calibrations.calibration(invocation.effect.Process)
-
-	// Keep the exact request envelope, including tool choice and discovery,
-	// when measuring both the original history and proposed replacements.
-	prefix := *contextView.request
-	prefix.Messages = contextView.instructions
-	input := ModelContextCompactionInput{
-		SessionID:   i.session.start.SessionID,
-		Limits:      i.session.selectedChat.TokenLimits(),
-		Prefix:      &prefix,
-		Candidate:   candidate,
-		Trailer:     contextView.tail,
-		Calibration: calibration,
-		Counter:     i.session.selectedChat.Counter(),
-		PreCompact:  preCompact,
-	}
-	if len(i.session.composition.Inputs) > 0 {
-		input.Counter = nil
-	} else {
-		countable := contextView.compose(candidate)
-		if err := i.session.selectedChat.AdmitInput(countable); err != nil {
-			if _, unsupported := errors.AsType[*modelapp.UnsupportedInputError](err); !unsupported {
-				return interaction.PreparedContext{}, err
-			}
-			input.Counter = nil
-		}
-	}
-	compaction, err := invocationCompaction(invocation, input, i.session.hasPendingInputs())
+// Scope supplies an owned request. Only the retained conversation is replaced.
+// Plugin input and the live state tail apply to this call alone.
+func (i *interactionModelContextReducer) reduce(
+	ctx context.Context, preparation interaction.ContextInvocation, invocation modelCallSource,
+	request *corechat.Request, tail []corechat.Message,
+) (interaction.PreparedContext, error) {
+	s := i.session
+	history := request.Messages[1:]
+	request.Messages = append(request.Messages, tail...)
+	estimate, change, err := i.review(ctx, invocation, request, history, tail)
 	if err != nil {
 		return interaction.PreparedContext{}, err
 	}
-	result, err := i.compactor.CompactModelContext(calling, compaction)
-	if err != nil {
-		return interaction.PreparedContext{}, err
-	}
+
 	var prepared interaction.PreparedContext
-	request := contextView.request
-	if result.Changed() {
-		prepared.Messages = contextView.canonical(result.Messages())
+	annotation := preparedAnnotation{EstimatedTokens: estimate}
+	if change != nil {
+		annotation.Compaction = &change.Compaction
+		prepared.Messages = slices.Concat(request.Messages[:1], change.Messages)
 		if err := i.rebind(prepared.Messages); err != nil {
 			return interaction.PreparedContext{}, err
 		}
-		// Scope derives the visible tools from the retained conversation.
+		// The retained conversation determines which tools Scope exposes.
 		request, err = preparation.RequestFor(prepared)
 		if err != nil {
 			return interaction.PreparedContext{}, err
 		}
+		request.Messages = append(request.Messages, tail...)
 	}
-	request.Messages = append(request.Messages, contextView.tail...)
-	validation, err := i.prepareInput(calling, request)
-	if err != nil {
-		return interaction.PreparedContext{}, err
-	}
-	if len(contextView.tail) > 0 || len(i.session.composition.Inputs) > 0 {
-		prepared.Request = &interaction.Input{Messages: validation.Messages, Options: validation.Options}
-	}
-	estimate := result.EstimatedTokens()
-	if len(i.session.composition.Inputs) > 0 {
-		estimate, err = model.EstimateRequestTokens(validation)
+	transforms := s.composition.Inputs
+	if len(transforms) > 0 {
+		request, err = s.callComposition.PrepareInput(ctx, transforms, s.start.ModelSelection, request)
 		if err != nil {
 			return interaction.PreparedContext{}, err
 		}
 	}
-	boundary, err := prepareCompactionBoundary(compaction, result)
-	if err != nil {
-		return interaction.PreparedContext{}, err
-	}
-	prepared.Annotation, err = encodePreparedAnnotation(preparedAnnotation{EstimatedTokens: estimate, Compaction: boundary})
-	if err != nil {
-		return interaction.PreparedContext{}, err
-	}
-	return prepared, nil
-}
-
-func prepareCompactionBoundary(compaction ModelContextCompaction, result ModelContextCompactionResult) (*preparedCompaction, error) {
-	if !result.Changed() {
-		return nil, nil
-	}
-	summary := result.Summary()
-	if summary == "" {
-		summary = "Trimmed model context."
-	}
-	before, after := result.MessageCounts()
-	boundary := &preparedCompaction{Summary: summary, MessagesBefore: before, MessagesAfter: after}
-	if compaction.Durable() {
-		rewrite, found := result.Rewrite()
-		if !found {
-			return nil, errors.New("execution: durable compaction has no history proposal")
-		}
-		boundary.Rewrite = &preparedConversationRewrite{
-			ExpectedCount: rewrite.ExpectedCount(), Cutoff: rewrite.Cutoff(), PrefixAfter: rewrite.PrefixAfter(),
-			Messages: rewrite.Messages(),
+	if change != nil || len(transforms) > 0 {
+		annotation.EstimatedTokens, err = s.selectedChat.AdmitRequest(ctx, request)
+		if err != nil {
+			return interaction.PreparedContext{}, err
 		}
 	}
-	return boundary, nil
+	if len(tail) > 0 || len(transforms) > 0 {
+		prepared.Request = &interaction.Input{Messages: request.Messages, Options: request.Options}
+	}
+	prepared.Annotation, err = scoperun.EncodePayload(annotation)
+	return prepared, err
 }
 
-type modelRequestContext struct {
-	request            *corechat.Request
-	instructions, tail []corechat.Message
-}
+// Check the complete offer before loading the durable prefix. A transform or
+// summary can change what the model accepts and must be admitted on its own.
+func (i *interactionModelContextReducer) review(
+	ctx context.Context, invocation modelCallSource, request *corechat.Request, history, tail []corechat.Message,
+) (int, *compaction.Replacement, error) {
+	s := i.session
+	limits, err := s.selectedChat.TokenLimits().Budget(request.Options.MaxOutputTokens)
+	if err != nil {
+		return 0, nil, err
+	}
+	process := invocation.effect.Process
+	s.state.mu.Lock()
+	budget := contextBudget{InputBudget: limits, adjustment: s.state.inputAdjustments[process]}
+	pending := len(s.state.pendingInputs) > 0
+	s.state.mu.Unlock()
 
-func (c modelRequestContext) canonical(history []corechat.Message) []corechat.Message {
-	return append(cloneChatMessages(c.instructions), history...)
-}
-
-func (c modelRequestContext) compose(history []corechat.Message) *corechat.Request {
-	request := c.request.Clone()
-	request.Messages = c.canonical(cloneChatMessages(history))
-	request.Messages = append(request.Messages, cloneChatMessages(c.tail)...)
-	return request
-}
-
-func invocationCompaction(invocation modelCallSource, input ModelContextCompactionInput, pending bool) (ModelContextCompaction, error) {
-	if invocation.effect.Process.IsRoot() {
-		if invocation.sequence == 1 {
-			input.ProtectedTail = rootOpeningMessageCount
+	// A plugin or a shorter history may remove content the selected model cannot
+	// accept. Never send such a candidate to the provider's counter.
+	transformed := len(s.composition.Inputs) > 0
+	var inputErr error
+	if !transformed {
+		inputErr = s.selectedChat.AdmitInput(request)
+		if inputErr == nil {
+			budget.counter = s.selectedChat.Counter()
+		} else if _, unsupported := errors.AsType[*modelapp.UnsupportedInputError](inputErr); !unsupported {
+			return 0, nil, inputErr
 		}
-		if pending {
-			input.ProtectedTail = max(input.ProtectedTail, trailingUserMessageCount(input.Candidate))
+	}
+	estimate, count, err := budget.measure(ctx, request)
+	if err != nil {
+		return 0, nil, err
+	}
+	protected := protectedTail(invocation, history, pending)
+	if protected < len(history) && budget.NeedsCompaction(count) {
+		measure := func(recent []corechat.Message) (int64, error) {
+			candidate := *request
+			candidate.Messages = slices.Concat(request.Messages[:1], recent, tail)
+			_, n, err := budget.measure(ctx, &candidate)
+			return n, err
 		}
-		return newDurableModelContextCompaction(input)
-	}
-	if invocation.sequence == 1 {
-		input.ProtectedTail = len(input.Candidate)
-	}
-	return newTransientModelContextCompaction(input)
-}
-
-// The tail belongs to this request. Changes to session state leave the cached prefix intact.
-func (i *interactionModelContextReducer) tail(ctx context.Context) ([]corechat.Message, error) {
-	state, err := i.composer.currentSessionState(ctx, i.session.start.SessionID)
-	if err != nil {
-		return nil, err
-	}
-	return slices.Concat(state, cloneChatMessages(i.catalog)), nil
-}
-
-func trailingUserMessageCount(messages []corechat.Message) int {
-	count := 0
-	for index := len(messages) - 1; index >= 0; index-- {
-		if messages[index].Role != corechat.RoleUser {
-			break
+		// No summary can shrink the mandatory input. An input plugin still can.
+		if !transformed && budget.Bounded() {
+			minimum, err := measure(history[len(history)-protected:])
+			if err != nil {
+				return 0, nil, err
+			}
+			if err := budget.Admit(minimum); err != nil {
+				return 0, nil, err
+			}
 		}
-		count++
+		proposal := compaction.Request{
+			History: history, Protected: protected,
+			NativeDiscovery: request.Discovery != nil,
+			Before:          func() (bool, error) { return i.composer.beforeCompaction(ctx, s.start.SessionID, s.start.WorkspaceCWD) },
+			NeedsCompaction: func(recent []corechat.Message) (bool, error) {
+				n, err := measure(recent)
+				return budget.NeedsCompaction(n), err
+			},
+		}
+		if process.IsRoot() {
+			proposal.RootSession = &s.start.SessionID
+		}
+		change, err := i.compactor.Propose(ctx, proposal)
+		if err != nil || change != nil {
+			return 0, change, err
+		}
 	}
-	return count
+	if transformed || inputErr != nil {
+		return 0, nil, inputErr
+	}
+	return estimate, nil, budget.Admit(count)
 }
 
-func sameInteractionMessages(left, right []corechat.Message) (bool, error) {
-	if len(left) != len(right) {
-		return false, nil
+func protectedTail(invocation modelCallSource, history []corechat.Message, pending bool) int {
+	first := invocation.sequence == 1
+	if !invocation.effect.Process.IsRoot() {
+		if first {
+			return len(history)
+		}
+		return 0
 	}
-	effective, err := scoperun.EncodePayload(left)
-	if err != nil {
-		return false, fmt.Errorf("execution: effective instructions: %w", err)
+	protected := 0
+	if first {
+		protected = 1
 	}
-	frozen, err := scoperun.EncodePayload(right)
-	if err != nil {
-		return false, fmt.Errorf("execution: frozen instructions: %w", err)
+	if pending {
+		n := 0
+		for n < len(history) && history[len(history)-1-n].Role == corechat.RoleUser {
+			n++
+		}
+		protected = max(protected, n)
 	}
-	return bytes.Equal(effective.JSON(), frozen.JSON()), nil
-}
-
-var _ interaction.ContextPreparer = (*interactionModelContextReducer)(nil)
-
-func (i *interactionModelContextReducer) prepareInput(calling context.Context, request *corechat.Request) (*corechat.Request, error) {
-	if len(i.session.composition.Inputs) == 0 {
-		return request, i.session.selectedChat.AdmitInput(request)
-	}
-	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.composition.Inputs, i.session.start.ModelSelection, request)
-	if err != nil {
-		return nil, err
-	}
-	if err := i.session.selectedChat.AdmitRequest(calling, transformed); err != nil {
-		return nil, err
-	}
-	return transformed, nil
+	return protected
 }

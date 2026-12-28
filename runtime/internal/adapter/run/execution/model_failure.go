@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -32,6 +33,9 @@ func modelFailure(cause error) run.Failure {
 	}
 	if call, ok := errors.AsType[*coreinvocation.Failure](cause); ok {
 		cause = call.Cause
+	}
+	if errors.Is(cause, modelref.ErrInputTooLarge) {
+		return run.Failure{Kind: run.FailureModelInputTooLarge, Detail: run.Diagnostic(cause)}
 	}
 	return run.Failure{Kind: run.FailureInternal, Detail: run.Diagnostic(cause)}
 }

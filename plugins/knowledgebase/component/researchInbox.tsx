@@ -7,7 +7,6 @@ import {
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
-  bequeathFocus,
   Disclosure,
   ListRow,
   Metadata,
@@ -15,6 +14,7 @@ import {
   PageLinks,
   PanelSection,
   RecordButton,
+  RecordEntry,
   RecordExcerpt,
   RecordGroup,
   RecordMeta,
@@ -93,10 +93,10 @@ function ReviewRow({
       opener,
     );
   return (
-    <RecordButton
-      ref={pages ? row : bequeathFocus}
+    <RecordEntry
+      ref={row}
       disabled={!views}
-      onClick={({ currentTarget }) => open(opened, currentTarget)}
+      onOpen={(opener) => open(opened, opener)}
       actions={
         pages &&
         pages.length > 1 && (
@@ -114,12 +114,9 @@ function ReviewRow({
           />
         )
       }
-    >
-      <RecordSummary
-        title={<RecordExcerpt>{title}</RecordExcerpt>}
-        description={status}
-      />
-    </RecordButton>
+      title={<RecordExcerpt>{title}</RecordExcerpt>}
+      description={status}
+    />
   );
 }
 
@@ -243,7 +240,7 @@ function ProjectReviews({
       return (
         <RecordButton
           key={id}
-          ref={bequeathFocus}
+
           disabled={!context.views}
           onClick={({ currentTarget }) =>
             context.views?.open(RESEARCH_VIEW, id, currentTarget)

@@ -24,36 +24,26 @@ func (o *CallComposition) ResolveInput(ctx context.Context) ([]plugin.Contributi
 }
 
 func (o *CallComposition) PrepareInput(ctx context.Context, sources []plugin.ContributionSource, selection flamemodel.Selection, request *chat.Request) (*chat.Request, error) {
-	if err := selection.ValidateExact(); err != nil {
-		return nil, err
-	}
-	if request == nil {
-		return nil, errors.New("model input: request is required")
-	}
-	if err := request.Validate(); err != nil {
-		return nil, err
-	}
-	if _, found := framecall.InvocationFrom(ctx); !found {
-		return nil, errInvocationRequired
+	if len(sources) == 0 {
+		return request, nil
 	}
 	method, err := pluginsdk.ModelInputMethod()
 	if err != nil {
 		return nil, err
 	}
-	current := request.Clone()
+	current := request
 	for _, source := range sources {
-		input := pluginsdk.ModelInputRequest{Selection: pluginsdk.ModelSelection{Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort()}, Request: *current.Clone()}
+		input := pluginsdk.ModelInputRequest{Selection: pluginsdk.ModelSelection{Provider: selection.Provider(), Model: selection.Model(), ReasoningEffort: selection.ReasoningEffort()}, Request: *current}
 		projected, err := callContribution(ctx, o.calls.backends, source, method, input)
 		if err != nil {
 			return nil, err
 		}
-		result := chat.Request(projected)
-		if err := pluginsdk.ValidateModelInput(current, &result); err != nil {
+		if err := pluginsdk.ValidateModelInput(current, &projected); err != nil {
 			return nil, err
 		}
 		if slog.Default().Enabled(ctx, slog.LevelDebug) {
 			before, beforeErr := modeladapter.DescribeRequest(current)
-			after, afterErr := modeladapter.DescribeRequest(&result)
+			after, afterErr := modeladapter.DescribeRequest(&projected)
 			if err := errors.Join(beforeErr, afterErr); err != nil {
 				slog.DebugContext(ctx, "model input diagnostics unavailable", telemetry.ContributionID(string(source.Contribution)), telemetry.Error(err))
 			} else {
@@ -67,7 +57,7 @@ func (o *CallComposition) PrepareInput(ctx context.Context, sources []plugin.Con
 					slog.Any("before.messages.sha256", before.MessagesDigest), slog.Any("after.messages.sha256", after.MessagesDigest))
 			}
 		}
-		current = result.Clone()
+		current = &projected
 	}
 	return current, nil
 }

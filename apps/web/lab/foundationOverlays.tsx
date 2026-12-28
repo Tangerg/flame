@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
+  ChoiceMenu,
   ConfirmDialog,
   Disclosure,
   Dropdown,
@@ -17,6 +18,29 @@ import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationPlacement, foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
+
+export function ChoiceMenuExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const detailed = variant === views.withDetails.id;
+  const options = [
+    { value: "ferry", label: copy.bankFerry, detail: detailed ? "05:45" : undefined },
+    { value: "pier", label: copy.bankPier, detail: detailed ? "10:20" : undefined },
+    { value: "birds", label: copy.bankBirds, detail: detailed ? "16:10" : undefined },
+  ] as const;
+  const [value, setValue] = useState<(typeof options)[number]["value"]>("pier");
+  return (
+    <ChoiceMenu
+      label={copy.chooseNote}
+      options={options}
+      value={value}
+      onValueChange={(next) => {
+        setValue(next);
+        observe("note", next);
+      }}
+      isPending={variant === views.pending.id}
+    />
+  );
+}
 
 export function TooltipExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];

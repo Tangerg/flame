@@ -252,16 +252,12 @@ func (r *reducer) completeTool(out *reduction, ref *openTool, e ToolPresentation
 }
 
 func (r *reducer) compaction(e CompactionBoundary) (reduction, error) {
-	if durable := e.Rewrite != nil; durable != r.cfg.Opened.Lineage().IsRoot() {
-		return reduction{}, fmt.Errorf("%w: compaction rewrite does not match the Run's lineage", errExecutorContract)
-	}
-	dropped := max(e.MessagesBefore-e.MessagesAfter, 0)
 	id, err := r.nextItemID()
 	if err != nil {
 		return reduction{}, err
 	}
 	now := r.now()
-	item, err := transcript.NewCompaction(r.itemIdentity(id, now), e.Summary, dropped)
+	item, err := transcript.NewCompaction(r.itemIdentity(id, now), e.Compaction)
 	if err != nil {
 		return reduction{}, err
 	}

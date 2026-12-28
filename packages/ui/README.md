@@ -94,7 +94,7 @@ promise settles.
 | Write what is often the same                   | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Choose a color                                 | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
 | Take a file from the disk                      | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
-| Choose which figure to examine                 | `StatSwitch`                                                                                          | The figures, how they are written and what follows the choice                           |
+| Choose which figure to examine                 | `StatSwitch`, `MetricTrend`                                                                           | The figures, how they are written and what follows the choice                           |
 | Show a measured share                          | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
 | Show task completion                           | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Choose a step on an ordered path               | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
@@ -107,11 +107,11 @@ promise settles.
 | Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
 | Hold the place of what is being read           | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one              |
 | Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
-| Navigate to a record                           | `RecordSummary` inside the navigation control                                                         | Destination, history and sibling actions                                                |
+| Navigate to a record                           | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
 | Read a record in place                         | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger                                     | Expanded content and any retained editor state                                          |
 | Show how things stand without leaving the page | `Glance` in a `Popover`, with a `GlanceRow` for each thing                                            | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end            | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
-| Look back on what happened                     | `DaySections`, each record a `Disclosure`                                                             | The records in their order and how earlier ones are reached                             |
+| Look back on what happened                     | `DaySections` with `RecordEntry` or `Disclosure`                                                      | The records in their order and how earlier ones are reached                             |
 | Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
@@ -126,8 +126,9 @@ promise settles.
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
-| Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, folds, what each note is about and its text                                    |
+| Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
 | Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
+| Preview a few changed files together           | `PatchPreview`                                                                                        | Paths, patches, counts and rename information                                           |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
 | Inspect a screenshot or browse images          | `ImageGallery`                                                                                        | Grouping, selection, captions, action and return focus                                  |
@@ -147,12 +148,21 @@ invalid. A command on the value, such as Browse, goes in `action`. It sits by
 the control or beside the label when a `TextArea` takes the full line.
 `FormRow` aligns controls when a label wraps and stacks fields in source
 order at narrow widths. Use `compact` for short values such as paired
-coordinates that still fit in `8rem`. ChoiceList rows extend into
-the surrounding gutter so their marks align with the text. Set
-`bleed={false}` inside an unpadded surface or a grid cell. A `ChoiceOption`
-shows its `label` and optional `description`, preserving line breaks in
-the description. Give it children for richer content and keep the text
-props for the accessible name and description.
+coordinates that still fit in `8rem`.
+
+Give `ChoiceList` one array of `options` and the selected keys as `value`.
+The first key is selected for a single choice. Set `multiple` for independent
+choices. Each option has a `value`, a `label` and an optional `description`.
+A short `note` beside its label is also read with the description. For a
+richer row supply `content` and keep the text for its accessible name and
+description. Rows extend into the surrounding gutter to align the marks
+with the text. Set `bleed={false}` in an unpadded surface or grid cell.
+
+Use `numbered` for a single choice with shortcuts 1 through 9. A disabled
+option keeps its place and cannot be selected. Use `pending` to hold the
+selection while a change is in flight and `busy` to identify the option
+concerned. `selectedRef` points to the first selected key's button. With
+`autoFocus` the selected button or the first enabled option starts focused.
 
 Use `RevisionChoice` for a field changed in both a draft and its saved
 version. Give each option its action and full text. Similar versions
@@ -272,7 +282,14 @@ adds a record. Pass the field label, clear label, value and change handler in
 A `SegmentedControl` that chooses among several lists comes
 before them, in `lists`. Choices that narrow the list are its children and take
 the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
-many apply.
+many apply. Use `ChoiceMenu.Group` for mutually exclusive options and
+`FilterMenu.Toggle` for an independent filter.
+
+Use `ChoiceMenu` in a toolbar to switch one current view or version. The trigger
+shows its name. A short `detail` such as a revision is visible in the menu only.
+Keep the current value while switching and set `isPending` until it settles.
+Use `Select` for a field in a form.
+
 A list follows its owner's changes, so it needs no refresh; a failed read
 offers the retry in its `Notice`.
 
@@ -346,7 +363,14 @@ the button and Escape together. A panel that
 keeps its records mounted, so that each stays where it was read, takes the bar
 alone: `RecordBar`.
 
-For a record opened from a link, give its `RecordButton` a `recordId` matching
+For a record with one source text, pass its ref as `opened.reader.source`.
+Select All then stays within that text, even from the record's controls.
+While a selection is present, supply `opened.reader.clearSelection` so
+Escape clears the choice before leaving the record.
+
+Give an openable record a `RecordEntry`. Its `onOpen` receives the button
+to pass as `opened.row`. Use `RecordButton` directly when the row needs
+a custom body. For a record opened from a link, supply a `recordId` matching
 `opened.id`. Set `listPending` while the first page is loading. Returning to
 the list then focuses the matching row when it arrives, provided the reader
 has kept focus on the list. Pass the actual `row` when opening from the list
@@ -355,8 +379,9 @@ so a neighboring record can take over if that row disappears. A matching
 in the list controls, pass its ref as `row`. Those controls mount again when
 the record closes.
 
-Put secondary controls in `RecordButton.actions` to keep them beside the
-button and give them their own keyboard stops. `LocationLinks` shows up to three
+Use `actions` to put secondary controls beside the button. They get their own
+keyboard stops. When a focused row leaves the list, the next record takes focus
+or, at the end of the list, the previous one. `LocationLinks` shows up to three
 destinations directly. With more, the group label or a short summary opens a
 menu. `onOpen` receives the selected ID and the trigger after the menu closes.
 Use `PageLinks` for numbered pages. It orders the pages, removes duplicates
@@ -366,9 +391,12 @@ Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value
 can share the available width independently and wrap when needed.
 
-Pass `draft` to `ReviewNoteEditor` for an unsaved note. Escape then closes only
-an empty editor, even after leaving the review and returning. Keep the text and
-its position together until the save is confirmed or the reader cancels.
+Give `ReviewNoteEditor` the draft in `text` and the last saved note in
+`savedText` (empty for a new note). Escape closes only an unchanged editor,
+including after reopening a file. Keep the draft with its line until the save
+is confirmed or the reader cancels. Call `view.focusNote(id)` before opening
+a note or editor, and pass `takesFocus={view.takesFocus(id)}` to both. That
+request applies once, even if a long file renders the note several times.
 
 Give `CommentThread` messages in reading order. The closed row shows an excerpt
 of the opening comment and the time of the last message. The open thread shows
@@ -378,12 +406,20 @@ in its children. Hold drafts outside the thread so they survive filtering.
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out
 `labels.previous` when the engine can only search forward.
+While the reader loads, pass only `pending` in place of results and `onMove`.
+Use `useFindBar` when the page opens the search itself. Call `show()` from
+the trigger or shortcut, then spread `bar` on the mounted `FindBar`.
+Repeated Find selects the current query. Close returns focus to its origin
+or a page-specific `returnFocus` target. Use `dismiss()` to leave focus alone.
+When one search takes over from another, `captureInput()` transfers the
+focused query, its selection and the original return target to `show(input)`.
 
 In a history, `DaySections` lists the records under the days they happened on.
-A `RecordSummary` takes the `time` and shows it at the end of the title's line;
-with the day said, that is the clock alone. Elsewhere `formatMoment` says when
-something happened: the time, and its date unless that is today. Write how long
-it took with `formatDuration`. When a row with an `icon` opens in place, wrap
+The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordSummary`
+to show the clock at the end of the title line. The day and clock both come
+from `at`. Set `precision="second"` for events close together. Elsewhere
+`formatMoment` includes the date unless that is today. Write how long it took
+with `formatDuration`. When a row with an `icon` opens in place, wrap
 what it opens in `<RecordGroup underTitle>`. The icons then mark where each
 record starts.
 
@@ -406,9 +442,17 @@ is going on. Its `status` says only what is out of the ordinary. What the talk
 led to, such as the changed files, takes its place through `instead` and leaves
 it where it was.
 
-When a summary stands in for a folded message, mark just the summary with
-`data-reading-preview`. Keep the full text in the fold so conversation search
-can find and reveal it once.
+Give `SentMessage` the full text and translated `labels` for opening and
+closing long messages. A short `preview` can stand in for the text until it
+opens. Search reads only the original. Use `revealMessageFold(frame, range)`
+on the `[data-slot="message-fold"]` around a match before measuring the
+destination. A match already above the fade keeps the fold closed.
+
+Compose `SentMessage.Bubble` and `SentMessage.Body` for rich messages. Keep
+attachments outside the body so they stay visible. Pass the active `editor`
+to the bubble for a full-width draft. If a row can leave the render window,
+record each message's expansion in `onExpandedChange` and restore it with
+`defaultExpanded` when the row returns.
 
 Use `AttachmentChip` for a named file, link or excerpt. Pass its name as
 children and a short count or size as `detail` to keep that part visible.
@@ -433,10 +477,20 @@ alternative text, read failures and download policy with the caller.
 
 The dock holds what waits for the reader over a `MessageField`. A `Notice`
 directly in the dock shares its background and keeps its action alongside
-the message when space permits. A `RequestCard`
-keeps its question and answers in view while what is asked about scrolls. Code
-in it always wraps, so that nobody allows a command they saw in part. The next
-message can be written at any time; `isHeld` says that it cannot be sent yet.
+the message when space permits. The next message can be written at any time.
+Use `isHeld` while it cannot be sent.
+
+A `RequestCard` keeps its question and answers in view while the subject scrolls.
+Code always wraps so that the whole command can be read before allowing it.
+Use `RequestCard.Action` for each answer, with the primary action last. A double
+click cannot apply its second click to the next question. Use `isPending` on the
+chosen answer or `pendingLabel` on the card for a shared progress indicator.
+
+Pass `disclosure` for a question that starts folded. Escape returns to its
+heading and keeps the draft. Its optional ref can `open()` the question from
+elsewhere. For several questions supply `progress` with a zero-based index and a
+different `questionId` per prompt. Use that ID to label the controls. Returning
+to a question focuses its choice or the first available field.
 
 ## Tables
 
@@ -469,9 +523,19 @@ finite numeric positions in ascending order for number and time axes
 (UTC milliseconds for time). Category plots preserve row order. Values carry
 a display string distinct from the numeric estimate used for geometry.
 A range supplies both endpoints. A category plot of ranges shows horizontal
-intervals. Use the compact presentation for a small trend. Set `isBare` when
-the view around the plot names it, and show the row from `onPreviewChange`
-there.
+intervals. Use the compact presentation for a small trend. Supply `readout` to replace
+the caption and legend with a summary of the active row.
+
+Use `MetricTrend` to switch between figures above a plot. Supply the series
+for the current metric in `plot`. The `readout` receives the row under the
+pointer or keyboard cursor, then the selected row when the preview ends.
+An undefined row calls for totals. Only `onSelectionChange` changes the
+selection used by a breakdown. Clearing it returns focus to the chosen
+metric. A single observation shows the figures alone.
+
+Return a null or undefined figure for a missing reading. Use `disabled`
+only for measures unavailable across the whole period. Use `MissingValue`
+in a table to give the same dash a spoken label. Keep zero as a number.
 
 Use `Flow` for a controlled, selectable sequence. Wrap it in `FormField`
 with a label or provide `aria-label`. Pass `items` in reading order and
@@ -538,9 +602,20 @@ lines on screen. The reader can fetch a different part for any positive
 line number and takes focus when the picker closes. Put additional commands
 in a `Dropdown.Section` of `MoreMenu.Item`s.
 
+Use `PatchPreview` for a short list of changes. Each patch can fold
+independently. A rename without changed lines shows both names and no toggle.
+Set `omitSingleHeading` if the surrounding view already names a single file.
+Mark partial patches as `excerpt` to avoid suggesting absolute line numbers.
+Use `FileEdit` when you have the proposed text and the previous text instead
+of a patch. Omit `before` for a new file. Large rewrites show the full new text.
+
 `ReviewControls` combines `ReviewJump`, layout, find, wrapping and bulk
-folding. Pass the same files as `ReviewBody` and keep the selected layout
-and folds with the reading position. Move focus to the reader on a jump.
+folding. Share one `useReviewView()` and the same files with `ReviewBody`.
+Keep the view above any switch that hides the reader. Each file supplies its
+default `collapsed` state. Call `view.fold(path, undefined)` to return to that
+default. For a narrow reader the view combines the columns and keeps the
+reader's side-by-side preference for when both fit. To leave the page
+altogether, save `view.bookmark()` and pass it as `initial` on return.
 Use the `actions` slot for visible commands and `menu` for extra menu items.
 With no files, only those commands remain.
 
@@ -603,9 +678,15 @@ the arrows pan. A fitted picture follows the available space as it changes.
 
 `PassageReader` shows a text exactly as it was written, line by line. Its reader
 chooses a passage by selecting words or by the numbers of the lines. A passage
-that comes from elsewhere, such as a link, is brought into view. Say what can be
-done with it in a `SelectionBar`, as the last child of the panel's body, and let
-Escape take the passage back before it leaves the record.
+that comes from elsewhere, such as a link, is brought into view. Pass
+`actions` for a selection bar. Its `items` receive the place and the exact
+excerpt, including whitespace. A blank selection has no actions. After
+clearing, focus returns to the active line number.
+
+For other selections put `SelectionBar` last in the panel body. List the
+most likely action first. Omit unavailable actions and use `disabledReason`
+for a temporary limit. Each action receives its button to return to from
+a dialog. Set `returnFocus` to the place to resume after clearing.
 
 `Markdown` lays out a text as its author meant it: pass `breaks` for messages,
 where every line break counts, and `html` for a text written for GitHub or a

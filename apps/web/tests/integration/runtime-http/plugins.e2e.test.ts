@@ -1407,6 +1407,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       if (original?.state !== "recoverable")
         throw new Error("the original create was not retained");
 
+      // The caller can edit its display copy without rebinding the pending command.
+      original.binding.operation = METHODS.copy;
+      original.binding.source.installationId = "another-installation";
       const decoderFailure = new Error("the recovering caller cannot read the result");
       await expect(
         original.recover(() => {

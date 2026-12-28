@@ -12,17 +12,13 @@ import {
 import {
   Button,
   EmptyState,
-  Icon,
   Notice,
   PageLinks,
   PageStepper,
   PassageReader,
-  passageText,
   MoreMenu,
   RecordActions,
   RecordMeta,
-  SelectionBar,
-  Tooltip,
   type Passage,
 } from "@flame/ui";
 import type { Opened } from "./address";
@@ -75,6 +71,7 @@ export function MaterialPage({
   opened,
   reading,
   reader,
+  onPassageChange,
   citing,
   canCite,
   onTurn,
@@ -91,6 +88,7 @@ export function MaterialPage({
   opened: Place;
   reading: MaterialReading;
   reader: RefObject<HTMLDivElement | null>;
+  onPassageChange(next: Passage | undefined): void;
   /**
    * What becomes of a passage that is cited here: it starts a conclusion, or it
    * goes into the one that is being written, maybe in the place of another.
@@ -133,25 +131,6 @@ export function MaterialPage({
   const isNewest = revision === material.revision;
   const about = isNewest ? material : document;
   const passage = value && opened.passage;
-  const excerpt = passage && passageText(text, passage);
-  const quote = value &&
-    excerpt?.trim() && {
-      documentId: id,
-      revision,
-      page,
-      ...passage!,
-      title: value.document.title,
-      excerpt,
-    };
-
-  // A passage is one of this version, whichever will be the newest by then.
-  const choose = (next: Passage | undefined) =>
-    onTurn({
-      ...newest,
-      revision: next || !isNewest ? revision : undefined,
-      page,
-      passage: next,
-    });
   const correct = (opener: HTMLElement) =>
     onTask({ kind: "correct", material, page, text }, opener);
   const showOriginal =
@@ -265,8 +244,35 @@ export function MaterialPage({
             label={value.document.title}
             text={text}
             passage={passage}
-            onPassageChange={choose}
+            onPassageChange={onPassageChange}
             nameOf={(passage) => linesText(passage, t)}
+            actions={{
+              clearLabel: t("passage.clear"),
+              items: (range, excerpt) => {
+                const quote: Quote = {
+                  documentId: id,
+                  revision,
+                  page,
+                  ...range,
+                  title: value.document.title,
+                  excerpt,
+                };
+                return [
+                  isNewest && {
+                    label: t(`passage.${citing}`),
+                    disabledReason: canCite(quote)
+                      ? undefined
+                      : t("passage.full", { count: MAX_QUOTES }),
+                    onClick: () => onCite(quote),
+                  },
+                  onQuote && {
+                    icon: QuoteIcon,
+                    label: t("quote"),
+                    onClick: () => onQuote(quote),
+                  },
+                ];
+              },
+            }}
           />
         ) : (
           <EmptyState
@@ -298,35 +304,6 @@ export function MaterialPage({
             }
           />
         ))}
-      {quote && (
-        <SelectionBar
-          label={linesText(quote, t)}
-          clearLabel={t("passage.clear")}
-          onClear={() => choose(undefined)}
-        >
-          {isNewest && (
-            <Tooltip disabled={canCite(quote)}>
-              <Button
-                variant="tertiary"
-                size="sm"
-                disabled={!canCite(quote)}
-                focusableWhenDisabled
-                onClick={() => onCite(quote)}
-              >
-                {t(`passage.${citing}`)}
-              </Button>
-              <Tooltip.Content>
-                {t("passage.full", { count: MAX_QUOTES })}
-              </Tooltip.Content>
-            </Tooltip>
-          )}
-          {onQuote && (
-            <Button variant="ghost" size="sm" onClick={() => onQuote(quote)}>
-              <Icon glyph={QuoteIcon} size="sm" /> {t("quote")}
-            </Button>
-          )}
-        </SelectionBar>
-      )}
     </>
   );
 }

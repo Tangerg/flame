@@ -1,4 +1,4 @@
-package maintenance
+package compaction
 
 import (
 	"context"
@@ -9,13 +9,11 @@ import (
 	"unicode/utf8"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/scope/core/chat"
 )
 
-const (
-	compactionSummaryOutputTokens int64 = 4096
-	compactionModelPrefix               = "[Earlier conversation summary]\n"
-)
+const summaryOutputTokens int64 = 4096
 
 func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string, error) {
 	instructions, err := c.instructions(ctx)
@@ -24,7 +22,7 @@ func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string,
 	}
 	transcript := modeladapter.RenderCompactionTranscript(msgs)
 	if transcript == "" {
-		return "", errors.New("maintenance: cannot summarize an empty transcript")
+		return "", errors.New("compaction: cannot summarize an empty transcript")
 	}
 	for {
 		var summaries strings.Builder
@@ -40,11 +38,11 @@ func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string,
 			}
 			text, err := c.writer.Write(ctx, modeladapter.UtilityPrompt{
 				Task: modeladapter.CompactionTask, Instructions: instructions,
-				Input: input, MaxOutputTokens: compactionSummaryOutputTokens,
+				Input: input, MaxOutputTokens: summaryOutputTokens,
 			})
 			// Only admission knows the capacity after routing, input transforms
 			// and output reservation. Never replay a dispatched model call.
-			if errors.Is(err, modeladapter.ErrInputTooLarge) {
+			if errors.Is(err, modelref.ErrInputTooLarge) {
 				if left, right := splitTranscript(part); right != "" {
 					parts = slices.Replace(parts, index, index+1, left, right)
 					continue
@@ -60,7 +58,7 @@ func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string,
 			index++
 		}
 		if summaries.Len() >= len(transcript) {
-			return "", errors.New("maintenance: partial summaries did not reduce the transcript")
+			return "", errors.New("compaction: partial summaries did not reduce the transcript")
 		}
 		transcript = summaries.String()
 	}

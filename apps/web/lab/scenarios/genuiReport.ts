@@ -248,6 +248,41 @@ table = DataTable("Reported measurements", [
 chart = Plot("Measured distance (m)", "label", [{kind:"bar",field:"measurement/value",label:"Distance (m)"}], $/data/sources)
 `;
 
+export const streamingRows = `root = Column([items,total,reset])
+$/draft/items = [{id:"north",name:"North",qty:2,done:false},{id:"west",name:"West",done:false}]
+items = List(_template($/draft/items, item))
+item = Row([done,name,qty,subtotal,up],align="center")
+done = CheckBox("Packed",$done)
+name = TextField("Destination",$name,?required($name,"Enter a destination."))
+qty = NumberField("Cases",$qty,0,10)
+subtotal = Metric("Units",multiply($qty,6))
+total = Metric("Total cases",aggregate($/draft/items,"sum","qty"))
+up = Button(upLabel,"borderless",move("/draft/items",$id,"up"),disabled=equals(@index(),0))
+upLabel = Text("Move up")
+reset = Button(resetLabel,_,Event("resetDraft"))
+resetLabel = Text("Reset")
+`;
+
+export const streamingFlow = `root = Column([stages,position])
+$/draft/step = 1
+stages = Flow("Delivery",[{label:"Dispatch",detail:$/data/dispatch},{label:"Transit",detail:$/data/transit},{label:"Arrive",detail:$/data/arrive}],$/draft/step,playback="steps")
+position = Metric("Stage",$/draft/step)
+$/data/dispatch = "Package leaves the depot."
+$/data/transit = "Package moves to the local hub."
+$/data/arrive = "Package reaches its destination."
+`;
+
+export const streamingReadings = `root = Column([quantity,total,drawing,series,detail])
+$/draft/n = 2
+quantity = NumberField("Quantity",$/draft/n,0,10)
+total = Metric("Cost",multiply($/draft/n,9),"USD")
+drawing = Diagram("Capacity",320,80,[{kind:"circle",x:160,y:40,r:divide($/data/radius,$/draft/n)}])
+series = Plot("Value per day","day",[{kind:"line",field:"price",label:"USD"}],$/data/rows)
+detail = Text("Only observations with a recorded date are included.")
+$/data/radius = 36
+$/data/rows = [{day:"Monday",price:10},{day:"Tuesday",price:12}]
+`;
+
 export const streamingEdits = `root = Column([seats, cost, note, annual, reset, send, explanation])
 $/draft/seats = 3
 seats = NumberField("Seats",$/draft/seats,0,20)
@@ -413,13 +448,13 @@ tracks = Diagram("Elliptical trail and direction",260,180,[{kind:"arc",x:130,y:9
 height = Slider("Vertical radius",20,60,$/draft/y,steps=40)
 `;
 
-export const gears = `root = Column([turn, readings],gap="tight")
+export const gears = `root = Column([readings, turn],gap="tight")
 $/draft/angle = 0
-turn = Slider("Input rotation (degrees)",0,360,$/draft/angle,steps=360,playback="motion",diagram=pair)
 output = multiply(-1.5,$/draft/angle)
+readings = Facts([{label:"Input",value:$/draft/angle,unit:"°"},{label:"Output",value:output,unit:"°"},{label:"Ratio",value:"−1.5×"}])
+turn = Slider("Input rotation (degrees)",0,360,$/draft/angle,steps=360,playback="motion",diagram=pair)
 a = sequence(0,330,30)
 b = sequence(22.5,337.5,45)
-readings = Facts([{label:"Input",value:$/draft/angle,unit:"°"},{label:"Output",value:output,unit:"°"},{label:"Ratio",value:"−1.5×"}])
 pair = Diagram("12 teeth drive 8 in the opposite direction",270,150,[{kind:"group",translateX:99.5,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[{kind:"circle",x:0,y:0,r:47},{kind:"repeat",rows:a,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-57,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-34,stroke:"strong"},{kind:"point",x:0,y:0}]},{kind:"group",translateX:187.5,translateY:75,rotate:output,shapes:[{kind:"circle",x:0,y:0,r:30},{kind:"repeat",rows:b,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-40,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-22,stroke:"strong"},{kind:"point",x:0,y:0}]}])
 `;
 

@@ -22,6 +22,7 @@ const (
 	ProblemProviderRejected    = "provider_rejected"
 	ProblemReplyInterrupted    = "reply_interrupted"
 	ProblemModelCallLimit      = "model_call_limit"
+	ProblemModelInputTooLarge  = "model_input_too_large"
 	ProblemIncompleteOutput    = "incomplete_output"
 	ProblemToolRejected        = "tool_rejected"
 	ProblemToolFailed          = "tool_failed"

@@ -75,6 +75,10 @@ func systemInvariants() []invariantEntry {
 		Why:        "A proven unsent request is no model call. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.",
 		Boundaries: []string{"modelCalls.get", "runs.get", boundaryRunsRecovery, boundaryRunsAdmission},
 	}, {
+		Key:        "model_input_respects_the_selected_window",
+		Why:        "A compaction threshold can shorten history but cannot refuse a protected message on its own. The selected model's input capacity applies after input contributions even without an output reservation. An oversized final input fails before dispatch with model_input_too_large.",
+		Boundaries: []string{"models.list", "runs.get", "modelCalls.get"},
+	}, {
 		Key:        "moves_invalidate_previous_and_current_membership",
 		Why:        "A project or workspace losing a Session must refresh even after the move or deletion. Only a currently matching scope may receive a reference.",
 		Boundaries: []string{"runtime.watch", "sessions.update", boundarySessionsDelete, boundarySessionsImport},

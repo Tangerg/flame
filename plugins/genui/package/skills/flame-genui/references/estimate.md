@@ -9,8 +9,8 @@ For a requested baseline show the signed difference in the same unit.
 ```a2ui render
 root = Column([seats, price])
 $/draft/seats = 3
-$/data/rate = 12
 seats = NumberField("Seats", $/draft/seats, 1, 20)
+$/data/rate = 12
 price = Metric("Monthly estimate", multiply($/draft/seats, $/data/rate), "USD", baseline={label:"Change from last month",value:48})
 ```
 

@@ -26,7 +26,7 @@ type SessionStores struct {
 	interrupts          *InterruptStore
 	runs                *RunStore
 	executorCheckpoints *ExecutorCheckpointStore
-	history             *runsapp.ConversationHistory
+	history             *ConversationStore
 	plan                *PlanStore
 	approvalRules       *ApprovalRuleStore
 	modes               *ModeStore
@@ -38,10 +38,7 @@ type SessionStores struct {
 	readSnapshot        Transactor
 }
 
-func (b *Bundle) SessionStores(history *runsapp.ConversationHistory) (*SessionStores, error) {
-	if history == nil {
-		return nil, errors.New("persistence: session conversation history is required")
-	}
+func (b *Bundle) SessionStores() *SessionStores {
 	return &SessionStores{
 		db:                  b.db,
 		commandAcceptances:  b.CommandAcceptances,
@@ -51,7 +48,7 @@ func (b *Bundle) SessionStores(history *runsapp.ConversationHistory) (*SessionSt
 		interrupts:          b.Interrupts,
 		runs:                b.Runs,
 		executorCheckpoints: b.ExecutorCheckpoints,
-		history:             history,
+		history:             b.Conversations,
 		plan:                b.Plan,
 		approvalRules:       b.ApprovalRules,
 		modes:               b.ApprovalModes,
@@ -61,7 +58,7 @@ func (b *Bundle) SessionStores(history *runsapp.ConversationHistory) (*SessionSt
 		replay:              b.Idempotency,
 		tx:                  b.Transactor,
 		readSnapshot:        b.ReadSnapshot,
-	}, nil
+	}
 }
 
 var (
@@ -369,7 +366,7 @@ func (s *SessionStores) restorePlanAndHistory(
 	if err := s.savePlanReplacement(ctx, sessionID, planReplacement); err != nil {
 		return err
 	}
-	return s.history.Seed(ctx, sessionID, messages)
+	return s.history.Write(ctx, sessionID, messages...)
 }
 
 func (s *SessionStores) savePlanReplacement(ctx context.Context, sessionID identity.SessionID, replacement *plan.Replacement) error {
@@ -465,7 +462,7 @@ func (s *SessionStores) ApplyTerminal(ctx context.Context, terminal sessions.Ter
 			}
 		}
 		if len(messages) != 0 {
-			if err := s.history.Append(ctx, root.SessionID(), messages...); err != nil {
+			if err := s.history.Write(ctx, root.SessionID(), messages...); err != nil {
 				return fmt.Errorf("persistence: append terminal conversation messages: %w", err)
 			}
 		}

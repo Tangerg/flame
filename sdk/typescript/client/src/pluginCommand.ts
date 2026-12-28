@@ -1,15 +1,14 @@
-import { createMutationPromise, MutationLookupError, type MutationPromise } from "./mutation";
+import { MutationLookupError, type MutationPromise } from "./mutation";
 import type {
   PluginCommandInput,
   PluginCommandBinding,
   PluginCommandIdentity,
-  PluginCommandReservation,
-  ActivePluginCommand,
-  MutationReservation,
+  PluginCommandEntry,
+  MutationAttempt,
 } from "./mutationJournal";
 import type { CallPluginRequest, PluginOutput } from "@flame/runtime-client/wire";
 import type { WireCallPath } from "./wireCallPath";
-import { lookupPluginCommand, pluginError } from "./pluginResult";
+import { lookupPluginCommand } from "./pluginResult";
 
 export interface PluginCommandRecovery extends PluginCommandIdentity {
   readonly state: "recoverable";
@@ -17,62 +16,37 @@ export interface PluginCommandRecovery extends PluginCommandIdentity {
   retire(signal?: AbortSignal): Promise<void>;
 }
 
-export type PluginCommand = ActivePluginCommand | PluginCommandRecovery;
+export type PluginCommand =
+  (PluginCommandIdentity & { readonly state: "active" }) | PluginCommandRecovery;
 
-export function pluginCommandRecovery(
-  command: PluginCommandReservation,
+export function pluginCommand(
+  command: PluginCommandEntry,
   wire: Pick<WireCallPath, "callDirect" | "call">,
-): PluginCommandRecovery {
+): PluginCommand {
+  const { idempotencyKey, binding, method, matchesIntent } = command;
+  const reference = { idempotencyKey, binding: structuredClone(binding), method, matchesIntent };
+  if (command.state === "active") return { ...reference, state: "active" };
   return {
-    idempotencyKey: command.idempotencyKey,
-    binding: command.binding,
-    method: command.method,
-    state: command.state,
-    matchesIntent: command.matchesIntent,
+    ...reference,
+    state: "recoverable",
     recover: async <T>(decode: (output: unknown) => T, signal?: AbortSignal) => {
-      const reservation = command.reserve("recover");
-      return reservation
-        .track(() =>
-          createMutationPromise(
-            async (_, attempt) =>
-              (
-                await lookupPluginCommand(
-                  wire,
-                  command.method,
-                  command.binding,
-                  reservation,
-                  attempt.signal,
-                )
-              ).output,
-            command.idempotencyKey,
-            { signal },
-          ),
-        )
-        .then(decode);
+      const output = await command
+        .reserve("recover")
+        .run(
+          async (attempt) => (await lookupPluginCommand(wire, method, binding, attempt)).output,
+          signal,
+        );
+      return decode(output);
     },
-    retire: (signal) => {
-      const reservation = command.reserve("retire");
-      return reservation.track(() =>
-        createMutationPromise<void>(
-          async (key, attempt) => {
-            reservation.authorizeDispatch();
-            try {
-              const retired = await wire.call(
-                "commands.retire",
-                { key },
-                { signal: attempt.signal },
-              );
-              if (retired.key !== key)
-                throw new Error("retirement does not identify original command");
-            } catch (error) {
-              throw new MutationLookupError(error);
-            }
-          },
-          command.idempotencyKey,
-          { signal },
-        ),
-      );
-    },
+    retire: (signal) =>
+      command.reserve("retire").run(async ({ idempotencyKey: key, signal }) => {
+        try {
+          const retired = await wire.call("commands.retire", { key }, signal);
+          if (retired.key !== key) throw new Error("retirement does not identify original command");
+        } catch (error) {
+          throw new MutationLookupError(error);
+        }
+      }, signal),
   };
 }
 
@@ -81,27 +55,27 @@ export interface InvokePluginOptions {
   idempotencyKey?: string;
   waitMs?: number;
 }
+function deliverCommand(
+  wire: WireCallPath,
+  request: CallPluginRequest,
+  attempt: MutationAttempt,
+  waitMs?: number,
+) {
+  return attempt.needsLookup
+    ? lookupPluginCommand(wire, "plugins.call", request, attempt)
+    : wire.dispatchCommand("plugins.call", request, attempt, { waitMs });
+}
+
 export function invokePluginCommand(
   wire: WireCallPath,
   request: CallPluginRequest,
-  options?: InvokePluginOptions,
-  original?: MutationReservation,
+  { signal, idempotencyKey, waitMs }: InvokePluginOptions = {},
 ): MutationPromise<PluginOutput> {
   return wire.openMutation(
     "plugins.call",
     request,
-    (prepared, reservation, signal) => {
-      if (reservation.lookup().delivery !== "reserved")
-        return lookupPluginCommand(wire, "plugins.call", prepared, reservation, signal);
-      return wire
-        .dispatchCommand("plugins.call", prepared, reservation, { signal, waitMs: options?.waitMs })
-        .catch((error: unknown) => {
-          throw pluginError(error, prepared);
-        });
-    },
-    original
-      ? { signal: options?.signal, original: { reserve: () => original } }
-      : { signal: options?.signal, requestedKey: options?.idempotencyKey },
+    (prepared, attempt) => deliverCommand(wire, prepared, attempt, waitMs),
+    { signal, requestedKey: idempotencyKey },
   );
 }
 
@@ -120,6 +94,6 @@ export async function callPluginCommand<T>(
     prepare,
     signal,
   );
-  const reply = await invokePluginCommand(wire, request, { signal }, reservation);
+  const reply = await reservation.run((attempt) => deliverCommand(wire, request, attempt), signal);
   return decode(reply.output);
 }

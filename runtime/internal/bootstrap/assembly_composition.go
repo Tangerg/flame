@@ -10,8 +10,8 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/compaction"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
-	"github.com/Tangerg/flame/runtime/internal/adapter/run/maintenance"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
@@ -140,7 +140,6 @@ type workspaceIsolation interface {
 
 type executionComposition struct {
 	hooks             *apphooks.Catalog
-	conversation      conversationEnvironment
 	models            modelEnvironment
 	tools             toolEnvironment
 	isolation         workspaceIsolation
@@ -170,10 +169,6 @@ func buildExecutionComposition(
 	policy policyComposition,
 	workspaceServices workspaceComposition,
 ) (executionComposition, error) {
-	conversation, err := buildConversationEnvironment(cfg.stores.Conversations, cfg.stores.ConversationCompactions())
-	if err != nil {
-		return executionComposition{}, err
-	}
 	isolation, err := buildWorkspaceIsolation(cfg, lifetime)
 	if err != nil {
 		return executionComposition{}, err
@@ -229,11 +224,10 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build the maintenance of completed Runs: %w", err)
 	}
-	modelContextCompactor, err := maintenance.NewCompactor(
-		conversation.messages,
+	compactor, err := compaction.New(
+		cfg.stores.Conversations,
 		modelServices.utilityModel,
 		toolRuntime.pluginCalls.CompactionInstructions,
-		maintenance.CompactionPolicyValues{},
 	)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build compactor: %w", err)
@@ -247,10 +241,8 @@ func buildExecutionComposition(
 		ChatResolver:           modelServices.chats,
 		CallComposition:        toolRuntime.callComposition,
 		ToolAuthorizer:         toolAuthorizer,
-		ToolHooks:              workingContexts,
-		ModelContextCompactor:  modelContextCompactor,
+		Compactor:              compactor,
 		WorkingContexts:        workingContexts,
-		CompactionHook:         workingContexts,
 		ToolResolver:           toolRuntime.tools.Resolver,
 		ToolResultOffloadBytes: cfg.toolResultOffloadThreshold,
 	}
@@ -264,7 +256,6 @@ func buildExecutionComposition(
 	lifetime.executor = interactionExecutor
 	return executionComposition{
 		hooks:             hooks,
-		conversation:      conversation,
 		models:            modelServices,
 		tools:             toolRuntime,
 		isolation:         isolation,

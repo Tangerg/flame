@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FileEdit, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -88,6 +88,150 @@ for (const path of ['/', '/notes.md', 'design/', 'src//readme.ts', '工作区/�
     const display = renderToStaticMarkup(h(FilePath, {path, variant}));
     assert.equal(display.replace(/<[^>]*>/g, ''), path);
   }
+}
+const times = [new Date(2026, 4, 6, 19, 5, 37), new Date(2026, 4, 6, 8, 55, 11), new Date(2026, 4, 5, 19, 5, 8)].map(d => d.toISOString());
+const history = precision => renderToStaticMarkup(h(DaySections,
+  { records: times, at: instant => instant, locale: 'en-GB', precision },
+  (instant, time) => h(RecordEntry, { key: instant, recordId: instant, title: 'Reading', time, onOpen() {} })));
+const minutes = history();
+assert.equal(minutes.split('data-slot="record-list"').length - 1, 2);
+assert.equal(minutes.split('data-record-id=').length - 1, times.length);
+assert.ok(minutes.includes('<time dateTime="' + times[0] + '">19:05</time>'));
+assert.ok(minutes.indexOf(times[0]) < minutes.indexOf(times[1]));
+assert.ok(history('second').includes('<time dateTime="' + times[2] + '">19:05:08</time>'));
+const passage = (text, passage) => renderToStaticMarkup(h(PassageReader, {
+  label: 'Trip notes', text, passage, nameOf: place => 'Reading ' + place.firstLine, onPassageChange() {},
+  actions: { clearLabel: 'Clear mark', items: (_, excerpt) => [
+    false, undefined, { label: 'Read ' + excerpt, onClick() {} }
+  ] }
+}));
+const secondLine = { firstLine: 2, lastLine: 2 };
+const marked = passage('note\\nA🌊BC', { ...secondLine, firstColumn: 2, lastColumn: 3 });
+assert.match(marked, /data-slot="selection-bar".*Reading 2.*Read 🌊B.*Clear mark/);
+assert.doesNotMatch(passage('note\\n   ', secondLine), /selection-bar/);
+assert.doesNotMatch(passage('single', secondLine), /selection-bar/);
+const observations = [0, 6].map((value, i) => ({
+  label: ['Morning', 'Afternoon'][i], key: String(i),
+  values: [{ value, text: String(value) }]
+}));
+const trend = (rows, selectedKey) => renderToStaticMarkup(h(MetricTrend, {
+  label: 'Daily readings',
+  labels: { metrics: 'Totals', plot: 'Sightings', missing: 'Not counted', navigate: 'Use arrows', clear: 'Show day' },
+  value: 'boats', onValueChange() {}, selectedKey, onSelectionChange() {},
+  plot: {rows, series: [{kind: 'bar', label: 'Boats'}]},
+  readout: row => ({
+    summary: row?.label ?? 'All day',
+    metrics: [
+      { value: 'boats', label: 'Boats', figure: row?.values[0].value ?? 6 },
+      { value: 'bikes', label: 'Bikes', disabled: true }
+    ]
+  })
+}));
+const single = trend(observations.slice(0, 1));
+assert.match(single, /All day.*Boats.*Not counted/);
+assert.doesNotMatch(single, /role="listbox"|Show day/);
+assert.match(trend(observations, '0'), /Morning.*Show day.*Boats.*>0<.*Not counted.*role="listbox"/);
+const labels = { unfold: 'View original', fold: 'Show summary' };
+const message = renderToStaticMarkup(h(SentMessage, { labels, preview: 'Short note' }, 'Complete note'));
+assert.match(message, /data-reading-preview=.*Short note.*aria-hidden="true".*Complete note.*aria-expanded="false".*View original/);
+assert.equal(message.split('Complete note').length, 2);
+const bubble = editor => renderToStaticMarkup(h(SentMessage.Bubble, {editor}, 'Already sent'));
+assert.match(bubble(false), /Already sent/);
+assert.doesNotMatch(bubble('Editing'), /Already sent/);
+const draft = state => renderToStaticMarkup(h(MessageField, {
+  label: 'Message', value: 'Draft', placeholder: 'Write', sendLabel: 'Send',
+  onValueChange() {}, onSend() {}, ...state
+}));
+assert.match(draft({isHeld: true}), /Draft.*disabled/);
+assert.doesNotMatch(draft({isHeld: true}), /readOnly/i);
+assert.match(draft({isPending: true}), /readOnly=.*Draft/i);
+const ask = disclosure => renderToStaticMarkup(h(RequestCard, {
+  question: 'Where did they land?', questionId: 'birds', disclosure,
+  progress: { index: 0, count: 2, labels: { previous: 'Earlier question', current: '1 / 2', next: 'Later question' }, onChange() {} },
+  answers: h(RequestCard.Action, { onClick() {} }, 'Continue')
+}, h('input', {'aria-labelledby': 'birds'})));
+assert.match(ask({}), /aria-expanded="false".*Where did they land.*inert="".*Earlier question.*1 \\/ 2.*Later question.*Continue/);
+assert.doesNotMatch(ask(), /aria-expanded=|inert=/);
+const find = state => renderToStaticMarkup(h(FindBar, {
+  labels: {find: 'Find', next: 'Next match', close: 'Close'},
+  query: 'ferry', onQueryChange() {}, onClose() {}, ...state
+}));
+const forward = find({status: 'No matches', onMove() {}});
+assert.match(forward, /role="search"/);
+assert.match(forward, /role="status"[^>]*>No matches/);
+assert.equal(forward.match(/<button /g)?.length, 2);
+const counted = find({current: 1, total: 2, onMove() {}});
+assert.ok(counted.includes('1/2'));
+const waiting = find({pending: 'Loading text'});
+assert.match(waiting, /aria-label="Loading text"/);
+assert.ok(!waiting.includes('1/2'));
+assert.match(waiting.match(/<button [^>]*>/)[0], /disabled/);
+const previewPatch = (files, omitSingleHeading = false) =>
+  renderToStaticMarkup(h(PatchPreview, {files, omitSingleHeading}));
+assert.equal(previewPatch([]), '');
+const move = {path: 'new.ts', previous: {label: 'Renamed from', path: 'old.ts'}};
+const moved = previewPatch([move], true);
+assert.match(moved, /new.ts.*Renamed from.*old.ts/);
+assert.doesNotMatch(moved, /<button |aria-expanded/);
+const patchFile = {path: 'speed.ts', patch: 'New calculation', added: 2, removed: 1};
+const patchList = previewPatch([move, patchFile], true);
+assert.equal(patchList.match(/aria-expanded="true"/g)?.length, 1);
+assert.match(patchList, /New calculation/);
+assert.doesNotMatch(previewPatch([patchFile], true), /aria-expanded|<button /);
+const editPreview = (before, after) => renderToStaticMarkup(h(FileEdit, {
+  path: 'time.ts', before, after, labels: {created: 'New file', rewritten: 'Whole replacement'}
+}));
+assert.doesNotMatch(editPreview('same', 'same'), /aria-expanded|New file|Whole replacement/);
+assert.match(editPreview(undefined, 'start'), /New file/);
+const rewrite = editPreview('old', 'line\\n'.repeat(1025) + 'last line');
+assert.match(rewrite, /Whole replacement/);
+assert.match(rewrite, /last line/);
+function ReviewPreview({folds}) {
+  const view = useReviewView({initial: {folds}});
+  const files = [
+    {path: 'time.ts', patch: 'Minutes', collapsed: true},
+    {path: 'speed.ts', patch: 'Speed'}
+  ];
+  return h(ReviewBody, {view, files, label: 'Changes'});
+}
+const previous = new Map([['time.ts', false], ['speed.ts', true]]);
+const resumed = renderToStaticMarkup(h(ReviewPreview, {folds: previous}));
+assert.match(resumed, /Minutes/);
+assert.doesNotMatch(resumed, /Speed/);
+const separate = renderToStaticMarkup(h(ReviewPreview));
+assert.match(separate, /Speed/);
+assert.doesNotMatch(separate, /Minutes/);
+const saving = renderToStaticMarkup(h(ReviewNoteEditor, {
+  text: 'local draft', savedText: 'last saved', isPending: true,
+  labels: {field: 'Note', placeholder: 'Add note', save: 'Save', cancel: 'Cancel'},
+  takesFocus: () => false, onTextChange() {}, onSave() {}, onCancel() {}
+}));
+assert.match(saving, /<textarea[^>]*readonly[^>]*>local draft/i);
+assert.doesNotMatch(saving, /<textarea[^>]*disabled|last saved/i);
+const viewMenu = renderToStaticMarkup(h(ChoiceMenu, {
+  label: 'View', value: 'current', isPending: true, onValueChange() {},
+  options: [{value: 'past', label: 'Earlier'}, {value: 'current', label: 'Today', detail: '12:30'}]
+}));
+assert.match(viewMenu, /aria-label="View: Today"/);
+assert.match(viewMenu, /aria-busy="true"/);
+assert.doesNotMatch(viewMenu, /Earlier|12:30/);
+const choices = multiple => renderToStaticMarkup(h(ChoiceList, {
+  'aria-label': 'Formats', multiple, value: ['doc'], numbered: true, onValueChange() {},
+  options: [
+    {value: 'doc', label: 'DOCX', description: 'Editable', note: 'Suggested'},
+    {value: 'zip', label: 'ZIP', disabled: true, content: h('strong', null, 'Archive')}
+  ]
+}));
+for(const multiple of [false, true]) {
+  const html = choices(multiple);
+  const rows = html.match(/<button[^>]*>/g);
+  assert.equal(rows.length, 2);
+  assert.ok(rows[0].includes(multiple ? 'role="checkbox"' : 'role="radio"'));
+  assert.match(rows[0], /aria-checked="true"/);
+  assert.match(rows[0], /aria-description="Suggested · Editable"/);
+  assert.match(rows[1], / disabled=""/);
+  assert.match(rows[1], /aria-label="ZIP"/);
+  assert.ok(html.includes('<strong>Archive</strong>'));
 }
 const suggestion = renderToStaticMarkup(h(FileResult, {path: 'docs/notes.md'}));
 assert.match(suggestion, /class="sr-only">docs\\/notes.md</);

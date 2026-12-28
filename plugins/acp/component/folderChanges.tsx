@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import {
   failureText,
   isErrorType,
@@ -16,21 +16,10 @@ import {
   ReviewBody,
   ReviewLoading,
   type ReviewFile,
-  type ReviewPosition,
-  type ReviewReader,
+  type ReviewView,
 } from "@flame/ui";
 
 type Changed = Awaited<ReturnType<typeof readDiff>>["files"][number];
-
-const NO_FOLDS: ReadonlyMap<string, boolean> = new Map();
-
-/** Where the reader is in the changed files, kept while the talk is read. */
-export interface ReviewPlace {
-  folds: ReadonlyMap<string, boolean>;
-  position?: ReviewPosition;
-}
-
-export const FIRST_PLACE: ReviewPlace = { folds: NO_FOLDS };
 
 function statusOf(
   { kind, nonUtf8, binary }: FileChange,
@@ -45,17 +34,13 @@ function statusOf(
   if (!isReadable && kind === "modified") return t("file.sameLines");
 }
 
-function reviewFile(
-  { change, text }: Changed,
-  folds: ReviewPlace["folds"],
-  t: Translate,
-): ReviewFile {
+function reviewFile({ change, text }: Changed, t: Translate): ReviewFile {
   const { path, oldPath, kind, addedLines, deletedLines } = change;
   const patch = text?.includes("\n@@ ") ? text : undefined;
   return {
     path,
     patch,
-    collapsed: folds.get(path) ?? kind === "deleted",
+    collapsed: kind === "deleted",
     status: statusOf(change, patch !== undefined, t),
     added: addedLines,
     removed: deletedLines,
@@ -68,14 +53,14 @@ export function FolderChanges({
   context,
   cwd,
   revision,
-  place,
+  view,
   t,
 }: {
   context: WorkbenchContext;
   cwd: string;
   /** Changes with the work of the agent, which no one else reports. */
   revision: string;
-  place: { current: ReviewPlace };
+  view: ReviewView;
   t: Translate;
 }) {
   const { workspaces } = context.runtime;
@@ -102,35 +87,15 @@ export function FolderChanges({
           ),
     revision,
   );
-  const [folds, setFolds] = useState(place.current.folds);
   const changed = reading.value?.files;
   const files = useMemo(
-    () => changed?.map((file) => reviewFile(file, folds, t)),
-    [changed, folds, t],
+    () => changed?.map((file) => reviewFile(file, t)),
+    [changed, t],
   );
-  const reader = useRef<ReviewReader>(null);
   const failed = folder.error === undefined ? reading : folder;
 
   if (files && files.length > 0)
-    return (
-      <ReviewBody
-        ref={(reading) => {
-          reader.current = reading;
-          return () => {
-            place.current.position = reading?.position();
-          };
-        }}
-        label={t("part.changes")}
-        files={files}
-        layout="unified"
-        onCollapsedChange={(path, isCollapsed) => {
-          const next = new Map(folds).set(path, isCollapsed);
-          place.current.folds = next;
-          setFolds(next);
-        }}
-        position={place.current.position}
-      />
-    );
+    return <ReviewBody view={view} label={t("part.changes")} files={files} />;
   if (files) return <Alone title={t("changes.none")} />;
   if (failed.error === undefined)
     return <ReviewLoading label={t("common.loading")} />;

@@ -35,6 +35,7 @@ export type WireTypeName =
   | "Archive"
   | "ArchiveBlob"
   | "ArchiveCitations"
+  | "ArchiveCompaction"
   | "ArchiveItem"
   | "ArchiveResult"
   | "ArchiveRun"
@@ -691,11 +692,15 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     block: integer(),
     values: array(ref(() => CHECKS.Citation)),
   }, ["block", "values"]),
+  ArchiveCompaction: object({
+    coveredMessages: integer(),
+    replay: array(anything()),
+  }, ["coveredMessages"]),
   ArchiveItem: object({
     body: ref(() => CHECKS.ItemBody),
     citations: array(ref(() => CHECKS.ArchiveCitations)),
+    compaction: ref(() => CHECKS.ArchiveCompaction),
     createdAt: text(),
-    droppedMessages: integer(),
     finishedAt: text(),
     id: allOf([text(), minLength(1)]),
     kind: ref(() => CHECKS.ItemKind),

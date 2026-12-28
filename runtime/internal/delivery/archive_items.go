@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -149,7 +150,7 @@ func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[
 	verifier := archiveBlobs{}
 	projection := itemProjection{reference: verifier.reference, children: true}
 	for _, value := range art.Items {
-		if value.Kind != protocol.ItemAssistant && len(value.Citations) != 0 || value.Kind != protocol.ItemCompaction && value.DroppedMessages != 0 {
+		if value.Kind != protocol.ItemAssistant && len(value.Citations) != 0 || (value.Kind == protocol.ItemCompaction) != (value.Compaction != nil) {
 			return errors.New("archive evidence belongs to a different item kind")
 		}
 		r, ok := runs[value.RunID]
@@ -209,7 +210,15 @@ func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[
 			snap.Body = transcript.AgentMessageBody{Phase: phase, Content: blocks}
 		case protocol.ItemCompaction:
 			row.ThroughItemID = prior[strand]
-			snap.Body = transcript.CompactionBody{DroppedMessages: value.DroppedMessages, Summary: value.Body.Summary}
+			compaction := conversation.Compaction{Summary: value.Body.Summary, CoveredMessages: value.Compaction.CoveredMessages}
+			for _, encoded := range value.Compaction.Replay {
+				message, err := restoreArchiveMessage(encoded)
+				if err != nil {
+					return fmt.Errorf("compaction %q: %w", value.ID, err)
+				}
+				compaction.Replay = append(compaction.Replay, message)
+			}
+			snap.Body = transcript.CompactionBody{Compaction: compaction}
 		case protocol.ItemQuestion, protocol.ItemPlanReview:
 			snap.Status = transcript.ItemCompleted
 			if err := restoreArchivePrompt(&snap, value); err != nil {

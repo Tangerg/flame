@@ -1062,6 +1062,7 @@ export const en = {
     "The model service did not accept this request. Check your account balance and the model’s settings.",
   "rpcError.incomplete_output":
     "The model returned an empty or incomplete answer. Try asking for a shorter reply.",
+  "rpcError.model_input_too_large": "The input is too long for this model. Shorten your message or choose a model with a larger context window.",
   "rpcError.model_call_limit": "This run reached its model call limit.",
   "rpcError.model_unavailable": "This model isn’t available. Choose another one.",
   "rpcError.agent_stuck":

@@ -77,7 +77,9 @@ function editingHost(node: Node): HTMLElement | null {
   return host;
 }
 
-function nearestVerticalScrollport(viewport: HTMLElement): HTMLElement | null {
+export function nearestVerticalScrollport(
+  viewport: HTMLElement,
+): HTMLElement | null {
   for (
     let region: HTMLElement | null = viewport;
     region;

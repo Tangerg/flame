@@ -38,8 +38,6 @@ type interactionSession struct {
 	state              interactionState
 	steerAdmissions    *keylock.Set
 	delegateSettlement sync.Mutex
-	calibrations       contextCalibrations
-	compactionHook     compactionHook
 	buildID            runs.BuildID
 	start              runs.RootExecutionStart
 	modelFailures      interactionModelFailures
@@ -52,15 +50,16 @@ type interactionSession struct {
 }
 
 type interactionState struct {
-	restoreHead    runs.ExecutionTreeHead
-	toolMetadata   map[string]toolCallMetadata
-	mu             sync.Mutex
-	pendingInputs  map[scoperun.SignalID]runs.AppliedUserInput
-	process        *scoperun.Handle[scoperun.Payload]
-	observer       context.Context
-	phase          interactionPhase
-	workersStarted bool
-	boundary       interactionBoundary
+	restoreHead      runs.ExecutionTreeHead
+	toolMetadata     map[string]toolCallMetadata
+	mu               sync.Mutex
+	inputAdjustments map[scoperun.ProcessID]int64
+	pendingInputs    map[scoperun.SignalID]runs.AppliedUserInput
+	process          *scoperun.Handle[scoperun.Payload]
+	observer         context.Context
+	phase            interactionPhase
+	workersStarted   bool
+	boundary         interactionBoundary
 	// The two gates are released on different goroutines, so one cannot stand in for
 	// the other.
 	boundaryGate      chan struct{}
@@ -124,14 +123,13 @@ func (i *InteractionExecutor) newSession(
 		ref:             ref, lifetime: newInteractionLifetime(i.lifetime),
 		rootID: interactionStartID(start.SessionID, start.RunID).Root(),
 		state: interactionState{
+			inputAdjustments: make(map[scoperun.ProcessID]int64),
 			pendingInputs:    make(map[scoperun.SignalID]runs.AppliedUserInput),
 			delegateCalls:    make(map[delegateCallIdentity]*managedDelegateCall),
 			delegateChildren: make(map[scoperun.ProcessID]*managedDelegateCall),
 		},
 		modelFailures:   newInteractionModelFailures(),
 		callComposition: config.CallComposition,
-		calibrations:    newContextCalibrations(),
-		compactionHook:  config.CompactionHook,
 		buildID:         i.buildID, start: start,
 	}
 }

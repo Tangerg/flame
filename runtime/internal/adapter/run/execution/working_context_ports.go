@@ -18,10 +18,6 @@ type goalReader interface {
 	Current(ctx context.Context, sessionID identity.SessionID) (goal.Goal, bool, error)
 }
 
-type compactionHook interface {
-	BeforeCompaction(ctx context.Context, sessionID identity.SessionID, cwd string) (bool, error)
-}
-
 // PluginContext is what one plugin adds to a Run.
 type PluginContext struct {
 	Plugin string

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { isConcealed } from "@flame/ui";
+import { isConcealed, type RequestCardHandle } from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
 import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
@@ -17,10 +17,7 @@ import {
   useWorkspaceSubagentRunId,
 } from "@/features/workspace/public/navigation";
 import { ChatErrorBoundary } from "@/features/shell/workbench/panel/ChatErrorBoundary";
-import {
-  ComposerQuestion,
-  type ComposerQuestionHandle,
-} from "@/features/shell/workbench/panel/ComposerQuestion";
+import { ComposerQuestion } from "@/features/shell/workbench/panel/ComposerQuestion";
 import { ComposerSurface } from "@/features/shell/workbench/panel/ComposerSurface";
 import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingComposer";
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
@@ -103,7 +100,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const composerOverlayRef = useRef<HTMLDivElement>(null);
   const jumpRef = useRef<HTMLDivElement>(null);
   const [composerFooter, setComposerFooter] = useState<HTMLDivElement | null>(null);
-  const composerQuestion = useRef<ComposerQuestionHandle>(null);
+  const composerQuestion = useRef<RequestCardHandle>(null);
 
   const visible = useContentVisible();
   const notificationLayer = useAgentNotificationLayer();

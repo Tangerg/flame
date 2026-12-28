@@ -24,6 +24,7 @@ export const foundationStyles = stylex.create({
     margin: 0,
     paddingInlineStart: space.s5,
   },
+  request: { maxHeight: "min(22rem, 82dvh)" },
   area: { maxHeight: "12rem" },
   fieldChoice: { minHeight: "var(--control-height-md)" },
 });

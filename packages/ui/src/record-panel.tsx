@@ -20,6 +20,7 @@ import {
   useFocusReturn,
 } from "./focus";
 import { isImeKey } from "./keyboard";
+import { selectAllInReader } from "./reader-selection";
 import { useSharedRef } from "./shared-ref";
 import {
   Panel,
@@ -154,6 +155,10 @@ export interface OpenedRecord {
   onBack(): void;
   /** Takes the focus instead of the record's body, such as the field of a conversation. */
   initialFocus?: RefObject<HTMLElement | null>;
+  reader?: {
+    source: RefObject<HTMLElement | null>;
+    clearSelection?(): void;
+  };
   children: ReactNode;
 }
 
@@ -248,6 +253,9 @@ export function RecordPanel({
       }
       onKeyDown={(event) => {
         onKeyDown?.(event);
+        const reader = opened?.reader;
+        if (reader?.source.current)
+          selectAllInReader(event, reader.source.current);
         if (
           !opened ||
           event.key !== "Escape" ||
@@ -259,7 +267,9 @@ export function RecordPanel({
           return;
         event.preventDefault();
         event.stopPropagation();
-        if (!event.repeat && !opened.backDisabled) opened.onBack();
+        if (event.repeat) return;
+        if (reader?.clearSelection) reader.clearSelection();
+        else if (!opened.backDisabled) opened.onBack();
       }}
       controls={
         opened ? (

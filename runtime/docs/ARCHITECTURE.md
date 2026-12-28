@@ -180,8 +180,19 @@ asked a question. The live prompt and the restored prompt both come from
 the same open request and Item.
 
 - **Before dispatch** prepare the complete imminent request, including applicable
-  instructions, Tool definitions and output allowance. Use the selected model's
-  capacity to decide whether to compact. A summary uses the utility model's
+  instructions, Tool definitions and output allowance. The selected model's
+  [input budget](../internal/domain/modelref/token_limits.go) distinguishes
+  when to try shortening history from what the model can accept. A protected
+  first message can use the available window. The window still bounds the
+  final input after plugin transforms even without an output reservation.
+  [Compaction](../internal/adapter/run/compaction) checks the durable prefix
+  before proposing a summary. Dispatch commits one compaction Item with
+  the number of original messages covered and any mandatory replay. The
+  [model view](../internal/adapter/persistence/conversation_store.go) uses
+  the latest retained root summary and the messages after its prefix.
+  Original messages and terminal Run positions remain intact. A fork or
+  rollback keeps the summaries of exactly the Runs it retains. A child
+  shortens its own context. A summary uses the utility model's
   own input budget. When its admission check rejects an oversized portion,
   split that portion before generation. Combine the summaries in order.
   A failed or truncated generation leaves the conversation intact. Capture
@@ -209,7 +220,7 @@ digest. The invocation and its Item settle together. Only one attempt per
 logical call can publish, even across resumed Segments. The last result
 of a complete round adds the ordered feedback to the conversation. Until
 then, terminal recovery uses results attached to the current source
-message. Compaction can retire that message without losing the receipt.
+message. A summary can omit that message without losing the receipt.
 
 ### Session history ownership
 

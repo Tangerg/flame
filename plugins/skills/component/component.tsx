@@ -17,7 +17,6 @@ import {
   RecordMeta,
   RecordPanel,
   SegmentedControl,
-  selectAllInReader,
 } from "@flame/ui";
 import { ProposalDocument, SkillDocument } from "./document";
 import { Available, Library, matches, Proposals } from "./lists";
@@ -74,10 +73,6 @@ export function Skills({ context, locale }: PluginComponentProps) {
       label={t("panel.title")}
       header={<PanelHeader title={t("panel.title")} />}
       view={`${section} ${query}`}
-      onKeyDown={(event) => {
-        if (instructions.current)
-          selectAllInReader(event, instructions.current);
-      }}
       controls={
         <FilterBar
           label={t("controls.label")}
@@ -112,6 +107,7 @@ export function Skills({ context, locale }: PluginComponentProps) {
         opened && {
           id: opened.record.id,
           row: opened.row,
+          reader: { source: instructions },
           title: opened.record.name,
           backLabel: t("document.back"),
           onBack: skills.close,

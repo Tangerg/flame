@@ -286,7 +286,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       value: { exit: { shellId: shell.id, state: "exited", next: String(bytes.length) } },
     });
     expect((await within(owner.next(), "the end of the shell stream")).done).toBe(true);
-    const tail = await shells.watch({ ...ref, offset: "1" });
+    const from = { ...ref, offset: "1" };
+    const opening = shells.watch(from);
+    from.offset = "0";
+    const tail = await opening;
     const replay = await Array.fromAsync(tail.events);
     expect(replay).toMatchObject([
       { data: { offset: "1", bytes: bytes.subarray(1).toString("base64") } },
@@ -462,7 +465,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       await lost.events[Symbol.asyncIterator]().return?.();
       gate.release.resolve();
       const completed = await awaitRun(client, started);
-      const { result, events } = await client.sessions.watch({ sessionId });
+      const request = { sessionId: session.card.session.id };
+      const replacement = client.sessions.watch(request);
+      request.sessionId = "released";
+      const { result, events } = await replacement;
       await events[Symbol.asyncIterator]().return?.();
       expect(result.items.runs).toEqual([completed]);
       expect(result.items.items.map(({ kind }) => kind)).toEqual(["assistant", "user"]);

@@ -1019,6 +1019,7 @@
   "rpcError.reply_interrupted": "Die Verbindung ist abgebrochen, bevor die Antwort vollständig war.",
   "rpcError.provider_rejected": "Der Modelldienst hat diese Anfrage nicht angenommen. Prüfe dein Guthaben und die Modelleinstellungen.",
   "rpcError.incomplete_output": "Die Antwort des Modells war leer oder unvollständig. Bitte um eine kürzere Antwort.",
+  "rpcError.model_input_too_large": "Die Eingabe ist für dieses Modell zu lang. Kürze deine Nachricht oder wähle ein Modell mit einem größeren Kontextfenster.",
   "rpcError.model_call_limit": "Dieser Lauf hat sein Limit für Modellaufrufe erreicht.",
   "rpcError.model_unavailable": "Dieses Modell ist nicht verfügbar. Wähle ein anderes.",
   "rpcError.agent_stuck": "Der Agent kam nicht weiter. Formuliere die Aufgabe um oder mach sie kleiner.",

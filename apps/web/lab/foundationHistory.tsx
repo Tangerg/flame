@@ -1,0 +1,186 @@
+import { useRef, useState } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { Trash } from "@flame/icons/react";
+import {
+  Button,
+  DaySections,
+  Disclosure,
+  MoreMenu,
+  PanelHeader,
+  ReaderDialog,
+  RecordActions,
+  RecordBody,
+  RecordEntry,
+  RecordGroup,
+  RecordPanel,
+  RecordSummary,
+} from "@flame/ui";
+import { foundationMessages } from "./foundationMessages";
+import { foundationStyles as styles } from "./foundationStyles";
+import { foundationViews as views } from "./foundationVariants";
+import type { LabExampleProps, LabLocale } from "./story";
+
+function fieldNotes(locale: LabLocale) {
+  const copy = foundationMessages[locale];
+  return [
+    {
+      id: "birds",
+      title: copy.bankBirds,
+      body: copy.birdsNote,
+      at: new Date(2026, 4, 6, 8, 10, 22).toISOString(),
+    },
+    {
+      id: "pier",
+      title: copy.bankPier,
+      body: copy.pierNote,
+      at: new Date(2026, 4, 6, 6, 30, 5).toISOString(),
+    },
+    {
+      id: "ferry",
+      title: copy.bankFerry,
+      body: copy.readerBody,
+      at: new Date(2026, 4, 5, 5, 45, 36).toISOString(),
+    },
+  ];
+}
+
+export function DaySectionsExample({ locale, variant, observe }: LabExampleProps) {
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <DaySections
+        records={fieldNotes(locale)}
+        at={(note) => note.at}
+        locale={locale}
+        precision={variant === views.seconds.id ? "second" : "minute"}
+      >
+        {({ id, title, body }, time) => (
+          <Disclosure
+            key={id}
+            summary={<RecordSummary title={title} time={time} />}
+            onOpenChange={(open) => observe(open ? "open" : "close", id)}
+          >
+            <RecordBody>{body}</RecordBody>
+          </Disclosure>
+        )}
+      </DaySections>
+    </div>
+  );
+}
+
+function useNotes({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [hidden, hide] = useState<string[]>([]);
+  const [selected, select] = useState<{ id: string; row?: HTMLButtonElement } | undefined>(
+    variant === views.direct.id ? { id: "pier" } : undefined,
+  );
+  const notes = fieldNotes(locale).filter(({ id }) => !hidden.includes(id));
+  const note = notes.find(({ id }) => id === selected?.id);
+  function open(id: string, button: HTMLButtonElement) {
+    select({ id, row: button });
+    observe("open", id);
+  }
+  function close() {
+    select(undefined);
+    observe("close", selected?.id);
+  }
+  function remove(id: string) {
+    if (id === selected?.id) select(undefined);
+    hide([...hidden, id]);
+    observe("remove", id);
+  }
+  const reset = !notes.length && (
+    <Button
+      variant="tertiary"
+      onClick={() => {
+        hide([]);
+        observe("reset");
+      }}
+    >
+      {copy.reset}
+    </Button>
+  );
+  return { copy, notes, note, row: selected?.row, open, close, remove, reset };
+}
+
+export function RecordEntryExample(props: LabExampleProps) {
+  const { copy, notes, note, open, close, remove, reset } = useNotes(props);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <RecordGroup variant="list">
+        {notes.map(({ id, title }) => (
+          <RecordEntry
+            key={id}
+            title={title}
+            aria-haspopup="dialog"
+            disabled={props.variant === views.disabled.id && id === "pier"}
+            onOpen={(button) => {
+              trigger.current = button;
+              open(id, button);
+            }}
+            actions={
+              props.variant === views.menu.id ? (
+                <MoreMenu label={copy.more + " · " + title}>
+                  <MoreMenu.Item icon={Trash} label={copy.removeItem} onClick={() => remove(id)} />
+                </MoreMenu>
+              ) : undefined
+            }
+          />
+        ))}
+      </RecordGroup>
+      {reset}
+      <ReaderDialog
+        open={!!note}
+        title={note?.title ?? copy.readerTitle}
+        closeLabel={copy.close}
+        finalFocus={trigger}
+        onClose={close}
+      >
+        {note?.body}
+      </ReaderDialog>
+    </>
+  );
+}
+
+export function RecordPanelExample(props: LabExampleProps) {
+  const { copy, notes, note, row, open, close, remove, reset } = useNotes(props);
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <RecordPanel
+        label={copy.readerTitle}
+        header={<PanelHeader title={copy.readerTitle} />}
+        opened={
+          note && {
+            id: note.id,
+            title: note.title,
+            row,
+            backLabel: copy.backToNotes,
+            onBack: close,
+            children: (
+              <>
+                <RecordActions>
+                  <Button size="sm" variant="tertiary" onClick={() => remove(note.id)}>
+                    {copy.removeItem}
+                  </Button>
+                </RecordActions>
+                <RecordBody>{note.body}</RecordBody>
+              </>
+            ),
+          }
+        }
+      >
+        <RecordGroup variant="list">
+          {notes.map(({ id, title }) => (
+            <RecordEntry
+              key={id}
+              recordId={id}
+              title={title}
+              onOpen={(button) => open(id, button)}
+            />
+          ))}
+        </RecordGroup>
+        {reset}
+      </RecordPanel>
+    </div>
+  );
+}

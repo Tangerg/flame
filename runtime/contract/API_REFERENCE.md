@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.85af1adbe06dbc32c3c38ad9fe9fa2bdf486863a34da7dd2277a6d3a1816c3ef` · 131 methods
+Protocol `flame.rpc.bd73feb463a89079f50e55ed36dfa7ffa9ed161c44ca4e98c11ae7d934f93f2d` · 131 methods
 
 ## Methods
 
@@ -1281,6 +1281,8 @@ enforced by a validator — a frame-local check cannot see the whole system.
   - maintained by: `host.acquire`, `runtime.describe`, `plugins.contract`, `plugins.call`, `plugins.stream`
 - **`model_dispatch_requires_transport_evidence`** — A proven unsent request is no model call. A missing acknowledgement or an exited process alone cannot settle an unknown dispatch or permit another root.
   - maintained by: `modelCalls.get`, `runs.get`, `runs.recovery`, `runs.admission`
+- **`model_input_respects_the_selected_window`** — A compaction threshold can shorten history but cannot refuse a protected message on its own. The selected model's input capacity applies after input contributions even without an output reservation. An oversized final input fails before dispatch with model_input_too_large.
+  - maintained by: `models.list`, `runs.get`, `modelCalls.get`
 - **`moves_invalidate_previous_and_current_membership`** — A project or workspace losing a Session must refresh even after the move or deletion. Only a currently matching scope may receive a reference.
   - maintained by: `runtime.watch`, `sessions.update`, `sessions.delete`, `history.restore`
 - **`command_registration_and_delivery_are_distinct`** — A recorded refusal settles the key. An unrecorded refusal only describes this attempt. A processing timeout or lost acknowledgement leaves the original command unresolved.

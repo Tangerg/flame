@@ -4,8 +4,8 @@ import {
   Label,
   Metadata,
   Meter,
+  MissingValue,
   ProgressBar,
-  Skeleton,
   Stats,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
@@ -31,24 +31,16 @@ export function readingText(value: unknown, locale: string, signed = false) {
   );
 }
 
-export function MissingValue() {
-  const { t, bindings } = useDisplay();
-  return (
-    <>
-      <span aria-hidden="true">{bindings?.closed ? "—" : "…"}</span>
-      {bindings?.closed && <span className="sr-only">{t("data.missing")}</span>}
-    </>
-  );
-}
-
 function reading(
   value: unknown,
   locale: string,
+  missing: string,
   unit?: string,
   signed?: boolean,
 ) {
   const content = readingText(value, locale, signed);
-  if (!content?.trim()) return { text: "—", element: <MissingValue /> };
+  if (!content?.trim())
+    return { text: "—", element: <MissingValue label={missing} /> };
   const suffix = unit ? (unit === "%" || unit === "°" ? unit : " " + unit) : "";
   return {
     text: content + suffix,
@@ -83,7 +75,7 @@ function BoundedReading({
   max: unknown;
   progress?: boolean;
 }) {
-  const { t, locale, bindings } = useDisplay();
+  const { t, locale } = useDisplay();
   const amount = numeric(value);
   const total = numeric(max);
   if (
@@ -93,7 +85,6 @@ function BoundedReading({
     amount < 0 ||
     amount > total
   ) {
-    if (!bindings?.closed) return <Skeleton style={{ height: "2rem" }} />;
     const issue =
       total === 0 && amount === 0
         ? "data.noTotal"
@@ -115,7 +106,8 @@ export const readings = {
   sentence: ({ props, context }) => {
     const { t, locale } = useDisplay();
     const parts = props.parts.map((value) => readingText(value, locale));
-    if (parts.includes(undefined)) return <MissingValue />;
+    if (parts.includes(undefined))
+      return <MissingValue label={t("data.missing")} />;
     const source = context.componentModel.properties.parts;
     return (
       <div style={resultLayout}>
@@ -151,12 +143,13 @@ export const readings = {
     const { t, locale } = useDisplay();
     const label = text(props.label);
     const unit = props.unit && text(props.unit);
-    const main = reading(props.value, locale, unit);
+    const main = reading(props.value, locale, t("data.missing"), unit);
     const delta = props.baseline && {
       label: text(props.baseline.label),
       ...reading(
         calculate("subtract", props.value, props.baseline.value),
         locale,
+        t("data.missing"),
         unit,
         true,
       ),
@@ -196,7 +189,7 @@ export const readings = {
     const { t, locale } = useDisplay();
     const entries = props.entries.map(({ label, value, unit }) => ({
       label: text(label),
-      ...reading(value, locale, unit && text(unit)),
+      ...reading(value, locale, t("data.missing"), unit && text(unit)),
     }));
     return (
       <div style={resultLayout}>

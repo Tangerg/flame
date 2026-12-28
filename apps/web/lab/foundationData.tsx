@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Facts, StatSwitch, Table, useTableSort } from "@flame/ui";
+import { Facts, MissingValue, StatSwitch, Table, useTableSort } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -94,7 +94,7 @@ export function StatSwitchExample({ locale, observe }: LabExampleProps) {
     >
       {MEASURES.map((key) => (
         <StatSwitch.Item key={key} value={key} label={copy[key]} disabled={key === "calls"}>
-          {key === "calls" ? "—" : figure(key)}
+          {key === "calls" ? <MissingValue label={copy.noReading} /> : figure(key)}
         </StatSwitch.Item>
       ))}
     </StatSwitch>

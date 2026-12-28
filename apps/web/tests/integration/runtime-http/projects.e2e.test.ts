@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
-import { HTTP_HEADERS } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, MAXIMUM_PAGINATION_CURSOR_CHARACTERS } from "@flame/runtime-client/wire";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import {
   type MethodInputs,
@@ -462,7 +462,10 @@ describe("Go Runtime with an empty plugin distribution", () => {
       archived: true,
     });
 
-    const { next } = await fixture.client.projects.list({ limit: 1 });
+    const catalog = fixture.client.projects.list({ limit: 1 });
+    const first = await catalog;
+    const { next } = first;
+    delete first.next;
     if (!next) throw new Error("the full catalog should span two pages");
     await expect(
       fixture.client.projects.list({ limit: 1, cursor: next, archived: false }),
@@ -470,12 +473,16 @@ describe("Go Runtime with an empty plugin distribution", () => {
     await expect(
       fixture.client.projects.list({ limit: 1, cursor: next, archived: true }),
     ).rejects.toMatchObject({ data: { code: "cursor_invalid" } });
+    // This fits the wire length in characters. Runtime owns the token format.
+    await expect(
+      fixture.client.projects.list({ cursor: "📄".repeat(MAXIMUM_PAGINATION_CURSOR_CHARACTERS) }),
+    ).rejects.toMatchObject({ data: { code: "cursor_invalid" } });
 
-    const ids = async (scope?: { archived: boolean }) =>
+    const ids = async (scope: { archived: boolean }) =>
       (await fixture.client.projects.list({ limit: 1, ...scope }).autoPagingToArray()).map(
         ({ id }) => id,
       );
-    const all = await ids();
+    const all = (await catalog.autoPagingToArray()).map(({ id }) => id);
     expect(all.filter((id) => id === active.id || id === archived.id)).toEqual([
       archived.id,
       active.id,

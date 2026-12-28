@@ -5,10 +5,9 @@ import {
   EmptyState,
   formatRelative,
   Hang,
-  RecordButton,
+  RecordEntry,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
   Select,
   Toolbar,
 } from "@flame/ui";
@@ -131,33 +130,31 @@ function WorktreeRow({
   const condition = conditionOf(worktree.task);
   const time = usedAt(worktree);
   return (
-    <RecordButton ref={ref} onClick={() => onOpen(worktree)}>
-      <RecordSummary
-        title={worktreeName(worktree, t)}
-        status={
-          worktree.sessionIssue ? (
-            <RecordMeta tone="warning">{t("sessionUnread")}</RecordMeta>
-          ) : (
-            condition !== "ready" && (
-              <RecordMeta tone={CONDITION_TONE[condition]}>
-                {t(`state.${condition}`)}
-              </RecordMeta>
-            )
+    <RecordEntry
+      ref={ref}
+      onOpen={() => onOpen(worktree)}
+      title={worktreeName(worktree, t)}
+      status={
+        worktree.sessionIssue ? (
+          <RecordMeta tone="warning">{t("sessionUnread")}</RecordMeta>
+        ) : (
+          condition !== "ready" && (
+            <RecordMeta tone={CONDITION_TONE[condition]}>
+              {t(`state.${condition}`)}
+            </RecordMeta>
           )
-        }
-        description={
-          <RecordMeta>
-            {worktree.repeated && (
-              <span>{t("unnamed", { id: worktree.code })}</span>
-            )}
-            {namesRepository && <span>{repositoryName(worktree)}</span>}
-            <span>{t("basedOn", { commit: shortCommit(worktree) })}</span>
-          </RecordMeta>
-        }
-        time={
-          time && <time dateTime={time}>{formatRelative(locale, time)}</time>
-        }
-      />
-    </RecordButton>
+        )
+      }
+      description={
+        <RecordMeta>
+          {worktree.repeated && (
+            <span>{t("unnamed", { id: worktree.code })}</span>
+          )}
+          {namesRepository && <span>{repositoryName(worktree)}</span>}
+          <span>{t("basedOn", { commit: shortCommit(worktree) })}</span>
+        </RecordMeta>
+      }
+      time={time && <time dateTime={time}>{formatRelative(locale, time)}</time>}
+    />
   );
 }

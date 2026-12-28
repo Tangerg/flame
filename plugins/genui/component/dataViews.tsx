@@ -9,7 +9,7 @@ import {
   RecordHeading,
   useCopy,
   Metadata,
-  Skeleton,
+  MissingValue,
   Table,
 } from "@flame/ui";
 import type { TableColumnKind } from "../contracts/catalog";
@@ -23,7 +23,6 @@ import {
 import { sourceRecords } from "../contracts/projections";
 import { isDraftPath, rowFields } from "../contracts/surfaceData";
 import { useDisplay, useInteractions, usePreference } from "./display";
-import { MissingValue } from "./readings";
 
 type DataRow = {
   index: number;
@@ -256,10 +255,8 @@ function RowResults({
   source?: SourceView;
   render: (view: RowView) => React.ReactNode;
 }) {
-  const { t, bindings, edit } = useDisplay();
+  const { t, readOnly, edit } = useDisplay();
   const selected = valueText(selection?.value);
-  if (!bindings?.closed && !Array.isArray(data))
-    return <Skeleton style={{ height: "3rem" }} />;
   if (!Array.isArray(data)) return <Metadata>{t("data.unavailable")}</Metadata>;
   const rows = projectRows(data, selection, original);
   if (!rows)
@@ -281,14 +278,14 @@ function RowResults({
       {hidden && signal && selection && (
         <HiddenSelection
           selection={signal}
-          clear={numeric ? undefined : () => select("")}
+          clear={readOnly || numeric ? undefined : () => select("")}
         />
       )}
       {render({
         context,
         rows,
         selected,
-        onSelect: selection && select,
+        onSelect: !readOnly && selection ? select : undefined,
         source,
       })}
     </>
@@ -436,6 +433,9 @@ export function DataTable(
             >
               {values.map((value, j) => {
                 const content = valueText(value);
+                const cell = content ?? (
+                  <MissingValue label={t("data.missing")} />
+                );
                 return namesRow(j) ? (
                   <Table.RowHeader
                     key={j}
@@ -445,7 +445,7 @@ export function DataTable(
                         : undefined
                     }
                   >
-                    {content ?? <MissingValue />}
+                    {cell}
                   </Table.RowHeader>
                 ) : (
                   <Table.Cell
@@ -455,7 +455,7 @@ export function DataTable(
                       (content === undefined || quantity(value) !== undefined)
                     }
                   >
-                    {content ?? <MissingValue />}
+                    {cell}
                   </Table.Cell>
                 );
               })}

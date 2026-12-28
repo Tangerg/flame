@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import type { Field, Resolution, Value } from "@flame/runtime-client/wire";
-import { Button, Input, Tooltip, vocab } from "@flame/ui";
+import { ChoiceList, Input, RequestCard, vocab } from "@flame/ui";
 import {
   color,
   corner,
@@ -24,10 +24,10 @@ import {
   type QuestionDraft,
 } from "@/features/agent/public/messagePresentation";
 import { useRequestAnswer } from "@/features/chat/message/application/questionRequest";
-import { Icon, type IconName } from "@/ui/index";
+import { Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
-import { RequestAction, RequestCard, type QuestionProps } from "./RequestCard";
-import { RequestChoices, RequestText, type RequestControlState } from "./RequestControls";
+import type { QuestionProps } from "./QuestionCard";
+import { RequestText, type RequestControlState } from "./RequestControls";
 import { SettledAnswer, SettledRequest } from "./SettledRequest";
 
 const styles = stylex.create({
@@ -38,15 +38,6 @@ const styles = stylex.create({
     lineHeight: leading.body,
     color: color.muted,
   },
-  pager: {
-    display: "flex",
-    flexShrink: 0,
-    alignItems: "center",
-    gap: space.s1,
-    marginInlineEnd: "auto",
-    color: color.muted,
-  },
-  page: { minWidth: space.s10, textAlign: "center", fontVariantNumeric: "tabular-nums" },
   unanswered: { marginInlineEnd: "auto" },
   // Shares ChoiceList's row geometry, so the mark sits on the choice marks and the text on
   // their labels.
@@ -116,67 +107,51 @@ export function Questions({
 
   return (
     <RequestCard
-      promptId={promptId}
-      prompt={field.prompt}
+      questionId={promptId}
+      question={field.prompt}
       disclosure={disclosure}
-      pending={pending}
-      aside={
+      pendingLabel={pending ? t("common.loading") : undefined}
+      progress={{
+        index,
+        count: fields.length,
+        onChange: setIndex,
+        labels: {
+          previous: t("question.action.previous"),
+          current: t("question.progress", { current: index + 1, total: fields.length }),
+          next: t("question.action.next"),
+        },
+        hint: unanswered > 0 && (
+          <span id={unansweredId} {...stylex.props(styles.unanswered, vocab.muted, typeStep.uiSm)}>
+            {t("question.unanswered", { count: unanswered })}
+          </span>
+        ),
+      }}
+      answers={
         <>
-          {fields.length > 1 && (
-            <div {...stylex.props(styles.pager, typeStep.uiSm)}>
-              <PageButton
-                icon="chevron-left"
-                label={t("question.action.previous")}
-                disabled={index === 0 || pending}
-                onClick={() => setIndex(index - 1)}
-              />
-              <span {...stylex.props(styles.page)}>
-                {t("question.progress", { current: index + 1, total: fields.length })}
-              </span>
-              <PageButton
-                icon="chevron-right"
-                label={t("question.action.next")}
-                disabled={last || pending}
-                onClick={() => setIndex(index + 1)}
-              />
-            </div>
-          )}
-          {unanswered > 0 && (
-            <span
-              id={unansweredId}
-              {...stylex.props(styles.unanswered, vocab.muted, typeStep.uiSm)}
-            >
-              {t("question.unanswered", { count: unanswered })}
-            </span>
-          )}
-        </>
-      }
-      actions={
-        <>
-          <RequestAction
+          <RequestCard.Action
             variant="ghost"
             disabled={blocked}
             onClick={() => submit(questionAnswer(emptyQuestionDraft(fields)))}
           >
             {t("question.action.decline")}
-          </RequestAction>
+          </RequestCard.Action>
           {fields.length > 1 && (
-            <RequestAction
+            <RequestCard.Action
               variant="ghost"
               disabled={blocked}
               onClick={() => goOn(draft.with(index, {}))}
             >
               {t(last ? "question.action.skipSubmit" : "question.action.skip")}
-            </RequestAction>
+            </RequestCard.Action>
           )}
-          <RequestAction
+          <RequestCard.Action
             variant="primary"
             disabled={blocked || !questionAnswered(value)}
             aria-describedby={unanswered > 0 ? unansweredId : undefined}
             onClick={() => goOn(draft)}
           >
             {t(last ? "question.action.submit" : "question.action.advance")}
-          </RequestAction>
+          </RequestCard.Action>
         </>
       }
     >
@@ -212,19 +187,29 @@ function QuestionControls({
     onChange: (text: string) => onChange(writeAnswer(field, value, text)),
   };
   if (field.kind === "text") return <RequestText {...words} />;
+  const options = (field.choices ?? []).map((choice) => {
+    const { label, recommended } = choiceWords(choice.label);
+    return {
+      value: choice.label,
+      label,
+      description: choice.description,
+      note: recommended ? t("question.recommended") : undefined,
+    };
+  });
   return (
     <>
-      <RequestChoices
-        {...controls}
-        labelledBy={promptId}
+      <ChoiceList
+        numbered
+        aria-labelledby={promptId}
         multiple={field.kind === "multi"}
-        choices={(field.choices ?? []).map((choice) => ({
-          ...choice,
-          ...choiceWords(choice.label),
-          value: choice.label,
-        }))}
-        chosen={value.chosen ?? []}
-        onChange={(chosen) => onChange(chooseAnswer(field, value, chosen))}
+        disabled={controls.disabled}
+        pending={controls.readOnly}
+        options={options}
+        value={value.chosen ?? []}
+        onValueChange={(next) => {
+          const chosen = options.map((option) => option.value).filter((key) => next.includes(key));
+          onChange(chooseAnswer(field, value, chosen));
+        }}
       />
       {field.allowCustom && <OwnWords {...words} />}
     </>
@@ -263,35 +248,6 @@ function OwnWords({
         {...stylex.props(styles.words)}
       />
     </div>
-  );
-}
-
-function PageButton({
-  icon,
-  label,
-  disabled,
-  onClick,
-}: {
-  icon: IconName;
-  label: string;
-  disabled: boolean;
-  onClick(): void;
-}) {
-  return (
-    <Tooltip>
-      <Button
-        disabled={disabled}
-        focusableWhenDisabled
-        aria-label={label}
-        onClick={onClick}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon name={icon} />
-      </Button>
-      <Tooltip.Content>{label}</Tooltip.Content>
-    </Tooltip>
   );
 }
 
