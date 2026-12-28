@@ -108,7 +108,15 @@ func TestInteractiveFollowForegroundShell(t *testing.T) {
 	writeTerminalInput(t, session, "\x1b[27u")
 	waitForVisibleTerminalText(t, session, "stage 01", "follow", "below")
 	writeTerminalInput(t, session, "/stage\r")
-	screen = waitForVisibleTerminalText(t, session, "/ stage", "stage 01", "end follow", "below")
+	screen = waitForVisibleTerminalText(t, session, "/ stage", "stage 01", "end follow", "below", "N prev", "n next")
+	follow := terminalClickSequence(t, screen, "end follow")
+	clickTerminalLabel(t, session, screen, "N prev")
+	waitForVisibleTerminalText(t, session, "36/36", "stage 36", "end follow", "below")
+	// Jumping near the end leaves fewer rows below, but the same click must still resume.
+	writeTerminalInput(t, session, follow)
+	screen = waitForVisibleTerminalText(t, session, "36/36", "live", "进度 25%", "n next")
+	clickTerminalLabel(t, session, screen, "n next")
+	screen = waitForVisibleTerminalText(t, session, "1/36", "stage 01", "end follow", "below")
 	clickTerminalLabel(t, session, screen, "end follow")
 	waitForVisibleTerminalText(t, session, "stage 36", "live", "/ stage")
 	writeTerminalInput(t, session, "\x1b[H")
@@ -308,6 +316,19 @@ func TestInteractiveShellSearchKeepsItsRowAtExit(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "stage 01", "stage 07", "1/1", "done")
 	writeTerminalInput(t, session, "n")
 	waitForVisibleTerminalText(t, session, "  stage 12", "1/1")
+	if err := session.Resize(ptytest.Size{Cols: 70, Rows: 18}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, session, "\x1b[H/stage\r")
+	first := waitForVisibleTerminalText(t, session, "/ stage  1/36", "N prev", "n next")
+	// The same button stays under the pointer as the count gains a digit.
+	prev := terminalClickSequence(t, first, "N prev")
+	writeTerminalInput(t, session, prev)
+	waitForVisibleTerminalText(t, session, "/ stage  36/36", "stage 36")
+	writeTerminalInput(t, session, prev)
+	found := waitForVisibleTerminalText(t, session, "/ stage  35/36", "stage 35")
+	clickTerminalLabel(t, session, found, "n next")
+	waitForVisibleTerminalText(t, session, "/ stage  36/36")
 	writeTerminalInput(t, session, "q")
 	waitForVisibleTerminalText(t, session, "branch completed", "tab read")
 	quitInteractiveSession(t, session)
@@ -373,6 +394,42 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 	writeTerminalInput(t, session, "OK")
 	waitForVisibleTerminalText(t, session, "校对 e\u0301 ▪️ OK", "enter send")
 	quitInteractiveSession(t, session)
+}
+
+func TestInteractiveShellRereadKeepsNewRowsAndTheCompleteLog(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	advance := shellGate(t, hosted.workspace, "advance")
+	finish := shellGate(t, hosted.workspace, "finish")
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 30}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "reread the build log\r")
+	waitForVisibleTerminalText(t, s, "Watch staged output", "1. Allow once")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "row one", "background", "Read command output", "f9 live")
+	writeTerminalInput(t, s, "draft!\x1b[D\x1b[20~")
+	waitForVisibleTerminalText(t, s, "Read command output", "r details", "row one", "row stable")
+	advance()
+	waitForVisibleTerminalText(t, s, "3 lines", "row stable")
+	writeTerminalInput(t, s, "q")
+	check := func(screen *ptytest.Screen) {
+		t.Helper()
+		body := strings.Join(screen.Rows(), "\n")
+		if strings.Count(body, "row one") != 1 || strings.Count(body, "row stable") != 2 {
+			t.Fatalf("preview repeated old output or hid a new identical line:\n%s", body)
+		}
+	}
+	check(waitForVisibleTerminalText(t, s, "enter queue", "draft!", "Read command output"))
+	finish()
+	check(waitForVisibleTerminalText(t, s, "row done", "branch completed", "enter send"))
+	writeTerminalInput(t, s, "\t\x1b[Av")
+	details := waitForVisibleTerminalText(t, s, "Read command output", "r output", "row done")
+	clickTerminalLabel(t, s, details, "r output")
+	waitForVisibleTerminalText(t, s, "r details", "row one", "row done")
+	writeTerminalInput(t, s, "/row stable\r")
+	waitForVisibleTerminalText(t, s, "/ row stable  1/2", "row done")
+	writeTerminalInput(t, s, "q\t?")
+	waitForVisibleTerminalText(t, s, "draft?!", "enter send")
+	quitInteractiveSession(t, s)
 }
 
 func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {

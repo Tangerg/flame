@@ -87,7 +87,17 @@ func TestApprovalPreviewBelongsToItsForm(t *testing.T) {
 		t.Run(form, func(t *testing.T) {
 			provider, respond := runtimefixture.PausedInteractiveModel(t)
 			previews := make(chan context.Context, 1)
+			var holdSnapshot atomic.Bool
+			held, release := context.WithCancel(t.Context())
+			defer release()
 			conn, source := terminalProxy(t, provider, func(next http.Handler, w http.ResponseWriter, req *http.Request) {
+				if holdSnapshot.Load() && req.Header.Get("X-Method") == "sessions.snapshot" {
+					select {
+					case <-held.Done():
+					case <-req.Context().Done():
+						return
+					}
+				}
 				if req.Header.Get("X-Method") != "requests.preview" {
 					next.ServeHTTP(w, req)
 					return
@@ -104,7 +114,32 @@ func TestApprovalPreviewBelongsToItsForm(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 			defer cancel()
 			if form == "dashboard" {
-				openAnotherApproval(t, ctx, host, conn, source)
+				host.Press(input.Esc)
+				host.Shows(t, "tab approval")
+				const title = "Other approval"
+				startAnotherApproval(t, ctx, conn, source, title)
+				// The list offers review before the selected Session's snapshot arrives.
+				holdSnapshot.Store(true)
+				invokeTerminalAction(t, host, "/dashboard")
+				host.Shows(t, "Agent Dashboard")
+				host.Type("Other")
+				host.Shows(t, "❯ Other")
+				host.Shows(t, "Waiting for you  "+title)
+				host.Shows(t, "tab review")
+				host.Press(input.Tab)
+				host.Shows(t, "opening review")
+				host.Type(" approval")
+				host.Shows(t, "❯ "+title)
+				host.Shows(t, "tab review")
+				host.Press(input.Tab)
+				host.Shows(t, "opening review")
+				host.Press(input.Esc)
+				host.Shows(t, "tab review")
+				host.Shows(t, "esc clear")
+				host.Press(input.Tab)
+				host.Shows(t, "opening review")
+				release()
+				host.Shows(t, "esc dashboard")
 			}
 			host.Type("2")
 			host.Press(input.Enter)
@@ -139,15 +174,12 @@ func TestApprovalPreviewBelongsToItsForm(t *testing.T) {
 	}
 }
 
-func openAnotherApproval(t *testing.T, ctx context.Context, host *uitest.Host, conn Runtime, source conversation.Session) {
+func startAnotherApproval(t *testing.T, ctx context.Context, conn Runtime, source conversation.Session, title string) {
 	t.Helper()
-	host.Press(input.Esc)
-	host.Shows(t, "tab approval")
 	other, err := conn.CreateSession(ctx, source.Workspace.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	const title = "Other approval"
 	if _, err = conn.UpdateSession(ctx, conversation.UpdateSession{
 		SessionID: other.ID, Title: new(title), Version: other.Version,
 	}); err != nil {
@@ -167,10 +199,4 @@ func openAnotherApproval(t *testing.T, ctx context.Context, host *uitest.Host, c
 	if _, err := follow.UntilBoundary(ctx); err != nil {
 		t.Fatal(err)
 	}
-	invokeTerminalAction(t, host, "/dashboard")
-	host.Shows(t, "Agent Dashboard")
-	host.Type(title)
-	host.Shows(t, "tab review")
-	host.Press(input.Tab)
-	host.Shows(t, "esc dashboard")
 }

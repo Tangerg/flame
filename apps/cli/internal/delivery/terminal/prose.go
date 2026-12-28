@@ -14,6 +14,14 @@ import (
 	"github.com/rivo/uniseg"
 )
 
+// Keep the return to the next line short in wide windows. Code, table
+// grids and logs can still use the full reading column.
+const (
+	proseColumns = 92
+	// Whole words usually leave a few unused cells at the right edge.
+	wordAllowance = 4
+)
+
 func containsCJK(s string) bool {
 	return strings.ContainsFunc(s, cjkRune)
 }
@@ -48,7 +56,8 @@ func (b *promptParagraph) display(width int) []text.Row {
 		lines := b.paragraph.Rows(width)
 		b.rows = make([]text.Row, 0, len(lines))
 		for _, group := range paragraphs(lines) {
-			b.rows, _ = appendParagraph(b.rows, group, width)
+			// A submitted line that fits can keep the layout the author typed.
+			b.rows, _ = appendParagraph(b.rows, group, width, width)
 		}
 	}
 	return b.rows
@@ -93,15 +102,20 @@ type proseMargin struct {
 func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
 	p := s.page
 	layout := p.doc.RowSequence(p.width)
-	wrapped := false
+	reflow := false
 	for i := top; i < s.end; i++ {
 		row := layout.At(i)
-		if row.Joined && row.SourceLine == 0 {
-			wrapped = true
-			break
+		if row.SourceLine != 0 {
+			continue
+		}
+		if len(row.Content) > 0 && p.tableColumns(row.Content) > 0 {
+			return nil, nil
+		}
+		if row.Joined || p.width > proseColumns && row.Content.Width() > proseColumns {
+			reflow = true
 		}
 	}
-	if !wrapped {
+	if !reflow {
 		return nil, nil
 	}
 	rows := make([]text.Row, s.end-s.start)
@@ -121,11 +135,10 @@ func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
 		if group[0].SourceLine != 0 {
 			out = append(out, group...)
 		} else {
-			out, columns = appendParagraph(out, group, width)
+			out, columns = appendParagraph(out, group, width, proseColumns)
 		}
 		if margins != nil {
-			// Only the first row carries the list marker. Extra rows
-			// can repeat the last continuation's quotation bars.
+			// Extra rows share the last source row's quotation bars.
 			for i := range len(out) - len(margins) {
 				margins = append(margins, proseMargin{source: start + min(i, len(group)-1), columns: columns})
 			}
@@ -152,10 +165,10 @@ func paragraphs(rows []text.Row) iter.Seq2[int, []text.Row] {
 }
 
 // Report how many columns of the original drawing the paragraph needs.
-func appendParagraph(out, group []text.Row, width int) ([]text.Row, int) {
+func appendParagraph(out, group []text.Row, width, limit int) ([]text.Row, int) {
 	first := group[0]
-	room := width - first.Offset
-	if len(group) == 1 || room < 4 {
+	room := min(width-first.Offset, limit)
+	if room < 4 || len(group) == 1 && first.Content.Width() <= room {
 		return append(out, group...), width
 	}
 	line := make(text.Line, 0, len(group))
@@ -170,10 +183,27 @@ func appendParagraph(out, group []text.Row, width int) ([]text.Row, int) {
 		line = append(line, row.Content...)
 	}
 	plain := line.String()
-	if !containsCJK(plain) || strings.HasPrefix(plain, " ") {
+	if strings.HasPrefix(plain, " ") {
 		return append(out, group...), width
 	}
-	return appendProse(out, first, line, plain, room), first.Offset
+	if containsCJK(plain) {
+		return appendProse(out, first, line, plain, room), first.Offset
+	}
+	room = min(width-first.Offset, limit+wordAllowance)
+	if room == width-first.Offset {
+		return append(out, group...), width
+	}
+	wrapped := line.Wrap(room)
+	// A long path or identifier can use the full column instead of breaking mid-word.
+	if slices.ContainsFunc(wrapped, func(w text.Wrapped) bool { return w.Joined && w.Gap == "" }) {
+		return append(out, group...), width
+	}
+	for _, w := range wrapped {
+		row := first
+		row.Content, row.Joined, row.Gap = w.Line, w.Joined, w.Gap
+		out = append(out, row)
+	}
+	return out, first.Offset
 }
 
 // Slice measures every span it receives. Pass just those on this row so

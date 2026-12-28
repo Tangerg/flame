@@ -39,7 +39,7 @@ func (m approvalModes) selected() string {
 
 func (m approvalModes) label() string {
 	if m.session.Version == "" {
-		return "Approval mode"
+		return "Approval"
 	}
 	return approvalModeTitle(m.selected())
 }

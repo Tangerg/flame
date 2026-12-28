@@ -132,13 +132,17 @@ Press `Shift+Enter` to add a line or `F2` to switch to multiline editing and
 see both keys. During a Run, the footer shows how to queue a follow-up.
 Add text to see the key for steering the Run. The line above the
 composer shows what the Run is doing and how to stop it. In narrow windows,
-the action and stop control take priority over elapsed time. When a short reply
+the action and stop control take priority over elapsed time. If you attach
+midway through a Run, the timer stays hidden until Flame sees the next
+execution segment start or receives the final active time. When a short reply
 finishes, its status, elapsed time and cost appear below the reply if space
 permits. Notices and controls for ongoing work stay by the composer.
 
 Press `Ctrl+X`, use `/shortcuts` or click **shortcuts** when it appears at
-the right of the footer. The guide lists the controls for the focused
-area first. Search by key, action or area. The mouse wheel moves the
+the right of the footer. The guide hint makes room for a kept search,
+a selection, a pending decision or work during a Run. `Ctrl+X` still opens
+the guide. It lists the controls for the focused area first.
+Search by key, action or area. The mouse wheel moves the
 selection, which stays in view when you resize the terminal. Press
 `Enter` to show the shortcut and its alternatives by the composer.
 Long hints wrap above the draft. Choosing a hint leaves the action for
@@ -243,6 +247,10 @@ the draft after you clear any selection or search.
 
 Returning from a history preview keeps the caret, selection, attachments
 and folded paste in place. You can still undo and redo earlier edits.
+When browsing several prompts, the preview keeps the same height as you
+move between them. Scroll over a long preview to read the other rows.
+The first edit lets the composer grow with the text again. During a Run,
+the history and completion lists leave the stop control in view.
 During a preview, `Ctrl+S` stashes the original draft. If you started with
 an empty composer, it stashes the preview instead.
 
@@ -365,6 +373,13 @@ up to 120 cells wide. Markdown source, diffs and logs use the full width.
 In submitted prompts and replies, Flame can wrap Chinese, Japanese and
 Korean text between characters, including inside lists and quotations.
 It keeps closing punctuation with the preceding text when space permits.
+On wide screens, reply paragraphs use up to 92 cells for Chinese, Japanese
+and Korean text or 96 cells when wrapping whole words.
+A submitted line that fits stays on one row. Long unbroken words, code
+blocks, table grids and logs can use the full column.
+In narrow code blocks, a long identifier can wrap within the word to
+keep the indentation with the code. Select the wrapped rows together to
+quote the original line with its indentation.
 Narrow windows give more of the margins to the conversation. You can
 search across a soft wrap or copy a list item with its original spacing
 and without the list marker.
@@ -374,7 +389,8 @@ wrapped lines without adding line breaks. Press `r` to read the Markdown source.
 You can resize the window while reading or selecting code. A table that
 wraps differently above the code leaves your place and selection intact.
 
-The plan stands above the composer while a Run works on it. Between Runs the
+The current plan step takes one line above the composer during a Run.
+The sidebar shows the surrounding steps when it is open. Between Runs the
 status row names the step where the plan stopped, until every step is done.
 Click the plan in either place or in the sidebar, press `F7` or run
 `/view-plan` to read and search all steps. The reader follows plan
@@ -424,7 +440,11 @@ usage. When it pauses or is blocked, that row gives the reason and
 Shell calls show up to five recent lines while running and three after
 settlement. The preview combines stdout and stderr, keeps terminal colors
 and updates progress in place, including tools that move up to redraw
-multiple lines. A tool that succeeded shows no status. Running, waiting,
+multiple lines. If the next call rereads the same shell page, its folded
+preview starts at the first changed or new line. Expand the call or open
+the output reader to see the entire page.
+
+A tool that succeeded shows no status. Running, waiting,
 failed, denied and canceled tools show their status beside the command
 or on the next line. Nonzero exits and incomplete output appear there too.
 A command that you stop keeps its output and reads `stopped`, and the
@@ -514,8 +534,9 @@ Earlier messages stay available across turns. After a disconnect, Flame keeps
 your place when the latest page still reaches the last completed turn you saw.
 If the conversation has moved past it, scroll up to load older messages again.
 When you scroll up, a thin bar on the right shows your position. The line
-above the draft shows how many rows are below the window, or **latest**
-when space is tight. The Run status still refers to the latest request.
+above the draft shows how many rows are below the window. In narrow windows
+the count can shorten to a down arrow and a number, or **latest** on the
+bottom edge of the draft. The Run status still refers to the latest request.
 Click the count or press `Ctrl+End` to follow the latest output again.
 For a completed Run, the time and cost return when available and space
 permits. `Tab` returns to the composer.
@@ -535,7 +556,15 @@ down arrow and a number fit. You can also press `End` or click **follow**.
 While text is selected, new output waits behind a `paused` indicator.
 Clear the selection to catch up. In a finished entry that does not fit,
 the corner shows how much of it you have read.
-The footer offers clickable actions. These keys work with either navigation mode.
+When there is room beside the title, a kept search shows the query and
+match count there. Click **prev** or **next** to step in either direction.
+In command output or beside a long title, look for both directions in
+the footer. The line count appears if space remains. Clear the search to
+bring back the discard hint for a finished shell. In a narrow window,
+click the query or count to reopen the search bar.
+The footer offers clickable actions. During live output and reviews, select
+text to see the copy action. `y` still copies the whole entry without a
+selection. These keys work with either navigation mode.
 
 | Action | Keys |
 | --- | --- |
@@ -758,6 +787,12 @@ subagent activity. Pending decisions come first. For an approval, the preview
 shows the risk and, when space permits, the command or tool target. Counts
 cover loaded sessions.
 
+Press `Tab` once to review a waiting agent. If the requests are still
+loading, **opening review** stays in the footer. Press `Esc` to cancel
+without clearing the filter. Editing the filter or selecting another
+agent also cancels the wait. Opening a review leaves every decision for
+you to confirm.
+
 The footer follows the visible selection and the draft. To search dashboard
 shortcuts, press `?` with an empty filter or use `Ctrl+P` and choose
 `/shortcuts`. Press `Enter` to take a hint back to the list or draft. This
@@ -777,7 +812,7 @@ leaves the command for you to run. Press `Esc` to return without a hint.
 | Dictate or restore input | `F8` or `/voice` starts dictation at the caret. `/history` restores a prior prompt and its attachments into an empty draft. Review before sending. |
 | Reference a file in the target workspace | Type `@` and part of a path. The suggestions follow the dispatch workspace or the agent you are replying to. Accepting inserts a relative path such as `@"Release notes.md"` without uploading the file. |
 | Complete a command or reference | Start a command with `/`. Click a candidate or use the arrows and `Tab` to complete. As in the main composer, `Enter` runs the highlighted command only at the end of the draft and only if it needs no further input. `Esc` dismisses the menu or pending lookup. `Ctrl+P` or `/help` opens the searchable command list. In the list, `/` starts a command unless you are searching or using Vim navigation. |
-| Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
+| Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply or review a waiting agent. |
 | Open a session | `Enter` in the list or an empty reply while the selected session is visible |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
 | Confirm stopping an agent that works or waits, or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |

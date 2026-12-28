@@ -33,6 +33,9 @@ const (
 // where the conversation has its own.
 func (s *sessionCenterPane) page() scene.Element {
 	d := s.dashboard
+	// Continuing to type can keep the same row selected. Its late form
+	// must not take the next keystroke from the filter.
+	s.picker.Query().Session().Subscribe(func(base.ChangeMap) { d.openingReview = nil })
 	paint := func(draw func(grid.View)) scene.Item {
 		return scene.Item{Element: scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) { draw(frame.View) }})}
 	}
@@ -346,6 +349,10 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 	var hints []keyHint
 	hint := func(action keymap.Action, label string) {
 		hints = append(hints, keyHint{key: firstKey(d.keys, action), label: label, action: action})
+	}
+	if d.openingReview != nil {
+		hint(agentBack, "cancel")
+		return hints, keyHint{label: "opening review"}
 	}
 	if d.editor.Element().FocusedWithin() {
 		if _, _, selected := d.editor.Controller().Selection(); selected {

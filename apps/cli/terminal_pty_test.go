@@ -27,6 +27,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
@@ -1034,6 +1035,14 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	reader = waitForVisibleTerminalText(t, session, "esc close", "v select", "/ find")
 	clickTerminalLabel(t, session, reader, "/ find")
 	waitForVisibleTerminalText(t, session, "Find in the reader")
+	writeTerminalInput(t, session, "Check the release\r")
+	reader = waitForVisibleTerminalText(t, session, "/ Check the release  1/8", "N prev", "n next")
+	clickTerminalLabel(t, session, reader, "n next")
+	reader = waitForVisibleTerminalText(t, session, "/ Check the release  2/8")
+	clickTerminalLabel(t, session, reader, "N prev")
+	reader = waitForVisibleTerminalText(t, session, "/ Check the release  1/8")
+	clickTerminalLabel(t, session, reader, "/ Check the release")
+	waitForVisibleTerminalText(t, session, "Find in the reader", "1/8")
 	writeTerminalInput(t, session, "item\rn")
 	waitForVisibleTerminalText(t, session, "/ item  2/2", "item two")
 	writeTerminalInput(t, session, "/")
@@ -1134,6 +1143,85 @@ func TestInteractiveNestedListStaysReadableAtMinimalWidth(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "1/1", "甲组记录。", "乙组归档。")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "Ask flame", "completed")
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveWideQuotationWrapsOnlyTheProse(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 36}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "引用核对步骤\r")
+	reply := waitForVisibleTerminalText(t, s, "│ 1. 请按", "结果完全一致。", "completed")
+	x, y := terminalLabelCell(t, reply, "请按")
+	next, line := terminalLabelCell(t, reply, "一致。")
+	row := reply.Rows()[line-1]
+	if line != y+1 || next != x || !strings.HasPrefix(strings.TrimSpace(row), "│ ") || strings.Contains(row, "1.") {
+		t.Fatalf("expected a continuation beside the quotation bar at %d,%d, got %q", x, y+1, row)
+	}
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveWideReplyKeepsWordBoundariesInSearchAndQuotes(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 132, Rows: 30}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "explain the final check\r")
+	reply := waitForVisibleTerminalText(t, s, "1. Compare", "every record.", strings.Repeat("0123456789", 10), "completed")
+	x, y := terminalLabelCell(t, reply, "Compare")
+	next, line := terminalLabelCell(t, reply, "every record.")
+	if line != y+1 || next != x {
+		t.Fatalf("expected the continuation at %d,%d, got %d,%d", x, y+1, next, line)
+	}
+	writeTerminalInput(t, s, "draft!\x1b[D\x06confirms every")
+	waitForVisibleTerminalText(t, s, "1/1", "esc cancel")
+	writeTerminalInput(t, s, "\r\tv")
+	waitForVisibleTerminalText(t, s, "esc close", "1/1", "every record.")
+	writeTerminalInput(t, s, "vj")
+	waitForVisibleTerminalText(t, s, "enter quote", "2 rows")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "> Compare", "every record.", "enter send")
+	connection := observePTYRuntime(t, hosted.remote)
+	view := submitPTYTurn(t, s, connection, 2)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const item = "Compare the counts for each phase and keep the original copy until the final check confirms every record."
+	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != "draft\n> "+item+"\n!" {
+		t.Fatalf("submitted prompts = %q", prompts)
+	}
+	quitInteractiveSession(t, s)
+}
+
+func TestInteractiveNarrowCodeQuoteIncludesTheIndentation(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 40, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "print a stage label\r")
+	waitForVisibleTerminalText(t, s, "fmt.Println", "completed")
+	writeTerminalInput(t, s, "draft!\x1b[D\tv")
+	screen := waitForVisibleTerminalText(t, s, "esc close", "fmt.Println", "校对第 33 行")
+	clickTerminalLabel(t, s, screen, "fmt.Println")
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
+	writeTerminalInput(t, s, "j")
+	waitForVisibleTerminalText(t, s, "enter quote", "2 rows")
+	if err := s.Resize(ptytest.Size{Cols: 100, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	const call = `fmt.Println("draft-stage-2", "校对第 33 行")`
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row", call)
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "draft", call, "enter send")
+	connection := observePTYRuntime(t, hosted.remote)
+	view := submitPTYTurn(t, s, connection, 2)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "draft\n> " + strings.Repeat(" ", text.TabStop) + call + "\n!"
+	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != want {
+		t.Fatalf("submitted prompts = %q, want quote %q", prompts, want)
+	}
 	quitInteractiveSession(t, s)
 }
 
@@ -3605,6 +3693,42 @@ func TestInteractiveNavigationKeepsTheSourceRunAndQueueLive(t *testing.T) {
 			quitInteractiveSession(t, session)
 		})
 	}
+}
+
+func TestInteractiveReopeningAnActiveReplyDoesNotRestartItsTimer(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
+	connection := observePTYRuntime(t, hosted.remote)
+	open := terminalWithSharedWorkbench(t, hosted)
+	session := open("--workspace", hosted.workspace)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "check the release\r")
+	// Wait for an animation tick, not the first frame before the clock runs.
+	hasTime := func() bool {
+		t.Helper()
+		screen := waitForVisibleTerminalText(t, session, "Inspecting", "⠸", "f9 live")
+		_, row := terminalLabelCell(t, screen, "f9 live")
+		status, _, _ := strings.Cut(screen.Rows()[row-1], "f9 live")
+		return strings.ContainsAny(status, "0123456789")
+	}
+	if !hasTime() {
+		t.Fatal("no elapsed time on the Run started here")
+	}
+	id := readPTYSession(t, connection).Info.ID
+	quitInteractiveSession(t, session)
+	session = open("--session", id)
+	if hasTime() {
+		t.Fatal("the new terminal measured an already running reply from attachment")
+	}
+	close(resume)
+	view := waitForFinishedRuns(t, connection, id, 1)
+	run, _ := view.LatestRun()
+	elapsed, err := conversation.ActiveDuration(run)
+	if err != nil || elapsed <= 0 {
+		t.Fatalf("final active duration = %v, error = %v", elapsed, err)
+	}
+	waitForVisibleTerminalText(t, session, "All clear", "completed", format.Duration(elapsed))
+	quitInteractiveSession(t, session)
 }
 
 func TestInteractiveReopenedSessionDoesNotSendItsQueueByItself(t *testing.T) {

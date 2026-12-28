@@ -205,7 +205,7 @@ func (p *promptView) historyPanel() scene.Element {
 				return
 			}
 			frame.Fill(frame.Bounds(), grid.Style{})
-			box := kit.Box{Theme: quietFrame(p.theme), Frame: kit.Frame{Title: " Prompt history ", Padding: layout.Symmetric(0, 1)}}
+			box := kit.Box{Theme: quietFrame(p.theme), Frame: kit.Frame{Border: topRule, Title: " Prompt history ", Padding: layout.Symmetric(0, 1)}}
 			inner := box.Draw(frame.View)
 			w, h := inner.Size()
 			if w <= 0 || h <= 0 {

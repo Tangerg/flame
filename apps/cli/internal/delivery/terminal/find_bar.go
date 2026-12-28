@@ -1,8 +1,8 @@
 package terminal
 
 import (
-	"fmt"
 	"image"
+	"strconv"
 	"strings"
 
 	"github.com/Tangerg/oolong/ui/base"
@@ -174,7 +174,14 @@ const (
 func (d *searchDisplay) position(width int) (string, int) {
 	matches := d.count
 	if matches > 0 {
-		return fmt.Sprintf("%d/%d", d.current+1, matches), matches
+		// Keep the adjacent buttons under the pointer when stepping from
+		// the first match to the last changes the number of digits.
+		total := strconv.Itoa(matches)
+		label := strconv.Itoa(d.current+1) + "/" + total
+		if full := 2*len(total) + 1; full > len(label) && full <= width {
+			label += strings.Repeat(" ", full-len(label))
+		}
+		return label, matches
 	}
 	if width < text.Width(noMatchLabel) {
 		return shortNoMatches, 0

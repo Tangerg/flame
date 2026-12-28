@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/term"
 )
@@ -151,18 +150,16 @@ func unconfirmedStop(err error) error {
 	return fmt.Errorf("the run may still be working, its stop is not confirmed: %w", err)
 }
 
-func (r *runs) resumeRestored() {
+func (r *runs) resumeRestored(previous *sessionState) {
 	switch {
 	case r.session.waiting():
 		r.awaitAnswers()
 	case r.session.running():
-		active, _ := r.session.ActiveRun()
-		duration, err := conversation.ActiveDuration(active)
+		active, err := r.observeSegment(previous, time.Time{})
 		if err != nil {
 			r.fail(err)
 			return
 		}
-		r.execution.clock.start(duration, time.Now())
 		r.status.active(runActivity(active, statusWorking))
 		r.syncAnimation()
 	case r.session.outcome().Kind != "":

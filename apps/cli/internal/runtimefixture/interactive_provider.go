@@ -152,6 +152,16 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 					return modelTurn{content: "received bounded preview"}, true
 				}
 				return modelTurn{content: "unexpected provider payload"}, true
+			case message.Role == wireRoleTool && message.ToolCallID == "replay_source":
+				var result string
+				var page struct {
+					ShellID string `json:"shell_id"`
+				}
+				if json.Unmarshal(message.Content, &result) != nil || json.Unmarshal([]byte(result), &page) != nil || page.ShellID == "" {
+					return modelTurn{content: "missing background shell ID"}, true
+				}
+				args := fmt.Sprintf(`{"shell_id":%q,"offset":0,"wait":true}`, page.ShellID)
+				return modelTurn{calls: []modelCall{{"replay_page", "read_shell_output", args}}}, true
 			case message.Role == wireRoleTool:
 				if message.ToolCallID == "shell_branch" || message.ToolCallID == "question_branch" {
 					return modelTurn{content: "review completed"}, true
@@ -170,6 +180,14 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 					"```text\nskip first\nitem 你好\nitem two\nskip last\n```"}, true
 			case strings.Contains(content, "逐组核对"):
 				return modelTurn{content: "1. 核验本批。\n\n   > - 甲组记录。\n   > - 乙组归档。\n\n2. 核验结束。"}, true
+			case strings.Contains(content, "引用核对步骤"):
+				const step = "请按时间顺序核对每个阶段的记录，逐项保留原始命令和完整输出，再检查最后一行是否与预期结果完全一致。"
+				return modelTurn{content: "> 1. " + step + "\n\n```text\n" + step + "\n```"}, true
+			case strings.Contains(content, "explain the final check"):
+				const step = "Compare the counts for each phase and keep the original copy until the final check confirms every record."
+				return modelTurn{content: "1. " + step + "\n\n```text\n" + strings.Repeat("0123456789", 10) + "\n```"}, true
+			case strings.Contains(content, "print a stage label"):
+				return modelTurn{content: "```go\nfunc main() {\n\tfmt.Println(\"draft-stage-2\", \"校对第 33 行\")\n}\n```"}, true
 			case strings.Contains(content, "如何避免重复写入"):
 				return modelTurn{content: "1. 缓存已经写入的记录编号。\n   - 只保留本次提交成功的编号。\n   - 切换批次时清空缓存。\n" +
 					"2. 检查 `writer.go` 与 **写入流程**，再决定是否执行下一步。\n" +
@@ -203,6 +221,8 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{calls: []modelCall{{"long_output", "shell", `{"command":"awk 'BEGIN {for (i=1; i<=4100; i++) printf \"stage %04d %052d\\n\", i, 0}'\nexit 7","description":"Collect build stages"}`}}}, true
 			case strings.Contains(content, "follow through handoff"):
 				return modelTurn{calls: []modelCall{{"handoff", "shell", `{"command":"printf 'builder %s\\n' ready; read -r line < split; printf 'phase \\344\\270'; read -r line < advance; printf '\\255文 builder %s\\n' linked; read -r line < finish; printf 'builder %s\\n' done","description":"Compile the workspace","auto_background_after_seconds":3}`}}}, true
+			case strings.Contains(content, "reread the build log"):
+				return modelTurn{calls: []modelCall{{"replay_source", "shell", `{"command":"printf 'row %s\\n' one stable; read -r line < advance; printf 'row %s\\n' stable; read -r line < finish; printf 'row %s\\n' done","description":"Watch staged output","auto_background_after_seconds":1}`}}}, true
 			case strings.Contains(content, "follow the build log"):
 				return modelTurn{calls: []modelCall{{"build_log", "shell", `{"command":"i=1; while [ $i -le 36 ]; do printf 'stage %02d\\n' $i; i=$((i+1)); done\nprintf 'compile %s\\nlink %s\\n\\033[2A\\r\\033[2Kcompile %s\\n\\033[2Klink %s\\n' queued pending running ready\nprintf 'obsolete progress\\r\\033[32m进度 %d%%\\033[0m\\033[K\\033]52;c;discarded\\007' 25 >&2\nread -r line < advance\nprintf '\\033[2A\\r\\033[2Kcompile %s\\n\\033[2Klink %s\\n' finished running\nprintf '\\r\\033[36m进度 %d%%\\033[0m\\r\\n' 75\nread -r line < finish\nprintf 'built %d targets\\n' 36","description":"Build the workspace"}`}}}, true
 			case strings.Contains(content, "inspect proposed rename"):

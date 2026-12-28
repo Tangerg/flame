@@ -643,15 +643,18 @@ func TestInteractiveApprovalModeFollowsRuntimeAndPlan(t *testing.T) {
 	checkSession("yolo")
 	writeTerminalInput(t, session, "/always-approve\r")
 	waitForVisibleTerminalText(t, session, "Set default to Safe")
-	// The composer stays visible behind the confirmation. A bare Escape
-	// followed immediately by "/" can be decoded as Alt+/.
+	// The composer stays visible behind the confirmation. Its shortcuts
+	// return only after dismissal, before the same question opens again.
 	writeTerminalInput(t, session, "\x1b[27u")
-	waitForVisibleTerminalText(t, session, "YOLO", "Ask flame")
+	waitForVisibleTerminalText(t, session, "─ YOLO · ", "Ask flame", "ctrl+x shortcuts")
 	writeTerminalInput(t, session, "/mode safe")
-	waitForVisibleTerminalText(t, session, "YOLO", "/mode safe")
+	waitForVisibleTerminalText(t, session, "─ YOLO · ", "❯ /mode safe", "enter run")
 	writeTerminalInput(t, session, "\r")
-	waitForVisibleTerminalText(t, session, "Make Safe the default approval mode?", "Set default to Safe")
-	writeTerminalInput(t, session, "\x1b[B\r")
+	waitForVisibleTerminalText(t, session, "Make Safe the default approval mode?", "● Cancel", "○ Set default to Safe")
+	writeTerminalInput(t, session, "\x1b[B")
+	waitForVisibleTerminalText(t, session, "○ Cancel", "● Set default to Safe")
+	checkSession("yolo")
+	writeTerminalInput(t, session, "\r")
 	waitForVisibleTerminalText(t, session, "─ Safe · ")
 	checkSession("safe")
 	expectApprovalCommandFailure(t, env, "require --session", "mode", "plan", "--yes")
