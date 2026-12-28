@@ -3,7 +3,6 @@ import type { Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
-  Facts,
   FormActions,
   Metadata,
   RecordGroup,
@@ -86,12 +85,6 @@ export function ElementInspector({
   const savedLegend = original?.chart?.legendPosition;
   return (
     <RecordGroup>
-      <Facts
-        values={[
-          [t("slides.element"), t(`slides.kind.${element.kind}`)],
-          [t("slides.name"), element.name || null],
-        ]}
-      />
       {element.frameSource && element.frameSource !== "slide" && (
         <Metadata>{t(`slides.inherited.${element.frameSource}`)}</Metadata>
       )}
@@ -185,7 +178,6 @@ export function SlideInspector({
   const structural = editable && !dirty;
   return (
     <RecordGroup>
-      <Metadata>{t("slides.select")}</Metadata>
       {slide.notes.map((run, index) => {
         const savedText =
           saved?.notes.find((entry) => entry.id === run.id)?.text ?? run.text;

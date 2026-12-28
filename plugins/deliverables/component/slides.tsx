@@ -1,6 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
-import { Button, PanelSection, RecordGroup, Chip } from "@flame/ui";
+import {
+  isImeKey,
+  ItemStepper,
+  PanelSection,
+  RecordGroup,
+  Select,
+} from "@flame/ui";
 import { type Frame } from "../contracts/content";
 import {
   slideLayoutSchema,
@@ -30,7 +36,8 @@ import {
 } from "./slides-draft";
 import {
   describeSlideObject,
-  label,
+  elementChoice,
+  slideChoice,
   slideComment,
   slideTarget,
   type SlideTarget,
@@ -143,7 +150,7 @@ export function SlideStudio({
     (entry) => entry.id === slide?.id,
   );
   const changed = (target: ElementView) =>
-    !!draft?.operations.some(
+    !!editedDraft?.operations.some(
       (operation) =>
         operation.id === target.id ||
         target.text.some((run) => run.id === operation.id),
@@ -158,7 +165,7 @@ export function SlideStudio({
     change({ type: "replaceText", id, expect, text });
   const remove = (target: ElementView) => {
     change({ type: "deleteElement", id: target.id }, target);
-    if (slide) select({ slide: slide.id });
+    if (slide) locate({ slide: slide.id });
   };
   const insert = useInsertion(live, savedLayout, (slide, added) => {
     select({ slide, element: added });
@@ -253,8 +260,19 @@ export function SlideStudio({
           ref={editor}
           tabIndex={-1}
           role="group"
-          aria-label={t("slides.elements")}
+          aria-label={t("slides.title")}
           onKeyDown={(event) => {
+            if (
+              event.defaultPrevented ||
+              isImeKey(event.nativeEvent) ||
+              !event.currentTarget.contains(event.target as Node)
+            )
+              return;
+            if (event.key === "Escape" && element) {
+              event.preventDefault();
+              if (!event.repeat) locate({ slide: slide.id });
+              return;
+            }
             if (
               (event.metaKey || event.ctrlKey) &&
               event.key.toLowerCase() === "z" &&
@@ -271,27 +289,19 @@ export function SlideStudio({
             alignItems: "flex-start",
           }}
         >
-          <nav
-            aria-label={t("slides.list")}
-            style={{ flex: "0 1 11rem", minWidth: "9rem" }}
-          >
-            <RecordGroup variant="list">
-              {layout.slides.map((entry) => (
-                <Button
-                  key={entry.id}
-                  ref={entry.id === selected ? selectedControl : undefined}
-                  aria-current={entry.id === slide.id ? "page" : undefined}
-                  onClick={() => select({ slide: entry.id })}
-                  variant={entry.id === slide.id ? "tertiary" : "ghost"}
-                >
-                  {t("slides.slide", { number: entry.number })}
-                  {entry.name ? ` · ${entry.name}` : ""}
-                  {entry.hidden && <Chip>{t("slides.hidden")}</Chip>}
-                </Button>
-              ))}
-            </RecordGroup>
-          </nav>
-          <div style={{ flex: "3 1 22rem", minWidth: 0 }}>
+          <RecordGroup style={{ flex: "3 1 22rem", minWidth: 0 }}>
+            <ItemStepper
+              ref={element ? undefined : selectedControl}
+              items={layout.slides.map((entry) => slideChoice(entry, t))}
+              value={slide.id}
+              onValueChange={(id) => select({ slide: id })}
+              labels={{
+                current: t("slides.list"),
+                previous: t("slides.previous"),
+                next: t("slides.next"),
+              }}
+              search={{ label: t("slides.find"), empty: t("common.noMatches") }}
+            />
             <Canvas
               layout={layout}
               slide={slide}
@@ -302,23 +312,31 @@ export function SlideStudio({
               onDelete={remove}
               t={t}
             />
-            <RecordGroup variant="list" aria-label={t("slides.elements")}>
-              {slide.elements.map((entry) => (
-                <Button
-                  key={entry.id}
-                  ref={entry.id === selected ? selectedControl : undefined}
-                  aria-pressed={entry.id === element?.id}
-                  onClick={() => select({ slide: slide.id, element: entry.id })}
-                  variant={entry.id === element?.id ? "tertiary" : "ghost"}
-                >
-                  {t(`slides.kind.${entry.kind}`)} · {label(entry, t)}
-                  {!entry.frame && ` · ${t("slides.noFrame")}`}
-                  {changed(entry) && <Chip>{t("slides.changed")}</Chip>}
-                </Button>
-              ))}
-            </RecordGroup>
-          </div>
-          <div style={{ flex: "2 1 16rem", minWidth: 0 }}>
+          </RecordGroup>
+          <RecordGroup style={{ flex: "2 1 16rem", minWidth: 0 }}>
+            {slide.elements.length > 0 && (
+              <Select
+                ref={element ? selectedControl : undefined}
+                aria-label={t("slides.elements")}
+                value={element?.id ?? slide.id}
+                onValueChange={(id) =>
+                  select({
+                    slide: slide.id,
+                    element: id === slide.id ? undefined : id,
+                  })
+                }
+                search={{
+                  label: t("slides.findElement"),
+                  empty: t("common.noMatches"),
+                }}
+                options={[
+                  { value: slide.id, label: t("slides.whole") },
+                  ...slide.elements.map((entry) =>
+                    elementChoice(entry, changed(entry), t),
+                  ),
+                ]}
+              />
+            )}
             {element ? (
               <ElementInspector
                 key={element.id}
@@ -369,7 +387,7 @@ export function SlideStudio({
               />
             )}
             {handoff.status}
-          </div>
+          </RecordGroup>
         </div>
       )}
     </PanelSection>

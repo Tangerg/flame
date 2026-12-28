@@ -112,6 +112,7 @@ promise settles.
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                   | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
+| Move through named items in order              | `ItemStepper` for adjacent items and a searchable list                                                | Stable keys in reading order, names, search terms and labels                            |
 | Find a page during review                      | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
 | Move to a spreadsheet cell or range            | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
 | Jump to related locations                      | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
@@ -137,8 +138,9 @@ their own names. Say what the control expects in `hint` and what to correct in
 `error`. The error takes the hint's line, describes the control and marks it
 invalid. A command on the value, such as Browse, goes in `action`. It sits by
 the control or beside the label when a `TextArea` takes the full line.
-`FormRow` aligns controls when a label wraps and
-stacks fields in source order at narrow widths. ChoiceList rows extend into
+`FormRow` aligns controls when a label wraps and stacks fields in source
+order at narrow widths. Use `compact` for short values such as paired
+coordinates that still fit in `8rem`. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell. A `ChoiceOption`
 shows its `label` and optional `description`, preserving line breaks in

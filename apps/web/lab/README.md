@@ -319,6 +319,17 @@ captured link:
   Repeat with a paragraph in the hosting offer and the chart on slide 1
   of the outage briefing. Enter should return to that paragraph or chart
   even if you have selected something else.
+  With `&documents=slides`, open the outage briefing at a narrow width.
+  Its first slide should fit above the slide actions. Search for
+  `Response` to compare two slide numbers. Choose slide 10 and open
+  **Whole slide**. Search for `Event 6` to select **Queues drained** or
+  `Call tree` for the group without a position. Press Shift+Tab from
+  the element selector to move a positioned element with the arrows.
+  Try Escape during a drag and during a resize. Releasing the pointer
+  should leave the original position and dimensions intact.
+  Escape in a changed text field should restore its value. Escape again
+  should select the slide. Check the hidden slide at 11 and the untitled
+  slide at 13. Advance to the end and go back without losing focus.
   With `&documents=exports`, the hosting offer has two previews from the same
   second. Choose the earlier one (`666666667`) and check its ID in the PDF
   and ZIP export options. Retry the interrupted ZIP and cancel it halfway

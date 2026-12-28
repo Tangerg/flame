@@ -121,6 +121,9 @@ const styles = stylex.create({
       marginBlockStart: `calc(${layout.fieldGap} - ${layout.labelGap})`,
     },
   },
+  compactRow: {
+    gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,8rem),1fr))",
+  },
   setting: {
     display: "flex",
     flexWrap: "wrap",
@@ -176,9 +179,18 @@ const styles = stylex.create({
   },
 });
 
-export function FormRow({ children }: { children: ReactNode }) {
+export function FormRow({
+  children,
+  compact,
+}: {
+  children: ReactNode;
+  compact?: boolean;
+}) {
   return (
-    <div data-slot="form-row" {...stylex.props(styles.formRow)}>
+    <div
+      data-slot="form-row"
+      {...stylex.props(styles.formRow, compact && styles.compactRow)}
+    >
       {children}
     </div>
   );

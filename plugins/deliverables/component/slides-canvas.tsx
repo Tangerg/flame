@@ -8,7 +8,7 @@ import {
   type SlideLayout,
   type SlideView,
 } from "../contracts/layouts";
-import { EMU_PER_INCH, label } from "./slides-presentation";
+import { EMU_PER_INCH, elementName, label } from "./slides-presentation";
 
 const NUDGE = EMU_PER_INCH / 10;
 
@@ -44,17 +44,6 @@ const ELEMENT_FILL: Partial<Record<ElementView["kind"], string>> = {
   text: "transparent",
 };
 
-function selectionChrome(active: boolean) {
-  return {
-    border: `1px ${active ? "solid" : "dashed"} ${
-      active ? token.color.accent : token.surface.borderStrong
-    }`,
-    outline: active ? `2px solid ${token.color.accent}` : "none",
-    outlineOffset: 1,
-    zIndex: active ? 1 : undefined,
-  };
-}
-
 export function Canvas({
   layout,
   slide,
@@ -82,8 +71,10 @@ export function Canvas({
     mode: "move" | "resize",
   ) => {
     event.stopPropagation();
+    if (event.button !== 0 || gesture) return;
+    event.currentTarget.closest("button")?.focus({ preventScroll: true });
     onSelect(element.id);
-    if (!editable || !element.frame || event.button !== 0 || gesture) return;
+    if (!editable || !element.frame) return;
     const width = surface.current?.getBoundingClientRect().width;
     if (!width) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -118,12 +109,23 @@ export function Canvas({
     if (gesture?.pointer === event.pointerId) setGesture(undefined);
   };
   const keys = (event: KeyboardEvent<HTMLElement>, element: ElementView) => {
-    if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
-    if (event.key === "Escape") {
-      onSelect(undefined);
+    if (
+      !editable ||
+      element.id !== selected ||
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      isImeKey(event.nativeEvent)
+    )
+      return;
+    if (gesture) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setGesture(undefined);
+      }
       return;
     }
-    if (!editable) return;
     if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       onDelete(element);
@@ -158,7 +160,6 @@ export function Canvas({
         aspectRatio: `${layout.width} / ${layout.height}`,
         overflow: "hidden",
         background: token.surface.surfaceSecondary,
-        border: `1px solid ${token.surface.border}`,
         borderRadius: token.radius.sm,
       }}
     >
@@ -171,17 +172,21 @@ export function Canvas({
           <button
             key={element.id}
             type="button"
+            tabIndex={active ? 0 : -1}
             aria-pressed={active}
-            aria-label={`${t(`slides.kind.${element.kind}`)} · ${label(element, t)}`}
+            aria-label={elementName(element, t)}
             onPointerDown={(event) => begin(event, element, "move")}
             onPointerMove={move}
             onPointerUp={(event) => end(event, element)}
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
             onKeyDown={(event) => keys(event, element)}
-            onFocus={() => onSelect(element.id)}
+            onClick={() => {
+              if (!active) onSelect(element.id);
+            }}
             style={{
               position: "absolute",
+              containerType: "size",
               left: percent(frame.x, layout.width),
               top: percent(frame.y, layout.height),
               width: percent(frame.width, layout.width),
@@ -191,21 +196,36 @@ export function Canvas({
               transform: element.rotation
                 ? `rotate(${element.rotation}deg)`
                 : undefined,
-              padding: 2,
+              paddingBlock: 0,
+              paddingInline: token.space.s1,
               margin: 0,
               overflow: "hidden",
               textAlign: "start",
-              font: "inherit",
-              fontSize: "0.7rem",
-              lineHeight: 1.25,
-              color: token.color.foregroundSoft,
+              border: 0,
+              outline: active ? `2px solid ${token.color.accent}` : undefined,
+              outlineOffset: -2,
+              zIndex: active ? 1 : undefined,
+              fontFamily: "inherit",
+              color: token.color.foreground,
               cursor: editable && element.frame ? "move" : "pointer",
               touchAction: editable ? "none" : undefined,
               background: ELEMENT_FILL[element.kind] ?? token.surface.default,
-              ...selectionChrome(active),
             }}
           >
-            {label(element, t)}
+            <span
+              style={{
+                display: "-webkit-box",
+                WebkitBoxOrient: "vertical",
+                WebkitLineClamp: 2,
+                overflow: "hidden",
+                overflowWrap: "anywhere",
+                fontSize: `clamp(0.6875rem, 44cqh, ${token.fontSize.uiSm})`,
+                lineHeight: 1.08,
+                paddingInlineEnd: active && editable ? 10 : undefined,
+              }}
+            >
+              {label(element, t)}
+            </span>
             {active && editable && element.frame && (
               <span
                 aria-hidden

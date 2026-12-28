@@ -185,7 +185,7 @@ export {
 } from "./record-panel";
 export { PinnedList } from "./pinned-list";
 export { SelectionBar } from "./selection-bar";
-export { PageStepper } from "./page-stepper";
+export { ItemStepper, PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";
 export { ViewSwitcher } from "./view-switcher";
 export { CellJump } from "./cell-jump";

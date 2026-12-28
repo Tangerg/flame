@@ -70,6 +70,12 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
   `'Q1 revenue'!$B$3`. Press Enter to select it or Escape to keep your place.
   A link to the selection opens the whole range. A reference in a message
   also keeps the revision from which you selected the cells.
+- In a presentation, use the arrows beside the title to change slides.
+  Open the list to jump by number or title. The element selector also
+  includes objects without a position on the canvas. Choose **Whole slide**
+  to work with the slide itself. Select a positioned object and press
+  Shift+Tab to focus it on the canvas. Move it with the arrow keys.
+  Escape cancels an unfinished edit or drag before it clears the selection.
 - A rendered page, formula result, check or review belongs to one revision and
   source hash. Render again after editing. Saving a file alone records neither
   visual review nor delivery to another person.
