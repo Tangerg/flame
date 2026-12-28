@@ -1674,6 +1674,22 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationViews").then((module) => ({ default: module.ViewLauncherExample })),
   },
   {
+    id: "view-tabs",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ViewTabs", "zh-CN": "工作标签栏 ViewTabs" },
+    summary: {
+      en: "Switch, pin, reorder and close open views without losing your place.",
+      "zh-CN": "切换、固定、排序和关闭已打开的视图。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/view-tabs.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.duplicates, views.scrolling, views.oneFile],
+    load: () => import("./foundationViews").then((module) => ({ default: module.ViewTabsExample })),
+  },
+  {
     id: "view-menu",
     kind: "component",
     panel: "foundation",

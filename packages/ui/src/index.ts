@@ -239,6 +239,13 @@ export {
   type ViewMenuProps,
   type ViewOption,
 } from "./view-menu";
+export {
+  ViewTabs,
+  type ViewTabsProps,
+  type ViewTab,
+  type ViewTabListProps,
+} from "./view-tabs";
+export { activeViewTab } from "./view-tab-strip";
 export { ViewSwitcher } from "./view-switcher";
 export { CellJump } from "./cell-jump";
 export { LocationLinks, type LocationLinksProps } from "./location-links";

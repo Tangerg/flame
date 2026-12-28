@@ -84,6 +84,7 @@ promise settles.
 | Perform an action                                    | `Button`, `Dropdown`, or `SplitButton` for the usual way with others in a menu                        | Command, accessible name, pending state and outcome                                     |
 | Choose a value                                       | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more                         | Options, selection and validation                                                       |
 | Turn independent options on or off                   | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
+| Close, pin or reorder open views                     | `ViewTabs`, `ViewTabs.List`, `Tabs.Panel`                                                             | Current view, open tabs, allowed commands and the focus target after the last tab       |
 | Open a view from an empty surface or menu            | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
@@ -516,6 +517,22 @@ open views. Choosing the current view calls `onOpen` again so a scrolled
 tab can come back into sight. Keep the full name in `title` and use
 `display` to distinguish similar names on two lines. Use `finalFocus`
 to return to a draft or focus the selected tab.
+
+Use `ViewTabs` for a set of closable views. Supply the selected ID once
+as `value`, or `null` for no selection. Place `ViewTabs.List` in the
+header and use `Tabs.Panel` for each view. The list shows a `ViewMenu`
+when space runs out. Keep the complete name in `title` and give files a
+`path`. Use a short directory in `display.detail` for same-name files.
+Pass a `pin` command to pin an unpinned file.
+
+The caller decides which views stay open and which one follows a close.
+Delete, Backspace, a middle click and the close action use `onClose`.
+Provide `fallbackFocus` when closing the last tab. Use `restoreFocus` to
+resume an editor after a menu visit. For `reorder`, return the announcement
+from `onMove` when the order changes, or `null` if it stays the same.
+The menu, pointer and keyboard use the same zero-based positions. Tab from
+the selected view to its grip. Space lifts or drops it, the arrow keys
+move it and Escape restores the previous order and scroll position.
 
 Use `NavRow` for a destination in a navigation list. Give the current page
 `aria-current="page"`. An active ancestor can share its appearance via

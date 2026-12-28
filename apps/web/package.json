@@ -22,8 +22,6 @@
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.2",
-    "@dnd-kit/dom": "0.5.4",
-    "@dnd-kit/react": "0.5.4",
     "@dougongjs/reactive": "0.30.0",
     "@flame/brand-assets": "*",
     "@flame/component-sdk": "*",

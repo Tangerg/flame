@@ -5,13 +5,7 @@ export {
 } from "@/ui/agent/app-shell";
 export { retainDraftFocus } from "@/ui/agent/draft-focus";
 export { AgentContentCard } from "@/ui/agent/content-card";
-export { activeDockTab, revealActiveDockTab, type AgentDockTab } from "@/ui/agent/dock-tab-strip";
-export {
-  AgentContextDock,
-  AgentDockRow,
-  AgentDockTabs,
-  AgentDockSeparator,
-} from "@/ui/agent/context-dock";
+export { AgentContextDock, AgentDockRow, AgentDockSeparator } from "@/ui/agent/context-dock";
 export { AgentStatusPill } from "@/ui/agent/status-pill";
 export { AgentDockToggle, AgentSurfaceHeader } from "@/ui/agent/surface-header";
 export { AgentWorkspaceView } from "@/ui/agent/workspace-view";

@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -631,6 +631,20 @@ assert.equal(menuViews([[]]),'');
 assert.match(menuViews(launchGroups),/data-view-menu="open"/);
 assert.doesNotMatch(menuViews(launchGroups),/Field notes/);
 assert.match(menuViews(launchGroups,'notes'),/data-view-menu="switch"/);
+const tabMarkup = (value,tabs) => renderToStaticMarkup(h(ViewTabs, {value,onValueChange(){}},
+  h(ViewTabs.List,{tabs,label:'Open documents',allLabel:'Switch',closeLabel:title=>'Close '+title,onClose(){}}),
+  ...tabs.map(({id})=>h(Tabs.Panel,{value:id,key:id},'Reading '+id))
+));
+const openTabs = tabMarkup('map', [
+  {id:'notes', title:'Field notes',icon:Brain},
+  {id:'map', title:'Map · west', icon:Brain, display:{name:'Map',detail:'west'},file:{path:'west/Map',pinned:true},description:'Pinned'}
+]);
+assert.match(openTabs,/role="tablist".*aria-label="Open documents"/);
+assert.equal(openTabs.match(/role="tab" aria-selected="true"/g)?.length,1);
+assert.match(openTabs,/aria-label="Close Field notes".*data-view-tab="map".*aria-selected="true".*aria-label="Map · west".*aria-description="Pinned"/);
+assert.match(openTabs,/role="tabpanel".*Reading map/);
+assert.doesNotMatch(openTabs,/Reading notes|data-view-tab-grip/);
+assert.match(tabMarkup(null,[]),/<div hidden="".*data-slot="view-tab-strip"/);
 const navAction = { icon:Brain, label:'New entry', onClick(){} };
 const navEntry = h(NavRow, {
   icon:Brain, active:true, 'aria-current':'page',

@@ -806,70 +806,6 @@ body,
   min-inline-size: var(--dock-content-width);
 }
 
-.agent-dock-tab-strip:not([hidden]) {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--spacing);
-}
-
-.agent-dock-tab-strip:not([data-overflow])
-  [data-view-menu="switch"]:not(:focus-visible, [aria-expanded="true"]) {
-  display: none;
-}
-
-.agent-dock-tabs {
-  --dock-tab-edge: calc(var(--spacing) * 3);
-  display: flex;
-  min-width: 0;
-  flex: 0 1 auto;
-  align-items: center;
-  padding-block: var(--spacing);
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  overflow-anchor: none;
-  scroll-padding-inline: var(--dock-tab-edge);
-  scrollbar-width: none;
-}
-
-@media (hover: hover) {
-  [data-dock-tab-icon] {
-    opacity: calc(1 - var(--reveal-pointer));
-    transition: opacity var(--dur-color) var(--ease-state);
-  }
-
-  [data-dock-tab-row] [data-reveal="hover"] {
-    transition:
-      opacity var(--dur-color) var(--ease-state),
-      visibility var(--dur-color),
-      background-color var(--polish-fast),
-      transform var(--polish-fast);
-  }
-
-  [data-dock-tab-row]:not(:hover) [data-reveal="hover"] {
-    pointer-events: none;
-  }
-
-  [data-dock-tab-row]:has([data-dock-sort-handle]:focus) [data-dock-tab-icon] {
-    visibility: hidden;
-  }
-}
-
-[data-dock-sort-handle]:focus ~ [data-reveal="hover"] {
-  visibility: hidden;
-}
-
-@media (forced-colors: active) {
-  .agent-dock-tabs [data-slot="tabs-indicator"] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-}
-
-.agent-dock-tabs::-webkit-scrollbar {
-  display: none;
-}
-
 .agent-index-scroll {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
@@ -899,26 +835,6 @@ body,
   --wash-nav-current: transparent;
   --wash-nav-current-hover: var(--wash-nav-hover);
   --row-weight: var(--fw-medium);
-}
-
-.agent-dock-tabs[data-overflow-start] {
-  --dock-fade-start: var(--dock-tab-edge);
-}
-
-.agent-dock-tabs[data-overflow-end] {
-  --dock-fade-end: var(--dock-tab-edge);
-}
-
-.agent-dock-tabs:is([data-overflow-start], [data-overflow-end]) {
-  --dock-tab-mask: linear-gradient(
-    to right,
-    transparent calc(var(--dock-fade-start, 0px) / 3),
-    #000 var(--dock-fade-start, 0px),
-    #000 calc(100% - var(--dock-fade-end, 0px)),
-    transparent calc(100% - var(--dock-fade-end, 0px) / 3)
-  );
-  -webkit-mask-image: var(--dock-tab-mask);
-  mask-image: var(--dock-tab-mask);
 }
 
 :where(*)::-webkit-scrollbar {

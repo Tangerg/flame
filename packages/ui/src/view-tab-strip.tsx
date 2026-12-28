@@ -1,52 +1,87 @@
+import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
-import { handoffFocus, type ViewOption } from "@flame/ui";
+import { handoffFocus } from "./focus";
+import { space } from "./tokens.stylex";
+import type { ViewTab } from "./view-tabs";
 
-export interface AgentDockTab extends ViewOption {
-  file?: { path: string; pinned?: boolean };
-  badge?: ReactNode;
-  description?: string;
-  pin?: { label: string; action: () => void };
-  active?: boolean;
-  onClose: () => void;
-  closeLabel: string;
-  onCloseOthers?: () => void;
-  closeOthersLabel?: string;
-  onCloseAll?: () => void;
-  closeAllLabel?: string;
-}
-
+const fade = ":is([data-overflow-start], [data-overflow-end])";
+const mask =
+  "linear-gradient(to right, transparent calc(var(--tab-fade-start, 0px) / 3), #000 var(--tab-fade-start, 0px), #000 calc(100% - var(--tab-fade-end, 0px)), transparent calc(100% - var(--tab-fade-end, 0px) / 3))";
+const styles = stylex.create({
+  strip: {
+    display: { default: "flex", ":is([hidden])": "none" },
+    minWidth: 0,
+    alignItems: "center",
+    gap: space.s1,
+  },
+  viewport: {
+    display: "flex",
+    minWidth: 0,
+    flex: "0 1 auto",
+    alignItems: "center",
+    paddingBlock: space.s1,
+    overflowX: "auto",
+    overscrollBehaviorInline: "contain",
+    overflowAnchor: "none",
+    scrollPaddingInline: space.s3,
+    scrollbarWidth: "none",
+    "--tab-fade-start": {
+      default: null,
+      ":is([data-overflow-start])": space.s3,
+    },
+    "--tab-fade-end": { default: null, ":is([data-overflow-end])": space.s3 },
+    WebkitMaskImage: { default: null, [fade]: mask },
+    maskImage: { default: null, [fade]: mask },
+    "::-webkit-scrollbar": { display: "none" },
+  },
+  switcher: {
+    flexShrink: 0,
+    display: {
+      default: "flex",
+      ':is([data-slot="view-tab-strip"]:not([data-overflow]) > *):not(:has(:focus-visible, [aria-expanded="true"]))':
+        "none",
+    },
+  },
+});
 function tabContentWidth(element: HTMLElement) {
   // A departing indicator or a dragged tab can temporarily extend scrollWidth.
-  const last = element.querySelector<HTMLElement>("[data-dock-tab-row]:last-child");
+  const last = element.querySelector<HTMLElement>("[data-view-tab]:last-child");
   return last ? last.offsetLeft + last.offsetWidth : 0;
 }
 
-function reflectDockTabOverflow(element: HTMLElement): void {
-  const maxScrollLeft = Math.max(0, tabContentWidth(element) - element.clientWidth);
+function reflectOverflow(element: HTMLElement): void {
+  const maxScrollLeft = Math.max(
+    0,
+    tabContentWidth(element) - element.clientWidth,
+  );
   element.toggleAttribute("data-overflow-start", element.scrollLeft > 1);
-  element.toggleAttribute("data-overflow-end", maxScrollLeft - element.scrollLeft > 1);
-}
-
-/** The current tab of the Dock that holds the element. */
-export function activeDockTab(element: HTMLElement | null) {
-  return (
-    element
-      ?.closest(".agent-context-dock")
-      ?.querySelector<HTMLElement>('[data-dock-tab-row][data-active] [role="tab"]') ?? null
+  element.toggleAttribute(
+    "data-overflow-end",
+    maxScrollLeft - element.scrollLeft > 1,
   );
 }
 
-export function revealActiveDockTab(origin: HTMLElement | null) {
+export function activeViewTab(element: HTMLElement | null) {
+  return (
+    element
+      ?.closest('[data-slot="view-tabs"]')
+      ?.querySelector<HTMLElement>(
+        '[data-view-tab][data-active] [role="tab"]',
+      ) ?? null
+  );
+}
+
+export function revealActiveTab(origin: HTMLElement | null) {
   const strip = origin
-    ?.closest(".agent-dock-tab-strip")
-    ?.querySelector<HTMLElement>(".agent-dock-tabs");
+    ?.closest('[data-slot="view-tab-strip"]')
+    ?.querySelector<HTMLElement>('[data-slot="view-tab-viewport"]');
   if (strip) strip.scrollLeft = activeTabOffset(strip);
 }
 
 function activeTabOffset(element: HTMLElement) {
   const start = element.scrollLeft;
   const activeRow = element.querySelector<HTMLElement>(
-    "[data-dock-tab-row][data-active]:not([data-dnd-dragging])",
+    "[data-view-tab][data-active]:not([data-dnd-dragging])",
   );
   if (!activeRow || !element.clientWidth) return start;
   const { offsetLeft, offsetWidth } = activeRow;
@@ -57,46 +92,63 @@ function activeTabOffset(element: HTMLElement) {
   const left = offsetLeft - edgeHint;
   const right = offsetLeft + offsetWidth + edgeHint - element.clientWidth;
   const target = Math.min(left, Math.max(start, right));
-  return Math.max(0, Math.min(tabContentWidth(element) - element.clientWidth, target));
+  return Math.max(
+    0,
+    Math.min(tabContentWidth(element) - element.clientWidth, target),
+  );
 }
 
-export function DockTabStrip({
+export function ViewTabStrip({
   viewport,
   tabs,
+  selectedId,
   overflowMenu,
   children,
 }: {
   viewport: RefObject<HTMLDivElement | null>;
-  tabs: readonly AgentDockTab[];
+  tabs: readonly ViewTab[];
+  selectedId: string | null;
   overflowMenu: ReactNode;
   children: ReactNode;
 }) {
   const stripRef = useRef<HTMLDivElement>(null);
   const scrollFrame = useRef(0);
-  const selectedId = tabs.find((tab) => tab.active)?.id;
-  const tabStructure = JSON.stringify(tabs.map(({ id, title, file }) => [id, title, file?.pinned]));
+  const tabStructure = JSON.stringify(
+    tabs.map(({ id, title, file, display }) => [
+      id,
+      title,
+      file?.pinned,
+      display?.detail,
+    ]),
+  );
 
   useLayoutEffect(() => {
     const root = viewport.current;
     const strip = stripRef.current;
     if (!root || !strip || strip.hidden) return;
-    if (root.ownerDocument.activeElement === root) handoffFocus(root, activeDockTab(root));
+    if (root.ownerDocument.activeElement === root)
+      handoffFocus(root, activeViewTab(root));
     const interrupt = () => cancelAnimationFrame(scrollFrame.current);
     const reflect = () => {
       interrupt();
       // Count the switcher's space as available so it disappears as soon as the tabs fit.
-      strip.toggleAttribute("data-overflow", tabContentWidth(root) > strip.clientWidth);
+      strip.toggleAttribute(
+        "data-overflow",
+        tabContentWidth(root) > strip.clientWidth,
+      );
       // A drop keeps the part of the strip the user just scrolled to.
-      if (!root.querySelector("[data-dragging]")) root.scrollLeft = activeTabOffset(root);
-      reflectDockTabOverflow(root);
+      if (!root.querySelector("[data-dragging]"))
+        root.scrollLeft = activeTabOffset(root);
+      reflectOverflow(root);
     };
     const observer = new ResizeObserver(reflect);
     observer.observe(strip);
     observer.observe(root);
-    const scrolled = () => reflectDockTabOverflow(root);
+    const scrolled = () => reflectOverflow(root);
     const wheel = (event: WheelEvent) => {
       interrupt();
-      if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+      if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY)
+        return;
       if (tabContentWidth(root) <= root.clientWidth) return;
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_PAGE
@@ -132,7 +184,8 @@ export function DockTabStrip({
       ?.getAnimations()
       .find(
         (animation) =>
-          animation instanceof CSSTransition && animation.transitionProperty === "translate",
+          animation instanceof CSSTransition &&
+          animation.transitionProperty === "translate",
       );
     const follow = () => {
       const progress = slide?.effect?.getComputedTiming().progress ?? 1;
@@ -144,12 +197,22 @@ export function DockTabStrip({
   }, [viewport, selectedId]);
 
   return (
-    <div ref={stripRef} hidden={!tabs.length} className="agent-dock-tab-strip">
+    <div
+      ref={stripRef}
+      hidden={!tabs.length}
+      data-slot="view-tab-strip"
+      {...stylex.props(styles.strip)}
+    >
       {/* Keep focus here while navigation chooses the successor of a closed tab. */}
-      <div ref={viewport} tabIndex={-1} className="agent-dock-tabs">
+      <div
+        ref={viewport}
+        tabIndex={-1}
+        data-slot="view-tab-viewport"
+        {...stylex.props(styles.viewport)}
+      >
         {children}
       </div>
-      {overflowMenu}
+      <div {...stylex.props(styles.switcher)}>{overflowMenu}</div>
     </div>
   );
 }
