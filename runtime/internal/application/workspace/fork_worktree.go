@@ -1,37 +1,49 @@
 package workspace
 
-import "context"
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+)
 
 type WorktreeFork struct {
-	ID, SourceID, Source, Head, Path, Patch string
-	Repository                              string
+	Source                            session.Workspace
+	ID, Head, Path, Patch, Repository string
 }
 
-func (w *TaskWorktrees) PreviewFork(ctx context.Context, source, id string) (WorktreeFork, error) {
-	path, err := w.scope.ResolveRoot(source)
+type ForkApproval struct {
+	ID, Digest string
+}
+
+// History is pinned by the Session review. This digest binds the Git write.
+func (w *TaskWorktrees) ReviewFork(ctx context.Context, source session.Workspace, id string) (WorktreeFork, ForkApproval, error) {
+	tree, err := w.backend.PreviewFork(ctx, source, id)
 	if err != nil {
-		return WorktreeFork{}, err
+		return WorktreeFork{}, ForkApproval{}, err
 	}
-	return w.backend.PreviewFork(ctx, path, id)
+	digest := sha256.New()
+	fmt.Fprintf(digest, "%q\n%q\n%q\n%q\n%q\n", tree.ID, tree.Source.ID(), tree.Repository, tree.Head, tree.Path)
+	_, _ = io.WriteString(digest, tree.Patch)
+	return tree, ForkApproval{ID: tree.ID, Digest: hex.EncodeToString(digest.Sum(nil))}, nil
 }
 
-func (w *TaskWorktrees) PrepareFork(ctx context.Context, source, id string, approve func(WorktreeFork) error) (WorktreeFork, func(), error) {
-	path, err := w.scope.ResolveRoot(source)
+func (w *TaskWorktrees) PrepareFork(ctx context.Context, source session.Workspace, approval ForkApproval) (WorktreeFork, func(), error) {
+	release, err := w.claim(source.Path())
 	if err != nil {
 		return WorktreeFork{}, nil, err
 	}
-	release, err := w.claim(path)
-	if err != nil {
-		return WorktreeFork{}, nil, err
-	}
-	preview, err := w.backend.PreviewFork(ctx, path, id)
+	preview, current, err := w.ReviewFork(ctx, source, approval.ID)
 	if err != nil {
 		release()
 		return WorktreeFork{}, nil, err
 	}
-	if err := approve(preview); err != nil {
+	if current != approval {
 		release()
-		return WorktreeFork{}, nil, err
+		return WorktreeFork{}, nil, ErrTaskWorktreeChanged
 	}
 	releaseTarget, err := w.claim(preview.Path)
 	if err != nil {

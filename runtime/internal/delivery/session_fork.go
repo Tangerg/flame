@@ -29,7 +29,7 @@ func (s *handler) reviewedFork(ctx context.Context, intent historyIntent) (sessi
 	if draft.Workspace.ID() != intent.TargetID {
 		return sessions.ForkSpec{}, protocol.ErrWorkspaceChanged
 	}
-	return sessions.ForkSpec{ParentID: id, FromRunID: intent.Through, Basis: intent.Source, Destination: draft}, s.checkReviewedWorkspace(ctx, intent)
+	return sessions.ForkSpec{ParentID: id, FromRunID: intent.Through, Basis: intent.Source, Destination: draft}, nil
 }
 
 func (s *handler) replayFork(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
@@ -59,7 +59,14 @@ func (s *handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 		if err != nil {
 			return err
 		}
-		return forkError(s.WorktreeForks.Fork(ctx, spec, intent.Task, submission))
+		source, err := s.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
+		if err != nil {
+			return historyError(wireWorkspaceError(err))
+		}
+		if err := s.checkCheckoutRevision(ctx, source.Workspace.ID(), intent.CheckoutRevision); err != nil {
+			return historyError(err)
+		}
+		return forkError(s.WorktreeForks.Fork(ctx, spec, source.Workspace, intent.Task, submission))
 	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)
 }

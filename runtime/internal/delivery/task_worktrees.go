@@ -102,7 +102,7 @@ func (s *handler) createTaskWorktree(ctx context.Context, in protocol.CreateTask
 	if err != nil {
 		return comparisonError(err)
 	}
-	return s.TaskWorktrees.Create(ctx, source.Path(), in.Base, in.Setup, func(ctx context.Context, plan []byte) error {
+	return s.TaskWorktrees.Create(ctx, source, in.Base, in.Setup, func(ctx context.Context, plan []byte) error {
 		if err := s.checkCheckoutRevision(ctx, in.SourceID, in.Revision); err != nil {
 			return err
 		}

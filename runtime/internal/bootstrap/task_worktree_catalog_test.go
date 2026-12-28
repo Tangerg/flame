@@ -154,3 +154,20 @@ func TestTaskWorktreeCatalogReportsOnlyCommittedChanges(t *testing.T) {
 	r.must(delivery.TaskWorktreesRelease, request, key)
 	expectSessionBarrier("after-replayed-worktree-release")
 }
+
+func TestTaskCatalogKeepsTheOriginalDefaultCheckoutAfterRestart(t *testing.T) {
+	source, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "base")
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = source
+	r := poMCPOpen(t, cfg)
+	selected := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorDefault}}, "").(*protocol.Workspace)
+	task := r.must(delivery.TaskWorktreesCreate, taskCreation(t, r, selected.ID, "HEAD", ""), fixtureCommandKey("task-from-default")).(*protocol.TaskTree)
+	cfg.defaultWorkspacePath = t.TempDir()
+	r = reopenPluginRuntime(t, r, &cfg)
+	defer r.close()
+	catalog := r.must(delivery.TaskWorktreesList, protocol.ListTasksRequest{}, "").(*protocol.TreeCatalog)
+	if len(catalog.Sources) != 1 || catalog.Sources[0].ID != task.SourceID || catalog.Sources[0].Root.HostPath != selected.Root.HostPath {
+		t.Fatalf("task lost its original source after the default moved: %+v", catalog)
+	}
+}

@@ -605,9 +605,12 @@ pass the observed session's `version` as `sourceVersion`. If the source has
 changed, the preview fails with `version_conflict`. Omit `sourceVersion`
 when the chosen destination stands on its own. Both forms require the
 observed `historyId` and bind the source at preview time.
-`newTask` requests an isolated fork for a new task. Its worktree preview
-includes `plannedRoot` when a destination is known. Ordinary forks follow
-the reviewed destination. A planned location is never proof of creation.
+`newTask` requests an isolated fork for a new task. The source is the Git
+checkout containing the Session directory. Review the whole checkout,
+including changes outside that directory. The parent Session stays in its
+original directory. The preview includes `plannedRoot` when a destination is
+known. Ordinary forks follow the reviewed destination. A planned location
+is never proof of creation.
 `history.fork` remaps retained identities and returns the mapping as content.
 `history.rollback` accepts one of the reviewed scopes (`history`, `files`
 or `historyAndFiles`). A files-only change leaves the transcript intact.

@@ -71,8 +71,8 @@ func (s *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 		if current.Maintenance != nil {
 			return protocol.ErrSessionBusy
 		}
-		if err := s.checkReviewedWorkspace(ctx, intent); err != nil {
-			return err
+		if err := s.checkCheckoutRevision(ctx, intent.TargetID, intent.CheckoutRevision); err != nil {
+			return historyError(err)
 		}
 		spec := sessions.WorkspaceRollbackSpec{SessionID: id, ToRunID: intent.Through, RestoreHistory: intent.Proposal.Scope == protocol.RollbackHistoryAndFiles, Receipt: receipt, Evidence: intent.Evidence}
 		return historyError(s.Sessions.RollbackWorkspace(ctx, spec, intent.Source, call.dispatch))

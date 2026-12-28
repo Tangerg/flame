@@ -26,10 +26,13 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 			return operation.ErrInProgress
 		}
 		tree := intent.Checkout
+		if err := recordWorkspace(tx, s.db.connection(tx), tree.Source); err != nil {
+			return err
+		}
 		row, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_worktree_forks(
-			checkout_id, checkout_path, source_id, source_path, repository, base, patch, writer_id, receipt_key, history
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(checkout_id) DO NOTHING`,
-			tree.ID, tree.Path, tree.SourceID, tree.Source, tree.Repository, tree.Head, tree.Patch, intent.WriteID, intent.Receipt.Key, stagedFork.Of(history))
+			checkout_id, checkout_path, source_id, repository, base, patch, writer_id, receipt_key, history
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(checkout_id) DO NOTHING`,
+			tree.ID, tree.Path, tree.Source.ID(), tree.Repository, tree.Head, tree.Patch, intent.WriteID, intent.Receipt.Key, stagedFork.Of(history))
 		if err != nil {
 			return fmt.Errorf("sqlite: admit worktree fork: %w", err)
 		}
@@ -44,9 +47,11 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 	})
 }
 
-const pendingForksQuery = `SELECT f.checkout_id, f.checkout_path, f.source_id, f.source_path, f.repository, f.base, f.patch,
+const pendingForksQuery = `SELECT f.checkout_id, f.checkout_path, f.source_id, root.path, f.repository, f.base, f.patch,
 	f.writer_id, f.receipt_key, r.fingerprint
-	FROM pending_worktree_forks f JOIN idempotency_records r ON r.key = f.receipt_key`
+	FROM pending_worktree_forks f
+	JOIN workspace_roots root ON root.id = f.source_id
+	JOIN idempotency_records r ON r.key = f.receipt_key`
 
 func (s *SessionStores) PendingWorktreeFork(ctx context.Context, receipt operation.ReplayClaim) (sessions.WorktreeForkIntent, error) {
 	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) (sessions.WorktreeForkIntent, error) {
@@ -81,9 +86,17 @@ func (s *SessionStores) PendingWorktreeForks(ctx context.Context) ([]sessions.Wo
 func scanWorktreeFork(row scanRow) (sessions.WorktreeForkIntent, error) {
 	var intent sessions.WorktreeForkIntent
 	tree := &intent.Checkout
-	err := row.Scan(&tree.ID, &tree.Path, &tree.SourceID, &tree.Source, &tree.Repository, &tree.Head, &tree.Patch,
-		&intent.WriteID, &intent.Receipt.Key, &intent.Receipt.Fingerprint)
-	return intent, err
+	var id, path string
+	if err := row.Scan(&tree.ID, &tree.Path, &id, &path, &tree.Repository, &tree.Head, &tree.Patch,
+		&intent.WriteID, &intent.Receipt.Key, &intent.Receipt.Fingerprint); err != nil {
+		return sessions.WorktreeForkIntent{}, err
+	}
+	source, err := session.NewWorkspace(id, path)
+	if err != nil {
+		return sessions.WorktreeForkIntent{}, err
+	}
+	tree.Source = source
+	return intent, nil
 }
 
 func (s *SessionStores) WorktreeForkPending(ctx context.Context, checkoutID string) (bool, error) {

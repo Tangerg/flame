@@ -40,39 +40,6 @@ type ItemCopy struct {
 	Request        bool
 }
 
-type ForkSource struct {
-	Path     string
-	Revision uint64
-	RunID    identity.RunID
-	Runs     int
-	Messages int
-}
-
-type forkBasis struct {
-	material ForkMaterial
-	reviewed HistoryBasis
-	boundary ForkBoundary
-}
-
-func (b forkBasis) source() ForkSource {
-	source := b.material.Session
-	return ForkSource{Path: source.Workspace().Path(), Revision: source.Revision(),
-		RunID: b.boundary.RunID, Runs: len(b.boundary.RunIDs), Messages: len(b.boundary.Messages)}
-}
-
-func (c *Coordinator) readForkBasis(ctx context.Context, id identity.SessionID, from identity.RunID) (forkBasis, error) {
-	material, err := c.snapshots.ReadForkMaterial(ctx, id)
-	if err != nil {
-		return forkBasis{}, err
-	}
-	reviewed, err := material.Info.HistoryBasis()
-	if err != nil {
-		return forkBasis{}, err
-	}
-	boundary, err := resolveForkBoundary(material.Messages, runsOf(material.Runs), from)
-	return forkBasis{material: material, reviewed: reviewed, boundary: boundary}, err
-}
-
 type RunPlanBoundary struct {
 	RunID    identity.RunID
 	Document plan.Document
@@ -109,7 +76,8 @@ func resolveForkBoundary(msgs []chat.Message, runs []run.Run, fromRunID identity
 			return ForkBoundary{}, fmt.Errorf("sessions: terminal run %q has invalid message watermark %s", run.ID(), run.MessageMark())
 		}
 	}
-	boundary, err := transcript.TimelineFromRuns(runs).BoundaryAt(fromRunID)
+	timeline := transcript.TimelineFromRuns(runs)
+	boundary, err := timeline.BoundaryAt(fromRunID)
 	if err != nil {
 		return ForkBoundary{}, err
 	}
@@ -117,7 +85,7 @@ func resolveForkBoundary(msgs []chat.Message, runs []run.Run, fromRunID identity
 	if !known {
 		return ForkBoundary{}, fmt.Errorf("sessions: fork boundary at %q has no message watermark", boundary.KeepRunID)
 	}
-	ids, err := transcript.TimelineFromRuns(runs).KeptRuns(fromRunID)
+	ids, err := timeline.KeptRuns(fromRunID)
 	if err != nil {
 		return ForkBoundary{}, err
 	}
@@ -129,11 +97,7 @@ func resolveForkBoundary(msgs []chat.Message, runs []run.Run, fromRunID identity
 }
 
 func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operation.Reply[ForkResult]) error {
-	basis, err := c.readForkBasis(ctx, spec.ParentID, spec.FromRunID)
-	if err != nil {
-		return err
-	}
-	fork, err := c.prepareFork(ctx, spec, basis)
+	fork, err := c.prepareFork(ctx, spec)
 	if err != nil {
 		return err
 	}
@@ -147,13 +111,24 @@ func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operatio
 	return nil
 }
 
-func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec, basis forkBasis) (ForkPlan, error) {
-	source, boundary := basis.material, basis.boundary
+func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec) (ForkPlan, error) {
+	source, err := c.snapshots.ReadForkMaterial(ctx, spec.ParentID)
+	if err != nil {
+		return ForkPlan{}, err
+	}
+	current, err := source.Info.HistoryBasis()
+	if err != nil {
+		return ForkPlan{}, err
+	}
+	if current != spec.Basis {
+		return ForkPlan{}, session.ErrRevisionConflict
+	}
 	if err := c.requireProject(ctx, spec.Destination.Project); err != nil {
 		return ForkPlan{}, err
 	}
-	if spec.Basis != basis.reviewed {
-		return ForkPlan{}, session.ErrRevisionConflict
+	boundary, err := resolveForkBoundary(source.Messages, runsOf(source.Runs), spec.FromRunID)
+	if err != nil {
+		return ForkPlan{}, err
 	}
 	planReplacement, err := c.plan.Replacements.recorded(plan.Current{}, source.planAt(boundary.RunID))
 	if err != nil {
@@ -169,7 +144,7 @@ func (c *Coordinator) prepareFork(ctx context.Context, spec ForkSpec, basis fork
 	}
 	forked.Origin.Owner = operation.ContentOwner(ctx)
 	forked.Origin.Plan = planReplacement != nil
-	return newForkPlan(source.Session, basis.reviewed, forked, planReplacement)
+	return newForkPlan(source.Session, current, forked, planReplacement)
 }
 
 func (c *Coordinator) publishFork(forked HistorySnapshot, hasPlan bool) {

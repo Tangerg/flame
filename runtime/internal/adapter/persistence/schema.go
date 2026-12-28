@@ -672,8 +672,7 @@ func currentSchema() []string {
 		`CREATE TABLE IF NOT EXISTS pending_worktree_forks (
 			checkout_id   TEXT PRIMARY KEY,
 			checkout_path TEXT NOT NULL,
-            source_id TEXT NOT NULL,
-			source_path   TEXT NOT NULL,
+			source_id     TEXT NOT NULL REFERENCES workspace_roots(id),
 			repository    TEXT NOT NULL,
 			base          TEXT NOT NULL,
 			patch         TEXT NOT NULL,
