@@ -97,8 +97,12 @@ captured link:
   rating. Focus the earlier reply's actions or point at them to see its
   positive rating and open its saved comment. With `&feedback=offline`,
   open the warning on the action row to read the comment again.
-- `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
-  close a picture with the keyboard. Use `pane=notifications` to check the
+- `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open the
+  middle picture. Move through the set with Left and Right. Resize before
+  and after zooming, save the current PNG and close back to the middle tile.
+  In `fixture=agent&state=long-content`, only the images in the same reply
+  should appear together. With focus on the image, arrows pan it instead.
+- Use `fixture=workspace&state=settings&pane=notifications` to check the
   current permission and preview the chime. Enabling system notifications
   can request browser permission. Open a second tab on the same origin,
   change Completion sound there and check the first tab without reloading.

@@ -8,6 +8,8 @@ export const zh: Record<string, string> = {
   downloadPng: "下载{{name}} PNG",
   downloadFailed: "无法保存{{name}}。",
   copyHex: "复制 HEX",
+  previous: "上一张图片",
+  next: "下一张图片",
   preview: "预览{{name}}",
   copyRgb: "复制 RGB",
   "guidelines.title": "使用建议",

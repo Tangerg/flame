@@ -221,12 +221,10 @@ export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export {
   ImageViewport,
   ZoomControls,
-  mediaButton,
-  isImageCameraTarget,
   type ImageSource,
   type ImageViewportLabels,
 } from "./image-viewport";
-export { ImagePreview } from "./image-preview";
+export { ImageGallery, ImagePreview } from "./image-preview";
 export { EvidenceImage, type EvidenceImageLabels } from "./evidence-image";
 export {
   type Fact,

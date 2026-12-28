@@ -1,16 +1,26 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState, type ReactElement } from "react";
-import { X } from "@flame/icons/react";
+import {
+  Fragment,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type KeyboardEvent,
+} from "react";
+import { ChevronLeft, ChevronRight, Download, X } from "@flame/icons/react";
 import {
   ImageViewport,
+  isImageCameraTarget,
   mediaButton,
   type ImageSource,
   type ImageViewportLabels,
 } from "./image-viewport";
-import { LightboxDialog } from "./lightbox-dialog";
+import { isImeKey } from "./keyboard";
+import { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
+import { Notice } from "./notice";
 import { ScrollRegion } from "./scroll-region";
-import { color, space, type } from "./tokens.stylex";
-import { Button } from "./button";
+import { color, radius, space, surface, type } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { Icon } from "./font-scale";
 
@@ -27,17 +37,17 @@ const styles = stylex.create({
     minWidth: 0,
     minHeight: 0,
     flexDirection: "column",
+    color: color.onMedia,
   },
   header: {
     display: "flex",
     alignItems: "flex-start",
     flexShrink: 0,
     minWidth: 0,
-    gap: space.s2,
-    paddingBlockStart: space.s3,
+    gap: space.s1,
+    paddingBlock: space.s2,
     paddingInlineStart: `max(${space.s3}, var(--window-controls-gutter, 0px))`,
     paddingInlineEnd: space.s3,
-    color: color.onMedia,
   },
   identity: {
     flex: 1,
@@ -49,7 +59,200 @@ const styles = stylex.create({
     userSelect: "text",
     overscrollBehavior: "contain",
   },
+  feedback: {
+    maxHeight: "25dvh",
+    marginInline: space.s3,
+    borderRadius: radius.lg,
+    backgroundColor: surface.canvas,
+  },
+  pages: { display: "flex", alignItems: "center", gap: space.s1 },
+  position: {
+    whiteSpace: "nowrap",
+    fontVariantNumeric: "tabular-nums",
+    paddingInline: space.s1,
+  },
 });
+
+interface Navigation {
+  index: number;
+  count: number;
+  previousLabel: string;
+  nextLabel: string;
+  onIndexChange(index: number): void;
+}
+
+interface DownloadAction {
+  label: string;
+  isPending: boolean;
+  disabled?: boolean;
+  onClick(): void;
+  failure?: {
+    title: string;
+    message: string;
+    action: { label: string; onClick(): void };
+  };
+}
+
+type GalleryProps = Pick<
+  LightboxDialogProps,
+  "open" | "onOpenChange" | "trigger" | "renderEntry" | "finalFocus"
+> & {
+  image: ImageSource | undefined;
+  label: string;
+  labels: ImagePreviewLabels;
+  navigation?: Navigation;
+  download?: DownloadAction;
+};
+
+export function ImageGallery({
+  image,
+  label,
+  labels,
+  navigation,
+  download,
+  ...dialog
+}: GalleryProps) {
+  const description = useRef<HTMLSpanElement>(null);
+  const downloadButton = useRef<HTMLButtonElement>(null);
+  const failureId = useId();
+  const failure = download?.failure;
+  const pages = navigation && navigation.count > 1 ? navigation : undefined;
+  useLayoutEffect(() => {
+    if (dialog.open && description.current) description.current.scrollTop = 0;
+  }, [label, pages?.index, dialog.open]);
+
+  function navigate(event: KeyboardEvent<HTMLDivElement>) {
+    if (
+      !pages ||
+      event.defaultPrevented ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      isImeKey(event.nativeEvent) ||
+      isImageCameraTarget(event.target) ||
+      ((event.key === "Home" || event.key === "End") &&
+        event.target instanceof HTMLElement &&
+        event.target.scrollHeight > event.target.clientHeight)
+    )
+      return;
+    let index = pages.index;
+    switch (event.key) {
+      case "ArrowLeft":
+        index--;
+        break;
+      case "ArrowRight":
+        index++;
+        break;
+      case "Home":
+        index = 0;
+        break;
+      case "End":
+        index = pages.count - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (index >= 0 && index < pages.count && index !== pages.index)
+      pages.onIndexChange(index);
+  }
+
+  const control = {
+    variant: "ghost",
+    isIconOnly: true,
+    size: "lg",
+    ...stylex.props(mediaButton.tray),
+  } as const;
+  return (
+    <LightboxDialog {...dialog} onKeyDown={navigate} title={label} kind="media">
+      <div {...stylex.props(styles.frame)}>
+        <div {...stylex.props(styles.header)}>
+          <ScrollRegion
+            ref={description}
+            as="span"
+            label={labels.description}
+            styles={[styles.identity, type.uiSm]}
+          >
+            {/* WebKit needs a new text node to repaint a changed caption. */}
+            <Fragment key={pages?.index}>{label}</Fragment>
+          </ScrollRegion>
+          {download && (
+            <Tooltip.Button
+              {...control}
+              ref={downloadButton}
+              aria-label={download.label}
+              aria-describedby={failure ? failureId : undefined}
+              isPending={download.isPending}
+              disabled={download.disabled}
+              onClick={download.onClick}
+            >
+              <Icon glyph={Download} />
+            </Tooltip.Button>
+          )}
+          <Tooltip.Button
+            {...control}
+            aria-label={labels.close}
+            onClick={() => dialog.onOpenChange(false)}
+          >
+            <Icon glyph={X} />
+          </Tooltip.Button>
+        </div>
+        {failure && (
+          <ScrollRegion label={failure.title} styles={styles.feedback}>
+            <Notice
+              id={failureId}
+              status="danger"
+              title={failure.title}
+              action={{ ...failure.action, finalFocus: downloadButton }}
+            >
+              {failure.message}
+            </Notice>
+          </ScrollRegion>
+        )}
+        {image && (
+          <ImageViewport
+            image={image}
+            label={label}
+            labels={labels}
+            navigation={
+              pages && (
+                <div {...stylex.props(styles.pages)}>
+                  <Tooltip.Button
+                    {...control}
+                    aria-label={pages.previousLabel}
+                    aria-keyshortcuts="ArrowLeft"
+                    onClick={() => pages.onIndexChange(pages.index - 1)}
+                    disabled={pages.index === 0}
+                    focusableWhenDisabled
+                  >
+                    <Icon glyph={ChevronLeft} />
+                  </Tooltip.Button>
+                  <span
+                    role="status"
+                    {...stylex.props(type.uiSm, styles.position)}
+                  >
+                    {pages.index + 1} / {pages.count}
+                  </span>
+                  <Tooltip.Button
+                    {...control}
+                    aria-label={pages.nextLabel}
+                    aria-keyshortcuts="ArrowRight"
+                    onClick={() => pages.onIndexChange(pages.index + 1)}
+                    disabled={pages.index === pages.count - 1}
+                    focusableWhenDisabled
+                  >
+                    <Icon glyph={ChevronRight} />
+                  </Tooltip.Button>
+                </div>
+              )
+            }
+          />
+        )}
+      </div>
+    </LightboxDialog>
+  );
+}
 
 type ImagePreviewProps = Pick<
   ImageSource,
@@ -70,43 +273,14 @@ export function ImagePreview({
   trigger,
 }: ImagePreviewProps) {
   const [open, setOpen] = useState(false);
-  const image = useMemo(
-    () => ({ src, alt, width, height }),
-    [src, alt, width, height],
-  );
   return (
-    <LightboxDialog
+    <ImageGallery
       open={open}
       onOpenChange={setOpen}
-      kind="media"
-      title={label}
+      image={{ src, alt, width, height }}
+      label={label}
+      labels={labels}
       trigger={trigger}
-    >
-      <div {...stylex.props(styles.frame)}>
-        <header {...stylex.props(styles.header)}>
-          <ScrollRegion
-            as="span"
-            label={labels.description}
-            styles={[styles.identity, type.uiSm]}
-          >
-            {label}
-          </ScrollRegion>
-          <Tooltip>
-            <Button
-              aria-label={labels.close}
-              onClick={() => setOpen(false)}
-              variant="ghost"
-              isIconOnly
-              size="lg"
-              {...stylex.props(mediaButton.tray)}
-            >
-              <Icon glyph={X} />
-            </Button>
-            <Tooltip.Content>{labels.close}</Tooltip.Content>
-          </Tooltip>
-        </header>
-        <ImageViewport image={image} label={label} labels={labels} />
-      </div>
-    </LightboxDialog>
+    />
   );
 }

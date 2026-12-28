@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   TransformComponent,
   TransformWrapper,
@@ -33,19 +33,12 @@ export interface ImageViewportLabels {
 }
 const styles = stylex.create({
   frame: {
-    position: "relative",
     display: "flex",
     flexDirection: "column",
     flex: 1,
     minWidth: 0,
     minHeight: 0,
-  },
-  port: {
-    minHeight: 0,
-    flex: 1,
-    overflow: "hidden",
-    width: "100%",
-    height: "100%",
+    backgroundColor: surface.mediaField,
   },
   image: {
     display: "block",
@@ -59,14 +52,15 @@ const styles = stylex.create({
     gap: space.s1,
   },
   tray: {
-    borderRadius: `calc(${radius.button} + ${space.s1})`,
-    position: "absolute",
-    bottom: space.s3,
-    left: "50%",
-    zIndex: 1,
-    translate: "-50% 0",
-    backgroundColor: surface.mediaScrim,
-    padding: space.s1,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+    flexShrink: 0,
+    columnGap: space.s6,
+    rowGap: space.s1,
+    paddingBlockStart: space.s1,
+    paddingBlockEnd: space.s3,
     color: color.onMedia,
   },
   zoomReset: {
@@ -74,17 +68,11 @@ const styles = stylex.create({
     minWidth: space.s16,
   },
 });
-// Media sits on a dark field in either theme, so a button over it keeps light ink; `scrim`
-// gives a button floating directly on the image its own backing.
 export const mediaButton = stylex.create({
   tray: {
     "--button-fg": color.onMedia,
     "--button-bg-hover": `color-mix(in srgb, ${color.onMedia} 12%, transparent)`,
     "--button-bg-pressed": `color-mix(in srgb, ${color.onMedia} 16%, transparent)`,
-  },
-  scrim: {
-    "--button-bg": surface.mediaScrim,
-    "--button-fg": color.onMedia,
   },
 });
 
@@ -106,9 +94,7 @@ export function ZoomControls({
   } as const;
 
   return (
-    <div
-      {...stylex.props(styles.controls, media && styles.tray, typeStep.uiSm)}
-    >
+    <div {...stylex.props(styles.controls, typeStep.uiSm)}>
       <Tooltip.Button
         {...button}
         aria-label={labels.zoomOut}
@@ -165,22 +151,57 @@ export function ImageViewport({
   image,
   label,
   labels,
+  navigation,
 }: {
   image: ImageSource;
   label: string;
   labels: ImageViewportLabels;
+  navigation?: ReactNode;
 }) {
   const camera = useRef<ReactZoomPanPinchContentRef>(null);
-  const imageElement = useRef<HTMLImageElement>(null);
   const viewportProps = {
     role: "region",
     "aria-label": label,
     "data-slot": "image-camera",
+    "data-focus-inset": "",
   } as const;
   useLayoutEffect(() => {
-    if (imageElement.current?.complete)
-      void camera.current?.fitToView({ maxScale: 1, animationTime: 0 });
-  }, [image]);
+    const controls = camera.current;
+    if (!controls) return;
+    const {
+      wrapperComponent: port,
+      contentComponent: content,
+      setup,
+    } = controls.instance;
+    if (!port || !content) return;
+    let previousFit: number | undefined;
+    const resize = () => {
+      if (
+        !port.clientWidth ||
+        !port.clientHeight ||
+        !content.offsetWidth ||
+        !content.offsetHeight
+      )
+        return;
+      const fit = Math.max(
+        setup.minScale,
+        Math.min(
+          1,
+          port.clientWidth / content.offsetWidth,
+          port.clientHeight / content.offsetHeight,
+        ),
+      );
+      // Follow a fitted image through reflow, leaving a reader's own zoom alone.
+      if (previousFit === undefined || controls.state.scale === previousFit)
+        void controls.centerView(fit, 0);
+      previousFit = fit;
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(port);
+    observer.observe(content);
+    resize();
+    return () => observer.disconnect();
+  }, [image.src, image.width, image.height]);
   return (
     <div {...stylex.props(styles.frame)}>
       <TransformWrapper
@@ -189,9 +210,6 @@ export function ImageViewport({
         maxScale={16}
         doubleClick={{ disabled: true }}
         keyboard={{ disabled: false, animationTime: 0 }}
-        onInit={(controls) => {
-          void controls.fitToView({ maxScale: 1, animationTime: 0 });
-        }}
       >
         <TransformComponent
           wrapperProps={viewportProps}
@@ -205,24 +223,19 @@ export function ImageViewport({
         >
           <img
             key={image.src}
-            ref={imageElement}
             src={image.src}
             alt={image.alt}
             title={image.title}
             width={image.width}
             height={image.height}
             draggable={false}
-            onLoad={(event) => {
-              if (event.currentTarget === imageElement.current)
-                void camera.current?.fitToView({
-                  maxScale: 1,
-                  animationTime: 0,
-                });
-            }}
             {...stylex.props(styles.image)}
           />
         </TransformComponent>
-        <ZoomControls labels={labels} media />
+        <div {...stylex.props(styles.tray)}>
+          {navigation}
+          <ZoomControls labels={labels} media />
+        </div>
       </TransformWrapper>
     </div>
   );

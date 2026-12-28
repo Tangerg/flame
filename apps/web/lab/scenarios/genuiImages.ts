@@ -1,6 +1,7 @@
 import { contentDigest, type Transport } from "@flame/runtime-client";
-import type { Block, Item, ListItemsRequest } from "@flame/runtime-client/wire";
+import type { Block, Item, ItemPage, ListItemsRequest } from "@flame/runtime-client/wire";
 import { createMemoryTransport } from "@flame/runtime-client/testing";
+import { run } from "./agentSessionSnapshots";
 import { COMPUTER_IMAGE_SAMPLES, createComputerFixtureImage } from "./computerFixtureImages";
 
 export async function recordedImageTransport(): Promise<Transport> {
@@ -16,6 +17,15 @@ export async function recordedImageTransport(): Promise<Transport> {
     revision: "1",
   } as const;
   const [original, revised, capture] = COMPUTER_IMAGE_SAMPLES;
+  const recordedRun = run("finished", {
+    id: identity.runId,
+    sessionId: identity.sessionId,
+    historyId: identity.historyId,
+    openingItemId: "input",
+    createdAt: at,
+    finishedAt: at,
+    outcome: { kind: "completed" },
+  });
   const media = new Map<string, Uint8Array<ArrayBuffer>>();
   const blocks: Block[] = [];
   for (const sample of [original, revised]) {
@@ -111,15 +121,13 @@ export async function recordedImageTransport(): Promise<Transport> {
     async send(request) {
       if (request.method !== "items.get" && request.method !== "items.list")
         throw new Error("unexpected image request: " + request.method);
-      const { kind } = request.params as ListItemsRequest;
-      transport.inject({
-        jsonrpc: "2.0",
-        id: request.id,
-        result:
-          request.method === "items.get"
-            ? origin
-            : { items: items.filter((item) => kind?.includes(item.kind)).reverse() },
-      });
+      let result: Item | ItemPage = origin;
+      if (request.method === "items.list") {
+        const { kind } = request.params as ListItemsRequest;
+        const page = items.filter((item) => !kind || kind.includes(item.kind)).reverse();
+        result = { items: page, inputs: [], runs: page.length ? [recordedRun] : [] };
+      }
+      transport.inject({ jsonrpc: "2.0", id: request.id, result });
       transport.endStream(request.id);
     },
   };
