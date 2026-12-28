@@ -374,6 +374,9 @@ On wide screens, reply paragraphs use up to 92 cells for Chinese, Japanese
 and Korean text or 96 cells when wrapping whole words.
 A submitted line that fits stays on one row. Long unbroken words, code
 blocks, table grids and logs can use the full column.
+In narrow code blocks, a long identifier can wrap within the word to
+keep the indentation with the code. Select the wrapped rows together to
+quote the original line with its indentation.
 Narrow windows give more of the margins to the conversation. You can
 search across a soft wrap or copy a list item with its original spacing
 and without the list marker.

@@ -186,6 +186,8 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 			case strings.Contains(content, "explain the final check"):
 				const step = "Compare the counts for each phase and keep the original copy until the final check confirms every record."
 				return modelTurn{content: "1. " + step + "\n\n```text\n" + strings.Repeat("0123456789", 10) + "\n```"}, true
+			case strings.Contains(content, "print a stage label"):
+				return modelTurn{content: "```go\nfunc main() {\n\tfmt.Println(\"draft-stage-2\", \"校对第 33 行\")\n}\n```"}, true
 			case strings.Contains(content, "如何避免重复写入"):
 				return modelTurn{content: "1. 缓存已经写入的记录编号。\n   - 只保留本次提交成功的编号。\n   - 切换批次时清空缓存。\n" +
 					"2. 检查 `writer.go` 与 **写入流程**，再决定是否执行下一步。\n" +

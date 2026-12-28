@@ -1193,6 +1193,38 @@ func TestInteractiveWideReplyKeepsWordBoundariesInSearchAndQuotes(t *testing.T) 
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveNarrowCodeQuoteIncludesTheIndentation(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 40, Rows: 24}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "print a stage label\r")
+	waitForVisibleTerminalText(t, s, "fmt.Println", "completed")
+	writeTerminalInput(t, s, "draft!\x1b[D\tv")
+	screen := waitForVisibleTerminalText(t, s, "esc close", "fmt.Println", "校对第 33 行")
+	clickTerminalLabel(t, s, screen, "fmt.Println")
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row")
+	writeTerminalInput(t, s, "j")
+	waitForVisibleTerminalText(t, s, "enter quote", "2 rows")
+	if err := s.Resize(ptytest.Size{Cols: 100, Rows: 24}); err != nil {
+		t.Fatal(err)
+	}
+	const call = `fmt.Println("draft-stage-2", "校对第 33 行")`
+	waitForVisibleTerminalText(t, s, "enter quote", "1 row", call)
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "draft", call, "enter send")
+	connection := observePTYRuntime(t, hosted.remote)
+	view := submitPTYTurn(t, s, connection, 2)
+	snapshot, err := connection.ReadSessionTranscript(t.Context(), view.Info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "draft\n> " + strings.Repeat(" ", text.TabStop) + call + "\n!"
+	if prompts := submittedUserTexts(snapshot); len(prompts) != 2 || prompts[1] != want {
+		t.Fatalf("submitted prompts = %q, want quote %q", prompts, want)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveWrappedListKeepsItsMarkersOutOfTheQuote(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 32}, nil)
