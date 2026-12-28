@@ -23,11 +23,30 @@ export function blockText(block: Block) {
 export const modelName = ({ provider, model }: SessionModel) =>
   `${provider}/${model}`;
 
+type ToolBody = Extract<ItemBody, { type: "tool" }>;
+
+export const toolInput = (body: ToolBody) =>
+  body.editedArguments ?? body.arguments;
+
 // Runtime names the reviewed path or command. For other tools it repeats the name.
-export function toolTarget(body: Extract<ItemBody, { type: "tool" }>) {
+export function toolTarget(body: ToolBody) {
   if (body.target !== body.tool.name) return body.target;
-  if (!isJSONObject(body.arguments)) return "";
-  return Object.entries(body.arguments)
+  // A patch has no single target. Its receipt names the files it changed.
+  if (
+    body.tool.origin === "builtin" &&
+    body.tool.name === "apply_patch" &&
+    isJSONObject(body.structured)
+  ) {
+    const { changes } = body.structured;
+    if (Array.isArray(changes) && changes.length) {
+      const paths = changes.map((file) => isJSONObject(file) && file.path);
+      if (paths.every((path) => typeof path === "string" && path))
+        return paths.join(", ");
+    }
+  }
+  const input = toolInput(body);
+  if (!isJSONObject(input)) return "";
+  return Object.entries(input)
     .map(
       ([name, value]) =>
         `${name}: ${typeof value === "string" ? value : stringifyJSON(value)}`,

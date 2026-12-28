@@ -40,6 +40,7 @@ export const zhTW: Record<string, string> = {
   "item.question": "問題",
   "item.compaction": "情境壓縮",
   "approval.approve": "已核准",
+  "approval.edited": "修改後核准",
   "approval.deny": "已拒絕",
   "approval.changes": "已要求修改",
   "state.running": "執行中",
