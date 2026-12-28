@@ -92,8 +92,9 @@ function useRejectedEdit(
 
 function clearPartialInput(input: HTMLInputElement) {
   if (!input.validity.badInput) return false;
-  // WebKit keeps partial date and time segments when the string value is already empty.
-  input.valueAsNumber = Number.NaN;
+  // WebKit retains partial segments on a no-op clear, and WKWebView can reject NaN.
+  input.valueAsNumber = 0;
+  input.value = "";
   return true;
 }
 
