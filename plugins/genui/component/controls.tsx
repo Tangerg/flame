@@ -2,10 +2,8 @@ import {
   useEffectEvent,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
   type SyntheticEvent,
 } from "react";
@@ -28,11 +26,17 @@ import {
   RecordGroup,
   Switch,
   TextArea,
+  useInputValidity,
+  useRangeField,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { DiagramHandle } from "./diagram";
 import { InteractionFeedback } from "./interaction";
-import { handleTrack, sliderRange } from "../contracts/slider";
+import {
+  handleTrack,
+  sliderRange,
+  type SliderRange,
+} from "../contracts/slider";
 import { rejectEdit, hasUnfinishedEdit } from "../contracts/validation";
 import {
   text,
@@ -103,45 +107,12 @@ function useRejectedEdit(
   }, [context, invalid]);
 }
 
-function clearPartialInput(input: HTMLInputElement) {
-  if (!input.validity.badInput) return false;
-  // WebKit retains partial segments on a no-op clear, and WKWebView can reject NaN.
-  input.valueAsNumber = 0;
-  input.value = "";
-  return true;
-}
-
-function useInputValidity(
-  context: ComponentContext,
-  describe: (input: HTMLInputElement) => string,
-  discard?: () => void,
-) {
-  const ref = useRef<HTMLInputElement>(null);
-  const [issue, setIssue] = useState<string>();
-  useRejectedEdit(context, issue !== undefined, () => {
-    if (ref.current) clearPartialInput(ref.current);
-    discard?.();
-    setIssue(undefined);
-  });
-  function check(input: HTMLInputElement) {
-    const message =
-      input.willValidate && !input.validity.valid ? describe(input) : undefined;
-    setIssue(message);
-    return message === undefined;
-  }
-  // Bounds and disabled state can change through bindings without an input event.
-  useLayoutEffect(() => {
-    if (ref.current) check(ref.current);
-  });
-  return { ref, issue, check };
-}
-
 function useNativeInput(
   context: ComponentContext,
   setValue: (value: string) => void,
 ) {
   const { t } = useDisplay();
-  const { ref, issue, check } = useInputValidity(context, (input) => {
+  const { input, issue, discard } = useInputValidity((input) => {
     if (input.type === "number") return t("number.invalid");
     const { rangeUnderflow, rangeOverflow } = input.validity;
     if (rangeUnderflow && rangeOverflow)
@@ -154,27 +125,13 @@ function useNativeInput(
       return t("date.latest", { value: input.max.replace("T", " ") });
     return t("date.incomplete");
   });
-  // An unfinished number and a partial date segment can both keep value === "".
-  function inspect(event: SyntheticEvent<HTMLInputElement>) {
-    check(event.currentTarget);
-  }
+  useRejectedEdit(context, issue !== undefined, discard);
   return {
     issue,
     input: {
-      ref,
+      ...input,
       onChange: (event: SyntheticEvent<HTMLInputElement>) =>
         setValue(event.currentTarget.value),
-      onInput: inspect,
-      onKeyUp: inspect,
-      onBlur: inspect,
-      onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-        if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
-        const input = event.currentTarget;
-        if (!clearPartialInput(input)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        check(input);
-      },
     },
   };
 }
@@ -539,143 +496,93 @@ export const controls = {
       </Field>
     );
   },
-  slider: ({ props, context, buildChild }) => {
-    const change = useChange(context, props.setValue);
-    const { t, locale, bindings } = useDisplay();
-    // React's resolved child token is for buildChild. Admission uses model IDs.
-    const diagram = context.componentModel.properties.diagram;
-    const diagramReady =
-      !diagram || bindings?.isReady(diagram, context.dataContext.path);
-    const min = props.min ?? 0;
-    const value = props.value ?? min;
-    const range = sliderRange(min, props.max, props.steps);
-    const handle = props.handle;
-    const label =
-      props.label === undefined ? t("slider.label") : text(props.label);
-    const format = useMemo(
-      () =>
-        new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 }).format,
-      [locale],
-    );
-    const [edit, setEdit] = useState<string>();
-    useLayoutEffect(() => setEdit(undefined), [value]);
-    const { ref, issue, check } = useInputValidity(
-      context,
-      (input) => {
-        const typed = input.valueAsNumber;
-        if (
-          range &&
-          input.validity.stepMismatch &&
-          typed > min &&
-          typed < range.max
-        ) {
-          const nearest = range.index(typed);
-          const lower = range.at(nearest) > typed ? nearest - 1 : nearest;
-          return t("slider.invalid.step", {
-            lower: format(range.at(lower)),
-            upper: format(range.at(lower + 1)),
-          });
-        }
-        return t("slider.invalid.range", {
-          min: format(min),
-          max: format(props.max),
-        });
-      },
-      () => setEdit(undefined),
-    );
-    const errors = issue ? [issue] : props.validationErrors;
-    const error = errors?.join(" ");
-    if (!range) return null;
-    function move(next: number) {
-      if (!range || !Number.isFinite(next)) return;
-      change(range.at(range.index(next)));
-      setEdit(undefined);
-    }
-    const active =
-      Number.isFinite(props.value) && value >= min && value <= props.max;
-    return (
-      <div
-        style={{
-          ...placement,
-          display: "grid",
-          gridTemplateColumns: "minmax(0,1fr)",
-          gap: token.layout.labelGap,
-          width: props.diagram ? "100%" : "min(100%, 30rem)",
-          flexGrow: props.weight,
-        }}
-      >
-        <RangeField
-          label={label}
-          formatValue={format}
-          min={min}
-          max={props.max}
-          step={range.step}
-          value={props.value}
-          disabled={props.disabled}
-          onValueChange={move}
-          error={error}
-          input={{
-            ref,
-            label: t("slider.exact", { label }),
-            step: props.steps ? range.step : "any",
-            edit,
-            onChange(event) {
-              const input = event.currentTarget;
-              if (!check(input)) {
-                setEdit(input.value);
-                return;
-              }
-              if (props.steps) move(input.valueAsNumber);
-              else {
-                change(input.valueAsNumber);
-                setEdit(undefined);
-              }
-            },
-            onKeyDown(event) {
-              if (
-                edit === undefined ||
-                event.key !== "Escape" ||
-                isImeKey(event.nativeEvent)
-              )
-                return;
-              event.preventDefault();
-              event.stopPropagation();
-              setEdit(undefined);
-            },
-          }}
-        />
-        {props.playback && props.steps && (
-          <Playback.Controls
-            label={label}
-            labels={playbackLabels(t)}
-            mode={props.playback}
-            count={range.steps + 1}
-            index={range.index(value)}
-            disabled={!!props.disabled || !!issue || !active || !diagramReady}
-            onIndexChange={(index) => change(range.at(index))}
-          />
-        )}
-        {props.diagram && (
-          <DiagramHandle
-            value={
-              handle && active && diagramReady
-                ? {
-                    ...handleTrack(handle, range),
-                    min,
-                    max: props.max,
-                    value,
-                    step: range.step,
-                    label,
-                    disabled: props.disabled,
-                    onValueChange: move,
-                  }
-                : undefined
-            }
-          >
-            {buildChild(props.diagram)}
-          </DiagramHandle>
-        )}
-      </div>
-    );
+  slider: (input) => {
+    const { min, max, steps } = input.props;
+    const range = sliderRange(min ?? 0, max, steps);
+    return range ? <BoundSlider {...input} range={range} /> : null;
   },
 } satisfies Partial<Renderers>;
+
+function BoundSlider({
+  props,
+  context,
+  buildChild,
+  range,
+}: Parameters<Renderers["slider"]>[0] & { range: SliderRange }) {
+  const change = useChange(context, props.setValue);
+  const { t, locale, bindings } = useDisplay();
+  // React's resolved child token is for buildChild. Admission uses model IDs.
+  const diagram = context.componentModel.properties.diagram;
+  const diagramReady =
+    !diagram || bindings?.isReady(diagram, context.dataContext.path);
+  const min = range.min;
+  const value = props.value ?? min;
+  const handle = props.handle;
+  const label =
+    props.label === undefined ? t("slider.label") : text(props.label);
+  const field = useRangeField({
+    scale: range,
+    value: props.value,
+    onValueChange: change,
+    disabled: props.disabled,
+    continuous: !props.steps,
+    locale,
+    invalidRange: (min, max) => t("slider.invalid.range", { min, max }),
+    invalidStep: (lower, upper) => t("slider.invalid.step", { lower, upper }),
+  });
+  useRejectedEdit(context, field.invalid, field.discard);
+  const active =
+    Number.isFinite(props.value) && value >= min && value <= props.max;
+  return (
+    <div
+      style={{
+        ...placement,
+        display: "grid",
+        gridTemplateColumns: "minmax(0,1fr)",
+        gap: token.layout.labelGap,
+        width: props.diagram ? "100%" : "min(100%, 30rem)",
+        flexGrow: props.weight,
+      }}
+    >
+      <RangeField
+        field={field}
+        label={label}
+        exactLabel={t("slider.exact", { label })}
+        error={props.validationErrors?.join(" ")}
+      />
+      {props.playback && props.steps && (
+        <Playback.Controls
+          label={label}
+          labels={playbackLabels(t)}
+          mode={props.playback}
+          count={range.steps + 1}
+          index={range.index(value)}
+          disabled={
+            !!props.disabled || field.invalid || !active || !diagramReady
+          }
+          onIndexChange={(index) => change(range.at(index))}
+        />
+      )}
+      {props.diagram && (
+        <DiagramHandle
+          value={
+            handle && active && diagramReady
+              ? {
+                  ...handleTrack(handle, range),
+                  min,
+                  max: props.max,
+                  value,
+                  step: range.step,
+                  label,
+                  disabled: props.disabled,
+                  onValueChange: field.move,
+                }
+              : undefined
+          }
+        >
+          {buildChild(props.diagram)}
+        </DiagramHandle>
+      )}
+    </div>
+  );
+}

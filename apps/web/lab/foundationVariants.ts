@@ -45,6 +45,8 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  integer: { id: "integer", title: { en: "Whole numbers", "zh-CN": "整数" } },
+  decimal: { id: "decimal", title: { en: "Decimal places", "zh-CN": "小数" } },
   trigger: { id: "trigger", title: { en: "Built-in trigger", "zh-CN": "自带触发按钮" } },
   controlled: { id: "controlled", title: { en: "Controlled", "zh-CN": "外部控制" } },
   invalidated: { id: "invalidated", title: { en: "Changed record", "zh-CN": "记录已更改" } },

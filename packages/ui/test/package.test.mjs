@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -232,6 +232,31 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+function Adjustment({continuous}) {
+  const field = useRangeField({
+    value: 0, locale: 'en', continuous, onValueChange() {},
+    scale: {min: -1, max: 1, step: 0.5, at: i => i / 2 - 1, index: v => Math.round((v + 1) * 2)},
+    invalidRange: () => 'Outside', invalidStep: () => 'Between stops'
+  });
+  return h(RangeField, {label: 'Balance', exactLabel: 'Exact balance', field});
+}
+for (const continuous of [false, true]) {
+  const adjustment = renderToStaticMarkup(h(Adjustment, {continuous}));
+  const exact = adjustment.match(/<input[^>]*type="number"[^>]*>/)[0];
+  assert.match(exact, /aria-label="Exact balance"/);
+  assert.match(exact, /value="0"/);
+  assert.match(exact, /min="-1"/);
+  assert.match(exact, /max="1"/);
+  assert.ok(exact.includes(continuous ? 'step="any"' : 'step="0.5"'));
+  assert.match(adjustment, /Balance.*data-slot="slider"/);
+}
+const quantity = renderToStaticMarkup(h(QuantityField, {
+  value: null, onValueChange() {}, min: 1, max: 10, label: 'Copies', invalidMessage: 'Outside',
+  error: 'A count is required', decreaseLabel: 'Fewer copies', increaseLabel: 'More copies'
+}));
+assert.match(quantity, /aria-label="Fewer copies".*aria-label="More copies"/);
+assert.match(quantity, /A count is required/);
+assert.doesNotMatch(quantity, /Outside/);
 const contentDialog = renderToStaticMarkup(h(ContentDialog, {
   title: 'Field notes', closeLabel: 'Close', trigger: h(Button, null, 'Read note')
 }, 'Private note'));

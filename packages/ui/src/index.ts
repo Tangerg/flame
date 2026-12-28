@@ -249,6 +249,8 @@ export {
 } from "./form";
 export { SettingChoice, type SettingChoiceProps } from "./setting-choice";
 export { refusedControl } from "./form-attempt";
+export { useInputValidity } from "./use-input-validity";
+export { useRangeField, type RangeFieldOptions } from "./use-range-field";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export {
   ImageViewport,

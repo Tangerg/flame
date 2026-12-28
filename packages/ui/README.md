@@ -92,7 +92,7 @@ promise settles.
 | Go somewhere or run something by its name      | `SearchOverlay`                                                                                       | Results for a query, what each does and what stands in for them                         |
 | Adjust a quantity                              | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds        | Bounds, precision and names for the step buttons                                        |
 | Enter a number a form must accept exactly      | `QuantityField` with a label and `invalidMessage`                                                     | Bounds, allowed decimal places and what to do with an incomplete entry                  |
-| Adjust a value with a slider and exact input   | `RangeField`                                                                                          | Bounds, increments, number formatting and any unaccepted edit                           |
+| Adjust a value with a slider and exact input   | `RangeField` with `useRangeField`                                                                     | The scale, locale, labels and last accepted value                                       |
 | Write what is often the same                   | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Choose a color                                 | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
 | Take a file from the disk                      | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
@@ -207,9 +207,21 @@ It includes its own `FormField`. It accepts whole numbers by default. For
 fractions give it `decimalPlaces` and `locale`. Keep the value it reports,
 including `null` for a blank, incomplete or invalid entry. Do not submit while
 it is null. Escape restores the value from before the edit.
-In a `RangeField`, keep `value` at the last accepted number and supply
-`input.edit` while the reader corrects a rejected value. Use the same
-`formatValue` for bounds and corrections.
+
+Give `RangeField` a `field` from `useRangeField`, the slider label and an
+`exactLabel` for the number input. The scale supplies `min`, `max`, `step`,
+`at(index)` for a stop and `index(value)` for the nearest stop. Use the same
+scale as the chart or diagram. The field formats the bounds and the two
+nearest stops for the messages. Set `continuous` when a typed number between
+stops is allowed. The slider still follows the stops.
+
+Keep `value` at the last accepted number. The field holds a rejected entry
+until it is corrected or discarded. Use `field.invalid` to suspend playback
+or submission, `field.move` for a drag on a diagram and `field.discard`
+on reset. Escape drops the rejected entry without closing an enclosing
+dialog. For a native date, time or number input, `useInputValidity` takes a
+function that describes the unmet constraint. Spread `input` on the control
+and pass `issue` to its field.
 
 For settings that apply at once, use `SettingChoice` for one choice. Use
 `segmented` to keep a few short options in view. Otherwise it uses `Select`,

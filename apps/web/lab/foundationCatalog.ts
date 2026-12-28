@@ -250,6 +250,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationFeedback").then((module) => ({ default: module.NumberFieldExample })),
   },
   {
+    id: "quantity-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "QuantityField", "zh-CN": "数量输入 QuantityField" },
+    summary: {
+      en: "Keep an unaccepted entry in view. Escape restores the value before editing.",
+      "zh-CN": "保留未通过校验的输入，按 Escape 恢复编辑前的值。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/number-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.integer, views.decimal, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationNumbers").then((module) => ({ default: module.QuantityFieldExample })),
+  },
+  {
     id: "suggest-field",
     kind: "component",
     panel: "foundation",
@@ -333,6 +350,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.continuous, views.stepped],
     load: () =>
       import("./foundationFeedback").then((module) => ({ default: module.SliderExample })),
+  },
+  {
+    id: "range-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RangeField", "zh-CN": "滑杆与精确输入 RangeField" },
+    summary: {
+      en: "Move a slider or type a value. Check the nearest stops and undo a rejected entry.",
+      "zh-CN": "移动滑杆或输入数值，查看相邻刻度，撤销无效输入。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/form.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.stepped, views.continuous, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationNumbers").then((module) => ({ default: module.RangeFieldExample })),
   },
   {
     id: "flow",
