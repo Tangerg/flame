@@ -3,7 +3,15 @@ import type { z } from "zod/v4";
 import { ChevronDown } from "@flame/icons/react";
 import { type ComposerReference, type Translate } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
-import { Button, Icon, Metadata, copyText, Dropdown } from "@flame/ui";
+import {
+  Button,
+  CopyButton,
+  Icon,
+  Metadata,
+  copyText,
+  Dropdown,
+  useCopy,
+} from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type { DocumentRead, Revision, RevisionSummary } from "./types";
 import {
@@ -457,7 +465,6 @@ export function CopyLink({
   pinned?: boolean;
   t: Translate;
 }) {
-  const [copied, setCopied] = useState<boolean>();
   const views = state.context.views;
   if (!views) return null;
   const target: ViewTarget = {
@@ -479,38 +486,34 @@ export function CopyLink({
           }),
         )
       : undefined;
-  const copy = (href: string) => void copyText(href).then(setCopied);
+  if (!task)
+    return (
+      <CopyButton
+        showLabel
+        material={resource}
+        label={t("link.copyResource")}
+        copiedLabel={t("link.copied")}
+      />
+    );
   return (
-    <>
-      {task ? (
-        <Dropdown>
-          <Button variant="ghost">
-            {t("link.copy")}
-            <Icon glyph={ChevronDown} size="xs" />
-          </Button>
-          <Dropdown.Popover placement="bottom start">
-            <Dropdown.Menu>
-              <Dropdown.Item onClick={() => copy(resource)}>
-                {t("link.copyResource")}
-              </Dropdown.Item>
-              <Dropdown.Item onClick={() => copy(task)}>
-                {t("link.copyTask")}
-              </Dropdown.Item>
-            </Dropdown.Menu>
-          </Dropdown.Popover>
-        </Dropdown>
-      ) : (
-        <Button onClick={() => copy(resource)} variant="ghost">
-          {t("link.copyResource")}
-        </Button>
-      )}
-      {copied !== undefined && (
-        <Metadata role="status">
-          {t(copied ? "link.copied" : "link.failed")}
-        </Metadata>
-      )}
-    </>
+    <Dropdown>
+      <Button variant="ghost" size="sm">
+        {t("link.copy")}
+        <Icon glyph={ChevronDown} size="xs" />
+      </Button>
+      <Dropdown.Popover placement="bottom start">
+        <Dropdown.Menu>
+          <CopyLinkItem href={resource} label={t("link.copyResource")} />
+          <CopyLinkItem href={task} label={t("link.copyTask")} />
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
+}
+
+function CopyLinkItem({ href, label }: { href: string; label: string }) {
+  const copy = useCopy(href, label);
+  return <Dropdown.Item onClick={() => void copy()}>{label}</Dropdown.Item>;
 }
 
 // A link's object is located once the editor shows the revision it opened.

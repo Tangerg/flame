@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Check, Copy } from "@flame/icons/react";
 import { useEffect, useState } from "react";
 import { Announcement } from "./announcement";
+import { Button } from "./button";
 import { useCopy } from "./clipboard";
 import { Icon } from "./font-scale";
 import type { Placement } from "./overlay-placement";
@@ -9,6 +10,15 @@ import { color, motion } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
 const styles = stylex.create({
+  leading: {
+    position: "relative",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "1rem",
+    height: "1rem",
+    flexShrink: 0,
+  },
   glyph: {
     position: "absolute",
     transitionProperty: "opacity, transform",
@@ -23,6 +33,7 @@ export function CopyButton({
   material,
   label,
   copiedLabel,
+  showLabel = false,
   placement,
   write,
   ...props
@@ -31,6 +42,7 @@ export function CopyButton({
   material: string | (() => string);
   label: string;
   copiedLabel: string;
+  showLabel?: boolean;
   placement?: Placement;
   write?: (material: string) => Promise<boolean>;
   className?: string;
@@ -54,32 +66,49 @@ export function CopyButton({
     setFeedback((await copy()) ? { subject } : null);
   }
 
+  const size = showLabel ? "sm" : "md";
+  const glyphs = (
+    <>
+      <Icon
+        glyph={Copy}
+        size={size}
+        {...stylex.props(styles.glyph, copied && styles.hidden)}
+      />
+      <Icon
+        glyph={Check}
+        size={size}
+        {...stylex.props(styles.glyph, styles.check, !copied && styles.hidden)}
+      />
+    </>
+  );
   return (
     <>
-      <Tooltip.Button
-        {...props}
-        placement={placement}
-        hint={copied ? copiedLabel : label}
-        aria-label={label}
-        onClick={handleCopy}
-        isPending={pending}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon
-          glyph={Copy}
-          {...stylex.props(styles.glyph, copied && styles.hidden)}
-        />
-        <Icon
-          glyph={Check}
-          {...stylex.props(
-            styles.glyph,
-            styles.check,
-            !copied && styles.hidden,
-          )}
-        />
-      </Tooltip.Button>
+      {showLabel ? (
+        <Button
+          {...props}
+          onClick={handleCopy}
+          isPending={pending}
+          variant="ghost"
+          size="sm"
+        >
+          {!pending && <span {...stylex.props(styles.leading)}>{glyphs}</span>}
+          {label}
+        </Button>
+      ) : (
+        <Tooltip.Button
+          {...props}
+          placement={placement}
+          hint={copied ? copiedLabel : label}
+          aria-label={label}
+          onClick={handleCopy}
+          isPending={pending}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          {glyphs}
+        </Tooltip.Button>
+      )}
       <Announcement>{copied && copiedLabel}</Announcement>
     </>
   );

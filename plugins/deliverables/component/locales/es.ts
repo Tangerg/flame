@@ -418,7 +418,6 @@ export const es = {
   "link.copyResource": "Copiar enlace del recurso",
   "link.copyTask": "Copiar enlace con el origen de la tarea",
   "link.copied": "Enlace copiado.",
-  "link.failed": "No se pudo copiar el enlace.",
   "link.unavailable": "No se puede abrir este enlace.",
   "link.result": "Resultado del entregable",
   "revision.tools": "Vista previa y comprobaciones",

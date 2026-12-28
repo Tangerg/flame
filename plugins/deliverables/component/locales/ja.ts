@@ -412,7 +412,6 @@ export const ja = {
   "link.copyResource": "リソースのリンクをコピー",
   "link.copyTask": "タスク内の資料へのリンクをコピー",
   "link.copied": "リンクをコピーしました。",
-  "link.failed": "リンクをコピーできませんでした。",
   "link.unavailable": "このリンクは開けません。",
   "link.result": "成果物の結果",
   "revision.tools": "プレビューとチェック",

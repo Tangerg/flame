@@ -425,7 +425,6 @@ export const de = {
   "link.copyResource": "Ressourcenlink kopieren",
   "link.copyTask": "Link mit Aufgabenquelle kopieren",
   "link.copied": "Link kopiert.",
-  "link.failed": "Der Link konnte nicht kopiert werden.",
   "link.unavailable": "Dieser Link kann nicht geöffnet werden.",
   "link.result": "Ergebnis",
   "revision.tools": "Vorschau und Prüfungen",

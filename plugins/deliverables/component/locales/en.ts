@@ -414,7 +414,6 @@ export const en = {
   "link.copyResource": "Copy resource link",
   "link.copyTask": "Copy link with task source",
   "link.copied": "Link copied.",
-  "link.failed": "The link could not be copied.",
   "link.unavailable": "This link cannot be opened.",
   "link.result": "Deliverable result",
   "revision.tools": "Preview and checks",

@@ -391,7 +391,6 @@ export const zhTW = {
   "link.copyResource": "複製資源連結",
   "link.copyTask": "複製任務中的此資料連結",
   "link.copied": "已複製連結。",
-  "link.failed": "無法複製連結。",
   "link.unavailable": "無法開啟這個連結。",
   "link.result": "成果結果",
   "revision.tools": "預覽與檢查",

@@ -412,7 +412,6 @@ export const ko = {
   "link.copyResource": "자료 링크 복사",
   "link.copyTask": "작업 출처가 포함된 링크 복사",
   "link.copied": "링크를 복사했습니다.",
-  "link.failed": "링크를 복사할 수 없습니다.",
   "link.unavailable": "이 링크를 열 수 없습니다.",
   "link.result": "결과물 결과",
   "revision.tools": "미리보기 및 검사",

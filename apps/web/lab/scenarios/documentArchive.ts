@@ -453,7 +453,7 @@ export const isVisualDocumentState = (value: string | null): value is VisualDocu
 
 type ReviewHeader = Extract<Result<"read">["assessments"][number], { kind: "review" }>;
 const RENDERS = ["c".repeat(64), "8".repeat(64)];
-const OFFICE_PREVIEWS = ["6".repeat(64), "7".repeat(64)];
+const OFFICE_PREVIEWS = ["6".repeat(64), "6".repeat(8) + "7".repeat(56)];
 const OFFER_TEXT = layouts.docx.blocks.map(({ runs }) => runs[0]!.text).join("\n");
 
 async function exportFile(filename: string, mime: string, source: string) {
@@ -861,7 +861,7 @@ export class VisualDocuments {
             revision: revision.id,
             sourceSha256: revision.sha256,
             kind: "render" as const,
-            createdAt: ago(i + 1),
+            createdAt: offer ? new Date(VISUAL_NOW - 500 - i).toISOString() : ago(i + 1),
             assets: [
               ...(offer ? [(await offerPDF(id)).asset] : []),
               ...pages.map((page) => page.asset),

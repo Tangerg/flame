@@ -390,7 +390,6 @@ export const zh = {
   "link.copyResource": "复制资源链接",
   "link.copyTask": "复制任务中的此材料链接",
   "link.copied": "已复制链接。",
-  "link.failed": "无法复制链接。",
   "link.unavailable": "无法打开这个链接。",
   "link.result": "成果结果",
   "revision.tools": "预览与检查",

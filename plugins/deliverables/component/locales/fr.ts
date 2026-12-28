@@ -422,7 +422,6 @@ export const fr = {
   "link.copyResource": "Copier le lien de la ressource",
   "link.copyTask": "Copier le lien avec la source de la tâche",
   "link.copied": "Lien copié.",
-  "link.failed": "Impossible de copier le lien.",
   "link.unavailable": "Impossible d’ouvrir ce lien.",
   "link.result": "Résultat du livrable",
   "revision.tools": "Aperçu et vérifications",

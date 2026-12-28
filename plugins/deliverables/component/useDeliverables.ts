@@ -14,6 +14,7 @@ import {
   type WorkbenchContext,
   type PageDirection,
 } from "@flame/component-sdk";
+import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
 import { METHODS } from "../contracts/methods";
 import { LIMITS } from "../contracts/limits";
 import type {
@@ -51,13 +52,9 @@ function distinguishVersions(known: Map<string, RevisionSummary>) {
   });
   for (const group of groups.values()) {
     if (group.length < 2) continue;
-    let length = 6;
-    while (
-      new Set(group.map(({ id }) => id.slice(0, length))).size < group.length
-    )
-      length++;
+    const codes = distinctIdPrefixes(group.map(({ id }) => id));
     for (const entry of group) {
-      const code = entry.id.slice(0, length);
+      const code = codes.get(entry.id)!;
       if (entry.code !== code) known.set(entry.id, { ...entry, code });
     }
   }

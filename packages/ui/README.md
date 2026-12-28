@@ -520,7 +520,8 @@ Capture the exact material at copy time and announce success only after the
 [clipboard operation](src/clipboard.ts) succeeds.
 Use `CopyButton` for a persistent copy action. It confirms success in place
 and sends failures to the receipt provider. Pass a translated `copiedLabel`
-for the announcement. Use `useCopy` for actions such as menu commands whose
+for the announcement. Use `showLabel` when the icon alone would leave the
+copied material unclear. Use `useCopy` for actions such as menu commands whose
 trigger disappears on activation.
 
 ## Interaction and appearance

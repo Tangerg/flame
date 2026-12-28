@@ -252,13 +252,17 @@ captured link:
   With `&documents=linked`, start on page 4 of the earlier preview. Press
   Escape and wait for focus to return to the report as the list loads. Try
   again and Tab into search immediately. Focus should stay in search.
+  With a test clipboard, copy the research reference, switch previews
+  and copy it again. Only the render ID should change. Confirmation should
+  stay on the button, leaving the page visible.
   Reply to the annual report’s comment, resolve it and reopen it from **All**.
   With `&documents=reviews`, the latest preview has four pages reviewed
   by a person. Review pages 3 and 4, then jump to the next open page (7).
   Open a past review and check that each preview keeps its own draft.
   With `&documents=page-failed`, retry page 2 after the first download fails.
-  With `&documents=exports`, choose the earlier preview of the hosting offer,
-  then export a PDF or ZIP. Retry the interrupted ZIP and cancel it halfway
+  With `&documents=exports`, the hosting offer has two previews from the same
+  second. Choose the earlier one (`666666667`) and check its ID in the PDF
+  and ZIP export options. Retry the interrupted ZIP and cancel it halfway
   through. Export the Forecast sheet of the workbook as CSV. These transfers
   stay inside the fixture and do not write files.
   Page 3 has a damaged image. Only pages that load can be added to a review.
@@ -273,7 +277,7 @@ captured link:
   that the two remaining paragraphs are accounted for.
   With `&documents=versions`, open **Dispatch notes** and compare the two
   consecutive paragraph changes. Page through **Revision history**, compare
-  against the import, then go back a page. Open the edit ending in `121212`
+  against the import, then go back a page. Open the edit ending in `1212121`
   before comparing against it. Its text loads slowly. Check that its timestamp
   and text appear together, then verify its short ID in the restore dialog.
   With `&documents=lost`, open **Operation details** after the first comment,

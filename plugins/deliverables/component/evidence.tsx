@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
+  CopyButton,
   Notice,
   pageRanges,
-  Icon,
-  useCopy,
   Disclosure,
   ListRow,
   RecordSummary,
@@ -18,7 +17,7 @@ import {
   Toolbar,
   SkeletonText,
 } from "@flame/ui";
-import { Copy } from "@flame/icons/react";
+import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
 import { formatTimestamp } from "./archive";
 import { METHODS } from "../contracts/methods";
 import { recalculate } from "./sheets";
@@ -45,23 +44,20 @@ export function ResearchReference({
   t: Translate;
 }) {
   const installationId = state.context.binding?.installationId;
-  const label = t("research.copySource");
-  const copy = useCopy(
-    JSON.stringify({
-      installationId,
-      id: document.id,
-      revision: revision.id,
-      render,
-      title: document.title,
-    }),
-    label,
-  );
   if (!installationId || !document.project) return null;
   return (
-    <Button variant="ghost" size="sm" onClick={() => void copy()}>
-      <Icon glyph={Copy} size="sm" />
-      {label}
-    </Button>
+    <CopyButton
+      showLabel
+      label={t("research.copySource")}
+      copiedLabel={t("common.copied")}
+      material={JSON.stringify({
+        installationId,
+        id: document.id,
+        revision: revision.id,
+        render,
+        title: document.title,
+      })}
+    />
   );
 }
 
@@ -73,12 +69,10 @@ export function assessmentChoices(
     value: id,
     label: formatTimestamp(createdAt, dateTime),
   }));
-  const counts = new Map<string, number>();
-  for (const { label } of choices)
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-  for (const choice of choices) {
-    if (counts.get(choice.label)! > 1)
-      choice.label += " · " + choice.value.slice(0, 8);
+  for (const group of Map.groupBy(choices, ({ label }) => label).values()) {
+    if (group.length < 2) continue;
+    const codes = distinctIdPrefixes(group.map(({ value }) => value));
+    for (const choice of group) choice.label += " · " + codes.get(choice.value);
   }
   return choices;
 }
