@@ -2259,6 +2259,46 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     ],
     items: [PROMPT, message("assistant", "item_table_reading", TABLE_READING_MARKDOWN)],
   },
+  "diagram-reading": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "completed" },
+      }),
+    ],
+    items: [
+      message("user", "item_diagram_prompt", "Which greeting did the reviewer approve?"),
+      message(
+        "assistant",
+        "item_diagram_answer",
+        [
+          "The reviewer changed the proposal to **Hello Paris**.",
+          "",
+          "```mermaid",
+          "flowchart LR",
+          '  A["Hello Kyoto"] -->|apply_patch| B["Hello London"]',
+          '  B -->|审批修订| C["Hello Paris"]',
+          "```",
+          "",
+          "The agent checked the file again before replying.",
+          "",
+          "```mermaid",
+          "sequenceDiagram",
+          "  participant A as Agent",
+          "  participant R as Runtime",
+          "  participant O as Reviewer",
+          "  participant F as Workspace",
+          "  A->>R: Propose Hello London",
+          "  R->>O: Review greeting.ts",
+          "  O->>R: Approve Hello Paris",
+          "  R->>F: Apply the approved change",
+          "  A->>F: Read greeting.ts",
+          "  F-->>A: Hello Paris",
+          "```",
+        ].join("\n"),
+      ),
+    ],
+  },
   "reference-notes": {
     runs: [
       run("finished", {

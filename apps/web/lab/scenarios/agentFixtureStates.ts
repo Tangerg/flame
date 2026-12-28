@@ -30,6 +30,7 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "code-reading", title: { en: "Code reading", "zh-CN": "代码阅读" } },
   { id: "code-history", title: { en: "Code history", "zh-CN": "代码历史" } },
   { id: "table-reading", title: { en: "Table reading", "zh-CN": "表格阅读" } },
+  { id: "diagram-reading", title: { en: "Diagrams", "zh-CN": "图表阅读" } },
   { id: "reference-notes", title: { en: "Reference notes", "zh-CN": "引用注释" } },
   { id: "math-content", title: { en: "Mathematics", "zh-CN": "数学公式" } },
   { id: "callouts", title: { en: "Callouts", "zh-CN": "提示框" } },

@@ -41,6 +41,12 @@ captured link:
   with `canceled`, where the reply already has a regenerate action, and
   `provider-error`, which offers **Retry**. In the app, stop before the
   first word, type a draft, and regenerate. The draft should stay put.
+- `/lab/fixture.html?fixture=agent&state=diagram-reading&sidebar=open`
+  Watch both diagrams load with full and reduced motion. The reply should
+  settle without bouncing or flashing a scrollbar. Open the Dock at
+  1440 × 900 and check the final node and participant. Widen the Dock
+  until the diagrams scroll, then use the arrow keys to read the other
+  end. Enlarge a diagram and press Escape to return to its button.
 - `/lab/fixture.html?fixture=agent&state=unknown-outcome&sidebar=open`
   Type a draft, then open each action from the tray. Check that focus follows
   the link and that Details reveals the reason and any arguments. Right-click

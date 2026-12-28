@@ -28,6 +28,7 @@ import { useT } from "@/lib/i18n/index";
 import { clsx } from "clsx";
 import { motion, radius, space, surface } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
+import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { MermaidViewer } from "@/features/chat/message/ui/markdown/MermaidViewer";
 import {
   renderMermaid,
@@ -38,15 +39,18 @@ const mb = stylex.create({
   loading: {
     position: "relative",
     display: "grid",
-    height: "calc(var(--spacing) * 60)",
-    minHeight: "calc(var(--spacing) * 25)",
+    height: space.s24,
     width: "100%",
     placeItems: "center",
     overflow: "hidden",
   },
+  // Keep the scroll port at its natural size while the frame opens, or a
+  // short diagram briefly gets a vertical scrollbar.
+  frame: { display: "block" },
   // A tall diagram scrolls within its block like code, so the reply after it stays near.
   stage: { maxHeight: "min(36rem, 70dvh)", overscrollBehavior: "contain auto" },
-  canvas: { paddingInline: space.s4, paddingBlockStart: space.s1, paddingBlockEnd: space.s4 },
+  // Pele already includes a gutter on both sides of its view box.
+  canvas: { paddingBlockStart: space.s1, paddingBlockEnd: space.s4 },
   viewerShell: {
     width: "min(92vw, 1400px)",
     height: "min(85dvh, 900px)",
@@ -120,17 +124,23 @@ export function MermaidBlock({ code }: Props) {
   const sourceBody = useRef<HTMLDivElement>(null);
   const portalFocus = useRef<Element>(null);
   const retiredRoot = useRef<HTMLDivElement>(null);
-  const presentationRef = useCallback((root: HTMLDivElement | null) => {
-    if (!root) return;
-    if (retiredRoot.current === root) retiredRoot.current = null;
-    return () => {
-      const active = root.ownerDocument.activeElement;
-      if (active && (root.contains(active) || active === portalFocus.current)) {
-        retiredRoot.current = root;
-      }
-      portalFocus.current = null;
-    };
-  }, []);
+  const frameRef = useStepResize(rendered?.status ?? "loading");
+  const presentationRef = useCallback(
+    (root: HTMLDivElement | null) => {
+      if (!root) return;
+      frameRef.current = root;
+      if (retiredRoot.current === root) retiredRoot.current = null;
+      return () => {
+        frameRef.current = null;
+        const active = root.ownerDocument.activeElement;
+        if (active && (root.contains(active) || active === portalFocus.current)) {
+          retiredRoot.current = root;
+        }
+        portalFocus.current = null;
+      };
+    },
+    [frameRef],
+  );
   useLayoutEffect(() => {
     const root = retiredRoot.current;
     if (!root) return;
@@ -155,7 +165,7 @@ export function MermaidBlock({ code }: Props) {
           // Portal events bubble through the diagram frame even though the dialog lives elsewhere.
           portalFocus.current = currentTarget.contains(target) ? null : target;
         }}
-        styles={artifactFrame.frame}
+        styles={[artifactFrame.frame, mb.frame]}
         data-markdown-copy="code-block"
         data-markdown-copy-text={fencedCode}
         data-wide-markdown-block="true"
@@ -207,6 +217,7 @@ export function MermaidBlock({ code }: Props) {
   if (!rendered) {
     return (
       <div
+        ref={frameRef}
         role="status"
         aria-label={t("message.mermaid.loading")}
         {...stylex.props(artifactFrame.frame, mb.loading)}
