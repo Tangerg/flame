@@ -355,6 +355,11 @@ the button and Escape together. A panel that
 keeps its records mounted, so that each stays where it was read, takes the bar
 alone: `RecordBar`.
 
+For a record with one source text, pass its ref as `opened.reader.source`.
+Select All then stays within that text, even from the record's controls.
+While a selection is present, supply `opened.reader.clearSelection` so
+Escape clears the choice before leaving the record.
+
 Give an openable record a `RecordEntry`. Its `onOpen` receives the button
 to pass as `opened.row`. Use `RecordButton` directly when the row needs
 a custom body. For a record opened from a link, supply a `recordId` matching
@@ -637,9 +642,15 @@ the arrows pan. A fitted picture follows the available space as it changes.
 
 `PassageReader` shows a text exactly as it was written, line by line. Its reader
 chooses a passage by selecting words or by the numbers of the lines. A passage
-that comes from elsewhere, such as a link, is brought into view. Say what can be
-done with it in a `SelectionBar`, as the last child of the panel's body, and let
-Escape take the passage back before it leaves the record.
+that comes from elsewhere, such as a link, is brought into view. Pass
+`actions` for a selection bar. Its `items` receive the place and the exact
+excerpt, including whitespace. A blank selection has no actions. After
+clearing, focus returns to the active line number.
+
+For other selections put `SelectionBar` last in the panel body. List the
+most likely action first. Omit unavailable actions and use `disabledReason`
+for a temporary limit. Each action receives its button to return to from
+a dialog. Set `returnFocus` to the place to resume after clearing.
 
 `Markdown` lays out a text as its author meant it: pass `breaks` for messages,
 where every line break counts, and `html` for a text written for GitHub or a

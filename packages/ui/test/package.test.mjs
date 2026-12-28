@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -99,6 +99,17 @@ assert.equal(minutes.split('data-record-id=').length - 1, times.length);
 assert.ok(minutes.includes('<time dateTime="' + times[0] + '">19:05</time>'));
 assert.ok(minutes.indexOf(times[0]) < minutes.indexOf(times[1]));
 assert.ok(history('second').includes('<time dateTime="' + times[2] + '">19:05:08</time>'));
+const passage = (text, passage) => renderToStaticMarkup(h(PassageReader, {
+  label: 'Trip notes', text, passage, nameOf: place => 'Reading ' + place.firstLine, onPassageChange() {},
+  actions: { clearLabel: 'Clear mark', items: (_, excerpt) => [
+    false, undefined, { label: 'Read ' + excerpt, onClick() {} }
+  ] }
+}));
+const secondLine = { firstLine: 2, lastLine: 2 };
+const marked = passage('note\\nA🌊BC', { ...secondLine, firstColumn: 2, lastColumn: 3 });
+assert.match(marked, /data-slot="selection-bar".*Reading 2.*Read 🌊B.*Clear mark/);
+assert.doesNotMatch(passage('note\\n   ', secondLine), /selection-bar/);
+assert.doesNotMatch(passage('single', secondLine), /selection-bar/);
 const observations = [0, 6].map((value, i) => ({
   label: ['Morning', 'Afternoon'][i], key: String(i),
   values: [{ value, text: String(value) }]

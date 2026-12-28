@@ -45,6 +45,8 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  range: { id: "range", title: { en: "Several lines", "zh-CN": "多行" } },
+  characters: { id: "characters", title: { en: "Part of a line", "zh-CN": "行内选段" } },
   pinnedPoint: { id: "selected-day", title: { en: "Selected day", "zh-CN": "已选日期" } },
   singlePoint: { id: "one-reading", title: { en: "One reading", "zh-CN": "单次读数" } },
   gaps: { id: "gaps", title: { en: "Missing reading", "zh-CN": "缺失读数" } },

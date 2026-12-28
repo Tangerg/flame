@@ -1241,6 +1241,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationReview").then((module) => ({ default: module.ReviewJumpExample })),
   },
   {
+    id: "passage-reader",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "PassageReader", "zh-CN": "原文选段 PassageReader" },
+    summary: {
+      en: "Select text, extend a line range with Shift or follow an existing selection.",
+      "zh-CN": "拖选文字、按住 Shift 扩选行，或定位到已有选段。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/passage-reader.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.range, views.plain, views.characters],
+    load: () =>
+      import("./foundationSelection").then((module) => ({ default: module.PassageReaderExample })),
+  },
+  {
+    id: "selection-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SelectionBar", "zh-CN": "选区操作 SelectionBar" },
+    summary: {
+      en: "Change the selection, inspect it and clear it to return to the source.",
+      "zh-CN": "调整选择并查看内容，清除后回到原处。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/selection-bar.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.disabled],
+    load: () =>
+      import("./foundationSelection").then((module) => ({ default: module.SelectionBarExample })),
+  },
+  {
     id: "markdown",
     kind: "component",
     panel: "foundation",

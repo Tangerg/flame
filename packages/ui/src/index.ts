@@ -194,7 +194,11 @@ export {
   type RecordPanelProps,
 } from "./record-panel";
 export { SearchList, type SearchListProps } from "./search-list";
-export { SelectionBar } from "./selection-bar";
+export {
+  SelectionBar,
+  type SelectionAction,
+  type SelectionBarProps,
+} from "./selection-bar";
 export { ItemStepper, PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";
 export { ViewSwitcher } from "./view-switcher";
