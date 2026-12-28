@@ -71,7 +71,8 @@ acknowledgement, notifications and refusals against the dispatched request.
 - Keep a visual diff's baseline, patch, manifest, truncation and budget
   together. An empty truncated manifest can mean no complete file fit.
 - `runtime.watch({ topics }, signal)` returns `result` and `events`.
-  Identical topic requests can share a connection. Subscribe before reading
+  Omit unused scope IDs from topics and list filters. An explicit empty
+  ID is invalid. Identical topic requests can share a connection. Subscribe before reading
   the catalog. Refresh affected projections on invalidation, resync and
   reconnect. Abort or return the iterator to unsubscribe.
 - `sessions.list` returns the favorite flag and its version in `card.preferences`.

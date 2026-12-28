@@ -39,9 +39,6 @@ func (s *handler) prepareExport(ctx context.Context, in protocol.ExportHistoryRe
 	if err != nil {
 		return nil, err
 	}
-	if in.HistoryID == "" || in.Format != protocol.ExportArchive && in.Format != protocol.ExportMarkdown && in.Format != protocol.ExportTrajectory {
-		return nil, protocol.ErrInvalidParams
-	}
 	out := &exportDocument{Exported: protocol.Exported{SessionKey: in.SessionKey, Format: in.Format}}
 	if in.Format == protocol.ExportTrajectory {
 		err = s.exportTrajectory(ctx, id, in, out)

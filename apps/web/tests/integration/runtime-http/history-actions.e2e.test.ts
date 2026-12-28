@@ -1,7 +1,7 @@
-import { readArchive, restoreArchive } from "./transfer";
+import { readArchive, restoreArchive, reviewRestore } from "./transfer";
 
-import { asItemId, asRunId, asSessionId } from "@flame/runtime-client";
-import { HTTP_HEADERS } from "@flame/runtime-client/wire";
+import { asItemId, asRunId, asSessionId, RpcProtocolError } from "@flame/runtime-client";
+import { HTTP_HEADERS, type RestorePreview } from "@flame/runtime-client/wire";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { forkSession, previewSessionFork } from "@/features/agent/application/session/forkSession";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
@@ -20,6 +20,27 @@ import {
 
 describe("Web history actions through Runtime", () => {
   const fixture = useRuntimeFixture("history-actions", { packages: ["providers"] });
+
+  it("refuses a replacement preview that lost the identity of the session it would overwrite", async () => {
+    const { card } = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const archive = await readArchive(fixture.client, card.session.id);
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "history.previewRestore")
+        return response;
+      const body = (await response.json()) as { result: RestorePreview };
+      expect(body.result.existing?.sessionId).toBe(card.session.id);
+      delete body.result.existing;
+      return Response.json(body, response);
+    });
+    try {
+      await expect(reviewRestore(client, fixture.workspaceId, archive)).rejects.toBeInstanceOf(
+        RpcProtocolError,
+      );
+    } finally {
+      await client.close();
+    }
+  });
 
   it("forks only from the observed Session and confirms the displayed preview", async () => {
     const created = await fixture.client.sessions.create({

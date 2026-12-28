@@ -122,22 +122,3 @@ func (t Topic) Equal(other Topic) bool {
 		t.WorkspaceID == other.WorkspaceID && t.WatchID == other.WatchID &&
 		sameSource(t.Source, other.Source) && slices.Equal(t.Paths, other.Paths)
 }
-
-func (req WatchRuntimeRequest) Contains(topic Topic) bool {
-	return slices.ContainsFunc(req.Topics, topic.Equal)
-}
-
-func (req WatchRuntimeRequest) Accepts(event CatalogEvent) bool {
-	if event.Invalidate != nil && event.Resync == nil {
-		return req.Contains(event.Invalidate.Topic) && !event.Invalidate.At.IsZero() && (len(event.Invalidate.ChangedPaths) == 0 || event.Invalidate.Topic.Name == TopicWorkspace)
-	}
-	if event.Resync == nil || event.Invalidate != nil || len(event.Resync.Topics) == 0 {
-		return false
-	}
-	for i, topic := range event.Resync.Topics {
-		if !req.Contains(topic) || slices.ContainsFunc(event.Resync.Topics[:i], topic.Equal) {
-			return false
-		}
-	}
-	return true
-}

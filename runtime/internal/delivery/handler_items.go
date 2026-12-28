@@ -172,12 +172,9 @@ func (s *handler) GetItemResult(ctx context.Context, in protocol.GetItemRequest)
 	return &record, nil
 }
 
-func (s *handler) itemFilter(ctx context.Context, key protocol.SessionKey, runID string, children *bool, order protocol.ItemOrder) (sessions.ItemFilter, error) {
+func itemFilter(key protocol.SessionKey, runID string, children *bool, order protocol.ItemOrder) (sessions.ItemFilter, error) {
 	var f sessions.ItemFilter
 	var err error
-	if key.SessionID == "" && (runID != "" || key.HistoryID != "") {
-		return f, protocol.ErrInvalidParams
-	}
 	f.SessionID, err = optionalSessionParameter(key.SessionID)
 	if err != nil {
 		return f, err
@@ -193,10 +190,7 @@ func (s *handler) itemFilter(ctx context.Context, key protocol.SessionKey, runID
 }
 
 func (s *handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (*protocol.ItemPage, error) {
-	if in.SessionID == "" || in.HistoryID == "" {
-		return nil, protocol.ErrInvalidParams
-	}
-	f, err := s.itemFilter(ctx, in.SessionKey, in.RunID, in.IncludeChildren, in.Order)
+	f, err := itemFilter(in.SessionKey, in.RunID, in.IncludeChildren, in.Order)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +213,7 @@ func (s *handler) ListItems(ctx context.Context, in protocol.ListItemsRequest) (
 }
 
 func (s *handler) ListItemResults(ctx context.Context, in protocol.ListResultsRequest) (*protocol.Page[protocol.ResultRecord], error) {
-	f, err := s.itemFilter(ctx, protocol.SessionKey{SessionID: in.SessionID, HistoryID: in.HistoryID}, in.RunID, in.IncludeChildren, in.Order)
+	f, err := itemFilter(protocol.SessionKey{SessionID: in.SessionID, HistoryID: in.HistoryID}, in.RunID, in.IncludeChildren, in.Order)
 	if err != nil {
 		return nil, err
 	}

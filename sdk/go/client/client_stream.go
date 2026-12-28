@@ -6,6 +6,7 @@ import (
 	"io"
 	"iter"
 	"reflect"
+	"slices"
 	"strconv"
 	"sync/atomic"
 
@@ -42,15 +43,30 @@ func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requ
 }
 
 // The acknowledgement and each delivered event belong to the caller.
+func matchesCatalog(topics []protocol.Topic, event protocol.CatalogEvent) bool {
+	if event.Invalidate != nil {
+		return event.Resync == nil && !event.Invalidate.At.IsZero() && slices.ContainsFunc(topics, event.Invalidate.Topic.Equal)
+	}
+	if event.Resync == nil {
+		return false
+	}
+	for _, topic := range event.Resync.Topics {
+		if !slices.ContainsFunc(topics, topic.Equal) {
+			return false
+		}
+	}
+	return true
+}
+
 // Retain only the identity and position needed for the next event.
 func checkedEvents(acknowledgement any, events iter.Seq2[any, error]) iter.Seq2[any, error] {
-	var catalog protocol.WatchRuntimeRequest
+	var catalog []protocol.Topic
 	var session protocol.SessionKey
 	var shell shellStream
 	var receipt *protocol.Receipt
 	switch start := acknowledgement.(type) {
 	case *protocol.CatalogStart:
-		catalog.Topics = protocol.CloneTopics(start.Topics)
+		catalog = protocol.CloneTopics(start.Topics)
 	case *protocol.SessionView:
 		session = start.Info.Key()
 	case *protocol.ShellStart:
@@ -73,7 +89,7 @@ func checkedEvents(acknowledgement any, events iter.Seq2[any, error]) iter.Seq2[
 			if err == nil {
 				switch event := event.(type) {
 				case protocol.CatalogEvent:
-					if !catalog.Accepts(event) {
+					if !matchesCatalog(catalog, event) {
 						err = invalidRemote("catalog event outside subscription")
 					}
 				case protocol.SessionEvent:

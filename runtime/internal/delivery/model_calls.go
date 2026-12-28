@@ -33,9 +33,6 @@ func (s *handler) GetModelCall(ctx context.Context, in protocol.GetModelCallRequ
 	if err != nil {
 		return nil, err
 	}
-	if in.HistoryID == "" {
-		return nil, protocol.ErrInvalidParams
-	}
 	if err := modelcall.ValidateID(in.CallID); err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}

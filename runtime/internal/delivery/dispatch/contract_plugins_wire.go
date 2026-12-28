@@ -195,7 +195,7 @@ func registerPluginValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.BackendStatus](), Constraints: installation})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RestartBackendRequest](), Constraints: installation})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PackageSource](), Constraints: []FieldConstraint{nonEmpty("catalogId"), nonEmpty("entryId"), nonEmpty("ref"), {Field: "sha256", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListRetentionRequest](), Constraints: installation})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListRetentionRequest](), Constraints: append(installation, nonEmpty("realmId"))})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListPluginsRequest](), Constraints: installation})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListPluginCatalogRequest](), Constraints: []FieldConstraint{nonEmpty("catalogId")}})
 }

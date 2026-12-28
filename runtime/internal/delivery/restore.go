@@ -17,9 +17,6 @@ type restoreReview struct {
 }
 
 func (s *handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestoreRequest) (*protocol.RestorePreview, error) {
-	if in.Mode != protocol.RestoreCreate && in.Mode != protocol.RestoreReplace || (in.Mode == protocol.RestoreReplace) != (in.Existing != nil) || in.WorkspaceID == "" || in.Ref == "" || in.SHA256 == "" {
-		return nil, protocol.ErrInvalidParams
-	}
 	snapshot, err := s.restoreSnapshot(ctx, in)
 	if err != nil {
 		return nil, err
@@ -34,8 +31,14 @@ func (s *handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestore
 		}
 		review.BlockedBy = protocol.ProblemType(restoreError(err))
 		result.BlockedBy = []string{review.BlockedBy}
-	} else if in.Existing == nil && review.Basis.HistoryID != "" || in.Existing != nil && (in.Existing.HistoryID == "" || in.Existing.HistoryID != review.Basis.HistoryID) {
-		return nil, protocol.ErrIdentityConflict
+	} else {
+		var expectedHistory string
+		if in.Existing != nil {
+			expectedHistory = in.Existing.HistoryID
+		}
+		if review.Basis.HistoryID != expectedHistory {
+			return nil, protocol.ErrIdentityConflict
+		}
 	}
 	result.Preview, err = s.issuePreview(ctx, historyRestore, in.Existing, review)
 	if err != nil {

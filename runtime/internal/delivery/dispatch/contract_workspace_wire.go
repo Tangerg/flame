@@ -44,6 +44,8 @@ func wideField(name string) FieldConstraint {
 }
 
 func registerWorkspaceValues(s *Shapes) {
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListWorkspacesRequest](), Constraints: resourceIDs("projectId", "workspaceId")})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListTasksRequest](), Constraints: resourceIDs("sourceId", "workspaceId", "taskId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Range](), Constraints: []FieldConstraint{wideField("start"), wideField("end")}})
 
 	nonEmpty[protocol.ListFilesRequest](s, "workspaceId")

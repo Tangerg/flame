@@ -51,9 +51,6 @@ func (s *handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequ
 	if err != nil {
 		return nil, err
 	}
-	if id.IsZero() && in.HistoryID != "" {
-		return nil, protocol.ErrInvalidParams
-	}
 	rootID, err := wireIdentity("rootRunId", in.RootRunID, identity.ParseOptionalRun)
 	if err != nil {
 		return nil, err

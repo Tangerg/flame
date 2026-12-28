@@ -30,9 +30,6 @@ func (s *handler) ListTrajectory(ctx context.Context, in protocol.ListTrajectory
 	if err != nil {
 		return nil, err
 	}
-	if in.HistoryID == "" || in.IncludeChildren && in.RunID == "" {
-		return nil, protocol.ErrInvalidParams
-	}
 	runID, err := optionalRunParameter(in.RunID)
 	if err != nil {
 		return nil, err

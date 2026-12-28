@@ -2,7 +2,6 @@ package dispatch
 
 import (
 	"reflect"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -32,44 +31,35 @@ func registerSessionValues(s *Shapes) {
 		{Field: "previewId", Kind: ConstraintNonEmpty}, {Field: "runId", Kind: ConstraintNonEmpty}, {Field: "itemId", Kind: ConstraintNonEmpty},
 		wideField("offset"), {Field: "text", Kind: ConstraintNonEmpty},
 	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionKey](), Constraints: resourceIDs("sessionId", "historyId")})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.Session](),
-		Constraints: append(append(append(requiredResourceIdentity("id"), resourceIdentity("projectId")...), resourceIdentity("workspaceId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty}, FieldConstraint{Field: "historyId", Kind: ConstraintNonEmpty}),
+		Constraints: append(resourceIDs("id", "historyId", "projectId", "workspaceId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty}),
 	})
+	filters := append(resourceIDs("projectId", "workspaceId"), boundedIdentity("idPrefix", protocol.MaximumResourceIdentityCharacters)...)
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ListSessionsRequest](),
-		Constraints: append([]FieldConstraint{{
-			Field: "search", Kind: ConstraintMaxLength, Limit: session.MaximumCatalogSearchCharacters,
-		}}, append(resourceIdentity("projectId"), resourceIdentity("idPrefix")...)...),
+		GoType:      typeOf[protocol.ListSessionsRequest](),
+		Constraints: append(filters, FieldConstraint{Field: "search", Kind: ConstraintMaxLength, Limit: session.MaximumCatalogSearchCharacters}),
 	})
-	for _, request := range []reflect.Type{typeOf[protocol.SessionDestination](), typeOf[protocol.CreateSessionRequest]()} {
-		s.valueConstraint(FieldConstraintSpec{
-			GoType: request, Constraints: append(resourceIdentity("projectId"), resourceIdentity("workspaceId")...),
-		})
-	}
-	for _, request := range []reflect.Type{
-		typeOf[protocol.GetSessionRequest](),
-		typeOf[protocol.ListTrajectoryRequest](),
-	} {
-		s.valueConstraint(FieldConstraintSpec{GoType: request, Constraints: requiredResourceIdentity("sessionId")})
-	}
-	nonEmpty[protocol.HistoryProposal](s, "sessionId", "historyId", "sourceVersion")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionDestination](), Constraints: resourceIDs("projectId", "workspaceId")})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetSessionRequest](), Constraints: resourceIDs("sessionId")})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SetFavoriteRequest](), Constraints: resourceIDs("sessionId")})
+	nonEmpty[protocol.HistoryProposal](s, "sourceVersion")
 	nonEmpty[protocol.HistoryOperationRequest](s, "sessionId", "operationId")
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.DeleteSessionRequest](), Constraints: append(append(requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId")...), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.AcknowledgeEffectsRequest](), Constraints: slices.Concat(
-		requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId"),
-		[]FieldConstraint{{Field: "effectIds", Kind: ConstraintNonEmptyItems}, {Field: "effectIds", Kind: ConstraintUniqueItems}},
-	)})
-	constraints := append(requiredResourceIdentity("sessionId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})
+	nonEmpty[protocol.DeleteSessionRequest](s, "version")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.AcknowledgeEffectsRequest](), Constraints: []FieldConstraint{
+		{Field: "effectIds", Kind: ConstraintNonEmptyItems}, {Field: "effectIds", Kind: ConstraintUniqueItems},
+	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionModel](), Constraints: append([]FieldConstraint{
 		{Field: "provider", Kind: ConstraintNonEmpty}, {Field: "model", Kind: ConstraintNonEmpty},
 	}, modelSelectionIdentities()...)})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SetSessionDefaultsRequest](), Constraints: append(requiredResourceIdentity("sessionId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateSessionRequest](), Constraints: constraints})
+	for _, typ := range []reflect.Type{typeOf[protocol.SetSessionDefaultsRequest](), typeOf[protocol.UpdateSessionRequest]()} {
+		s.valueConstraint(FieldConstraintSpec{GoType: typ, Constraints: append(resourceIDs("sessionId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
+	}
 }
 
 func registerPlanValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Plan](), Constraints: requiredResourceIdentity("sessionId")})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Plan](), Constraints: resourceIDs("sessionId")})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.PlanStep](),
 		Constraints: []FieldConstraint{

@@ -258,6 +258,20 @@
               "reported",
               "unknown"
             ],
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "cost"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "tokens"
+                  ]
+                }
+              }
+            ],
             "additionalProperties": false
           },
           "Money": {

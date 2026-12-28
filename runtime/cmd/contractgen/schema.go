@@ -54,10 +54,10 @@ func newSchemaSet(shapes *dispatch.Shapes) *schemaSet {
 		set.unions[union.GoType] = union
 	}
 	for _, constraint := range shapes.Constraints() {
-		set.constraints[constraint.GoType] = append(set.constraints[constraint.GoType], constraint.Rules...)
+		set.constraints[constraint.GoType] = constraint.Rules
 	}
 	for _, spec := range shapes.ValueConstraints() {
-		set.values[spec.GoType] = append(set.values[spec.GoType], spec.Constraints...)
+		set.values[spec.GoType] = spec.Constraints
 	}
 	return set
 }
@@ -221,8 +221,10 @@ func (s *schemaSet) reserve(t reflect.Type, body *wiregen.Schema) {
 
 func (s *schemaSet) object(t reflect.Type, collections map[reflect.Type]bool) *wiregen.Schema {
 	out := &wiregen.Schema{Type: wiregen.SchemaTypeObject, Properties: make(map[string]any), UnevaluatedProps: new(false)}
-	s.defineEmbeddedOwners(t)
-	constraints := s.valueConstraints(t)
+	for _, owner := range protocol.WireEmbeds(t) {
+		s.defineEmbedded(owner)
+	}
+	constraints, rules := s.rulesFor(t)
 	for _, field := range protocol.WireFields(t) {
 		node := s.walkAdmitted(field.Type, collections)
 		if node.Ref == "" {
@@ -240,12 +242,12 @@ func (s *schemaSet) object(t reflect.Type, collections map[reflect.Type]bool) *w
 			out.Required = append(out.Required, field.Name)
 		}
 	}
-	out.AllOf = append(out.AllOf, s.nestedConstraintBranches(t)...)
+	out.AllOf = append(out.AllOf, nestedConstraintBranches(t, constraints)...)
 	if union, ok := s.unions[t]; ok {
 		out.Required = nil
 		out.OneOf = s.variants(t, union)
 	}
-	for _, rule := range s.constraints[t] {
+	for _, rule := range rules {
 		if len(rule.When) == 0 && len(rule.RequiredAny) == 0 &&
 			len(rule.Forbidden) == 0 && len(rule.AllowedValues) == 0 {
 			// Keeping a bare requirement in allOf would hide requiredness from generated
@@ -259,39 +261,21 @@ func (s *schemaSet) object(t reflect.Type, collections map[reflect.Type]bool) *w
 	return out
 }
 
-// encoding/json inlines the embedded object, so its constraints belong on the carrier.
-func (s *schemaSet) valueConstraints(shape reflect.Type) []dispatch.FieldConstraint {
-	owners := append([]reflect.Type{shape}, protocol.WireEmbeds(shape)...)
-	var constraints []dispatch.FieldConstraint
-	for _, owner := range owners {
-		for _, constraint := range s.values[owner] {
-			if !slices.Contains(constraints, constraint) {
-				constraints = append(constraints, constraint)
-			}
-		}
+// An inline owner contributes both field checks and conditional rules,
+// even when the enclosing type declares no constraints of its own.
+func (s *schemaSet) rulesFor(t reflect.Type) ([]dispatch.FieldConstraint, []dispatch.ConditionalRule) {
+	var fields []dispatch.FieldConstraint
+	var rules []dispatch.ConditionalRule
+	for _, owner := range append([]reflect.Type{t}, protocol.WireEmbeds(t)...) {
+		fields = append(fields, s.values[owner]...)
+		rules = append(rules, s.constraints[owner]...)
 	}
-	return constraints
+	return fields, rules
 }
 
-func (s *schemaSet) defineEmbeddedOwners(t reflect.Type) {
-	for i := range t.NumField() {
-		field := t.Field(i)
-		if !field.Anonymous || !field.IsExported() {
-			continue
-		}
-		embedded := field.Type
-		if embedded.Kind() == reflect.Pointer {
-			embedded = embedded.Elem()
-		}
-		if embedded.Kind() == reflect.Struct && embedded.PkgPath() == t.PkgPath() {
-			s.defineEmbedded(embedded)
-		}
-	}
-}
-
-func (s *schemaSet) nestedConstraintBranches(t reflect.Type) []*wiregen.Schema {
+func nestedConstraintBranches(t reflect.Type, constraints []dispatch.FieldConstraint) []*wiregen.Schema {
 	var branches []*wiregen.Schema
-	for _, constraint := range s.values[t] {
+	for _, constraint := range constraints {
 		if !strings.Contains(constraint.Field, ".") {
 			continue
 		}

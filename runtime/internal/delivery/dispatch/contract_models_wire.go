@@ -31,13 +31,14 @@ func registerUsageConditions(s *Shapes) {
 }
 
 func registerUsageValues(s *Shapes) {
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UsageReportRequest](), Constraints: resourceIDs("sessionId", "projectId", "runId")})
 	nonNegative[protocol.UsageReport](s, "sessions", "runs")
 	nonNegative[protocol.UsageSummary](s, "calls", "completed", "failed", "unknown", "reported", "priced")
 	nonEmpty[protocol.TokenUsage](s, "input", "output")
 }
 
 func registerProviderValues(s *Shapes) {
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SecretEdit](), Constraints: resourceIdentity("secretId")})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SecretEdit](), Constraints: resourceIDs("secretId")})
 	nonEmpty[protocol.Provider](s, "id", "version", "name")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListProvidersRequest](), Constraints: boundedIdentity("provider", model.MaximumProviderIdentityCharacters)})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateProviderRequest](), Constraints: append([]FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}, {Field: "provider", Kind: ConstraintNonEmpty}}, boundedIdentity("provider", model.MaximumProviderIdentityCharacters)...)})

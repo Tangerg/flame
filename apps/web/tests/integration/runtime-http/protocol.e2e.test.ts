@@ -115,6 +115,34 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     await expect(plugins.retention({ installationId }).autoPagingToArray()).resolves.toEqual([]);
   });
 
+  it("rejects an empty filter or history identity instead of reading another scope", async () => {
+    const {
+      card: { session },
+    } = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const query = { workspaceId: fixture.workspaceId };
+    const listed = await fixture.client.sessions.list(query).autoPagingToArray();
+    expect(listed.some(({ session: owner }) => owner.id === session.id)).toBe(true);
+    for (const [method, params, field] of [
+      ["sessions.list", { workspaceId: "" }, "/workspaceId"],
+      ["runs.list", { sessionId: "" }, "/sessionId"],
+      ["usage.report", { projectId: "" }, "/projectId"],
+      ["items.get", { sessionId: session.id, historyId: "", itemId: "item_missing" }, "/historyId"],
+    ] as const) {
+      const reply = await fixture.postRPC(method, params);
+      await expect(reply.json()).resolves.toMatchObject({
+        error: { data: { code: "invalid_params", field } },
+      });
+    }
+    const stale = await fixture.postRPC("items.get", {
+      sessionId: session.id,
+      historyId: "replaced",
+      itemId: "item_missing",
+    });
+    await expect(stale.json()).resolves.toMatchObject({
+      error: { data: { code: "history_changed" } },
+    });
+  });
+
   it("checks public information before sending saved credentials to a different revision", async () => {
     const paths: string[] = [];
     const connect = () =>
@@ -768,8 +796,31 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     });
     const topic = { name: "sessions" } as const;
     try {
-      await expect(client.runtime.watch({ topics: [] })).rejects.toBeInstanceOf(RpcProtocolError);
+      for (const topics of [
+        [],
+        [{ name: "workspace" }],
+        [{ name: "sessions", paths: ["."] }],
+        [{ name: "contribution" }],
+        [{ name: "sessions", sessionId: "" }],
+        [{ name: "sessions", projectId: "" }],
+        [{ name: "sessions", workspaceId: "" }],
+        [{ name: "workspace", workspaceId: fixture.workspaceId, watchId: "" }],
+        Array.from({ length: 33 }, (_, index) => ({
+          name: "sessions" as const,
+          projectId: String(index),
+        })),
+      ] satisfies WatchRuntimeRequest["topics"][]) {
+        await expect(client.runtime.watch({ topics })).rejects.toBeInstanceOf(RpcProtocolError);
+      }
       expect(openings).toBe(0);
+
+      const rejected = await fixture.postRPC("runtime.watch", {
+        topics: [{ name: "sessions", sessionId: "" }],
+      });
+      expect(rejected.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.documentMediaType);
+      await expect(rejected.json()).resolves.toMatchObject({
+        error: { data: { code: "invalid_params", field: "/topics/0/sessionId" } },
+      });
 
       const subscription = await client.runtime.watch({ topics: [topic] });
       const events = subscription.events[Symbol.asyncIterator]();
@@ -801,14 +852,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       projectId,
     } as const;
     for (const topics of [
-      [{ name: "workspace" }],
       [{ name: "workspace", workspaceId: fixture.workspaceId, paths: ["../outside"] }],
       [
         { name: "workspace", workspaceId: fixture.workspaceId, watchId: "same" },
         { name: "workspace", workspaceId: fixture.workspaceId, watchId: "same", paths: ["."] },
       ],
-      [{ name: "sessions", paths: ["."] }],
-      [{ name: "contribution" }],
     ] satisfies WatchRuntimeRequest["topics"][]) {
       await expect(client.runtime.watch({ topics })).rejects.toMatchObject({
         data: { code: "topic_invalid" },

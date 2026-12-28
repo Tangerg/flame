@@ -189,9 +189,6 @@ func (s *handler) commitDeleteSession(ctx context.Context, in protocol.DeleteSes
 	if err != nil {
 		return err
 	}
-	if in.Version == "" || in.HistoryID == "" {
-		return protocol.ErrInvalidParams
-	}
 	target := sessions.DeleteTarget{SessionID: id, HistoryID: in.HistoryID, Version: in.Version}
 	if in.ExpectedLatestRootID != nil {
 		target.LatestRootID, err = wireIdentity("expectedLatestRootId", *in.ExpectedLatestRootID, identity.ParseRun)

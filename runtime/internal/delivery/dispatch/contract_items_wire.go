@@ -1,7 +1,6 @@
 package dispatch
 
 import (
-	"reflect"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -38,16 +37,21 @@ func registerItemUnions(s *Shapes) {
 }
 
 func registerItemConditions(s *Shapes) {
-	byteLimit := FieldConstraint{Field: "itemBytes", Kind: ConstraintPositive}
-	for _, request := range []reflect.Type{typeOf[protocol.ItemReadWindow](), typeOf[protocol.ListItemsRequest]()} {
-		s.valueConstraint(FieldConstraintSpec{GoType: request, Constraints: []FieldConstraint{byteLimit}})
-	}
-	for _, request := range []reflect.Type{typeOf[protocol.GetSessionSnapshotRequest](), typeOf[protocol.WatchSessionRequest]()} {
-		s.valueConstraint(FieldConstraintSpec{
-			GoType:      request,
-			Constraints: append(requiredResourceIdentity("sessionId"), byteLimit, FieldConstraint{Field: "itemLimit", Kind: ConstraintPositive}),
-		})
-	}
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ItemReadWindow](), Constraints: []FieldConstraint{{Field: "itemBytes", Kind: ConstraintPositive}}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListItemsRequest](), Constraints: resourceIDs("runId")})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListResultsRequest](), Constraints: resourceIDs("sessionId", "historyId", "runId")})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ListResultsRequest](), Rules: []ConditionalRule{
+		{When: whenPresent("historyId"), Required: []string{"sessionId"}},
+		{When: whenPresent("runId"), Required: []string{"sessionId"}},
+	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListTrajectoryRequest](), Constraints: resourceIDs("runId", "itemId")})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ListTrajectoryRequest](), Rules: []ConditionalRule{
+		{When: []delivery.FieldCondition{{Field: "includeChildren", Operator: delivery.OperatorTrue}}, Required: []string{"runId"}},
+	}})
+	s.valueConstraint(FieldConstraintSpec{
+		GoType:      typeOf[protocol.GetSessionSnapshotRequest](),
+		Constraints: append(resourceIDs("sessionId"), FieldConstraint{Field: "itemLimit", Kind: ConstraintPositive}),
+	})
 	rules := []ConditionalRule{}
 	for _, state := range []protocol.ItemState{protocol.ItemOpen, protocol.ItemSettled, protocol.ItemFailed, protocol.ItemCanceled} {
 		rule := ConditionalRule{When: []delivery.FieldCondition{{Field: "state", Operator: delivery.OperatorEquals, Value: string(state)}}}
@@ -61,7 +65,6 @@ func registerItemConditions(s *Shapes) {
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.Item](), Rules: rules})
 	digest := FieldConstraint{Field: "evidenceDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Item](), Constraints: []FieldConstraint{
-		{Field: "historyId", Kind: ConstraintNonEmpty},
 		{Field: "revision", Kind: ConstraintNonEmpty},
 		{Field: "ordinal", Kind: ConstraintNonEmpty},
 		digest,
@@ -71,10 +74,11 @@ func registerItemConditions(s *Shapes) {
 
 func registerFeedbackValues(s *Shapes) {
 	nonEmpty[protocol.Annotation](s, "id", "sessionId", "digest")
-	nonEmpty[protocol.FeedbackRequest](s, "sessionId", "historyId", "digest")
+	nonEmpty[protocol.FeedbackRequest](s, "digest")
 }
 
 func registerToolValues(s *Shapes) {
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListToolsRequest](), Constraints: resourceIDs("workspaceId", "sessionId")})
 	nonEmpty[protocol.InspectToolRequest](s, "workspaceId")
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Tool](), Constraints: []FieldConstraint{
 		{Field: "name", Kind: ConstraintPattern, Value: tool.ModelNamePattern()},

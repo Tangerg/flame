@@ -268,13 +268,7 @@ export function streamCatalog(signal?: AbortSignal) {
         stream.fail(error ?? new RpcConnectionError("catalog subscription ended unexpectedly"));
       const enqueue = (event: CatalogEvent) => {
         const scopes = event.invalidate ? [event.invalidate.topic] : event.resync.topics;
-        const keys = new Set(scopes.map((t) => canonicalJSON(t)));
-        if (
-          !scopes.length ||
-          keys.size !== scopes.length ||
-          [...keys].some((key) => !topics.has(key)) ||
-          (event.invalidate?.changedPaths && event.invalidate.topic.name !== "workspace")
-        ) {
+        if (scopes.some((topic) => !topics.has(canonicalJSON(topic)))) {
           stream.fail(
             new RpcProtocolError("catalog event", [
               { path: "$", detail: "outside the acknowledged subscription" },

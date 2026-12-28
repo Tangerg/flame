@@ -69,7 +69,7 @@ func validSpan(text string, span protocol.Span) bool {
 func (s *handler) feedbackCommand(ctx context.Context, in protocol.FeedbackRequest) (feedback.Command, error) {
 	var zero feedback.Command
 
-	if in.Target.Type != "Item" || in.Target.ID == "" || in.HistoryID == "" {
+	if in.Target.Type != "Item" || in.Target.ID == "" {
 		return zero, protocol.ErrInvalidParams
 	}
 	if in.IfAbsent && in.SupersedesID != "" {

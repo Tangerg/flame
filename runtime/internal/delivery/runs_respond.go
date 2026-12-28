@@ -19,9 +19,6 @@ import (
 )
 
 func (s *handler) admitResponse(ctx context.Context, in protocol.RespondRunRequest, intent runs.CommandIdentity) error {
-	if in.HistoryID == "" || in.Condition == "" {
-		return protocol.ErrInvalidParams
-	}
 	input, err := s.decodeRunInput(ctx, in.Input)
 	if err != nil {
 		return err

@@ -895,6 +895,21 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         reference: pattern("^[^\\p{C}\\p{Z}]*$"),
       }, []),
     }, []),
+    fields({
+      target: fields({
+        scope: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: pattern("^[^\\p{C}\\p{Z}]*$"),
+      }, []),
+    }, []),
   ]),
   CancelRunRequest: object({
     condition: allOf([text(), minLength(1)]),
@@ -937,11 +952,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, []),
   CatalogResync: object({
     reason: ref(() => CHECKS.ResyncReason),
-    topics: array(ref(() => CHECKS.Topic)),
+    topics: maxItems(32, allOf([array(ref(() => CHECKS.Topic)), minItems(1), uniqueItems()])),
   }, ["reason", "topics"]),
   CatalogStart: object({
     readyAt: text(),
-    topics: array(ref(() => CHECKS.Topic)),
+    topics: maxItems(32, allOf([array(ref(() => CHECKS.Topic)), minItems(1), uniqueItems()])),
   }, ["readyAt", "topics"]),
   ChangeKind: enumOf(["added", "modified", "deleted", "renamed", "untracked", "conflict"]),
   ChangeStatus: enumOf(["added", "deleted", "modified", "moved"]),
@@ -1285,9 +1300,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   CreateSessionRequest: object({
     isolated: flag(),
     model: ref(() => CHECKS.SessionModel),
-    projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     title: text(),
-    workspaceId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
   CreateTaskRequest: object({
     base: allOf([text(), minLength(1)]),
@@ -1428,16 +1443,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ExportFormat: enumOf(["archive", "trajectory", "markdown"]),
   ExportHistoryRequest: object({
     format: ref(() => CHECKS.ExportFormat),
-    historyId: allOf([text(), minLength(1)]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     includeChildren: flag(),
-    sessionId: allOf([text(), minLength(1)]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["format", "historyId", "sessionId"]),
   Exported: object({
     createdAt: text(),
     file: ref(() => CHECKS.Content),
     format: ref(() => CHECKS.ExportFormat),
-    historyId: text(),
-    sessionId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     throughRunId: text(),
   }, ["createdAt", "file", "format", "historyId", "sessionId"]),
   FailureData: allOf([
@@ -1463,11 +1478,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   FeedbackRequest: object({
     block: integer(),
     digest: allOf([text(), minLength(1)]),
-    historyId: allOf([text(), minLength(1)]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     ifAbsent: flag(),
     location: ref(() => CHECKS.ReviewLocation),
     payload: anything(),
-    sessionId: allOf([text(), minLength(1)]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     source: ref(() => CHECKS.Source),
     span: ref(() => CHECKS.Span),
     supersedesId: text(),
@@ -1611,19 +1626,19 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     workspaceId: allOf([text(), minLength(1)]),
   }, ["format", "mode", "workspaceId"]),
   GetInputRequest: object({
-    historyId: text(),
-    sessionId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     userItemId: text(),
   }, ["historyId", "sessionId", "userItemId"]),
   GetItemRequest: object({
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     itemId: text(),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["historyId", "itemId", "sessionId"]),
   GetModelCallRequest: object({
     callId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    historyId: text(),
-    sessionId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["callId", "historyId", "sessionId"]),
   GetModelRoleRequest: object({
     role: ref(() => CHECKS.ModelRole),
@@ -1635,9 +1650,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["projectId"]),
   GetRequestRequest: object({
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     requestId: allOf([text(), minLength(1)]),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["historyId", "requestId", "sessionId"]),
   GetRunRequest: object({
     historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -1660,12 +1675,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       createdAt: text(),
       currentRunId: text(),
       goalId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
-      historyId: text(),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       maxModelCalls: allOf([integer(), minimum("1")]),
       model: ref(() => CHECKS.SessionModel),
       objective: allOf([text(), pattern("\\S")]),
       reason: ref(() => CHECKS.GoalReason),
-      sessionId: text(),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       status: ref(() => CHECKS.GoalStatus),
       updatedAt: text(),
       used: ref(() => CHECKS.GoalUsage),
@@ -1801,21 +1816,27 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   GoalStatus: enumOf(["active", "paused", "blocked", "completing"]),
   GoalTarget: object({
     goalId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    historyId: text(),
-    sessionId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     version: allOf([text(), minLength(1)]),
   }, ["goalId", "historyId", "sessionId", "version"]),
-  GoalUsage: object({
-    calls: allOf([integer(), minimum("0")]),
-    completed: allOf([integer(), minimum("0")]),
-    cost: ref(() => CHECKS.Money),
-    failed: allOf([integer(), minimum("0")]),
-    priced: allOf([integer(), minimum("0")]),
-    reported: allOf([integer(), minimum("0")]),
-    runs: allOf([integer(), minimum("0")]),
-    tokens: ref(() => CHECKS.TokenUsage),
-    unknown: allOf([integer(), minimum("0")]),
-  }, ["calls", "completed", "failed", "priced", "reported", "runs", "unknown"]),
+  GoalUsage: allOf([
+    object({
+      calls: allOf([integer(), minimum("0")]),
+      completed: allOf([integer(), minimum("0")]),
+      cost: ref(() => CHECKS.Money),
+      failed: allOf([integer(), minimum("0")]),
+      priced: allOf([integer(), minimum("0")]),
+      reported: allOf([integer(), minimum("0")]),
+      runs: allOf([integer(), minimum("0")]),
+      tokens: ref(() => CHECKS.TokenUsage),
+      unknown: allOf([integer(), minimum("0")]),
+    }, ["calls", "completed", "failed", "priced", "reported", "runs", "unknown"]),
+    ifThen(
+      fields({}, ["cost"]),
+      fields({}, ["tokens"]),
+    ),
+  ]),
   HTTPProblem: object({
     failure: ref(() => CHECKS.FailureData),
     requestId: allOf([text(), minLength(1)]),
@@ -1854,11 +1875,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       boundary: ref(() => CHECKS.Boundary),
       destination: ref(() => CHECKS.SessionDestination),
-      historyId: allOf([text(), minLength(1)]),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       kind: ref(() => CHECKS.HistoryKind),
       newTask: flag(),
       scope: ref(() => CHECKS.RollbackScope),
-      sessionId: allOf([text(), minLength(1)]),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       sourceVersion: allOf([text(), minLength(1)]),
     }, ["boundary", "historyId", "kind", "sessionId"]),
     ifThen(
@@ -2015,12 +2036,22 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   InvalidateContributionRequest: object({
     source: ref(() => CHECKS.Source),
   }, ["source"]),
-  Invalidation: object({
-    at: text(),
-    changedPaths: allOf([array(text()), minItems(1), uniqueItems()]),
-    ref: ref(() => CHECKS.Ref),
-    topic: ref(() => CHECKS.Topic),
-  }, ["at", "topic"]),
+  Invalidation: allOf([
+    object({
+      at: text(),
+      changedPaths: allOf([array(text()), minItems(1), uniqueItems()]),
+      ref: ref(() => CHECKS.Ref),
+      topic: ref(() => CHECKS.Topic),
+    }, ["at", "topic"]),
+    ifThen(
+      fields({}, ["changedPaths"]),
+      fields({
+        topic: fields({
+          name: enumOf(["workspace"]),
+        }, []),
+      }, []),
+    ),
+  ]),
   InvocationTarget: allOf([
     object({
       operation: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -2049,13 +2080,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       createdAt: text(),
       evidenceDigest: allOf([text(), pattern("^[0-9a-f]{64}$")]),
       finishedAt: text(),
-      historyId: allOf([text(), minLength(1)]),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       id: text(),
       kind: ref(() => CHECKS.ItemKind),
       ordinal: allOf([text(), minLength(1)]),
       revision: allOf([text(), minLength(1)]),
       runId: text(),
-      sessionId: text(),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       state: ref(() => CHECKS.ItemState),
     }, ["body", "createdAt", "historyId", "id", "kind", "ordinal", "revision", "runId", "sessionId", "state"]),
     ifThen(
@@ -2286,14 +2317,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["directory", "workspaceId"]),
   ListItemsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     includeChildren: flag(),
     itemBytes: allOf([integer(), minimum("1")]),
     kind: array(ref(() => CHECKS.ItemKind)),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
     order: ref(() => CHECKS.ItemOrder),
-    runId: text(),
-    sessionId: text(),
+    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["historyId", "sessionId"]),
   ListMCPServersRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
@@ -2336,29 +2367,45 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     limit: allOf([integer(), minimum("1"), maximum("500")]),
     provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
-  ListRequestsRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    historyId: text(),
-    kind: ref(() => CHECKS.RequestKind),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-    rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, []),
-  ListResultsRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    historyId: text(),
-    includeChildren: flag(),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-    order: ref(() => CHECKS.ItemOrder),
-    runId: text(),
-    sessionId: text(),
-    tool: ref(() => CHECKS.ToolID),
-  }, ["tool"]),
+  ListRequestsRequest: allOf([
+    object({
+      cursor: allOf([text(), maxLength(65536)]),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      kind: ref(() => CHECKS.RequestKind),
+      limit: allOf([integer(), minimum("1"), maximum("500")]),
+      rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    }, []),
+    ifThen(
+      fields({}, ["historyId"]),
+      fields({}, ["sessionId"]),
+    ),
+  ]),
+  ListResultsRequest: allOf([
+    object({
+      cursor: allOf([text(), maxLength(65536)]),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      includeChildren: flag(),
+      limit: allOf([integer(), minimum("1"), maximum("500")]),
+      order: ref(() => CHECKS.ItemOrder),
+      runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      tool: ref(() => CHECKS.ToolID),
+    }, ["tool"]),
+    ifThen(
+      fields({}, ["historyId"]),
+      fields({}, ["sessionId"]),
+    ),
+    ifThen(
+      fields({}, ["runId"]),
+      fields({}, ["sessionId"]),
+    ),
+  ]),
   ListRetentionRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     installationId: allOf([text(), pattern("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"), pattern("[1-9a-f]")]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
-    realmId: text(),
+    realmId: allOf([text(), minLength(1)]),
   }, []),
   ListRolesRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
@@ -2369,20 +2416,26 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
     scope: ref(() => CHECKS.ApprovalRuleScope),
-    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     stale: flag(),
-    workspaceId: text(),
+    workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
-  ListRunsRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    historyId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    includeChildren: flag(),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-    parentRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    rootRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    status: allOf([array(ref(() => CHECKS.RunStatus)), minItems(1), uniqueItems()]),
-  }, []),
+  ListRunsRequest: allOf([
+    object({
+      cursor: allOf([text(), maxLength(65536)]),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      includeChildren: flag(),
+      limit: allOf([integer(), minimum("1"), maximum("500")]),
+      parentRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      status: allOf([array(ref(() => CHECKS.RunStatus)), minItems(1), uniqueItems()]),
+    }, []),
+    ifThen(
+      fields({}, ["historyId"]),
+      fields({}, ["sessionId"]),
+    ),
+  ]),
   ListSessionsRequest: object({
     activity: ref(() => CHECKS.SessionStatus),
     cursor: allOf([text(), maxLength(65536)]),
@@ -2390,16 +2443,16 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     hasFailedChild: flag(),
     idPrefix: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
-    projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     search: allOf([text(), maxLength(1024)]),
-    workspaceId: text(),
+    workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
   ListShellsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
-    runId: text(),
-    sessionId: allOf([text(), minLength(1)]),
-    shellId: text(),
+    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    shellId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     state: ref(() => CHECKS.ShellState),
   }, ["sessionId"]),
   ListSkillProposalsRequest: object({
@@ -2411,31 +2464,39 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ListTasksRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
-    sourceId: text(),
-    taskId: text(),
-    workspaceId: text(),
+    sourceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    taskId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
   ListToolsRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
-    sessionId: text(),
-    workspaceId: text(),
-  }, []),
-  ListTrajectoryRequest: object({
-    cursor: allOf([text(), maxLength(65536)]),
-    historyId: text(),
-    includeChildren: flag(),
-    itemId: text(),
-    kind: text(),
-    limit: allOf([integer(), minimum("1"), maximum("500")]),
-    runId: text(),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-  }, ["historyId", "sessionId"]),
+    workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+  }, []),
+  ListTrajectoryRequest: allOf([
+    object({
+      cursor: allOf([text(), maxLength(65536)]),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      includeChildren: flag(),
+      itemId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      kind: text(),
+      limit: allOf([integer(), minimum("1"), maximum("500")]),
+      runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    }, ["historyId", "sessionId"]),
+    ifThen(
+      fields({
+        includeChildren: literal(true),
+      }, ["includeChildren"]),
+      fields({}, ["runId"]),
+    ),
+  ]),
   ListWorkspacesRequest: object({
     cursor: allOf([text(), maxLength(65536)]),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
-    projectId: text(),
-    workspaceId: text(),
+    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
   LivenessStatus: object({
     live: flag(),
@@ -2592,18 +2653,50 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["args", "executable", "transport"]),
     ]),
   ]),
-  MCPServer: object({
-    connection: ref(() => CHECKS.MCPConnection),
-    currentAttemptId: allOf([text(), pattern("^mcpauth_[A-Z2-7]{26,64}$")]),
-    description: text(),
-    enabled: flag(),
-    handshakeMs: allOf([integer(), minimum("0"), maximum("9223372036854")]),
-    name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
-    problem: ref(() => CHECKS.FailureData),
-    state: ref(() => CHECKS.MCPServerState),
-    toolCount: allOf([integer(), minimum("0"), maximum("2048")]),
-    version: allOf([text(), minLength(1)]),
-  }, ["connection", "description", "enabled", "handshakeMs", "name", "state", "version"]),
+  MCPServer: allOf([
+    object({
+      connection: ref(() => CHECKS.MCPConnection),
+      currentAttemptId: allOf([text(), pattern("^mcpauth_[A-Z2-7]{26,64}$")]),
+      description: text(),
+      enabled: flag(),
+      handshakeMs: allOf([integer(), minimum("0"), maximum("9223372036854")]),
+      name: allOf([text(), pattern("^[a-z0-9][a-z0-9._-]{0,31}$")]),
+      problem: ref(() => CHECKS.FailureData),
+      state: ref(() => CHECKS.MCPServerState),
+      toolCount: allOf([integer(), minimum("0"), maximum("2048")]),
+      version: allOf([text(), minLength(1)]),
+    }, ["connection", "description", "enabled", "handshakeMs", "name", "state", "version"]),
+    ifThen(
+      fields({
+        state: literal("ready"),
+      }, ["state"]),
+      fields({}, ["toolCount"]),
+    ),
+    ifThen(
+      fields({}, ["toolCount"]),
+      fields({
+        state: enumOf(["ready"]),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        state: literal("authorizationRequired"),
+      }, ["state"]),
+      fields({}, ["problem"]),
+    ),
+    ifThen(
+      fields({
+        state: literal("failed"),
+      }, ["state"]),
+      fields({}, ["problem"]),
+    ),
+    ifThen(
+      fields({}, ["problem"]),
+      fields({
+        state: enumOf(["authorizationRequired", "failed"]),
+      }, []),
+    ),
+  ]),
   MCPServerDraft: object({
     connection: ref(() => CHECKS.MCPConnectionWrite),
     description: text(),
@@ -2754,7 +2847,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       endedAt: text(),
       failure: text(),
       firstOutputMs: allOf([integer(), minimum("0")]),
-      historyId: text(),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       id: allOf([text(), minLength(1)]),
       kind: ref(() => CHECKS.ModelCallKind),
       origin: ref(() => CHECKS.CallOrigin),
@@ -2763,7 +2856,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       response: ref(() => CHECKS.Content),
       runId: text(),
       served: text(),
-      sessionId: text(),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       startedAt: text(),
       state: ref(() => CHECKS.ModelCallState),
       tokens: ref(() => CHECKS.TokenUsage),
@@ -3347,6 +3440,21 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         reference: pattern("^[^\\p{C}\\p{Z}]*$"),
       }, []),
     }, []),
+    fields({
+      target: fields({
+        scope: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: minLength(1),
+      }, []),
+    }, []),
+    fields({
+      target: fields({
+        reference: pattern("^[^\\p{C}\\p{Z}]*$"),
+      }, []),
+    }, []),
   ]),
   PluginStreamEvent: allOf([
     object({
@@ -3551,10 +3659,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     arguments: anything(),
     condition: allOf([text(), minLength(1)]),
     decision: ref(() => CHECKS.ApprovalRuleDecision),
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     rememberId: text(),
     requestId: allOf([text(), minLength(1)]),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["condition", "decision", "historyId", "requestId", "sessionId"]),
   PreviewRestoreRequest: allOf([
     object({
@@ -3806,14 +3914,36 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     packageVersion: text(),
     title: allOf([text(), minLength(1)]),
   }, ["description", "digest", "isolated", "localizedDescriptions", "localizedTitles", "name", "packageVersion", "title"]),
-  RememberChoice: object({
-    id: text(),
-    label: text(),
-    requiresExplicitConsent: flag(),
-    scope: ref(() => CHECKS.ApprovalRuleScope),
-    scopeId: text(),
-    subject: ref(() => CHECKS.MatchSubject),
-  }, ["id", "label", "requiresExplicitConsent", "scope", "subject"]),
+  RememberChoice: allOf([
+    object({
+      id: text(),
+      label: text(),
+      requiresExplicitConsent: flag(),
+      scope: ref(() => CHECKS.ApprovalRuleScope),
+      scopeId: text(),
+      subject: ref(() => CHECKS.MatchSubject),
+    }, ["id", "label", "requiresExplicitConsent", "scope", "subject"]),
+    ifThen(
+      fields({
+        scope: literal("workspace"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("session"),
+      }, ["scope"]),
+      fields({}, ["scopeId"]),
+    ),
+    ifThen(
+      fields({
+        scope: literal("global"),
+      }, ["scope"]),
+      fields({
+        scopeId: absent(),
+      }, []),
+    ),
+  ]),
   Removed: object({
     id: text(),
     removedAt: text(),
@@ -3823,7 +3953,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       answer: ref(() => CHECKS.Action),
       createdAt: text(),
-      historyId: text(),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       id: text(),
       itemId: text(),
       kind: ref(() => CHECKS.RequestKind),
@@ -3831,7 +3961,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       requiredCount: integer(),
       rootRunId: text(),
       runId: text(),
-      sessionId: text(),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     }, []),
     oneOf([
       fields({
@@ -3973,24 +4103,62 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: text(),
   }, ["bindings", "ready", "requirements", "version"]),
   ResolvedBy: enumOf(["owner", "timeout", "cancel", "superseded"]),
-  ResolvedRequest: object({
-    at: text(),
-    decision: ref(() => CHECKS.AnswerDecision),
-    itemId: text(),
-    proposalDigest: text(),
-    reason: text(),
-    requestId: text(),
-    resolvedBy: ref(() => CHECKS.ResolvedBy),
-    ruleId: text(),
-    values: array(ref(() => CHECKS.Value)),
-  }, ["at", "itemId", "requestId", "resolvedBy"]),
+  ResolvedRequest: allOf([
+    object({
+      at: text(),
+      decision: ref(() => CHECKS.AnswerDecision),
+      itemId: text(),
+      proposalDigest: text(),
+      reason: text(),
+      requestId: text(),
+      resolvedBy: ref(() => CHECKS.ResolvedBy),
+      ruleId: text(),
+      values: array(ref(() => CHECKS.Value)),
+    }, ["at", "itemId", "requestId", "resolvedBy"]),
+    ifThen(
+      fields({
+        resolvedBy: literal("owner"),
+      }, ["resolvedBy"]),
+      fields({}, ["decision"]),
+    ),
+    ifThen(
+      fields({
+        resolvedBy: literal("timeout"),
+      }, ["resolvedBy"]),
+      fields({
+        decision: absent(),
+        reason: absent(),
+        values: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        resolvedBy: literal("cancel"),
+      }, ["resolvedBy"]),
+      fields({
+        decision: absent(),
+        reason: absent(),
+        values: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        resolvedBy: literal("superseded"),
+      }, ["resolvedBy"]),
+      fields({
+        decision: absent(),
+        reason: absent(),
+        values: absent(),
+      }, []),
+    ),
+  ]),
   RespondRunRequest: object({
     answers: maxItems(64, allOf([array(ref(() => CHECKS.Answer)), minItems(1)])),
     condition: allOf([text(), minLength(1)]),
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
     rootRunId: allOf([text(), minLength(1)]),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["answers", "condition", "historyId", "rootRunId", "sessionId"]),
   Responded: object({
     delivery: ref(() => CHECKS.Delivery),
@@ -4001,19 +4169,35 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     installationId: allOf([text(), pattern("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"), pattern("[1-9a-f]")]),
   }, ["installationId"]),
   RestoreMode: enumOf(["create", "replace"]),
-  RestorePreview: object({
-    blockedBy: array(text()),
-    existing: ref(() => CHECKS.SessionKey),
-    items: integer(),
-    mode: ref(() => CHECKS.RestoreMode),
-    preview: ref(() => CHECKS.Preview),
-    ref: allOf([text(), minLength(1)]),
-    roots: integer(),
-    sessionId: text(),
-    sha256: allOf([text(), minLength(1)]),
-    unresolved: array(ref(() => CHECKS.Effect)),
-    workspaceId: allOf([text(), minLength(1)]),
-  }, ["blockedBy", "items", "mode", "preview", "ref", "roots", "sessionId", "sha256", "unresolved", "workspaceId"]),
+  RestorePreview: allOf([
+    object({
+      blockedBy: array(text()),
+      existing: ref(() => CHECKS.SessionKey),
+      items: integer(),
+      mode: ref(() => CHECKS.RestoreMode),
+      preview: ref(() => CHECKS.Preview),
+      ref: allOf([text(), minLength(1)]),
+      roots: integer(),
+      sessionId: text(),
+      sha256: allOf([text(), minLength(1)]),
+      unresolved: array(ref(() => CHECKS.Effect)),
+      workspaceId: allOf([text(), minLength(1)]),
+    }, ["blockedBy", "items", "mode", "preview", "ref", "roots", "sessionId", "sha256", "unresolved", "workspaceId"]),
+    ifThen(
+      fields({
+        mode: literal("create"),
+      }, ["mode"]),
+      fields({
+        existing: absent(),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        mode: literal("replace"),
+      }, ["mode"]),
+      fields({}, ["existing"]),
+    ),
+  ]),
   Restored: object({
     items: integer(),
     plan: ref(() => CHECKS.PlanRef),
@@ -4036,9 +4220,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ResultRecord: object({
     blocks: array(ref(() => CHECKS.Block)),
     content: ref(() => CHECKS.Content),
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     itemId: text(),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     structured: anything(),
     tool: ref(() => CHECKS.ToolID),
   }, ["blocks", "historyId", "itemId", "sessionId", "tool"]),
@@ -4080,9 +4264,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["author", "decision", "digest", "proposalId", "version", "workspaceId"]),
   ReviseGoalRequest: object({
     goalId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     objective: allOf([text(), pattern("\\S")]),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     version: allOf([text(), minLength(1)]),
   }, ["goalId", "historyId", "objective", "sessionId", "version"]),
   Risk: object({
@@ -4408,7 +4592,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   SecretEdit: allOf([
     object({
       op: ref(() => CHECKS.SecretOperation),
-      secretId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      secretId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       value: text(),
     }, []),
     oneOf([
@@ -4449,15 +4633,15 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["build", "instanceId"]),
   Session: object({
     createdAt: text(),
-    historyId: allOf([text(), minLength(1)]),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     isolated: flag(),
     lastActivityAt: text(),
-    projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     title: text(),
     updatedAt: text(),
     version: allOf([text(), minLength(1)]),
-    workspaceId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["createdAt", "historyId", "id", "isolated", "lastActivityAt", "title", "updatedAt", "version"]),
   SessionCard: object({
     activeRootId: text(),
@@ -4476,9 +4660,9 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["version"]),
   SessionDestination: object({
     isolated: flag(),
-    projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     title: text(),
-    workspaceId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
   SessionEvent: object({
     change: ref(() => CHECKS.ViewChange),
@@ -4493,8 +4677,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     defaults: ref(() => CHECKS.SessionDefaults),
   }, ["annotationCount", "card", "current", "defaults"]),
   SessionKey: object({
-    historyId: text(),
-    sessionId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["historyId", "sessionId"]),
   SessionModel: object({
     model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4520,7 +4704,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["policy", "projectId"]),
   SetFavoriteRequest: object({
     favorite: flag(),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     version: text(),
   }, ["favorite", "sessionId", "version"]),
   SetHookTrustRequest: object({
@@ -4782,12 +4966,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
   }, ["installationId", "source", "version"]),
   StartGoalRequest: object({
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     maxModelCalls: allOf([integer(), minimum("1"), maximum("9007199254740991")]),
     model: ref(() => CHECKS.SessionModel),
     objective: allOf([text(), pattern("\\S")]),
     replace: ref(() => CHECKS.GoalTarget),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     slotVersion: allOf([text(), minLength(1)]),
   }, ["historyId", "objective", "sessionId", "slotVersion"]),
   StartRunRequest: object({
@@ -4827,10 +5011,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["delivery", "historyId", "runId", "sessionId", "userItemId"]),
   SteerRunRequest: object({
     condition: allOf([text(), minLength(1)]),
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     input: allOf([array(ref(() => CHECKS.InputBlock)), minItems(1)]),
     rootRunId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["condition", "historyId", "input", "rootRunId", "sessionId"]),
   Store: object({
     generation: allOf([text(), minLength(1)]),
@@ -4953,15 +5137,47 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     }, []),
   ]),
-  Topic: object({
-    name: ref(() => CHECKS.TopicName),
-    paths: allOf([array(text()), minItems(1), uniqueItems()]),
-    projectId: text(),
-    sessionId: text(),
-    source: ref(() => CHECKS.Source),
-    watchId: text(),
-    workspaceId: text(),
-  }, ["name"]),
+  Topic: allOf([
+    object({
+      name: ref(() => CHECKS.TopicName),
+      paths: allOf([array(text()), minItems(1), uniqueItems()]),
+      projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      source: ref(() => CHECKS.Source),
+      watchId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    }, ["name"]),
+    ifThen(
+      fields({
+        name: literal("workspace"),
+      }, ["name"]),
+      fields({}, ["workspaceId"]),
+    ),
+    ifThen(
+      fields({}, ["watchId"]),
+      fields({
+        name: enumOf(["workspace"]),
+      }, []),
+    ),
+    ifThen(
+      fields({}, ["paths"]),
+      fields({
+        name: enumOf(["workspace"]),
+      }, []),
+    ),
+    ifThen(
+      fields({
+        name: literal("contribution"),
+      }, ["name"]),
+      fields({}, ["source"]),
+    ),
+    ifThen(
+      fields({}, ["source"]),
+      fields({
+        name: enumOf(["contribution"]),
+      }, []),
+    ),
+  ]),
   TopicName: enumOf(["sessions", "runs", "requests", "settings", "goals", "plan", "projects", "background", "workspaces", "workspace", "tasks", "shells", "models", "usage", "trajectory", "feedback", "policy", "tools", "hooks", "skills", "mcp", "plugins", "backends", "components", "bindings", "contribution"]),
   Trace: object({
     annotations: array(ref(() => CHECKS.Annotation)),
@@ -4982,12 +5198,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     calls: array(ref(() => CHECKS.ModelCall)),
     entries: array(ref(() => CHECKS.Trace)),
     format: allOf([text(), pattern("^flame\\.trajectory$")]),
-    historyId: text(),
+    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     items: array(ref(() => CHECKS.Item)),
     observedAt: text(),
     revision: allOf([text(), minLength(1)]),
     runs: array(ref(() => CHECKS.Run)),
-    sessionId: text(),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["blobs", "calls", "entries", "format", "historyId", "items", "observedAt", "revision", "runs", "sessionId"]),
   TreeCatalog: object({
     items: array(ref(() => CHECKS.TaskTree)),
@@ -5051,22 +5267,28 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
     workspaceId: anyOf([text(), literal(null)]),
   }, ["sessionId", "version"]),
-  UsageBucket: object({
-    calls: allOf([integer(), minimum("0")]),
-    completed: allOf([integer(), minimum("0")]),
-    cost: ref(() => CHECKS.Money),
-    day: text(),
-    failed: allOf([integer(), minimum("0")]),
-    model: text(),
-    priced: allOf([integer(), minimum("0")]),
-    projectId: text(),
-    provider: text(),
-    reported: allOf([integer(), minimum("0")]),
-    sessionId: text(),
-    tokens: ref(() => CHECKS.TokenUsage),
-    unknown: allOf([integer(), minimum("0")]),
-    use: ref(() => CHECKS.ModelUse),
-  }, ["calls", "completed", "failed", "priced", "reported", "unknown"]),
+  UsageBucket: allOf([
+    object({
+      calls: allOf([integer(), minimum("0")]),
+      completed: allOf([integer(), minimum("0")]),
+      cost: ref(() => CHECKS.Money),
+      day: text(),
+      failed: allOf([integer(), minimum("0")]),
+      model: text(),
+      priced: allOf([integer(), minimum("0")]),
+      projectId: text(),
+      provider: text(),
+      reported: allOf([integer(), minimum("0")]),
+      sessionId: text(),
+      tokens: ref(() => CHECKS.TokenUsage),
+      unknown: allOf([integer(), minimum("0")]),
+      use: ref(() => CHECKS.ModelUse),
+    }, ["calls", "completed", "failed", "priced", "reported", "unknown"]),
+    ifThen(
+      fields({}, ["cost"]),
+      fields({}, ["tokens"]),
+    ),
+  ]),
   UsageDimension: enumOf(["day", "provider", "model", "use", "session", "project"]),
   UsageReport: object({
     from: text(),
@@ -5085,10 +5307,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     groupBy: array(ref(() => CHECKS.UsageDimension)),
     limit: allOf([integer(), minimum("1"), maximum("500")]),
     model: text(),
-    projectId: text(),
+    projectId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     provider: text(),
-    runId: text(),
-    sessionId: text(),
+    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     until: text(),
     zone: text(),
   }, []),
@@ -5124,7 +5346,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     runs: array(ref(() => CHECKS.Run)),
   }, ["info", "requests"]),
   WatchRuntimeRequest: object({
-    topics: array(ref(() => CHECKS.Topic)),
+    topics: maxItems(32, allOf([array(ref(() => CHECKS.Topic)), minItems(1), uniqueItems()])),
   }, ["topics"]),
   WatchSessionRequest: object({
     includeChildren: flag(),

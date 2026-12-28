@@ -6,8 +6,6 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/protocol"
-
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 )
 
@@ -73,25 +71,10 @@ func (s *Shapes) Unions() []UnionSpec {
 	return out
 }
 
-// encoding/json inlines embedded fields, so an embedded shape's rules apply to the
-// carrier; the inheritance is read off the Go embedding so it cannot disagree with
-// the struct.
 func (s *Shapes) Constraints() []ObjectConstraintSpec {
-	byType := make(map[reflect.Type]ObjectConstraintSpec, len(s.constraints))
-	for _, spec := range s.constraints {
-		byType[spec.GoType] = cloneObjectConstraintSpec(spec)
-	}
-	out := make([]ObjectConstraintSpec, 0, len(s.constraints))
-	for _, stored := range s.constraints {
-		spec := cloneObjectConstraintSpec(stored)
-		for _, embedded := range protocol.WireEmbeds(spec.GoType) {
-			inherited, ok := byType[embedded]
-			if !ok {
-				continue
-			}
-			spec.Rules = append(slices.Clone(inherited.Rules), spec.Rules...)
-		}
-		out = append(out, spec)
+	out := make([]ObjectConstraintSpec, len(s.constraints))
+	for i, spec := range s.constraints {
+		out[i] = cloneObjectConstraintSpec(spec)
 	}
 	return out
 }

@@ -35,7 +35,8 @@ func newValidators(registry *delivery.Registry, shapes *dispatch.Shapes, walked 
 	out.WriteString(")\n")
 
 	for _, target := range validatorTargets(registry, shapes, walked) {
-		writeValidator(&out, target, validatorChecks(target, walked.valueConstraints(target), walked.unions[target], walked.constraints[target], patterns))
+		fields, rules := walked.rulesFor(target)
+		writeValidator(&out, target, validatorChecks(target, fields, walked.unions[target], rules, patterns))
 	}
 	return out.String()
 }

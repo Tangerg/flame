@@ -490,7 +490,10 @@ continuation rechecks membership, visibility and current values. Follow
 catalog has its own ordering. A trajectory
 cursor keeps the original evidence snapshot for its history.
 
-`runtime.watch` invalidates catalog topics separately. Subscribe before
+Omit unused IDs in catalog filters. An explicit empty resource ID is
+invalid and cannot remove a filter or broaden a subscription.
+
+`runtime.watch` accepts 1 to 32 distinct topics. Subscribe before
 reading the corresponding projection. Refetch affected topics after
 invalidation, resync or reconnect. A topic never advances Session history.
 Moving a Session invalidates both previous and current project or workspace

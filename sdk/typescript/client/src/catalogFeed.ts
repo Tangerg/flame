@@ -2,10 +2,8 @@ import type { CatalogStart, WatchRuntimeRequest } from "@flame/runtime-client/wi
 import { canonicalJSON } from "@frame/sdk/json";
 import type { CatalogEvent } from "./stream";
 import { createPushPullChannel } from "./channel";
-import { RpcConnectionError, RpcProtocolError } from "./errors";
-import { checkRequest } from "./request";
+import { RpcConnectionError } from "./errors";
 import { iterableOf, MAXIMUM_BUFFERED_CATALOG_EVENTS, type StreamingResult } from "./stream";
-import { RUNTIME_WATCH_METHOD } from "./transport";
 
 type CatalogSubscription = StreamingResult<CatalogStart, CatalogEvent>;
 
@@ -121,14 +119,8 @@ class SharedStream {
 // share its readiness acknowledgement, events and cancellation lifetime.
 export function createCatalogFeed(open: OpenCatalog): OpenCatalog {
   const streams = new Map<string, SharedStream>();
-  return async (input, signal) => {
+  return async (request, signal) => {
     signal?.throwIfAborted();
-    const request = structuredClone(checkRequest(RUNTIME_WATCH_METHOD, input));
-    const keys = new Set(request.topics.map((topic) => canonicalJSON(topic)));
-    if (!keys.size || keys.size !== request.topics.length)
-      throw new RpcProtocolError(RUNTIME_WATCH_METHOD, [
-        { path: "$.topics", detail: "must be a non-empty list of unique scopes" },
-      ]);
     const key = canonicalJSON(request);
     let stream = streams.get(key);
     if (!stream) {
