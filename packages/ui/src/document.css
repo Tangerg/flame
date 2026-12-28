@@ -820,6 +820,87 @@
   background: transparent;
   color: inherit;
 }
+[data-slot="table-reader"][data-table-actions="header"] > * {
+  grid-area: 1 / 1;
+}
+[data-slot="table-reader-viewport"] > table {
+  inline-size: max-content;
+  margin: 0;
+  font-size: var(--fs-ui-md);
+  line-height: var(--leading-body);
+}
+@container table-reader (width >= 480px) {
+  /* Adjacent actions need the intrinsic table width to know when to move away on resize. */
+  [data-slot="table-reader"]:not([data-table-actions="beside"])
+    [data-slot="table-reader-viewport"]
+    > table {
+    inline-size: fit-content;
+  }
+  [data-slot="table-reader-viewport"]
+    > table
+    > tbody
+    > tr
+    > td:not([data-numeric]) {
+    min-inline-size: 7em;
+  }
+}
+[data-slot="table-reader-viewport"]
+  > table
+  > :is(thead, tbody, tfoot)
+  > tr
+  > :is(th, td) {
+  padding: 0.5em;
+}
+[data-slot="table-reader-viewport"][data-has-overflow-y]
+  > table
+  > :is(thead, tbody, tfoot)
+  > tr
+  > :last-child {
+  padding-inline-end: 1em;
+}
+[data-slot="table-reader-viewport"][data-has-overflow-x]
+  > table
+  > tbody
+  > tr:last-child
+  > td {
+  padding-block-end: 1em;
+}
+:is([data-slot="table-reader-viewport"], [data-slot="table-reader-preview"])
+  > table
+  > :is(thead, tbody, tfoot)
+  > tr
+  > :is(th, td):not([data-numeric]) {
+  max-inline-size: var(--table-column-limit, min(40ch, 65cqi));
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+table[data-slot="prose-table"] [data-numeric] {
+  min-width: calc(3ch + var(--spacing) * 6);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+[data-slot="table-reader-preview"] > table {
+  min-width: max-content;
+}
+[data-slot="table-reader-viewport"] > table > thead,
+[data-slot="table-reader-preview"] > table > thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+[data-slot="table-reader-viewport"] > table > thead {
+  background-color: var(--color-canvas);
+}
+@media (forced-colors: none) {
+  /* WebKit counts a protruding header pseudo-element in the scroll height. */
+  [data-slot="table-reader-viewport"][data-overflow-y-start] > table > thead {
+    box-shadow: 0 7px 7px -3px var(--color-canvas);
+  }
+}
+[data-slot="table-reader-preview"] > table > thead {
+  background-color: var(--overlay);
+}
+
 :where([data-slot="document-body"], [data-slot="prose-table"]) tbody > tr {
   > :first-child {
     border-start-start-radius: var(--shape-sm);

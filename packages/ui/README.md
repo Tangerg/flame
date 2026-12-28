@@ -124,6 +124,7 @@ promise settles.
 | Follow a text that grows at its end            | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
 | Look back on what happened                     | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
 | Edit numbers by row and column                 | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
+| Expand a table while reading                   | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
@@ -922,6 +923,15 @@ record. The author's titles take the level of their place. A remote image is a
 link to it, because loading it would tell its server who reads the text. A
 layout leaves out unused link definitions, and comments where `html` is set, so
 show the source where somebody has to approve all of a text.
+
+Use `TableReader` for an authored table that can open at a larger scale.
+Supply native table sections once. Mark numeric cells with `data-numeric` to
+keep the figure and its unit together. The reader measures the visible body
+rows and carries the first visible row and trailing column into the preview.
+Pass the original text to `copy.material`. A custom `copy.write` receives that
+text and the rendered table HTML. Wrap the preview with `renderPreview` when
+a link can move to another view. Pass its `origin` along and call `onOpen`
+when that view takes focus. Use `Table` for sorting and row controls.
 
 [Document styles](src/document.css) define shared prose, tables and code.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and

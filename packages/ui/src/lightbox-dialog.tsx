@@ -18,6 +18,8 @@ import { useContentVisible } from "./content-visibility";
 import { MODAL_SCRIM, modalPanel } from "./floating-surface";
 import { CloseButton } from "./close-button";
 
+const focusEdge = "var(--focus-inset-edge)";
+
 const styles = stylex.create({
   figure: {
     width: "fit-content",
@@ -57,9 +59,12 @@ const styles = stylex.create({
   documentBody: {
     minHeight: 0,
     overscrollBehavior: "contain",
-    paddingInline: layout.cardPadding,
+    borderWidth: focusEdge,
+    borderStyle: "solid",
+    borderColor: "transparent",
+    paddingInline: `calc(${layout.cardPadding} - ${focusEdge})`,
     paddingBlockStart: 0,
-    paddingBlockEnd: layout.cardPadding,
+    paddingBlockEnd: `calc(${layout.cardPadding} - ${focusEdge})`,
     scrollPaddingBlock: layout.controlGap,
   },
   media: {

@@ -1,0 +1,431 @@
+import type { KeyboardEvent } from "react";
+import { handoffFocus } from "./focus";
+import { isImeKey } from "./keyboard";
+
+const SCROLL_EDGE_TOLERANCE = 0.5;
+
+export function headerFitsActions(
+  table: HTMLTableElement,
+  direction: string,
+  space: number,
+) {
+  const head = table.tHead;
+  if (
+    head?.rows.length !== 1 ||
+    getComputedStyle(table).direction !== direction
+  )
+    return false;
+  const cells = head.rows[0]!.cells;
+  const end = cells.item(cells.length - 1);
+  if (!end) return false;
+  const box = end.getBoundingClientRect();
+  if (box.width < space) return false;
+  // Measure the rendered label, including wrapping and author-specified alignment.
+  const content = table.ownerDocument.createRange();
+  content.selectNodeContents(end);
+  const label = content.getBoundingClientRect();
+  const gap =
+    direction === "rtl" ? label.left - box.left : box.right - label.right;
+  return gap >= space;
+}
+
+interface BodyRowAnchor {
+  row: HTMLTableRowElement;
+  inset: number;
+}
+
+function bodyViewport(table: HTMLTableElement, viewport: HTMLElement) {
+  const frame = viewport.getBoundingClientRect();
+  // The expanded reader is scaled during the opening transition.
+  const scaleX = frame.width / Math.max(viewport.offsetWidth, 1);
+  const scaleY = frame.height / Math.max(viewport.offsetHeight, 1);
+  const top = frame.top + viewport.clientTop * scaleY;
+  const left = frame.left + viewport.clientLeft * scaleX;
+  return {
+    top: Math.max(top, table.tHead?.getBoundingClientRect().bottom ?? top),
+    bottom: top + viewport.clientHeight * scaleY,
+    left,
+    right: left + viewport.clientWidth * scaleX,
+  };
+}
+
+function visibleBodyRows(table: HTMLTableElement | null) {
+  const viewport = table?.parentElement;
+  if (!table || !viewport || viewport.scrollHeight <= viewport.clientHeight)
+    return null;
+
+  const { top, bottom } = bodyViewport(table, viewport);
+  if (top >= bottom) return null;
+
+  const rows = table.rows;
+  const start = table.tHead?.rows.length ?? 0;
+  const end = rows.length - (table.tFoot?.rows.length ?? 0);
+  if (start >= end) return null;
+  // Cells can wrap. Locate each boundary by position without walking every
+  // preceding row on each frame of a drag.
+  const rowAt = (y: number) => {
+    let low = start;
+    let high = end - 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (rows[mid]!.getBoundingClientRect().bottom <= y) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  };
+
+  // Sample one line inside each edge so a sliver of padding doesn't count.
+  // The expanded view starts at that same row. Resize keeps the exact inset.
+  const edge = Math.min(
+    (bottom - top) / 2,
+    parseFloat(getComputedStyle(table).lineHeight),
+  );
+  const previewRow = rowAt(top + edge);
+  const first = previewRow - start + 1;
+  const last = rowAt(bottom - edge) - start + 1;
+  const row = rows[rowAt(top + SCROLL_EDGE_TOLERANCE)]!;
+  return {
+    previewRow,
+    count: end - start,
+    range: first === last ? String(first) : `${first}–${last}`,
+    anchor:
+      viewport.scrollTop > 0
+        ? { row, inset: Math.max(0, top - row.getBoundingClientRect().top) }
+        : null,
+  };
+}
+
+function anchoredScrollTop(
+  viewport: HTMLElement,
+  table: HTMLTableElement,
+  anchor: BodyRowAnchor,
+): number | undefined {
+  const { top, bottom } = bodyViewport(table, viewport);
+  const bounds = anchor.row.getBoundingClientRect();
+  if (top >= bottom || bounds.height <= 0) return;
+  const inset = Math.min(anchor.inset, Math.max(0, bounds.height - 1));
+  const delta = bounds.top + inset - top;
+  return viewport.scrollTop + delta;
+}
+
+function inlineTable(viewport: HTMLElement): HTMLTableElement | null {
+  const table = viewport.firstElementChild;
+  return table instanceof HTMLTableElement ? table : null;
+}
+
+function fitsBodyViewport(
+  element: Element,
+  area: ReturnType<typeof bodyViewport>,
+): boolean {
+  const bounds = element.getBoundingClientRect();
+  return (
+    bounds.width > 0 &&
+    bounds.height > 0 &&
+    bounds.top >= area.top - SCROLL_EDGE_TOLERANCE &&
+    bounds.bottom <= area.bottom + SCROLL_EDGE_TOLERANCE &&
+    bounds.left >= area.left - SCROLL_EDGE_TOLERANCE &&
+    bounds.right <= area.right + SCROLL_EDGE_TOLERANCE
+  );
+}
+
+function visibleCellFocus(
+  viewport: HTMLElement,
+  table: HTMLTableElement | null,
+): Element | null {
+  const focused = viewport.ownerDocument.activeElement;
+  if (
+    !table ||
+    !focused ||
+    !table.contains(focused) ||
+    table.tHead?.contains(focused)
+  ) {
+    return null;
+  }
+  return fitsBodyViewport(focused, bodyViewport(table, viewport))
+    ? focused
+    : null;
+}
+
+export function tabToVisibleBodyAction(
+  event: KeyboardEvent<HTMLElement>,
+  table: HTMLTableElement | null,
+): void {
+  if (
+    !table ||
+    event.key !== "Tab" ||
+    event.defaultPrevented ||
+    !event.cancelable ||
+    event.shiftKey ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    isImeKey(event.nativeEvent)
+  )
+    return;
+
+  const viewport = table.closest<HTMLElement>('[role="region"][aria-label]');
+  if (
+    !viewport ||
+    event.target !== viewport ||
+    viewport.ownerDocument.activeElement !== viewport ||
+    viewport.scrollTop <= SCROLL_EDGE_TOLERANCE
+  )
+    return;
+
+  // The scrollport precedes every row in tab order, even after the reader scrolls.
+  const area = bodyViewport(table, viewport);
+  const actions = table.querySelectorAll<HTMLElement>(
+    ':scope > tbody :is(a[href], button, [role="button"][tabindex])',
+  );
+  for (const action of actions) {
+    if (
+      action.tabIndex < 0 ||
+      !fitsBodyViewport(action, area) ||
+      !handoffFocus(viewport, action)
+    )
+      continue;
+    event.preventDefault();
+    return;
+  }
+}
+
+function revealedFocusTop(
+  viewport: HTMLElement,
+  table: HTMLTableElement,
+  focused: Element,
+  plannedTop: number,
+): number {
+  const { top, bottom } = bodyViewport(table, viewport);
+  const bounds = focused.getBoundingClientRect();
+  if (bounds.height <= 0) return plannedTop;
+
+  // Constrain the row target just enough to reveal the control under the sticky header.
+  const min = Math.ceil(viewport.scrollTop + bounds.bottom - bottom);
+  const max = Math.floor(viewport.scrollTop + bounds.top - top);
+  return min <= max ? Math.max(min, Math.min(max, plannedTop)) : plannedTop;
+}
+
+export interface RowRange {
+  count: number;
+  range: string;
+}
+
+export function trackTableScroll(
+  viewport: HTMLElement,
+  showRange: (range: RowRange | null) => void,
+) {
+  const direction = getComputedStyle(viewport).direction === "rtl" ? -1 : 1;
+  let clientWidth = viewport.clientWidth;
+  let scrollWidth = viewport.scrollWidth;
+  let clientHeight = viewport.clientHeight;
+  let scrollHeight = viewport.scrollHeight;
+  let observedLeft = viewport.scrollLeft;
+  let observedTop = viewport.scrollTop;
+  let atEnd = false;
+  const readRows = (table: HTMLTableElement | null) => {
+    const rows = visibleBodyRows(table);
+    showRange(rows && { range: rows.range, count: rows.count });
+    return rows?.anchor ?? null;
+  };
+  let anchor = readRows(inlineTable(viewport));
+  let focused = visibleCellFocus(viewport, inlineTable(viewport));
+  const currentWidth = () =>
+    viewport.clientWidth === clientWidth &&
+    viewport.scrollWidth === scrollWidth;
+  const currentHeight = () =>
+    viewport.clientHeight === clientHeight &&
+    viewport.scrollHeight === scrollHeight;
+
+  const onScroll = () => {
+    // Native clamping can dispatch scroll before the new layout is observed.
+    if (clientWidth <= 0 || !currentWidth()) return;
+    const left = viewport.scrollLeft;
+    if (scrollWidth > clientWidth + 1) {
+      atEnd = direction * left >= scrollWidth - clientWidth - 1;
+    }
+    if (!currentHeight()) return;
+    const top = viewport.scrollTop;
+    if (left === observedLeft && top === observedTop) return;
+
+    const table = inlineTable(viewport);
+    if (top !== observedTop) anchor = readRows(table);
+    focused = visibleCellFocus(viewport, table);
+    observedLeft = left;
+    observedTop = top;
+  };
+  const onFocusIn = () => {
+    if (currentWidth() && currentHeight()) {
+      focused = visibleCellFocus(viewport, inlineTable(viewport));
+    }
+  };
+  const onFocusOut = (event: FocusEvent) => {
+    if (
+      event.target === focused &&
+      focused !== viewport.ownerDocument.activeElement
+    ) {
+      focused = null;
+    }
+  };
+  onScroll();
+  viewport.addEventListener("scroll", onScroll, { passive: true });
+  viewport.addEventListener("focusin", onFocusIn);
+  viewport.addEventListener("focusout", onFocusOut);
+
+  // A width change keeps the first visible body row where it was.
+  const anchoredTop = (table: HTMLTableElement | null, currentTop: number) => {
+    if (table && anchor && table.contains(anchor.row))
+      return anchoredScrollTop(viewport, table, anchor) ?? currentTop;
+    anchor = visibleBodyRows(table)?.anchor ?? null;
+    return currentTop;
+  };
+  const focusRevealingTop = (
+    table: HTMLTableElement | null,
+    plannedTop: number,
+  ) => {
+    if (!focused) return plannedTop;
+    if (
+      table &&
+      table.contains(focused) &&
+      focused === viewport.ownerDocument.activeElement
+    )
+      return revealedFocusTop(viewport, table, focused, plannedTop);
+    focused = null;
+    return plannedTop;
+  };
+
+  return {
+    measure() {
+      const nextClientWidth = viewport.clientWidth;
+      const nextScrollWidth = viewport.scrollWidth;
+      const nextClientHeight = viewport.clientHeight;
+      const nextScrollHeight = viewport.scrollHeight;
+      const widthChanged =
+        nextClientWidth !== clientWidth || nextScrollWidth !== scrollWidth;
+      const heightChanged =
+        nextClientHeight !== clientHeight || nextScrollHeight !== scrollHeight;
+      if (nextClientWidth <= 0 || nextClientHeight <= 0) return;
+      if (!widthChanged && !heightChanged) {
+        readRows(inlineTable(viewport));
+        return;
+      }
+      clientWidth = nextClientWidth;
+      scrollWidth = nextScrollWidth;
+      clientHeight = nextClientHeight;
+      scrollHeight = nextScrollHeight;
+
+      const edge = direction * Math.max(0, scrollWidth - clientWidth);
+      const left =
+        widthChanged && atEnd && viewport.scrollLeft !== edge
+          ? edge
+          : undefined;
+      const table = inlineTable(viewport);
+      const currentTop = viewport.scrollTop;
+      const plannedTop = focusRevealingTop(
+        table,
+        widthChanged ? anchoredTop(table, currentTop) : currentTop,
+      );
+      const top =
+        Math.abs(plannedTop - currentTop) > SCROLL_EDGE_TOLERANCE
+          ? plannedTop
+          : undefined;
+      if (left !== undefined || top !== undefined) {
+        viewport.scrollTo({ left, top, behavior: "instant" });
+      }
+      // Keep the row and focused control through our own scroll and native clamp.
+      observedLeft = viewport.scrollLeft;
+      observedTop = viewport.scrollTop;
+      readRows(table);
+    },
+    disconnect() {
+      viewport.removeEventListener("scroll", onScroll);
+      viewport.removeEventListener("focusin", onFocusIn);
+      viewport.removeEventListener("focusout", onFocusOut);
+    },
+  };
+}
+
+function trailingVisibleHeaderIndex(
+  table: HTMLTableElement | null,
+): number | null {
+  const viewport = table?.parentElement;
+  const header = table?.tHead?.rows.item(0);
+  if (!viewport || !header || viewport.clientWidth <= 0) return null;
+
+  const rtl = getComputedStyle(viewport).direction === "rtl";
+  if (
+    (rtl ? -viewport.scrollLeft : viewport.scrollLeft) <= SCROLL_EDGE_TOLERANCE
+  ) {
+    return null;
+  }
+
+  const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
+  const right = left + viewport.clientWidth;
+  let trailingEdge = -Infinity;
+  let index: number | null = null;
+  for (const cell of header.cells) {
+    const bounds = cell.getBoundingClientRect();
+    const visibleWidth =
+      Math.min(right, bounds.right) - Math.max(left, bounds.left);
+    const edge = rtl ? -bounds.left : bounds.right;
+    if (visibleWidth > SCROLL_EDGE_TOLERANCE && edge > trailingEdge) {
+      trailingEdge = edge;
+      index = cell.cellIndex;
+    }
+  }
+  return index;
+}
+
+function previewColumnOffset(
+  viewport: HTMLDivElement,
+  table: HTMLTableElement | null,
+  index: number | null,
+): number {
+  if (!table || index === null) return 0;
+  const cell = table.tHead?.rows.item(0)?.cells.item(index);
+  const viewportWidth = viewport.clientWidth;
+  if (!cell || viewportWidth <= 0) return 0;
+
+  const renderedWidth = table.getBoundingClientRect().width;
+  const layoutWidth = table.offsetWidth;
+  if (renderedWidth <= 0 || layoutWidth <= 0) return 0;
+  // Use the table to remove the dialog's entry scale without relying on offset parents.
+  const layoutPixels = layoutWidth / renderedWidth;
+  const bounds = cell.getBoundingClientRect();
+  const left =
+    (bounds.left - viewport.getBoundingClientRect().left) * layoutPixels +
+    viewport.scrollLeft -
+    viewport.clientLeft;
+  const width = bounds.width * layoutPixels;
+  const rtl = getComputedStyle(viewport).direction === "rtl";
+  const start = rtl ? viewportWidth - (left + width) : left;
+  // An oversized column can only align its leading edge.
+  const distance = Math.min(start, start + width - viewportWidth);
+  if (distance <= SCROLL_EDGE_TOLERANCE) return 0;
+  return (rtl ? -1 : 1) * Math.ceil(distance);
+}
+
+export interface TablePosition {
+  rowIndex: number | null;
+  headerIndex: number | null;
+}
+
+export function tablePosition(table: HTMLTableElement | null): TablePosition {
+  return {
+    rowIndex: visibleBodyRows(table)?.previewRow ?? null,
+    headerIndex: trailingVisibleHeaderIndex(table),
+  };
+}
+
+export function restoreTablePosition(
+  viewport: HTMLDivElement,
+  table: HTMLTableElement | null,
+  opening: TablePosition,
+) {
+  const firstRow = table?.tBodies.item(0)?.rows.item(0);
+  const row =
+    opening.rowIndex === null ? null : table?.rows.item(opening.rowIndex);
+  // Row layout offsets are unaffected by the dialog's opening scale.
+  const top = row && firstRow ? row.offsetTop - firstRow.offsetTop : 0;
+  const left = previewColumnOffset(viewport, table, opening.headerIndex);
+  viewport.scrollTo({ top, left, behavior: "instant" });
+}

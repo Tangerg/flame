@@ -45,6 +45,7 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  wideTable: { id: "wide", title: { en: "Wide table", "zh-CN": "宽表" } },
   unframed: { id: "unframed", title: { en: "Unframed", "zh-CN": "无底色" } },
   copyable: { id: "copyable", title: { en: "With copy action", "zh-CN": "可复制" } },
   columns: { id: "columns", title: { en: "Columns", "zh-CN": "多列" } },

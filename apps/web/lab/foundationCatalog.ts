@@ -2089,6 +2089,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationSelection").then((module) => ({ default: module.SelectionBarExample })),
   },
   {
+    id: "table-reader",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "TableReader", "zh-CN": "表格阅读器 TableReader" },
+    summary: {
+      en: "Scroll to a row or column and expand the table to continue reading there.",
+      "zh-CN": "滚动到一行或一列，放大表格后从原处接着读。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/table-reader.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.compact, views.wideTable, views.scrolling],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.TableReaderExample })),
+  },
+  {
     id: "markdown",
     kind: "component",
     panel: "foundation",

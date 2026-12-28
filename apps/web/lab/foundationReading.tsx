@@ -6,11 +6,13 @@ import {
   Button,
   Callout,
   CodeBlock,
+  copyText,
   EvidenceImage,
   ImageGallery,
   ImageGrid,
   ImageViewport,
   Markdown,
+  TableReader,
   type CalloutKind,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
@@ -130,6 +132,70 @@ export function CodeExample({ variant, locale }: LabExampleProps) {
     >
       {variant === views.long.id ? LONG_CODE : SHORT_CODE}
     </CodeBlock>
+  );
+}
+
+export function TableReaderExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const t = createTranslator({}, locale);
+  const wide = variant === views.wideTable.id;
+  const days = variant === views.scrolling.id ? 60 : 4;
+  const header = wide
+    ? [
+        copy.tableDay,
+        ...Array.from({ length: 13 }, (_, i) => String(i + 6).padStart(2, "0") + ":00"),
+      ]
+    : [copy.tableDay, copy.passengers, copy.bikes];
+  const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" });
+  const rows = Array.from({ length: days }, (_, index) => {
+    const counts = Array.from({ length: 13 }, (_, i) => (index * 23 + i * 17 + 14) % 41);
+    const totals = wide ? counts : [counts.reduce((sum, n) => sum + n, 0), (index * 7) % 19];
+    return [day.format(Date.UTC(2026, 4, index + 1)), ...totals];
+  });
+  return (
+    <TableReader
+      labels={{
+        preview: wide ? copy.passengers : copy.ferryTraffic,
+        content: copy.ferryMeasures,
+        expand: copy.tableZoom,
+        viewFull: copy.tableAll,
+        close: copy.close,
+        rows: (count) => copy.tableRows.replace("{count}", String(count)),
+      }}
+      copy={{
+        label: copy.tableCopy,
+        copiedLabel: t("common.copied"),
+        material: () => [header, ...rows].map((row) => row.join("\t")).join("\n"),
+        write: ({ plainText }) => {
+          observe("copy", rows.length);
+          return copyText(plainText);
+        },
+      }}
+    >
+      <thead>
+        <tr>
+          {header.map((label, index) => (
+            <th key={label} scope="col" data-numeric={wide && index > 0 ? "" : undefined}>
+              {label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([date, ...values]) => (
+          <tr key={date}>
+            <th scope="row" data-numeric="">
+              {date}
+            </th>
+            {values.map((value, index) => (
+              <td key={header[index + 1]} data-numeric="">
+                {value}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </TableReader>
   );
 }
 

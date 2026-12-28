@@ -91,45 +91,17 @@
   display: inline-block;
   margin-inline-start: calc(var(--prose-space) * 4);
 }
-.md-table-container {
-  display: grid;
-  grid-template-columns: minmax(0, max-content);
-  grid-template-rows: auto minmax(0, 1fr);
-  align-items: start;
-  row-gap: var(--prose-space);
-  column-gap: calc(var(--spacing) * 2);
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  min-height: var(--table-min-height, 0px);
-  max-height: min(36rem, 80dvh);
+.md [data-slot="table-reader"] {
   margin-block: calc(var(--prose-space) * 4);
 }
 /* The text of a table starts and ends on the prose edges; its row fills reach past them. */
-:is(.md, .md li) > .md-table-container {
+:is(.md, .md li) > [data-slot="table-reader"] {
   --table-bleed: calc(var(--fs-ui-md) / 2);
-  width: calc(100% + 2 * var(--table-bleed));
-  max-width: none;
   margin-inline: calc(-1 * var(--table-bleed));
 }
-.md-table-container[data-table-actions] {
-  grid-template-rows: minmax(0, 1fr);
-}
-.md-table-container[data-table-actions="beside"] {
-  grid-template-columns: minmax(0, max-content) max-content;
-}
-.md-table-container[data-table-actions="beside"] .md-table-actions {
-  grid-column: 2;
-  grid-row: 1;
-}
-.md-table-container[data-table-actions="header"] > * {
-  grid-area: 1 / 1;
-}
-.md-table-container[data-table-actions="header"] .md-table-actions {
-  z-index: var(--layer-card);
-}
 /* Share the caption line only with the two icon actions. Overflow needs its own labeled row. */
-.md > [data-prose-level]:has(+ .md-table-container:not([data-clipped], [data-table-actions])) {
+.md
+  > [data-prose-level]:has(+ [data-slot="table-reader"]:not([data-clipped], [data-table-actions])) {
   min-block-size: var(--table-action-size);
   /* A heading with dir=auto can read in the opposite direction from its table. */
   padding-right: var(--table-space-right, var(--table-action-space));
@@ -140,126 +112,16 @@
   --table-space-right: 0px;
   --table-space-left: var(--table-action-space);
 }
-.md > [data-prose-level] + .md-table-container:not([data-clipped], [data-table-actions]) {
+.md > [data-prose-level] + [data-slot="table-reader"]:not([data-clipped], [data-table-actions]) {
   margin-block-start: 0;
-  row-gap: calc(2 * var(--prose-space));
+  --table-row-gap: calc(2 * var(--prose-space));
+  --table-actions-offset: 0px;
 }
 .md
   > [data-prose-level]
-  + .md-table-container:not([data-clipped], [data-table-actions])
-  > .md-table-actions {
+  + [data-slot="table-reader"]:not([data-clipped], [data-table-actions])
+  > [data-slot="table-reader-actions"] {
   margin-block-start: calc(-1 * var(--table-action-size));
-  padding-block-start: 0;
-  pointer-events: auto;
-}
-.md-table-scroller {
-  /* Reserve room for short labels and values as the reading pane narrows. */
-  --table-column-limit: clamp(12em, 100cqi - 18em, 40ch);
-  align-self: stretch;
-  min-width: 0;
-  min-height: 0;
-  max-width: 100%;
-  max-height: min(32rem, 66dvh);
-  overflow: auto;
-  /* WebKit can paint past overflow at a fractional sticky-header edge. */
-  clip-path: inset(0);
-  overscroll-behavior: contain auto;
-}
-.md-table-scroller > table {
-  inline-size: max-content;
-  margin: 0;
-  font-size: var(--fs-ui-md);
-  line-height: var(--leading-body);
-}
-@container conversation (width >= 480px) {
-  /* Adjacent actions need the intrinsic table width to know when to move away on resize. */
-  .md-table-container:not([data-table-actions="beside"]) .md-table-scroller > table {
-    inline-size: fit-content;
-  }
-  .md-table-scroller > table > tbody > tr > td:not(.md-table-cell-numeric) {
-    min-inline-size: 7em;
-  }
-}
-.md-table-scroller > table > :is(thead, tbody, tfoot) > tr > :is(th, td) {
-  padding: 0.5em;
-}
-.md-table-scroller[data-has-overflow-y] > table > :is(thead, tbody, tfoot) > tr > :last-child {
-  padding-inline-end: 1em;
-}
-.md-table-scroller[data-has-overflow-x] > table > tbody > tr:last-child > td {
-  padding-block-end: 1em;
-}
-:is(.md-table-scroller, .md-table-preview)
-  > table
-  > :is(thead, tbody, tfoot)
-  > tr
-  > :is(th, td):not(.md-table-cell-numeric) {
-  max-inline-size: var(--table-column-limit, min(40ch, 65cqi));
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-.md-table-actions {
-  display: flex;
-  justify-self: end;
-  gap: calc(var(--spacing) * 0.5);
-  padding-top: calc(var(--spacing) * 0.5);
-  opacity: 0;
-  pointer-events: none;
-  user-select: none;
-  transition: opacity var(--polish-fast);
-}
-.md-table-container[data-clipped] .md-table-actions {
-  justify-self: stretch;
-  justify-content: flex-end;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.md-table-row-count {
-  margin-inline-end: auto;
-  color: var(--muted);
-  font-size: var(--fs-ui-sm);
-  font-variant-numeric: tabular-nums;
-}
-.md-table-container[data-clipped] .md-table-actions,
-.md-table-container:focus-within .md-table-actions {
-  opacity: 1;
-  pointer-events: auto;
-}
-@media (hover: hover) {
-  .md > [data-prose-level]:hover + .md-table-container .md-table-actions,
-  .md-table-container:hover .md-table-actions {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-.md table .md-table-cell-numeric {
-  min-width: calc(3ch + var(--spacing) * 6);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.md-table-preview {
-  width: max-content;
-}
-.md-table-preview > table {
-  min-width: max-content;
-}
-.md-table-scroller > table > thead,
-.md-table-preview > table > thead {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: var(--layer-card);
-}
-.md-table-scroller > table > thead {
-  background-color: var(--color-canvas);
-}
-@media (forced-colors: none) {
-  /* WebKit counts a protruding header pseudo-element in the scroll height. */
-  .md-table-scroller[data-overflow-y-start] > table > thead {
-    box-shadow: 0 7px 7px -3px var(--color-canvas);
-  }
-}
-.md-table-preview > table > thead {
-  background-color: var(--overlay);
 }
 
 .md .katex-display {

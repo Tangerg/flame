@@ -299,6 +299,7 @@ export {
   scrollWithHorizontalArrow,
   trackHorizontalScroll,
 } from "./scroll-region";
+export { useScrollReach } from "./scroll-reach";
 export { ScrollFrame } from "./scroll-frame";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
 export { Flow, type FlowProps } from "./flow";
@@ -369,6 +370,7 @@ export {
   type SortDirection,
   type TableProps,
 } from "./table";
+export { TableReader, type TableReaderProps } from "./table-reader";
 export {
   NumberMatrix,
   useNumberMatrix,

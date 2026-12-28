@@ -1,7 +1,6 @@
 import { type ComponentPropsWithoutRef, type KeyboardEvent } from "react";
-import { scrollWithHorizontalArrow } from "@flame/ui";
+import { scrollWithHorizontalArrow, useScrollReach } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 export function MarkdownMath({ children, onKeyDown, ...props }: ComponentPropsWithoutRef<"span">) {
   const t = useT();
   const scroll = useScrollReach().props;
