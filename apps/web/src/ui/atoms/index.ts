@@ -2,7 +2,6 @@ export { DataError } from "@/ui/atoms/data-error";
 export { FailureDetails } from "@/ui/atoms/failure-details";
 export { TranscriptMark } from "@/ui/atoms/transcript-mark";
 export { TextLink } from "@/ui/atoms/text-link";
-export { reveal } from "@/ui/atoms/reveal";
 export { HiddenFileInput } from "@/ui/atoms/hidden-file-input";
 export { Loader } from "@/ui/atoms/loader";
 export { ScrollArea } from "@/ui/atoms/scroll-area";

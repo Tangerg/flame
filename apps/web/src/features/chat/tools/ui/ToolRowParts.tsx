@@ -2,41 +2,22 @@ import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName, type ToolDetail } from "@/features/agent/public/messagePresentation";
-import { reveal } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
-import { vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
+import { actionVisibility, vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
 import { useMemo, type ReactNode } from "react";
 import { useT, labelText, type Translate } from "@/lib/i18n/index";
-import { type AsyncFeedback, useAsyncFeedback } from "@/lib/useAsyncFeedback";
+import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { failureText } from "@/lib/rpcErrors";
 import { lookupToolViewOpenerOwner, TOOL_VIEW_OPENER } from "@/features/chat/public/tools/types";
 import { reportPluginError } from "@/extensions/errors";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { hasToolArguments } from "@/features/chat/tools/application/toolInspectorModel";
 import { toolCardViewOpener } from "@/features/chat/tools/application/toolCardModel";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   failure: { flexShrink: 0, color: color.dangerSoftForeground },
   unknown: { flexShrink: 0, color: color.warningSoftForeground },
-  failureLine: {
-    marginTop: space.s0_5,
-    marginLeft: space.s6,
-    overflowWrap: "anywhere",
-    color: color.foreground,
-  },
-  preWrap: { whiteSpace: "pre-wrap" },
-  actions: {
-    display: "flex",
-    flexShrink: 0,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: space.s0_5,
-  },
 });
-
-export function ToolRowActions({ children }: { children: ReactNode }) {
-  return <span {...stylex.props(styles.actions)}>{children}</span>;
-}
 
 export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
   const t = useT();
@@ -65,27 +46,6 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
     case "ok":
       return null;
   }
-}
-
-export function ToolActionFailureLine({
-  feedback,
-  summaryId,
-}: {
-  feedback: AsyncFeedback;
-  summaryId: string;
-}) {
-  if (feedback.state !== "error") return null;
-  return (
-    <p
-      data-slot="tool-action-error"
-      data-copyable=""
-      role="alert"
-      aria-describedby={summaryId}
-      {...stylex.props(styles.failureLine, styles.preWrap, typeStep.uiSm)}
-    >
-      {feedback.reason}
-    </p>
-  );
 }
 
 /** What the copy control of a row takes: the command, the file, or what another origin's tool was given. */
@@ -139,7 +99,7 @@ export function useToolRowActions(
           aria-label={label}
           aria-describedby={summaryId}
           onClick={({ currentTarget }) => open(currentTarget)}
-          className={stylex.props(reveal.shown).className}
+          className={stylex.props(actionVisibility.shown).className}
           variant="ghost"
           isIconOnly
           size="sm"
@@ -157,7 +117,7 @@ export function useToolRowActions(
         {...copy}
         data-reveal="hover"
         copiedLabel={t("common.copied")}
-        className={stylex.props(reveal.shown).className}
+        className={stylex.props(actionVisibility.shown).className}
       />,
     );
   return { actions, feedback };

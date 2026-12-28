@@ -37,22 +37,24 @@ import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMen
 import { MessageEditor } from "@/features/chat/message/ui/MessageEditor";
 import { renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
 import { isAttached, MessageAttachments } from "@/features/chat/message/ui/MessageAttachments";
-import { SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import { type StandaloneToolResultFor } from "@/features/chat/public/tools/rendering";
 import {
   MessageVisibleMaterialOwner,
   MessageVisibleMaterialProvider,
   useVisibleActionMaterialization,
 } from "@/features/chat/message/ui/messageVisibleMaterial";
-import { reveal } from "@/ui/index";
 import { KEEPS_LINES, useStepResize } from "@/ui/atoms/use-step-resize";
-import { Button, quoteSourceProps, SentMessage, Tooltip } from "@flame/ui";
+import { actionVisibility, Button, quoteSourceProps, SentMessage, Tooltip } from "@flame/ui";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
 import { RunRecovery } from "@/features/chat/message/ui/RunRecovery";
 import { TurnChanges } from "@/features/chat/message/ui/TurnChanges";
-import { transcriptSourceScope, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
+import {
+  SETTLED_APPROVAL_SLOT,
+  transcriptSourceScope,
+  TRANSCRIPT_MESSAGE_ITEM,
+} from "@/ui/agent/transcript-source";
 
 /** Opens a sent message for changes, and holds them until it is sent again or they are given up. */
 function useMessageEdit(sessionId: string, { message, runOwner }: TranscriptRow) {
@@ -322,7 +324,7 @@ function MessageBlockInner({
       {...transcriptSourceScope(sessionId, ctx.childRunId)}
       {...focusReclaim}
       {...stylex.props(
-        !isUser && reveal.host,
+        !isUser && actionVisibility.host,
         messageStyles.column,
         isUser && messageStyles.columnUser,
       )}
@@ -333,7 +335,11 @@ function MessageBlockInner({
       {isUser ? (
         <>
           <div
-            {...stylex.props(reveal.host, messageStyles.prompt, edited && messageStyles.promptOpen)}
+            {...stylex.props(
+              actionVisibility.host,
+              messageStyles.prompt,
+              edited && messageStyles.promptOpen,
+            )}
           >
             <div {...stylex.props(messageStyles.promptContent)}>
               {attached.length > 0 && !edited && (
@@ -403,6 +409,6 @@ export const MessageBlock = memo(MessageBlockInner);
 const MESSAGE_QUOTE_SOURCE = quoteSourceProps({ kind: "message" });
 
 const ACTIONS_VISIBILITY = {
-  hover: reveal.shown,
+  hover: actionVisibility.shown,
   pinned: messageStyles.actionsPinned,
 } as const satisfies Record<Exclude<MessageActionsVisibility, "absent">, unknown>;

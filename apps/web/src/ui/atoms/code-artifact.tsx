@@ -1,11 +1,17 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState, type ReactNode, type Ref } from "react";
-import { ARTIFACT_SURFACE, CodeActions, CodeBody, CodeCaption, CodeFrame } from "@flame/ui";
+import {
+  actionVisibility,
+  ARTIFACT_SURFACE,
+  CodeActions,
+  CodeBody,
+  CodeCaption,
+  CodeFrame,
+} from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { clsx } from "clsx";
 import { edge, space } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
-import { reveal } from "@/ui/atoms/reveal";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
 import { StreamText } from "@/ui/atoms/stream-text";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
@@ -134,7 +140,10 @@ export function CodeArtifact({
         plainOutput && styles.outputFrame,
         scrollLabel !== undefined && styles.embedded,
       ]}
-      className={clsx("code-artifact", plainOutput && stylex.props(reveal.host).className)}
+      className={clsx(
+        "code-artifact",
+        plainOutput && stylex.props(actionVisibility.host).className,
+      )}
     >
       {plainOutput ? (
         <>
@@ -145,7 +154,7 @@ export function CodeArtifact({
             copyable={copyable}
             data-markdown-copy="exclude"
             data-reveal="hover"
-            className={stylex.props(styles.outputActions, reveal.shown).className}
+            className={stylex.props(styles.outputActions, actionVisibility.shown).className}
           />
         </>
       ) : (

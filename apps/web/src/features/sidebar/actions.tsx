@@ -4,8 +4,8 @@ import { useRef } from "react";
 import { formatHotkey, parseHotkey } from "@tanstack/hotkeys";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { AgentRow } from "@/ui/agent/index";
-import { Icon, reveal } from "@/ui/index";
-import { HoverTrack, Kbd, vocab, Dropdown } from "@flame/ui";
+import { Icon } from "@/ui/index";
+import { actionVisibility, HoverTrack, Kbd, vocab, Dropdown } from "@flame/ui";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
@@ -46,7 +46,7 @@ function ResourcesMenu() {
     >
       <AgentRow
         icon="library"
-        trailing={<Icon name="chevron-down" size="xs" {...stylex.props(reveal.shown)} />}
+        trailing={<Icon name="chevron-down" size="xs" {...stylex.props(actionVisibility.shown)} />}
         ref={trigger}
       >
         {t("sidebar.action.resources")}
@@ -106,7 +106,7 @@ function SidebarActions() {
         aria-keyshortcuts={hotkey && !("code" in hotkey) ? formatHotkey(hotkey) : undefined}
         trailing={
           shortcut && (
-            <Kbd variant="light" {...stylex.props(reveal.shown)}>
+            <Kbd variant="light" {...stylex.props(actionVisibility.shown)}>
               {shortcut}
             </Kbd>
           )

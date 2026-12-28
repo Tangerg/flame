@@ -8,7 +8,6 @@ import {
 } from "./scenarios/workspaceFixtureStates";
 import { businessMessages as messages } from "./businessMessages";
 import {
-  activityVariants,
   attachmentVariants,
   composerVariants,
   launcherVariants,
@@ -76,18 +75,6 @@ export const businessStories: readonly LabStory[] = [
     variants: navigationVariants,
     load: () =>
       import("./businessNavigation").then((module) => ({ default: module.NavigationExample })),
-  },
-  {
-    kind: "component",
-    panel: "business",
-    id: "business-activity",
-    ...messages.stories.activity,
-    group: messages.groups.conversation,
-    source: "apps/web/src/ui/agent/activity-disclosure.tsx",
-    ...READING_PREVIEW,
-    variants: activityVariants,
-    load: () =>
-      import("./businessActivity").then((module) => ({ default: module.ActivityExample })),
   },
   {
     kind: "component",

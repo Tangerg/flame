@@ -19,13 +19,6 @@ export const businessMessages = {
         en: "Select local rows and inspect details, disabled controls and long names.",
       },
     },
-    activity: {
-      title: { "zh-CN": "活动详情", en: "Activity disclosure" },
-      summary: {
-        "zh-CN": "真实展开组件的行式、卡片、进度和失败展示。",
-        en: "Exercise the production line, card, progress and failure presentations.",
-      },
-    },
     composer: {
       title: { "zh-CN": "输入区选择器", en: "Composer chip" },
       summary: {
@@ -89,10 +82,7 @@ export const businessMessages = {
     default: { "zh-CN": "默认", en: "Default" },
     details: { "zh-CN": "详情", en: "Details" },
     disabled: { "zh-CN": "禁用", en: "Disabled" },
-    line: { "zh-CN": "行式", en: "Line" },
-    card: { "zh-CN": "卡片", en: "Card" },
     short: { "zh-CN": "短内容", en: "Short content" },
-    progress: { "zh-CN": "进度", en: "Progress" },
     failure: { "zh-CN": "失败", en: "Failure" },
     compact: { "zh-CN": "窄容器", en: "Narrow container" },
     pending: { "zh-CN": "读取中", en: "Reading" },
@@ -123,16 +113,6 @@ export const businessMessages = {
       "zh-CN": "整理跨模块依赖关系并逐项检查任务中产生的文件修改",
       en: "Review cross-module dependencies and every file changed during this task",
     },
-    activity: { "zh-CN": "检查工作区", en: "Inspect workspace" },
-    activityDetail: { "zh-CN": "读取已记录的结果", en: "Read captured results" },
-    activityBody: {
-      "zh-CN": "已读取组件接口、主题令牌与交互约束。\n示例内容保留换行，展开后可以选择文字。",
-      en: "Component interfaces, theme tokens and interaction contracts were read.\nThis sample preserves line breaks and supports text selection.",
-    },
-    activityFailure: {
-      "zh-CN": "示例读取失败。\n  workspace/example.tsx\n  原始详情仍由生产组件展示。",
-      en: "The sample read failed.\n  workspace/example.tsx\n  The production component retains the captured details.",
-    },
     referenceAnswer: {
       "zh-CN":
         '# 带来源的结论\n\n已确认的观察支持当前结论。[^来源] 阅读[来源说明](https://example.test/contract "查看来源说明")可以了解上下文。\n\n继续比较材料时，再次引用同一份来源。[^来源] 返回后仍应停留在选中的这处引用。',
@@ -154,7 +134,6 @@ export const businessMessages = {
         "After comparing the material, return to the answer and continue the current work. Retain confirmed observations, identify what remains unknown and keep the relationship between source and conclusion clear. Return links should be recognizable before hovering over them. Narrow windows and larger text must retain the full note and each distinct return path. The reader can then use the same source to check another part of the answer without starting the task over.",
       ].join("\n\n"),
     },
-    progress: { "zh-CN": "示例进度", en: "Sample progress" },
     modelChoice: { "zh-CN": "选择示例模型", en: "Choose a sample model" },
     localModel: { "zh-CN": "本地示例模型", en: "Local sample model" },
     reasoningModel: { "zh-CN": "推理示例模型", en: "Reasoning sample model" },

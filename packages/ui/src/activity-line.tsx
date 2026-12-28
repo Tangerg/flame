@@ -1,181 +1,507 @@
 import * as stylex from "@stylexjs/stylex";
-import { ChevronDown } from "@flame/icons/react";
-import { useState, type ReactNode } from "react";
+import { ChevronDown, PanelRight } from "@flame/icons/react";
+import { clsx } from "clsx";
+import {
+  useId,
+  useLayoutEffect,
+  useState,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { actionVisibility } from "./action-visibility";
+import { ActivityText, type ActivityValue } from "./activity-text";
 import { ButtonPrimitive } from "./button-primitive";
+import { ContentVisibility } from "./content-visibility";
 import { Disclosure } from "./disclosure";
-import { FileName } from "./file-name";
+import { useClippedPath } from "./file-path";
+import { handoffFocus } from "./focus";
 import { Icon, type IconGlyph } from "./font-scale";
 import { Spinner } from "./spinner";
-import { color, leading, motion, radius, space, type } from "./tokens.stylex";
+import { color, leading, motion, space, type } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { toneInk } from "./tone-ink";
 import { vocab } from "./vocabulary";
 
-const styles = stylex.create({
-  line: {
-    "--activity-ink": color.muted,
-    display: "flex",
-    alignItems: "center",
-    gap: space.s2,
-    width: "fit-content",
-    maxWidth: "100%",
-    minWidth: 0,
-    minHeight: "max(var(--control-height-sm), var(--control-target-min))",
-    color: color.muted,
-    lineHeight: leading.snug,
-  },
-  opens: {
-    "--activity-ink": {
-      default: color.muted,
-      ":hover": { default: null, "@media (hover: hover)": color.foreground },
-      ':is([aria-expanded="true"])': color.foreground,
-    },
-    padding: 0,
-    borderWidth: 0,
-    borderRadius: radius.xs,
-    font: "inherit",
-    textAlign: "start",
-    backgroundColor: "transparent",
-  },
-  mark: { flexShrink: 0 },
-  label: {
-    flexShrink: 0,
-    maxWidth: "60%",
-    color: "var(--activity-ink)",
-    transitionProperty: "color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
-  },
-  alone: { flexShrink: 1, maxWidth: "none" },
-  detail: { minWidth: 0, flexShrink: 1 },
-  file: { display: "flex", color: color.foreground },
-  status: { flexShrink: 0 },
-  chevron: {
-    flexShrink: 0,
-    transitionProperty: "rotate",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
-  },
-  open: { rotate: "180deg" },
-  // Under the label, not under the mark.
-  body: {
-    minWidth: 0,
-    paddingInlineStart: `calc(var(--icon-md, 16px) + ${space.s2})`,
-    paddingBlock: `${space.s1} ${space.s2}`,
-    color: color.muted,
+const HEIGHT = "max(var(--control-height-md), var(--control-target-min))";
+const NARROW = "@container activity (width < 22rem)";
+
+export const activityLine = stylex.create({
+  row: { minHeight: HEIGHT, lineHeight: leading.body },
+  openingText: {
+    minHeight: HEIGHT,
+    paddingBlock: `calc((${HEIGHT} - 1lh) / 2)`,
   },
 });
 
-const isCut = (line: Element) =>
-  [...line.querySelectorAll("span, bdi")].some(
-    ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
-  );
+const styles = stylex.create({
+  header: {
+    display: "flex",
+    minWidth: 0,
+    alignItems: "center",
+    containerType: "inline-size",
+    containerName: "activity",
+    "--activity-ink": { default: color.muted, ":hover": color.foreground },
+    "--activity-detail": {
+      default: color.foregroundFaint,
+      ":hover": color.muted,
+    },
+  },
+  current: {
+    "--activity-ink": color.foreground,
+    "--activity-detail": color.muted,
+  },
+  trigger: {
+    display: "flex",
+    minWidth: 0,
+    flex: 1,
+    alignItems: "center",
+    paddingBlock: space.s0_5,
+    paddingInlineEnd: space.s1,
+    paddingInlineStart: 0,
+    textAlign: "start",
+    gap: space.s2,
+    color: "var(--activity-ink)",
+    borderWidth: 0,
+    backgroundColor: "transparent",
+  },
+  mark: {
+    position: "relative",
+    display: "grid",
+    placeItems: "center",
+    flexShrink: 0,
+    height: "var(--icon-md, 16px)",
+    width: "var(--icon-md, 16px)",
+    "::before": {
+      content: '""',
+      position: "absolute",
+      insetBlock: 0,
+      insetInlineStart: `calc(-1 * ${space.s1_5})`,
+      borderInlineStartWidth: "2px",
+      borderInlineStartStyle: "solid",
+      borderRadius: 999,
+      borderInlineStartColor: {
+        default: "var(--focus)",
+        "@media (forced-colors: active)": "Highlight",
+      },
+      opacity: {
+        default: "var(--activity-focus, 0)",
+        ":is([data-slot='activity-trigger']:focus-visible > *)": 1,
+      },
+    },
+  },
+  words: {
+    display: "flex",
+    minWidth: 0,
+    alignItems: "center",
+    flexWrap: { default: "nowrap", [NARROW]: "wrap" },
+    gap: space.s2,
+    rowGap: 0,
+  },
+  subject: {
+    display: "flex",
+    minWidth: 0,
+    alignItems: "center",
+    gap: space.s2,
+  },
+  phrase: { display: "flex", minWidth: 0, maxWidth: "100%" },
+  verb: { flexShrink: 0, maxWidth: "60%" },
+  detail: { color: "var(--activity-detail)", lineHeight: leading.snug },
+  full: { width: "100%" },
+  status: {
+    display: { default: "flex", ":empty": "none" },
+    flexShrink: 0,
+    alignItems: "center",
+    flexWrap: "wrap",
+    maxWidth: "100%",
+    overflowWrap: "anywhere",
+    gap: space.s1_5,
+    rowGap: 0,
+    color: color.foregroundFaint,
+    fontVariantNumeric: "tabular-nums",
+  },
+  note: {
+    minWidth: 0,
+    flex: "1 1 0",
+    color: color.foregroundFaint,
+    display: { default: "block", [NARROW]: "none" },
+  },
+  side: {
+    display: "flex",
+    flexShrink: 0,
+    marginInlineEnd:
+      "calc(var(--spacing) + (var(--control-height-sm) - var(--icon-md)) / 2)",
+  },
+  chevron: {
+    flexShrink: 0,
+    marginInlineStart: `calc(-1 * ${space.s1})`,
+    color: color.foregroundFaint,
+    transitionProperty: "rotate",
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.easeState,
+  },
+  closed: { rotate: "-90deg" },
+  actions: {
+    display: { default: "flex", ":empty": "none" },
+    alignItems: "center",
+    flexShrink: 0,
+    gap: space.s0_5,
+    paddingInlineStart: space.s0_5,
+    paddingInlineEnd: space.s2,
+  },
+  body: {
+    minWidth: 0,
+    paddingInlineStart: `calc(var(--icon-md, 16px) + ${space.s2})`,
+    paddingBlock: space.s1_5,
+  },
+  path: {
+    userSelect: "text",
+    display: "block",
+    marginBlockEnd: space.s1_5,
+    color: color.foregroundFaint,
+  },
+});
 
-export interface ActivityLineProps {
-  /** What goes on now has none: a spinner turns in its place. */
+type Text = string | ActivityValue;
+type Tone = "default" | "warning" | "danger";
+type FrameProps = Omit<ComponentPropsWithoutRef<"div">, "children">;
+
+interface Heading {
   icon?: IconGlyph;
-  /** What was done. */
-  label: string;
-  /** What it was done to, such as a command. */
-  detail?: string;
-  /** Sets the detail in the type of code. */
-  isCode?: boolean;
-  /** The file it was done to, in place of a detail. It goes by its name. */
-  path?: string;
-  /** How it stands, unless that is as usual. */
-  status?: string;
-  tone?: "default" | "warning" | "danger";
-  /** What the line opens. */
-  children?: ReactNode;
+  label: Text;
+  detail?: Text;
+  status?: ReactNode;
+  tone?: Tone;
+  actions?: ReactNode;
+  summaryId?: string;
 }
 
-/** One line for something an agent did on the way to its reply. */
+export type ActivityLineProps = FrameProps &
+  Heading & {
+    notice?: ReactNode;
+    children?: ReactNode;
+  } & (
+    | { open: boolean; onOpenChange(open: boolean): void }
+    | { open?: never; onOpenChange?: never }
+  );
+
+export interface ActivityGroupProps {
+  icon: IconGlyph;
+  label: string;
+  status?: ReactNode;
+  autoOpen?: boolean;
+  reveal?: boolean;
+  children: ReactNode;
+}
+
+export interface ActivityLinkProps extends FrameProps {
+  icon: IconGlyph;
+  label: string;
+  name: string;
+  note?: string;
+  status?: ReactNode;
+  current?: boolean;
+  actions?: ReactNode;
+  onOpen(origin: HTMLElement): void;
+}
+
+const text = (part: Text) => (typeof part === "string" ? part : part.value);
+const pathOf = (part?: Text) =>
+  typeof part === "object" && part.kind === "path" ? part.value : undefined;
+const clipped = (row: Element) =>
+  Array.from(row.querySelectorAll("span,bdi")).some(
+    (el) =>
+      el.scrollWidth > el.clientWidth &&
+      getComputedStyle(el).textOverflow === "ellipsis",
+  );
+
+function leaveToLine(controls: HTMLElement | null) {
+  if (!controls) return;
+  const line = controls.parentElement?.querySelector<HTMLElement>(
+    '[data-slot="activity-trigger"]',
+  );
+  return () => void handoffFocus(controls, line);
+}
+
+type Destination = Pick<ActivityLinkProps, "current" | "note" | "onOpen">;
+
+function ActivityHeader({
+  icon,
+  label,
+  detail,
+  status,
+  actions,
+  tone = "default",
+  summaryId,
+  expanded,
+  link,
+  pathRef,
+}: Heading & {
+  expanded?: boolean;
+  link?: Destination;
+  pathRef?: Ref<HTMLSpanElement>;
+}) {
+  const full = [text(label), detail && text(detail), link?.note]
+    .filter(Boolean)
+    .join(" ");
+  const words = (
+    <>
+      <span
+        aria-hidden
+        data-slot="activity-mark"
+        {...stylex.props(styles.mark, toneInk[tone])}
+      >
+        {icon ? <Icon glyph={icon} /> : <Spinner size="sm" color="current" />}
+      </span>
+      <span {...stylex.props(styles.words)}>
+        <span {...stylex.props(styles.subject)}>
+          <span
+            data-slot="activity-label"
+            {...stylex.props(styles.phrase, !!detail && styles.verb)}
+          >
+            <ActivityText
+              value={label}
+              styles={styles.full}
+              wrap={expanded && !pathOf(detail)}
+            />
+          </span>
+          {detail && (
+            <span
+              {...stylex.props(
+                styles.phrase,
+                !link && !pathOf(detail) && styles.detail,
+              )}
+            >
+              <ActivityText value={detail} ref={pathRef} styles={styles.full} />
+            </span>
+          )}
+        </span>
+        {status != null && (
+          <span
+            {...stylex.props(
+              styles.status,
+              tone !== "default" && toneInk[tone],
+            )}
+          >
+            {status}
+          </span>
+        )}
+      </span>
+      {link ? (
+        <>
+          <span {...stylex.props(styles.note, vocab.truncate)}>
+            {link.note}
+          </span>
+          <span
+            aria-hidden
+            data-reveal={link.current ? undefined : "hover"}
+            {...stylex.props(
+              styles.side,
+              !link.current && actionVisibility.shown,
+            )}
+          >
+            <Icon glyph={PanelRight} />
+          </span>
+        </>
+      ) : (
+        expanded !== undefined && (
+          <Icon
+            glyph={ChevronDown}
+            size="xs"
+            {...stylex.props(styles.chevron, !expanded && styles.closed)}
+          />
+        )
+      )}
+    </>
+  );
+  const props = {
+    id: summaryId,
+    "data-slot": "activity-trigger",
+    "data-chrome-focus": "",
+    ...stylex.props(styles.trigger, type.uiMd, activityLine.row),
+  };
+  return (
+    <div
+      data-slot="activity-header"
+      {...stylex.props(
+        styles.header,
+        actionVisibility.host,
+        link?.current && styles.current,
+      )}
+    >
+      <Tooltip canOpen={clipped}>
+        {link ? (
+          <ButtonPrimitive
+            {...props}
+            aria-current={link.current || undefined}
+            onClick={({ currentTarget }) => link.onOpen(currentTarget)}
+          >
+            {words}
+          </ButtonPrimitive>
+        ) : expanded !== undefined ? (
+          <Disclosure.Trigger render={<ButtonPrimitive />} {...props}>
+            {words}
+          </Disclosure.Trigger>
+        ) : (
+          <div {...props} data-copyable="" tabIndex={-1}>
+            {words}
+          </div>
+        )}
+        <Tooltip.Content placement="top start">
+          <span aria-hidden dir="auto">
+            {full}
+          </span>
+        </Tooltip.Content>
+      </Tooltip>
+      {actions && (
+        <div
+          ref={leaveToLine}
+          data-focus-inset=""
+          {...stylex.props(styles.actions)}
+        >
+          {actions}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ActivityBody({
+  open,
+  children,
+}: {
+  open: boolean;
+  children: ReactNode;
+}) {
+  const [revealed, setRevealed] = useState(open);
+  if (open && !revealed) setRevealed(true);
+  return revealed ? (
+    <ContentVisibility visible={open}>{children}</ContentVisibility>
+  ) : null;
+}
+
 export function ActivityLine({
   icon,
   label,
   detail,
-  isCode,
-  path,
-  status,
   tone = "default",
+  status,
+  actions,
+  summaryId,
+  notice,
+  open: controlled,
+  onOpenChange,
   children,
+  className,
+  ...props
 }: ActivityLineProps) {
-  const [isOpen, setOpen] = useState(false);
-  const line = (
-    <>
-      {icon ? (
-        <Icon glyph={icon} {...stylex.props(styles.mark, toneInk[tone])} />
-      ) : (
-        <Spinner size="sm" color="current" {...stylex.props(styles.mark)} />
-      )}
-      <span
-        {...stylex.props(
-          styles.label,
-          vocab.truncate,
-          !detail && !path && styles.alone,
-        )}
-      >
-        {label}
-      </span>
-      {path && (
-        <span {...stylex.props(styles.detail, styles.file)}>
-          <FileName path={path} />
-        </span>
-      )}
-      {detail && (
-        <span
-          dir="auto"
-          {...stylex.props(
-            styles.detail,
-            vocab.truncate,
-            isCode && [vocab.mono, type.code],
-          )}
-        >
-          {detail}
-        </span>
-      )}
-      {status && (
-        <span {...stylex.props(styles.status, toneInk[tone])}>{status}</span>
-      )}
-    </>
+  const ownId = useId();
+  const id = summaryId ?? ownId;
+  const [local, setLocal] = useState(false);
+  const expandable = children != null && typeof children !== "boolean";
+  const open = expandable && (controlled ?? local);
+  const { pathRef, expandedPath } = useClippedPath(
+    open ? pathOf(detail) : undefined,
   );
-  const whole = [label, path ?? detail].filter(Boolean).join(" ");
   return (
     <Disclosure.Root
-      open={isOpen}
-      onOpenChange={setOpen}
-      disabled={!children}
+      {...props}
+      open={open}
+      onOpenChange={onOpenChange ?? setLocal}
+      disabled={!expandable}
       data-slot="activity"
+      data-tone={tone}
+      className={clsx(stylex.props(vocab.min).className, className)}
     >
-      <Tooltip canOpen={isCut}>
-        {children ? (
-          <Disclosure.Trigger
-            render={<ButtonPrimitive />}
-            {...stylex.props(styles.line, styles.opens, type.uiMd)}
-          >
-            {line}
-            <Icon
-              glyph={ChevronDown}
-              size="xs"
-              {...stylex.props(styles.chevron, isOpen && styles.open)}
-            />
-          </Disclosure.Trigger>
-        ) : (
-          <div data-copyable="" {...stylex.props(styles.line, type.uiMd)}>
-            {line}
+      <ActivityHeader
+        icon={icon}
+        label={label}
+        detail={detail}
+        tone={tone}
+        status={status}
+        actions={actions}
+        summaryId={id}
+        expanded={expandable ? open : undefined}
+        pathRef={pathRef}
+      />
+      {notice}
+      {expandable && (
+        <Disclosure.Content
+          keepMounted
+          inert={!open}
+          aria-hidden={!open || undefined}
+          role="region"
+          aria-labelledby={id}
+        >
+          <div {...stylex.props(styles.body)}>
+            <ActivityBody open={open}>
+              {expandedPath && (
+                <ActivityText
+                  value={{ kind: "path", value: expandedPath }}
+                  styles={styles.path}
+                  wrap
+                />
+              )}
+              {children}
+            </ActivityBody>
           </div>
-        )}
-        <Tooltip.Content placement="top start">
-          <span aria-hidden="true" dir="auto">
-            {whole}
-          </span>
-        </Tooltip.Content>
-      </Tooltip>
-      {children && (
-        <Disclosure.Content>
-          <div {...stylex.props(styles.body)}>{children}</div>
         </Disclosure.Content>
       )}
     </Disclosure.Root>
+  );
+}
+
+export function ActivityGroup({
+  icon,
+  label,
+  status,
+  autoOpen = false,
+  reveal = false,
+  children,
+}: ActivityGroupProps) {
+  const [pinned, setPinned] = useState<boolean>();
+  useLayoutEffect(() => {
+    if (reveal) setPinned(true);
+  }, [reveal]);
+  const open = reveal || (pinned ?? autoOpen);
+  return (
+    <ActivityLine
+      icon={icon}
+      label={label}
+      status={open ? undefined : status}
+      open={open}
+      onOpenChange={setPinned}
+    >
+      <div onFocusCapture={() => setPinned(true)}>{children}</div>
+    </ActivityLine>
+  );
+}
+
+export function ActivityLink({
+  icon,
+  label,
+  name,
+  note,
+  current,
+  actions,
+  status,
+  onOpen,
+  ...props
+}: ActivityLinkProps) {
+  return (
+    <div
+      {...props}
+      data-slot="activity-link"
+      className={clsx(stylex.props(vocab.min).className, props.className)}
+    >
+      <ActivityHeader
+        icon={icon}
+        label={label}
+        detail={name}
+        status={status}
+        actions={actions}
+        link={{ note, current, onOpen }}
+      />
+    </div>
   );
 }

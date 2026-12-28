@@ -3,13 +3,6 @@ export {
   useAgentNotificationLayer,
   useAgentShellElement,
 } from "@/ui/agent/app-shell";
-export {
-  activityLine,
-  AgentActivityBody,
-  AgentActivityDisclosure,
-  AgentActivityLink,
-  SETTLED_APPROVAL_SLOT,
-} from "@/ui/agent/activity-disclosure";
 export { ArrivingText } from "@/ui/agent/arriving-text";
 export { AgentComposerChip, composerControl } from "@/ui/agent/composer-chip";
 export {
@@ -34,7 +27,6 @@ export {
 } from "@/ui/agent/context-dock";
 export { AgentRow } from "@/ui/agent/navigation-row";
 export { AgentStatusPill } from "@/ui/agent/status-pill";
-export { ToolText } from "@/ui/agent/tool-text";
 export { AgentDockToggle, AgentSurfaceHeader } from "@/ui/agent/surface-header";
 export { AgentWorkspaceView } from "@/ui/agent/workspace-view";
 export { AgentJumpToBottom } from "@/ui/agent/jump-to-bottom";

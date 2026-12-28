@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type RefObject } from "react";
-import { isConcealed, toneInk } from "@flame/ui";
+import { ActivityLink, actionVisibility, isConcealed, toneInk } from "@flame/ui";
 import {
   isAgentRunFailure,
   useCurrentRootMaterial,
@@ -22,10 +22,10 @@ import {
 } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
-import { AgentActivityLink } from "@/ui/agent/index";
+import { iconGlyph } from "@/ui/icons/index";
 import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import { useSeen } from "@/ui/atoms/use-seen";
-import { reveal, StatusDot, useContentVisible } from "@/ui/index";
+import { StatusDot, useContentVisible } from "@/ui/index";
 import { SubagentStopButton } from "./SubagentStopButton";
 
 export const SUBAGENT_RUN = "data-subagent-run";
@@ -77,14 +77,13 @@ export function SubagentRow({ subagent }: { subagent: Subagent }) {
   const name = subagentName(t, call);
   const note = subagentNote(t, subagent, useToolPathRoot());
   return (
-    <AgentActivityLink
+    <ActivityLink
       id={call.id}
       {...{ [TRANSCRIPT_TOOL_ITEM]: call.id, [SUBAGENT_RUN]: run.id }}
-      icon="bot"
+      icon={iconGlyph("bot")}
       label={t("agent.runTree.delegated.one")}
       name={name}
-      fullText={note ? `${name} · ${note}` : name}
-      trailing={<SubagentStanding subagent={subagent} />}
+      status={<SubagentStanding subagent={subagent} />}
       note={note}
       current={current}
       onOpen={(origin) => openWorkspaceSubagentRun(workspace, run.id, origin)}
@@ -92,7 +91,7 @@ export function SubagentRow({ subagent }: { subagent: Subagent }) {
         agentRunIsFinished(run) ? undefined : (
           <span
             data-reveal={stopping || current ? undefined : "hover"}
-            {...stylex.props(!stopping && !current && reveal.shown)}
+            {...stylex.props(!stopping && !current && actionVisibility.shown)}
           >
             <SubagentStopButton run={run} runLabel={name} />
           </span>

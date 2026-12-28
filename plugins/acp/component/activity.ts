@@ -11,7 +11,7 @@ import {
   Trash,
   Wrench,
 } from "@flame/icons/react";
-import type { IconGlyph } from "@flame/ui";
+import type { ActivityValue, IconGlyph } from "@flame/ui";
 import { pathWithin } from "./sessions";
 import type { ToolCall } from "./useTalk";
 
@@ -38,18 +38,24 @@ export const isSettled = ({ status }: ToolCall) =>
   status === "completed" || status === "failed";
 
 /** The files a call is about: the one, or the first and how many more. */
-function filesOf({ path, others }: ToolCall, cwd: string, t: Translate) {
+function filesOf(
+  { path, others }: ToolCall,
+  cwd: string,
+  t: Translate,
+): ActivityValue | undefined {
   if (!path) return;
   const file = pathWithin(cwd, path);
-  if (others === 0) return { path: file };
+  if (others === 0) return { kind: "path", value: file };
   const name = file.slice(file.lastIndexOf("/") + 1);
-  return { detail: t("tool.files", { file: name, count: others }) };
+  return {
+    kind: "prose",
+    value: t("tool.files", { file: name, count: others }),
+  };
 }
 
 /** The same in words. */
 export function filesNamed(tool: ToolCall, cwd: string, t: Translate) {
-  const { path, detail } = filesOf(tool, cwd, t) ?? {};
-  return path ?? detail;
+  return filesOf(tool, cwd, t)?.value;
 }
 
 /** The agent's own words for a call. Some agents only repeat its kind. */
@@ -77,12 +83,13 @@ export function toolLine(
   const files = filesOf(tool, cwd, t);
   const verb = t(isDone || isOver ? `tool.did.${kind}` : `tool.does.${kind}`);
   const isOther = kind === "other";
+  const detail: ActivityValue | undefined =
+    title && !isOther && !(files && ON_FILES.has(kind))
+      ? { kind: kind === "execute" ? "machine" : "prose", value: title }
+      : files;
   return {
     label: isOther && title ? title : verb,
-    ...(title && !isOther && !(files && ON_FILES.has(kind))
-      ? { detail: title }
-      : files),
-    isCode: kind === "execute",
+    detail,
     ...(answer?.startsWith("reject")
       ? { status: t("tool.rejected") }
       : status === "failed"

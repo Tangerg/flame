@@ -1,25 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import { type ToolCall } from "@/features/agent/public/sessionView";
-import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
+import { iconGlyph } from "@/ui/icons/index";
 import { settledApproval, type ToolMetaItem } from "@/features/agent/public/messagePresentation";
-import { DiffStat, useClippedPath, vocab } from "@flame/ui";
+import { ActivityLine, DiffStat, Notice, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { toolCardModel } from "@/features/chat/tools/application/toolCardModel";
 import { toolCallIconFor } from "@/features/agent/public/toolIcon";
 import { InlineToolResult, ToolPreview } from "@/features/chat/tools/ui/ToolPreview";
 import { type ToolResultRendererSpec } from "@/features/chat/public/tools/types";
-import { ToolText } from "@/ui/agent/index";
 import { space } from "@flame/ui/tokens.stylex";
 import { useBackgroundCommand } from "@/features/chat/tools/ui/backgroundCommand";
 import { useToolPathRoot } from "@/features/chat/tools/ui/toolPathRoot";
-import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
-import {
-  ToolActionFailureLine,
-  ToolStatusMarks,
-  ToolRowActions,
-  useToolRowActions,
-} from "@/features/chat/tools/ui/ToolRowParts";
+import { SETTLED_APPROVAL_SLOT, TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
+import { ToolStatusMarks, useToolRowActions } from "@/features/chat/tools/ui/ToolRowParts";
 interface Props {
   tool: ToolCall;
   inlineRenderer?: ToolResultRendererSpec;
@@ -29,9 +23,6 @@ interface Props {
 
 const tc = stylex.create({
   details: { marginBlockStart: space.s2 },
-  full: { width: "100%" },
-  // The name of the file carries the line; its folder stays quiet.
-  path: { color: "var(--row-ink)" },
   approval: { flexShrink: 0, whiteSpace: "nowrap" },
   meta: { whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
   secondaryMeta: {
@@ -54,12 +45,6 @@ export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: P
   const background = useBackgroundCommand(tool);
   const approval = settledApproval(tool);
   const decision = approval && t(`approval.settled.${approval}`);
-  const { pathRef, expandedPath } = useClippedPath(
-    !inlineRenderer && expanded && model.disclosable && detail?.kind === "path"
-      ? detail.value
-      : undefined,
-  );
-
   return (
     <div
       id={tool.id}
@@ -72,35 +57,14 @@ export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: P
       data-chrome-focus={approval ? "" : undefined}
     >
       {inlineRenderer && <InlineToolResult tool={tool} renderer={inlineRenderer} />}
-      <AgentActivityDisclosure
+      <ActivityLine
         data-tool={tool.name}
         className={inlineRenderer ? stylex.props(tc.details).className : undefined}
-        icon={toolCallIconFor(tool)}
-        shell="line"
+        icon={iconGlyph(toolCallIconFor(tool))}
         summaryId={summaryId}
-        contentInset="rows"
-        fullText={
-          inlineRenderer || expanded
-            ? undefined
-            : [label.value, detail?.value].filter(Boolean).join(" ")
-        }
-        label={
-          inlineRenderer ? (
-            t("toolInspector.details")
-          ) : (
-            <ToolText value={label} styles={tc.full} wrap={expanded && detail?.kind !== "path"} />
-          )
-        }
-        detail={
-          !inlineRenderer && detail ? (
-            <ToolText
-              ref={pathRef}
-              value={detail}
-              styles={[tc.full, detail.kind === "path" && tc.path]}
-            />
-          ) : undefined
-        }
-        trailing={
+        label={inlineRenderer ? t("toolInspector.details") : label}
+        detail={inlineRenderer ? undefined : detail}
+        status={
           <>
             {approval && approval !== "approved" && (
               <span {...stylex.props(tc.approval)}>{decision}</span>
@@ -115,20 +79,26 @@ export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: P
         }
         actions={
           background?.controls || actions.length > 0 ? (
-            <ToolRowActions>
+            <>
               {background?.controls}
               {actions}
-            </ToolRowActions>
+            </>
           ) : undefined
         }
-        feedback={<ToolActionFailureLine feedback={feedback} summaryId={summaryId} />}
+        notice={
+          feedback.state === "error" && (
+            <Notice status="danger" aria-describedby={summaryId}>
+              {feedback.reason}
+            </Notice>
+          )
+        }
         open={expanded}
         onOpenChange={onExpandedChange}
       >
         {model.disclosable ? (
-          <ToolPreview tool={tool} raw={inlineRenderer !== undefined} expandedPath={expandedPath} />
+          <ToolPreview tool={tool} raw={inlineRenderer !== undefined} />
         ) : undefined}
-      </AgentActivityDisclosure>
+      </ActivityLine>
     </div>
   );
 }

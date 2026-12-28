@@ -44,10 +44,9 @@ import {
   type AttachedItem,
 } from "@/features/chat/message/ui/MessageAttachments";
 import { InteractionPreview } from "./InteractionPreview";
-import { SentMessage } from "@flame/ui";
+import { activityLine, SentMessage } from "@flame/ui";
 import type { Translate } from "@/lib/i18n/index";
-import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
-import { activityLine, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
+import { SETTLED_APPROVAL_SLOT, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 

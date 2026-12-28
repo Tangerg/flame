@@ -1,10 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 import { clsx } from "clsx";
-import { chevron, Icon, type IconName, reveal } from "@/ui/index";
+import { chevron, Icon, type IconName } from "@/ui/index";
 import { ArrivingText } from "@/ui/agent/arriving-text";
 import { rowControl } from "@/ui/agent/row-control";
 import {
+  actionVisibility,
   ButtonPrimitive,
   type ButtonPrimitiveProps,
   GlyphSwap,
@@ -160,9 +161,9 @@ const rowStyles = stylex.create({
   },
 });
 
-const AT_REST = [reveal.displaced, rowStyles.fade] as const;
+const AT_REST = [actionVisibility.displaced, rowStyles.fade] as const;
 
-const ON_APPROACH = [reveal.shown, rowStyles.fade] as const;
+const ON_APPROACH = [actionVisibility.shown, rowStyles.fade] as const;
 
 interface AgentRowProps extends Omit<ButtonPrimitiveProps, "children" | "className"> {
   className?: string;
@@ -202,7 +203,7 @@ function AgentRowGlyph({
       {...stylex.props(
         rowStyles.glyph,
         stacked && rowStyles.glyphStacked,
-        displaced && reveal.displaced,
+        displaced && actionVisibility.displaced,
       )}
     >
       {expanded === undefined ? (
@@ -316,7 +317,7 @@ export function AgentRow({
     tone === "faint" && rowStyles.faint,
     tone === "failed" && rowStyles.failed,
     track ? rowStyles.tracked : null,
-    !wrapped && reveal.host,
+    !wrapped && actionVisibility.host,
     callerStyles,
   );
   const button = (
@@ -379,7 +380,7 @@ export function AgentRow({
   if (!wrapped) return row;
 
   return (
-    <div {...stylex.props(rowStyles.host, reveal.host)}>
+    <div {...stylex.props(rowStyles.host, actionVisibility.host)}>
       {leadingAction && (
         <span data-reveal="hover" {...stylex.props(rowStyles.leadingActionSlot, ON_APPROACH)}>
           {leadingAction}

@@ -605,6 +605,22 @@ is going on. Its `status` says only what is out of the ordinary. What the talk
 led to, such as the changed files, takes its place through `instead` and leaves
 it where it was.
 
+An `ActivityLine` takes a short label and an optional detail. Either may be
+text or an `ActivityValue` with `kind` set to `path`, `machine` or `prose`.
+Use `ActivityText` to present the same values elsewhere. The line adds a
+disclosure only when it has children. A clipped path appears in full above
+the opened result. Pass `open` and `onOpenChange` together when a transcript
+owns the expanded items. Place independent controls in `actions` and an
+action failure in `notice`, so either remains reachable while collapsed.
+
+Use `ActivityGroup` when several steps share a summary. The group follows
+`autoOpen` until the reader toggles the group or focuses a step. Set `reveal`
+while locating a particular step. Its group stays open afterwards. A closed
+group keeps its opened steps and hides them from focus and assistive technology.
+Use `ActivityLink` for work with a separate view. Its `onOpen` receives the
+button that should regain focus when that view closes. `actionVisibility.shown`
+on a secondary control reveals it on hover, keyboard focus and touch.
+
 Give `SentMessage` the full text and translated `labels` for opening and
 closing long messages. A short `preview` can stand in for the text until it
 opens. Search reads only the original. Use `revealMessageFold(frame, range)`

@@ -6,6 +6,7 @@ export interface TranscriptSource {
 }
 
 export const TRANSCRIPT_MESSAGE_ITEM = "data-transcript-message";
+export const SETTLED_APPROVAL_SLOT = "approval-settled";
 export const TRANSCRIPT_TOOL_ITEM = "data-transcript-tool";
 export const TRANSCRIPT_SESSION = "data-transcript-session";
 const CHILD_RUN = "data-transcript-child-run";

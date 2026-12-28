@@ -1,5 +1,3 @@
-import type { ComponentProps } from "react";
-import type { AgentActivityDisclosure } from "@/ui/agent/index";
 import type { ComposerImageAttachment } from "@/features/composer/public/attachments";
 import type { DotTone } from "@/lib/tone";
 import type { LabVariant } from "./story";
@@ -54,48 +52,6 @@ export const navigationVariants = [
     disabled: true,
   },
 ] as const satisfies readonly NavigationVariant[];
-
-type ActivityVariant = LabVariant & {
-  readonly shell: ComponentProps<typeof AgentActivityDisclosure>["shell"];
-  readonly tone: ComponentProps<typeof AgentActivityDisclosure>["tone"];
-  readonly progress: boolean;
-  readonly failed: boolean;
-};
-
-export const activityVariants = [
-  {
-    id: "line",
-    title: messages.variants.line,
-    shell: "line",
-    tone: "default",
-    progress: false,
-    failed: false,
-  },
-  {
-    id: "card",
-    title: messages.variants.card,
-    shell: "card",
-    tone: "default",
-    progress: false,
-    failed: false,
-  },
-  {
-    id: "progress",
-    title: messages.variants.progress,
-    shell: "card",
-    tone: "default",
-    progress: true,
-    failed: false,
-  },
-  {
-    id: "failure",
-    title: messages.variants.failure,
-    shell: "card",
-    tone: "danger",
-    progress: false,
-    failed: true,
-  },
-] as const satisfies readonly ActivityVariant[];
 
 export const referenceVariants = [
   { id: "short", title: messages.variants.short, long: false },

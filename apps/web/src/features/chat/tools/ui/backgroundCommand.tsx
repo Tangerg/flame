@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
-import { Button, Icon, Tooltip, vocab } from "@flame/ui";
+import { actionVisibility, Button, Icon, Tooltip, vocab } from "@flame/ui";
 import { builtinToolName } from "@/features/agent/public/messagePresentation";
 import type { ToolCall } from "@/features/agent/public/sessionView";
 import { ToolStatusMarks } from "@/features/chat/tools/ui/ToolRowParts";
@@ -14,7 +14,6 @@ import {
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
-import { reveal } from "@/ui/index";
 
 /** What the row of a command says once the command runs on by itself. */
 export function useBackgroundCommand(
@@ -56,7 +55,7 @@ function BackgroundControls({ shell }: { shell: SessionShell }) {
           data-reveal="hover"
           aria-label={`${label} · ${shell.title}`}
           onClick={({ currentTarget }) => openShellOutput(workspace, shell, currentTarget)}
-          className={stylex.props(reveal.shown).className}
+          className={stylex.props(actionVisibility.shown).className}
           variant="ghost"
           isIconOnly
           size="sm"

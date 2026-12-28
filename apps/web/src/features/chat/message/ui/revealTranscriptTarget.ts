@@ -135,7 +135,7 @@ export async function revealTranscriptSource(
     return revealTranscriptTarget(
       list,
       rowKey,
-      `[${TRANSCRIPT_TOOL_ITEM}="${id}"] [data-slot="agent-activity-trigger"]`,
+      `[${TRANSCRIPT_TOOL_ITEM}="${id}"] [data-slot="activity-trigger"]`,
       signal,
     );
   const selector = `[${TRANSCRIPT_MESSAGE_ITEM}="${id}"]`;

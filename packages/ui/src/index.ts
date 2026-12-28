@@ -235,7 +235,17 @@ export {
   type TranscriptProps,
 } from "./conversation";
 export { SentMessage, revealMessageFold } from "./sent-message";
-export { ActivityLine, type ActivityLineProps } from "./activity-line";
+export { actionVisibility } from "./action-visibility";
+export { ActivityText, type ActivityValue } from "./activity-text";
+export {
+  ActivityLine,
+  ActivityGroup,
+  ActivityLink,
+  activityLine,
+  type ActivityLineProps,
+  type ActivityGroupProps,
+  type ActivityLinkProps,
+} from "./activity-line";
 export { MessageField, type MessageFieldProps } from "./message-field";
 export {
   RequestCard,

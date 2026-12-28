@@ -1373,6 +1373,63 @@ export const foundationStories: readonly LabStory[] = [
       })),
   },
   {
+    id: "activity-text",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ActivityText", "zh-CN": "操作内容 ActivityText" },
+    summary: {
+      en: "Compare a path, a command and plain text at the same width.",
+      "zh-CN": "在相同宽度下对照路径、命令和文字。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/activity-text.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.compact, views.wrapped],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.ActivityTextExample,
+      })),
+  },
+  {
+    id: "activity-group",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ActivityGroup", "zh-CN": "操作分组 ActivityGroup" },
+    summary: {
+      en: "Open a step and finish the group while you read its result.",
+      "zh-CN": "展开一步，读到一半时将整组标为完成。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/activity-line.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.running, views.plain],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.ActivityGroupExample,
+      })),
+  },
+  {
+    id: "activity-link",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ActivityLink", "zh-CN": "操作入口 ActivityLink" },
+    summary: {
+      en: "Open a separate view or stop the work from its row.",
+      "zh-CN": "从行内打开独立视图或停止任务。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/activity-line.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.running],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.ActivityLinkExample,
+      })),
+  },
+  {
     id: "request-card",
     kind: "component",
     panel: "foundation",

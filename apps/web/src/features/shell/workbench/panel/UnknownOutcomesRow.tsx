@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
-import { Button, Tooltip, vocab } from "@flame/ui";
+import { ActivityText, Button, Tooltip, vocab } from "@flame/ui";
 import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import { toolActionLabel, toolIntent } from "@/features/agent/public/messagePresentation";
@@ -18,7 +18,7 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { useToolSource } from "@/features/plugins/public/tools";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useT } from "@/lib/i18n/index";
-import { AgentTrayRow, ToolText } from "@/ui/agent/index";
+import { AgentTrayRow } from "@/ui/agent/index";
 import { Icon, TextButton } from "@/ui/index";
 
 const styles = stylex.create({
@@ -105,8 +105,8 @@ export function UnknownOutcomesRow() {
                     {origin && (
                       <bdi {...stylex.props(styles.secondary, vocab.truncate)}>{origin}</bdi>
                     )}
-                    <ToolText value={label} styles={detail ? styles.secondary : vocab.ink} />
-                    {detail && <ToolText value={detail} styles={vocab.ink} />}
+                    <ActivityText value={label} styles={detail ? styles.secondary : vocab.ink} />
+                    {detail && <ActivityText value={detail} styles={vocab.ink} />}
                     <Icon
                       name="chevron-right"
                       size="xs"

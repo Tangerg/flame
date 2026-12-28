@@ -29,9 +29,17 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { color, font, motion, space, surface, type, weight } from "@flame/ui/tokens.stylex";
-import { Tabs, ContextMenu, Icon, Label, Separator, Tooltip, Button } from "@flame/ui";
+import {
+  actionVisibility,
+  Tabs,
+  ContextMenu,
+  Icon,
+  Label,
+  Separator,
+  Tooltip,
+  Button,
+} from "@flame/ui";
 import { FilePath, handoffFocus, isImeKey, vocab, useContentVisible } from "@flame/ui";
-import { reveal } from "@/ui/atoms/reveal";
 import {
   activeDockTab,
   type AgentDockTab,
@@ -109,7 +117,7 @@ function SortableTabRow({
         }
       }}
       {...stylex.props(
-        reveal.host,
+        actionVisibility.host,
         styles.tab,
         tab.fileLabel && styles.fileTab,
         Boolean(tab.fileLabel?.directory) && styles.qualifiedTab,
@@ -145,7 +153,7 @@ function SortableTabRow({
           onClick={(event) => onClose(event.currentTarget)}
           variant="ghost"
           isIconOnly
-          {...stylex.props(styles.tabAction, styles.tabClose, reveal.pointerAffordance)}
+          {...stylex.props(styles.tabAction, styles.tabClose, actionVisibility.pointerAffordance)}
           size="sm"
         >
           <Icon glyph={iconGlyph("x")} size={"xs"} />

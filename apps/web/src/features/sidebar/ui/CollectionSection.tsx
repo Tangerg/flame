@@ -2,8 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 import { Children, type ReactNode, type Ref, useId } from "react";
 import { useT } from "@/lib/i18n/index";
 import { type Section, useSidebar } from "./SidebarProvider";
-import { Button, ContentVisibility, Disclosure, Tooltip } from "@flame/ui";
-import { Icon, reveal } from "@/ui/index";
+import { actionVisibility, Button, ContentVisibility, Disclosure, Tooltip } from "@flame/ui";
+import { Icon } from "@/ui/index";
 import { AgentRow, AgentWorkIndexHeading } from "@/ui/agent/index";
 
 export function CollectionSection({
@@ -55,7 +55,7 @@ export function CollectionSection({
                 size="sm"
                 isIconOnly
                 data-reveal="hover"
-                {...stylex.props(reveal.shown)}
+                {...stylex.props(actionVisibility.shown)}
               >
                 <Icon name="plus" size="sm" />
               </Button>

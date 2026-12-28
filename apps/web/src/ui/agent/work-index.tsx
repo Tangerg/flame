@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode } from "react";
 import { clsx } from "clsx";
-import { ButtonPrimitive, HoverTrack, useHoverTrackItem } from "@flame/ui";
+import { actionVisibility, ButtonPrimitive, HoverTrack, useHoverTrackItem } from "@flame/ui";
 import { color, font, motion, radius, space, type, weight } from "@flame/ui/tokens.stylex";
-import { chevron, Icon, reveal } from "@/ui/index";
+import { chevron, Icon } from "@/ui/index";
 import { rowControl } from "@/ui/agent/row-control";
 import { ScrollArea } from "@/ui/atoms/scroll-area";
 const styles = stylex.create({
@@ -99,7 +99,7 @@ export function AgentWorkIndexHeading({
   return (
     <div
       onPointerEnter={track?.onPointerEnter}
-      {...stylex.props(styles.heading, rowControl.slot, reveal.host)}
+      {...stylex.props(styles.heading, rowControl.slot, actionVisibility.host)}
     >
       <h2 {...stylex.props(styles.title, type.uiSm)}>
         <ButtonPrimitive
@@ -114,7 +114,11 @@ export function AgentWorkIndexHeading({
           <Icon
             name="chevron-down"
             size="xs"
-            {...stylex.props(chevron.base, styles.indicator, open ? reveal.shown : chevron.shut)}
+            {...stylex.props(
+              chevron.base,
+              styles.indicator,
+              open ? actionVisibility.shown : chevron.shut,
+            )}
           />
         </ButtonPrimitive>
       </h2>
