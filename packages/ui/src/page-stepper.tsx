@@ -51,7 +51,7 @@ const styles = stylex.create({
   },
 });
 
-function StepButton({
+export function StepButton({
   label,
   previous,
   onStep,

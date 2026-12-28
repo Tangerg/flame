@@ -790,6 +790,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationFiles").then((module) => ({ default: module.FileFilterExample })),
   },
   {
+    id: "request-card",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RequestCard", "zh-CN": "待答问题 RequestCard" },
+    summary: {
+      en: "Turn between questions, collapse a draft or review a long request with its actions in reach.",
+      "zh-CN": "切换问题、收起草稿，或在滚动长内容时操作底部按钮。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/request-card.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.paged, views.plain, views.scrolling, views.pending],
+    load: () =>
+      import("./foundationRequests").then((module) => ({ default: module.RequestCardExample })),
+  },
+  {
     id: "attachment-chip",
     kind: "component",
     panel: "foundation",

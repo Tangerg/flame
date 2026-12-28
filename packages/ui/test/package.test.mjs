@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, RecordEntry, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -99,6 +99,13 @@ assert.equal(minutes.split('data-record-id=').length - 1, times.length);
 assert.ok(minutes.includes('<time dateTime="' + times[0] + '">19:05</time>'));
 assert.ok(minutes.indexOf(times[0]) < minutes.indexOf(times[1]));
 assert.ok(history('second').includes('<time dateTime="' + times[2] + '">19:05:08</time>'));
+const ask = disclosure => renderToStaticMarkup(h(RequestCard, {
+  question: 'Where did they land?', questionId: 'birds', disclosure,
+  progress: { index: 0, count: 2, labels: { previous: 'Earlier question', current: '1 / 2', next: 'Later question' }, onChange() {} },
+  answers: h(RequestCard.Action, { onClick() {} }, 'Continue')
+}, h('input', {'aria-labelledby': 'birds'})));
+assert.match(ask({}), /aria-expanded="false".*Where did they land.*inert="".*Earlier question.*1 \\/ 2.*Later question.*Continue/);
+assert.doesNotMatch(ask(), /aria-expanded=|inert=/);
 const suggestion = renderToStaticMarkup(h(FileResult, {path: 'docs/notes.md'}));
 assert.match(suggestion, /class="sr-only">docs\\/notes.md</);
 const currentFile = 'work/production/current/index.ts';

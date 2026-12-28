@@ -437,10 +437,20 @@ alternative text, read failures and download policy with the caller.
 
 The dock holds what waits for the reader over a `MessageField`. A `Notice`
 directly in the dock shares its background and keeps its action alongside
-the message when space permits. A `RequestCard`
-keeps its question and answers in view while what is asked about scrolls. Code
-in it always wraps, so that nobody allows a command they saw in part. The next
-message can be written at any time; `isHeld` says that it cannot be sent yet.
+the message when space permits. The next message can be written at any time.
+Use `isHeld` while it cannot be sent.
+
+A `RequestCard` keeps its question and answers in view while the subject scrolls.
+Code always wraps so that the whole command can be read before allowing it.
+Use `RequestCard.Action` for each answer, with the primary action last. A double
+click cannot apply its second click to the next question. Use `isPending` on the
+chosen answer or `pendingLabel` on the card for a shared progress indicator.
+
+Pass `disclosure` for a question that starts folded. Escape returns to its
+heading and keeps the draft. Its optional ref can `open()` the question from
+elsewhere. For several questions supply `progress` with a zero-based index and a
+different `questionId` per prompt. Use that ID to label the controls. Returning
+to a question focuses its choice or the first available field.
 
 ## Tables
 
