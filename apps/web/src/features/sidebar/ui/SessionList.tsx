@@ -1,9 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { dayKey, formatClock, formatDay, vocab } from "@flame/ui";
+import { NavRow, dayKey, formatClock, formatDay, vocab } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
-import { AgentRow } from "@/ui/agent/index";
 import { SessionRow } from "@/features/sidebar/ui/SessionRow";
 import { useSidebar } from "./SidebarProvider";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
@@ -104,14 +103,14 @@ export function SessionList({
   );
 
   const disclosure = extraCount > 0 && (
-    <AgentRow
+    <NavRow
       tone="faint"
       indent={indented ? "nested" : "none"}
-      aria-expanded={showAll}
+      expanded={showAll}
       onClick={() => setShowAll((open) => !open)}
     >
       {t(showAll ? "workIndex.showLess" : "workIndex.showMore")}
-    </AgentRow>
+    </NavRow>
   );
   return (
     <div {...stylex.props(vocab.column)}>

@@ -118,6 +118,7 @@ promise settles.
 | Hold the place of what is being read           | `SkeletonForm`, `SkeletonList`, `SkeletonText`, `TranscriptLoading`, or shapes in one `SkeletonGroup` | The words read aloud, and showing the last value instead once there is one              |
 | Arrange icons or custom visuals                | `TileGrid` with a `Tile` per item, `unframed` for artwork that stands on its own                      | Visual, caption and commands                                                            |
 | Browse thumbnails and save originals           | `ImageGrid`                                                                                           | Image IDs, alt text, preview labels and an optional download operation                  |
+| Browse a compact navigation list               | `NavGroup` and `NavRow`                                                                               | Open groups, active destination, optional preview and independent actions               |
 | Navigate to a record                           | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
 | Read a record in place                         | `ListRow` with a `RecordDisclosure`                                                                   | Expanded content and any retained editor state                                          |
 | Show how things stand without leaving the page | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
@@ -468,6 +469,18 @@ Use `ref={bequeathFocus}` on a temporary card, command or `Toolbar` such as
 the actions for an unsaved draft. If there are no records around it, focus
 returns to the closest region with a `tabIndex`. An `EmptyState` hands off
 focus the same way.
+
+Use `NavRow` for a destination in a navigation list. Give the current page
+`aria-current="page"`. An active ancestor can share its appearance via
+`active`. For a row that only folds its children, set `expanded`. When
+the row also opens a page, give it a separate `toggle` beside its icon.
+The trailing `action` can be a single command or a menu trigger. Keep
+interactive elements out of the row label, detail and preview.
+
+A text label reveals itself on overflow. Supply `preview` for a richer
+look at the destination. Use `ArrivingText` for the same title in a heading.
+`NavGroup` shows the count when closed and keeps its children mounted.
+An empty group shows only its action, if provided.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
 It keeps the list behind the record, shows the record's name, its commands and

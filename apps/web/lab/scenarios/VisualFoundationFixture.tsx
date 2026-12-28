@@ -2,10 +2,9 @@ import { iconGlyph } from "@/ui/icons/index";
 import { AgentAppShell } from "@/ui/agent/index";
 import { AgentComposerSurface } from "@/ui/agent/index";
 import { AgentContentCard } from "@/ui/agent/index";
-import { AgentRow } from "@/ui/agent/index";
 import { AgentStatusPill } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
-import { Button, Tooltip, Icon } from "@flame/ui";
+import { NavRow, Button, Tooltip, Icon } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
@@ -40,14 +39,14 @@ function WorkIndexFixture() {
       </AgentSurfaceHeader>
       <div {...stylex.props(fx.pane, fx.listPad)}>
         <div {...stylex.props(typeStep.uiXs, fx.specimenLabel)}>Work index</div>
-        <AgentRow icon="folder" trailing={<span {...stylex.props(fx.figures)}>3</span>}>
+        <NavRow icon={iconGlyph("folder")} trailing={<span {...stylex.props(fx.figures)}>3</span>}>
           scope
-        </AgentRow>
+        </NavRow>
         <div {...stylex.props(fx.columnTight)}>
           {SESSION_ROWS.map((session) => (
-            <AgentRow
+            <NavRow
               key={session.id}
-              icon="chat"
+              icon={iconGlyph("chat")}
               indent="nested"
               active={session.active}
               trailing={
@@ -57,7 +56,7 @@ function WorkIndexFixture() {
               }
             >
               {session.title}
-            </AgentRow>
+            </NavRow>
           ))}
         </div>
       </div>

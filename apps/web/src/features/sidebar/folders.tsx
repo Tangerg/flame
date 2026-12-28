@@ -69,7 +69,7 @@ function FoldersSection() {
       action={{
         label: t("workIndex.action.addFolder"),
         disabled: !available,
-        run: actions.addFolder,
+        onClick: actions.addFolder,
       }}
     >
       {showRead &&

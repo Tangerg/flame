@@ -3,7 +3,6 @@ import { color, space } from "@flame/ui/tokens.stylex";
 
 export const businessStyles = stylex.create({
   stack: { display: "flex", minWidth: 0, flexDirection: "column", gap: space.s4 },
-  rows: { display: "flex", minWidth: 0, flexDirection: "column", gap: space.s1 },
   row: { display: "flex", minWidth: 0, flexWrap: "wrap", alignItems: "center", gap: space.s3 },
   caption: { color: color.muted, overflowWrap: "anywhere" },
   launcher: { minHeight: 0, height: "22rem" },

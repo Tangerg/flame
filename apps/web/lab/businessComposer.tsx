@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Popover } from "@flame/ui";
-import { AgentComposerChip, AgentRow } from "@/ui/agent/index";
+import { NavRow, Popover } from "@flame/ui";
+import { AgentComposerChip } from "@/ui/agent/index";
 import { businessMessages as messages } from "./businessMessages";
 import { businessStyles as styles } from "./businessStyles";
 import { businessVariant, composerVariants } from "./businessVariants";
@@ -39,7 +39,7 @@ export function ComposerChipExample({ variant, locale, observe }: LabExampleProp
             <Popover.Dialog>
               <div {...stylex.props(styles.popup)}>
                 {SAMPLE_MODELS.map((model) => (
-                  <AgentRow
+                  <NavRow
                     key={model.id}
                     active={selected.id === model.id}
                     aria-pressed={selected.id === model.id}
@@ -50,7 +50,7 @@ export function ComposerChipExample({ variant, locale, observe }: LabExampleProp
                     }}
                   >
                     {localize(model.label, locale)}
-                  </AgentRow>
+                  </NavRow>
                 ))}
               </div>
             </Popover.Dialog>

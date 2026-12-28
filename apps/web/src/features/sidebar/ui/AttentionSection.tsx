@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { vocab } from "@flame/ui";
-import { AgentRow } from "@/ui/agent/index";
+import { NavRow, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useWorkAttention } from "@/features/navigation/public/workIndex";
 import { useSidebar } from "./SidebarProvider";
@@ -24,13 +23,12 @@ export function AttentionSection() {
         <ul role="list" {...stylex.props(styles.list, vocab.column)}>
           {pending.map(({ id, title, detail, open }) => (
             <li key={id}>
-              <AgentRow
-                revealOverflow
+              <NavRow
                 detail={<bdi>{detail}</bdi>}
                 onClick={({ currentTarget }) => open(currentTarget)}
               >
                 {title}
-              </AgentRow>
+              </NavRow>
             </li>
           ))}
         </ul>

@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useLayoutEffect, useRef } from "react";
 import { motion } from "motion/react";
-import { formatClock, formatDay, formatRelative, isConcealed, Tooltip } from "@flame/ui";
-import { AgentRow } from "@/ui/agent/index";
+import { NavRow, formatClock, formatDay, formatRelative, isConcealed } from "@flame/ui";
 import { Icon, type IconName } from "@/ui/index";
 import { useMotion } from "@/lib/motion";
 import { useLocale, useT } from "@/lib/i18n/index";
@@ -119,7 +118,7 @@ export function SessionRow({
           transition={disclosureTransition}
           {...stylex.props(sr.host)}
         >
-          <AgentRow
+          <NavRow
             ref={rowRef}
             data-work-session={indented ? undefined : session.id}
             data-group-session={indented ? session.id : undefined}
@@ -135,32 +134,27 @@ export function SessionRow({
               .join(" — ")}
             active={active}
             indent={indented ? "nested" : "none"}
-            render={(buttonProps) => (
-              <Tooltip delay={500}>
-                <button {...buttonProps} />
-                <Tooltip.Content placement="right start" offset={8}>
-                  <span {...stylex.props(sr.card)}>
-                    <span {...stylex.props(sr.heading)}>
-                      <bdi aria-hidden="true" {...stylex.props(sr.title)}>
-                        {title}
-                      </bdi>
-                      <time dateTime={session.time} {...stylex.props(sr.time, typeStep.uiXs)}>
-                        {formatRelative(locale, session.time)}
-                      </time>
-                    </span>
-                    {project && <Fact icon="project">{project}</Fact>}
-                    {session.workspace.path && <Fact icon="folder">{session.workspace.path}</Fact>}
-                  </span>
-                </Tooltip.Content>
-              </Tooltip>
-            )}
+            preview={
+              <span {...stylex.props(sr.card)}>
+                <span {...stylex.props(sr.heading)}>
+                  <bdi aria-hidden="true" {...stylex.props(sr.title)}>
+                    {title}
+                  </bdi>
+                  <time dateTime={session.time} {...stylex.props(sr.time, typeStep.uiXs)}>
+                    {formatRelative(locale, session.time)}
+                  </time>
+                </span>
+                {project && <Fact icon="project">{project}</Fact>}
+                {session.workspace.path && <Fact icon="folder">{session.workspace.path}</Fact>}
+              </span>
+            }
             detail={detail && <bdi>{detail}</bdi>}
             note={signal ? undefined : note}
             action={more}
             trailing={signal && <WorkMark signal={signal} />}
           >
             {title}
-          </AgentRow>
+          </NavRow>
           <span id={description} hidden>
             {[project, session.workspace.path, time].filter(Boolean).join(" — ")}
           </span>

@@ -1,9 +1,8 @@
 import { Fragment, type KeyboardEvent, type ReactElement, type Ref, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Dropdown, Icon, Label, Separator, Tooltip, vocab } from "@flame/ui";
+import { NavRow, Dropdown, Icon, Label, Separator, Tooltip, vocab } from "@flame/ui";
 import { layout, space, type } from "@flame/ui/tokens.stylex";
 import { activeDockTab, type AgentDockTab, revealActiveDockTab } from "@/ui/agent/dock-tab-strip";
-import { AgentRow } from "@/ui/agent/navigation-row";
 import { iconGlyph } from "@/ui/icons/index";
 
 const styles = stylex.create({
@@ -162,14 +161,14 @@ export function AgentDockLauncher({
     <div {...stylex.props(styles.root)}>
       <nav aria-label={label} onKeyDownCapture={moveFocus} {...stylex.props(styles.list)}>
         {items.map(({ id, title, icon = "panel-r" }, index) => (
-          <AgentRow
+          <NavRow
             key={id}
             ref={index === 0 ? firstRef : undefined}
-            icon={icon}
+            icon={iconGlyph(icon)}
             onClick={() => onOpen(id)}
           >
             {title}
-          </AgentRow>
+          </NavRow>
         ))}
         {more && (
           <AgentDockMenu
@@ -177,9 +176,9 @@ export function AgentDockLauncher({
             groups={[more.items]}
             onOpen={onOpen}
             trigger={(ref) => (
-              <AgentRow ref={ref} icon="more">
+              <NavRow ref={ref} icon={iconGlyph("more")}>
                 {more.label}
-              </AgentRow>
+              </NavRow>
             )}
           />
         )}

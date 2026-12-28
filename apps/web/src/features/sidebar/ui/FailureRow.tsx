@@ -1,7 +1,7 @@
+import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { handoffFocus } from "@flame/ui";
+import { NavRow, handoffFocus } from "@flame/ui";
 import { color, type } from "@flame/ui/tokens.stylex";
-import { AgentRow } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import { isUnsupportedMethod } from "@/lib/rpcErrors";
 
@@ -19,8 +19,8 @@ export function FailureRow({
   const t = useT();
   const unsupported = isUnsupportedMethod(failure);
   return (
-    <AgentRow
-      icon="alert"
+    <NavRow
+      icon={iconGlyph("alert")}
       tone="failed"
       disabled={unsupported}
       trailing={
@@ -32,6 +32,6 @@ export function FailureRow({
       }}
     >
       {title}
-    </AgentRow>
+    </NavRow>
   );
 }

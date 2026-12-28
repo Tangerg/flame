@@ -16,43 +16,6 @@ export const statusVariants = [
   { id: "long", title: messages.variants.long, longLabel: true },
 ] as const;
 
-type NavigationVariant = LabVariant & {
-  readonly detail: boolean;
-  readonly longLabel: boolean;
-  readonly disabled: boolean;
-};
-
-export const navigationVariants = [
-  {
-    id: "default",
-    title: messages.variants.default,
-    detail: false,
-    longLabel: false,
-    disabled: false,
-  },
-  {
-    id: "details",
-    title: messages.variants.details,
-    detail: true,
-    longLabel: false,
-    disabled: false,
-  },
-  {
-    id: "long",
-    title: messages.variants.long,
-    detail: true,
-    longLabel: true,
-    disabled: false,
-  },
-  {
-    id: "disabled",
-    title: messages.variants.disabled,
-    detail: false,
-    longLabel: false,
-    disabled: true,
-  },
-] as const satisfies readonly NavigationVariant[];
-
 export const referenceVariants = [
   { id: "short", title: messages.variants.short, long: false },
   { id: "long", title: messages.variants.long, long: true },

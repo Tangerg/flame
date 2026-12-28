@@ -11,7 +11,6 @@ import {
   attachmentVariants,
   composerVariants,
   launcherVariants,
-  navigationVariants,
   referenceVariants,
   statusVariants,
 } from "./businessVariants";
@@ -63,18 +62,6 @@ export const businessStories: readonly LabStory[] = [
     variants: statusVariants,
     load: () =>
       import("./businessNavigation").then((module) => ({ default: module.StatusExample })),
-  },
-  {
-    kind: "component",
-    panel: "business",
-    id: "business-navigation",
-    ...messages.stories.navigation,
-    group: messages.groups.conversation,
-    source: "apps/web/src/ui/agent/navigation-row.tsx",
-    ...READING_PREVIEW,
-    variants: navigationVariants,
-    load: () =>
-      import("./businessNavigation").then((module) => ({ default: module.NavigationExample })),
   },
   {
     kind: "component",

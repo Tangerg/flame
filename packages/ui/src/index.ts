@@ -235,6 +235,10 @@ export {
   type TranscriptProps,
 } from "./conversation";
 export { SentMessage, revealMessageFold } from "./sent-message";
+export { ArrivingText } from "./arriving-text";
+export { NavGroup, type NavGroupProps } from "./nav-group";
+export { NavRow, type NavRowProps } from "./nav-row";
+export type { NavAction, NavToggle } from "./nav-controls";
 export { actionVisibility } from "./action-visibility";
 export { ActivityText, type ActivityValue } from "./activity-text";
 export {

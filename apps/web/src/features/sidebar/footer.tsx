@@ -1,11 +1,11 @@
+import { iconGlyph } from "@/ui/icons/index";
 import { useTheme } from "@/features/theme/public/theme";
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence, motion } from "motion/react";
 import { useMotion } from "@/lib/motion";
-import { AgentRow } from "@/ui/agent/index";
 import { AgentWorkIndexFooter } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
-import { Tooltip } from "@flame/ui";
+import { NavRow, Tooltip } from "@flame/ui";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { useT } from "@/lib/i18n/index";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
@@ -61,13 +61,13 @@ function SidebarFooter() {
 
   return (
     <AgentWorkIndexFooter>
-      <AgentRow
-        icon="settings"
-        styles={sf.settings}
+      <NavRow
+        icon={iconGlyph("settings")}
+        className={stylex.props(sf.settings).className}
         onClick={(event) => actions.openSettings(event.currentTarget)}
       >
         {t("sidebar.action.settings")}
-      </AgentRow>
+      </NavRow>
       <Tooltip.Provider>
         <Slot name="sidebar.footer.status" className={stylex.props(sf.statusLine).className} />
         <ThemeToggle />

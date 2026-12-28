@@ -12,13 +12,6 @@ export const businessMessages = {
         en: "Compare the actual AgentStatusPill tones and longer labels.",
       },
     },
-    navigation: {
-      title: { "zh-CN": "工作索引行", en: "Work index rows" },
-      summary: {
-        "zh-CN": "切换选中项，检查详情、禁用与长名称。选择只保留在此示例中。",
-        en: "Select local rows and inspect details, disabled controls and long names.",
-      },
-    },
     composer: {
       title: { "zh-CN": "输入区选择器", en: "Composer chip" },
       summary: {
@@ -80,7 +73,6 @@ export const businessMessages = {
     all: { "zh-CN": "全部状态", en: "All states" },
     long: { "zh-CN": "长内容", en: "Long content" },
     default: { "zh-CN": "默认", en: "Default" },
-    details: { "zh-CN": "详情", en: "Details" },
     disabled: { "zh-CN": "禁用", en: "Disabled" },
     short: { "zh-CN": "短内容", en: "Short content" },
     failure: { "zh-CN": "失败", en: "Failure" },
@@ -102,17 +94,6 @@ export const businessMessages = {
       en: "Waiting for your approval to change workspace files",
     },
     selected: { "zh-CN": "当前示例选择", en: "Current sample selection" },
-    overview: { "zh-CN": "项目概览", en: "Project overview" },
-    tasks: { "zh-CN": "当前任务", en: "Current tasks" },
-    history: { "zh-CN": "历史会话", en: "Previous sessions" },
-    rowDetail: {
-      "zh-CN": "保留的会话与工作区材料",
-      en: "Retained sessions and workspace material",
-    },
-    longRow: {
-      "zh-CN": "整理跨模块依赖关系并逐项检查任务中产生的文件修改",
-      en: "Review cross-module dependencies and every file changed during this task",
-    },
     referenceAnswer: {
       "zh-CN":
         '# 带来源的结论\n\n已确认的观察支持当前结论。[^来源] 阅读[来源说明](https://example.test/contract "查看来源说明")可以了解上下文。\n\n继续比较材料时，再次引用同一份来源。[^来源] 返回后仍应停留在选中的这处引用。',
