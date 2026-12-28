@@ -4,13 +4,13 @@ import {
   presentedCodeIn,
   readingRow,
   readingTextPresentation,
+  revealMessageFold,
   useContentVisible,
   type ReadingListHandle,
 } from "@flame/ui";
 import {
   isMermaidDiagramText,
   MESSAGE_CONTENT_SELECTOR,
-  revealUserMessageFold,
 } from "@/features/chat/public/message/rendering";
 import { useAppearanceProjection } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
@@ -79,7 +79,7 @@ export function InstalledTranscriptSearch(props: InstalledComponentProps) {
             presentationOf: readingTextPresentation,
             isDiagramText: isMermaidDiagramText,
             requestComplete,
-            expandFold: revealUserMessageFold,
+            expandFold: revealMessageFold,
             ...transcriptSearchNavigation(list, scrollport),
             prefersAnimatedReveal: () =>
               appearance.read().motionScale !== 0 &&

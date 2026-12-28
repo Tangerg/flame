@@ -419,9 +419,15 @@ is going on. Its `status` says only what is out of the ordinary. What the talk
 led to, such as the changed files, takes its place through `instead` and leaves
 it where it was.
 
-When a summary stands in for a folded message, mark just the summary with
-`data-reading-preview`. Keep the full text in the fold so conversation search
-can find and reveal it once.
+Give `SentMessage` the full text and translated `labels` for opening and
+closing long messages. A short `preview` can stand in for the text until it
+opens. Search reads only the original. Use `revealMessageFold(frame, range)`
+on the `[data-slot="message-fold"]` around a match before measuring the
+destination. A match already above the fade keeps the fold closed.
+
+Compose `SentMessage.Bubble` and `SentMessage.Body` for rich messages. Keep
+attachments outside the body so they stay visible. Pass the active `editor`
+to the bubble for a full-width draft.
 
 Use `AttachmentChip` for a named file, link or excerpt. Pass its name as
 children and a short count or size as `detail` to keep that part visible.

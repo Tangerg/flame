@@ -46,8 +46,8 @@ import {
 } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { reveal } from "@/ui/index";
 import { KEEPS_LINES, useStepResize } from "@/ui/atoms/use-step-resize";
-import { Button, quoteSourceProps, Tooltip } from "@flame/ui";
-import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
+import { Button, quoteSourceProps, SentMessage, Tooltip } from "@flame/ui";
+import { type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
 import { RunRecovery } from "@/features/chat/message/ui/RunRecovery";
@@ -137,17 +137,10 @@ function MessageContentBody({ itemId, children }: { itemId?: string; children: R
 /** What someone said, on the surface it is also changed on. */
 function Prompt({ editor, body }: { editor?: ReactNode; body: ReactNode }) {
   const surface = useStepResize(editor ? "edit" : "read");
-  if (!editor && !body) return null;
   return (
-    <div
-      ref={surface}
-      data-user-message-bubble=""
-      tabIndex={editor ? undefined : -1}
-      data-reading-focus={editor ? "group" : "passage"}
-      {...stylex.props(messageStyles.bubble, corner.bubble, !!editor && messageStyles.bubbleOpen)}
-    >
-      {editor ?? body}
-    </div>
+    <SentMessage.Bubble ref={surface} editor={editor}>
+      {body}
+    </SentMessage.Bubble>
   );
 }
 
@@ -270,6 +263,7 @@ function MessageBlockInner({
     />
   );
   const content = renderMessageBlocks(row, ctx, standaloneToolResult, answerFollows, {
+    t,
     retainedActivity,
     retainActivity(anchor) {
       setRetainedActivity((current) =>

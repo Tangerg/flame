@@ -824,6 +824,97 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationFiles").then((module) => ({ default: module.FileFilterExample })),
   },
   {
+    id: "conversation",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Conversation", "zh-CN": "对话 Conversation" },
+    summary: {
+      en: "Read and write locally, or draft a message while a request awaits an answer.",
+      "zh-CN": "在本地读写消息，有待答请求时仍可起草下一条。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/conversation.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.plain, views.held],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.ConversationExample,
+      })),
+  },
+  {
+    id: "transcript",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Transcript", "zh-CN": "对话记录 Transcript" },
+    summary: {
+      en: "Read back through messages and jump to the latest reply.",
+      "zh-CN": "向上回看消息，或跳到最新回复。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/conversation.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.scrolling, views.plain, views.loading],
+    load: () =>
+      import("./foundationConversation").then((module) => ({ default: module.TranscriptExample })),
+  },
+  {
+    id: "sent-message",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SentMessage", "zh-CN": "已发消息 SentMessage" },
+    summary: {
+      en: "Read a long message, switch between summary and original, or edit in place.",
+      "zh-CN": "展开长消息，在摘要与原文之间切换，或就地编辑。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/sent-message.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.folding, views.summary, views.editable],
+    load: () =>
+      import("./foundationConversation").then((module) => ({ default: module.SentMessageExample })),
+  },
+  {
+    id: "message-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "MessageField", "zh-CN": "消息输入 MessageField" },
+    summary: {
+      en: "Send with Enter, insert a line with Shift+Enter or stop an active task.",
+      "zh-CN": "回车发送，Shift + 回车换行，或停止当前任务。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/message-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.running, views.held, views.pending],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.MessageFieldExample,
+      })),
+  },
+  {
+    id: "activity-line",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ActivityLine", "zh-CN": "操作记录 ActivityLine" },
+    summary: {
+      en: "Read a command, inspect a file or expand a failure.",
+      "zh-CN": "查看命令和文件，展开失败详情。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/activity-line.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.running, views.warning],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.ActivityLineExample,
+      })),
+  },
+  {
     id: "request-card",
     kind: "component",
     panel: "foundation",

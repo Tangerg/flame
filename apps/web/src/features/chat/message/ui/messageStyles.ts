@@ -48,16 +48,6 @@ export const messageStyles = stylex.create({
     gap: space.s2,
     minWidth: 0,
   },
-  // The buttons beside it come out from under it when it gets narrower.
-  bubble: {
-    position: "relative",
-    zIndex: 1,
-    maxInlineSize: "min(100cqi, max(75cqi, 24rem))",
-    backgroundColor: "var(--app-user-message-surface)",
-    paddingInline: space.s4,
-    paddingBlock: space.s2_5,
-  },
-  bubbleOpen: { width: "100%", maxInlineSize: "none" },
   changes: { position: "relative", minWidth: 0, marginBlockStart: space.s2 },
   column: {
     position: "relative",

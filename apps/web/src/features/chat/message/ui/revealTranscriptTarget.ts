@@ -1,5 +1,5 @@
 import type { ReadingListHandle } from "@flame/ui";
-import { isConcealed } from "@flame/ui";
+import { isConcealed, revealMessageFold } from "@flame/ui";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
@@ -10,7 +10,6 @@ import {
 } from "@/ui/agent/transcript-source";
 import { BLOCK_ANCHOR_ATTR, itemBlockAnchor } from "../application/renderUnitAnchor";
 import { quotedRange } from "./quotedRange";
-import { revealUserMessageFold } from "./UserMessageFold";
 
 export function transcriptInterruptMessageId(rows: readonly TranscriptRow[], itemId: string) {
   return rows.find(({ message }) =>
@@ -42,7 +41,7 @@ export async function revealTranscriptInterrupt(
   allowMotion: boolean,
 ) {
   const anchor = CSS.escape(itemBlockAnchor(messageId, itemId));
-  const selector = `[${BLOCK_ANCHOR_ATTR}="${anchor}"] [data-chrome-focus]`;
+  const selector = `[${BLOCK_ANCHOR_ATTR}="${anchor}"] :is([data-slot="request"], [data-slot="approval-surface"])`;
   const viewport = list.getScrollableNode();
   if (!viewport) return false;
   const focus = viewport.ownerDocument.activeElement;
@@ -163,10 +162,8 @@ function selectQuote(
   const message = viewport?.querySelector<HTMLElement>(selector);
   const range = message && !isConcealed(message) && quotedRange(message, quote);
   if (!viewport || !message || !range) return false;
-  const fold = message.querySelector<HTMLElement>('[data-slot="user-message-fold"]');
-  if (only && fold?.getAttribute("aria-hidden") === "true" && fold.contains(range.startContainer))
-    return false;
-  if (fold && !only) revealUserMessageFold(fold, range);
+  const fold = message.querySelector<HTMLElement>('[data-slot="message-fold"]');
+  if (fold) revealMessageFold(fold, range);
   const frame = viewport.getBoundingClientRect();
   const insets = getComputedStyle(viewport);
   const top = frame.top + (parseFloat(insets.scrollPaddingTop) || 0);

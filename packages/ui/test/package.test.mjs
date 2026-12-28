@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -99,6 +99,20 @@ assert.equal(minutes.split('data-record-id=').length - 1, times.length);
 assert.ok(minutes.includes('<time dateTime="' + times[0] + '">19:05</time>'));
 assert.ok(minutes.indexOf(times[0]) < minutes.indexOf(times[1]));
 assert.ok(history('second').includes('<time dateTime="' + times[2] + '">19:05:08</time>'));
+const labels = { unfold: 'View original', fold: 'Show summary' };
+const message = renderToStaticMarkup(h(SentMessage, { labels, preview: 'Short note' }, 'Complete note'));
+assert.match(message, /data-reading-preview=.*Short note.*aria-hidden="true".*Complete note.*aria-expanded="false".*View original/);
+assert.equal(message.split('Complete note').length, 2);
+const bubble = editor => renderToStaticMarkup(h(SentMessage.Bubble, {editor}, 'Already sent'));
+assert.match(bubble(false), /Already sent/);
+assert.doesNotMatch(bubble('Editing'), /Already sent/);
+const draft = state => renderToStaticMarkup(h(MessageField, {
+  label: 'Message', value: 'Draft', placeholder: 'Write', sendLabel: 'Send',
+  onValueChange() {}, onSend() {}, ...state
+}));
+assert.match(draft({isHeld: true}), /Draft.*disabled/);
+assert.doesNotMatch(draft({isHeld: true}), /readOnly/i);
+assert.match(draft({isPending: true}), /readOnly=.*Draft/i);
 const ask = disclosure => renderToStaticMarkup(h(RequestCard, {
   question: 'Where did they land?', questionId: 'birds', disclosure,
   progress: { index: 0, count: 2, labels: { previous: 'Earlier question', current: '1 / 2', next: 'Later question' }, onChange() {} },

@@ -44,7 +44,8 @@ import {
   type AttachedItem,
 } from "@/features/chat/message/ui/MessageAttachments";
 import { InteractionPreview } from "./InteractionPreview";
-import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
+import { SentMessage } from "@flame/ui";
+import type { Translate } from "@/lib/i18n/index";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 import { activityLine, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
@@ -204,9 +205,11 @@ export function renderMessageBlocks(
   standaloneToolResult: StandaloneToolResultFor,
   answerFollows: boolean,
   {
+    t,
     retainedActivity,
     retainActivity,
   }: {
+    t: Translate;
     retainedActivity: ReadonlySet<string>;
     retainActivity(anchor: string): void;
   },
@@ -311,13 +314,17 @@ export function renderMessageBlocks(
   });
   if (!user || rendered.length === 0) return rendered;
   return [
-    <UserMessageFold
+    <SentMessage.Body
       key="text"
+      labels={{
+        unfold: t(submission ? "message.user.original" : "message.user.unfold"),
+        fold: t(submission ? "message.user.summary" : "message.user.fold"),
+      }}
       preview={
         submission && <InteractionPreview action={submission.action} payload={submission.payload} />
       }
     >
       {rendered}
-    </UserMessageFold>,
+    </SentMessage.Body>,
   ];
 }

@@ -1,29 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
-import { ChevronDown } from "@flame/icons/react";
-import {
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { Button } from "./button";
+import { useCallback, useState, type ReactNode } from "react";
 import { ContentVisibility } from "./content-visibility";
-import { Icon } from "./font-scale";
 import { LatestButton } from "./latest-button";
 import { ReadingList, type ReadingListHandle } from "./reading-list";
 import { selectionDurationMs } from "./selection-motion";
 import { Skeleton, SkeletonGroup } from "./skeleton";
-import {
-  color,
-  corner,
-  edge,
-  layout,
-  leading,
-  space,
-  type,
-} from "./tokens.stylex";
+import { corner, edge, layout, space } from "./tokens.stylex";
 
 const READING_WIDTH = "45rem";
 const besides = (width: string) =>
@@ -77,29 +59,6 @@ const styles = stylex.create({
     marginBlockEnd: space.s2,
   },
   loadingLine: { height: "0.65em" },
-  sent: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    containerType: "inline-size",
-  },
-  bubble: {
-    maxInlineSize: "min(100cqi, max(75cqi, 24rem))",
-    paddingInline: space.s4,
-    paddingBlock: space.s2_5,
-    color: color.foreground,
-    backgroundColor: "var(--app-user-message-surface)",
-    lineHeight: leading.body,
-  },
-  words: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  folded: { maxHeight: "7lh", overflow: "hidden" },
-  fading: {
-    maskImage: "linear-gradient(to bottom, #000 calc(100% - 2lh), transparent)",
-  },
-  fold: {
-    marginBlockStart: space.s1,
-    marginInlineStart: `calc(-1 * ${space.s3})`,
-  },
 });
 
 /**
@@ -253,68 +212,5 @@ export function TranscriptLoading({ label }: { label: string }) {
         />
       ))}
     </SkeletonGroup>
-  );
-}
-
-/** What the reader said. A long message is folded until they want to see all of it. */
-export function SentMessage({
-  labels,
-  children,
-}: {
-  labels: { unfold: string; fold: string };
-  children: string;
-}) {
-  const id = useId();
-  const words = useRef<HTMLDivElement>(null);
-  const [isLong, setLong] = useState(false);
-  const [isOpen, setOpen] = useState(false);
-  useLayoutEffect(() => {
-    const element = words.current;
-    if (!element || isOpen) return;
-    const measure = () =>
-      setLong(element.scrollHeight > element.clientHeight + 1);
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    measure();
-    return () => observer.disconnect();
-  }, [children, isOpen]);
-  return (
-    <div {...stylex.props(styles.sent)}>
-      <div
-        data-slot="sent-message"
-        {...stylex.props(styles.bubble, corner.bubble, type.uiMd)}
-      >
-        <div
-          ref={words}
-          id={id}
-          dir="auto"
-          data-copyable=""
-          {...stylex.props(
-            styles.words,
-            !isOpen && styles.folded,
-            !isOpen && isLong && styles.fading,
-          )}
-        >
-          {children}
-        </div>
-        {isLong && (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={isOpen}
-            aria-controls={id}
-            onClick={() => setOpen(!isOpen)}
-            {...stylex.props(styles.fold)}
-          >
-            {isOpen ? labels.fold : labels.unfold}
-            <Icon
-              glyph={ChevronDown}
-              size="xs"
-              style={{ rotate: isOpen ? "180deg" : undefined }}
-            />
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }

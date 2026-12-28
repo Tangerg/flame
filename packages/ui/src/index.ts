@@ -205,12 +205,12 @@ export { isSamePassage, passageAt, passageText, type Passage } from "./passage";
 export { PassageReader, type PassageReaderProps } from "./passage-reader";
 export {
   Conversation,
-  SentMessage,
   Transcript,
   TranscriptLoading,
   type TranscriptPart,
   type TranscriptProps,
 } from "./conversation";
+export { SentMessage, revealMessageFold } from "./sent-message";
 export { ActivityLine, type ActivityLineProps } from "./activity-line";
 export { MessageField, type MessageFieldProps } from "./message-field";
 export {
