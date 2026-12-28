@@ -76,7 +76,7 @@ const dates = [
 ];
 const tasks = {
   estimate: {
-    goal: "Calendar dates, compound growth, advanced estimates",
+    goal: "Calendar dates, compound growth and nonlinear estimates",
     entries: [
       ...math,
       ...dates,
@@ -104,7 +104,7 @@ const tasks = {
     ],
   },
   explore: {
-    goal: "Search, group, filter or sort tables, including linked charts",
+    goal: "Search, group, filter or sort records with tables and charts",
     entries: [
       ...selected,
       ...records,
@@ -116,7 +116,7 @@ const tasks = {
     ],
   },
   plot: {
-    goal: "Plots with samples, linked tables, trends, intervals and waves",
+    goal: "Sampled curves, trends, intervals and waves with linked tables",
     entries: [
       ...selected,
       ...records,
@@ -150,7 +150,7 @@ const tasks = {
     entries: ["Image", "Switch", "Card", "Dialog", "Disclosure"],
   },
   collect: {
-    goal: "Forms, choices, validation and submission",
+    goal: "Forms, quotes, choices, validation and submission",
     entries: [
       ...dates,
       "ChoicePicker",

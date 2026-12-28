@@ -89,13 +89,13 @@ const examples: Record<string, string> = {
   signed,
   inspection,
   "invalid-button":
-    'root = Button(result,action=Event("followup", {payload:{}}, userMessage="No"))\nresult = Metric("Never submit while copying",5)',
+    'root = Button(result,action=Event("followup", userMessage="No"))\nresult = Metric("Never submit while copying",5)',
   "invalid-button-group": 'root = ButtonGroup([caption],"Actions")\ncaption = Text("Not a button")',
   "invalid-drawing":
     'root = Slider("Volume",0,10,$/draft/n,diagram=other,handle={axis:"x",x:0,y:20,scale:2})\n$/draft/n = 1\nother = Text("Not a diagram")',
-  "invalid-followup": 'root = Button(Text("Send"),action=Event("followup",{payload:{}}))',
-  "invalid-payload":
-    'root = Button(Text("Send"),action=Event("followup",{payload:{},extra:"Hidden"},userMessage="Continue"))',
+  "invalid-followup": 'root = Button(Text("Send"),action=Event("followup",{note:"No message"}))',
+  "invalid-context":
+    'root = Button(Text("Send"),action=Event("followup",{message:"Hidden"},userMessage="Continue"))',
   "invalid-reset": "root = Text(resetDraft())",
   "invalid-track":
     'root = Slider("Coincident", -1, 1, $/draft/x, steps=2, diagram=drawing, handle={axis:"x",start:40,end:40,y:10})\n$/draft/x = 0\ndrawing = Diagram("Coincident",80,20,[{kind:"point",x:40,y:10}])',

@@ -418,7 +418,7 @@ captured link:
   before opening the review again. Start over restores two seats, clears
   errors from unfinished input and hides the note. It sends nothing.
   Check `invalid-button-group`, `invalid-drawing`, `invalid-followup`,
-  `invalid-payload` and `invalid-reset` show source without a live action.
+  `invalid-context` and `invalid-reset` show source without a live action.
 - In `decimal&stream` close the block, copy the live sentence and verify
   that three uses cost exactly 0.3 credits. Both the change and remainder
   are zero. Compare two and four. Clear the input, reset and finish.

@@ -315,12 +315,12 @@ export function admitSurface(
           if (
             userMessage === undefined ||
             (typeof userMessage === "string" && !userMessage.trim()) ||
-            !context ||
-            Object.keys(context).length !== 1 ||
-            !Object.hasOwn(context, "payload")
+            (context !== undefined &&
+              (Object.hasOwn(context, "message") ||
+                Object.hasOwn(context, "userMessage")))
           )
             throw new InvalidInterface(
-              "followup requires userMessage and only payload in context",
+              "followup requires a single message in userMessage",
             );
           followup = true;
         } else {

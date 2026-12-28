@@ -19,7 +19,7 @@ ${
 reviewedSources = CheckBox("I checked the source documents", $/draft/reviewedSources, ${sourceCheck})`
     : ""
 }
-send = Button(caption, "primary", Event("followup", {payload:{note: $/draft/note}}, userMessage="Review this")${validation ? ', ?areComponentsValid(["note", "threshold", "reviewedSources"], "Check the review.")' : ""})
+send = Button(caption, "primary", Event("followup", {note: $/draft/note}, userMessage="Review this")${validation ? ', ?areComponentsValid(["note", "threshold", "reviewedSources"], "Check the review.")' : ""})
 caption = Text("Send review")
 dialog = Dialog("Open captured dialog", portalNote)
 portalNote = TextField("Portal note", $/draft/portal${validation ? ', _, "longText", ?length(6, _, "Enter at least six characters about the source review.")' : ""})
@@ -45,7 +45,7 @@ average = Metric("Average change", round(aggregate(hits, "avg", "change"), 1), "
 table = DataTable("Matching changes", [{field:"month", label:"Month", kind:"rowHeader"}, {field:"change", label:"Change (records)", kind:"quantity"}], hits, choice)
 chart = Plot("Largest changes first", "month", [{kind:"bar",field:"change",label:"Change (records)"}], sort(hits, "change", "desc", "quantity"), _, choice)
 detail = Facts([{label:"Selected month", value:get(current, "month")}, {label:"Change (records)", value:get(current, "change")}], visible=required(current))
-submit = Button(caption, _, Event("followup", {payload:{threshold:$/draft/threshold, month:get(current,"month")}}, userMessage="Review this month"), _, not(areComponentsValid(["parameter"])), _, ?required(current, "Select a matching month."))
+submit = Button(caption, _, Event("followup", {threshold:$/draft/threshold, month:get(current,"month")}, userMessage="Review this month"), _, not(areComponentsValid(["parameter"])), _, ?required(current, "Select a matching month."))
 caption = Text("Review selected month")
 line = Plot("Full period, including months below the threshold", "month", [{kind:"line",field:"change",label:"Change (records)"}], $/data/months, _, _, $/draft/threshold)
 `;
@@ -291,7 +291,7 @@ $/draft/note = "Initial"
 note = TextField("Note",$/draft/note, _, "shortText", ?required($/draft/note,"Add a note."))
 $/draft/annual = true
 annual = Switch("Annual billing",$/draft/annual)
-send = Button(submitLabel,"primary",Event("followup", {payload:{note:$/draft/note,seats:$/draft/seats,annual:$/draft/annual}}, userMessage="Review"),?areComponentsValid(["note","seats"],"Check both fields."))
+send = Button(submitLabel,"primary",Event("followup", {note:$/draft/note,seats:$/draft/seats,annual:$/draft/annual}, userMessage="Review"),?areComponentsValid(["note","seats"],"Check both fields."))
 submitLabel = Text("Review")
 reset = Button(resetLabel,_,resetDraft())
 resetLabel = Text("Reset")
@@ -331,7 +331,7 @@ tasks = Column([items, count])
 items = List(_template($/draft/tasks, task))
 task = CheckBox($label, $done)
 count = Metric("Completed", aggregate($/draft/tasks, "count", "done"))
-submit = Button(send, "primary", Event("followup", {payload:{seats:$/draft/seats, annual:$/draft/annual}}, userMessage="Review plan"), ?areComponentsValid(["seats", "annual"], "Check the plan."))
+submit = Button(send, "primary", Event("followup", {seats:$/draft/seats, annual:$/draft/annual}, userMessage="Review plan"), ?areComponentsValid(["seats", "annual"], "Check the plan."))
 send = Text("Review plan")
 `;
 
@@ -346,7 +346,7 @@ includeNote = Switch("Add a note",$/draft/include)
 $/draft/note = ""
 note = TextField("Optional note",$/draft/note,visible=$/draft/include)
 actions = ButtonGroup([review,reset],"Registration")
-review = Button(Text("Review request"),"primary",Event("followup",{payload:{count:$/draft/count,note:select($/draft/include,$/draft/note,"")}},userMessage=formatString("Registration for \${/draft/contact}")),?areComponentsValid(["count","contact"],"Check the registration."))
+review = Button(Text("Review request"),"primary",Event("followup",{count:$/draft/count,note:select($/draft/include,$/draft/note,"")},userMessage=formatString("Registration for \${/draft/contact}")),?areComponentsValid(["count","contact"],"Check the registration."))
 reset = Button(Text("Start over"),action=resetDraft())
 `;
 
@@ -359,7 +359,7 @@ region = ChoicePicker("Region", "mutuallyExclusive", [{label:"North",value:"nort
 services = ChoicePicker("Services", "multipleSelection", [{label:"Shipping",value:"shipping"},{label:"Insurance",value:"insurance"},{label:"Returns",value:"returns"}], $/draft/services, "chips", true)
 startDate = DateTimeInput($/draft/start, true, false, "2026-05-01", "2026-10-31", "Start")
 endDate = DateTimeInput($/draft/end, true, false, _, _, "End", ?dateIsBeforeOrEqual($/draft/start, $/draft/end,"Select an end date on or after the start."))
-send = Button(label, "primary", Event("followup", {payload:{region:$/draft/region, services:$/draft/services, start:$/draft/start, end:$/draft/end}}, userMessage="Review services"), ?areComponentsValid(["region", "services", "startDate", "endDate"],"Check the date range."))
+send = Button(label, "primary", Event("followup", {region:$/draft/region, services:$/draft/services, start:$/draft/start, end:$/draft/end}, userMessage="Review services"), ?areComponentsValid(["region", "services", "startDate", "endDate"],"Check the date range."))
 label = Text("Review services")
 `;
 
@@ -371,7 +371,7 @@ pickupTime = DateTimeInput($/draft/pickup, true, true, "2026-06-01T08:00", "2026
 cutoff = DateTimeInput($/draft/cutoff, false, true, "09:00", "18:00", "Daily cutoff")
 weight = TextField("Weight (kg)", $/draft/weight, _, "number")
 actions = ButtonGroup([review, reset], "Pickup")
-review = Button(label, "primary", Event("followup", {payload:{pickup:$/draft/pickup, cutoff:$/draft/cutoff, weight:$/draft/weight}}, userMessage="Review pickup"), ?areComponentsValid(["pickupTime", "cutoff", "weight"],"Check pickup details."))
+review = Button(label, "primary", Event("followup", {pickup:$/draft/pickup, cutoff:$/draft/cutoff, weight:$/draft/weight}, userMessage="Review pickup"), ?areComponentsValid(["pickupTime", "cutoff", "weight"],"Check pickup details."))
 label = Text("Review pickup")
 reset = Button(resetLabel, _, resetDraft())
 resetLabel = Text("Reset")
@@ -386,7 +386,7 @@ delivery = ChoicePicker("Delivery", "mutuallyExclusive", [{label:"Pick up",value
 destination = ChoicePicker("City", "mutuallyExclusive", [{label:"Lyon",value:"lyon"},{label:"Montréal",value:"montreal"},{label:"Zürich",value:"zurich"},{label:"Berlin",value:"berlin"}], $/draft/destination, filterable=true)
 methods = ChoicePicker("Transport", "multipleSelection", [{label:"Train",value:"train"},{label:"Cargo bike",value:"bike"},{label:"Express van",value:"van"}], $/draft/methods, filterable=true, ?required($/draft/methods,"Choose a mode of transport."))
 extras = ChoicePicker("Services", "multipleSelection", [{label:"Returns",value:"returns"},{label:"Notify the recipient when the parcel is ready for pickup",value:"notify"},{label:"Insurance",value:"insurance"}], $/draft/extras, "chips", true)
-send = Button(label, "primary", Event("followup", {payload:{delivery:$/draft/delivery, city:$/draft/destination, transport:$/draft/methods, extras:$/draft/extras}}, userMessage="Review delivery"), ?areComponentsValid(["delivery", "destination", "methods", "extras"],"Check delivery options."))
+send = Button(label, "primary", Event("followup", {delivery:$/draft/delivery, city:$/draft/destination, transport:$/draft/methods, extras:$/draft/extras}, userMessage="Review delivery"), ?areComponentsValid(["delivery", "destination", "methods", "extras"],"Check delivery options."))
 label = Text("Review delivery")
 `;
 
@@ -404,7 +404,7 @@ total = Metric("Twice the count", multiply($/draft/units, 2))
 average = Metric("Average of empty list", aggregate($/data/empty, "avg"))
 zero = Metric("Count of empty list", aggregate($/data/empty, "count"))
 exact = Metric("Larger exact reading", select(compare("9007199254740993", "9007199254740992", "gt"), "9007199254740993", "9007199254740992"))
-submit = Button(label, "primary", Event("followup", {payload:{units:$/draft/units}}, userMessage="Review units"), ?areComponentsValid(["units"], "Check the unit count."))
+submit = Button(label, "primary", Event("followup", {units:$/draft/units}, userMessage="Review units"), ?areComponentsValid(["units"], "Check the unit count."))
 label = Text("Review units")
 `;
 
@@ -414,12 +414,12 @@ $/draft/lines = [{name:"North", quantity:3}, {name:"South", quantity:7}]
 settings = Tabs([{title:"Summary",child:summary}, {title:"Notes",child:note}])
 summary = Text("Add a note on the Notes tab before submitting.")
 note = TextField("Shared note", $/draft/note, _, "longText", ?required($/draft/note, "Enter a note."))
-submit = Button(send, "primary", Event("followup", {payload:{note:$/draft/note}}, userMessage="Review note"), ?areComponentsValid(["note"], "Check the note."))
+submit = Button(send, "primary", Event("followup", {note:$/draft/note}, userMessage="Review note"), ?areComponentsValid(["note"], "Check the note."))
 send = Text("Send note")
 items = List(_template($/draft/lines, line))
 line = Row([quantity, review])
 quantity = Slider($name, 0, 10, $quantity, 10, ?numeric($quantity, 2, _, "Choose at least two."))
-review = Button(region, _, Event("followup", {payload:{name:$name, quantity:$quantity}}, userMessage="Review quantity"), ?areComponentsValid(["quantity"], "Check the quantity."))
+review = Button(region, _, Event("followup", {name:$name, quantity:$quantity}, userMessage="Review quantity"), ?areComponentsValid(["quantity"], "Check the quantity."))
 region = Text($name)
 reset = Button(clear, _, resetDraft())
 clear = Text("Reset")
@@ -556,7 +556,7 @@ current = lookup(ranked,choice)
 total = Metric("Combined hours", aggregate(groups,"sum","value"), "h")
 chart = DataTable("Coverage by team", [{field:"key",label:"Team",kind:"rowHeader"},{field:"value",label:"Hours",kind:"quantity"}], ranked, choice)
 detail = Facts([{label:"Team",value:get(current,"key")},{label:"Hours",value:get(current,"value")}], visible=required(current))
-send = Button(caption, "primary", Event("followup", {payload:{team:get(current,"key"),hours:get(current,"value")}}, userMessage="Review coverage"), ?required(current,"Choose a team."))
+send = Button(caption, "primary", Event("followup", {team:get(current,"key"),hours:get(current,"value")}, userMessage="Review coverage"), ?required(current,"Choose a team."))
 caption = Text("Review selected team")
 `;
 

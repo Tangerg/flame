@@ -1,7 +1,8 @@
 Start a top-level `a2ui render` fence. For source alone use plain `a2ui`.
 For supplied data answer directly. No script, shell, file, search or
-calculation tools. If needed read one task page with `read_skill_resource`
-using `name="flame-genui"` and the listed path.
+calculation tools. Start writing when the signatures below suffice.
+For more, pick the one page matching the main interaction. Read it with
+`read_skill_resource` using `name="flame-genui"` and the listed path.
 
 Write one statement per line. First assign a component call to `root`.
 For a single control use it as root. Otherwise list child names in
@@ -38,5 +39,5 @@ duration = Metric("Class time",multiply($/draft/n,45),"min")
   Write details after the initial value. Use connector="line" for stops.
   For revisions use Diff("Edit","Old.","New.") directly.
 - Local edits need no submit. Never request secrets or invent events.
-  For sending choices read collect. For installed actions read actions
-  and use genui_operations. Leave activation to the reader.
+  For a form with prices, checks or submission, collect covers the whole
+  form. For installed actions read actions and use genui_operations.

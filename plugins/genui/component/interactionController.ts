@@ -215,27 +215,17 @@ export class InteractionController {
       if (surfaceId !== this.#surface.id)
         throw new Error("genui: action belongs to another surface");
       validateContentCapacity(context);
-      if (name !== FOLLOWUP) {
-        // Snapshot the input before confirmation without stripping Frame's exact numbers.
-        const input = captureJSONInput(context);
-        if (!isJSONObject(input))
-          throw new Error("genui: an operation requires an input object");
-        return this.#operation(name, input);
-      }
+      // Snapshot the input before confirmation without stripping Frame's exact numbers.
+      const input = captureJSONInput(context);
+      if (!isJSONObject(input))
+        throw new Error("genui: an action requires a context object");
+      if (name !== FOLLOWUP) return this.#operation(name, input);
       if (!this.#context.interaction?.source.blockId)
         throw new Error(
           "genui: original conversation interaction is unavailable",
         );
-      const { payload } = context;
-      if (
-        typeof message !== "string" ||
-        !message.trim() ||
-        payload === undefined
-      )
-        throw new Error(
-          "genui: followup requires explicit message and payload",
-        );
-      const input = captureJSONInput(payload);
+      if (typeof message !== "string" || !message.trim())
+        throw new Error("genui: followup requires a nonempty userMessage");
       const payloadJSON = stringifyJSON(input);
       if (
         new TextEncoder().encode(message + payloadJSON).byteLength >

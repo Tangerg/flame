@@ -13,7 +13,7 @@ Choose how many results to review.
 root = Column([count, send])
 $/draft/count = 5
 count = Slider("Results", 1, 10, $/draft/count, steps=9)
-send = Button(Text("Review results"), "primary", Event("followup", {payload:{count: $/draft/count}}, userMessage="Review these results"), ?areComponentsValid(["count"], "Check the result count."))
+send = Button(Text("Review results"), "primary", Event("followup", {count: $/draft/count}, userMessage="Review these results"), ?areComponentsValid(["count"], "Check the result count."))
 ```
 
 You can also reply with a number.
@@ -206,11 +206,12 @@ command subscription. Rendering and replay never invoke actions.
   cannot request passwords.
 - Button content is Text or a labeled Icon. Results, inputs and copy
   actions cannot be nested in the activation target.
-- `Event("followup",{payload:...},userMessage="...")` requires a nonempty
-  message and exactly one context field. A binding or calculation can
-  supply the message. Resolve both values at activation, check the size
-  and show the captured values for approval. Confirmation sends only
-  that message and payload as ordinary Agent
+- `Event("followup",{count:$/draft/count},userMessage="...")` requires a
+  nonempty message. A binding or calculation can supply it. List only
+  the fields to send in the optional context map. The keys `message` and
+  `userMessage` are reserved so that text has a single source. Resolve
+  the message and context at activation, check the size and show both
+  for approval. Confirmation sends only those values as ordinary Agent
   input for the captured Session, Run, Item and block. Recover an uncertain
   submission through its original receipt. The Host observes pending
   Agent input for the lifetime of that transcript block and Runtime.
@@ -464,7 +465,7 @@ source identifiers. Editing, copying and search use that full text.
 Publish the 17.0.0 renderer, generated Skill and catalog v12 with the
 matching Host `@flame/ui`. Keep the Runtime protocol and stored Markdown.
 Move follow-up text out of the event context into the standard
-`userMessage` argument. Put submitted data in `context.payload` alone.
+`userMessage` argument. Put submitted fields directly in `context`.
 Replace reset events with a local `resetDraft()` call. Earlier event
 shapes fail admission. No field is silently reinterpreted.
 Compare historical answers on both releases with the

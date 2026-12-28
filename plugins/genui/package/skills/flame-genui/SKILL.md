@@ -24,8 +24,9 @@ color, typography and motion. No HTML, CSS, SVG or scripts.
 
 Start a top-level `a2ui render` fence. For source alone use plain `a2ui`.
 For supplied data answer directly. No script, shell, file, search or
-calculation tools. If needed read one task page with `read_skill_resource`
-using `name="flame-genui"` and the listed path.
+calculation tools. Start writing when the signatures below suffice.
+For more, pick the one page matching the main interaction. Read it with
+`read_skill_resource` using `name="flame-genui"` and the listed path.
 
 Write one statement per line. First assign a component call to `root`.
 For a single control use it as root. Otherwise list child names in
@@ -62,8 +63,8 @@ duration = Metric("Class time",multiply($/draft/n,45),"min")
   Write details after the initial value. Use connector="line" for stops.
   For revisions use Diff("Edit","Old.","New.") directly.
 - Local edits need no submit. Never request secrets or invent events.
-  For sending choices read collect. For installed actions read actions
-  and use genui_operations. Leave activation to the reader.
+  For a form with prices, checks or submission, collect covers the whole
+  form. For installed actions read actions and use genui_operations.
 
 ## Express arguments
 
@@ -116,12 +117,12 @@ resetDraft()
 
 ## Task references
 
-- Calendar dates, compound growth, advanced estimates → `references/estimate.md`
+- Calendar dates, compound growth and nonlinear estimates → `references/estimate.md`
 - Compare alternatives, rank savings or plot costs → `references/compare.md`
-- Search, group, filter or sort tables, including linked charts → `references/explore.md`
-- Plots with samples, linked tables, trends, intervals and waves → `references/plot.md`
+- Search, group, filter or sort records with tables and charts → `references/explore.md`
+- Sampled curves, trends, intervals and waves with linked tables → `references/plot.md`
 - Custom geometry, drag handles, angles and motion tracks → `references/explain.md`
 - Recorded images or code revisions → `references/review.md`
-- Forms, choices, validation and submission → `references/collect.md`
+- Forms, quotes, choices, validation and submission → `references/collect.md`
 - Editable lists, checklists with progress and reordering → `references/checklist.md`
 - Query an installed plugin, use results or confirm a command → `references/actions.md`
