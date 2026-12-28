@@ -228,7 +228,7 @@ func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 	return cmd
 }
 
-func sessionWorkspaceLabel(session conversation.Session) string {
+func sessionWorkspaceLabel(session conversation.Card) string {
 	if session.Workspace.IsAvailable() {
 		return session.Workspace.Path
 	}
@@ -263,7 +263,7 @@ func writeSessionSnapshot(cmd *cobra.Command, snapshot conversation.View, asJSON
 	if asJSON {
 		return writeSessionSnapshotJSON(cmd.OutOrStdout(), snapshot)
 	}
-	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s · %s\n", snapshot.Info.Title, sessionWorkspaceLabel(snapshot.Session())); err != nil {
+	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "%s · %s\n", snapshot.Info.Title, sessionWorkspaceLabel(snapshot.Session().Card)); err != nil {
 		return err
 	}
 	return writeSessionTranscript(cmd.OutOrStdout(), snapshot)

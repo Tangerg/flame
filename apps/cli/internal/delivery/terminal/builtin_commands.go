@@ -30,7 +30,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 			localCommand{Shortcut: showDashboard, Descriptor: extensions.CommandDescriptor{Name: "dashboard", Title: "See all agents, answer or start one"}, Run: func(a *app, _ string) error { a.showDashboard(); return nil }},
 			localCommand{Shortcut: showTimeline, Descriptor: extensions.CommandDescriptor{Name: "timeline", Title: "Browse this session prompt by prompt"}, Run: func(a *app, _ string) error { a.ShowTimeline(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "Rename this session", Arguments: extensions.Optional("[title]")}, Run: func(a *app, title string) error {
-				a.sessions.rename(a.lifecycle.state.Session(), title)
+				a.sessions.rename(a.lifecycle.state.Session().Card, title)
 				return nil
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "fork", Title: "Continue in a copy of this session", Arguments: extensions.Optional("[title]")}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.ForkSession(title); return nil }},

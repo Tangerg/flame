@@ -33,7 +33,6 @@ export {
   AgentDockTabs,
   AgentDockSeparator,
 } from "@/ui/agent/context-dock";
-export { AgentFileDisclosure, AgentFileRow, fileRow } from "@/ui/agent/file-row";
 export { AgentRow } from "@/ui/agent/navigation-row";
 export { AgentStatusPill } from "@/ui/agent/status-pill";
 export { ToolText } from "@/ui/agent/tool-text";

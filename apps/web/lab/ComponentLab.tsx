@@ -190,10 +190,11 @@ export function ComponentLab({
             aria-label={t("theme")}
             value={selection.theme}
             onValueChange={(theme) => setSelection((previous) => ({ ...previous, theme }))}
-          >
-            <SegmentedControl.Item value="light">{t("light")}</SegmentedControl.Item>
-            <SegmentedControl.Item value="dark">{t("dark")}</SegmentedControl.Item>
-          </SegmentedControl>
+            options={[
+              { value: "light", label: t("light") },
+              { value: "dark", label: t("dark") },
+            ]}
+          />
           <Select
             aria-label={t("language")}
             value={selection.locale}
@@ -308,10 +309,11 @@ export function ComponentLab({
               if (mode === "inspect") rememberGallery();
               setSelection((previous) => ({ ...previous, mode }));
             }}
-          >
-            <SegmentedControl.Item value="gallery">{t("gallery")}</SegmentedControl.Item>
-            <SegmentedControl.Item value="inspect">{t("inspect")}</SegmentedControl.Item>
-          </SegmentedControl>
+            options={[
+              { value: "gallery", label: t("gallery") },
+              { value: "inspect", label: t("inspect") },
+            ]}
+          />
         </div>
         {selection.mode === "gallery" ? (
           <div ref={galleryScroll} {...stylex.props(styles.galleryScroll)}>

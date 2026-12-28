@@ -39,8 +39,9 @@ several paths name the same directory. The Session JSON includes `workspace.id`,
 `workspace.path`, `workspace.availability` and, for a repository, `workspace.repositoryId`.
 Use `--version` for Session metadata. For favorites, pass the
 `preferencesVersion` from `sessions ls --json` to `--preferences-version`. For
-defaults, pass `session.defaultsVersion` from `sessions show --json` to
-`--defaults-version`. Refresh after a version conflict before deciding again.
+defaults, pass the listed `defaultsVersion` or `session.defaultsVersion` from
+`sessions show --json` to `--defaults-version`. Both show the saved model and
+call limit when set. Refresh after a version conflict before deciding again.
 Keep the full opaque value for each edit. A new Session uses the
 Runtime's default workspace when `--workspace` is omitted. `-C` selects the CLI's
 local configuration and the folder that attachments, imports and exports start

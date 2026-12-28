@@ -145,13 +145,11 @@ export function MaterialDialog({
               command.dismiss();
               setKind(kind);
             }}
-          >
-            {KINDS.map((value) => (
-              <SegmentedControl.Item key={value} value={value}>
-                {t(`add.${value}`)}
-              </SegmentedControl.Item>
-            ))}
-          </SegmentedControl>
+            options={KINDS.map((value) => ({
+              value,
+              label: t(`add.${value}`),
+            }))}
+          />
         </FormField>
       )}
       {kind === "text" ? (

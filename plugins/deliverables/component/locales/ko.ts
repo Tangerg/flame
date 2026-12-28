@@ -50,7 +50,7 @@ export const ko = {
   "source.uri": "출처 주소",
   "source.note": "출처 메모",
   "source.add": "출처 추가",
-  "source.remove": "출처 제거",
+  "source.remove": "{{position}}번째 출처 제거",
   "import.open": "가져오기",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "파일",

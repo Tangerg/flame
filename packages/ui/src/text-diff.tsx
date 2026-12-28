@@ -2,11 +2,13 @@ import * as stylex from "@stylexjs/stylex";
 import { createTwoFilesPatch } from "diff";
 import { useMemo, useState, type ReactNode } from "react";
 import { diffBudget, wordDiff } from "./word-diff";
-import { CodeBody, CodeFrame, DiffBody } from "./code-block";
+import { CodeBody, CodeFrame } from "./code-block";
 import { CopyButton } from "./copy-button";
+import { PatchPreview } from "./file-edit";
 import { ScrollRegion } from "./scroll-region";
 import { Tabs } from "./tabs";
 import { color, space, surface, weight } from "./tokens.stylex";
+import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
   root: { minWidth: 0, overflowWrap: "anywhere" },
@@ -33,6 +35,14 @@ const styles = stylex.create({
   },
   replacement: { marginInlineStart: "0.25em" },
   line: { display: "block" },
+  values: {
+    display: "inline-flex",
+    maxWidth: "100%",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    verticalAlign: "baseline",
+    columnGap: space.s1_5,
+  },
 });
 
 export interface TextDiffProps {
@@ -79,8 +89,31 @@ function Replacement({
   );
 }
 
-function compareWords({ original, revised, locale }: InlineDiffProps) {
+const numeric = /^[\p{N}\p{P}\p{S}]+$/u;
+
+function compareWords(
+  { original, revised, locale }: InlineDiffProps,
+  inline = false,
+) {
   const parts = wordDiff(original, revised, locale);
+  if (
+    inline &&
+    original &&
+    revised &&
+    original !== revised &&
+    (parts?.length === 1 || (numeric.test(original) && numeric.test(revised)))
+  ) {
+    return (
+      <span {...stylex.props(styles.values)}>
+        <span>
+          <del {...stylex.props(styles.removed)}>{original}</del>
+        </span>
+        <span>
+          <ins {...stylex.props(styles.added)}>{revised}</ins>
+        </span>
+      </span>
+    );
+  }
   return parts?.map((part, index) =>
     typeof part === "string" ? (
       part
@@ -94,9 +127,13 @@ function compareWords({ original, revised, locale }: InlineDiffProps) {
   );
 }
 
-export function InlineDiff({ original, revised, locale }: InlineDiffProps) {
+export function InlineDiff({
+  original,
+  revised,
+  locale = globalThis.document?.documentElement.lang || undefined,
+}: InlineDiffProps) {
   const words = useMemo(
-    () => compareWords({ original, revised, locale }),
+    () => compareWords({ original, revised, locale }, true),
     [original, revised, locale],
   );
   return (
@@ -129,9 +166,7 @@ function renderChanges({
       diffBudget,
     );
     return patch ? (
-      <CodeFrame>
-        <DiffBody patch={patch} label={label} layout="unified" />
-      </CodeFrame>
+      <PatchPreview omitSingleHeading files={[{ path: label, patch }]} />
     ) : (
       unavailable
     );
@@ -193,12 +228,16 @@ export function TextDiff(props: TextDiffProps) {
         </Tabs.ListContainer>
         {views.map((view) => (
           <Tabs.Panel key={view} value={view} {...stylex.props(styles.panel)}>
-            {view !== "changes" && language ? (
-              <CodeFrame bounded>
-                <CodeBody label={label} language={language}>
-                  {props[view]}
-                </CodeBody>
-              </CodeFrame>
+            {language ? (
+              view === "changes" ? (
+                changes
+              ) : (
+                <CodeFrame bounded styles={vocab.previewHeight}>
+                  <CodeBody label={label} language={language}>
+                    {props[view]}
+                  </CodeBody>
+                </CodeFrame>
+              )
             ) : (
               <ScrollRegion label={labels[view]} styles={styles.body}>
                 {view === "changes" ? (

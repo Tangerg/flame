@@ -70,17 +70,13 @@ export function createDataQuery<T>(key: string): () => UseQueryResult<T> {
     });
 }
 
-function parameterizedQuery<P, T>(key: string, params: P | undefined) {
+export function parameterizedQuery<P, T>(key: string, params: P | undefined) {
   return queryOptions({
     queryKey: [key, params],
     queryFn: ({ signal }) => loadData<T, P>(key, params, signal),
     enabled: params !== undefined,
     ...STATIC_QUERY_OPTIONS,
   });
-}
-
-export function fetchParameterizedData<P, T>(key: string, params: P): Promise<T> {
-  return queryClient.fetchQuery(parameterizedQuery<P, T>(key, params));
 }
 
 export function createParameterizedDataQuery<P, T>(

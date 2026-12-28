@@ -112,13 +112,30 @@ func (members WireMembers) inspect(encoded jsontext.Value, owner reflect.Type, p
 	return nil
 }
 
+// A decoder value expires at its next read. Keep offsets into the document instead.
+type wireSpan struct{ start, end int64 }
+
+func (s *wireSpan) UnmarshalJSONFrom(d *jsontext.Decoder) error {
+	raw, err := d.ReadValue()
+	if err != nil {
+		return err
+	}
+	s.end = d.InputOffset()
+	s.start = s.end - int64(len(raw))
+	return nil
+}
+
+func (s wireSpan) value(document jsontext.Value) jsontext.Value {
+	return document[s.start:s.end]
+}
+
 func (members WireMembers) inspectArray(encoded jsontext.Value, element reflect.Type, path jsontext.Pointer) error {
-	var values []jsontext.Value
+	var values []wireSpan
 	if err := json.Unmarshal(encoded, &values); err != nil {
 		return err
 	}
 	for index, child := range values {
-		if err := members.inspect(child, element, path.AppendToken(strconv.Itoa(index))); err != nil {
+		if err := members.inspect(child.value(encoded), element, path.AppendToken(strconv.Itoa(index))); err != nil {
 			return err
 		}
 	}
@@ -126,12 +143,12 @@ func (members WireMembers) inspectArray(encoded jsontext.Value, element reflect.
 }
 
 func (members WireMembers) inspectMap(encoded jsontext.Value, element reflect.Type, path jsontext.Pointer) error {
-	var object map[string]jsontext.Value
+	var object map[string]wireSpan
 	if err := json.Unmarshal(encoded, &object); err != nil {
 		return err
 	}
 	for _, key := range slices.Sorted(maps.Keys(object)) {
-		if err := members.inspect(object[key], element, path.AppendToken(key)); err != nil {
+		if err := members.inspect(object[key].value(encoded), element, path.AppendToken(key)); err != nil {
 			return err
 		}
 	}
@@ -139,19 +156,20 @@ func (members WireMembers) inspectMap(encoded jsontext.Value, element reflect.Ty
 }
 
 func (members WireMembers) inspectObject(encoded jsontext.Value, owner reflect.Type, path jsontext.Pointer) error {
-	var object map[string]jsontext.Value
+	var object map[string]wireSpan
 	if err := json.Unmarshal(encoded, &object); err != nil {
 		return err
 	}
-	for _, field := range WireFields(owner) {
+	for _, field := range mustWireLayout(owner).fields {
 		member := path.AppendToken(field.Name)
-		child, found := object[field.Name]
+		span, found := object[field.Name]
 		if !found {
 			if !field.Optional {
 				return &ConstraintError{Fields: []FieldError{{Field: member, Detail: "is required"}}}
 			}
 			continue
 		}
+		child := span.value(encoded)
 		members.values[member] = child
 		if field.Nullable && child.Kind() == 'n' {
 			continue

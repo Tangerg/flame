@@ -1,4 +1,4 @@
-import { Notice, Select, SettingField } from "@flame/ui";
+import { Notice, SettingChoice } from "@flame/ui";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
@@ -25,18 +25,15 @@ export function LanguageSection() {
 
   return (
     <>
-      <SettingField
-        label={field.label}
+      <SettingChoice
+        {...field}
         hint={feedback.state === "busy" && <span role="status">{t("common.loading")}</span>}
-      >
-        <Select
-          ref={field.ref}
-          value={locale}
-          placeholder={locale}
-          onValueChange={choose}
-          options={locales.map(({ id, label }) => ({ value: id, label }))}
-        />
-      </SettingField>
+
+        value={locale}
+        placeholder={locale}
+        onValueChange={choose}
+        options={locales.map(({ id, label }) => ({ value: id, label }))}
+      />
       {feedback.state === "error" && (
         <Notice
           status="warning"

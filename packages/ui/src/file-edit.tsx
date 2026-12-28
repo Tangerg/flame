@@ -5,10 +5,9 @@ import { ButtonPrimitive } from "./button-primitive";
 import { CodeBody, CodeFrame, DiffBody } from "./code-block";
 import { DiffFileTooltip } from "./diff-files";
 import { Disclosure } from "./disclosure";
-import { FileIcon } from "./file-icon";
 import { splitPath } from "./file-name";
-import { ReviewCounts, ReviewPath, type ReviewFile } from "./review";
-import { font, motion, space, surface, type } from "./tokens.stylex";
+import { FileLabel, fileRow, type FileSummary } from "./file-row";
+import { font, space, surface, type } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
@@ -23,21 +22,13 @@ const styles = stylex.create({
     paddingInline: space.s3,
     paddingBlock: space.s2,
     fontFamily: font.sans,
-  },
-  toggle: {
     textAlign: "start",
-    backgroundColor: { default: "transparent", ":hover": surface.hover },
-    transitionProperty: "background-color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
   },
   diff: { display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 },
 });
 
-export interface PatchFile extends Pick<
-  ReviewFile,
-  "path" | "previous" | "status" | "added" | "removed" | "patch"
-> {
+export interface PatchFile extends FileSummary {
+  patch?: string;
   excerpt?: boolean;
 }
 
@@ -53,17 +44,7 @@ function PatchSection({
   file: PatchFile;
   children?: ReactNode;
 }) {
-  const label = (
-    <>
-      <FileIcon
-        path={file.path}
-        size="md"
-        {...stylex.props(vocab.muted, vocab.hold)}
-      />
-      <ReviewPath {...file} />
-      <ReviewCounts {...file} />
-    </>
-  );
+  const label = <FileLabel file={file} />;
   if (!children)
     return (
       <DiffFileTooltip file={file}>
@@ -85,7 +66,7 @@ function PatchSection({
             type="button"
             data-focus-inset=""
             className={
-              stylex.props(styles.heading, styles.toggle, type.uiMd).className
+              stylex.props(styles.heading, fileRow.action, type.uiMd).className
             }
           >
             {label}

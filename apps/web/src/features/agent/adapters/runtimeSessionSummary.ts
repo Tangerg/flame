@@ -5,7 +5,6 @@ import {
   latestSessionOutcome,
   type FlameClient,
   type SessionCard,
-  type SessionInfo,
   type Workspace,
   getWorkspace,
 } from "@flame/runtime-client";
@@ -23,7 +22,9 @@ export async function readRuntimeSessionSummaries(
   const catalog = await client.workspaces.list(undefined, signal).autoPagingToArray();
   const byId = new Map(catalog.map((value) => [value.id, value]));
   return Promise.all(
-    cards.map((card) => summary(client, card, byId.get(card.session.workspaceId ?? ""), signal)),
+    cards.map((card) =>
+      runtimeSessionSummary(client, card, signal, byId.get(card.session.workspaceId ?? "")),
+    ),
   );
 }
 
@@ -34,19 +35,11 @@ export async function readRuntimeSessionSummary(
 ): Promise<AgentSessionSummary | null> {
   try {
     const session = await client.sessions.get(asSessionId(sessionId), signal);
-    return await runtimeSessionSummary(client, session, signal);
+    return runtimeSessionSummary(client, session.card, signal);
   } catch (error) {
     if (isErrorType(error, "not_found")) return null;
     throw error;
   }
-}
-
-export async function runtimeSessionSummary(
-  client: FlameClient,
-  { card, defaults }: SessionInfo,
-  signal?: AbortSignal,
-): Promise<AgentSessionSummary> {
-  return { ...(await summary(client, card, undefined, signal)), defaults };
 }
 
 async function failedChildren(client: FlameClient, card: SessionCard, signal?: AbortSignal) {
@@ -87,11 +80,11 @@ async function failedChildren(client: FlameClient, card: SessionCard, signal?: A
   return failures;
 }
 
-async function summary(
+export async function runtimeSessionSummary(
   client: FlameClient,
   card: SessionCard,
-  known?: Workspace,
   signal?: AbortSignal,
+  known?: Workspace,
 ): Promise<AgentSessionSummary> {
   const { session, activity, preferences, lastRootId } = card;
   const workspace =
@@ -108,6 +101,7 @@ async function summary(
     title: session.title,
     status: activity,
     preferences,
+    defaults: card.defaults,
     ...(latest && {
       lastRootOutcome: {
         runId: latest.runId,

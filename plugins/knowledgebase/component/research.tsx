@@ -448,27 +448,22 @@ export function Research({
                 leave();
                 places.show(part);
               }}
-            >
-              {PARTS.map((value) => (
-                <SegmentedControl.Item
-                  key={value}
-                  value={value}
-                  aria-label={
-                    attention[value] > 0
-                      ? t("part.attention", {
-                          part: t(`part.${value}`),
-                          count: attention[value],
-                        })
-                      : undefined
-                  }
-                >
-                  {t(`part.${value}`)}
-                  {attention[value] > 0 && (
-                    <RecordMeta tone="warning">{attention[value]}</RecordMeta>
-                  )}
-                </SegmentedControl.Item>
-              ))}
-            </SegmentedControl>
+              options={PARTS.map((value) => {
+                const label = t(`part.${value}`);
+                const count = attention[value];
+                return {
+                  value,
+                  label,
+                  "aria-label":
+                    count > 0
+                      ? t("part.attention", { part: label, count })
+                      : undefined,
+                  detail: count > 0 && (
+                    <RecordMeta tone="warning">{count}</RecordMeta>
+                  ),
+                };
+              })}
+            />
           }
           search={{
             ref: field,

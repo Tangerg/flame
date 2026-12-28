@@ -56,12 +56,11 @@ export function FileToolbar({
               aria-label={t("file.mode")}
               value={mode.value}
               onValueChange={mode.onChange}
-            >
-              <SegmentedControl.Item value="rendered">
-                {t("file.mode.rendered")}
-              </SegmentedControl.Item>
-              <SegmentedControl.Item value="source">{t("file.mode.source")}</SegmentedControl.Item>
-            </SegmentedControl>
+              options={[
+                { value: "rendered", label: t("file.mode.rendered") },
+                { value: "source", label: t("file.mode.source") },
+              ]}
+            />
           )}
           {renderer}
           <CodeMenu

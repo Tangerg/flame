@@ -16,7 +16,8 @@ func constraintCheck(shape reflect.Type, constraint dispatch.FieldConstraint, pa
 		panic(fmt.Sprintf("contractgen: %s has no field %q", shape.Name(), constraint.Field))
 	}
 
-	value := receiverName(shape) + "." + selector
+	member := receiverName(shape) + "." + selector
+	value := member
 	valueType := leaf.Type
 	for valueType.Kind() == reflect.Pointer {
 		value = "*" + value
@@ -35,8 +36,11 @@ func constraintCheck(shape reflect.Type, constraint dispatch.FieldConstraint, pa
 	}
 	helper := constraintHelper(constraint.Kind)
 	check := validatorCheck{expression: fmt.Sprintf("%s(%s)", helper, strings.Join(arguments, ", "))}
-	if leaf.Optional || strings.Contains(constraint.Field, ".") {
-		check.present = constraint.Field
+	switch {
+	case leaf.Nullable:
+		check.guard = member + " != nil"
+	case leaf.Optional || strings.Contains(constraint.Field, "."):
+		check.guard = fmt.Sprintf("%s.present(%q)", wireObjectParameter, constraint.Field)
 	}
 	return check
 }

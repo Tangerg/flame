@@ -101,13 +101,14 @@ function FindingDialog({
           onValueChange={setLine}
         />
         <FormField label={t("finding.side")}>
-          <SegmentedControl value={side} onValueChange={setSide}>
-            {SIDES.map((value) => (
-              <SegmentedControl.Item key={value} value={value}>
-                {t(`side.${value}`)}
-              </SegmentedControl.Item>
-            ))}
-          </SegmentedControl>
+          <SegmentedControl
+            value={side}
+            onValueChange={setSide}
+            options={SIDES.map((value) => ({
+              value,
+              label: t(`side.${value}`),
+            }))}
+          />
         </FormField>
       </FormRow>
       <FormField label={t("finding.text")} error={sent ? problem : undefined}>
@@ -166,13 +167,14 @@ function DecisionDialog({
         label={t("decide.choice")}
         hint={t(`${word(disposition)}.hint`)}
       >
-        <SegmentedControl value={disposition} onValueChange={setDisposition}>
-          {(isRecheck ? RECHECK_CHOICES : CHOICES).map((value) => (
-            <SegmentedControl.Item key={value} value={value}>
-              {t(word(value))}
-            </SegmentedControl.Item>
-          ))}
-        </SegmentedControl>
+        <SegmentedControl
+          value={disposition}
+          onValueChange={setDisposition}
+          options={(isRecheck ? RECHECK_CHOICES : CHOICES).map((value) => ({
+            value,
+            label: t(word(value)),
+          }))}
+        />
       </FormField>
       <FormField label={t("decide.reason")} error={sent ? problem : undefined}>
         <TextArea

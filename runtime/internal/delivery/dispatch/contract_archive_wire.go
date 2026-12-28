@@ -38,7 +38,6 @@ func registerArchiveValues(s *Shapes) {
 	nonEmpty[protocol.ModelMessage](s, "index", "role", "rootRunId")
 	nonEmpty[protocol.ArchiveBlob](s, "sha256", "bytes", "mediaType")
 	nonEmpty[protocol.PreviewRestoreRequest](s, "ref", "sha256", "workspaceId")
-	nonEmpty[protocol.ExportHistoryRequest](s, "sessionId", "historyId")
 }
 
 func exportedDocument[T any](s *Shapes, format string) {

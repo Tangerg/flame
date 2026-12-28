@@ -147,18 +147,20 @@ func boundedIdentity(field string, maximumCharacters int64) []FieldConstraint {
 	}
 }
 
-func requiredResourceIdentity(field string) []FieldConstraint {
-	return append([]FieldConstraint{{Field: field, Kind: ConstraintNonEmpty}}, resourceIdentity(field)...)
-}
-
-func resourceIdentity(field string) []FieldConstraint {
-	return boundedIdentity(field, protocol.MaximumResourceIdentityCharacters)
+// A missing optional field is skipped. A supplied ID always names one resource.
+func resourceIDs(fields ...string) []FieldConstraint {
+	var constraints []FieldConstraint
+	for _, field := range fields {
+		constraints = append(constraints, FieldConstraint{Field: field, Kind: ConstraintNonEmpty})
+		constraints = append(constraints, boundedIdentity(field, protocol.MaximumResourceIdentityCharacters)...)
+	}
+	return constraints
 }
 
 func registerShellConstraints(s *Shapes) {
 	nonEmpty[protocol.ShellKey](s, "sessionId", "shellId")
 	nonEmpty[protocol.ReleaseShellRequest](s, "version")
-	nonEmpty[protocol.ListShellsRequest](s, "sessionId")
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListShellsRequest](), Constraints: resourceIDs("sessionId", "runId", "shellId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Shell](), Constraints: []FieldConstraint{
 		{Field: "id", Kind: ConstraintNonEmpty}, {Field: "version", Kind: ConstraintNonEmpty}, {Field: "sessionId", Kind: ConstraintNonEmpty}, {Field: "runId", Kind: ConstraintNonEmpty}, {Field: "itemId", Kind: ConstraintNonEmpty}, wideField("next"),
 	}})

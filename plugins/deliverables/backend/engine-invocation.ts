@@ -99,30 +99,12 @@ export class RenderInvocation {
     pdf(pdfBytes);
     const info = await this.#command(pdfinfo, [inputPDF]);
     const count = pageCount(info.stdout);
-    const files: RenderFile[] = [
-      {
-        filename: "rendered.pdf",
-        mime: ASSET_MIME.pdf,
-        bytes: pdfBytes,
-      },
-    ];
-    const pages: EngineRenderReport["pages"] = [];
-    let size = pdfBytes.byteLength;
-    for (let number = 1; number <= count; number += 1) {
-      const preview = await this.#pagePreview(
-        pdftoppm,
-        inputPDF,
-        number,
-        LIMITS.renderBytes - size,
-      );
-      size += preview.bytes.byteLength;
-      files.push({
-        filename: preview.filename,
-        mime: ASSET_MIME.png,
-        bytes: preview.bytes,
-      });
-      pages.push({ number, filename: preview.filename });
-    }
+    const { previews, remainingBytes } = await this.#previews(
+      pdftoppm,
+      inputPDF,
+      count,
+      LIMITS.renderBytes - pdfBytes.byteLength,
+    );
     const checks: Check[] = [
       {
         code: "rendered_pages",
@@ -143,12 +125,12 @@ export class RenderInvocation {
         pdftotext,
         inputPDF,
         count,
-        LIMITS.renderBytes - size,
+        remainingBytes,
       );
     }
     if (format === "pdf" && pdftotext && !extraction.truncated) {
       extraction = await this.#extractScans(
-        files.slice(1),
+        previews,
         extraction.text,
         engines,
         checks,
@@ -167,12 +149,18 @@ export class RenderInvocation {
       report: {
         platform: this.platform,
         engines,
-        pages,
+        pages: previews.map(({ filename }, index) => ({
+          number: index + 1,
+          filename,
+        })),
         checks,
         extractedText: extraction.text,
         fontStatus: "unverified",
       },
-      files,
+      files: [
+        { filename: "rendered.pdf", mime: ASSET_MIME.pdf, bytes: pdfBytes },
+        ...previews,
+      ],
     };
   }
 
@@ -288,36 +276,56 @@ export class RenderInvocation {
     };
   }
 
-  async #pagePreview(
+  async #previews(
     pdftoppm: Program,
     inputPDF: string,
-    number: number,
+    count: number,
     remainingBytes: number,
-  ): Promise<{ filename: string; bytes: Uint8Array }> {
-    this.signal.throwIfAborted();
-    const name = `page-${String(number).padStart(4, "0")}`;
-    const prefix = join(this.directory.output, name);
-    const maximum = Math.min(LIMITS.previewFileBytes, remainingBytes);
-    await this.#command(
-      pdftoppm,
-      [
-        "-f",
-        String(number),
-        "-l",
-        String(number),
-        "-singlefile",
-        "-scale-to",
-        String(LIMITS.previewPixels),
-        "-png",
-        inputPDF,
-        prefix,
-      ],
-      maximum,
-    );
-    const bytes = await readOutput(`${prefix}.png`, maximum);
-    png(bytes);
-    await rm(`${prefix}.png`);
-    return { filename: `${name}.png`, bytes };
+  ) {
+    const previews: RenderFile[] = [];
+    const prefix = join(this.directory.output, "page");
+    const digits = String(count).length;
+    while (previews.length < count) {
+      this.signal.throwIfAborted();
+      // The sandbox limits each file. Admit only as many pages as can fit
+      // even when every preview reaches its limit.
+      const maximum = Math.min(LIMITS.previewFileBytes, remainingBytes);
+      const capacity = Math.max(
+        1,
+        Math.floor(remainingBytes / LIMITS.previewFileBytes),
+      );
+      const first = previews.length + 1;
+      const last = Math.min(count, first + capacity - 1);
+      await this.#command(
+        pdftoppm,
+        [
+          "-f",
+          String(first),
+          "-l",
+          String(last),
+          "-scale-to",
+          String(LIMITS.previewPixels),
+          "-png",
+          inputPDF,
+          prefix,
+        ],
+        maximum,
+      );
+      for (let number = first; number <= last; number++) {
+        this.signal.throwIfAborted();
+        const path = `${prefix}-${String(number).padStart(digits, "0")}.png`;
+        const bytes = await readOutput(path, maximum);
+        png(bytes);
+        await rm(path);
+        previews.push({
+          filename: `page-${String(number).padStart(4, "0")}.png`,
+          mime: ASSET_MIME.png,
+          bytes,
+        });
+        remainingBytes -= bytes.byteLength;
+      }
+    }
+    return { previews, remainingBytes };
   }
 
   async #extractScans(

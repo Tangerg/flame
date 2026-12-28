@@ -88,17 +88,12 @@ export function ChoiceField({
       ) : compact && !multiple ? (
         <SegmentedControl
           aria-label={label}
+          options={matches}
           value={selected[0] ?? null}
-          onValueChange={(next) => onValueChange(next === null ? [] : [next])}
+          onValueChange={(next) => onValueChange([next])}
           disabled={disabled}
           size="sm"
-        >
-          {matches.map((option) => (
-            <SegmentedControl.Item key={option.value} value={option.value}>
-              {option.label}
-            </SegmentedControl.Item>
-          ))}
-        </SegmentedControl>
+        />
       ) : compact ? (
         <ToggleButtonGroup
           aria-label={label}

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 
@@ -13,9 +12,18 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-type Session struct {
-	protocol.SessionInfo
+type Card struct {
+	protocol.SessionCard
 	Workspace workspace.Binding
+}
+
+type Session struct {
+	Card
+	Current protocol.Current
+}
+
+func SessionOf(info protocol.SessionInfo) Session {
+	return Session{Card: Card{SessionCard: info.SessionCard}, Current: info.Current}
 }
 
 func (s Session) Held() bool {
@@ -37,14 +45,14 @@ func (s Session) StartTarget() (protocol.StartTarget, error) {
 	return protocol.StartTarget{Kind: protocol.StartExisting, SessionID: s.ID, HistoryID: s.HistoryID, Condition: action.Condition}, nil
 }
 
-func (s Session) DefaultModel() protocol.SessionModel {
+func (s Card) DefaultModel() protocol.SessionModel {
 	if s.Defaults.Model == nil {
 		return protocol.SessionModel{}
 	}
 	return *s.Defaults.Model
 }
 
-func (s Session) LastEnding() runoutcome.Kind {
+func (s Card) LastEnding() runoutcome.Kind {
 	if s.LastRootOutcome == nil {
 		return ""
 	}
@@ -93,22 +101,8 @@ type SessionQuery struct {
 	Status    protocol.SessionStatus
 }
 
-func (s SessionQuery) Normalize() (SessionQuery, error) {
-	if !utf8.ValidString(s.Search) {
-		return SessionQuery{}, errors.New("session query: search is not valid UTF-8")
-	}
-	s.Search = strings.TrimSpace(s.Search)
-	if strings.ContainsRune(s.Search, 0) {
-		return SessionQuery{}, errors.New("session query: search contains NUL")
-	}
-	if err := protocol.ValidateWireTree(protocol.ListSessionsRequest{PageQuery: protocol.PageQuery{Cursor: s.Cursor}, Search: s.Search, IDPrefix: s.IDPrefix, Activity: s.Status}); err != nil {
-		return SessionQuery{}, fmt.Errorf("session query: %w", err)
-	}
-	return s, nil
-}
-
 type SessionPage struct {
-	Items      []Session
+	Items      []Card
 	NextCursor string
 }
 
@@ -166,7 +160,7 @@ type DeleteSession struct {
 	LatestRootID string
 }
 
-func (s Session) Deletion() DeleteSession {
+func (s Card) Deletion() DeleteSession {
 	return DeleteSession{SessionID: s.ID, HistoryID: s.HistoryID, Version: s.Version, LatestRootID: s.LastRootID}
 }
 

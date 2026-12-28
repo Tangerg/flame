@@ -93,6 +93,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.TextAreaExample })),
   },
   {
+    id: "commit-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CommitField", "zh-CN": "完成编辑后写入 CommitField" },
+    summary: {
+      en: "Press Enter or leave the field to apply a change. Escape restores the last accepted value.",
+      "zh-CN": "回车或移出焦点后写入，按 Escape 恢复上一次确认的值。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/commit-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.singleLine, views.multiline, views.numeric, views.readOnly],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.CommitFieldExample })),
+  },
+  {
     id: "search-field",
     kind: "component",
     panel: "foundation",
@@ -207,7 +224,7 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/segmented-control.tsx",
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
-    variants: [views.editable, views.sizes, views.disabled],
+    variants: [views.editable, views.counts, views.sizes, views.disabled],
     load: () =>
       import("./foundationFeedback").then((module) => ({
         default: module.SegmentedControlExample,
@@ -248,6 +265,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.editable, views.disabled, views.invalid],
     load: () =>
       import("./foundationFeedback").then((module) => ({ default: module.NumberFieldExample })),
+  },
+  {
+    id: "quantity-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "QuantityField", "zh-CN": "数量输入 QuantityField" },
+    summary: {
+      en: "Keep an unaccepted entry in view. Escape restores the value before editing.",
+      "zh-CN": "保留未通过校验的输入，按 Escape 恢复编辑前的值。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/number-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.integer, views.decimal, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationNumbers").then((module) => ({ default: module.QuantityFieldExample })),
   },
   {
     id: "suggest-field",
@@ -333,6 +367,56 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.continuous, views.stepped],
     load: () =>
       import("./foundationFeedback").then((module) => ({ default: module.SliderExample })),
+  },
+  {
+    id: "range-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RangeField", "zh-CN": "滑杆与精确输入 RangeField" },
+    summary: {
+      en: "Move a slider or type a value. Check the nearest stops and undo a rejected entry.",
+      "zh-CN": "移动滑杆或输入数值，查看相邻刻度，撤销无效输入。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/form.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.stepped, views.continuous, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationNumbers").then((module) => ({ default: module.RangeFieldExample })),
+  },
+  {
+    id: "flow",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Flow", "zh-CN": "路径选择 Flow" },
+    summary: {
+      en: "Pick a stop with the arrow keys and resize the path.",
+      "zh-CN": "用方向键选择停靠点，缩窄宽度查看纵向排列。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/flow.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.arrows, views.stops, views.disabled],
+    load: () => import("./foundationPlayback").then((module) => ({ default: module.FlowExample })),
+  },
+  {
+    id: "playback",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Playback", "zh-CN": "播放控制 Playback" },
+    summary: {
+      en: "Play a sequence, move one step or drag to a new value.",
+      "zh-CN": "播放一段变化，逐步查看或拖到新位置。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/playback.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.stepPlay, views.sweep, views.paired],
+    load: () =>
+      import("./foundationPlayback").then((module) => ({ default: module.PlaybackExample })),
   },
   {
     id: "chip",
@@ -484,21 +568,88 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationOverlays").then((module) => ({ default: module.PopoverExample })),
   },
   {
-    id: "dialog",
+    id: "glance",
     kind: "component",
     panel: "foundation",
-    title: { en: "FormDialog · ConfirmDialog", "zh-CN": "对话框 FormDialog · ConfirmDialog" },
+    title: { en: "Glance", "zh-CN": "概览浮层 Glance" },
     summary: {
-      en: "Send a draft, empty the note to have it refused, and confirm a command that takes the draft away.",
-      "zh-CN": "提交草稿，清空笔记看它如何被拒绝，再确认一个会清掉草稿的命令。",
+      en: "Use the arrows to browse a group. Open a note or act on it without leaving the list.",
+      "zh-CN": "用方向键浏览分组，打开笔记或直接在行尾操作。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/glance.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.summary, views.collapsed, views.row, views.states],
+    load: () => import("./foundationGlance").then((module) => ({ default: module.GlanceExample })),
+  },
+  {
+    id: "content-dialog",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ContentDialog", "zh-CN": "内容弹窗 ContentDialog" },
+    summary: {
+      en: "Open interactive content from a trigger or an external action.",
+      "zh-CN": "从按钮或外部操作打开可交互内容。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/content-dialog.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.trigger, views.controlled],
+    load: () =>
+      import("./foundationDialogs").then((module) => ({ default: module.ContentDialogExample })),
+  },
+  {
+    id: "form-dialog",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FormDialog", "zh-CN": "表单弹窗 FormDialog" },
+    summary: {
+      en: "Save a note and return to the first field that needs attention.",
+      "zh-CN": "保存笔记，检查提交后焦点如何回到需要修正的字段。",
     },
     group: groups.overlays,
     source: "packages/ui/src/form-dialog.tsx",
     width: READING_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.md, views.sm, views.lg, views.confirmation],
+    variants: [views.md, views.sm, views.lg, views.invalid],
     load: () =>
-      import("./foundationOverlays").then((module) => ({ default: module.DialogExample })),
+      import("./foundationDialogs").then((module) => ({ default: module.FormDialogExample })),
+  },
+  {
+    id: "confirm-dialog",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ConfirmDialog", "zh-CN": "确认弹窗 ConfirmDialog" },
+    summary: {
+      en: "Confirm a change, retry it or return to a changed record.",
+      "zh-CN": "确认更改、重试，或在记录变化后返回查看。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/confirm-dialog.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.confirmation, views.retry, views.invalidated],
+    load: () =>
+      import("./foundationDialogs").then((module) => ({ default: module.ConfirmDialogExample })),
+  },
+  {
+    id: "lightbox-dialog",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "LightboxDialog", "zh-CN": "放大查看 LightboxDialog" },
+    summary: {
+      en: "Expand a document or a chart and return to its trigger.",
+      "zh-CN": "放大文档或图表，关闭后回到原处。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/lightbox-dialog.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.document, views.figure],
+    load: () =>
+      import("./foundationDialogs").then((module) => ({ default: module.LightboxDialogExample })),
   },
   {
     id: "search-overlay",
@@ -585,6 +736,25 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationOverlays").then((module) => ({ default: module.ChoiceMenuExample })),
   },
   {
+    id: "ranked-catalog-picker",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RankedCatalogPicker", "zh-CN": "目录选择器 RankedCatalogPicker" },
+    summary: {
+      en: "Browse recent items, search by name and read details without losing your place.",
+      "zh-CN": "在最近使用和分组之间查找，查看详情后回到原来的结果。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/catalog-picker.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.grouped, views.plain, views.retry],
+    load: () =>
+      import("./foundationOverlays").then((module) => ({
+        default: module.RankedCatalogPickerExample,
+      })),
+  },
+  {
     id: "dropdown",
     kind: "component",
     panel: "foundation",
@@ -651,6 +821,74 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.editable, views.invalid],
     load: () =>
       import("./foundationComposition").then((module) => ({ default: module.FormExample })),
+  },
+  {
+    id: "setting-choice",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SettingChoice", "zh-CN": "选项设置 SettingChoice" },
+    summary: {
+      en: "Change a setting directly or search a longer list.",
+      "zh-CN": "在行内切换选项，或从较长的列表中搜索。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/setting-choice.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.segmented, views.list, views.searched, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationSettings").then((module) => ({ default: module.SettingChoiceExample })),
+  },
+  {
+    id: "setting-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SettingField", "zh-CN": "单项设置 SettingField" },
+    summary: {
+      en: "Toggle a setting or correct a value beside its name.",
+      "zh-CN": "切换开关，或在设置名称旁修正输入。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/form.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationSettings").then((module) => ({ default: module.SettingFieldExample })),
+  },
+  {
+    id: "setting-group",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SettingGroup", "zh-CN": "组合设置 SettingGroup" },
+    summary: {
+      en: "Change independent controls and check a shared message.",
+      "zh-CN": "分别调整开关，检查整组的提示与错误。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/form.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationSettings").then((module) => ({ default: module.SettingGroupExample })),
+  },
+  {
+    id: "field-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FieldList", "zh-CN": "可增删字段 FieldList" },
+    summary: {
+      en: "Add or remove a row and follow the next editable field.",
+      "zh-CN": "增删一行，观察焦点如何回到可编辑的字段。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/field-list.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.pairs, views.plain, views.annotated, views.empty, views.disabled],
+    load: () =>
+      import("./foundationComposition").then((module) => ({ default: module.FieldListExample })),
   },
   {
     id: "revision-choice",
@@ -752,7 +990,7 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/day-sections.tsx",
     width: CONTROL_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.minutes, views.seconds],
+    variants: [views.minutes, views.seconds, views.incremental],
     load: () =>
       import("./foundationHistory").then((module) => ({ default: module.DaySectionsExample })),
   },
@@ -822,6 +1060,40 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.duplicates, views.kinds],
     load: () =>
       import("./foundationFiles").then((module) => ({ default: module.FileResultExample })),
+  },
+  {
+    id: "file-matches",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileMatches", "zh-CN": "文件命中行 FileMatches" },
+    summary: {
+      en: "Move through matching files and lines with the arrow keys.",
+      "zh-CN": "用方向键在文件和命中行之间移动，打开对应位置。",
+    },
+    group: groups.files,
+    source: "packages/ui/src/file-matches.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.grouped, views.list, views.scrolling],
+    load: () =>
+      import("./foundationFiles").then((module) => ({ default: module.FileMatchesExample })),
+  },
+  {
+    id: "file-changes",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileChanges", "zh-CN": "改动摘要 FileChanges" },
+    summary: {
+      en: "Open a changed file, read the totals or reveal the remaining files.",
+      "zh-CN": "查看改动统计，打开单个文件或展开其余文件。",
+    },
+    group: groups.files,
+    source: "packages/ui/src/file-changes.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.oneFile, views.compact],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.FileChangesExample })),
   },
   {
     id: "file-filter",
@@ -947,6 +1219,54 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.paged, views.plain, views.scrolling, views.pending],
     load: () =>
       import("./foundationRequests").then((module) => ({ default: module.RequestCardExample })),
+  },
+  {
+    id: "comment-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CommentList", "zh-CN": "评论列表 CommentList" },
+    summary: { en: "Read a discussion and quote a message.", "zh-CN": "阅读评论，引用其中一条。" },
+    group: groups.conversation,
+    source: "packages/ui/src/comment-thread.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.plain, views.formatted],
+    load: () =>
+      import("./foundationComments").then((module) => ({ default: module.CommentListExample })),
+  },
+  {
+    id: "comment-thread",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CommentThread", "zh-CN": "评论串 CommentThread" },
+    summary: {
+      en: "Expand a thread, keep a reply and come back to it.",
+      "zh-CN": "展开讨论，写一条回复，收起后再回来继续。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/comment-thread.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.collapsed, views.retained, views.resolved],
+    load: () =>
+      import("./foundationComments").then((module) => ({ default: module.CommentThreadExample })),
+  },
+  {
+    id: "comment-form",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CommentForm", "zh-CN": "评论表单 CommentForm" },
+    summary: {
+      en: "Write a comment, check its length and submit it from the field.",
+      "zh-CN": "输入评论，检查长度，用快捷键提交。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/comment-form.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationComments").then((module) => ({ default: module.CommentFormExample })),
   },
   {
     id: "attachment-chip",
@@ -1141,6 +1461,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationData").then((module) => ({ default: module.TableExample })),
   },
   {
+    id: "number-matrix",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "NumberMatrix", "zh-CN": "数值表格编辑 NumberMatrix" },
+    summary: {
+      en: "Rename rows and columns. Leave a reading blank or submit text to find the first invalid cell.",
+      "zh-CN": "可修改行列名称。数值可以留空，提交非数字内容会定位到首个错误格。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/number-matrix.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.editable, views.unnamed, views.scrolling, views.readOnly],
+    load: () =>
+      import("./foundationPlots").then((module) => ({ default: module.NumberMatrixExample })),
+  },
+  {
     id: "stat-switch",
     kind: "component",
     panel: "foundation",
@@ -1191,6 +1528,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationPlots").then((module) => ({ default: module.PlotExample })),
   },
   {
+    id: "diagram",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Diagram", "zh-CN": "交互图形 Diagram" },
+    summary: {
+      en: "Select a point on a route or move a radius or height with the keyboard.",
+      "zh-CN": "选中路线上的站点，或用键盘调节半径和高度。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/diagram.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.stops, views.radius, views.vertical],
+    load: () =>
+      import("./foundationPlayback").then((module) => ({ default: module.DiagramExample })),
+  },
+  {
     id: "code-block",
     kind: "component",
     panel: "foundation",
@@ -1238,6 +1592,55 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.line, views.short],
     load: () =>
       import("./foundationReview").then((module) => ({ default: module.CodeMenuExample })),
+  },
+  {
+    id: "edit-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "EditList", "zh-CN": "修改清单 EditList" },
+    summary: {
+      en: "Read field changes, open their targets or choose a few edits.",
+      "zh-CN": "逐条查看修改，跳到对应位置或勾选需要的项目。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/edit-list.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.multiple, views.incremental, views.pending],
+    load: () => import("./foundationEdits").then((module) => ({ default: module.EditListExample })),
+  },
+  {
+    id: "text-diff",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "TextDiff", "zh-CN": "文本对比 TextDiff" },
+    summary: {
+      en: "Inspect the differences or read either complete version.",
+      "zh-CN": "对照差异，切换查看前后两个完整版本。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/text-diff.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.snippet, views.unchanged],
+    load: () => import("./foundationEdits").then((module) => ({ default: module.TextDiffExample })),
+  },
+  {
+    id: "inline-diff",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "InlineDiff", "zh-CN": "行内对比 InlineDiff" },
+    summary: {
+      en: "Compare a short phrase or replace a complete passage.",
+      "zh-CN": "在正文里标出改动，大段替换分行显示。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/text-diff.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.replacement, views.unchanged],
+    load: () =>
+      import("./foundationEdits").then((module) => ({ default: module.InlineDiffExample })),
   },
   {
     id: "patch-preview",

@@ -85,7 +85,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	request := knowledgebaseRequests(t, installed)
 	call := func(method string, input any, key string) string {
 		t.Helper()
-		return string(r.must(delivery.PluginsCall, request(method, input), key).(*protocol.PluginOutput).Output)
+		return r.mustPluginCall(request(method, input), key)
 	}
 	read := func(selection map[string]any) testsupport.KnowledgebaseReadV2Output {
 		t.Helper()

@@ -48,7 +48,7 @@ export const zh = {
   "source.uri": "来源地址",
   "source.note": "来源备注",
   "source.add": "添加来源",
-  "source.remove": "移除来源",
+  "source.remove": "移除第 {{position}} 个来源",
   "import.open": "导入",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "文件",

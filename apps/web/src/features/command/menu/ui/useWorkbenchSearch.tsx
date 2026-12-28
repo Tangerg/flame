@@ -4,10 +4,8 @@ import { FileResult, SessionResult } from "@flame/ui";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
-  fetchAgentSessionSummary,
   isBlankSession,
   isSessionHidden,
-  sessionPlace,
   useActivePlace,
   useActiveSessionId,
   useAgentSessions,
@@ -100,12 +98,8 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     }
   };
   const currentFolder = async () => {
-    const samePage = () => currentRuntime() && agent.getActiveSessionId() === activeSessionId;
-    if (!samePage()) return false;
-    // Only the page itself can move a draft. Any client can move a Session.
-    if (!activeSessionId) return true;
-    const session = await fetchAgentSessionSummary(activeSessionId);
-    return samePage() && !!session && sessionPlace(session).folder?.workspaceId === workspaceId;
+    if (!workspaceId || !currentRuntime()) return false;
+    return (await agent.isActiveFolder(activeSessionId, workspaceId)) && currentRuntime();
   };
   const openFile = async (path: string, origin?: HTMLElement) => {
     try {

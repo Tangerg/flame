@@ -1,6 +1,7 @@
 import { type AgentDependencies } from "./agentDependencies";
 import { invalidateAgentSessions } from "./session/sessionQueries";
 import { openDraft } from "./session/openDraft";
+import { sessionPlace } from "./session/sessionPlace";
 import { startDraft } from "./session/startDraft";
 import {
   activeAgentConversation,
@@ -25,6 +26,21 @@ export function createAgentAccess(dependencies: AgentDependencies) {
       if (!id) return false;
       dependencies.state.closeSession(id);
       return true;
+    },
+    async isActiveFolder(sessionId: string, workspaceId: string): Promise<boolean> {
+      const { commands, state, runtime } = dependencies;
+      if (state.getActiveSessionId() !== sessionId) return false;
+      if (!sessionId) return state.getDraftPlace()?.folder?.workspaceId === workspaceId;
+
+      // Another window can move a Session before its notification reaches this one.
+      const session = await commands
+        .current()
+        .run((signal) => runtime.loadSessionSummary(sessionId, signal));
+      return (
+        !!session &&
+        state.getActiveSessionId() === sessionId &&
+        sessionPlace(session).folder?.workspaceId === workspaceId
+      );
     },
     async openExistingAgentSession(
       id: string,

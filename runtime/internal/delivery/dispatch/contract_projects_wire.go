@@ -10,11 +10,11 @@ func registerProjectValues(s *Shapes) {
 	}})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.Project](),
-		Constraints: append(requiredResourceIdentity("id"),
+		Constraints: append(resourceIDs("id"),
 			FieldConstraint{Field: "name", Kind: ConstraintPattern, Value: `\S`}, FieldConstraint{Field: "version", Kind: ConstraintNonEmpty}),
 	})
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.GetProjectRequest](), Constraints: requiredResourceIdentity("projectId"),
+		GoType: typeOf[protocol.GetProjectRequest](), Constraints: resourceIDs("projectId"),
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.CreateProjectRequest](),
@@ -22,14 +22,14 @@ func registerProjectValues(s *Shapes) {
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.UpdateProjectRequest](),
-		Constraints: append(requiredResourceIdentity("projectId"),
+		Constraints: append(resourceIDs("projectId"),
 			FieldConstraint{Field: "version", Kind: ConstraintNonEmpty},
 			FieldConstraint{Field: "name", Kind: ConstraintNonEmpty},
 		),
 	})
 	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.SetBackgroundPolicyRequest](), Constraints: requiredResourceIdentity("projectId"),
+		GoType: typeOf[protocol.SetBackgroundPolicyRequest](), Constraints: resourceIDs("projectId"),
 	})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetBackgroundRequest](), Constraints: requiredResourceIdentity("projectId")})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetBackgroundRequest](), Constraints: resourceIDs("projectId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.BackgroundPolicy](), Constraints: []FieldConstraint{{Field: "version", Kind: ConstraintNonEmpty}}})
 }

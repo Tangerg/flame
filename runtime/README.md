@@ -414,17 +414,22 @@ configuration. Replace or explicitly clear the affected slot before reusing it.
 `lastActivityAt` and descending Session ID. Activity starts at creation
 and follows committed work in the tree. Title edits and pinning leave
 activity unchanged. Each card carries the favorite flag and its version in
-`preferences`. It also distinguishes the latest root outcome,
+`preferences`. Its `defaults` include their own version and any model
+or call limit the user has selected for future Runs in this Session.
+Each card also distinguishes the latest root outcome,
 current activity, open requests and child failure. Continue with `next`
 and the original filters. A moved row can disappear from a continuation.
+Rollback and replacement issue a new preference version, so a conversation
+whose last activity moves back does not appear twice. Rollback keeps the
+favorite choice and replacement takes it from the archive.
 Refresh from the first page to include new or reordered Sessions.
 
-`sessions.get` returns the card, current state and defaults.
+`sessions.get` returns the same card with the current state and annotation count.
 A new Session accepts a `model` in `sessions.create` or in the `opening`
 of `runs.start`. It is admitted and committed with the Session. The composer
 only keeps a choice locally while a draft has no Session. Forks inherit
 the source defaults and their destination contains location and title only.
-`sessions.setDefaults` compares `defaults.version` and changes the overrides
+`sessions.setDefaults` compares `card.defaults.version` and changes the overrides
 for new roots. Omit `model` or `maxModelCalls` to preserve that override.
 Explicit null clears it. A per-Run choice stays with that execution tree.
 `runs.get` reports the admitted selection once in `run.model`. The sibling
@@ -490,7 +495,10 @@ continuation rechecks membership, visibility and current values. Follow
 catalog has its own ordering. A trajectory
 cursor keeps the original evidence snapshot for its history.
 
-`runtime.watch` invalidates catalog topics separately. Subscribe before
+Omit unused IDs in catalog filters. An explicit empty resource ID is
+invalid and cannot remove a filter or broaden a subscription.
+
+`runtime.watch` accepts 1 to 32 distinct topics. Subscribe before
 reading the corresponding projection. Refetch affected topics after
 invalidation, resync or reconnect. A topic never advances Session history.
 Moving a Session invalidates both previous and current project or workspace

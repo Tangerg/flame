@@ -1,26 +1,17 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  type CSSProperties,
-  type ReactNode,
-  useLayoutEffect,
-  useRef,
-} from "react";
-import { Plus, X } from "@flame/icons/react";
 import * as token from "@flame/ui/tokens.stylex";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import {
   Button,
+  FieldList,
   FormField,
   FormGroup,
-  Icon,
   Input,
   TextArea,
-  Tooltip,
   vocab,
 } from "@flame/ui";
 import {
   MCPServerEdit,
-  type ArgumentRow,
   type MCPServerFields,
   type PairField,
   type PairRow,
@@ -29,18 +20,6 @@ import { LaunchPicker } from "./launch";
 import { storedSecrets } from "./model";
 import type { MCPSettings } from "./settings";
 
-const entry = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) auto",
-  gap: token.layout.controlGap,
-  alignItems: "start",
-} as const;
-
-const pair = {
-  ...entry,
-  gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr)",
-} as const;
-
 const launch = {
   display: "flex",
   alignItems: "center",
@@ -48,96 +27,14 @@ const launch = {
   gap: token.layout.contentGap,
 } as const;
 
-// The add button's text starts where the rows start.
-const hanging = { "--ghost-hang": 1 } as CSSProperties;
-
 export const LITERAL_INPUT = {
   autoCapitalize: "none",
   autoCorrect: "off",
   spellCheck: false,
 } as const;
 
-function EditableRows<Row extends ArgumentRow | PairRow>({
-  rows,
-  disabled,
-  addLabel,
-  removeLabel,
-  newRow,
-  onChange,
-  fields,
-}: {
-  rows: readonly Row[];
-  disabled: boolean;
-  addLabel: string;
-  removeLabel: string;
-  newRow(id: number): Row;
-  onChange(rows: readonly Row[]): void;
-  fields(row: Row, update: (row: Row) => void): ReactNode;
-}) {
-  const container = useRef<HTMLDivElement>(null);
-  const add = useRef<HTMLButtonElement>(null);
-  const nextFocus = useRef<number | "add" | undefined>(undefined);
-
-  useLayoutEffect(() => {
-    const target = nextFocus.current;
-    nextFocus.current = undefined;
-    if (target === undefined) return;
-    if (target === "add") {
-      add.current?.focus();
-      return;
-    }
-    container.current
-      ?.querySelector<HTMLElement>(
-        `[data-entry="${target}"] :is(input, textarea):not([readonly])`,
-      )
-      ?.focus();
-  }, [rows]);
-
-  return (
-    <div
-      ref={container}
-      style={{ display: "grid", gap: token.layout.labelGap, minWidth: 0 }}
-    >
-      {rows.map((row, index) => (
-        <div key={row.id} data-entry={row.id} style={entry}>
-          {fields(row, (value) =>
-            onChange(
-              rows.map((entry) => (entry.id === row.id ? value : entry)),
-            ),
-          )}
-          <Tooltip.Button
-            disabled={disabled}
-            aria-label={removeLabel}
-            onClick={() => {
-              nextFocus.current =
-                rows[index + 1]?.id ?? rows[index - 1]?.id ?? "add";
-              onChange(rows.filter((entry) => entry.id !== row.id));
-            }}
-            variant="ghost"
-            isIconOnly
-          >
-            <Icon glyph={X} />
-          </Tooltip.Button>
-        </div>
-      ))}
-      <div style={hanging}>
-        <Button
-          ref={add}
-          variant="ghost"
-          size="sm"
-          disabled={disabled}
-          onClick={() => {
-            const id = Math.max(-1, ...rows.map((row) => row.id)) + 1;
-            nextFocus.current = id;
-            onChange([...rows, newRow(id)]);
-          }}
-        >
-          <Icon glyph={Plus} size="sm" />
-          {addLabel}
-        </Button>
-      </div>
-    </div>
-  );
+function nextId(rows: readonly { id: number }[]) {
+  return Math.max(-1, ...rows.map((row) => row.id)) + 1;
 }
 
 export interface ConnectionFieldsProps {
@@ -156,20 +53,24 @@ function PairRows({
   messageOf,
   enter,
 }: ConnectionFieldsProps & { field: PairField }) {
+  const rows = edit.fields[field];
   const message = messageOf(field);
   const problem = message.error ? edit.problems[field] : undefined;
   const isAbout = (row: PairRow) => problem?.rows?.includes(row.id) === true;
   const isAboutValues = problem?.kind === "retargeted";
   return (
     <FormGroup label={t(`mcp.form.${field}`)} {...message}>
-      <EditableRows
-        rows={edit.fields[field]}
+      <FieldList
+        rows={rows}
+        paired
+        rowKey={(row) => row.id}
         disabled={disabled}
         addLabel={t(`mcp.form.${field}.add`)}
-        removeLabel={t("mcp.form.rows.remove")}
-        newRow={(id): PairRow => ({ id, name: "", value: "" })}
-        onChange={(rows) => enter({ [field]: rows })}
-        fields={(row, update) => {
+        removeLabel={(position) => t("mcp.form.rows.remove", { position })}
+        createRow={() => ({ id: nextId(rows), name: "", value: "" })}
+        onRowsChange={(rows) => enter({ [field]: rows })}
+      >
+        {(row, update) => {
           const value = {
             "aria-label": t("mcp.form.rows.value"),
             "aria-invalid": isAboutValues && isAbout(row),
@@ -189,7 +90,7 @@ function PairRows({
               value: text || (row.isStored ? undefined : ""),
             });
           return (
-            <div style={pair}>
+            <>
               <Input
                 aria-label={t("mcp.form.rows.name")}
                 aria-invalid={!isAboutValues && isAbout(row)}
@@ -217,10 +118,10 @@ function PairRows({
                   onChange={(event) => write(event.currentTarget.value)}
                 />
               )}
-            </div>
+            </>
           );
         }}
-      />
+      </FieldList>
     </FormGroup>
   );
 }
@@ -345,14 +246,18 @@ export function ProcessFields({
             }
           />
           <FormGroup label={t("mcp.form.args")}>
-            <EditableRows
+            <FieldList
               rows={args}
+              rowKey={(row) => row.id}
               disabled={disabled}
               addLabel={t("mcp.form.args.add")}
-              removeLabel={t("mcp.form.rows.remove")}
-              newRow={(id): ArgumentRow => ({ id, value: "" })}
-              onChange={(rows) => enter({ args: rows })}
-              fields={(row, update) => (
+              removeLabel={(position) =>
+                t("mcp.form.rows.remove", { position })
+              }
+              createRow={() => ({ id: nextId(args), value: "" })}
+              onRowsChange={(rows) => enter({ args: rows })}
+            >
+              {(row, update) => (
                 <TextArea
                   rows={1}
                   aria-label={t("mcp.form.args.value")}
@@ -365,7 +270,7 @@ export function ProcessFields({
                   {...stylex.props(vocab.mono)}
                 />
               )}
-            />
+            </FieldList>
           </FormGroup>
           <PairRows field="environment" {...props} />
         </>

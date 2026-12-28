@@ -39,9 +39,6 @@ func (s *handler) prepareExport(ctx context.Context, in protocol.ExportHistoryRe
 	if err != nil {
 		return nil, err
 	}
-	if in.HistoryID == "" || in.Format != protocol.ExportArchive && in.Format != protocol.ExportMarkdown && in.Format != protocol.ExportTrajectory {
-		return nil, protocol.ErrInvalidParams
-	}
 	out := &exportDocument{Exported: protocol.Exported{SessionKey: in.SessionKey, Format: in.Format}}
 	if in.Format == protocol.ExportTrajectory {
 		err = s.exportTrajectory(ctx, id, in, out)
@@ -93,9 +90,7 @@ func (s *handler) exportSession(ctx context.Context, id identity.SessionID, in p
 	if err != nil {
 		return protocol.NewFailure(protocol.ErrArchiveInvalid, err.Error(), err)
 	}
-	if last := snapshot.Info.LastRoot; last != nil {
-		out.ThroughRunID = last.ID().String()
-	}
+	out.ThroughRunID = snapshot.Info.LastRootID().String()
 	out.CreatedAt = art.ExportedAt
 	data, err := encodeExport(art)
 	if err != nil {

@@ -1,10 +1,6 @@
 import type { Preferences, SessionDefaults, Workspace } from "@flame/runtime-client/wire";
 import { type SessionStatus } from "@/foundation/protocolValues.generated";
-import {
-  createDataQuery,
-  createParameterizedDataQuery,
-  fetchParameterizedData,
-} from "@/extensions/dataQuery";
+import { createDataQuery, createParameterizedDataQuery } from "@/extensions/dataQuery";
 import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 interface AgentSessionWorkspace {
@@ -36,7 +32,7 @@ export interface AgentSessionSummary {
   status: SessionStatus;
   lastRootOutcome?: AgentSessionRootOutcome;
   childFailures?: AgentSessionChildFailure[];
-  defaults?: SessionDefaults;
+  defaults: SessionDefaults;
   workspace: AgentSessionWorkspace;
   projectId?: string;
   preferences: Preferences;
@@ -52,22 +48,8 @@ export const useAgentSessionSummary = createParameterizedDataQuery<
   AgentSessionSummary | null
 >(AGENT_SESSION_SUMMARY_KEY);
 
-export function fetchAgentSessionSummary(sessionId: string): Promise<AgentSessionSummary | null> {
-  return fetchParameterizedData<string, AgentSessionSummary | null>(
-    AGENT_SESSION_SUMMARY_KEY,
-    sessionId,
-  );
-}
-
 export function knownAgentSessions(): readonly AgentSessionSummary[] {
   return queryClient.getQueryData<AgentSessionSummary[]>([AGENT_SESSIONS_KEY]) ?? [];
-}
-
-export function knownAgentSession(sessionId: string): AgentSessionSummary | undefined {
-  return (
-    queryClient.getQueryData<AgentSessionSummary>([AGENT_SESSION_SUMMARY_KEY, sessionId]) ??
-    knownAgentSessions().find(({ id }) => id === sessionId)
-  );
 }
 
 /** A creation receipt already describes its Session, so the page need not read it again. */

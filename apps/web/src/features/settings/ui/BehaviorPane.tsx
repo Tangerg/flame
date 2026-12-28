@@ -1,18 +1,14 @@
-import { PanelSection, SettingField, Switch } from "@flame/ui";
+import { useT } from "@/lib/i18n/index";
+import { PanelSection, SettingChoice, SettingField, Switch } from "@flame/ui";
 import { BEHAVIOR_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import {
   STREAM_REVEALS,
   useAppearance,
   useAppearanceEdit,
 } from "@/features/theme/public/appearance";
-import { SettingChoice } from "@/ui/settings/SettingChoice";
-
-const STREAM_REVEAL_OPTIONS = STREAM_REVEALS.map((mode) => ({
-  value: mode,
-  label: `settings.streamReveal.${mode}` as const,
-}));
 
 export function BehaviorPane() {
+  const t = useT();
   const activitySteps = useSettingsField<HTMLButtonElement>(BEHAVIOR_FIELDS.activitySteps);
   const streaming = useSettingsField<HTMLButtonElement>(BEHAVIOR_FIELDS.streamReveal);
   const showActivitySteps = useAppearance((settings) => settings.showActivitySteps);
@@ -29,9 +25,12 @@ export function BehaviorPane() {
         />
       </SettingField>
       <SettingChoice
-        ref={streaming.ref}
-        label={streaming.label}
-        options={STREAM_REVEAL_OPTIONS}
+        segmented
+        {...streaming}
+        options={STREAM_REVEALS.map((value) => ({
+          value,
+          label: t(`settings.streamReveal.${value}`),
+        }))}
         value={streamReveal}
         onValueChange={setStreamReveal}
       />

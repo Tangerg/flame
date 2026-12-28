@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import type { BindingChoice, Role } from "@flame/runtime-client/wire";
-import { AsyncContent, ListRow, PanelSection, RecordGroup, Select, SettingField } from "@flame/ui";
+import { AsyncContent, ListRow, PanelSection, RecordGroup, SettingChoice } from "@flame/ui";
 import { usePluginProviders, type PackageOperations } from "@/features/plugins/adapters/packages";
 import { chooseProvider, roleSubject } from "@/features/plugins/adapters/pluginTasks";
 import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
@@ -113,23 +113,18 @@ function RoleRow({
   ];
   return (
     <ListRow tabIndex={-1}>
-      <SettingField
+      <SettingChoice
         label={title}
         error={isGone && t("plugins.role.unavailable", { name: nameOf(choice) })}
-      >
-        <Select
-          disabled={held}
-          value={(held ? picked : undefined) ?? chosen}
-          onValueChange={(value) => {
-            setPicked(value);
-            const source = candidates.find((candidate) => choiceKey(candidate) === value);
-            void chooseProvider(operations, role, source ?? null).finally(() =>
-              setPicked(undefined),
-            );
-          }}
-          options={options}
-        />
-      </SettingField>
+        disabled={held}
+        value={(held ? picked : undefined) ?? chosen}
+        onValueChange={(value) => {
+          setPicked(value);
+          const source = candidates.find((candidate) => choiceKey(candidate) === value);
+          void chooseProvider(operations, role, source ?? null).finally(() => setPicked(undefined));
+        }}
+        options={options}
+      />
       <CommandNotice command={command} />
     </ListRow>
   );

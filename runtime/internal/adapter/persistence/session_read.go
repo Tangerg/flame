@@ -6,118 +6,21 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
-// A filter, a page position and a single-session read must describe the same
-// tree. Metadata edits never move a session ahead of newer conversations.
-const sessionCatalog = `(
- SELECT sessions.*, p.favorite, p.version AS preferences_version,
+// Only work in the tree advances activity. Edits to metadata do not.
+const sessionActivity = `(
+ SELECT sessions.*,
     MAX(created_at, COALESCE((SELECT MAX(updated_at) FROM runs WHERE session_id = sessions.id), created_at),
-        COALESCE((SELECT MAX(started_at) FROM visible_model_calls WHERE session_id = sessions.id AND run_id IS NOT NULL), created_at)) AS last_activity_at,
-    COALESCE((SELECT state FROM ` + nonTerminalRuns + ` AND session_id = sessions.id
-        ORDER BY state = '` + string(run.Running) + `' DESC LIMIT 1), '` + string(session.ActivityIdle) + `') AS activity,
-    (SELECT run_id FROM runs WHERE session_id = sessions.id AND ` + rootRunPredicate + ` ORDER BY state = 'finished', ` + runCatalogOrder + ` LIMIT 1) AS latest_root_id,
-    (SELECT run_id FROM runs WHERE session_id=sessions.id AND ` + rootRunPredicate + ` AND state='finished' ORDER BY ` + runCatalogOrder + ` LIMIT 1) AS settled_root_id
- FROM sessions JOIN session_preferences p ON p.session_id=sessions.id
-) AS catalog`
-
-const failedChild = `child.root_run_id != '' AND child.outcome IN ('` + string(runoutcome.Failed) + `','` + string(runoutcome.TimedOut) + `','` + string(runoutcome.Lost) + `')`
-
-const catalogFailure = `EXISTS(SELECT 1 FROM runs AS child WHERE child.root_run_id = catalog.latest_root_id AND child.session_id = catalog.id AND ` + failedChild + `)`
-const catalogFields = `history_id, favorite, preferences_version, last_activity_at, activity, ` + catalogFailure
-
-func (s *SessionStore) CatalogVersion(ctx context.Context) (int64, error) {
-	return scopedValue(ctx, s.db.read, func(tx context.Context) (int64, error) {
-		var through int64
-		err := s.db.connection(tx).QueryRowContext(tx, `SELECT coalesce(max(version),0) FROM session_preferences`).Scan(&through)
-		return through, err
-	})
-}
-
-func (s *SessionStore) ListPage(ctx context.Context, read session.CatalogRead, through int64) ([]sessions.CatalogEntry, error) {
-	if err := read.Validate(); err != nil {
-		return nil, fmt.Errorf("sqlite: list sessions: %w", err)
-	}
-	filter := read.Filter()
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]sessions.CatalogEntry, error) {
-		query := `SELECT ` + sessionColumns + `, ` + catalogFields + ` FROM ` + sessionCatalog
-		predicates := []string{"preferences_version<=?"}
-		args := []any{through}
-		if search, present := filter.Search(); present {
-			predicates = append(predicates, `(instr(title_search, ?) > 0 OR instr((SELECT path_search FROM workspace_roots WHERE id=workspace_id), ?) > 0)`)
-			args = append(args, search, search)
-		}
-		if prefix, present := filter.IDPrefix(); present {
-			// No valid UTF-8 suffix reaches 0xff under the ID's binary collation.
-			predicates = append(predicates, `id BETWEEN ? AND (? || X'ff')`)
-			args = append(args, prefix, prefix)
-		}
-		if workspaceID, present := filter.WorkspaceID(); present {
-			predicates = append(predicates, `workspace_id = ?`)
-			args = append(args, workspaceID)
-		}
-		if project, present := filter.Project(); present {
-			predicates = append(predicates, `project_id = ?`)
-			args = append(args, project.String())
-		}
-		if favorite := filter.Favorite(); favorite != nil {
-			predicates = append(predicates, `favorite = ?`)
-			args = append(args, boolToInt(*favorite))
-		}
-		if activity := filter.Activity(); activity != "" {
-			if activity == session.ActivityStopping || activity == session.ActivityRecovering {
-				activity = session.ActivityRunning
-			}
-			predicates = append(predicates, `activity = ?`)
-			args = append(args, activity)
-		}
-		if failed := filter.HasFailedChild(); failed != nil {
-			predicates = append(predicates, catalogFailure+` = ?`)
-			args = append(args, boolToInt(*failed))
-		}
-		if after, present := read.After(); present {
-			predicates = append(predicates, `(favorite, last_activity_at, id) < (?, ?, ?)`)
-			args = append(args, boolToInt(after.Favorite()), after.LastActivityAt().UnixNano(), after.ID())
-		}
-		query += ` WHERE ` + strings.Join(predicates, ` AND `)
-		query += ` ORDER BY favorite DESC, last_activity_at DESC, id DESC LIMIT ?`
-		args = append(args, read.Limit())
-		rows, err := s.db.connection(ctx).QueryContext(ctx, query, args...)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: list sessions: %w", err)
-		}
-		defer rows.Close()
-		out := make([]sessions.CatalogEntry, 0)
-		for rows.Next() {
-			var entry sessions.CatalogEntry
-			var activityAt int64
-			sess, err := rowToSession(rows, &entry.HistoryID, &entry.Preferences.Favorite, &entry.Preferences.Version, &activityAt, &entry.Activity, &entry.HasFailedChild)
-			if err != nil {
-				return nil, err
-			}
-			entry.Session = sess
-			entry.LastActivityAt = time.Unix(0, activityAt).UTC()
-			out = append(out, entry)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: list sessions: %w", err)
-		}
-		if err := s.readRunOverviews(ctx, out); err != nil {
-			return nil, err
-		}
-		return out, nil
-	})
-}
+        COALESCE((SELECT MAX(started_at) FROM visible_model_calls WHERE session_id = sessions.id AND run_id IS NOT NULL), created_at)) AS last_activity_at
+ FROM sessions
+)`
 
 func (s *SessionStore) Workspace(ctx context.Context, id string) (session.Workspace, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (session.Workspace, error) {
@@ -150,7 +53,7 @@ func (s *SessionStore) WorkspaceUsage(ctx context.Context, q workspace.CatalogRe
 		// Keep unbound addresses available for exact lookups. The default catalog
 		// represents the workspaces in use, never the history of chooser visits.
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `WITH usage AS (
-            SELECT workspace_id,COUNT(*) AS count, MAX(last_activity_at) AS last_active_at FROM `+sessionCatalog+`
+            SELECT workspace_id,COUNT(*) AS count, MAX(last_activity_at) AS last_active_at FROM `+sessionActivity+`
             WHERE (?1='' OR project_id=?1) AND (?2='' OR workspace_id=?2) GROUP BY workspace_id
         )
         SELECT r.id,r.path,COALESCE(usage.count,0),COALESCE(last_active_at,0)

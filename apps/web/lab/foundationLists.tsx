@@ -125,13 +125,12 @@ export function FilterBarExample(props: LabExampleProps) {
         label={copy.formatLabel}
         lists={
           !compact && (
-            <SegmentedControl aria-label={copy.formatTypes} value={scope} onValueChange={choose}>
-              {options.map(({ value, label }) => (
-                <SegmentedControl.Item value={value} key={value}>
-                  {label}
-                </SegmentedControl.Item>
-              ))}
-            </SegmentedControl>
+            <SegmentedControl
+              aria-label={copy.formatTypes}
+              value={scope}
+              onValueChange={choose}
+              options={options}
+            />
           )
         }
         search={search}

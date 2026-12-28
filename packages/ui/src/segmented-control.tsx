@@ -1,14 +1,7 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import * as stylex from "@stylexjs/stylex";
-import {
-  createContext,
-  use,
-  useId,
-  useMemo,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { ButtonPrimitive } from "./button-primitive";
 import { FieldOption } from "./form";
 import { allowRadioSubmit } from "./form-attempt";
@@ -106,114 +99,86 @@ const styles = stylex.create({
   },
 });
 
-interface Track {
-  value: unknown;
-  layoutId: string;
-  size: "sm" | "md";
-  fullWidth: boolean;
-  disabled: boolean;
-}
-
-const TrackContext = createContext<Track | null>(null);
-
 type SegmentValue = string | number | boolean;
 
-export interface SegmentedControlProps<
-  Value extends SegmentValue | null,
-> extends Omit<
-  RadioGroup.Props<Value>,
-  "className" | "defaultValue" | "style" | "value"
-> {
-  /** `null` while nothing is chosen yet. */
+export interface SegmentOption<Value extends SegmentValue> {
   value: Value;
+  label: string;
+  detail?: ReactNode;
+  "aria-label"?: string;
+}
+
+export interface SegmentedControlProps<Value extends SegmentValue> extends Pick<
+  RadioGroup.Props<Value>,
+  "aria-label" | "aria-labelledby" | "aria-describedby" | "disabled"
+> {
+  options: readonly SegmentOption<Value>[];
+  value: Value | null;
+  onValueChange(value: NoInfer<Value>): void;
+  selectedRef?: Ref<HTMLButtonElement>;
   size?: "sm" | "md";
   fullWidth?: boolean;
 }
 
-function SegmentedControlRoot<Value extends SegmentValue | null>({
+export function SegmentedControl<Value extends SegmentValue>({
+  options,
   value,
+  onValueChange,
+  selectedRef,
   size = "md",
   fullWidth = false,
   disabled = false,
-  ...props
+  ...aria
 }: SegmentedControlProps<Value>) {
   const layoutId = useId();
-  const track = useMemo(
-    () => ({ value, layoutId, size, fullWidth, disabled }),
-    [value, layoutId, size, fullWidth, disabled],
-  );
   return (
-    <TrackContext value={track}>
-      <RadioGroup
-        data-slot="segmented-control"
-        {...props}
-        value={value}
-        disabled={disabled}
-        {...stylex.props(
-          styles.track,
-          styles[size],
-          fullWidth && styles.fullWidth,
-          disabled && styles.unavailable,
-        )}
-      />
-    </TrackContext>
+    <RadioGroup<Value | null>
+      data-slot="segmented-control"
+      {...aria}
+      value={value}
+      onValueChange={(next) => {
+        if (next !== null) onValueChange(next);
+      }}
+      disabled={disabled}
+      {...stylex.props(
+        styles.track,
+        styles[size],
+        fullWidth && styles.fullWidth,
+        disabled && styles.unavailable,
+      )}
+    >
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <FieldOption key={`${typeof option.value}:${option.value}`}>
+            <Radio.Root
+              data-slot="segmented-control-item"
+              aria-label={option["aria-label"]}
+              onKeyDown={allowRadioSubmit}
+              value={option.value}
+              nativeButton
+              render={
+                <ButtonPrimitive
+                  ref={selected ? selectedRef : undefined}
+                  aria-labelledby={undefined}
+                />
+              }
+              {...stylex.props(
+                styles.segment,
+                size === "sm" ? type.uiSm : type.uiMd,
+                fullWidth && styles.stretch,
+                disabled && styles.inTrack,
+              )}
+            >
+              {selected && (
+                <ItemHighlight layoutId={layoutId} styles={styles.thumb} />
+              )}
+              {option.label}
+              {option.detail}
+            </Radio.Root>
+          </FieldOption>
+        );
+      })}
+    </RadioGroup>
   );
 }
-
-export interface SegmentedControlItemProps<
-  Value extends SegmentValue,
-> extends Omit<
-  Radio.Root.Props<Value>,
-  "className" | "nativeButton" | "ref" | "render" | "style"
-> {
-  ref?: Ref<HTMLButtonElement>;
-  children: ReactNode;
-}
-
-function SegmentedControlItem<Value extends SegmentValue>({
-  value,
-  ref,
-  children,
-  onKeyDown,
-  ...props
-}: SegmentedControlItemProps<Value>) {
-  const track = use(TrackContext);
-  if (!track) throw new Error("a segment must render inside SegmentedControl");
-  return (
-    <FieldOption>
-      <Radio.Root
-        data-slot="segmented-control-item"
-        {...props}
-        onKeyDown={(event) => {
-          onKeyDown?.(event);
-          allowRadioSubmit(event);
-        }}
-        value={value}
-        nativeButton
-        render={
-          <ButtonPrimitive
-            ref={ref}
-            aria-labelledby={props["aria-labelledby"]}
-          />
-        }
-        {...stylex.props(
-          styles.segment,
-          track.size === "sm" ? type.uiSm : type.uiMd,
-          track.fullWidth && styles.stretch,
-          track.disabled && styles.inTrack,
-        )}
-      >
-        {Object.is(track.value, value) && (
-          <ItemHighlight layoutId={track.layoutId} styles={styles.thumb} />
-        )}
-        {children}
-      </Radio.Root>
-    </FieldOption>
-  );
-}
-
-/** One choice out of a few short ones, all visible, applied as soon as it is picked. */
-export const SegmentedControl = Object.assign(SegmentedControlRoot, {
-  Root: SegmentedControlRoot,
-  Item: SegmentedControlItem,
-});

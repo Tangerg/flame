@@ -99,6 +99,14 @@ func TestRootCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
 	waitForSignal(t, parked, "the committed pause before its owner settles")
 	reply, err := stopRun(ctx, host, request, acceptedStop(activeRootCancelKey))
 	requireStopRequested(t, reply, err, request.RunID)
+	current, err := api.query[*protocol.SessionInfo](ctx, delivery.SessionsGet, protocol.GetSessionRequest{SessionID: request.SessionID})
+	if err != nil || current.Activity != protocol.SessionStatusStopping {
+		t.Fatalf("accepted cancellation of a parked root: %+v, %v", current, err)
+	}
+	stopping, err := api.query[*protocol.Page[protocol.SessionCard]](ctx, delivery.SessionsList, protocol.ListSessionsRequest{Activity: protocol.SessionStatusStopping})
+	if err != nil || len(stopping.Data) != 1 || stopping.Data[0].ID != current.ID || stopping.Data[0].Activity != current.Activity {
+		t.Fatalf("stopping sessions dropped a parked root while it was being canceled: %+v, %v", stopping, err)
+	}
 
 	waitForRunOutcomeAfter(t, ctx, api, request.RunID, runoutcome.Canceled, releasePark)
 	reply, err = stopRun(ctx, host, request, stopKey(activeRootCancelKey))

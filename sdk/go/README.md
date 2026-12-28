@@ -81,6 +81,10 @@ session. Refresh both on `protocol.TopicPolicy`.
   Query `GetCommand` on the same scope after a lost acknowledgement.
 - Use `protocol.DecodeRequest` or `protocol.InspectWire` for field presence.
   A Go zero value alone cannot tell whether the caller supplied the field.
+  `WireMembers` owns the document. Reusing the input buffer cannot
+  change the command that `CanonicalDocument` returns. For schema inspection,
+  range over `protocol.WireFields(t)` and `protocol.WireEmbeds(t)` to read
+  their declarations without sharing mutable slices.
   `protocol.DecodeRPCFailure` exposes the public problem and recorded outcome.
   Use a registered kind for `protocol.NewFailure` and pass local causes as
   diagnostics. Use `errors.AsType[*protocol.CommandError]` to retain the

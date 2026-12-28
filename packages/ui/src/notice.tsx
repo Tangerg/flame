@@ -17,9 +17,12 @@ import { Icon } from "./font-scale";
 import { color, rowInset, space } from "./tokens.stylex";
 
 const UNDER_ITS_RECORD = ":is([data-slot='record-list'] > *)";
-const IN_DOCK = ":is([data-slot='conversation-dock'] > *)";
+const INLINE =
+  ":is([data-slot='conversation-dock'] > *, [data-slot='alert-dialog-body'] > *, [data-slot='catalog-feedback'] > *)";
 const IN_DOCK_NOTICE =
   ":is([data-slot='conversation-dock'] > [data-slot='notice'] *)";
+const IN_DESTRUCTIVE_CONFIRMATION =
+  ":is([data-slot='alert-dialog-body'][data-destructive] > [data-slot='notice'] *)";
 
 // One line of text and the action both center on the icon. An action that has
 // no room beside the text goes under it, not under the icon.
@@ -28,10 +31,19 @@ const styles = stylex.create({
     width: { default: null, [UNDER_ITS_RECORD]: "auto" },
     marginInline: { default: null, [UNDER_ITS_RECORD]: rowInset.inline },
     marginBlock: { default: null, [UNDER_ITS_RECORD]: space.s2 },
-    paddingBlock: { default: null, [IN_DOCK]: space.s1 },
-    paddingInline: { default: null, [IN_DOCK]: 0 },
-    boxShadow: { default: null, [IN_DOCK]: "none" },
-    backgroundColor: { default: null, [IN_DOCK]: "transparent" },
+    paddingBlock: { default: null, [INLINE]: space.s1 },
+    paddingInline: { default: null, [INLINE]: 0 },
+    boxShadow: { default: null, [INLINE]: "none" },
+    backgroundColor: { default: null, [INLINE]: "transparent" },
+  },
+  dangerIcon: {
+    display: { default: null, [IN_DESTRUCTIVE_CONFIRMATION]: "none" },
+  },
+  dangerMessage: {
+    color: {
+      default: color.foreground,
+      [IN_DESTRUCTIVE_CONFIRMATION]: color.dangerSoftForeground,
+    },
   },
   body: {
     display: "flex",
@@ -84,12 +96,19 @@ export function Notice({
       {...props}
       className={clsx(stylex.props(styles.root).className, className)}
     >
-      <Alert.Indicator />
+      <Alert.Indicator
+        {...stylex.props(props.status === "danger" && styles.dangerIcon)}
+      />
       <div {...stylex.props(styles.body)}>
         <Alert.Content {...stylex.props(styles.content)}>
           {title && <Alert.Title>{title}</Alert.Title>}
           {children && (
-            <Alert.Description {...stylex.props(!title && styles.message)}>
+            <Alert.Description
+              {...stylex.props(
+                !title && styles.message,
+                !title && props.status === "danger" && styles.dangerMessage,
+              )}
+            >
               {children}
             </Alert.Description>
           )}

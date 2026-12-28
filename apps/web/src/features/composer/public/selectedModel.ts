@@ -8,10 +8,11 @@ function useStartModelSelection(models: readonly SelectableModel[]) {
   const activeSessionId = useActiveSessionId();
   const unassignedModel = useComposer().useUnassignedModel();
   const { data: session } = useAgentSessionSummary(activeSessionId || undefined);
-  const selection = activeSessionId
-    ? session?.defaults && (session.defaults.model ?? null)
-    : (unassignedModel ?? null);
-  return resolveComposerModelSelection(models, selection);
+  if (activeSessionId && !session) return undefined;
+  return resolveComposerModelSelection(
+    models,
+    activeSessionId ? session?.defaults.model : unassignedModel,
+  );
 }
 
 export function useSelectedModelSelection() {

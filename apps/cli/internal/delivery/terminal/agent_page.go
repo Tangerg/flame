@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
@@ -118,7 +117,7 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	// leave it behind while they browse other agents.
 	if d.areas != nil && list.Dy() < d.areas[dashboardListIndex].Dy() {
 		agents := s.picker.List()
-		if _, shown := s.picker.visibleChoice(); shown {
+		if _, shown := chosenSession(s.picker.visibleChoice()); shown {
 			agents.Scroll().Reveal(agents.Selected(), agents.Selected())
 		}
 	}
@@ -187,8 +186,8 @@ func (d *agentDashboard) drawNotice(view grid.View) {
 }
 
 func (s *sessionCenterPane) drawAgent(view grid.View) {
-	session, ok := s.picker.List().Current()
-	if !ok || session.ID == "" {
+	session, ok := chosenSession(s.picker.List().Current())
+	if !ok {
 		return
 	}
 	width, height := view.Size()
@@ -197,7 +196,7 @@ func (s *sessionCenterPane) drawAgent(view grid.View) {
 	if height > stackedPreviewRows {
 		gap = 1
 	}
-	if _, visible := s.picker.visibleChoice(); !visible || s.dashboard.target.sessionID != session.ID {
+	if _, visible := chosenSession(s.picker.visibleChoice()); !visible || s.dashboard.target.sessionID != session.ID {
 		rows = append(rows, s.previewLine(s.title(session), s.theme.Strong), gap)
 	}
 	// A short preview may have only enough room for the decision and its tool.
@@ -374,7 +373,7 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 				}
 			} else if message.IsEmpty() {
 				_, targeted := s.replyAgent()
-				if _, visible := s.picker.visibleChoice(); targeted && visible {
+				if _, visible := chosenSession(s.picker.visibleChoice()); targeted && visible {
 					hint(sendPrompt, "open")
 				}
 			} else if verb := s.agentSendVerb(); message.HasInput() && verb != "" {
@@ -404,12 +403,12 @@ func (s *sessionCenterPane) dashboardHints(width int) ([]keyHint, keyHint) {
 		}
 		return hints, s.dashboardGuideHint()
 	}
-	selected, visible := s.picker.visibleChoice()
+	selected, visible := chosenSession(s.picker.visibleChoice())
 	waiting := visible && selected.Activity == protocol.SessionStatusWaiting
 	if waiting {
 		hint(agentSwitch, "review")
 	}
-	hints = append(hints, s.picker.hints(always[conversation.Session]("open"))...)
+	hints = append(hints, s.picker.hints(always[sessionRow]("open"))...)
 	empty := s.picker.Query().Empty()
 	filtering := d.searching || !empty
 	switch {

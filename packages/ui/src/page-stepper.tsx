@@ -54,10 +54,12 @@ const styles = stylex.create({
 export function StepButton({
   label,
   previous,
+  disabled,
   onStep,
 }: {
   label: string;
   previous?: boolean;
+  disabled?: boolean;
   onStep?: () => void;
 }) {
   return (
@@ -66,8 +68,8 @@ export function StepButton({
       variant="ghost"
       size="sm"
       isIconOnly
-      disabled={!onStep}
-      focusableWhenDisabled
+      disabled={disabled || !onStep}
+      focusableWhenDisabled={!disabled}
       onClick={onStep}
     >
       <Icon glyph={previous ? ChevronLeft : ChevronRight} />

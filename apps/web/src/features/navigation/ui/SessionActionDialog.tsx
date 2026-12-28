@@ -1,10 +1,10 @@
-import { createElement, useMemo, useRef, useState } from "react";
+import { createElement, useMemo } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { localizedText, type CapturedSession } from "@flame/component-sdk";
 import { type SessionActionSpec } from "@/features/navigation/public/sessionActions";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { Waiting } from "@/ui/deferred";
-import { Modal, Skeleton, SkeletonGroup } from "@flame/ui";
+import { ContentDialog, Skeleton, SkeletonGroup } from "@flame/ui";
 import { layout, radius, space } from "@flame/ui/tokens.stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 
@@ -28,15 +28,13 @@ export function SessionActionDialog({
 }) {
   const t = useT();
   const title = localizedText(action.title, action.localizedTitles, useLocale());
-  const [open, setOpen] = useState(true);
-  const popup = useRef<HTMLDivElement>(null);
   const input = useMemo(
     () => ({
       cancelLabel: t("common.cancel"),
       closeLabel: t("common.close"),
-      close: () => setOpen(false),
+      close,
     }),
-    [t],
+    [close, t],
   );
   const waiting = (
     <SkeletonGroup label={t("common.loading")} {...stylex.props(styles.pending)}>
@@ -48,35 +46,17 @@ export function SessionActionDialog({
     </SkeletonGroup>
   );
   return (
-    <Modal
-      open={open}
-      onOpenChange={setOpen}
-      onOpenChangeComplete={(visible) => {
-        if (!visible) close();
-      }}
+    <ContentDialog
+      open
+      title={title}
+      closeLabel={input.closeLabel}
+      size="sm"
+      onClose={close}
+      finalFocus={finalFocus}
     >
-      <Modal.Backdrop>
-        <Modal.Container
-          ref={popup}
-          size="sm"
-          initialFocus={() => popup.current?.querySelector("input") ?? popup.current}
-          finalFocus={finalFocus}
-        >
-          <Modal.Dialog>
-            <Modal.CloseTrigger aria-label={input.closeLabel} />
-            <Modal.Header>
-              <Modal.Heading>{title}</Modal.Heading>
-            </Modal.Header>
-            <Modal.Body>
-              <PluginBoundary plugin={action.id} label={title}>
-                <Waiting value={waiting}>
-                  {createElement(action.component, { session, input })}
-                </Waiting>
-              </PluginBoundary>
-            </Modal.Body>
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal.Backdrop>
-    </Modal>
+      <PluginBoundary plugin={action.id} label={title}>
+        <Waiting value={waiting}>{createElement(action.component, { session, input })}</Waiting>
+      </PluginBoundary>
+    </ContentDialog>
   );
 }

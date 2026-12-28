@@ -16,6 +16,14 @@
         "version": "1",
         "favorite": false
       },
+      "defaults": {
+        "version": "defaults_v1",
+        "model": {
+          "provider": "openai-compatible",
+          "model": "project-chat"
+        },
+        "maxModelCalls": 7
+      },
       "activity": "idle",
       "openRequests": 0,
       "hasFailedChild": false

@@ -6,6 +6,7 @@ import {
   Button,
   Checkbox,
   ColorField,
+  CommitField,
   Dropdown,
   FileField,
   FormField,
@@ -265,6 +266,33 @@ export function TextAreaExample({ variant, locale, observe }: LabExampleProps) {
         </FormField>
       ))}
     </div>
+  );
+}
+
+export function CommitFieldExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const numeric = variant === views.numeric.id;
+  const multiline = variant === views.multiline.id;
+  const [value, setValue] = useState<string>(
+    numeric ? "3" : multiline ? copy.draft : copy.ownerValue,
+  );
+  return (
+    <CommitField
+      label={numeric ? copy.printCopies : multiline ? copy.note : copy.name}
+      value={value}
+      readOnly={variant === views.readOnly.id}
+      type={numeric ? "number" : multiline ? "multiline" : "text"}
+      validate={(text) => {
+        if (numeric) {
+          const n = Number(text);
+          if (!Number.isInteger(n) || n < 1 || n > 12) return copy.printBounds;
+        } else if (!multiline && !text.trim()) return copy.invalid;
+      }}
+      onCommit={(next) => {
+        setValue(next);
+        observe("commit.length", next.length);
+      }}
+    />
   );
 }
 

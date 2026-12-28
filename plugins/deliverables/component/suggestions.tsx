@@ -2,11 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
-  ChoiceList,
+  EditList,
   ConfirmDialog,
   DialogPresence,
   Disclosure,
-  InlineDiff,
   ListRow,
   Metadata,
   Notice,
@@ -37,21 +36,6 @@ interface Props<T, Operation> {
   describe(operation: Operation, base: T): Change;
   dateTime: Intl.DateTimeFormat;
   t: Translate;
-}
-
-function Edit({ change, locale }: { change: Change; locale: string }) {
-  return (
-    <RecordSummary
-      title={change.title}
-      description={
-        <InlineDiff
-          original={change.original}
-          revised={change.revised}
-          locale={locale}
-        />
-      }
-    />
-  );
 }
 
 interface RowProps<T, Operation> extends Props<T, Operation> {
@@ -138,39 +122,35 @@ function SuggestedEdits<T, Operation>({
       </RecordMeta>
       {pending && suggestion.note && <RecordBody>{suggestion.note}</RecordBody>}
       {source !== undefined ? (
-        pending ? (
-          <ChoiceList
-            multiple
-            aria-label={suggestion.note || t("suggestions.actions")}
-            value={chosen}
-            options={operations.map((operation, index) => {
-              const change = describe(operation, source);
-              return {
-                value: String(index),
-                label: change.title,
-                description: t("suggestions.comparison", {
-                  original: change.original,
-                  revised: change.revised,
-                }),
-                content: <Edit change={change} locale={locale} />,
-              };
-            })}
-            pending={disabled}
-            onValueChange={(next) =>
-              onSelect(next.length === values.length ? undefined : next)
-            }
-          />
-        ) : (
-          operations.map((operation, index) =>
-            suggestion.status === "dismissed" || indexes.includes(index) ? (
-              <Edit
-                key={index}
-                change={describe(operation, source)}
-                locale={locale}
-              />
-            ) : null,
-          )
-        )
+        <EditList
+          label={suggestion.note || t("suggestions.actions")}
+          locale={locale}
+          items={operations.flatMap((operation, index) => {
+            if (
+              !pending &&
+              suggestion.status !== "dismissed" &&
+              !indexes.includes(index)
+            )
+              return [];
+            const { title, original, revised } = describe(operation, source);
+            return [
+              { key: String(index), title, lines: [{ original, revised }] },
+            ];
+          })}
+          describe={(original, revised) =>
+            t("suggestions.comparison", { original, revised })
+          }
+          selection={
+            pending
+              ? {
+                  value: chosen,
+                  pending: disabled,
+                  onValueChange: (next) =>
+                    onSelect(next.length === values.length ? undefined : next),
+                }
+              : undefined
+          }
+        />
       ) : (
         live.viewed !== suggestion.revision && (
           <Notice

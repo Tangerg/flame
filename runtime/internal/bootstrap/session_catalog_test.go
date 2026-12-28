@@ -7,6 +7,28 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func TestSessionCreationReplayAfterReusingTheRequestBuffer(t *testing.T) {
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	buffer := []byte(`{"title":"First","isolated":false}`)
+	var request protocol.CreateSessionRequest
+	members, err := protocol.DecodeRequest(buffer, &request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := fixtureCommandKey("create")
+	created := r.must(delivery.SessionsCreate, request, key).(*protocol.SessionInfo)
+	copy(buffer, `{"title":"Other","isolated":false}`)
+	original, err := members.CanonicalDocument()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := r.Endpoint().InvokeWire(t.Context(), delivery.SessionsCreate, original.Bytes(), protocol.CommandOptions{IdempotencyKey: key})
+	replayed, err := result.Response[*protocol.SessionInfo](string(delivery.SessionsCreate))
+	if err != nil || replayed.ID != created.ID || replayed.Title != "First" {
+		t.Fatalf("replay after buffer reuse: %+v, %v", replayed, err)
+	}
+}
+
 func TestSessionCatalogContinuesAfterFavoriteWithLiteralSearch(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Session catalog"}, fixtureCommandKey("catalog-project")).(*protocol.Project)
@@ -132,4 +154,80 @@ func TestDeletionProtectsTheReviewedHistory(t *testing.T) {
 		t.Fatalf("deletion receipts = %+v, %+v", removed, replay)
 	}
 	r.mustFail(delivery.SessionsDelete, target, fixtureCommandKey("delete-absent-session"), protocol.ErrNotFound)
+}
+
+func TestSessionCatalogDoesNotRepeatARolledBackConversation(t *testing.T) {
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	create := func(title string) *protocol.SessionInfo {
+		t.Helper()
+		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+			SessionDestination: protocol.SessionDestination{Title: title},
+		}, fixtureCommandKey(title)).(*protocol.SessionInfo)
+	}
+	older := create("Older")
+	newer := create("Newer")
+	r.runText(older.ID, "A turn to discard.", fixtureCommandKey("catalog-turn"))
+
+	page := func(cursor string, limit int) *protocol.Page[protocol.SessionCard] {
+		t.Helper()
+		return r.must(delivery.SessionsList, protocol.ListSessionsRequest{
+			PageQuery: protocol.PageQuery{Limit: new(limit), Cursor: cursor},
+		}, "").(*protocol.Page[protocol.SessionCard])
+	}
+	first := page("", 1)
+	if len(first.Data) != 1 || first.Data[0].ID != older.ID || first.NextCursor == "" {
+		t.Fatalf("first page: %+v", first)
+	}
+	rollback := reviewRollback(t, r.Endpoint(), older.ID, "", protocol.RollbackHistory)
+	if _, err := callSessionRollback(t.Context(), r.Endpoint(), rollback, fixtureCommandKey("discard-catalog-turn")); err != nil {
+		t.Fatal(err)
+	}
+	next := page(first.NextCursor, 3)
+	if len(next.Data) != 1 || next.Data[0].ID != newer.ID || next.NextCursor != "" {
+		t.Fatalf("continued page repeated the conversation whose last turn was removed: %+v", next)
+	}
+	refreshed := page("", 3)
+	if len(refreshed.Data) != 2 || refreshed.Data[0].ID != newer.ID || refreshed.Data[1].ID != older.ID {
+		t.Fatalf("refreshed order: %+v", refreshed)
+	}
+	changed := refreshed.Data[1]
+	if changed.HistoryID == older.HistoryID || changed.LastRootID != "" || changed.LastRootOutcome != nil ||
+		changed.Preferences.Version == older.Preferences.Version || changed.Preferences.Favorite != older.Preferences.Favorite {
+		t.Fatalf("rolled-back card: %+v", changed)
+	}
+}
+
+func TestSessionCatalogRestoresTheArchivedFavoriteWithTheHistory(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	r := poMCPOpen(t, cfg)
+	opened := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Original"}}, fixtureCommandKey("catalog-original")).(*protocol.SessionInfo)
+	pin := protocol.SetFavoriteRequest{SessionID: opened.ID, Preferences: protocol.Preferences{Version: opened.Preferences.Version, Favorite: true}}
+	favorite := r.must(delivery.SessionsSetFavorite, pin, fixtureCommandKey("catalog-pin")).(*protocol.Preferences)
+	archive, err := r.api.exportArchive(t.Context(), opened.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unpin := protocol.SetFavoriteRequest{SessionID: opened.ID, Preferences: protocol.Preferences{Version: favorite.Version, Favorite: false}}
+	current := r.must(delivery.SessionsSetFavorite, unpin, fixtureCommandKey("catalog-unpin")).(*protocol.Preferences)
+	restore := func() *protocol.SessionInfo {
+		t.Helper()
+		restored, err := restoreArchive(t.Context(), r.Endpoint(), *archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		info := r.sessionInfo(opened.ID)
+		if info.HistoryID != restored.Session.HistoryID || !info.Preferences.Favorite {
+			t.Fatalf("restored card: %+v", info.SessionCard)
+		}
+		return info
+	}
+	replaced := restore()
+	unpin.Version = current.Version
+	r.mustFail(delivery.SessionsSetFavorite, unpin, fixtureCommandKey("catalog-stale"), protocol.ErrVersionConflict)
+	r.must(delivery.SessionsDelete, deletionFrom(replaced.SessionCard), fixtureCommandKey("catalog-delete"))
+	created := restore()
+	restarted := reopenPluginRuntime(t, r, &cfg)
+	if latest := restarted.sessionInfo(opened.ID); latest.Preferences != created.Preferences || latest.HistoryID != created.HistoryID {
+		t.Fatalf("reopened card: %+v, want %+v", latest.SessionCard, created.SessionCard)
+	}
 }

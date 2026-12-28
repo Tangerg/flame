@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FileEdit, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -166,6 +166,37 @@ const waiting = find({pending: 'Loading text'});
 assert.match(waiting, /aria-label="Loading text"/);
 assert.ok(!waiting.includes('1/2'));
 assert.match(waiting.match(/<button [^>]*>/)[0], /disabled/);
+const editItems = [
+  {key: 'room', title: 'Reading room', target: 0, lines: [{label: 'Seats', original: 'Room for 30', revised: 'Room for 40'}]},
+  {key: 'cafe', title: 'Cafe', status: 'Removed', lines: []},
+  {key: 'hours', title: 'Opening hours', target: 1, lines: [{original:'Saturday',revised:'Sunday'}]}
+];
+const renderEdits = (props) => renderToStaticMarkup(h(EditList, {
+  label: 'Changes', locale: 'en', items: editItems, describe: (a,b) => 'Before ' + a + '. Now ' + b, ...props
+}));
+const pageEdits = renderEdits({onOpen() {}, page:{size:2, label:n=>'Next ' + n}});
+assert.match(pageEdits, /aria-label="Reading room" aria-description="Seats Before Room for 30. Now Room for 40"/);
+assert.match(pageEdits, /<del [^>]*>30<.del>.*<ins [^>]*>40<.ins>.*Cafe.*Removed.*Next 1/);
+assert.equal(pageEdits.match(/<button /g)?.length,2);
+assert.doesNotMatch(pageEdits, /Sunday/);
+const chooseEdits = renderEdits({selection: { value:['room'], onValueChange() {} }});
+assert.equal(chooseEdits.match(/role="checkbox"/g)?.length,3);
+assert.equal(chooseEdits.match(/aria-checked="true"/g)?.length,1);
+assert.match(chooseEdits, /aria-description="Before Saturday. Now Sunday"/);
+const hours = renderToStaticMarkup(h(InlineDiff, { original:'09:00', revised:'10:00', locale:'en' }));
+assert.match(hours, /<del [^>]*>09:00<.del>.*<ins [^>]*>10:00<.ins>/);
+const comparisonLabels = {
+  changes: 'Changes', original:'Original', revised:'Revised', copyOriginal:'Copy original',
+  copyRevised:'Copy revised', copied:'Copied', unchanged:'Unchanged', tooLarge:'Too long',
+};
+const compareText = (original,revised,language) => renderToStaticMarkup(h(TextDiff,{
+  label:'Report',original,revised,language,labels:comparisonLabels
+}));
+assert.match(compareText('same','same'), /Unchanged/);
+assert.match(compareText('Before','After'), /<del [^>]*>Before<.del>.*<ins [^>]*>After<.ins>/);
+const compareCode = compareText('const previous = 1;', 'const next = 2;', 'ts');
+assert.equal(compareCode.match(/role="region"/g)?.length,1);
+assert.match(compareCode, /const next = 2/);
 const previewPatch = (files, omitSingleHeading = false) =>
   renderToStaticMarkup(h(PatchPreview, {files, omitSingleHeading}));
 assert.equal(previewPatch([]), '');
@@ -201,6 +232,164 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+function Values({ readOnly }) {
+  const initial = {rows: ['Morning',''],columns:[{name:'Journeys',values:[0,null]},{name:'',values:[1.75,-5]}]};
+  const field = useNumberMatrix(initial);
+  assert.deepEqual(field.read(), initial);
+  return h(NumberMatrix, {
+    field, label: 'Counts', readOnly,
+    labels: {corner: 'Time', row: n => 'Row ' + n, column: n => 'Column ' + n, invalid: 'Enter a number'},
+    maxLength: {row: 18, column: 24}
+  });
+}
+const dataTable = renderToStaticMarkup(h(Values, { readOnly: true }));
+assert.match(dataTable, /<caption[^>]*>Counts<[/]caption>/);
+assert.equal(dataTable.match(/input[Mm]ode="decimal"/g).length, 4);
+assert.equal(dataTable.match(/readOnly=""/gi).length, 8);
+assert.match(dataTable, /aria-label="Journeys · Morning"[^>]*value="0"/);
+assert.match(dataTable, /aria-label="Journeys · Row 2"[^>]*value=""/);
+assert.match(dataTable, /aria-label="Column 2 · Row 2"[^>]*value="-5"/);
+assert.match(dataTable, /aria-label="Row 1"[^>]*maxLength="18"/i);
+assert.match(dataTable, /aria-label="Column 2"[^>]*maxLength="24"/i);
+const glance = renderToStaticMarkup(h(Glance, {label: "Overview", trigger: h(Button, null, "Show notes")}, "Notes"));
+assert.match(glance, /aria-haspopup="dialog"/);
+assert.match(glance, /aria-expanded="false"/);
+assert.match(glance, /Show notes/);
+const section = (items) => renderToStaticMarkup(h(GlanceSection, {
+  title: "Notes", items, initial: 2, moreLabel: n => 'Read ' + n + ' more'
+}, (shown) => shown.map(label => h(GlanceRow, {key: label, label, icon: Brain, onPress() {}}))));
+assert.match(section(["Aster", "Bluebell", "Cedar"]), /Notes.*Aster.*Bluebell.*Cedar/);
+const shortened = section(["Aster", "Bluebell", "Cedar", "Dahlia"]);
+assert.match(shortened, /Aster.*Bluebell.*Read 2 more/);
+assert.doesNotMatch(shortened, /Cedar|Dahlia/);
+const coordinate = renderToStaticMarkup(h(CommitField, {
+  label: "Position", type: "number", value: "0", step: 0.01, onCommit() {}
+}));
+assert.match(coordinate, /Position.*<input[^>]*type="number"/);
+assert.match(coordinate, /inputMode="decimal"/i);
+assert.match(coordinate, /step="0.01"/);
+assert.match(coordinate, /value="0"/);
+const lines = renderToStaticMarkup(h(CommitField, {
+  label: "Notes", type: "multiline", value: "First line", readOnly: true, onCommit() {}
+}));
+assert.match(lines, /Notes.*<textarea[^>]*readonly[^>]*>First line<[/]textarea>/i);
+function Adjustment({continuous}) {
+  const field = useRangeField({
+    value: 0, locale: 'en', continuous, onValueChange() {},
+    scale: {min: -1, max: 1, step: 0.5, at: i => i / 2 - 1, index: v => Math.round((v + 1) * 2)},
+    invalidRange: () => 'Outside', invalidStep: () => 'Between stops'
+  });
+  return h(RangeField, {label: 'Balance', exactLabel: 'Exact balance', field});
+}
+for (const continuous of [false, true]) {
+  const adjustment = renderToStaticMarkup(h(Adjustment, {continuous}));
+  const exact = adjustment.match(/<input[^>]*type="number"[^>]*>/)[0];
+  assert.match(exact, /aria-label="Exact balance"/);
+  assert.match(exact, /value="0"/);
+  assert.match(exact, /min="-1"/);
+  assert.match(exact, /max="1"/);
+  assert.ok(exact.includes(continuous ? 'step="any"' : 'step="0.5"'));
+  assert.match(adjustment, /Balance.*data-slot="slider"/);
+}
+const quantity = renderToStaticMarkup(h(QuantityField, {
+  value: null, onValueChange() {}, min: 1, max: 10, label: 'Copies', invalidMessage: 'Outside',
+  error: 'A count is required', decreaseLabel: 'Fewer copies', increaseLabel: 'More copies'
+}));
+assert.match(quantity, /aria-label="Fewer copies".*aria-label="More copies"/);
+assert.match(quantity, /A count is required/);
+assert.doesNotMatch(quantity, /Outside/);
+const contentDialog = renderToStaticMarkup(h(ContentDialog, {
+  title: 'Field notes', closeLabel: 'Close', trigger: h(Button, null, 'Read note')
+}, 'Private note'));
+assert.match(contentDialog, /aria-haspopup="dialog"/);
+assert.match(contentDialog, /aria-expanded="false"/);
+assert.match(contentDialog, /Read note/);
+assert.doesNotMatch(contentDialog, /Private note/);
+const segments = (value, other) => ({
+  value, options: [{value, label: 'Hide'}, {value: other, label: 'Show', detail: '3', 'aria-label': 'Show three'}],
+  onValueChange() {}
+});
+for (const options of [segments(0, 1), segments(false, true)]) {
+  const radio = renderToStaticMarkup(h(SegmentedControl, options));
+  assert.match(radio, /aria-checked="true"[^>]*>[^]*Hide</);
+  assert.match(radio, /aria-checked="false"[^>]*aria-label="Show three"/);
+  assert.equal((radio.match(/data-slot="item-highlight"/g) ?? []).length, 1);
+  assert.doesNotMatch(renderToStaticMarkup(h(SegmentedControl, {...options, value: null})), /aria-checked="true"|item-highlight/);
+}
+const preference = segmented => renderToStaticMarkup(h(SettingChoice, {label: 'Notes', segmented, ...segments(0, 1)}));
+assert.match(preference(true), /Notes.*role="radiogroup"/);
+assert.match(preference(false), /Notes.*role="combobox".*Hide/);
+const quiet = renderToStaticMarkup(h(SettingGroup, {
+  label: 'Quiet days', description: 'Mute reminders', error: 'Choose a day'
+}, 'Saturday'));
+const describedBy = quiet.match(/aria-describedby="([^"]+)"/)[1].split(' ');
+assert.equal(describedBy.length, 2);
+assert.ok(quiet.includes('id="' + describedBy[0] + '"') && quiet.includes('id="' + describedBy[1] + '"'));
+const fields = (rows, disabled) => renderToStaticMarkup(h(FieldList, {
+  rows, disabled, maxRows: 2, createRow: () => '', onRowsChange() {},
+  addLabel: 'Add an item', removeLabel: position => 'Remove item ' + position
+}, row => h('input', {defaultValue: row})));
+assert.doesNotMatch(fields([]), /<ol|Remove item|disabled/);
+const pair = fields(['Hill', 'Bridge']);
+assert.match(pair, /<ol.*<li.*Hill.*aria-label="Remove item 1".*<li.*Bridge.*aria-label="Remove item 2"/);
+assert.match(pair, /<button[^>]* disabled[^>]*>[^]*Add an item/);
+assert.equal((fields(['Hill'], true).match(/<button[^>]* disabled/g) ?? []).length, 2);
+const play = (index, count) => renderToStaticMarkup(h(Playback, {suppressTransitions: true},
+  h(Playback.Controls, {
+    label: 'Walk', count, index, onIndexChange() {},
+    labels: {play: 'Begin', pause: 'Pause', previous: 'Before', next: 'After', restart: 'Start over'}
+  })
+));
+assert.doesNotMatch(play(0, 1), /<button/);
+const beginning = play(0, 3);
+const finish = play(2, 3);
+assert.match(beginning, /data-reduce-motion="true".*role="group" aria-label="Walk"/);
+const stepButton = (html, name) => html.match(/<button[^>]+>/g).find(button => button.includes('aria-label="' + name + '"'));
+const disabledStep = / disabled[ =>]|aria-disabled="true"/;
+assert.match(stepButton(beginning, 'Before'), disabledStep);
+assert.doesNotMatch(stepButton(beginning, 'After'), disabledStep);
+assert.doesNotMatch(stepButton(finish, 'Before'), disabledStep);
+assert.match(stepButton(finish, 'After'), disabledStep);
+assert.doesNotMatch(stepButton(finish, 'Start over'), disabledStep);
+const pathStops = renderToStaticMarkup(h(Flow, {
+  'aria-label': 'Stops', value: 2, onValueChange() {},
+  items: [{label: 'Pier', detail: 'Board here'}, {label: 'Bridge', detail: 'Look left'}]
+}));
+assert.match(pathStops, /Look left/);
+assert.doesNotMatch(pathStops, /Board here/);
+const level = renderToStaticMarkup(h(Diagram, {
+  label: 'Water', width: 240, height: 160, shapes: [],
+  handle: {axis:'y', label:'Level', min:-20, max:20, value:0, step:1, start:140, end:20, cross:120, onValueChange() {}}
+}));
+assert.match(level, /translate[(]120 80[)]" role="slider" aria-label="Level"/);
+assert.match(level, /aria-valuenow="0".*aria-orientation="vertical"/);
+const comments = [
+  {id: 'first', author: 'Lee', time: '08:00', text: 'Meet outside?'},
+  {id: 'last', author: 'Maria', time: '10:00', text: 'See you there.'}
+];
+const thread = defaultOpen => renderToStaticMarkup(h(CommentThread, {
+  subject: 'Party', messages: comments, quote: 'At the south gate', defaultOpen
+}));
+const closedThread = thread(false);
+assert.match(closedThread, /10:00/);
+assert.match(closedThread, /Meet outside/);
+assert.doesNotMatch(closedThread, /See you there|08:00|At the south gate/);
+const discussion = thread(true);
+assert.match(discussion, /At the south gate.*<ol.*Lee.*08:00.*Meet outside.*Maria.*10:00.*See you there/);
+assert.equal(discussion.split('Meet outside').length, 2);
+assert.equal(renderToStaticMarkup(h(CommentList, {messages: []})), '');
+const rich = renderToStaticMarkup(h(CommentList, {messages: comments, renderText: text => h('b', null, text)}));
+assert.ok(rich.includes('<b>See you there.</b>'));
+const comment = (value, submitDisabled) => renderToStaticMarkup(h(CommentForm, {
+  labels: {field: 'Reply', actions: 'Reply actions', submit: 'Post'},
+  value, submitDisabled, onValueChange() {}, onSubmit() {}, limit: {max: 3, message: 'Too long'}
+}));
+assert.match(comment('    '), /<button[^>]*disabled/);
+assert.match(comment('yes', true), /<textarea[^>]*>yes.*<button[^>]*disabled/);
+assert.doesNotMatch(comment('yes', true), /<textarea[^>]*(disabled|readonly)/);
+assert.doesNotMatch(comment(' yes '), /Too long|<button[^>]*disabled/);
+assert.match(comment(' yes '), /> yes </);
+assert.match(comment('okay'), /Too long/);
 const saving = renderToStaticMarkup(h(ReviewNoteEditor, {
   text: 'local draft', savedText: 'last saved', isPending: true,
   labels: {field: 'Note', placeholder: 'Add note', save: 'Save', cancel: 'Cancel'},
@@ -233,6 +422,26 @@ for(const multiple of [false, true]) {
   assert.match(rows[1], /aria-label="ZIP"/);
   assert.ok(html.includes('<strong>Archive</strong>'));
 }
+const changedFiles = Array.from({ length: 7 }, (_, i) => ({path: 'file' + i + '.ts', onOpen() {}}));
+const summaryFiles = files => renderToStaticMarkup(h(FileChanges, {
+  title: 'Changed files', files, moreLabel: count => 'Show ' + count + ' files', review: { label: 'View changes', onOpen() {} }
+}));
+assert.equal(summaryFiles([]), '');
+assert.match(summaryFiles(changedFiles), /View changes.*file3.ts.*Show 3 files/);
+assert.doesNotMatch(summaryFiles(changedFiles), /file4.ts/);
+const fiveFiles = summaryFiles(changedFiles.slice(0,5));
+assert.match(fiveFiles, /file4.ts/);
+assert.equal(fiveFiles.match(/<button [^>]*tabindex="0"/gi)?.length, 6);
+assert.doesNotMatch(summaryFiles([{path: 'gone.ts', status: 'Deleted'}]), /View changes|<button /);
+const fileHits = renderToStaticMarkup(h(FileMatches, {
+  label: 'Results', onOpen() {}, highlight: {words: ['a.b+', ''], ignoreCase: true},
+  hits: [{path: 'speed.ts', line: 5, text: 'code A.b+'}, {path: 'time.ts'}, {path: 'speed.ts', line: 29, text: 'Axbb'}],
+  more: 'More matches'
+}));
+assert.equal(fileHits.match(/<button /g)?.length, 4);
+assert.equal(fileHits.match(/<button [^>]*tabindex="0"/gi)?.length, 1);
+assert.equal(fileHits.match(/<mark /g)?.length, 1);
+assert.match(fileHits, /<mark [^>]*>A[.]b[+]<.mark>.*Axbb.*time.ts.*More matches/);
 const suggestion = renderToStaticMarkup(h(FileResult, {path: 'docs/notes.md'}));
 assert.match(suggestion, /class="sr-only">docs\\/notes.md</);
 const currentFile = 'work/production/current/index.ts';

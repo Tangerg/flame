@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -30,7 +29,7 @@ func (r *Connection) PrepareStart(ctx context.Context, destination authoring.Des
 	if err != nil {
 		return protocol.StartTarget{}, classifyError(err)
 	}
-	return conversation.Session{SessionInfo: *session}.StartTarget()
+	return session.StartTarget()
 }
 
 // admission still finds a Run that has been removed. An answer about another

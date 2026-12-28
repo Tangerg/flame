@@ -1,19 +1,24 @@
+import { Popover as BasePopover } from "@base-ui/react/popover";
+import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { clsx } from "clsx";
 import {
   createContext,
   use,
   useId,
+  useLayoutEffect,
   useMemo,
-  type ComponentPropsWithRef,
+  useRef,
+  useState,
+  type ReactElement,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 import { ButtonPrimitive } from "./button-primitive";
-import { handoffFocus } from "./focus";
+import { availableFocusTarget, handoffFocus } from "./focus";
 import { Icon, type IconGlyph } from "./font-scale";
 import { useHeadingTag } from "./heading-level";
+import { Popover } from "./popover";
 import { Spinner } from "./spinner";
 import {
   color,
@@ -31,6 +36,16 @@ import { vocab } from "./vocabulary";
 const ENGAGED = ":has(:focus-visible, [data-pending])" as const;
 
 const styles = stylex.create({
+  popup: {
+    "--layout-menu-inset": space.s1_5,
+    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
+    display: "flex",
+    flexDirection: "column",
+    width: "min(22rem, var(--available-width))",
+    maxHeight: "min(40rem, var(--available-height))",
+    overflow: "hidden",
+    borderRadius: radius.floatingPanel,
+  },
   list: {
     display: "flex",
     flexDirection: "column",
@@ -90,12 +105,16 @@ const styles = stylex.create({
     borderWidth: 0,
     backgroundColor: "transparent",
     outline: "none",
-    cursor: "var(--cursor-interactive)",
+    cursor: {
+      default: "var(--cursor-interactive)",
+      ":is(:disabled, [aria-disabled=true])": "not-allowed",
+    },
+    opacity: { default: 1, ":disabled": "var(--disabled-opacity)" },
     "::after": {
       content: '""',
       position: "absolute",
       inset: 0,
-      borderRadius: "inherit",
+      borderRadius: radius.menu,
     },
     ":focus-visible::after": {
       outline: "var(--focus-ring)",
@@ -155,16 +174,17 @@ const PRESS = "data-glance-press";
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
   if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey)
     return;
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const rows = [
     ...event.currentTarget.querySelectorAll<HTMLElement>(`[${PRESS}]`),
-  ];
+  ].filter(availableFocusTarget);
   const held = (event.target as Element)
     .closest('[data-slot="glance-row"]')
     ?.querySelector<HTMLElement>(`[${PRESS}]`);
   const at = held ? rows.indexOf(held) : -1;
   const next = {
     ArrowDown: rows[Math.min(at + 1, rows.length - 1)],
-    ArrowUp: rows[Math.max(at - 1, 0)],
+    ArrowUp: at < 0 ? rows.at(-1) : rows[Math.max(at - 1, 0)],
     Home: rows[0],
     End: rows.at(-1),
   }[event.key];
@@ -180,51 +200,118 @@ function keepFocusInGlance(row: HTMLDivElement | null) {
   return () => void handoffFocus(row, glance);
 }
 
-export interface GlanceProps extends ComponentPropsWithRef<"div"> {
-  /** What brought the glance up, where a page opened from a row returns to. */
-  opener: RefObject<HTMLElement | null>;
-  /** A row led somewhere else. */
-  onLeave(): void;
+export interface GlanceProps {
+  label: string;
+  trigger: ReactElement;
+  children: ReactNode;
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
 }
 
-/** What someone wants to know without leaving the page, in groups of short rows. */
 export function Glance({
-  opener,
-  onLeave,
-  className,
-  onKeyDown,
-  ...props
+  label,
+  trigger,
+  children,
+  open,
+  onOpenChange,
 }: GlanceProps) {
-  const place = useMemo(() => ({ opener, leave: onLeave }), [opener, onLeave]);
-  const styled = stylex.props(styles.list);
+  const opener = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const actions = useRef<BasePopover.Root.Actions>(null);
+  const left = useRef(false);
+  const place = useMemo(
+    () => ({
+      opener,
+      leave() {
+        left.current = true;
+        if (list.current) handoffFocus(list.current, opener.current);
+        actions.current?.close();
+      },
+    }),
+    [],
+  );
   return (
-    <GlanceContext value={place}>
-      <div
-        data-slot="glance"
-        tabIndex={-1}
-        {...props}
-        onKeyDown={(event) => {
-          onKeyDown?.(event);
-          moveBetweenRows(event);
+    <Popover open={open} onOpenChange={onOpenChange} actionsRef={actions}>
+      <BasePopover.Trigger ref={opener} render={trigger} />
+      <Popover.Content
+        aria-label={label}
+        placement="bottom end"
+        offset={6}
+        initialFocus={() => {
+          left.current = false;
+          return list.current;
         }}
-        {...styled}
-        className={clsx(styled.className, className)}
-      />
-    </GlanceContext>
+        finalFocus={() => !left.current}
+        className={stylex.props(styles.popup).className}
+      >
+        <GlanceContext value={place}>
+          <div
+            ref={list}
+            data-slot="glance"
+            tabIndex={-1}
+            onKeyDown={moveBetweenRows}
+            {...stylex.props(styles.list)}
+          >
+            {children}
+          </div>
+        </GlanceContext>
+      </Popover.Content>
+    </Popover>
   );
 }
 
-export function GlanceSection({
-  title,
-  children,
-}: {
-  title?: ReactNode;
-  children: ReactNode;
-}) {
+type GlanceSectionProps<Item> = { title?: ReactNode } & (
+  | { children: ReactNode }
+  | {
+      items: readonly Item[];
+      initial: number;
+      moreLabel(count: number): string;
+      children(shown: readonly Item[]): ReactNode;
+    }
+);
+
+function sectionActions(section: HTMLElement | null) {
+  return Array.from(
+    section?.querySelectorAll<HTMLElement>('button, a[href], [tabindex="0"]') ??
+      [],
+  ).filter(availableFocusTarget);
+}
+
+export function GlanceSection<Item>(props: GlanceSectionProps<Item>) {
   const Tag = useHeadingTag();
   const id = useId();
+  const section = useRef<HTMLElement>(null);
+  const first = useRef(0);
+  const [expanded, expand] = useState(false);
+  useLayoutEffect(() => {
+    if (expanded) sectionActions(section.current)[first.current]?.focus();
+  }, [expanded]);
+  const { title } = props;
+  let body: ReactNode;
+  if ("items" in props) {
+    const { children, items, initial, moreLabel } = props;
+    const remaining = items.length - initial;
+    const cut = !expanded && remaining > 1;
+    body = (
+      <>
+        {children(cut ? items.slice(0, initial) : items)}
+        {cut && (
+          <GlanceRow
+            icon={ChevronDown}
+            label={moreLabel(remaining)}
+            stays
+            onPress={() => {
+              first.current = sectionActions(section.current).length - 1;
+              expand(true);
+            }}
+          />
+        )}
+      </>
+    );
+  } else body = props.children;
   return (
     <section
+      ref={section}
       data-slot="glance-section"
       aria-labelledby={title ? id : undefined}
       {...stylex.props(styles.section)}
@@ -234,7 +321,7 @@ export function GlanceSection({
           {title}
         </Tag>
       )}
-      {children}
+      {body}
     </section>
   );
 }

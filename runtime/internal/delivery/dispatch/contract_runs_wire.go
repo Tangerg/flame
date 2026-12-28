@@ -1,7 +1,7 @@
 package dispatch
 
 import (
-	"slices"
+	"reflect"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -37,12 +37,8 @@ func registerRunValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Run](), Constraints: []FieldConstraint{
 		{Field: "openingKeyDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
 	}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartTarget](), Constraints: slices.Concat(
-		requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId"), []FieldConstraint{{Field: "condition", Kind: ConstraintNonEmpty}},
-	)})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Started](), Constraints: slices.Concat(
-		requiredResourceIdentity("sessionId"), requiredResourceIdentity("historyId"), requiredResourceIdentity("runId"), requiredResourceIdentity("userItemId"),
-	)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartTarget](), Constraints: append(resourceIDs("sessionId", "historyId"), FieldConstraint{Field: "condition", Kind: ConstraintNonEmpty})})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Started](), Constraints: resourceIDs("runId", "userItemId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.StartRunRequest](), Constraints: []FieldConstraint{{Field: "input", Kind: ConstraintNonEmptyItems}}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Restrictions](), Constraints: []FieldConstraint{{Field: "maxModelCalls", Kind: ConstraintPositive}}})
 
@@ -58,32 +54,34 @@ func registerRunValues(s *Shapes) {
 			{Field: "stop", Kind: ConstraintUniqueItems},
 		},
 	})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetRunRequest](), Constraints: append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("sessionId")...), requiredResourceIdentity("historyId")...)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.GetRunRequest](), Constraints: resourceIDs("runId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RunSettings](), Constraints: []FieldConstraint{{Field: "maxModelCalls", Kind: ConstraintPositive}}})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.CancelRunRequest](),
-		Constraints: append(append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("sessionId")...), requiredResourceIdentity("historyId")...), []FieldConstraint{
+		Constraints: append(resourceIDs("runId"), []FieldConstraint{
 			{Field: "condition", Kind: ConstraintNonEmpty},
 			{Field: "reason", Kind: ConstraintMaxLength, Limit: runs.MaxCancellationReasonCharacters},
 		}...),
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.SteerRunRequest](),
-		Constraints: append(requiredResourceIdentity("rootRunId"), []FieldConstraint{
+		Constraints: append(resourceIDs("rootRunId"), []FieldConstraint{
 			{Field: "condition", Kind: ConstraintNonEmpty},
 			{Field: "input", Kind: ConstraintNonEmptyItems},
 		}...),
 	})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Delivery](), Constraints: append(requiredResourceIdentity("userItemId"), requiredResourceIdentity("rootRunId")...)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.Delivery](), Constraints: resourceIDs("userItemId", "rootRunId")})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.ListRunsRequest](),
-		Constraints: append(append(append(append(resourceIdentity("sessionId"), resourceIdentity("historyId")...), resourceIdentity("rootRunId")...), resourceIdentity("parentRunId")...), []FieldConstraint{
-			{Field: "status", Kind: ConstraintNonEmptyItems},
-			{Field: "status", Kind: ConstraintUniqueItems},
-		}...),
+		Constraints: append(resourceIDs("sessionId", "historyId", "rootRunId", "parentRunId"),
+			FieldConstraint{Field: "status", Kind: ConstraintNonEmptyItems},
+			FieldConstraint{Field: "status", Kind: ConstraintUniqueItems},
+		),
 	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.ListRequestsRequest](),
-		Constraints: append(resourceIdentity("sessionId"), resourceIdentity("rootRunId")...),
-	})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListRequestsRequest](), Constraints: resourceIDs("sessionId", "historyId", "rootRunId")})
+	for _, typ := range []reflect.Type{typeOf[protocol.ListRunsRequest](), typeOf[protocol.ListRequestsRequest]()} {
+		s.constraint(ObjectConstraintSpec{GoType: typ, Rules: []ConditionalRule{
+			{When: whenPresent("historyId"), Required: []string{"sessionId"}},
+		}})
+	}
 }

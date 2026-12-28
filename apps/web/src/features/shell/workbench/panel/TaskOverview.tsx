@@ -1,24 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  useCallback,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-} from "react";
-import {
-  Glance,
-  GlanceRow,
-  GlanceSection,
-  isConcealed,
-  Popover,
-  Steps,
-  Tooltip,
-  useCopy,
-} from "@flame/ui";
-import { layout, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { Glance, GlanceRow, GlanceSection, isConcealed, Steps, Tooltip, useCopy } from "@flame/ui";
+import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
@@ -68,16 +51,6 @@ import { useHistoryLoading } from "./historyLoading";
 const styles = stylex.create({
   trigger: { position: "relative" },
   mark: { position: "absolute", insetBlockStart: space.s0_5, insetInlineEnd: space.s0_5 },
-  popup: {
-    "--layout-menu-inset": space.s1_5,
-    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
-    display: "flex",
-    flexDirection: "column",
-    width: "min(22rem, var(--available-width))",
-    maxHeight: "min(40rem, var(--available-height))",
-    overflow: "hidden",
-    borderRadius: radius.floatingPanel,
-  },
   // A step of one line is as high as the other rows.
   steps: {
     "--layout-content-gap": "calc(var(--menu-row-height) - 1lh)",
@@ -101,18 +74,8 @@ export function TaskOverview({ ref }: { ref?: Ref<TaskOverviewHandle> }) {
   const running = useRunningShells().length;
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const glance = useRef<HTMLDivElement>(null);
-  const left = useRef(false);
-  const leave = useCallback(() => {
-    left.current = true;
-    setOpen(false);
-  }, []);
-  const change = (next: boolean) => {
-    if (next) left.current = false;
-    setOpen(next);
-  };
   useImperativeHandle(ref, () => ({
-    prepare: () => (trigger.current && !isConcealed(trigger.current) ? () => change(true) : null),
+    prepare: () => (trigger.current && !isConcealed(trigger.current) ? () => setOpen(true) : null),
   }));
   const title = t("taskOverview.title");
   const note = waiting
@@ -121,40 +84,33 @@ export function TaskOverview({ ref }: { ref?: Ref<TaskOverviewHandle> }) {
       ? t("shells.count", { count: running })
       : undefined;
   return (
-    <Popover open={open} onOpenChange={change}>
-      <Tooltip.Button
-        ref={trigger}
-        placement="bottom"
-        aria-label={note ? `${title} · ${note}` : title}
-        variant="ghost"
-        size="sm"
-        isIconOnly
-        {...stylex.props(styles.trigger)}
-      >
-        <Icon name="clipboard-list" />
-        {/* The header already says when the turn waits. */}
-        {note && (
-          <StatusDot
-            tone={waiting ? "waiting" : "idle"}
-            className={stylex.props(styles.mark).className}
-          />
-        )}
-      </Tooltip.Button>
-      <Popover.Content
-        aria-label={title}
-        placement="bottom end"
-        offset={6}
-        initialFocus={glance}
-        finalFocus={() => !left.current}
-        className={stylex.props(styles.popup).className}
-      >
-        {session && (
-          <Glance ref={glance} opener={trigger} onLeave={leave}>
-            <Overview session={session} />
-          </Glance>
-        )}
-      </Popover.Content>
-    </Popover>
+    <Glance
+      label={title}
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Tooltip.Button
+          ref={trigger}
+          placement="bottom"
+          aria-label={note ? `${title} · ${note}` : title}
+          variant="ghost"
+          size="sm"
+          isIconOnly
+          {...stylex.props(styles.trigger)}
+        >
+          <Icon name="clipboard-list" />
+          {/* The header already says when the turn waits. */}
+          {note && (
+            <StatusDot
+              tone={waiting ? "waiting" : "idle"}
+              className={stylex.props(styles.mark).className}
+            />
+          )}
+        </Tooltip.Button>
+      }
+    >
+      {session && <Overview session={session} />}
+    </Glance>
   );
 }
 
@@ -205,6 +161,7 @@ function Overview({ session }: { session: AgentSessionSummary }) {
   const hasEarlier = useEarlierHistoryCursor() !== null;
   const history = useHistoryLoading();
 
+  const moreLabel = (count: number) => t("taskOverview.more", { count });
   const copyLabel = t("taskOverview.handoff.copy");
   const copyHandoff = useCopy(
     () =>
@@ -335,25 +292,31 @@ function Overview({ session }: { session: AgentSessionSummary }) {
         </GlanceSection>
       )}
       {outputs.length > 0 && (
-        <GlanceSection title={t("taskOverview.results")}>
-          <Few items={outputs} count={4}>
-            {(shown) =>
-              shown.map(({ tool, renderer }) => (
-                <InlineToolResult key={tool.id} tool={tool} renderer={renderer} />
-              ))
-            }
-          </Few>
+        <GlanceSection
+          title={t("taskOverview.results")}
+          items={outputs}
+          initial={4}
+          moreLabel={moreLabel}
+        >
+          {(shown) =>
+            shown.map(({ tool, renderer }) => (
+              <InlineToolResult key={tool.id} tool={tool} renderer={renderer} />
+            ))
+          }
         </GlanceSection>
       )}
       {evidence.sources.length > 0 && (
-        <GlanceSection title={t("taskOverview.sources")}>
-          <Few items={evidence.sources} count={6}>
-            {(shown) => (
-              <div {...stylex.props(styles.sources)}>
-                <MessageAttachments items={shown} pictures="small" />
-              </div>
-            )}
-          </Few>
+        <GlanceSection
+          title={t("taskOverview.sources")}
+          items={evidence.sources}
+          initial={6}
+          moreLabel={moreLabel}
+        >
+          {(shown) => (
+            <div {...stylex.props(styles.sources)}>
+              <MessageAttachments items={shown} pictures="small" />
+            </div>
+          )}
         </GlanceSection>
       )}
       {(hasEarlier || root.runId) && (
@@ -377,36 +340,6 @@ function Overview({ session }: { session: AgentSessionSummary }) {
             <GlanceRow icon={iconGlyph("copy")} label={copyLabel} stays onPress={copyHandoff} />
           )}
         </GlanceSection>
-      )}
-    </>
-  );
-}
-
-/** The first of many, and a row that brings the others. */
-function Few<Item>({
-  items,
-  count,
-  children,
-}: {
-  items: readonly Item[];
-  count: number;
-  children(shown: readonly Item[]): ReactNode;
-}) {
-  const t = useT();
-  const [all, setAll] = useState(false);
-  const rest = items.length - count;
-  // A row for a single one would take the place that one needs.
-  const cut = !all && rest > 1;
-  return (
-    <>
-      {children(cut ? items.slice(0, count) : items)}
-      {cut && (
-        <GlanceRow
-          icon={iconGlyph("chevron-down")}
-          label={t("taskOverview.more", { count: rest })}
-          stays
-          onPress={() => setAll(true)}
-        />
       )}
     </>
   );

@@ -1,26 +1,16 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
-  bequeathFocus,
+  CommentForm,
   CommentThread,
-  Form,
   Notice,
   Disclosure,
-  FormActions,
-  FormField,
   formatMoment,
   handoffFocus,
   Metadata,
   RecordGroup,
   RecordMeta,
-  TextArea,
   Toolbar,
   SegmentedControl,
   SkeletonList,
@@ -105,64 +95,9 @@ interface CommentProps {
   t: Translate;
 }
 
-function CommentEditor({
-  label,
-  submit,
-  text,
-  onChange,
-  onSubmit,
-  disabled,
-  action,
-  inputRef,
-  auxiliary,
-  error,
-  t,
-}: {
-  label: string;
-  submit: string;
-  text: string;
-  onChange(text: string): void;
-  onSubmit(body: string): void;
-  disabled: boolean;
-  action?: ReactNode;
-  inputRef?: RefObject<HTMLTextAreaElement | null>;
-  auxiliary?: ReactNode;
-  error?: string;
-  t: Translate;
-}) {
-  const own = useRef<HTMLTextAreaElement>(null);
-  const input = inputRef ?? own;
-  const body = text.trim();
-  const problem =
-    error ??
-    (body.length > FIELD_LIMITS.comment
-      ? t("comments.tooLong", { max: FIELD_LIMITS.comment })
-      : undefined);
-  return (
-    <Form
-      ref={bequeathFocus}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!body || disabled || problem) return;
-        input.current?.focus({ preventScroll: true });
-        onSubmit(body);
-      }}
-    >
-      <FormField label={label} action={action} error={problem}>
-        <TextArea
-          rows={2}
-          ref={input}
-          value={text}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      </FormField>
-      <FormActions label={t("comments.actions")} auxiliaryAction={auxiliary}>
-        <Button type="submit" variant="primary" disabled={disabled || !body}>
-          {submit}
-        </Button>
-      </FormActions>
-    </Form>
-  );
+function commentLimit(t: Translate) {
+  const max = FIELD_LIMITS.comment;
+  return { max, message: t("comments.tooLong", { max }) };
 }
 
 function ThreadEntry({
@@ -284,15 +219,18 @@ function ThreadEntry({
           <Toolbar label={t("comments.actions")}>{actions}</Toolbar>
         </>
       ) : (
-        <CommentEditor
-          t={t}
-          text={reply.draft?.text ?? ""}
-          label={t("comments.reply")}
-          submit={t("comments.reply")}
-          disabled={state.blocked || full}
+        <CommentForm
+          labels={{
+            field: t("comments.reply"),
+            actions: t("comments.actions"),
+            submit: t("comments.reply"),
+          }}
+          value={reply.draft?.text ?? ""}
+          limit={commentLimit(t)}
+          submitDisabled={state.blocked || full}
           error={full ? t("comments.full") : undefined}
-          auxiliary={actions}
-          onChange={(text) =>
+          auxiliaryAction={actions}
+          onValueChange={(text) =>
             reply.edit(
               text ? { text, revision: thread.anchor.revision } : undefined,
             )
@@ -370,15 +308,18 @@ function NewComment({
           {t("draft.elsewhere")}
         </Notice>
       )}
-      <CommentEditor
+      <CommentForm
         inputRef={input}
-        t={t}
-        text={draft?.text ?? ""}
-        label={
-          label ? t("comments.on", { target: label }) : t("comments.onDocument")
-        }
-        submit={t("comments.add")}
-        disabled={state.blocked || elsewhere}
+        labels={{
+          field: label
+            ? t("comments.on", { target: label })
+            : t("comments.onDocument"),
+          actions: t("comments.actions"),
+          submit: t("comments.add"),
+        }}
+        value={draft?.text ?? ""}
+        limit={commentLimit(t)}
+        submitDisabled={state.blocked || elsewhere}
         action={
           draft &&
           moved && (
@@ -395,7 +336,9 @@ function NewComment({
             </Button>
           )
         }
-        onChange={(text) => entry.edit(text ? { ...anchor, text } : undefined)}
+        onValueChange={(text) =>
+          entry.edit(text ? { ...anchor, text } : undefined)
+        }
         onSubmit={(body) =>
           void state.run(
             METHODS.comment,
@@ -469,14 +412,11 @@ export function Comments(props: CommentProps & { selection?: CommentTarget }) {
             aria-label={t("comments.filter")}
             value={!!all}
             onValueChange={setAll}
-          >
-            <SegmentedControl.Item value={false}>
-              {t("comments.open")}
-            </SegmentedControl.Item>
-            <SegmentedControl.Item value={true}>
-              {t("comments.all")}
-            </SegmentedControl.Item>
-          </SegmentedControl>
+            options={[
+              { value: false, label: t("comments.open") },
+              { value: true, label: t("comments.all") },
+            ]}
+          />
         </Toolbar>
       )}
       {writing && (

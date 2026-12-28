@@ -378,8 +378,10 @@ requests an indeterminate progress bar.
 
 A Slider with explicit divisions can opt into `playback="steps"` (slow)
 or `playback="motion"` (a continuous demonstration). A Flow can opt
-into `playback="steps"` over its ordered choices. The surface
-owns one active playback. Slow playback visits each division every
+into `playback="steps"` over its ordered choices. A shared `Playback`
+in each surface runs one control at a time. The Flow maps indices to
+one-based steps. The Slider maps them to its exact divisions.
+Slow playback visits each division every
 800 ms. Motion samples elapsed time on animation frames, at 100 ms per
 division for short ranges and four seconds per full sweep for denser
 ones. It can skip intermediate samples under load. Both modes write only

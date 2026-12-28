@@ -1,10 +1,23 @@
 import type { BaseUIEvent } from "@base-ui/react/types";
 import type { KeyboardEvent } from "react";
+import { availableFocusTarget } from "./focus";
 import { isImeKey } from "./keyboard";
 
-export const FIELD_CONTROL =
+const FIELD_CONTROL =
   ':is(input,textarea,button,[tabindex]):not(:disabled,[tabindex="-1"])';
+export const FORM_FIELD_CONTROL = `[data-slot="form-field"] ${FIELD_CONTROL}`;
 const REFUSED_FIELD = '[data-slot="form-field"][data-invalid]';
+
+export function firstEditableControl(
+  root: Element | null | undefined,
+  selector = FIELD_CONTROL,
+) {
+  if (!root) return;
+  const controls = root.querySelectorAll<HTMLElement>(
+    `${selector}:not([readonly], [aria-disabled="true"], [type="hidden"])`,
+  );
+  return Array.from(controls).find(availableFocusTarget);
+}
 
 /** In a refused group, the control that the refusal is about. */
 export function refusedControl(form: HTMLElement | null) {

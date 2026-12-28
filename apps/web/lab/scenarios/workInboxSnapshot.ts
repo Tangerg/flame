@@ -20,6 +20,7 @@ function session(root: Run, title: string, openRequests = 0): SessionCard {
       isolated: false,
     },
     activity: root.status === "finished" ? "idle" : root.status,
+    defaults: { version: "visual-defaults" },
     preferences: { version: "visual-preferences", favorite: false },
     openRequests,
     hasFailedChild: false,

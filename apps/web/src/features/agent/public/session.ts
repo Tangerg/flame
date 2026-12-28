@@ -33,7 +33,6 @@ export {
 export {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
-  fetchAgentSessionSummary,
   invalidateAgentSessions,
   useAgentSessions,
   useAgentSessionSummary,

@@ -83,35 +83,22 @@ func closeWatchers(watchers []io.Closer) error {
 }
 
 func (s *handler) catalogInterests(ctx context.Context, topics []protocol.Topic) ([]catalogInterest, error) {
-	if len(topics) == 0 || len(topics) > protocol.MaxSubscriptionTopics {
-		return nil, protocol.ErrTopicInvalid
-	}
 	interests := make([]catalogInterest, len(topics))
 	ids := make(map[string]bool)
 	for i, topic := range topics {
-		if !allowsComponentTopic(ctx, topic) || !slices.Contains(protocol.TopicNames(), topic.Name) || slices.ContainsFunc(topics[:i], topic.Equal) {
+		if !allowsComponentTopic(ctx, topic) {
 			return nil, protocol.ErrTopicInvalid
 		}
 		if topic.WatchID != "" {
-			if ids[topic.WatchID] || identity.ValidateResource("watch", topic.WatchID, protocol.MaximumResourceIdentityCharacters) != nil {
+			if ids[topic.WatchID] {
 				return nil, protocol.ErrTopicInvalid
 			}
 			ids[topic.WatchID] = true
 		}
-		if topic.Name == protocol.TopicWorkspace {
-			if topic.WorkspaceID == "" {
+		for _, path := range topic.Paths {
+			if !fs.ValidPath(path) || strings.ContainsAny(path, "\\\x00") {
 				return nil, protocol.ErrTopicInvalid
 			}
-			for _, path := range topic.Paths {
-				if !fs.ValidPath(path) || strings.ContainsAny(path, "\\\x00") {
-					return nil, protocol.ErrTopicInvalid
-				}
-			}
-		} else if topic.WatchID != "" || len(topic.Paths) > 0 {
-			return nil, protocol.ErrTopicInvalid
-		}
-		if (topic.Name == protocol.TopicContribution) != (topic.Source != nil) {
-			return nil, protocol.ErrTopicInvalid
 		}
 		if topic.WorkspaceID != "" {
 			root, err := s.WorkspaceDiscovery.Require(ctx, topic.WorkspaceID)
@@ -119,11 +106,6 @@ func (s *handler) catalogInterests(ctx context.Context, topics []protocol.Topic)
 				return nil, protocol.ErrTopicInvalid
 			}
 			interests[i].root = root.Path()
-		}
-		if topic.ProjectID != "" {
-			if _, err := identity.ParseProject(topic.ProjectID); err != nil {
-				return nil, protocol.ErrTopicInvalid
-			}
 		}
 		if topic.SessionID != "" {
 			match, err := s.inCatalogSession(ctx, topic, topic.SessionID)

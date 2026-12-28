@@ -19,7 +19,8 @@ import { refusedControl, submitFromAnywhere } from "./form-attempt";
 import { Metadata } from "./panel";
 import { useSharedRef } from "./shared-ref";
 import { Slider } from "./slider";
-import { Input, type InputProps } from "./text-field";
+import { Input } from "./text-field";
+import type { useRangeField } from "./use-range-field";
 import { color, layout, space, type, weight } from "./tokens.stylex";
 
 const styles = stylex.create({
@@ -421,10 +422,11 @@ function FieldBody({
   );
 }
 
-interface SettingProps extends FieldMessages {
+export interface SettingFieldProps extends FieldMessages {
   label: string;
   /** What the setting is for. */
   description?: ReactNode;
+  action?: ReactNode;
   children: ReactNode;
 }
 
@@ -436,7 +438,7 @@ export function SettingField({
   error,
   action,
   children,
-}: SettingProps & { action?: ReactNode }) {
+}: SettingFieldProps) {
   return (
     <BaseField.Root
       data-slot="form-field"
@@ -483,8 +485,8 @@ export function SettingGroup({
   hint,
   error,
   children,
-}: SettingProps) {
-  const group = useGroupMessages(error || hint, Boolean(error));
+}: Omit<SettingFieldProps, "action">) {
+  const group = useGroupMessages(error || hint, Boolean(error), description);
   return (
     <div {...group.root} {...stylex.props(styles.setting)}>
       <div {...stylex.props(styles.settingCopy)}>
@@ -496,7 +498,9 @@ export function SettingGroup({
             {label}
           </span>
         </div>
-        {description && <Metadata>{description}</Metadata>}
+        {description && (
+          <Metadata id={group.descriptionId}>{description}</Metadata>
+        )}
       </div>
       <div {...stylex.props(styles.settingControl, styles.fieldBody)}>
         <div {...stylex.props(styles.settingControls)}>{children}</div>
@@ -532,33 +536,19 @@ export function FormGroup({
 
 export interface RangeFieldProps {
   label: string;
-  formatValue(value: number): string;
-  min: number;
-  max: number;
-  step: number;
-  value: number | undefined;
-  onValueChange(value: number): void;
-  disabled?: boolean;
+  exactLabel: string;
+  field: ReturnType<typeof useRangeField>;
   error?: ReactNode;
-  input: Pick<InputProps, "ref" | "onChange" | "onKeyDown"> & {
-    label: string;
-    edit?: string;
-    step: number | "any";
-  };
 }
 
 export function RangeField({
   label,
-  formatValue,
-  min,
-  max,
-  step,
-  value,
-  onValueChange,
-  disabled,
-  error,
-  input: { label: exact, edit, ...input },
+  exactLabel,
+  field,
+  error: externalError,
 }: RangeFieldProps) {
+  const { input, min, max, step, value, disabled, format } = field;
+  const error = field.issue ?? externalError;
   const group = useGroupMessages(error, Boolean(error));
   const bounds = { min, max, disabled };
   return (
@@ -572,8 +562,7 @@ export function RangeField({
           {...input}
           type="number"
           required
-          value={edit ?? value ?? ""}
-          aria-label={exact}
+          aria-label={exactLabel}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={group.root["aria-describedby"]}
           {...stylex.props(styles.rangeInput)}
@@ -581,7 +570,7 @@ export function RangeField({
       </div>
       <div {...stylex.props(styles.rangeLine)}>
         <span aria-hidden {...stylex.props(styles.rangeEnd, type.uiSm)}>
-          {formatValue(min)}
+          {format(min)}
         </span>
         <Slider
           {...bounds}
@@ -589,10 +578,10 @@ export function RangeField({
           aria-describedby={group.root["aria-describedby"]}
           step={step}
           value={value ?? min}
-          onValueChange={onValueChange}
+          onValueChange={field.move}
         />
         <span aria-hidden {...stylex.props(styles.rangeEnd, type.uiSm)}>
-          {formatValue(max)}
+          {format(max)}
         </span>
       </div>
       {group.message}
@@ -600,14 +589,22 @@ export function RangeField({
   );
 }
 
-function useGroupMessages(message: ReactNode, invalid: boolean) {
+function useGroupMessages(
+  message: ReactNode,
+  invalid: boolean,
+  description?: ReactNode,
+) {
   const labelId = useId();
   const messageId = useId();
+  const descriptionId = description ? `${labelId}-description` : undefined;
   return {
+    descriptionId,
     root: {
       role: "group",
       "aria-labelledby": labelId,
-      "aria-describedby": message ? messageId : undefined,
+      "aria-describedby":
+        [descriptionId, message && messageId].filter(Boolean).join(" ") ||
+        undefined,
       "data-slot": "form-field",
       "data-invalid": invalid ? "" : undefined,
     },

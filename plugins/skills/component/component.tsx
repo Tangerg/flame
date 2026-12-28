@@ -82,16 +82,14 @@ export function Skills({ context, locale }: PluginComponentProps) {
               disabled={lists?.off}
               value={section}
               onValueChange={skills.setSection}
-            >
-              {SECTIONS.map((value) => (
-                <SegmentedControl.Item key={value} value={value}>
-                  {t(`section.${value}`)}
-                  {value === "proposals" && waiting > 0 && (
-                    <RecordMeta>{waiting}</RecordMeta>
-                  )}
-                </SegmentedControl.Item>
-              ))}
-            </SegmentedControl>
+              options={SECTIONS.map((value) => ({
+                value,
+                label: t(`section.${value}`),
+                detail: value === "proposals" && waiting > 0 && (
+                  <RecordMeta>{waiting}</RecordMeta>
+                ),
+              }))}
+            />
           }
           search={{
             ref: field,

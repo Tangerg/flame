@@ -53,11 +53,7 @@ func (target DeleteTarget) check(entry Info) error {
 	if len(entry.Unresolved) > 0 {
 		return ErrUnresolvedHistory
 	}
-	var latest identity.RunID
-	if entry.LastRoot != nil {
-		latest = entry.LastRoot.ID()
-	}
-	if latest != target.LatestRootID || entry.Version() != target.Version {
+	if entry.LastRootID() != target.LatestRootID || entry.Version() != target.Version {
 		return session.ErrRevisionConflict
 	}
 	return nil

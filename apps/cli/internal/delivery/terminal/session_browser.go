@@ -61,7 +61,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 		loadMore: b.loadMoreSessions, toggleFavorite: b.toggleSessionFavorite, rename: b.openSessionRename, delete: b.openSessionDelete,
 	}
 	b.pane = pane
-	rows := pane.rows(func(session conversation.Session) {
+	rows := pane.rows(func(session conversation.Card) {
 		b.dismissCatalog()
 		b.switchTo(session.ID)
 	})
@@ -69,9 +69,10 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 		pane.picker = newPicker(b.theme, rows)
 		b.dialog = b.stack.page(base.DialogConfig{Title: dashboardTitle, Content: pane.page(), Dismissed: b.stopCatalogReads})
 	} else {
-		rows.preview, rows.previewRows = pane.caption, sessionPreviewRows
-		sessions := newPickerDialog(pickerDialogConfig[conversation.Session]{
-			pickerConfig: rows, stack: b.stack, title: "Sessions", verb: always[conversation.Session]("open"),
+		rows.preview = func(row sessionRow, width int) kit.Stack { return pane.caption(*row.card, width) }
+		rows.previewRows = sessionPreviewRows
+		sessions := newPickerDialog(pickerDialogConfig[sessionRow]{
+			pickerConfig: rows, stack: b.stack, title: "Sessions", verb: always[sessionRow]("open"),
 			hints: pane.hints, keys: pane.keys, do: pane.act, dismissed: b.stopCatalogReads,
 		})
 		pane.picker, pane.sheet, b.dialog = sessions.picker, sessions.dialog, sessions.dialog
@@ -83,7 +84,7 @@ func (b *sessionBrowser) showCatalog(dashboard *agentDashboard) {
 // untouched sessions were opened and left without a word, like most that a
 // terminal starts with. Without a current session, one of them can be its
 // replacement.
-func (b *sessionBrowser) untouched(session conversation.Session) bool {
+func (b *sessionBrowser) untouched(session conversation.Card) bool {
 	if b.session.missing || session.LastRootID != "" || session.Title != "" || session.Preferences.Favorite || session.Activity != protocol.SessionStatusIdle ||
 		session.ID == b.session.Info.ID || b.deliveries[session.ID] != nil {
 		return false
@@ -130,7 +131,7 @@ func (b *sessionBrowser) place() notices {
 	return b.notices
 }
 
-func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
+func (b *sessionBrowser) toggleSessionFavorite(session conversation.Card) {
 	request := protocol.SetFavoriteRequest{SessionID: session.ID, Preferences: session.Preferences}
 	request.Favorite = !request.Favorite
 	b.updateSessionFromCenter(sessionFavoriteOperation.forTarget(session.ID), func(ctx context.Context) (protocol.Preferences, error) {
@@ -138,7 +139,7 @@ func (b *sessionBrowser) toggleSessionFavorite(session conversation.Session) {
 	}, "change the favorite", nil)
 }
 
-func (b *sessionBrowser) renameFromCenter(session conversation.Session, title string, settled func(error)) bool {
+func (b *sessionBrowser) renameFromCenter(session conversation.Card, title string, settled func(error)) bool {
 	return b.updateSessionFromCenter(sessionTitleOperation.forTarget(session.ID), func(ctx context.Context) (protocol.Session, error) {
 		return b.runtime.UpdateSession(ctx, conversation.UpdateSession{
 			SessionID: session.ID, Title: &title, Version: session.Version,
@@ -147,7 +148,7 @@ func (b *sessionBrowser) renameFromCenter(session conversation.Session, title st
 }
 
 // rename asks for the title unless it is given.
-func (b *sessionBrowser) rename(session conversation.Session, title string) {
+func (b *sessionBrowser) rename(session conversation.Card, title string) {
 	if title = strings.TrimSpace(title); title == "" {
 		b.openSessionRename(session)
 		return
@@ -155,7 +156,7 @@ func (b *sessionBrowser) rename(session conversation.Session, title string) {
 	b.renameFromCenter(session, title, nil)
 }
 
-func (b *sessionBrowser) openSessionRename(session conversation.Session) {
+func (b *sessionBrowser) openSessionRename(session conversation.Card) {
 	title, field := lineField("Title", base.EditorConfig{Initial: session.Title, Clipboard: b.clipboard}, requiredText)
 	title.SelectAll()
 	var dialog *dialogFrame
@@ -205,7 +206,7 @@ func (b *sessionBrowser) openSessionRename(session conversation.Session) {
 	dialog.Show()
 }
 
-func (b *sessionBrowser) openSessionDelete(session conversation.Session) {
+func (b *sessionBrowser) openSessionDelete(session conversation.Card) {
 	if session.ID == b.session.Info.ID {
 		b.warn("open another session before you delete this one")
 		return
@@ -240,7 +241,7 @@ func (b *sessionBrowser) updateSessionFromCenter[T any](slot operationSlot, writ
 	return started
 }
 
-func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Session) {
+func (b *sessionBrowser) deleteSessionFromCenter(reviewed conversation.Card) {
 	id := reviewed.ID
 	slot := sessionDeletionOperation.forTarget(id)
 	started := b.tasks.application(slot,

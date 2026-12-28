@@ -1,18 +1,14 @@
-import { SettingField, Slider } from "@flame/ui";
+import { useT } from "@/lib/i18n/index";
+import { SettingChoice, SettingField, Slider } from "@flame/ui";
 import {
   PAPER_TEXTURES,
   useAppearance,
   useAppearanceEdit,
 } from "@/features/theme/public/appearance";
-import { SettingChoice } from "@/ui/settings/SettingChoice";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 
-const TEXTURE_OPTIONS = PAPER_TEXTURES.map((texture) => ({
-  value: texture,
-  label: `settings.paperTexture.${texture}` as const,
-}));
-
 export function PaperTextureSection() {
+  const t = useT();
   const textureField = useSettingsField(APPEARANCE_FIELDS.paperTexture);
   const strengthField = useSettingsField(APPEARANCE_FIELDS.textureStrength);
   const paperTexture = useAppearance((s) => s.paperTexture);
@@ -23,12 +19,16 @@ export function PaperTextureSection() {
   return (
     <>
       <SettingChoice
+        segmented
         ref={(control) => {
           textureField.ref.current = control;
           if (!hasTexture) strengthField.ref.current = control;
         }}
         label={textureField.label}
-        options={TEXTURE_OPTIONS}
+        options={PAPER_TEXTURES.map((value) => ({
+          value,
+          label: t(`settings.paperTexture.${value}`),
+        }))}
         value={paperTexture}
         onValueChange={setPaperTexture}
       />

@@ -35,7 +35,8 @@ func newValidators(registry *delivery.Registry, shapes *dispatch.Shapes, walked 
 	out.WriteString(")\n")
 
 	for _, target := range validatorTargets(registry, shapes, walked) {
-		writeValidator(&out, target, validatorChecks(target, walked.valueConstraints(target), walked.unions[target], walked.constraints[target], patterns))
+		fields, rules := walked.rulesFor(target)
+		writeValidator(&out, target, validatorChecks(target, fields, walked.unions[target], rules, patterns))
 	}
 	return out.String()
 }
@@ -86,7 +87,7 @@ func protocolStructs(walked *schemaSet) []reflect.Type {
 const wireObjectParameter = "object"
 
 type validatorCheck struct {
-	present    string
+	guard      string
 	expression string
 }
 
@@ -97,14 +98,14 @@ func writeValidator(out *strings.Builder, target reflect.Type, checks []validato
 	fmt.Fprintf(out, "\nfunc (%s %s) validateWire(%s wireObject) []FieldError {\n", receiverName(target), target.Name(), wireObjectParameter)
 	out.WriteString("\tvar violations wireViolations\n")
 	for len(checks) > 0 {
-		present := checks[0].present
+		guard := checks[0].guard
 		end := 1
-		for end < len(checks) && checks[end].present == present {
+		for end < len(checks) && checks[end].guard == guard {
 			end++
 		}
 		indent := "\t"
-		if present != "" {
-			fmt.Fprintf(out, "\tif %s.present(%q) {\n", wireObjectParameter, present)
+		if guard != "" {
+			fmt.Fprintf(out, "\tif %s {\n", guard)
 			indent += "\t"
 		}
 		fmt.Fprintf(out, "%sviolations.add(\n", indent)
@@ -112,7 +113,7 @@ func writeValidator(out *strings.Builder, target reflect.Type, checks []validato
 			fmt.Fprintf(out, "%s\t%s,\n", indent, check.expression)
 		}
 		fmt.Fprintf(out, "%s)\n", indent)
-		if present != "" {
+		if guard != "" {
 			out.WriteString("\t}\n")
 		}
 		checks = checks[end:]

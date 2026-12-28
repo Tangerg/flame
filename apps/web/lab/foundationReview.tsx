@@ -4,8 +4,10 @@ import {
   Button,
   CodeBody,
   CodeMenu,
+  FileChanges,
   FileEdit,
   PatchPreview,
+  ReaderDialog,
   ReviewBody,
   ReviewControls,
   ReviewJump,
@@ -166,6 +168,74 @@ export function FileEditExample({ locale, variant }: LabExampleProps) {
       after={after}
       labels={{ created: copy.fileCreated, rewritten: copy.fileRewritten }}
     />
+  );
+}
+
+export function FileChangesExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [opened, setOpened] = useState<readonly ReviewFile[]>();
+  const origin = useRef<HTMLButtonElement>(null);
+  const files: readonly ReviewFile[] =
+    variant === views.oneFile.id
+      ? oneFile
+      : [
+          ...changes,
+          {
+            path: "src/trips/nearest.ts",
+            previous: { path: "src/trips/closest.ts", label: copy.renamedFrom },
+          },
+          ...(variant === views.compact.id
+            ? []
+            : [
+                change("src/trips/display.ts", "return trip.name;", "return trip.name.trim();"),
+                { path: "src/trips/legacy.ts", status: copy.fileDeleted, removed: 8, added: 0 },
+                {
+                  path: "tests/trips/display.ts",
+                  status: copy.fileCreated,
+                  added: 1,
+                  removed: 0,
+                  patch:
+                    'diff --git a/tests/trips/display.ts b/tests/trips/display.ts\nnew file mode 100644\n--- /dev/null\n+++ b/tests/trips/display.ts\n@@ -0,0 +1 @@\n+expect(name).toBe("North");\n',
+                },
+              ]),
+        ];
+  function read(button: HTMLButtonElement, selected: readonly ReviewFile[]) {
+    origin.current = button;
+    setOpened(selected);
+    observe("open", selected.length === 1 ? selected[0]!.path : selected.length);
+  }
+  return (
+    <>
+      <FileChanges
+        title={
+          files.length === 1
+            ? copy.changedFiles
+            : copy.filesChanged.replace("{count}", String(files.length))
+        }
+        totals={files.reduce(
+          (total, file) => ({
+            added: total.added + (file.added ?? 0),
+            removed: total.removed + (file.removed ?? 0),
+          }),
+          { added: 0, removed: 0 },
+        )}
+        files={files.map((file) => ({
+          ...file,
+          onOpen: file.patch || file.previous ? (button) => read(button, [file]) : undefined,
+        }))}
+        moreLabel={(count) => copy.filesMore.replace("{count}", String(count))}
+        review={{ label: copy.filesReview, onOpen: (button) => read(button, files) }}
+      />
+      <ReaderDialog
+        open={!!opened}
+        title={copy.changedFiles}
+        finalFocus={origin}
+        onClose={() => setOpened(undefined)}
+        closeLabel={copy.close}
+      >
+        {opened && <PatchPreview files={opened} />}
+      </ReaderDialog>
+    </>
   );
 }
 

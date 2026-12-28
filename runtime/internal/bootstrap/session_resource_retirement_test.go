@@ -46,9 +46,9 @@ func (f *retirementFixture) deleteSession(ctx context.Context, id string) error 
 	if err != nil {
 		return err
 	}
-	target := sessions.DeleteTarget{SessionID: entry.Session.ID(), HistoryID: entry.HistoryID, Version: entry.Version()}
-	if entry.LastRoot != nil {
-		target.LatestRootID = entry.LastRoot.ID()
+	target := sessions.DeleteTarget{
+		SessionID: entry.Session.ID(), HistoryID: entry.HistoryID,
+		LatestRootID: entry.LastRootID(), Version: entry.Version(),
 	}
 	return f.coordinator.DeleteSession(ctx, target, func(ctx context.Context, write func(context.Context) (sessions.Removal, error)) error {
 		_, err := write(ctx)

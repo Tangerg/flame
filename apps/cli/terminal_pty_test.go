@@ -2212,7 +2212,7 @@ func TestInteractiveAgentDashboardActionsDoNotWaitForEachOther(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent := slices.IndexFunc(page.Items, func(item conversation.Session) bool { return item.ID != current.ID })
+	agent := slices.IndexFunc(page.Items, func(item conversation.Card) bool { return item.ID != current.ID })
 	writeTerminalInput(t, session, "\ta:Check the phone")
 	waitForVisibleTerminalText(t, session, "❯ a:Check the phone")
 	rename := &heldRequest{method: "sessions.update", arrived: make(chan struct{})}
@@ -2315,12 +2315,12 @@ func TestInteractiveAgentDashboardStartsInAnotherWorkspaceAndKeepsTheCurrentDraf
 	writeTerminalInput(t, session, "review layout\r")
 	waitForVisibleTerminalText(t, session, "2 idle", "agent dispatched")
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
-	if err != nil || len(page.Items) != 3 || !slices.ContainsFunc(page.Items, func(item conversation.Session) bool {
+	if err != nil || len(page.Items) != 3 || !slices.ContainsFunc(page.Items, func(item conversation.Card) bool {
 		return item.ID != other.ID && item.WorkspaceID == other.WorkspaceID
 	}) {
 		t.Fatalf("new workspace agent = %+v, %v", page, err)
 	}
-	current := page.Items[slices.IndexFunc(page.Items, func(item conversation.Session) bool { return item.WorkspaceID != other.WorkspaceID })]
+	current := page.Items[slices.IndexFunc(page.Items, func(item conversation.Card) bool { return item.WorkspaceID != other.WorkspaceID })]
 	writeTerminalInput(t, session, "\x1c")
 	waitForVisibleTerminalText(t, session, "Ask flame", "Balanced")
 	writeTerminalInput(t, session, "preserve me\x1c")
@@ -2368,7 +2368,7 @@ func TestInteractiveAgentDashboardDispatchesIntoAnIsolatedGitWorktree(t *testing
 	task := catalog.Tasks[0]
 	page, err := connection.ListSessions(t.Context(), conversation.SessionQuery{})
 	if err != nil || len(page.Items) != 2 || task.Workspace.ID == catalog.Source.ID ||
-		!slices.ContainsFunc(page.Items, func(item conversation.Session) bool {
+		!slices.ContainsFunc(page.Items, func(item conversation.Card) bool {
 			return item.Workspace.Path == task.Workspace.Path && item.Activity == protocol.SessionStatusIdle
 		}) {
 		t.Fatalf("isolated agent = %+v, task = %+v, %v", page, task, err)
@@ -2702,7 +2702,7 @@ func TestInteractiveAttachmentsComeFromTheProjectOfTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	current := slices.IndexFunc(page.Items, func(session conversation.Session) bool {
+	current := slices.IndexFunc(page.Items, func(session conversation.Card) bool {
 		return filepath.Base(session.Workspace.Path) == filepath.Base(project)
 	})
 	if current < 0 {

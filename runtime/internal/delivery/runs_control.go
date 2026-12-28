@@ -21,9 +21,6 @@ func (s *handler) acceptCancellation(ctx context.Context, in protocol.CancelRunR
 	if err != nil {
 		return nil, err
 	}
-	if in.HistoryID == "" || in.Condition == "" {
-		return nil, protocol.ErrInvalidParams
-	}
 	child := matchesCondition(s.actions.cancelAction(ctx, in.SessionKey, in.RunID, true), in.Condition)
 	if !child && !matchesCondition(s.actions.cancelAction(ctx, in.SessionKey, in.RunID, false), in.Condition) {
 		return nil, protocol.ErrConditionStale
@@ -62,9 +59,6 @@ func wireCancellationError(err error) error {
 }
 
 func (s *handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, intent runs.CommandIdentity) error {
-	if in.HistoryID == "" || in.Condition == "" {
-		return protocol.ErrInvalidParams
-	}
 	runID, err := runParameter(in.RootRunID)
 	if err != nil {
 		return err

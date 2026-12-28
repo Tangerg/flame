@@ -107,14 +107,21 @@ func (c *Segments) ControlState(value run.Run) ControlState {
 	if value.State().IsTerminal() {
 		return ControlState{}
 	}
-	root := value.Lineage().TreeRootID(value.ID())
+	return c.controlState(value.ID(), value.Lineage().TreeRootID(value.ID()), value.ActiveSegmentID())
+}
+
+func (c *Segments) RootControlState(root ActiveRoot) ControlState {
+	return c.controlState(root.ID, root.ID, root.SegmentID)
+}
+
+func (c *Segments) controlState(id, root identity.RunID, segment identity.SegmentID) ControlState {
 	registry := &c.registry
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
-	state := ControlState{Stopping: registry.cancellationLocked(value.ID(), root) != nil}
-	if value.State() == run.Running {
+	state := ControlState{Stopping: registry.cancellationLocked(id, root) != nil}
+	if !segment.IsZero() {
 		owner := registry.owners[root]
-		state.Recovering = owner == nil || value.Lineage().IsRoot() && owner.segmentID != value.ActiveSegmentID()
+		state.Recovering = owner == nil || id == root && owner.segmentID != segment
 	}
 	return state
 }

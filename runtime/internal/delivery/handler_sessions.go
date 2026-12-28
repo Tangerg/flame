@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	projectdomain "github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -51,21 +52,19 @@ func (s *handler) ListSessions(ctx context.Context, q protocol.ListSessionsReque
 	if err != nil {
 		return nil, err
 	}
-	filter := session.AllCatalogEntries()
 	project, err := wireIdentity("projectId", q.ProjectID, identity.ParseOptionalProject)
 	if err != nil {
 		return nil, err
 	}
-	if q.Search != "" || q.IDPrefix != "" || q.WorkspaceID != "" || !project.IsZero() || q.Favorite != nil || q.Activity != "" || q.HasFailedChild != nil {
-		filter, err = session.NewCatalogFilter(session.CatalogCriteria{
-			Search: q.Search, IDPrefix: q.IDPrefix, WorkspaceID: q.WorkspaceID, Project: project,
-			Favorite: q.Favorite, Activity: session.Activity(q.Activity), HasFailedChild: q.HasFailedChild,
-		})
-		if err != nil {
-			return nil, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-		}
+	search, err := session.NormalizeCatalogText(strings.TrimSpace(q.Search))
+	if err != nil || q.Search != "" && search == "" {
+		return nil, protocol.NewFailure(protocol.ErrInvalidParams, "search must contain non-blank text without NUL", err)
 	}
-	page, err := s.Sessions.ListPage(ctx, filter, position, limit, s.RunStreams.ControlState)
+	filter := sessions.CatalogFilter{
+		Search: search, IDPrefix: q.IDPrefix, WorkspaceID: q.WorkspaceID, Project: project,
+		Favorite: q.Favorite, Activity: sessions.Activity(q.Activity), HasFailedChild: q.HasFailedChild,
+	}
+	page, err := s.Sessions.ListPage(ctx, filter, position, limit, s.RunStreams.RootControlState)
 	if err != nil {
 		return nil, wirePageError(err)
 	}
@@ -189,9 +188,6 @@ func (s *handler) commitDeleteSession(ctx context.Context, in protocol.DeleteSes
 	if err != nil {
 		return err
 	}
-	if in.Version == "" || in.HistoryID == "" {
-		return protocol.ErrInvalidParams
-	}
 	target := sessions.DeleteTarget{SessionID: id, HistoryID: in.HistoryID, Version: in.Version}
 	if in.ExpectedLatestRootID != nil {
 		target.LatestRootID, err = wireIdentity("expectedLatestRootId", *in.ExpectedLatestRootID, identity.ParseRun)
@@ -238,9 +234,6 @@ func (s *handler) commitSessionDefaults(ctx context.Context, in protocol.SetSess
 		if value == nil {
 			limit = new(int64)
 		} else {
-			if *value <= 0 {
-				return protocol.ErrInvalidParams
-			}
 			limit = value
 		}
 	}
@@ -346,15 +339,21 @@ func presentSession(entry sessions.CatalogEntry) protocol.Session {
 	}
 }
 
-func presentCard(entry sessions.CatalogEntry) protocol.SessionCard {
-	card := protocol.SessionCard{Session: presentSession(entry), Preferences: protocol.Preferences(entry.Preferences), Activity: protocol.SessionStatus(entry.Activity), HasFailedChild: entry.HasFailedChild}
+func presentCard(entry sessions.Card) protocol.SessionCard {
+	card := protocol.SessionCard{
+		Session:        presentSession(entry.CatalogEntry),
+		Preferences:    protocol.Preferences(entry.Preferences),
+		Defaults:       presentDefaults(entry.Session.Defaults()),
+		Activity:       protocol.SessionStatus(entry.Activity),
+		HasFailedChild: entry.HasFailedChild,
+	}
 	if active := entry.ActiveRoot; active != nil {
-		card.ActiveRootID = active.ID().String()
+		card.ActiveRootID = active.ID.String()
 		card.OpenRequests = entry.OpenRequests
 	}
 	if last := entry.LastRoot; last != nil {
-		card.LastRootID = last.ID().String()
-		card.LastRootOutcome = new(presentOutcome(*last))
+		card.LastRootID = last.ID.String()
+		card.LastRootOutcome = new(presentEnding(last.Ending))
 	}
 	return card
 }

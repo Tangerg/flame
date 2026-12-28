@@ -66,7 +66,7 @@ func openResearchFixture(t *testing.T) *researchFixture {
 
 func (study *researchFixture) call(method string, input any, key string) *protocol.PluginOutput {
 	study.runtime.t.Helper()
-	return study.runtime.must(delivery.PluginsCall, study.knowledgeRequest(method, input), key).(*protocol.PluginOutput)
+	return study.runtime.mustPluginOutput(study.knowledgeRequest(method, input), key)
 }
 
 func (study *researchFixture) importSource(id, project, text string, expected int, key string) {

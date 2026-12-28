@@ -93,6 +93,8 @@ subscription opens and then each change on those topics, so a background worker
 reacts to committed Runtime changes instead of polling. It backs off and opens
 the subscription again after it was lost. It reports a failure only when Runtime
 did not ask to wait, and stops at a refusal or when the client closes.
+Leave optional scope IDs unset to omit the filter. The client checks every
+catalog event against the scopes acknowledged when the stream opened.
 The caller owns each acknowledgement and event. An iterator can be
 consumed once. Cancel its context or close the client to release an
 unstarted stream, including one opened through a Frame import.

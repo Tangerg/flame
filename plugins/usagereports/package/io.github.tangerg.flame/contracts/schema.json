@@ -223,6 +223,20 @@
     },
     "UsageBucket": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cost"
+            ]
+          },
+          "then": {
+            "required": [
+              "tokens"
+            ]
+          }
+        }
+      ],
       "properties": {
         "calls": {
           "minimum": 0,

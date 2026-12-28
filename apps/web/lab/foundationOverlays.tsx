@@ -1,16 +1,15 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
   ChoiceMenu,
-  ConfirmDialog,
   Disclosure,
   Dropdown,
-  FormDialog,
   FormField,
+  Notice,
   Popover,
+  RankedCatalogPicker,
   ReaderDialog,
-  TextArea,
   Tooltip,
   Input,
 } from "@flame/ui";
@@ -38,6 +37,79 @@ export function ChoiceMenuExample({ variant, locale, observe }: LabExampleProps)
         observe("note", next);
       }}
       isPending={variant === views.pending.id}
+    />
+  );
+}
+
+export function RankedCatalogPickerExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const plain = variant === views.plain.id;
+  const [current, setCurrent] = useState("pier");
+  const [recent, setRecent] = useState(["pier"]);
+  const [offline, setOffline] = useState(variant === views.retry.id);
+  const east = { id: "east", label: copy.eastChannel };
+  const west = { id: "west", label: copy.westChannel };
+  const notes = [
+    { id: "ferry", label: copy.bankFerry, group: east, text: copy.ferryNote },
+    { id: "pier", label: copy.bankPier, group: east, text: copy.pierNote },
+    { id: "birds", label: copy.bankBirds, group: west, text: copy.birdsNote },
+    {
+      id: "light",
+      label: copy.glanceLight,
+      group: west,
+      text: copy.beaconAnswer,
+      warning: copy.noteDraft,
+    },
+  ];
+  const items = notes
+    .filter((note) => !offline || note.group === east)
+    .map((note) => ({
+      ...note,
+      group: plain ? undefined : note.group,
+      keywords: [note.group.label],
+      active: note.id === current,
+    }));
+  return (
+    <RankedCatalogPicker
+      items={items}
+      trigger={<Button variant="tertiary">{items.find((item) => item.active)?.label}</Button>}
+      label={copy.chooseNote}
+      placeholder={copy.searchNotes}
+      clearLabel={copy.clear}
+      emptyLabel={copy.noMatchingNotes}
+      placement="bottom start"
+      recent={{ label: copy.recentNotes, ids: recent }}
+      details={
+        plain
+          ? undefined
+          : {
+              label: (item) => `${copy.details} · ${item.label}`,
+              title: copy.details,
+              backLabel: copy.backToNotes,
+              render: (item) => ({ title: item.label, body: item.text }),
+            }
+      }
+      feedback={offline ? <Notice status="warning">{copy.offlineNotes}</Notice> : undefined}
+      actions={
+        offline ? (
+          <Button
+            size="sm"
+            variant="tertiary"
+            onClick={() => {
+              setOffline(false);
+              observe("retry", true);
+            }}
+          >
+            {copy.retryRead}
+          </Button>
+        ) : undefined
+      }
+      onOpenChange={(open) => observe("openChange", open)}
+      onSelect={({ id }) => {
+        setCurrent(id);
+        setRecent([id, ...recent.filter((entry) => entry !== id)].slice(0, 2));
+        observe("select", id);
+      }}
     />
   );
 }
@@ -140,87 +212,6 @@ export function ReaderDialogExample({ variant, locale, observe }: LabExampleProp
         {plain ? copy.readerBody : copy.readerJournal}
       </ReaderDialog>
     </>
-  );
-}
-
-const ANSWER_DELAY_MS = 800;
-
-export function DialogExample({ variant, locale, observe }: LabExampleProps) {
-  const copy = foundationMessages[locale];
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(copy.draft);
-  const [refused, setRefused] = useState(false);
-  const [sent, setSent] = useState<"saved" | "discarded">();
-  const [settlement, setSettlement] = useState<"saved" | "discarded">();
-  const change = (next: boolean) => {
-    setOpen(next);
-    observe("openChange", next);
-  };
-  const answer = useEffectEvent((command: "saved" | "discarded") => {
-    setSent(undefined);
-    if (command === "saved" && !draft.trim()) {
-      setRefused(true);
-      return;
-    }
-    setSettlement(command);
-    if (command === "discarded") setDraft("");
-    observe("settled", command);
-    change(false);
-  });
-  useEffect(() => {
-    if (!sent) return;
-    const timer = window.setTimeout(() => answer(sent), ANSWER_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [sent]);
-  const dialog = {
-    open,
-    cancelLabel: copy.cancel,
-    isPending: sent !== undefined,
-  };
-  return (
-    <div {...stylex.props(styles.stack)}>
-      <Button variant="outline" onClick={() => change(true)}>
-        {copy.openDialog}
-      </Button>
-      {settlement && <p role="status">{copy[settlement]}</p>}
-      {variant === views.confirmation.id ? (
-        <ConfirmDialog
-          {...dialog}
-          title={copy.confirmTitle}
-          description={copy.confirmDescription}
-          confirmLabel={copy.discard}
-          destructive
-          onConfirm={() => setSent("discarded")}
-          onCancel={() => change(false)}
-        />
-      ) : (
-        <FormDialog
-          {...dialog}
-          size={variant === views.sm.id || variant === views.lg.id ? variant : "md"}
-          title={copy.title}
-          description={copy.overlayDescription}
-          submitLabel={copy.save}
-          onSubmit={() => setSent("saved")}
-          onClose={() => change(false)}
-        >
-          <FormField label={copy.name}>
-            <Input defaultValue={copy.sampleFile} disabled={dialog.isPending} />
-          </FormField>
-          <FormField label={copy.note} error={refused && copy.noteRequired}>
-            <TextArea
-              rows={3}
-              value={draft}
-              disabled={dialog.isPending}
-              onChange={(event) => {
-                setDraft(event.target.value);
-                setRefused(false);
-                observe("valueChange.length", event.target.value.length);
-              }}
-            />
-          </FormField>
-        </FormDialog>
-      )}
-    </div>
   );
 }
 

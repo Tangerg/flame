@@ -29,9 +29,6 @@ func (s *handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	if err != nil {
 		return nil, err
 	}
-	if in.HistoryID == "" {
-		return nil, protocol.ErrInvalidParams
-	}
 	runID, err := runParameter(in.RunID)
 	if err != nil {
 		return nil, err
@@ -60,9 +57,6 @@ func (s *handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	sessionID, parseErr := optionalSessionParameter(in.SessionID)
 	if parseErr != nil {
 		return nil, parseErr
-	}
-	if in.HistoryID != "" && sessionID.IsZero() {
-		return nil, protocol.ErrInvalidParams
 	}
 	root, err := wireIdentity("rootRunId", in.RootRunID, identity.ParseOptionalRun)
 	if err != nil {

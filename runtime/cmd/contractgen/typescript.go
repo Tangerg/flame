@@ -324,7 +324,7 @@ func typeArgumentOf(t reflect.Type) reflect.Type {
 	if index := strings.LastIndex(wanted, "."); index >= 0 {
 		wanted = wanted[index+1:]
 	}
-	for _, field := range protocol.WireFields(t) {
+	for field := range protocol.WireFields(t) {
 		if candidate := protocol.WireBaseType(field.Type); candidate.Name() == wanted {
 			return candidate
 		}

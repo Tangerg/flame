@@ -164,3 +164,44 @@ func TestSessionListGivesScriptsTheVersionForChangingFavorites(t *testing.T) {
 		t.Fatalf("stale unpin = %v, stdout = %q", err, output)
 	}
 }
+
+func TestSessionListReportsCommittedModelDefaults(t *testing.T) {
+	hosted := startTestRuntime(t, "http://127.0.0.1:1")
+	connection := observePTYRuntime(t, hosted.remote)
+	ctx := t.Context()
+	created, err := connection.CreateSession(ctx, hosted.workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := connection.ReadSessionInfo(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := protocol.SessionModel{Provider: "deepseek", Model: "deepseek-v4-pro"}
+	saved, err := connection.SetSessionDefaults(ctx, protocol.SetSessionDefaultsRequest{
+		SessionID: created.ID, Version: info.Defaults.Version, Model: protocol.Set(model), MaxModelCalls: protocol.Set(int64(7)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := terminalTestEnvironment(t, map[string]string{
+		"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token,
+	})
+	page := decodeCommandJSON[struct {
+		Items []struct {
+			ID                   string `json:"id"`
+			Provider             string `json:"provider"`
+			Model                string `json:"model"`
+			DefaultsVersion      string `json:"defaultsVersion"`
+			DefaultMaxModelCalls int64  `json:"defaultMaxModelCalls"`
+		} `json:"items"`
+	}](t, runTestBinary(t, standaloneBinary(t), env, "sessions", "ls", "--json"), "session catalog")
+	if len(page.Items) != 1 {
+		t.Fatalf("sessions: %+v", page)
+	}
+	row := page.Items[0]
+	if row.ID != created.ID || row.Provider != model.Provider || row.Model != model.Model ||
+		row.DefaultsVersion != saved.Version || row.DefaultMaxModelCalls != saved.MaxModelCalls {
+		t.Fatalf("listed defaults: %+v, want %+v", row, saved)
+	}
+}

@@ -8,6 +8,7 @@ import {
   Meter,
   NumberField,
   ProgressBar,
+  RecordMeta,
   SegmentedControl,
   Slider,
   Steps,
@@ -43,13 +44,12 @@ export function SegmentedControlExample({ variant, locale, observe }: LabExample
             setValue(next);
             observe("valueChange", next);
           }}
-        >
-          {SIGNALS.map((signal) => (
-            <SegmentedControl.Item key={signal} value={signal}>
-              {copy[signal]}
-            </SegmentedControl.Item>
-          ))}
-        </SegmentedControl>
+          options={SIGNALS.map((signal, index) => ({
+            value: signal,
+            label: copy[signal],
+            detail: variant === views.counts.id && <RecordMeta>{[8, 128, 0][index]}</RecordMeta>,
+          }))}
+        />
       ))}
     </div>
   );

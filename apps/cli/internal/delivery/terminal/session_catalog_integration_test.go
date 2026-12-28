@@ -230,7 +230,7 @@ func (r *heldSessionCatalog) SetFavorite(ctx context.Context, request protocol.S
 
 func (r *heldSessionCatalog) ListSessions(ctx context.Context, query conversation.SessionQuery) (conversation.SessionPage, error) {
 	page, err := r.Connection.ListSessions(ctx, query)
-	if err != nil || !slices.ContainsFunc(page.Items, func(entry conversation.Session) bool { return entry.Title == r.title }) {
+	if err != nil || !slices.ContainsFunc(page.Items, func(entry conversation.Card) bool { return entry.Title == r.title }) {
 		return page, err
 	}
 	select {
@@ -243,4 +243,35 @@ func (r *heldSessionCatalog) ListSessions(ctx context.Context, query conversatio
 	case <-ctx.Done():
 		return conversation.SessionPage{}, context.Cause(ctx)
 	}
+}
+
+func TestSessionCatalogFindsTheModelBeforeAnyRun(t *testing.T) {
+	connection, source := openSessionNavigationRuntime(t)
+	ctx := t.Context()
+	session, err := connection.CreateSession(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	title := "Design notes"
+	if _, err := connection.UpdateSession(ctx, conversation.UpdateSession{SessionID: session.ID, Version: session.Version, Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := connection.ReadSessionInfo(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := protocol.SessionModel{Provider: "deepseek", Model: "deepseek-v4-pro"}
+	if _, err := connection.SetSessionDefaults(ctx, protocol.SetSessionDefaultsRequest{
+		SessionID: session.ID, Version: info.Defaults.Version, Model: protocol.Set(model),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	host := openSessionNavigationTerminal(t, connection, source)
+	invokeTerminalAction(t, host, "/sessions")
+	host.Shows(t, title)
+	if !host.Type("m:" + model.Provider + "/" + model.Model) {
+		t.Fatal("terminal refused to search by model")
+	}
+	host.Shows(t, "❯ ○ "+title)
+	host.Shows(t, "No runs yet")
 }

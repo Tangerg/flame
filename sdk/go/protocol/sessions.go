@@ -28,20 +28,20 @@ type Session struct {
 
 type SessionCard struct {
 	Session         `json:"session"`
-	Preferences     Preferences   `json:"preferences"`
-	Activity        SessionStatus `json:"activity"`
-	ActiveRootID    string        `json:"activeRootId,omitempty"`
-	LastRootID      string        `json:"lastRootId,omitempty"`
-	LastRootOutcome *Outcome      `json:"lastRootOutcome,omitzero"`
-	OpenRequests    int           `json:"openRequests"`
-	HasFailedChild  bool          `json:"hasFailedChild"`
+	Preferences     Preferences     `json:"preferences"`
+	Defaults        SessionDefaults `json:"defaults"`
+	Activity        SessionStatus   `json:"activity"`
+	ActiveRootID    string          `json:"activeRootId,omitempty"`
+	LastRootID      string          `json:"lastRootId,omitempty"`
+	LastRootOutcome *Outcome        `json:"lastRootOutcome,omitzero"`
+	OpenRequests    int             `json:"openRequests"`
+	HasFailedChild  bool            `json:"hasFailedChild"`
 }
 
 type SessionInfo struct {
 	AnnotationCount string `json:"annotationCount"`
 	SessionCard     `json:"card"`
-	Defaults        SessionDefaults `json:"defaults"`
-	Current         Current         `json:"current"`
+	Current         Current `json:"current"`
 }
 
 type ListSessionsRequest struct {

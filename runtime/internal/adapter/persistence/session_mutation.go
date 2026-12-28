@@ -16,25 +16,28 @@ import (
 
 func (s *SessionStore) Insert(ctx context.Context, value session.Session) error {
 	return s.db.write(ctx, func(ctx context.Context) error {
-		firstRevision := exactint.First().Value()
-		if value.Revision() != firstRevision {
-			return fmt.Errorf("sqlite: initial Session revision is %d, want %d: %w", value.Revision(), firstRevision, session.ErrInvalid)
-		}
-		if err := s.execInsert(ctx, s.db.connection(ctx), value); err != nil {
-			return err
-		}
-		return nil
+		return s.insert(ctx, value, false)
 	})
 }
 
-// The preference version is also the catalog insertion position. Moving
-// between pinned and unpinned lists must not duplicate an already seen row.
+// A new preference version puts this listing beyond open cursors. Unpinning
+// and discarding recent history can both move an already seen row backwards.
+const relistSession = `INSERT OR REPLACE INTO session_preferences(session_id, favorite)
+    SELECT session_id, coalesce(?, favorite) FROM session_preferences WHERE session_id=?`
+
+func (s *SessionStores) replaceHistory(ctx context.Context, id identity.SessionID, favorite *bool) error {
+	conn := s.db.connection(ctx)
+	if _, err := conn.ExecContext(ctx, `UPDATE sessions SET history_id=lower(hex(randomblob(16))) WHERE id=?`, id); err != nil {
+		return err
+	}
+	_, err := conn.ExecContext(ctx, relistSession, favorite, id)
+	return err
+}
+
 func (s *SessionStore) SetFavorite(ctx context.Context, id identity.SessionID, next sessions.Preferences) (sessions.Preferences, error) {
 	return scopedValue(ctx, s.db.write, func(ctx context.Context) (sessions.Preferences, error) {
 		var saved sessions.Preferences
-		err := s.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO session_preferences(session_id,favorite)
-            SELECT session_id,? FROM session_preferences WHERE session_id=? AND CAST(version AS TEXT)=?
-            ON CONFLICT(session_id) DO UPDATE SET favorite=excluded.favorite,version=excluded.version
+		err := s.db.connection(ctx).QueryRowContext(ctx, relistSession+` AND CAST(version AS TEXT)=?
             RETURNING favorite,version`, boolToInt(next.Favorite), id, next.Version).Scan(&saved.Favorite, &saved.Version)
 		if errors.Is(err, sql.ErrNoRows) {
 			found, err := s.Exists(ctx, id)
@@ -121,7 +124,12 @@ func (s *SessionStore) Delete(ctx context.Context, id identity.SessionID) error 
 	})
 }
 
-func (s *SessionStore) execInsert(ctx context.Context, executor sqlite.Executor, value session.Session) error {
+func (s *SessionStore) insert(ctx context.Context, value session.Session, favorite bool) error {
+	firstRevision := exactint.First().Value()
+	if value.Revision() != firstRevision {
+		return fmt.Errorf("sqlite: initial Session revision is %d, want %d: %w", value.Revision(), firstRevision, session.ErrInvalid)
+	}
+	executor := s.db.connection(ctx)
 	snapshot := value.Snapshot()
 	titleSearch, err := session.NormalizeCatalogText(snapshot.Title)
 	if err != nil {
@@ -134,7 +142,7 @@ func (s *SessionStore) execInsert(ctx context.Context, executor sqlite.Executor,
 	if err != nil {
 		return fmt.Errorf("sqlite: insert Session: %w", err)
 	}
-	if _, err := executor.ExecContext(ctx, `INSERT INTO session_preferences(session_id) VALUES (?)`, snapshot.ID); err != nil {
+	if _, err := executor.ExecContext(ctx, `INSERT INTO session_preferences(session_id,favorite) VALUES (?,?)`, snapshot.ID, boolToInt(favorite)); err != nil {
 		return fmt.Errorf("sqlite: initialize session preferences: %w", err)
 	}
 	return nil
@@ -160,4 +168,46 @@ func recordWorkspace(ctx context.Context, executor sqlite.Executor, root session
 
 func (s *SessionStore) RegisterWorkspace(ctx context.Context, root session.Workspace) error {
 	return s.db.write(ctx, func(tx context.Context) error { return recordWorkspace(tx, s.db.connection(tx), root) })
+}
+
+func (s *SessionStore) CheckBinding(ctx context.Context, id identity.SessionID) error {
+	return s.db.read(ctx, func(tx context.Context) error {
+		var used bool
+		err := s.db.connection(tx).QueryRowContext(tx, `SELECT
+          EXISTS(SELECT 1 FROM runs WHERE session_id=?1)
+          OR EXISTS(SELECT 1 FROM history_items WHERE session_id=?1)
+          OR EXISTS(SELECT 1 FROM messages WHERE session_id=?1)
+          OR EXISTS(SELECT 1 FROM goals WHERE session_id=?1)
+          OR EXISTS(SELECT 1 FROM pending_workspace_mutations WHERE session_id=?1)
+        `, id).Scan(&used)
+		if err != nil {
+			return fmt.Errorf("sqlite: check session binding: %w", err)
+		}
+		if used {
+			return session.ErrBindingLocked
+		}
+		return nil
+	})
+}
+
+func (s *SessionStore) SaveCatalogEntry(ctx context.Context, change session.Replacement, historyID string) (sessions.CatalogEntry, error) {
+	return scopedValue(ctx, s.db.write, func(ctx context.Context) (sessions.CatalogEntry, error) {
+		id := change.State().ID()
+		var same bool
+		if err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND history_id=?)`, id, historyID).Scan(&same); err != nil {
+			return sessions.CatalogEntry{}, err
+		}
+		if !same {
+			return sessions.CatalogEntry{}, session.ErrRevisionConflict
+		}
+		if change.ChangesBinding() {
+			if err := s.CheckBinding(ctx, id); err != nil {
+				return sessions.CatalogEntry{}, err
+			}
+		}
+		if err := s.Save(ctx, change); err != nil {
+			return sessions.CatalogEntry{}, err
+		}
+		return s.CatalogEntry(ctx, change.State().ID())
+	})
 }

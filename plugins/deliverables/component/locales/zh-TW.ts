@@ -49,7 +49,7 @@ export const zhTW = {
   "source.uri": "來源位址",
   "source.note": "來源備註",
   "source.add": "新增來源",
-  "source.remove": "移除來源",
+  "source.remove": "移除第 {{position}} 個來源",
   "import.open": "匯入",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "檔案",

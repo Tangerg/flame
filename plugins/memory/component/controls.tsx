@@ -32,14 +32,11 @@ export function Controls({
             aria-label={t("segment.label")}
             value={scope}
             onValueChange={setScope}
-          >
-            <SegmentedControl.Item value="project">
-              {t(`segment.${place}`)}
-            </SegmentedControl.Item>
-            <SegmentedControl.Item value="user">
-              {t("segment.user")}
-            </SegmentedControl.Item>
-          </SegmentedControl>
+            options={[
+              { value: "project", label: t(`segment.${place}`) },
+              { value: "user", label: t("segment.user") },
+            ]}
+          />
         )
       }
       search={{

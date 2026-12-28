@@ -14,6 +14,29 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+func TestSessionCardReportsOnlyConfiguredCallLimits(t *testing.T) {
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	change := protocol.SetSessionDefaultsRequest{
+		SessionID: session.ID, Version: session.Defaults.Version, MaxModelCalls: protocol.Set(int64(0)),
+	}
+	r.mustFail(delivery.SessionsSetDefaults, change, fixtureCommandKey("zero"), protocol.ErrInvalidParams)
+
+	check := func(key string, want int64) {
+		t.Helper()
+		saved := r.must(delivery.SessionsSetDefaults, change, fixtureCommandKey(key)).(*protocol.SessionDefaults)
+		page := r.must(delivery.SessionsList, protocol.ListSessionsRequest{IDPrefix: session.ID}, "").(*protocol.Page[protocol.SessionCard])
+		if saved.MaxModelCalls != want || len(page.Data) != 1 || !reflect.DeepEqual(page.Data[0].Defaults, *saved) {
+			t.Fatalf("saved: %+v, catalog: %+v, want limit %d", saved, page, want)
+		}
+		change.Version = saved.Version
+	}
+	change.MaxModelCalls = protocol.Set(int64(7))
+	check("set", 7)
+	change.MaxModelCalls = protocol.Clear[int64]()
+	check("clear", 0)
+}
+
 func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	const limit = 3
 	home := t.TempDir()

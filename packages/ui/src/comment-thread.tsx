@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode } from "react";
 import { Disclosure } from "./disclosure";
+import { HeadingLevel } from "./heading-level";
 import { ListRow } from "./panel";
 import {
   RecordBody,
@@ -25,13 +26,11 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: layout.labelGap,
     minWidth: 0,
+    overflowWrap: "anywhere",
   },
 });
 
-export interface CommentThreadProps {
-  subject: ReactNode;
-  status?: ReactNode;
-  quote?: ReactNode;
+export interface CommentListProps {
   messages: readonly {
     id: string;
     author: ReactNode;
@@ -39,6 +38,36 @@ export interface CommentThreadProps {
     text: string;
     actions?: ReactNode;
   }[];
+  renderText?(text: string): ReactNode;
+}
+
+export function CommentList({ messages, renderText }: CommentListProps) {
+  if (!messages.length) return null;
+  return (
+    <ol role="list" {...stylex.props(styles.messages)}>
+      {messages.map(({ id, author, time, text, actions }) => (
+        <li key={id} {...stylex.props(styles.message)}>
+          <RecordHeading
+            title={author}
+            status={<RecordMeta>{time}</RecordMeta>}
+            actions={actions}
+          />
+          {renderText ? (
+            <HeadingLevel>{renderText(text)}</HeadingLevel>
+          ) : (
+            <RecordBody>{text}</RecordBody>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export interface CommentThreadProps {
+  subject: ReactNode;
+  status?: ReactNode;
+  quote?: ReactNode;
+  messages: CommentListProps["messages"];
   defaultOpen?: boolean;
   children?: ReactNode;
 }
@@ -69,18 +98,7 @@ export function CommentThread({
         }
       >
         {quote && <RecordBody as="blockquote">{quote}</RecordBody>}
-        <ol role="list" {...stylex.props(styles.messages)}>
-          {messages.map(({ id, author, time, text, actions }) => (
-            <li key={id} {...stylex.props(styles.message)}>
-              <RecordHeading
-                title={author}
-                status={<RecordMeta>{time}</RecordMeta>}
-                actions={actions}
-              />
-              <RecordBody>{text}</RecordBody>
-            </li>
-          ))}
-        </ol>
+        <CommentList messages={messages} />
         {children}
       </Disclosure>
     </ListRow>

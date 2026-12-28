@@ -203,7 +203,7 @@ func currentSchema() []string {
 				SELECT RAISE(ABORT, 'a background Run cannot be removed before it ends') WHERE OLD.ending IS NULL;
 				UPDATE project_background_runs SET retired_ending=OLD.ending WHERE run_id=OLD.run_id;
 			END`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_session_active
+		`CREATE UNIQUE INDEX IF NOT EXISTS ` + activeRootIndex + `
 			ON runs(session_id) WHERE ` + activeRootRunPredicate,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session_non_terminal
 			ON runs(session_id, state) WHERE ` + nonTerminalRunPredicate,

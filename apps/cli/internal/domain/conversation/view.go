@@ -62,7 +62,9 @@ func (v View) Transcript() []Block {
 }
 
 func (v View) Session() Session {
-	return Session{SessionInfo: v.Info, Workspace: v.Workspace}
+	session := SessionOf(v.Info)
+	session.Workspace = v.Workspace
+	return session
 }
 
 // SamePage compares the loaded history and pending requests independently

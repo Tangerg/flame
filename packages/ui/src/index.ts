@@ -19,8 +19,11 @@ export {
   type ModalContainerProps,
 } from "./modal";
 export { DialogPresence } from "./dialog-presence";
+export { ContentDialog, type ContentDialogProps } from "./content-dialog";
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
+export { FieldList, type FieldListProps } from "./field-list";
+export { CommitField, type CommitFieldProps } from "./commit-field";
 export { ReaderDialog, type ReaderDialogProps } from "./reader-dialog";
 export {
   TextEditorDialog,
@@ -84,7 +87,7 @@ export {
 export {
   SegmentedControl,
   type SegmentedControlProps,
-  type SegmentedControlItemProps,
+  type SegmentOption,
 } from "./segmented-control";
 export { Alert, type AlertProps } from "./alert";
 export { Chip, type ChipProps } from "./chip";
@@ -157,7 +160,11 @@ export { Drawer } from "./drawer";
 export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
 export { SessionResult } from "./session-result";
-export { RankedCatalogPicker, type CatalogPickerGroup } from "./catalog-picker";
+export {
+  RankedCatalogPicker,
+  type CatalogPickerItem,
+  type RankedCatalogPickerProps,
+} from "./catalog-picker";
 export { ChoiceField, type ChoiceFieldProps } from "./choice-field";
 export {
   ChoiceList,
@@ -199,6 +206,7 @@ export {
   type OpenedRecord,
   type RecordPanelProps,
 } from "./record-panel";
+export { useMoreRows } from "./more-rows";
 export { SearchList, type SearchListProps } from "./search-list";
 export {
   SelectionBar,
@@ -238,12 +246,16 @@ export {
   RecordForm,
   FormField,
   SettingField,
+  type SettingFieldProps,
   SettingGroup,
   FormGroup,
   RangeField,
   type RangeFieldProps,
 } from "./form";
+export { SettingChoice, type SettingChoiceProps } from "./setting-choice";
 export { refusedControl } from "./form-attempt";
+export { useInputValidity } from "./use-input-validity";
+export { useRangeField, type RangeFieldOptions } from "./use-range-field";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 export {
   ImageViewport,
@@ -278,8 +290,29 @@ export {
 export { ScrollFrame } from "./scroll-frame";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
 export { Flow, type FlowProps } from "./flow";
+export {
+  Playback,
+  type PlaybackProps,
+  type PlaybackControlsProps,
+} from "./playback";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
+export {
+  EditList,
+  type EditListProps,
+  type EditItem,
+  type EditLine,
+} from "./edit-list";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
+export {
+  FileChanges,
+  type ChangedFile,
+  type FileChangesProps,
+} from "./file-changes";
+export {
+  FileMatches,
+  type FileMatch,
+  type FileMatchesProps,
+} from "./file-matches";
 export {
   FileEdit,
   type FileEditProps,
@@ -316,6 +349,12 @@ export {
   type SortDirection,
   type TableProps,
 } from "./table";
+export {
+  NumberMatrix,
+  useNumberMatrix,
+  type NumberMatrixProps,
+  type NumberMatrixData,
+} from "./number-matrix";
 export { useFieldVisibility } from "./field-visibility";
 export {
   type DiffFileSummary,
@@ -366,7 +405,13 @@ export {
   type ReviewView,
   type ReviewBookmark,
 } from "./review-view";
-export { CommentThread, type CommentThreadProps } from "./comment-thread";
+export {
+  CommentList,
+  CommentThread,
+  type CommentListProps,
+  type CommentThreadProps,
+} from "./comment-thread";
+export { CommentForm, type CommentFormProps } from "./comment-form";
 export {
   copyText,
   useCopy,

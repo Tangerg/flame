@@ -124,30 +124,30 @@ func (a *app) registerAgentCommands(d *agentDashboard) error {
 
 func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 	b := a.sessions
-	selected := func() (conversation.Session, bool) {
+	selected := func() (conversation.Card, bool) {
 		if !b.dashboardOpen() || b.pane.dashboard != d || d.target.sessionID == "" {
-			return conversation.Session{}, false
+			return conversation.Card{}, false
 		}
-		session, ok := b.pane.picker.List().PresentedCurrent()
+		session, ok := chosenSession(b.pane.picker.List().PresentedCurrent())
 		return session, ok && session.ID == d.target.sessionID
 	}
 	actions := []struct {
 		descriptor extensions.CommandDescriptor
-		run        func(conversation.Session, string) error
+		run        func(conversation.Card, string) error
 	}{
-		{extensions.CommandDescriptor{Name: "open", Title: "Open the selected agent"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "open", Title: "Open the selected agent"}, func(session conversation.Card, _ string) error {
 			b.pane.picker.List().Do(base.Activate)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "pin", Aliases: []string{"favorite"}, Title: "Pin or unpin the selected agent"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "pin", Aliases: []string{"favorite"}, Title: "Pin or unpin the selected agent"}, func(session conversation.Card, _ string) error {
 			b.toggleSessionFavorite(session)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "rename", Title: "Rename the selected agent", Arguments: extensions.Optional("[title]")}, func(session conversation.Session, title string) error {
+		{extensions.CommandDescriptor{Name: "rename", Title: "Rename the selected agent", Arguments: extensions.Optional("[title]")}, func(session conversation.Card, title string) error {
 			b.rename(session, title)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "stop", Title: "Stop the selected agent"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "stop", Title: "Stop the selected agent"}, func(session conversation.Card, _ string) error {
 			request, ok := b.pane.stopTarget(session)
 			if !ok {
 				return errors.New("the selected agent has no run to stop")
@@ -155,17 +155,17 @@ func (a *app) selectedAgentCommands(d *agentDashboard) []localCommand {
 			d.stopRun(session, request)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "delete", Title: "Delete the selected agent"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "delete", Title: "Delete the selected agent"}, func(session conversation.Card, _ string) error {
 			if session.Activity != protocol.SessionStatusIdle {
 				return errors.New("wait for the selected agent to become idle")
 			}
 			b.openSessionDelete(session)
 			return nil
 		}},
-		{extensions.CommandDescriptor{Name: "copy-last", Title: "Copy the last reply of the selected agent"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "copy-last", Title: "Copy the last reply of the selected agent"}, func(session conversation.Card, _ string) error {
 			return a.copyLastAssistant(session.Key(), d.notices)
 		}},
-		{extensions.CommandDescriptor{Name: "queue", Title: "See the replies waiting for the selected agent"}, func(session conversation.Session, _ string) error {
+		{extensions.CommandDescriptor{Name: "queue", Title: "See the replies waiting for the selected agent"}, func(session conversation.Card, _ string) error {
 			var rows []string
 			for i, prompt := range a.queue.View(session.ID).Waiting {
 				rows = append(rows, fmt.Sprintf("%d. %s", i+1, prompt.Message.Text))

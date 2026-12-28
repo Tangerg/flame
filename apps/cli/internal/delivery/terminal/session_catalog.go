@@ -10,7 +10,7 @@ import (
 )
 
 type sessionCatalog struct {
-	items     []conversation.Session
+	items     []conversation.Card
 	traversal pagination.Traversal
 }
 

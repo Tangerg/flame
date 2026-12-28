@@ -1,18 +1,15 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
-  Button,
-  InlineDiff,
+  EditList,
+  type EditItem,
+  type EditLine,
   Notice,
   Disclosure,
   Metadata,
-  RecordButton,
-  RecordGroup,
-  RecordSummary,
   Select,
   SkeletonText,
 } from "@flame/ui";
-import * as token from "@flame/ui/tokens.stylex";
 import {
   DEFAULT_PARAGRAPH_STYLE,
   PARAGRAPH_STYLES,
@@ -38,101 +35,31 @@ import type { LiveEditor } from "./live";
 import { shownText } from "./sheets-grid";
 import { chartText, frameText, type SlideTarget } from "./slides-presentation";
 
-type ChangeLine = { label?: string; original: string; revised: string };
-// A change locates its target only when the shown revision still has it.
-type ChangeItem<Target> = {
-  key: string;
-  title: string;
-  status?: string;
-  lines: ChangeLine[];
-  target?: Target;
-};
-
-const MUTED = { color: token.color.muted };
-const ROW = {
-  paddingInline: token.rowInset.inline,
-  paddingBlock: token.layout.rowPadding,
-};
-
-function ChangeRow<Target>({
-  item,
-  onOpen,
-  t,
-}: {
-  item: ChangeItem<Target>;
-  onOpen(target: Target): void;
-  t: Translate;
-}) {
-  const description = item.lines
-    .map(({ label, original, revised }) =>
-      [
-        label,
-        original && revised && original !== revised
-          ? t("changes.comparison", { original, revised })
-          : original || revised,
-      ]
-        .filter(Boolean)
-        .join(" "),
-    )
-    .join("\n");
-  const summary = (
-    <RecordSummary
-      title={item.title}
-      status={item.status && <span style={MUTED}>{item.status}</span>}
-      description={
-        item.lines.length > 0 &&
-        item.lines.map((line, index) => (
-          <span key={index} style={{ display: "block" }}>
-            {line.label && <span style={MUTED}>{line.label} </span>}
-            <InlineDiff original={line.original} revised={line.revised} />
-          </span>
-        ))
-      }
-    />
-  );
-  const target = item.target;
-  return target === undefined ? (
-    <div style={ROW}>{summary}</div>
-  ) : (
-    <RecordButton
-      aria-label={[item.title, item.status].filter(Boolean).join(" · ")}
-      aria-description={description || undefined}
-      onClick={() => onOpen(target)}
-    >
-      {summary}
-    </RecordButton>
-  );
-}
-
 function ChangeList<Target>({
   items,
   onOpen,
   t,
 }: {
-  items: ChangeItem<Target>[];
+  items: EditItem<Target>[];
   onOpen(target: Target): void;
   t: Translate;
 }) {
-  const [limit, setLimit] = useState<number>(LIMITS.pageSize);
   if (!items.length) return <Metadata>{t("changes.none")}</Metadata>;
   return (
-    <>
-      <RecordGroup variant="list" aria-label={t("changes.title")}>
-        {items.slice(0, limit).map((item) => (
-          <ChangeRow key={item.key} item={item} onOpen={onOpen} t={t} />
-        ))}
-      </RecordGroup>
-      {items.length > limit && (
-        <Button
-          onClick={() => setLimit(limit + LIMITS.pageSize)}
-          variant="ghost"
-        >
-          {t("changes.more", {
-            count: Math.min(LIMITS.pageSize, items.length - limit),
-          })}
-        </Button>
-      )}
-    </>
+    <EditList
+      label={t("changes.title")}
+      items={items}
+      describe={(original, revised) =>
+        original && revised
+          ? t("changes.comparison", { original, revised })
+          : original || revised
+      }
+      page={{
+        size: LIMITS.pageSize,
+        label: (count) => t("changes.more", { count }),
+      }}
+      onOpen={onOpen}
+    />
   );
 }
 
@@ -201,7 +128,7 @@ export function RevisionChanges<T, Operation>({
   );
 }
 
-const textLine = (original: string, revised: string): ChangeLine[] =>
+const textLine = (original: string, revised: string): EditLine[] =>
   original === revised ? [] : [{ original, revised }];
 
 function elementItem(
@@ -209,7 +136,7 @@ function elementItem(
   title: string,
   change: ElementChange,
   t: Translate,
-): ChangeItem<SlideTarget> {
+): EditItem<SlideTarget> {
   const { element } = change;
   const key = `${slide} ${element.id}`;
   const named = `${title} · ${element.name || t(`slides.kind.${element.kind}`)}`;
@@ -267,7 +194,7 @@ function elementItem(
 function slideItems(
   change: SlideChange,
   t: Translate,
-): ChangeItem<SlideTarget>[] {
+): EditItem<SlideTarget>[] {
   const { slide, status } = change;
   const title = [
     t("slides.slide", { number: slide.number }),
@@ -351,7 +278,7 @@ export function SheetChanges({
     () =>
       compareSheets(before, after).flatMap(({ sheet, cells }) => {
         const shown = after.sheets.some((entry) => entry.id === sheet.id);
-        return cells.map((cell): ChangeItem<CellTarget> => {
+        return cells.map((cell): EditItem<CellTarget> => {
           const lines = textLine(cellText(cell.before), cellText(cell.after));
           return {
             key: `${sheet.id}!${cell.ref}`,
@@ -383,7 +310,7 @@ function styleLine(
   before: BlockView,
   after: BlockView,
   t: Translate,
-): ChangeLine[] {
+): EditLine[] {
   if (before.kind !== "paragraph" || after.kind !== "paragraph") return [];
   const was = styleOf(before.style);
   const now = styleOf(after.style);
@@ -417,7 +344,7 @@ export function BlockChanges({
       ...numberedParagraphs(after.blocks),
     ]);
     return compareBlocks(before, after).map(
-      (change, index): ChangeItem<string> => {
+      (change, index): EditItem<string> => {
         const { block } = change;
         const key = String(index);
         const number = numbers.get(block);

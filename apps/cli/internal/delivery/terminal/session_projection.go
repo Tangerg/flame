@@ -160,8 +160,8 @@ func (l *sessionLifecycle) adopt(view conversation.View) {
 }
 
 // displayTitle names a session without a title by what the user wrote for it.
-func displayTitle(session conversation.Session, written ...string) string {
-	return cmp.Or(statusLineText(session.Title), cmp.Or(written...), "Untitled")
+func displayTitle(title string, written ...string) string {
+	return cmp.Or(statusLineText(title), cmp.Or(written...), "Untitled")
 }
 
 func (a *app) presentSession(changed bool) {

@@ -14,6 +14,10 @@ import {
   ProviderSettings,
   testOf,
 } from "../../../../../plugins/providers/component/settings";
+import {
+  readRuntimeSessionSummaries,
+  readRuntimeSessionSummary,
+} from "@/features/agent/adapters/runtimeSessionSummary";
 import { readModelCatalog } from "@/features/providers/adapters/runtimeDataProviders";
 import { installationTarget } from "@/features/plugins/adapters/packages";
 import { createProviderGate, type ModelCatalogFault } from "./fakeProvider";
@@ -494,13 +498,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       });
       const configured = await fixture.client.sessions.setDefaults({
         sessionId,
-        version: session.defaults.version,
+        version: session.card.defaults.version,
         model,
         maxModelCalls: 3,
       });
       expect(configured).toEqual({ version: expect.any(String), model, maxModelCalls: 3 });
       await nextSingleSessionChange(events, "settings", sessionId);
-      expect(configured.version).not.toBe(session.defaults.version);
+      expect(configured.version).not.toBe(session.card.defaults.version);
+      const listed = (await readRuntimeSessionSummaries(fixture.client)).find(
+        ({ id }) => id === sessionId,
+      );
+      expect(listed?.defaults).toEqual(configured);
+      expect(await readRuntimeSessionSummary(fixture.client, sessionId)).toEqual(listed);
       const started = await fixture.client.runs.start({
         target: await fixture.startTarget(asSessionId(session.card.session.id)),
         input: [{ kind: "text", text: "E2E_REASONING_SELECTION reach the provider." }],
@@ -529,8 +538,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
         outcome: { kind: "completed" },
       });
       await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
-        defaults: { ...clearedLimit, model },
-        card: { session: { version: session.card.session.version } },
+        card: {
+          defaults: { ...clearedLimit, model },
+          session: { version: session.card.session.version },
+        },
       });
       const cleared = await fixture.client.sessions.setDefaults({
         sessionId,
@@ -539,9 +550,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       });
       expect(cleared).toEqual({ version: expect.any(String) });
       const refreshed = await fixture.client.sessions.get(sessionId);
-      expect(refreshed.defaults).toEqual(cleared);
-      expect(refreshed.defaults.model?.reasoningEffort).toBe(
-        session.defaults.model?.reasoningEffort,
+      expect(refreshed.card.defaults).toEqual(cleared);
+      const page = await fixture.client.sessions.list({ idPrefix: sessionId });
+      expect(page.items).toEqual([refreshed.card]);
+      expect(refreshed.card.defaults.model?.reasoningEffort).toBe(
+        session.card.defaults.model?.reasoningEffort,
       );
       await expect(
         fixture.client.runs.get({
@@ -567,7 +580,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     const model = { provider: "openai-compatible", model: "e2e-model", reasoningEffort: "medium" };
     const opening = { workspaceId: fixture.workspaceId, model };
     const created = await fixture.client.sessions.create(opening);
-    expect(created.defaults.model).toEqual(model);
+    expect(created.card.defaults.model).toEqual(model);
 
     const first = await fixture.client.runs.start({
       target: { kind: "new", opening },
@@ -578,7 +591,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       outcome: { kind: "completed" },
       model,
     });
-    const { defaults } = await fixture.client.sessions.get(sessionId);
+    const {
+      card: { defaults },
+    } = await fixture.client.sessions.get(sessionId);
     expect(defaults.model).toEqual(model);
     const changed = await fixture.client.sessions.setDefaults({
       sessionId,
@@ -599,7 +614,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       model: changed.model,
     });
     await expect(fixture.client.sessions.get(sessionId)).resolves.toMatchObject({
-      defaults: changed,
+      card: { defaults: changed },
     });
   });
 

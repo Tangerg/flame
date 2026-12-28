@@ -37,7 +37,23 @@ func (l ListShellsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("sessionId", l.SessionID),
+		identity("sessionId", l.SessionID),
+		maxLength("sessionId", l.SessionID, 256),
 	)
+	if object.present("runId") {
+		violations.add(
+			nonEmptyText("runId", l.RunID),
+			identity("runId", l.RunID),
+			maxLength("runId", l.RunID, 256),
+		)
+	}
+	if object.present("shellId") {
+		violations.add(
+			nonEmptyText("shellId", l.ShellID),
+			identity("shellId", l.ShellID),
+			maxLength("shellId", l.ShellID, 256),
+		)
+	}
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
@@ -87,10 +103,27 @@ func (r ReleaseShellRequest) validateWire(object wireObject) []FieldError {
 
 func (l ListTrajectoryRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("runId") {
+		violations.add(
+			nonEmptyText("runId", l.RunID),
+			identity("runId", l.RunID),
+			maxLength("runId", l.RunID, 256),
+		)
+	}
+	if object.present("itemId") {
+		violations.add(
+			nonEmptyText("itemId", l.ItemID),
+			identity("itemId", l.ItemID),
+			maxLength("itemId", l.ItemID, 256),
+		)
+	}
 	violations.add(
 		nonEmptyText("sessionId", l.SessionID),
 		identity("sessionId", l.SessionID),
 		maxLength("sessionId", l.SessionID, 256),
+		nonEmptyText("historyId", l.HistoryID),
+		identity("historyId", l.HistoryID),
+		maxLength("historyId", l.HistoryID, 256),
 	)
 	if object.present("limit") {
 		violations.add(
@@ -103,10 +136,29 @@ func (l ListTrajectoryRequest) validateWire(object wireObject) []FieldError {
 			maxLength("cursor", l.Cursor, 65536),
 		)
 	}
+	violations.add(
+		requiredWhen(object.isTrue("includeChildren"), "runId", object),
+	)
 	return violations
 }
 
 func (s SetSessionDefaultsRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", s.SessionID),
+		identity("sessionId", s.SessionID),
+		maxLength("sessionId", s.SessionID, 256),
+		nonEmptyText("version", s.Version),
+	)
+	if s.MaxModelCalls.value != nil {
+		violations.add(
+			positiveNumber("maxModelCalls", *s.MaxModelCalls.value),
+		)
+	}
+	return violations
+}
+
+func (s SetFavoriteRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("sessionId", s.SessionID),
@@ -119,21 +171,29 @@ func (s SetSessionDefaultsRequest) validateWire(object wireObject) []FieldError 
 
 func (l ListSessionsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("search") {
-		violations.add(
-			maxLength("search", l.Search, 1024),
-		)
-	}
 	if object.present("projectId") {
 		violations.add(
+			nonEmptyText("projectId", l.ProjectID),
 			identity("projectId", l.ProjectID),
 			maxLength("projectId", l.ProjectID, 256),
+		)
+	}
+	if object.present("workspaceId") {
+		violations.add(
+			nonEmptyText("workspaceId", l.WorkspaceID),
+			identity("workspaceId", l.WorkspaceID),
+			maxLength("workspaceId", l.WorkspaceID, 256),
 		)
 	}
 	if object.present("idPrefix") {
 		violations.add(
 			identity("idPrefix", l.IDPrefix),
 			maxLength("idPrefix", l.IDPrefix, 256),
+		)
+	}
+	if object.present("search") {
+		violations.add(
+			maxLength("search", l.Search, 1024),
 		)
 	}
 	if object.present("limit") {
@@ -167,14 +227,14 @@ func (g GetSessionSnapshotRequest) validateWire(object wireObject) []FieldError 
 		identity("sessionId", g.SessionID),
 		maxLength("sessionId", g.SessionID, 256),
 	)
-	if object.present("itemBytes") {
-		violations.add(
-			positiveNumber("itemBytes", *g.ItemBytes),
-		)
-	}
 	if object.present("itemLimit") {
 		violations.add(
 			positiveNumber("itemLimit", *g.ItemLimit),
+		)
+	}
+	if object.present("itemBytes") {
+		violations.add(
+			positiveNumber("itemBytes", *g.ItemBytes),
 		)
 	}
 	return violations
@@ -187,14 +247,14 @@ func (w WatchSessionRequest) validateWire(object wireObject) []FieldError {
 		identity("sessionId", w.SessionID),
 		maxLength("sessionId", w.SessionID, 256),
 	)
-	if object.present("itemBytes") {
-		violations.add(
-			positiveNumber("itemBytes", *w.ItemBytes),
-		)
-	}
 	if object.present("itemLimit") {
 		violations.add(
 			positiveNumber("itemLimit", *w.ItemLimit),
+		)
+	}
+	if object.present("itemBytes") {
+		violations.add(
+			positiveNumber("itemBytes", *w.ItemBytes),
 		)
 	}
 	return violations
@@ -204,12 +264,14 @@ func (c CreateSessionRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("projectId") {
 		violations.add(
+			nonEmptyText("projectId", c.ProjectID),
 			identity("projectId", c.ProjectID),
 			maxLength("projectId", c.ProjectID, 256),
 		)
 	}
 	if object.present("workspaceId") {
 		violations.add(
+			nonEmptyText("workspaceId", c.WorkspaceID),
 			identity("workspaceId", c.WorkspaceID),
 			maxLength("workspaceId", c.WorkspaceID, 256),
 		)
@@ -231,13 +293,13 @@ func (u UpdateSessionRequest) validateWire(object wireObject) []FieldError {
 func (d DeleteSessionRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		nonEmptyText("version", d.Version),
 		nonEmptyText("sessionId", d.SessionID),
 		identity("sessionId", d.SessionID),
 		maxLength("sessionId", d.SessionID, 256),
 		nonEmptyText("historyId", d.HistoryID),
 		identity("historyId", d.HistoryID),
 		maxLength("historyId", d.HistoryID, 256),
-		nonEmptyText("version", d.Version),
 	)
 	return violations
 }
@@ -245,30 +307,32 @@ func (d DeleteSessionRequest) validateWire(object wireObject) []FieldError {
 func (a AcknowledgeEffectsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		nonEmptyItems("effectIds", a.EffectIDs),
+		uniqueItems("effectIds", a.EffectIDs),
 		nonEmptyText("sessionId", a.SessionID),
 		identity("sessionId", a.SessionID),
 		maxLength("sessionId", a.SessionID, 256),
 		nonEmptyText("historyId", a.HistoryID),
 		identity("historyId", a.HistoryID),
 		maxLength("historyId", a.HistoryID, 256),
-		nonEmptyItems("effectIds", a.EffectIDs),
-		uniqueItems("effectIds", a.EffectIDs),
 	)
 	return violations
 }
 
 func (h HistoryProposal) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	violations.add(
-		nonEmptyText("sessionId", h.SessionID),
-		nonEmptyText("historyId", h.HistoryID),
-	)
 	if object.present("sourceVersion") {
 		violations.add(
 			nonEmptyText("sourceVersion", h.SourceVersion),
 		)
 	}
 	violations.add(
+		nonEmptyText("sessionId", h.SessionID),
+		identity("sessionId", h.SessionID),
+		maxLength("sessionId", h.SessionID, 256),
+		nonEmptyText("historyId", h.HistoryID),
+		identity("historyId", h.HistoryID),
+		maxLength("historyId", h.HistoryID, 256),
 		requiredWhen(object.equals("kind", "fork"), "destination", object),
 		forbiddenWhen(object.equals("kind", "fork"), "scope", object),
 		requiredWhen(object.equals("kind", "rollback"), "scope", object),
@@ -292,7 +356,11 @@ func (e ExportHistoryRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("sessionId", e.SessionID),
+		identity("sessionId", e.SessionID),
+		maxLength("sessionId", e.SessionID, 256),
 		nonEmptyText("historyId", e.HistoryID),
+		identity("historyId", e.HistoryID),
+		maxLength("historyId", e.HistoryID, 256),
 	)
 	return violations
 }
@@ -414,6 +482,14 @@ func (r RespondRunRequest) validateWire(object wireObject) []FieldError {
 			nonEmptyItems("input", r.Input),
 		)
 	}
+	violations.add(
+		nonEmptyText("sessionId", r.SessionID),
+		identity("sessionId", r.SessionID),
+		maxLength("sessionId", r.SessionID, 256),
+		nonEmptyText("historyId", r.HistoryID),
+		identity("historyId", r.HistoryID),
+		maxLength("historyId", r.HistoryID, 256),
+	)
 	return violations
 }
 
@@ -423,12 +499,6 @@ func (c CancelRunRequest) validateWire(object wireObject) []FieldError {
 		nonEmptyText("runId", c.RunID),
 		identity("runId", c.RunID),
 		maxLength("runId", c.RunID, 256),
-		nonEmptyText("sessionId", c.SessionID),
-		identity("sessionId", c.SessionID),
-		maxLength("sessionId", c.SessionID, 256),
-		nonEmptyText("historyId", c.HistoryID),
-		identity("historyId", c.HistoryID),
-		maxLength("historyId", c.HistoryID, 256),
 		nonEmptyText("condition", c.Condition),
 	)
 	if object.present("reason") {
@@ -436,6 +506,14 @@ func (c CancelRunRequest) validateWire(object wireObject) []FieldError {
 			maxLength("reason", c.Reason, 1024),
 		)
 	}
+	violations.add(
+		nonEmptyText("sessionId", c.SessionID),
+		identity("sessionId", c.SessionID),
+		maxLength("sessionId", c.SessionID, 256),
+		nonEmptyText("historyId", c.HistoryID),
+		identity("historyId", c.HistoryID),
+		maxLength("historyId", c.HistoryID, 256),
+	)
 	return violations
 }
 
@@ -447,6 +525,12 @@ func (s SteerRunRequest) validateWire(object wireObject) []FieldError {
 		maxLength("rootRunId", s.RootRunID, 256),
 		nonEmptyText("condition", s.Condition),
 		nonEmptyItems("input", s.Input),
+		nonEmptyText("sessionId", s.SessionID),
+		identity("sessionId", s.SessionID),
+		maxLength("sessionId", s.SessionID, 256),
+		nonEmptyText("historyId", s.HistoryID),
+		identity("historyId", s.HistoryID),
+		maxLength("historyId", s.HistoryID, 256),
 	)
 	return violations
 }
@@ -471,24 +555,28 @@ func (l ListRunsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("sessionId") {
 		violations.add(
+			nonEmptyText("sessionId", l.SessionID),
 			identity("sessionId", l.SessionID),
 			maxLength("sessionId", l.SessionID, 256),
 		)
 	}
 	if object.present("historyId") {
 		violations.add(
+			nonEmptyText("historyId", l.HistoryID),
 			identity("historyId", l.HistoryID),
 			maxLength("historyId", l.HistoryID, 256),
 		)
 	}
 	if object.present("rootRunId") {
 		violations.add(
+			nonEmptyText("rootRunId", l.RootRunID),
 			identity("rootRunId", l.RootRunID),
 			maxLength("rootRunId", l.RootRunID, 256),
 		)
 	}
 	if object.present("parentRunId") {
 		violations.add(
+			nonEmptyText("parentRunId", l.ParentRunID),
 			identity("parentRunId", l.ParentRunID),
 			maxLength("parentRunId", l.ParentRunID, 256),
 		)
@@ -510,6 +598,9 @@ func (l ListRunsRequest) validateWire(object wireObject) []FieldError {
 			maxLength("cursor", l.Cursor, 65536),
 		)
 	}
+	violations.add(
+		requiredWhen(object.present("historyId"), "sessionId", object),
+	)
 	return violations
 }
 
@@ -519,6 +610,12 @@ func (g GetModelCallRequest) validateWire(object wireObject) []FieldError {
 		nonEmptyText("callId", g.CallID),
 		identity("callId", g.CallID),
 		maxLength("callId", g.CallID, 256),
+		nonEmptyText("sessionId", g.SessionID),
+		identity("sessionId", g.SessionID),
+		maxLength("sessionId", g.SessionID, 256),
+		nonEmptyText("historyId", g.HistoryID),
+		identity("historyId", g.HistoryID),
+		maxLength("historyId", g.HistoryID, 256),
 	)
 	return violations
 }
@@ -527,12 +624,21 @@ func (l ListRequestsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("sessionId") {
 		violations.add(
+			nonEmptyText("sessionId", l.SessionID),
 			identity("sessionId", l.SessionID),
 			maxLength("sessionId", l.SessionID, 256),
 		)
 	}
+	if object.present("historyId") {
+		violations.add(
+			nonEmptyText("historyId", l.HistoryID),
+			identity("historyId", l.HistoryID),
+			maxLength("historyId", l.HistoryID, 256),
+		)
+	}
 	if object.present("rootRunId") {
 		violations.add(
+			nonEmptyText("rootRunId", l.RootRunID),
 			identity("rootRunId", l.RootRunID),
 			maxLength("rootRunId", l.RootRunID, 256),
 		)
@@ -548,6 +654,9 @@ func (l ListRequestsRequest) validateWire(object wireObject) []FieldError {
 			maxLength("cursor", l.Cursor, 65536),
 		)
 	}
+	violations.add(
+		requiredWhen(object.present("historyId"), "sessionId", object),
+	)
 	return violations
 }
 
@@ -555,6 +664,12 @@ func (g GetRequestRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("requestId", g.RequestID),
+		nonEmptyText("sessionId", g.SessionID),
+		identity("sessionId", g.SessionID),
+		maxLength("sessionId", g.SessionID, 256),
+		nonEmptyText("historyId", g.HistoryID),
+		identity("historyId", g.HistoryID),
+		maxLength("historyId", g.HistoryID, 256),
 	)
 	return violations
 }
@@ -564,17 +679,46 @@ func (p PreviewRequest) validateWire(object wireObject) []FieldError {
 	violations.add(
 		nonEmptyText("requestId", p.RequestID),
 		nonEmptyText("condition", p.Condition),
+		nonEmptyText("sessionId", p.SessionID),
+		identity("sessionId", p.SessionID),
+		maxLength("sessionId", p.SessionID, 256),
+		nonEmptyText("historyId", p.HistoryID),
+		identity("historyId", p.HistoryID),
+		maxLength("historyId", p.HistoryID, 256),
+	)
+	return violations
+}
+
+func (g GetItemRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", g.SessionID),
+		identity("sessionId", g.SessionID),
+		maxLength("sessionId", g.SessionID, 256),
+		nonEmptyText("historyId", g.HistoryID),
+		identity("historyId", g.HistoryID),
+		maxLength("historyId", g.HistoryID, 256),
 	)
 	return violations
 }
 
 func (l ListItemsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("itemBytes") {
+	if object.present("runId") {
 		violations.add(
-			positiveNumber("itemBytes", *l.ItemBytes),
+			nonEmptyText("runId", l.RunID),
+			identity("runId", l.RunID),
+			maxLength("runId", l.RunID, 256),
 		)
 	}
+	violations.add(
+		nonEmptyText("sessionId", l.SessionID),
+		identity("sessionId", l.SessionID),
+		maxLength("sessionId", l.SessionID, 256),
+		nonEmptyText("historyId", l.HistoryID),
+		identity("historyId", l.HistoryID),
+		maxLength("historyId", l.HistoryID, 256),
+	)
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
@@ -584,6 +728,11 @@ func (l ListItemsRequest) validateWire(object wireObject) []FieldError {
 	if object.present("cursor") {
 		violations.add(
 			maxLength("cursor", l.Cursor, 65536),
+		)
+	}
+	if object.present("itemBytes") {
+		violations.add(
+			positiveNumber("itemBytes", *l.ItemBytes),
 		)
 	}
 	return violations
@@ -591,6 +740,27 @@ func (l ListItemsRequest) validateWire(object wireObject) []FieldError {
 
 func (l ListResultsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("sessionId") {
+		violations.add(
+			nonEmptyText("sessionId", l.SessionID),
+			identity("sessionId", l.SessionID),
+			maxLength("sessionId", l.SessionID, 256),
+		)
+	}
+	if object.present("historyId") {
+		violations.add(
+			nonEmptyText("historyId", l.HistoryID),
+			identity("historyId", l.HistoryID),
+			maxLength("historyId", l.HistoryID, 256),
+		)
+	}
+	if object.present("runId") {
+		violations.add(
+			nonEmptyText("runId", l.RunID),
+			identity("runId", l.RunID),
+			maxLength("runId", l.RunID, 256),
+		)
+	}
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
@@ -602,6 +772,23 @@ func (l ListResultsRequest) validateWire(object wireObject) []FieldError {
 			maxLength("cursor", l.Cursor, 65536),
 		)
 	}
+	violations.add(
+		requiredWhen(object.present("historyId"), "sessionId", object),
+		requiredWhen(object.present("runId"), "sessionId", object),
+	)
+	return violations
+}
+
+func (g GetInputRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", g.SessionID),
+		identity("sessionId", g.SessionID),
+		maxLength("sessionId", g.SessionID, 256),
+		nonEmptyText("historyId", g.HistoryID),
+		identity("historyId", g.HistoryID),
+		maxLength("historyId", g.HistoryID, 256),
+	)
 	return violations
 }
 
@@ -617,6 +804,27 @@ func (c CreateTaskRequest) validateWire(object wireObject) []FieldError {
 
 func (l ListTasksRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("sourceId") {
+		violations.add(
+			nonEmptyText("sourceId", l.SourceID),
+			identity("sourceId", l.SourceID),
+			maxLength("sourceId", l.SourceID, 256),
+		)
+	}
+	if object.present("workspaceId") {
+		violations.add(
+			nonEmptyText("workspaceId", l.WorkspaceID),
+			identity("workspaceId", l.WorkspaceID),
+			maxLength("workspaceId", l.WorkspaceID, 256),
+		)
+	}
+	if object.present("taskId") {
+		violations.add(
+			nonEmptyText("taskId", l.TaskID),
+			identity("taskId", l.TaskID),
+			maxLength("taskId", l.TaskID, 256),
+		)
+	}
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
@@ -650,6 +858,20 @@ func (h HandoffRequest) validateWire(object wireObject) []FieldError {
 
 func (l ListWorkspacesRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("projectId") {
+		violations.add(
+			nonEmptyText("projectId", l.ProjectID),
+			identity("projectId", l.ProjectID),
+			maxLength("projectId", l.ProjectID, 256),
+		)
+	}
+	if object.present("workspaceId") {
+		violations.add(
+			nonEmptyText("workspaceId", l.WorkspaceID),
+			identity("workspaceId", l.WorkspaceID),
+			maxLength("workspaceId", l.WorkspaceID, 256),
+		)
+	}
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
@@ -765,6 +987,16 @@ func (r ReadFileRequest) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("mode", "raw"), "byteLimit", object),
 		forbiddenWhen(object.equals("mode", "raw"), "fromEnd", object),
 		forbiddenWhen(object.isTrue("fromEnd"), "firstLine", object),
+	)
+	return violations
+}
+
+func (w WatchRuntimeRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyItems("topics", w.Topics),
+		maxItems("topics", w.Topics, 32),
+		uniqueItems("topics", w.Topics),
 	)
 	return violations
 }
@@ -913,6 +1145,8 @@ func (u UpdateMCPServerRequest) validateWire(object wireObject) []FieldError {
 		)
 	}
 	violations.add(
+		textPattern("server", u.Server, wirePattern9),
+		nonEmptyText("version", u.Version),
 		requiredAnyWhen(true, []string{"description", "enabled", "connection", "handshakeMs"}, object),
 	)
 	return violations
@@ -998,6 +1232,22 @@ func (s SealRealmRequest) validateWire(object wireObject) []FieldError {
 
 func (c CallPluginRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	violations.add(
+		nonEmptyText("operation", c.Operation),
+		identity("operation", c.Operation),
+		maxLength("operation", c.Operation, 256),
+	)
+	if object.present("target.scope") {
+		violations.add(
+			nonEmptyText("target.scope", c.Target.Scope),
+		)
+	}
+	if object.present("target.reference") {
+		violations.add(
+			nonEmptyText("target.reference", c.Target.Reference),
+			identity("target.reference", c.Target.Reference),
+		)
+	}
 	violations.add(
 		nonEmptyText("operation", c.Operation),
 		identity("operation", c.Operation),
@@ -1139,6 +1389,11 @@ func (l ListRetentionRequest) validateWire(object wireObject) []FieldError {
 			textPattern("installationId", l.InstallationID, wirePattern0),
 		)
 	}
+	if object.present("realmId") {
+		violations.add(
+			nonEmptyText("realmId", string(l.RealmID)),
+		)
+	}
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
@@ -1223,6 +1478,9 @@ func (s SelectPluginRequest) validateWire(object wireObject) []FieldError {
 		textPattern("installationId", s.InstallationID, wirePattern0),
 		nonEmptyText("version", s.Version),
 		textPattern("release", s.Release, wirePattern5),
+		textPattern("installationId", s.InstallationID, wirePattern6),
+		textPattern("installationId", s.InstallationID, wirePattern0),
+		textPattern("release", s.Release, wirePattern5),
 	)
 	return violations
 }
@@ -1233,6 +1491,9 @@ func (s SetPluginManagementRequest) validateWire(object wireObject) []FieldError
 		textPattern("installationId", s.InstallationID, wirePattern6),
 		textPattern("installationId", s.InstallationID, wirePattern0),
 		nonEmptyText("version", s.Version),
+		textPattern("release", s.Release, wirePattern5),
+		textPattern("installationId", s.InstallationID, wirePattern6),
+		textPattern("installationId", s.InstallationID, wirePattern0),
 		textPattern("release", s.Release, wirePattern5),
 	)
 	return violations
@@ -1245,6 +1506,9 @@ func (s SetPluginReleaseTrackingRequest) validateWire(object wireObject) []Field
 		textPattern("installationId", s.InstallationID, wirePattern0),
 		nonEmptyText("version", s.Version),
 		textPattern("release", s.Release, wirePattern5),
+		textPattern("installationId", s.InstallationID, wirePattern6),
+		textPattern("installationId", s.InstallationID, wirePattern0),
+		textPattern("release", s.Release, wirePattern5),
 	)
 	return violations
 }
@@ -1255,6 +1519,9 @@ func (c ConfigurePluginRequest) validateWire(object wireObject) []FieldError {
 		textPattern("installationId", c.InstallationID, wirePattern6),
 		textPattern("installationId", c.InstallationID, wirePattern0),
 		nonEmptyText("version", c.Version),
+		textPattern("release", c.Release, wirePattern5),
+		textPattern("installationId", c.InstallationID, wirePattern6),
+		textPattern("installationId", c.InstallationID, wirePattern0),
 		textPattern("release", c.Release, wirePattern5),
 		requiredAnyWhen(true, []string{"inputs", "skills"}, object),
 	)
@@ -1267,6 +1534,9 @@ func (s SetPluginEnablementRequest) validateWire(object wireObject) []FieldError
 		textPattern("installationId", s.InstallationID, wirePattern6),
 		textPattern("installationId", s.InstallationID, wirePattern0),
 		nonEmptyText("version", s.Version),
+		textPattern("release", s.Release, wirePattern5),
+		textPattern("installationId", s.InstallationID, wirePattern6),
+		textPattern("installationId", s.InstallationID, wirePattern0),
 		textPattern("release", s.Release, wirePattern5),
 	)
 	return violations
@@ -1304,8 +1574,16 @@ func (l ListRulesRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("sessionId") {
 		violations.add(
+			nonEmptyText("sessionId", l.SessionID),
 			identity("sessionId", l.SessionID),
 			maxLength("sessionId", l.SessionID, 256),
+		)
+	}
+	if object.present("workspaceId") {
+		violations.add(
+			nonEmptyText("workspaceId", l.WorkspaceID),
+			identity("workspaceId", l.WorkspaceID),
+			maxLength("workspaceId", l.WorkspaceID, 256),
 		)
 	}
 	if object.present("limit") {
@@ -1331,6 +1609,19 @@ func (r RuleTarget) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (s SessionKey) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", s.SessionID),
+		identity("sessionId", s.SessionID),
+		maxLength("sessionId", s.SessionID, 256),
+		nonEmptyText("historyId", s.HistoryID),
+		identity("historyId", s.HistoryID),
+		maxLength("historyId", s.HistoryID, 256),
+	)
+	return violations
+}
+
 func (s StartGoalRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -1344,6 +1635,12 @@ func (s StartGoalRequest) validateWire(object wireObject) []FieldError {
 	}
 	violations.add(
 		nonEmptyText("slotVersion", s.SlotVersion),
+		nonEmptyText("sessionId", s.SessionID),
+		identity("sessionId", s.SessionID),
+		maxLength("sessionId", s.SessionID, 256),
+		nonEmptyText("historyId", s.HistoryID),
+		identity("historyId", s.HistoryID),
+		maxLength("historyId", s.HistoryID, 256),
 	)
 	return violations
 }
@@ -1356,6 +1653,12 @@ func (r ReviseGoalRequest) validateWire(object wireObject) []FieldError {
 		identity("goalId", r.GoalID),
 		maxLength("goalId", r.GoalID, 128),
 		nonEmptyText("version", r.Version),
+		nonEmptyText("sessionId", r.SessionID),
+		identity("sessionId", r.SessionID),
+		maxLength("sessionId", r.SessionID, 256),
+		nonEmptyText("historyId", r.HistoryID),
+		identity("historyId", r.HistoryID),
+		maxLength("historyId", r.HistoryID, 256),
 	)
 	return violations
 }
@@ -1367,6 +1670,12 @@ func (g GoalTarget) validateWire(object wireObject) []FieldError {
 		identity("goalId", g.GoalID),
 		maxLength("goalId", g.GoalID, 128),
 		nonEmptyText("version", g.Version),
+		nonEmptyText("sessionId", g.SessionID),
+		identity("sessionId", g.SessionID),
+		maxLength("sessionId", g.SessionID, 256),
+		nonEmptyText("historyId", g.HistoryID),
+		identity("historyId", g.HistoryID),
+		maxLength("historyId", g.HistoryID, 256),
 	)
 	return violations
 }
@@ -1452,6 +1761,20 @@ func (r RoleModel) validateWire(object wireObject) []FieldError {
 
 func (l ListToolsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("workspaceId") {
+		violations.add(
+			nonEmptyText("workspaceId", l.WorkspaceID),
+			identity("workspaceId", l.WorkspaceID),
+			maxLength("workspaceId", l.WorkspaceID, 256),
+		)
+	}
+	if object.present("sessionId") {
+		violations.add(
+			nonEmptyText("sessionId", l.SessionID),
+			identity("sessionId", l.SessionID),
+			maxLength("sessionId", l.SessionID, 256),
+		)
+	}
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *l.Limit),
@@ -1484,6 +1807,27 @@ func (i InspectToolRequest) validateWire(object wireObject) []FieldError {
 
 func (u UsageReportRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
+	if object.present("sessionId") {
+		violations.add(
+			nonEmptyText("sessionId", u.SessionID),
+			identity("sessionId", u.SessionID),
+			maxLength("sessionId", u.SessionID, 256),
+		)
+	}
+	if object.present("projectId") {
+		violations.add(
+			nonEmptyText("projectId", u.ProjectID),
+			identity("projectId", u.ProjectID),
+			maxLength("projectId", u.ProjectID, 256),
+		)
+	}
+	if object.present("runId") {
+		violations.add(
+			nonEmptyText("runId", u.RunID),
+			identity("runId", u.RunID),
+			maxLength("runId", u.RunID, 256),
+		)
+	}
 	if object.present("limit") {
 		violations.add(
 			positiveNumber("limit", *u.Limit),
@@ -1501,9 +1845,13 @@ func (u UsageReportRequest) validateWire(object wireObject) []FieldError {
 func (f FeedbackRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("sessionId", f.SessionID),
-		nonEmptyText("historyId", f.HistoryID),
 		nonEmptyText("digest", f.Digest),
+		nonEmptyText("sessionId", f.SessionID),
+		identity("sessionId", f.SessionID),
+		maxLength("sessionId", f.SessionID, 256),
+		nonEmptyText("historyId", f.HistoryID),
+		identity("historyId", f.HistoryID),
+		maxLength("historyId", f.HistoryID, 256),
 	)
 	return violations
 }
@@ -1576,6 +1924,12 @@ func (o Outcome) validateWire(object wireObject) []FieldError {
 func (r Request) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
+		nonEmptyText("sessionId", r.SessionID),
+		identity("sessionId", r.SessionID),
+		maxLength("sessionId", r.SessionID, 256),
+		nonEmptyText("historyId", r.HistoryID),
+		identity("historyId", r.HistoryID),
+		maxLength("historyId", r.HistoryID, 256),
 		requiredWhen(object.equals("kind", "approval"), "id", object),
 		requiredWhen(object.equals("kind", "approval"), "sessionId", object),
 		requiredWhen(object.equals("kind", "approval"), "historyId", object),
@@ -1849,6 +2203,7 @@ func (s SecretEdit) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("secretId") {
 		violations.add(
+			nonEmptyText("secretId", s.SecretID),
 			identity("secretId", s.SecretID),
 			maxLength("secretId", s.SecretID, 256),
 		)
@@ -2524,6 +2879,12 @@ func (g Goal) validateWire(object wireObject) []FieldError {
 		identity("goalId", g.GoalID),
 		maxLength("goalId", g.GoalID, 128),
 		nonEmptyText("version", g.Version),
+		nonEmptyText("sessionId", g.SessionID),
+		identity("sessionId", g.SessionID),
+		maxLength("sessionId", g.SessionID, 256),
+		nonEmptyText("historyId", g.HistoryID),
+		identity("historyId", g.HistoryID),
+		maxLength("historyId", g.HistoryID, 256),
 		forbiddenWhen(object.equals("status", "active"), "reason", object),
 		forbiddenWhen(object.equals("status", "completing"), "reason", object),
 		requiredWhen(object.equals("status", "paused"), "reason", object),
@@ -2559,7 +2920,6 @@ func (g GoalReason) validateWire(object wireObject) []FieldError {
 func (i Item) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("historyId", i.HistoryID),
 		nonEmptyText("revision", i.Revision),
 		nonEmptyText("ordinal", i.Ordinal),
 	)
@@ -2569,6 +2929,12 @@ func (i Item) validateWire(object wireObject) []FieldError {
 		)
 	}
 	violations.add(
+		nonEmptyText("sessionId", i.SessionID),
+		identity("sessionId", i.SessionID),
+		maxLength("sessionId", i.SessionID, 256),
+		nonEmptyText("historyId", i.HistoryID),
+		identity("historyId", i.HistoryID),
+		maxLength("historyId", i.HistoryID, 256),
 		forbiddenWhen(object.equals("state", "open"), "finishedAt", object),
 		requiredWhen(object.equals("state", "settled"), "finishedAt", object),
 		requiredWhen(object.equals("state", "failed"), "finishedAt", object),
@@ -2649,6 +3015,12 @@ func (m ModelCall) validateWire(object wireObject) []FieldError {
 		)
 	}
 	violations.add(
+		nonEmptyText("sessionId", m.SessionID),
+		identity("sessionId", m.SessionID),
+		maxLength("sessionId", m.SessionID, 256),
+		nonEmptyText("historyId", m.HistoryID),
+		identity("historyId", m.HistoryID),
+		maxLength("historyId", m.HistoryID, 256),
 		forbiddenWhen(object.equals("state", "started"), "endedAt", object),
 		forbiddenWhen(object.equals("state", "started"), "served", object),
 		forbiddenWhen(object.equals("state", "started"), "firstOutputMs", object),
@@ -2707,6 +3079,9 @@ func (s SkillDetail) validateWire(object wireObject) []FieldError {
 		nonEmptyText("version", s.Version),
 		textPattern("digest", s.Digest, wirePattern5),
 		nonEmptyText("path", s.Path),
+		nonEmptyText("id", s.ID),
+		nonEmptyText("name", s.Name),
+		nonEmptyText("version", s.Version),
 		requiredWhen(object.equals("scope", "installation"), "release", object),
 		forbiddenWhen(object.equals("scope", "installation"), "rootId", object),
 		requiredWhen(object.equals("scope", "user"), "rootId", object),
@@ -2755,6 +3130,66 @@ func (p PluginReply) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("kind", "command"), "value", object),
 		forbiddenWhen(object.equals("kind", "command"), "failure", object),
 		forbiddenWhen(object.present("value"), "failure", object),
+	)
+	return violations
+}
+
+func (t Topic) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("sessionId") {
+		violations.add(
+			nonEmptyText("sessionId", t.SessionID),
+			identity("sessionId", t.SessionID),
+			maxLength("sessionId", t.SessionID, 256),
+		)
+	}
+	if object.present("projectId") {
+		violations.add(
+			nonEmptyText("projectId", t.ProjectID),
+			identity("projectId", t.ProjectID),
+			maxLength("projectId", t.ProjectID, 256),
+		)
+	}
+	if object.present("workspaceId") {
+		violations.add(
+			nonEmptyText("workspaceId", t.WorkspaceID),
+			identity("workspaceId", t.WorkspaceID),
+			maxLength("workspaceId", t.WorkspaceID, 256),
+		)
+	}
+	if object.present("watchId") {
+		violations.add(
+			nonEmptyText("watchId", t.WatchID),
+			identity("watchId", t.WatchID),
+			maxLength("watchId", t.WatchID, 256),
+		)
+	}
+	if object.present("paths") {
+		violations.add(
+			nonEmptyItems("paths", t.Paths),
+			uniqueItems("paths", t.Paths),
+		)
+	}
+	violations.add(
+		requiredWhen(object.equals("name", "workspace"), "workspaceId", object),
+		allowedValuesWhen(object.present("watchId"), "name", object, []string{"workspace"}),
+		allowedValuesWhen(object.present("paths"), "name", object, []string{"workspace"}),
+		requiredWhen(object.equals("name", "contribution"), "source", object),
+		allowedValuesWhen(object.present("source"), "name", object, []string{"contribution"}),
+	)
+	return violations
+}
+
+func (i Invalidation) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	if object.present("changedPaths") {
+		violations.add(
+			nonEmptyItems("changedPaths", i.ChangedPaths),
+			uniqueItems("changedPaths", i.ChangedPaths),
+		)
+	}
+	violations.add(
+		allowedValuesWhen(object.present("changedPaths"), "topic.name", object, []string{"workspace"}),
 	)
 	return violations
 }
@@ -2847,22 +3282,26 @@ func (s Session) validateWire(object wireObject) []FieldError {
 		nonEmptyText("id", s.ID),
 		identity("id", s.ID),
 		maxLength("id", s.ID, 256),
+		nonEmptyText("historyId", s.HistoryID),
+		identity("historyId", s.HistoryID),
+		maxLength("historyId", s.HistoryID, 256),
 	)
 	if object.present("projectId") {
 		violations.add(
+			nonEmptyText("projectId", s.ProjectID),
 			identity("projectId", s.ProjectID),
 			maxLength("projectId", s.ProjectID, 256),
 		)
 	}
 	if object.present("workspaceId") {
 		violations.add(
+			nonEmptyText("workspaceId", s.WorkspaceID),
 			identity("workspaceId", s.WorkspaceID),
 			maxLength("workspaceId", s.WorkspaceID, 256),
 		)
 	}
 	violations.add(
 		nonEmptyText("version", s.Version),
-		nonEmptyText("historyId", s.HistoryID),
 	)
 	return violations
 }
@@ -2871,12 +3310,14 @@ func (s SessionDestination) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("projectId") {
 		violations.add(
+			nonEmptyText("projectId", s.ProjectID),
 			identity("projectId", s.ProjectID),
 			maxLength("projectId", s.ProjectID, 256),
 		)
 	}
 	if object.present("workspaceId") {
 		violations.add(
+			nonEmptyText("workspaceId", s.WorkspaceID),
 			identity("workspaceId", s.WorkspaceID),
 			maxLength("workspaceId", s.WorkspaceID, 256),
 		)
@@ -2898,6 +3339,27 @@ func (s SessionModel) validateWire(object wireObject) []FieldError {
 		violations.add(
 			identity("reasoningEffort", s.ReasoningEffort),
 			maxLength("reasoningEffort", s.ReasoningEffort, 32),
+		)
+	}
+	return violations
+}
+
+func (p Preferences) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("version", p.Version),
+	)
+	return violations
+}
+
+func (s SessionDefaults) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("version", s.Version),
+	)
+	if object.present("maxModelCalls") {
+		violations.add(
+			positiveNumber("maxModelCalls", s.MaxModelCalls),
 		)
 	}
 	return violations
@@ -2937,6 +3399,12 @@ func (t Trajectory) validateWire(object wireObject) []FieldError {
 	violations.add(
 		textPattern("format", t.Format, wirePattern12),
 		nonEmptyText("revision", t.Revision),
+		nonEmptyText("sessionId", t.SessionID),
+		identity("sessionId", t.SessionID),
+		maxLength("sessionId", t.SessionID, 256),
+		nonEmptyText("historyId", t.HistoryID),
+		identity("historyId", t.HistoryID),
+		maxLength("historyId", t.HistoryID, 256),
 	)
 	return violations
 }
@@ -3001,18 +3469,18 @@ func (r Run) validateWire(object wireObject) []FieldError {
 func (s Started) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
-		nonEmptyText("sessionId", s.SessionID),
-		identity("sessionId", s.SessionID),
-		maxLength("sessionId", s.SessionID, 256),
-		nonEmptyText("historyId", s.HistoryID),
-		identity("historyId", s.HistoryID),
-		maxLength("historyId", s.HistoryID, 256),
 		nonEmptyText("runId", s.RunID),
 		identity("runId", s.RunID),
 		maxLength("runId", s.RunID, 256),
 		nonEmptyText("userItemId", s.UserItemID),
 		identity("userItemId", s.UserItemID),
 		maxLength("userItemId", s.UserItemID, 256),
+		nonEmptyText("sessionId", s.SessionID),
+		identity("sessionId", s.SessionID),
+		maxLength("sessionId", s.SessionID, 256),
+		nonEmptyText("historyId", s.HistoryID),
+		identity("historyId", s.HistoryID),
+		maxLength("historyId", s.HistoryID, 256),
 	)
 	return violations
 }
@@ -3314,6 +3782,13 @@ func (m MCPServer) validateWire(object wireObject) []FieldError {
 			maximumNumber("toolCount", *m.ToolCount, 2048),
 		)
 	}
+	violations.add(
+		requiredWhen(object.equals("state", "ready"), "toolCount", object),
+		allowedValuesWhen(object.present("toolCount"), "state", object, []string{"ready"}),
+		requiredWhen(object.equals("state", "authorizationRequired"), "problem", object),
+		requiredWhen(object.equals("state", "failed"), "problem", object),
+		allowedValuesWhen(object.present("problem"), "state", object, []string{"authorizationRequired", "failed"}),
+	)
 	return violations
 }
 
@@ -3529,6 +4004,22 @@ func (p PluginStart) validateWire(object wireObject) []FieldError {
 			identity("target.reference", p.Target.Reference),
 		)
 	}
+	violations.add(
+		nonEmptyText("operation", p.Operation),
+		identity("operation", p.Operation),
+		maxLength("operation", p.Operation, 256),
+	)
+	if object.present("target.scope") {
+		violations.add(
+			nonEmptyText("target.scope", p.Target.Scope),
+		)
+	}
+	if object.present("target.reference") {
+		violations.add(
+			nonEmptyText("target.reference", p.Target.Reference),
+			identity("target.reference", p.Target.Reference),
+		)
+	}
 	return violations
 }
 
@@ -3709,6 +4200,7 @@ func (g GoalUsage) validateWire(object wireObject) []FieldError {
 		nonNegativeNumber("unknown", g.Unknown),
 		nonNegativeNumber("reported", g.Reported),
 		nonNegativeNumber("priced", g.Priced),
+		requiredWhen(object.present("cost"), "tokens", object),
 	)
 	return violations
 }
@@ -3822,25 +4314,23 @@ func (r RuntimeLimits) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (t Topic) validateWire(object wireObject) []FieldError {
+func (c CatalogStart) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("paths") {
-		violations.add(
-			nonEmptyItems("paths", t.Paths),
-			uniqueItems("paths", t.Paths),
-		)
-	}
+	violations.add(
+		nonEmptyItems("topics", c.Topics),
+		maxItems("topics", c.Topics, 32),
+		uniqueItems("topics", c.Topics),
+	)
 	return violations
 }
 
-func (i Invalidation) validateWire(object wireObject) []FieldError {
+func (c CatalogResync) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
-	if object.present("changedPaths") {
-		violations.add(
-			nonEmptyItems("changedPaths", i.ChangedPaths),
-			uniqueItems("changedPaths", i.ChangedPaths),
-		)
-	}
+	violations.add(
+		nonEmptyItems("topics", c.Topics),
+		maxItems("topics", c.Topics, 32),
+		uniqueItems("topics", c.Topics),
+	)
 	return violations
 }
 
@@ -3916,6 +4406,19 @@ func (d Discovered) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (e Exported) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", e.SessionID),
+		identity("sessionId", e.SessionID),
+		maxLength("sessionId", e.SessionID, 256),
+		nonEmptyText("historyId", e.HistoryID),
+		identity("historyId", e.HistoryID),
+		maxLength("historyId", e.HistoryID, 256),
+	)
+	return violations
+}
+
 func (i ItemPage) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("next") {
@@ -3961,12 +4464,54 @@ func (r ReleaseSummary) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (r RememberChoice) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		requiredWhen(object.equals("scope", "workspace"), "scopeId", object),
+		requiredWhen(object.equals("scope", "session"), "scopeId", object),
+		forbiddenWhen(object.equals("scope", "global"), "scopeId", object),
+	)
+	return violations
+}
+
+func (r ResolvedRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		requiredWhen(object.equals("resolvedBy", "owner"), "decision", object),
+		forbiddenWhen(object.equals("resolvedBy", "timeout"), "decision", object),
+		forbiddenWhen(object.equals("resolvedBy", "timeout"), "values", object),
+		forbiddenWhen(object.equals("resolvedBy", "timeout"), "reason", object),
+		forbiddenWhen(object.equals("resolvedBy", "cancel"), "decision", object),
+		forbiddenWhen(object.equals("resolvedBy", "cancel"), "values", object),
+		forbiddenWhen(object.equals("resolvedBy", "cancel"), "reason", object),
+		forbiddenWhen(object.equals("resolvedBy", "superseded"), "decision", object),
+		forbiddenWhen(object.equals("resolvedBy", "superseded"), "values", object),
+		forbiddenWhen(object.equals("resolvedBy", "superseded"), "reason", object),
+	)
+	return violations
+}
+
 func (r RestorePreview) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
 		nonEmptyText("ref", r.Ref),
 		nonEmptyText("sha256", r.SHA256),
 		nonEmptyText("workspaceId", r.WorkspaceID),
+		forbiddenWhen(object.equals("mode", "create"), "existing", object),
+		requiredWhen(object.equals("mode", "replace"), "existing", object),
+	)
+	return violations
+}
+
+func (r ResultRecord) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", r.SessionID),
+		identity("sessionId", r.SessionID),
+		maxLength("sessionId", r.SessionID, 256),
+		nonEmptyText("historyId", r.HistoryID),
+		identity("historyId", r.HistoryID),
+		maxLength("historyId", r.HistoryID, 256),
 	)
 	return violations
 }
@@ -4023,6 +4568,7 @@ func (u UsageBucket) validateWire(object wireObject) []FieldError {
 		nonNegativeNumber("unknown", u.Unknown),
 		nonNegativeNumber("reported", u.Reported),
 		nonNegativeNumber("priced", u.Priced),
+		requiredWhen(object.present("cost"), "tokens", object),
 	)
 	return violations
 }

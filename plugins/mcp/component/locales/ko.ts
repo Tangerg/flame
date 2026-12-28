@@ -46,7 +46,7 @@ export const ko: Record<string, string> = {
   "mcp.form.secret.remove": "제거",
   "mcp.form.rows.name": "이름",
   "mcp.form.rows.value": "값",
-  "mcp.form.rows.remove": "행 삭제",
+  "mcp.form.rows.remove": "{{position}}번째 행 삭제",
   "mcp.form.launch": "실행 설정",
   "mcp.form.launch.hidden":
     "저장된 인수와 변수는 다시 표시되지 않습니다. 변경하려면 새로 입력하세요.",

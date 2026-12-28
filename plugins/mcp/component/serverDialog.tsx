@@ -150,14 +150,11 @@ export function ServerDialog({
               value={fields.transport}
               disabled={isBusy}
               onValueChange={(transport) => field.enter({ transport })}
-            >
-              <SegmentedControl.Item value="http">
-                {t("mcp.transport.http")}
-              </SegmentedControl.Item>
-              <SegmentedControl.Item value="stdio">
-                {t("mcp.transport.stdio")}
-              </SegmentedControl.Item>
-            </SegmentedControl>
+              options={[
+                { value: "http", label: t("mcp.transport.http") },
+                { value: "stdio", label: t("mcp.transport.stdio") },
+              ]}
+            />
           </FormField>
         </FormRow>
       )}

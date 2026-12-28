@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { MetricTrend, Plot, type PlotRow } from "@flame/ui";
+import {
+  Button,
+  Form,
+  FormActions,
+  MetricTrend,
+  NumberMatrix,
+  Plot,
+  useNumberMatrix,
+  type PlotRow,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -25,6 +34,69 @@ function dates(locale: string) {
     const x = Date.UTC(2026, 4, 4 + index);
     return { key: String(x), x, label: date.format(x) };
   });
+}
+
+export function NumberMatrixExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [saved, setSaved] = useState(false);
+  const named = variant !== views.unnamed.id;
+  const wide = variant === views.scrolling.id;
+  const days = dates(locale);
+  const matrix = useNumberMatrix(
+    wide
+      ? {
+          rows: [copy.passengers, copy.bikes, copy.luggage],
+          columns: days.map(({ label }, index) => ({
+            name: label,
+            values: [trips[index]!.passengers, trips[index]!.bikes, null],
+          })),
+        }
+      : {
+          rows: days.slice(0, 4).map(({ label }, index) => (named || index !== 2 ? label : "")),
+          columns: [
+            { name: copy.passengers, values: trips.slice(0, 4).map((trip) => trip.passengers) },
+            { name: named ? copy.bikes : "", values: [24, null, 0, 7] },
+          ],
+        },
+  );
+  const readOnly = variant === views.readOnly.id;
+  return (
+    <Form
+      onChange={() => setSaved(false)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = matrix.read();
+        setSaved(!!data);
+        if (!data) return observe("validation");
+        const values = data.columns.flatMap((column) => column.values);
+        observe("submit.blanks", values.filter((value) => value === null).length);
+        observe("submit.zeros", values.filter((value) => value === 0).length);
+      }}
+    >
+      <NumberMatrix
+        field={matrix}
+        label={copy.ferryMeasures}
+        labels={{
+          corner: wide ? copy.matrixMeasure : copy.editDay,
+          column: (n) => copy.matrixColumn.replace("{n}", String(n)),
+          row: (n) => copy.matrixRow.replace("{n}", String(n)),
+          invalid: copy.matrixError,
+        }}
+        maxLength={{ column: 48, row: 48 }}
+        readOnly={readOnly}
+      />
+      {!readOnly && (
+        <FormActions
+          label={copy.formActions}
+          feedback={saved && <span role="status">{copy.saved}</span>}
+        >
+          <Button type="submit" variant="primary">
+            {copy.saveText}
+          </Button>
+        </FormActions>
+      )}
+    </Form>
+  );
 }
 
 export function MetricTrendExample({ variant, locale, observe }: LabExampleProps) {

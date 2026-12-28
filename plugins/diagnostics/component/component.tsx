@@ -18,10 +18,10 @@ import {
   Notice,
   Panel,
   PanelHeader,
+  RecordMeta,
   SegmentedControl,
   Tooltip,
 } from "@flame/ui";
-import * as token from "@flame/ui/tokens.stylex";
 import { makeFormatters } from "./format";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -116,19 +116,14 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                 aria-label={t("signal.label")}
                 value={signal}
                 onValueChange={setSignal}
-              >
-                {SIGNALS.map((name) => (
-                  <SegmentedControl.Item key={name} value={name}>
-                    {t(`signal.${name}`)}
-                    {found && (
-                      <span style={{ color: token.color.muted }}>
-                        {"\u2002"}
-                        {fmt.count(found[name].length)}
-                      </span>
-                    )}
-                  </SegmentedControl.Item>
-                ))}
-              </SegmentedControl>
+                options={SIGNALS.map((value) => ({
+                  value,
+                  label: t(`signal.${value}`),
+                  detail: found && (
+                    <RecordMeta>{fmt.count(found[value].length)}</RecordMeta>
+                  ),
+                }))}
+              />
             }
             search={{
               ref: input,

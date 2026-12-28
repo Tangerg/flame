@@ -1,5 +1,5 @@
 import * as token from "@flame/ui/tokens.stylex";
-import { createElement, Fragment, useLayoutEffect, useState } from "react";
+import { createElement, Fragment, useLayoutEffect } from "react";
 import {
   createComponentImplementation,
   useSignalValue,
@@ -34,7 +34,7 @@ import {
   Icon,
   InlineMarkdown,
   Metadata,
-  Modal,
+  ContentDialog,
   RecordBody,
   RecordGroup,
   RecordHeading,
@@ -453,27 +453,17 @@ const components = createReactComponents(trustedComponentApis, {
     return status === "success" ? <>{buildChild(props.child)}</> : null;
   },
   dialog: ({ props, buildChild }) => {
-    const [open, setOpen] = useState(false);
     const { t } = useDisplay();
+    const title = text(props.label);
     return (
-      <>
-        <Button onClick={() => setOpen(true)} variant="ghost">
-          {text(props.label)}
-        </Button>
-        <Modal open={open} onOpenChange={setOpen}>
-          <Modal.Backdrop>
-            <Modal.Container>
-              <Modal.Dialog>
-                <Modal.CloseTrigger aria-label={t("common.close")} />
-                <Modal.Header>
-                  <Modal.Heading>{text(props.label)}</Modal.Heading>
-                </Modal.Header>
-                <Modal.Body>{buildChild(props.child)}</Modal.Body>
-              </Modal.Dialog>
-            </Modal.Container>
-          </Modal.Backdrop>
-        </Modal>
-      </>
+      <ContentDialog
+        title={title}
+        trigger={<Button variant="ghost">{title}</Button>}
+        closeLabel={t("common.close")}
+        isDismissable
+      >
+        {buildChild(props.child)}
+      </ContentDialog>
     );
   },
 

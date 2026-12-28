@@ -277,7 +277,7 @@ func (s *SessionStores) ApplyRollback(ctx context.Context, rollback sessions.Rol
 	dropRunIDs := rollback.DropRunIDs()
 	checkpointRootIDs := rollback.CheckpointRootIDs()
 	return s.tx(ctx, func(ctx context.Context) error {
-		if err := s.replaceHistoryID(ctx, sessionID); err != nil {
+		if err := s.replaceHistory(ctx, sessionID, nil); err != nil {
 			return err
 		}
 		if err := s.republishRollbackState(ctx, rollback); err != nil {
@@ -327,7 +327,7 @@ func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.Resto
 		if err := s.CheckIdentities(ctx, snapshot); err != nil {
 			return sessions.Info{}, err
 		}
-		if err := s.prepareRestore(ctx, sessionReplacement); err != nil {
+		if err := s.prepareRestore(ctx, sessionReplacement, restore.Favorite()); err != nil {
 			return sessions.Info{}, err
 		}
 		if err := s.restorePlanAndHistory(ctx, sessionID, snapshot.Messages, planReplacement); err != nil {
@@ -347,13 +347,7 @@ func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.Resto
 				return sessions.Info{}, err
 			}
 		}
-		view, err := s.readInfo(ctx, sessionID)
-		if err != nil {
-			return sessions.Info{}, err
-		}
-		view.Preferences.Favorite = restore.Favorite()
-		view.Preferences, err = s.sessions.SetFavorite(ctx, sessionID, view.Preferences)
-		return view, err
+		return s.readInfo(ctx, sessionID)
 	})
 }
 
@@ -410,9 +404,9 @@ func (s *SessionStores) requireAvailableResources(ctx context.Context, sessionID
 }
 
 // Replacement retains the Session and its Plan revision until the new Plan is committed.
-func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.Replacement) error {
+func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.Replacement, favorite bool) error {
 	if _, replacing := replacement.Expected(); !replacing {
-		return s.sessions.Insert(ctx, replacement.State())
+		return s.sessions.insert(ctx, replacement.State(), favorite)
 	}
 	if err := s.sessions.Save(ctx, replacement); err != nil {
 		return err
@@ -427,7 +421,7 @@ func (s *SessionStores) prepareRestore(ctx context.Context, replacement session.
 	if _, err := s.sessions.SetDefaults(ctx, sessionID, defaults); err != nil {
 		return err
 	}
-	if err := s.replaceHistoryID(ctx, sessionID); err != nil {
+	if err := s.replaceHistory(ctx, sessionID, new(favorite)); err != nil {
 		return err
 	}
 	if err := s.history.Clear(ctx, sessionID); err != nil {

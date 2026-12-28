@@ -20,13 +20,6 @@ type Preferences = {
 
 export type ViewPreferences = Map<string, Partial<Preferences>>;
 
-export interface ActivePlayback {
-  id: string;
-  button: HTMLButtonElement;
-  reduced: boolean;
-  continuous: boolean;
-}
-
 export const CatalogDisplay = createContext<{
   controller?: InteractionController;
   activeButton?: string;
@@ -35,8 +28,6 @@ export const CatalogDisplay = createContext<{
   readOnly: boolean;
   edit: (context: ComponentContext) => boolean;
   preferences: ViewPreferences;
-  playback?: ActivePlayback;
-  setPlayback: React.Dispatch<React.SetStateAction<ActivePlayback | undefined>>;
   t: Translate;
   locale: string;
   images: "loading" | "unavailable" | ReturnType<typeof imageReader>;

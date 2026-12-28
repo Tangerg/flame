@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { readingMotion } from "./reading-motion.stylex";
 import { useFontSize } from "./font-scale";
 import { color, surface, weight } from "./tokens.stylex";
@@ -94,11 +94,18 @@ const styles = stylex.create({
     cursor: { default: "grab", ":active": "grabbing" },
     touchAction: "none",
     color: color.accentSoftForeground,
-    outlineOffset: 2,
-    outlineStyle: { default: "none", ":focus-visible": "auto" },
+    outline: "none",
   },
   disabled: { cursor: "default", touchAction: "auto" },
-  control: { cursor: "pointer", outlineOffset: 3 },
+  control: { cursor: "pointer", outline: "none" },
+  focus: {
+    pointerEvents: "none",
+    opacity: { default: 0, ":is(:focus-visible > *)": 1 },
+    stroke: {
+      default: "var(--focus)",
+      "@media (forced-colors: active)": "Highlight",
+    },
+  },
 });
 
 function ArrowHead({
@@ -341,6 +348,62 @@ function Shape({
 
 const strokeWidths = { thin: 1, normal: 1.6, strong: 3, none: 0 };
 
+function Target({
+  label,
+  selected,
+  unit,
+  onChange,
+  children,
+}: {
+  label?: string;
+  selected: boolean;
+  unit: number;
+  onChange(): void;
+  children: ReactNode;
+}) {
+  const drawing = useRef<SVGGElement>(null);
+  const [focused, setFocused] = useState(false);
+  const [box, setBox] = useState<DOMRect>();
+  useLayoutEffect(() => {
+    if (focused) setBox(drawing.current?.getBBox());
+  }, [focused, children]);
+  const gap = 4 * unit;
+  return (
+    <g
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
+      aria-label={label}
+      pointerEvents="all"
+      onClick={onChange}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (!event.repeat) onChange();
+        }
+      }}
+      {...stylex.props(styles.control)}
+    >
+      <g ref={drawing}>{children}</g>
+      {focused && box && (
+        <rect
+          aria-hidden
+          x={box.x - gap}
+          y={box.y - gap}
+          width={box.width + 2 * gap}
+          height={box.height + 2 * gap}
+          rx={gap}
+          strokeWidth={2 * unit}
+          strokeDasharray="none"
+          {...stylex.props(styles.focus)}
+        />
+      )}
+    </g>
+  );
+}
+
 function Marks({
   shapes,
   unit,
@@ -363,9 +426,6 @@ function Marks({
     const selected = interactive && key === selectedKey;
     const highlight =
       selected || shape.emphasis === true || emphasized === true;
-    const change = () => {
-      if (interactive) onSelectionChange(selected ? null : key);
-    };
     const group = shape.kind === "group" ? shape : undefined;
     const scale = group?.scale ?? 1;
     const originX = group?.originX ?? 0;
@@ -373,46 +433,8 @@ function Marks({
     const stroke = ("stroke" in shape && shape.stroke) || "normal";
     const line = "lineStyle" in shape && shape.lineStyle;
     const width = strokeWidths[stroke];
-    return (
-      <g
-        key={key === undefined ? index : "key:" + key}
-        transform={
-          group &&
-          `translate(${group.translateX ?? 0} ${group.translateY ?? 0}) translate(${originX} ${originY}) rotate(${group.rotate ?? 0}) scale(${scale}) translate(${-originX} ${-originY})`
-        }
-        pointerEvents={interactive ? "all" : undefined}
-        color={
-          tone ? ink[tone] : highlight && !emphasized ? ink.accent : undefined
-        }
-        fontSize={unit * font}
-        strokeWidth={unit * (highlight && width ? width + 1.4 : width)}
-        strokeDasharray={
-          line === "dashed"
-            ? `${5 * unit} ${4 * unit}`
-            : line === "dotted"
-              ? `0 ${4 * unit}`
-              : undefined
-        }
-        {...stylex.props(
-          group && (viewport || key !== undefined)
-            ? readingMotion.transform
-            : readingMotion.highlight,
-          interactive && styles.control,
-        )}
-        {...(interactive && {
-          role: "button",
-          tabIndex: 0,
-          "aria-pressed": selected,
-          "aria-label": shape.label,
-          onClick: change,
-          onKeyDown: (event: React.KeyboardEvent) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              if (!event.repeat) change();
-            }
-          },
-        })}
-      >
+    const content = (
+      <>
         {shape.label && <title>{shape.label}</title>}
         {shape.kind === "group" ? (
           <Marks
@@ -430,6 +452,45 @@ function Marks({
             highlight={highlight}
             viewport={viewport}
           />
+        )}
+      </>
+    );
+    return (
+      <g
+        key={key === undefined ? index : "key:" + key}
+        transform={
+          group &&
+          `translate(${group.translateX ?? 0} ${group.translateY ?? 0}) translate(${originX} ${originY}) rotate(${group.rotate ?? 0}) scale(${scale}) translate(${-originX} ${-originY})`
+        }
+        color={
+          tone ? ink[tone] : highlight && !emphasized ? ink.accent : undefined
+        }
+        fontSize={unit * font}
+        strokeWidth={unit * (highlight && width ? width + 1.4 : width)}
+        strokeDasharray={
+          line === "dashed"
+            ? `${5 * unit} ${4 * unit}`
+            : line === "dotted"
+              ? `0 ${4 * unit}`
+              : undefined
+        }
+        {...stylex.props(
+          group && (viewport || key !== undefined)
+            ? readingMotion.transform
+            : readingMotion.highlight,
+        )}
+      >
+        {interactive ? (
+          <Target
+            label={shape.label}
+            selected={selected}
+            unit={unit / scale}
+            onChange={() => onSelectionChange(selected ? null : key)}
+          >
+            {content}
+          </Target>
+        ) : (
+          content
         )}
       </g>
     );
@@ -524,6 +585,12 @@ function Handle({
         event.preventDefault();
       }}
     >
+      <circle
+        aria-hidden
+        r={12 * unit}
+        strokeWidth={2 * unit}
+        {...stylex.props(styles.focus)}
+      />
       <circle r={18 * unit} fill="transparent" stroke="none" />
       <circle
         r={6 * unit}

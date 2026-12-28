@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.bd73feb463a89079f50e55ed36dfa7ffa9ed161c44ca4e98c11ae7d934f93f2d",
+  "protocolVersion": "flame.rpc.7457cfc8c6678715483130f9e09fc9453ff4eb3d9885ad3ef671a5e60ac8bfa9",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -1242,6 +1242,39 @@
               }
             }
           }
+        },
+        {
+          "properties": {
+            "target": {
+              "properties": {
+                "scope": {
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "target": {
+              "properties": {
+                "reference": {
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "target": {
+              "properties": {
+                "reference": {
+                  "pattern": "^[^\\p{C}\\p{Z}]*$"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -1402,6 +1435,9 @@
         },
         "topics": {
           "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/Topic"
           }
@@ -1422,6 +1458,9 @@
         },
         "topics": {
           "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/Topic"
           }
@@ -2574,6 +2613,7 @@
         },
         "projectId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
@@ -2582,6 +2622,7 @@
         },
         "workspaceId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
@@ -3206,14 +3247,18 @@
         },
         "historyId": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "includeChildren": {
           "type": "boolean"
         },
         "sessionId": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -3237,10 +3282,16 @@
           "$ref": "#/$defs/ExportFormat"
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "throughRunId": {
           "type": "string"
@@ -3335,7 +3386,9 @@
         },
         "historyId": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "ifAbsent": {
           "type": "boolean"
@@ -3346,7 +3399,9 @@
         "payload": {},
         "sessionId": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "source": {
           "$ref": "#/$defs/Source"
@@ -3868,10 +3923,16 @@
       "type": "object",
       "properties": {
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "userItemId": {
           "type": "string"
@@ -3888,13 +3949,19 @@
       "type": "object",
       "properties": {
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "itemId": {
           "type": "string"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -3914,10 +3981,16 @@
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -3970,14 +4043,20 @@
       "type": "object",
       "properties": {
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "requestId": {
           "type": "string",
           "minLength": 1
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -4080,7 +4159,10 @@
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "maxModelCalls": {
           "type": "integer",
@@ -4097,7 +4179,10 @@
           "$ref": "#/$defs/GoalReason"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "status": {
           "$ref": "#/$defs/GoalStatus"
@@ -4510,10 +4595,16 @@
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "version": {
           "type": "string",
@@ -4575,6 +4666,20 @@
         "reported",
         "runs",
         "unknown"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cost"
+            ]
+          },
+          "then": {
+            "required": [
+              "tokens"
+            ]
+          }
+        }
       ]
     },
     "HTTPProblem": {
@@ -4729,7 +4834,9 @@
         },
         "historyId": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "kind": {
           "$ref": "#/$defs/HistoryKind"
@@ -4742,7 +4849,9 @@
         },
         "sessionId": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sourceVersion": {
           "type": "string",
@@ -5255,6 +5364,28 @@
       "required": [
         "at",
         "topic"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "changedPaths"
+            ]
+          },
+          "then": {
+            "properties": {
+              "topic": {
+                "properties": {
+                  "name": {
+                    "enum": [
+                      "workspace"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "Item": {
@@ -5277,7 +5408,9 @@
         },
         "historyId": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "id": {
           "type": "string"
@@ -5297,7 +5430,10 @@
           "type": "string"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "state": {
           "$ref": "#/$defs/ItemState"
@@ -5849,7 +5985,10 @@
           "maxLength": 65536
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "includeChildren": {
           "type": "boolean"
@@ -5873,10 +6012,16 @@
           "$ref": "#/$defs/ItemOrder"
         },
         "runId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -6053,7 +6198,10 @@
           "maxLength": 65536
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "kind": {
           "$ref": "#/$defs/RequestKind"
@@ -6065,16 +6213,32 @@
         },
         "rootRunId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
-      "unevaluatedProperties": false
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "historyId"
+            ]
+          },
+          "then": {
+            "required": [
+              "sessionId"
+            ]
+          }
+        }
+      ]
     },
     "ListResultsRequest": {
       "type": "object",
@@ -6084,7 +6248,10 @@
           "maxLength": 65536
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "includeChildren": {
           "type": "boolean"
@@ -6098,10 +6265,16 @@
           "$ref": "#/$defs/ItemOrder"
         },
         "runId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "tool": {
           "$ref": "#/$defs/ToolID"
@@ -6110,6 +6283,32 @@
       "unevaluatedProperties": false,
       "required": [
         "tool"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "historyId"
+            ]
+          },
+          "then": {
+            "required": [
+              "sessionId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "runId"
+            ]
+          },
+          "then": {
+            "required": [
+              "sessionId"
+            ]
+          }
+        }
       ]
     },
     "ListRetentionRequest": {
@@ -6134,7 +6333,8 @@
           "maximum": 500
         },
         "realmId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false
@@ -6176,6 +6376,7 @@
         },
         "sessionId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
@@ -6183,7 +6384,10 @@
           "type": "boolean"
         },
         "workspaceId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false
@@ -6197,6 +6401,7 @@
         },
         "historyId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
@@ -6210,16 +6415,19 @@
         },
         "parentRunId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "rootRunId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
@@ -6232,7 +6440,21 @@
           }
         }
       },
-      "unevaluatedProperties": false
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "historyId"
+            ]
+          },
+          "then": {
+            "required": [
+              "sessionId"
+            ]
+          }
+        }
+      ]
     },
     "ListSessionsRequest": {
       "type": "object",
@@ -6262,6 +6484,7 @@
         },
         "projectId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
@@ -6270,7 +6493,10 @@
           "maxLength": 1024
         },
         "workspaceId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false
@@ -6288,14 +6514,22 @@
           "maximum": 500
         },
         "runId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "shellId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "state": {
           "$ref": "#/$defs/ShellState"
@@ -6344,13 +6578,22 @@
           "maximum": 500
         },
         "sourceId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "taskId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "workspaceId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false
@@ -6368,10 +6611,16 @@
           "maximum": 500
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "workspaceId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false
@@ -6384,13 +6633,19 @@
           "maxLength": 65536
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "includeChildren": {
           "type": "boolean"
         },
         "itemId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "kind": {
           "type": "string"
@@ -6401,7 +6656,10 @@
           "maximum": 500
         },
         "runId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
           "type": "string",
@@ -6414,6 +6672,25 @@
       "required": [
         "historyId",
         "sessionId"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "includeChildren": {
+                "const": true
+              }
+            },
+            "required": [
+              "includeChildren"
+            ]
+          },
+          "then": {
+            "required": [
+              "runId"
+            ]
+          }
+        }
       ]
     },
     "ListWorkspacesRequest": {
@@ -6429,10 +6706,16 @@
           "maximum": 500
         },
         "projectId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "workspaceId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false
@@ -6949,6 +7232,92 @@
         "name",
         "state",
         "version"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "ready"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "toolCount"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "toolCount"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "ready"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "authorizationRequired"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "problem"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "problem"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "problem"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "authorizationRequired",
+                  "failed"
+                ]
+              }
+            }
+          }
+        }
       ]
     },
     "MCPServerDraft": {
@@ -7440,7 +7809,10 @@
           "minimum": 0
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "id": {
           "type": "string",
@@ -7468,7 +7840,10 @@
           "type": "string"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "startedAt": {
           "type": "string",
@@ -9507,6 +9882,39 @@
               }
             }
           }
+        },
+        {
+          "properties": {
+            "target": {
+              "properties": {
+                "scope": {
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "target": {
+              "properties": {
+                "reference": {
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "target": {
+              "properties": {
+                "reference": {
+                  "pattern": "^[^\\p{C}\\p{Z}]*$"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -10079,7 +10487,8 @@
           "type": "boolean"
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -10194,7 +10603,10 @@
           "$ref": "#/$defs/ApprovalRuleDecision"
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "rememberId": {
           "type": "string"
@@ -10204,7 +10616,10 @@
           "minLength": 1
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -11208,6 +11623,59 @@
         "requiresExplicitConsent",
         "scope",
         "subject"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "workspace"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "required": [
+              "scopeId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "session"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "required": [
+              "scopeId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "global"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scopeId": false
+            }
+          }
+        }
       ]
     },
     "Removed": {
@@ -11248,7 +11716,10 @@
           "format": "date-time"
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "id": {
           "type": "string"
@@ -11272,7 +11743,10 @@
           "type": "string"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -11754,6 +12228,82 @@
         "itemId",
         "requestId",
         "resolvedBy"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "resolvedBy": {
+                "const": "owner"
+              }
+            },
+            "required": [
+              "resolvedBy"
+            ]
+          },
+          "then": {
+            "required": [
+              "decision"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "resolvedBy": {
+                "const": "timeout"
+              }
+            },
+            "required": [
+              "resolvedBy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": false,
+              "reason": false,
+              "values": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "resolvedBy": {
+                "const": "cancel"
+              }
+            },
+            "required": [
+              "resolvedBy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": false,
+              "reason": false,
+              "values": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "resolvedBy": {
+                "const": "superseded"
+              }
+            },
+            "required": [
+              "resolvedBy"
+            ]
+          },
+          "then": {
+            "properties": {
+              "decision": false,
+              "reason": false,
+              "values": false
+            }
+          }
+        }
       ]
     },
     "RespondRunRequest": {
@@ -11772,7 +12322,10 @@
           "minLength": 1
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "input": {
           "type": "array",
@@ -11786,7 +12339,10 @@
           "minLength": 1
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -11903,6 +12459,42 @@
         "sha256",
         "unresolved",
         "workspaceId"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "create"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "existing": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "replace"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "required": [
+              "existing"
+            ]
+          }
+        }
       ]
     },
     "Restored": {
@@ -11999,13 +12591,19 @@
           "$ref": "#/$defs/Content"
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "itemId": {
           "type": "string"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "structured": {},
         "tool": {
@@ -12199,14 +12797,20 @@
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "objective": {
           "type": "string",
           "pattern": "\\S"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "version": {
           "type": "string",
@@ -13409,6 +14013,7 @@
         },
         "secretId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
@@ -13513,7 +14118,9 @@
         },
         "historyId": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "id": {
           "type": "string",
@@ -13530,6 +14137,7 @@
         },
         "projectId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
@@ -13546,6 +14154,7 @@
         },
         "workspaceId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
@@ -13571,6 +14180,9 @@
         "activity": {
           "$ref": "#/$defs/SessionStatus"
         },
+        "defaults": {
+          "$ref": "#/$defs/SessionDefaults"
+        },
         "hasFailedChild": {
           "type": "boolean"
         },
@@ -13593,6 +14205,7 @@
       "unevaluatedProperties": false,
       "required": [
         "activity",
+        "defaults",
         "hasFailedChild",
         "openRequests",
         "preferences",
@@ -13603,13 +14216,15 @@
       "type": "object",
       "properties": {
         "maxModelCalls": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 1
         },
         "model": {
           "$ref": "#/$defs/SessionModel"
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -13625,6 +14240,7 @@
         },
         "projectId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
@@ -13633,6 +14249,7 @@
         },
         "workspaceId": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
@@ -13668,27 +14285,29 @@
         },
         "current": {
           "$ref": "#/$defs/Current"
-        },
-        "defaults": {
-          "$ref": "#/$defs/SessionDefaults"
         }
       },
       "unevaluatedProperties": false,
       "required": [
         "annotationCount",
         "card",
-        "current",
-        "defaults"
+        "current"
       ]
     },
     "SessionKey": {
       "type": "object",
       "properties": {
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -13811,10 +14430,14 @@
           "type": "boolean"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -13975,7 +14598,8 @@
         "maxModelCalls": {
           "anyOf": [
             {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1
             },
             {
               "type": "null"
@@ -14806,7 +15430,10 @@
       "type": "object",
       "properties": {
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "maxModelCalls": {
           "type": "integer",
@@ -14824,7 +15451,10 @@
           "$ref": "#/$defs/GoalTarget"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "slotVersion": {
           "type": "string",
@@ -14978,7 +15608,10 @@
           "minLength": 1
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "input": {
           "type": "array",
@@ -14994,7 +15627,10 @@
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -15526,24 +16162,120 @@
           }
         },
         "projectId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "source": {
           "$ref": "#/$defs/Source"
         },
         "watchId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "workspaceId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
       "required": [
         "name"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "workspace"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "required": [
+              "workspaceId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "watchId"
+            ]
+          },
+          "then": {
+            "properties": {
+              "name": {
+                "enum": [
+                  "workspace"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "paths"
+            ]
+          },
+          "then": {
+            "properties": {
+              "name": {
+                "enum": [
+                  "workspace"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "contribution"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "required": [
+              "source"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "name": {
+                "enum": [
+                  "contribution"
+                ]
+              }
+            }
+          }
+        }
       ]
     },
     "TopicName": {
@@ -15666,7 +16398,10 @@
           "pattern": "^flame\\.trajectory$"
         },
         "historyId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "items": {
           "type": "array",
@@ -15689,7 +16424,10 @@
           }
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         }
       },
       "unevaluatedProperties": false,
@@ -16079,6 +16817,20 @@
         "priced",
         "reported",
         "unknown"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cost"
+            ]
+          },
+          "then": {
+            "required": [
+              "tokens"
+            ]
+          }
+        }
       ]
     },
     "UsageDimension": {
@@ -16169,16 +16921,25 @@
           "type": "string"
         },
         "projectId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "provider": {
           "type": "string"
         },
         "runId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "sessionId": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "until": {
           "type": "string",
@@ -16321,6 +17082,9 @@
       "properties": {
         "topics": {
           "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/Topic"
           }
