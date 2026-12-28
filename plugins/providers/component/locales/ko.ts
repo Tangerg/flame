@@ -1,7 +1,7 @@
 export const ko: Record<string, string> = {
   title: "모델 제공자",
-  "providers.search": "제공자 검색",
-  "providers.search.none": "일치하는 제공자가 없습니다",
+  "providers.search": "제공자 또는 모델 역할 검색",
+  "providers.search.none": "일치하는 제공자나 모델 역할이 없습니다",
   "providers.none": "모델 제공자를 지원하는 활성 플러그인이 없습니다",
   "providers.unread": "제공자를 불러올 수 없습니다",
   "providers.ready":
@@ -77,8 +77,19 @@ export const ko: Record<string, string> = {
   "providers.utility.use": "요약, 제목, 사실 추출에 사용합니다.",
   "providers.utility.unset": "Runtime 기본 모델",
   "providers.embedding": "임베딩 모델",
-  "providers.embedding.use": "관련 있는 메모리를 더 정확하게 찾습니다.",
+  "providers.embedding.use":
+    "프로젝트 자료를 추가하고 검색하거나 관련 메모리를 찾을 때 사용합니다.",
   "providers.embedding.unset": "끔",
+  "providers.embedding.custom": "직접 입력…",
+  "providers.embedding.customTitle": "임베딩 모델 직접 입력",
+  "providers.embedding.provider": "제공자",
+  "providers.embedding.choose": "제공자 선택",
+  "providers.embedding.name": "모델 ID 또는 배포 이름",
+  "providers.embedding.invalid":
+    "공백이나 숨은 문자 없이 {{limit}}자 이내의 이름을 입력하세요.",
+  "providers.embedding.byName": "모델 이름 입력 필요",
+  "providers.embedding.unavailable":
+    "이 제공자는 더 이상 임베딩을 지원하지 않습니다.",
   "providers.embedding.none":
-    "먼저 OpenAI처럼 임베딩 모델이 있는 제공자를 연결하세요.",
+    "임베딩을 지원하는 제공자를 연결하거나 사용 설정하세요.",
 };

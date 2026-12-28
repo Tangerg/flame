@@ -1,7 +1,7 @@
 export const ja: Record<string, string> = {
   title: "モデルプロバイダー",
-  "providers.search": "プロバイダーを検索",
-  "providers.search.none": "一致するプロバイダーはありません",
+  "providers.search": "プロバイダーやモデルの役割を検索",
+  "providers.search.none": "一致するプロバイダーやモデルの役割はありません",
   "providers.none": "有効なプラグインにモデルプロバイダーがありません",
   "providers.unread": "プロバイダーを読み込めませんでした",
   "providers.ready":
@@ -79,8 +79,19 @@ export const ja: Record<string, string> = {
   "providers.utility.use": "要約、タイトル、事実の抽出に使います。",
   "providers.utility.unset": "Runtime の既定モデル",
   "providers.embedding": "埋め込みモデル",
-  "providers.embedding.use": "関連するメモリをより正確に見つけます。",
+  "providers.embedding.use":
+    "プロジェクト資料の追加や検索、関連するメモリの検索に使います。",
   "providers.embedding.unset": "オフ",
+  "providers.embedding.custom": "カスタム…",
+  "providers.embedding.customTitle": "カスタム埋め込みモデル",
+  "providers.embedding.provider": "プロバイダー",
+  "providers.embedding.choose": "プロバイダーを選択",
+  "providers.embedding.name": "モデル ID またはデプロイ名",
+  "providers.embedding.invalid":
+    "空白や不可視文字を含まない {{limit}} 文字以内の名前を入力してください。",
+  "providers.embedding.byName": "モデル名の指定が必要です",
+  "providers.embedding.unavailable":
+    "このプロバイダーでは埋め込みモデルを利用できなくなりました。",
   "providers.embedding.none":
-    "先に、OpenAI など埋め込みモデルのあるプロバイダーに接続してください。",
+    "埋め込みモデルを提供するプロバイダーに接続するか、既存の接続を有効にしてください。",
 };

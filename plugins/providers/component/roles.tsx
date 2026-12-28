@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import {
   modelKey,
   modelOptions,
@@ -6,7 +6,14 @@ import {
   type Translate,
   type WorkbenchContext,
 } from "@flame/component-sdk";
-import { ListRow, Select, type SelectOption, SettingField } from "@flame/ui";
+import type { Provider } from "@flame/runtime-client/wire";
+import {
+  Button,
+  ListRow,
+  Select,
+  type SelectOption,
+  SettingField,
+} from "@flame/ui";
 import { CommandFeedback } from "./feedback";
 import type { ProviderSettings, RoleKind } from "./settings";
 
@@ -15,34 +22,46 @@ type Choice = ModelRef & { name: string };
 
 const UNSET = "unset";
 
+export const canEmbed = ({ enabled, configured, profile }: Provider) =>
+  enabled && configured && profile?.embeddingCapable;
+
 /** Undefined until they have been read. */
 function roleChoices(
   role: RoleKind,
-  { providers, models }: Snapshot,
+  { providers, models, embedding }: Snapshot,
 ): Choice[] | undefined {
   if (role === "utility") return models.value?.models;
-  return providers.value?.flatMap(({ id, enabled, configured, profile }) => {
+  if (!providers.value) return;
+  const chosen = embedding.value?.model;
+  const choices: Choice[] = [];
+  for (const { id, profile } of providers.value.filter(canEmbed)) {
     const model = profile?.defaultEmbeddingModel;
-    return enabled && configured && profile?.embeddingCapable && model
-      ? [{ provider: id, model, name: model }]
-      : [];
-  });
+    if (model) choices.push({ provider: id, model, name: model });
+    if (chosen?.provider === id && chosen.model !== model)
+      choices.push({ ...chosen, name: chosen.model });
+  }
+  return choices;
 }
 
 export function RoleRow({
   role,
   context,
   settings,
+  onCustom,
+  editing,
   onSaved,
   t,
 }: {
   role: RoleKind;
   context: WorkbenchContext;
   settings: ProviderSettings;
+  onCustom?(button: HTMLButtonElement): void;
+  editing: boolean;
   onSaved(): void;
   t: Translate;
 }) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [picked, setPicked] = useState<string>();
   const { providers, models } = state;
   const setting = state[role].value;
@@ -61,15 +80,16 @@ export function RoleRow({
     if (!chosen)
       return {
         hint:
-          role === "embedding" &&
-          !choices.length &&
-          t("providers.embedding.none"),
+          role === "embedding" && !onCustom && t("providers.embedding.none"),
       };
     const { provider } = chosen;
-    const isUsable = providers.value?.some(
-      ({ id, enabled, configured }) => id === provider && enabled && configured,
-    );
-    if (!isUsable) return { error: t("providers.role.off") };
+    const source = providers.value?.find(({ id }) => id === provider);
+    if (!source?.enabled || !source.configured)
+      return { error: t("providers.role.off") };
+    if (role === "embedding")
+      return canEmbed(source)
+        ? {}
+        : { error: t("providers.embedding.unavailable") };
     const isCatalogRead = !models.value?.failures.some(
       (failed) => failed.provider === provider,
     );
@@ -98,17 +118,34 @@ export function RoleRow({
       ? { provider: choice.provider, model: choice.model }
       : null;
     if (await settings.setRole(context, { role, version, model })) onSaved();
+    setPicked(undefined);
   }
 
+  const held = settings.isHeld(role);
   return (
     <ListRow>
       <SettingField
         label={t(`providers.${role}`)}
         description={t(`providers.${role}.use`)}
+        action={
+          onCustom && (
+            <Button
+              variant="tertiary"
+              aria-haspopup="dialog"
+              aria-label={t("providers.embedding.customTitle")}
+              focusableWhenDisabled
+              disabled={held}
+              onClick={(event) => onCustom(event.currentTarget)}
+            >
+              {t("providers.embedding.custom")}
+            </Button>
+          )
+        }
         {...(isRead && message())}
       >
         <Select
-          disabled={!isRead || options.length === 1 || settings.isHeld(role)}
+          ref={trigger}
+          disabled={!isRead || options.length === 1 || held}
           placeholder={t(isUnread ? "providers.role.unread" : "common.loading")}
           value={
             isRead ? (command?.phase === "running" && picked) || saved : null
@@ -121,7 +158,14 @@ export function RoleRow({
           }}
         />
       </SettingField>
-      <CommandFeedback context={context} command={command} t={t} />
+      {!editing && (
+        <CommandFeedback
+          context={context}
+          command={command}
+          finalFocus={trigger}
+          t={t}
+        />
+      )}
     </ListRow>
   );
 }

@@ -19,6 +19,7 @@ import {
   ListRow,
   MoreMenu,
   Notice,
+  RecordExcerpt,
   RecordHeading,
   RecordMeta,
   Switch,
@@ -177,8 +178,10 @@ function TestProblem({
 
 export function ProviderRow({
   isOpen,
+  embedding,
   ...props
 }: ProviderProps & {
+  embedding?: string;
   /** Its dialog tells what became of its commands. */
   isOpen: boolean;
 }) {
@@ -230,9 +233,10 @@ export function ProviderRow({
           </>
         }
         description={
-          baseUrl && (
+          (baseUrl || embedding) && (
             <span data-copyable="" {...stylex.props(vocab.mono)}>
               {baseUrl}
+              {embedding && <RecordExcerpt>{embedding}</RecordExcerpt>}
             </span>
           )
         }

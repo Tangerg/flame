@@ -428,6 +428,36 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
     }
   }, 30_000);
 
+  it("selects a named embedding deployment when the provider has no default", async () => {
+    const { providers, models } = fixture.client;
+    const provider = "azureopenai";
+    const original = await models.role({ role: "embedding" });
+    const connection = await providers.update({
+      ...(await providerTarget(fixture.client, provider)),
+      baseUrl: fixture.providerBaseUrl + "/openai/v1",
+      credential: { op: "set", value: "embedding-test-key" },
+    });
+    try {
+      expect(connection.profile?.embeddingCapable).toBe(true);
+      expect(connection.profile?.defaultEmbeddingModel).toBeUndefined();
+      const model = { provider, model: "team-embeddings" };
+      const selected = await models.setRole({ ...original, model });
+      try {
+        expect(selected.model).toEqual(model);
+        await expect(models.role({ role: "embedding" })).resolves.toEqual(selected);
+      } finally {
+        await models.setRole({ ...selected, model: original.model });
+      }
+    } finally {
+      await providers.update({
+        provider,
+        version: connection.version,
+        baseUrl: null,
+        credential: { op: "clear" },
+      });
+    }
+  });
+
   it("carries catalog reasoning capabilities and an exact effort into provider execution", async () => {
     const anthropicModels = await fixture.client.models
       .list({ provider: "anthropic" })

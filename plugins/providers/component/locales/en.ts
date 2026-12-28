@@ -1,7 +1,7 @@
 export const en: Record<string, string> = {
   title: "Model providers",
-  "providers.search": "Search providers",
-  "providers.search.none": "No matching providers",
+  "providers.search": "Search providers or model roles",
+  "providers.search.none": "No matching providers or roles",
   "providers.none": "No enabled plugin offers model providers",
   "providers.unread": "Couldn’t load providers",
   "providers.ready":
@@ -75,8 +75,19 @@ export const en: Record<string, string> = {
   "providers.utility.use": "For summaries, titles and fact extraction.",
   "providers.utility.unset": "Runtime default",
   "providers.embedding": "Embedding model",
-  "providers.embedding.use": "Finds the memories that matter more reliably.",
+  "providers.embedding.use":
+    "Used to add and search project materials and find related memories.",
   "providers.embedding.unset": "Off",
+  "providers.embedding.custom": "Custom…",
+  "providers.embedding.customTitle": "Custom embedding model",
+  "providers.embedding.provider": "Provider",
+  "providers.embedding.choose": "Choose a provider",
+  "providers.embedding.name": "Model ID or deployment name",
+  "providers.embedding.invalid":
+    "Enter a name of up to {{limit}} characters without spaces or hidden characters.",
+  "providers.embedding.byName": "Enter a model name",
+  "providers.embedding.unavailable":
+    "This provider no longer offers embeddings.",
   "providers.embedding.none":
-    "Connect a provider with an embedding model first, such as OpenAI.",
+    "Connect or enable a provider that offers embeddings.",
 };

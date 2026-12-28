@@ -58,7 +58,8 @@ invalid, so the control repeats none of that. Outside a field, a `Checkbox` or
 other attribute belong to the element that takes focus.
 
 Give a `Select` whose options grow with what the user has, such as models or
-projects, the wording of a `search`. A long list then opens with a search field
+projects, the wording of a `search`. Its trigger shows up to two lines and
+the open list shows the entire option name. A long list opens with a search field
 above it, which also finds an option by its `keywords`. An option that is known
 by its looks brings a `preview`, or the `fontFamily` its name is set in.
 
@@ -165,7 +166,8 @@ In a `RangeField`, keep `value` at the last accepted number and supply
 `formatValue` for bounds and corrections.
 
 In a list of settings that apply at once, a `SettingField` puts the name and
-what the setting is for beside its control. A `SettingGroup` does so for
+what the setting is for beside its control. Use its `action` for a command
+on that value, such as entering a model name by hand. A `SettingGroup` does so for
 several controls that keep their own names. Both take the messages of a
 `FormField`.
 

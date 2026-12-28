@@ -1,7 +1,7 @@
 export const fr: Record<string, string> = {
   title: "Fournisseurs de modèles",
-  "providers.search": "Rechercher des fournisseurs",
-  "providers.search.none": "Aucun fournisseur correspondant",
+  "providers.search": "Rechercher un fournisseur ou un rôle de modèle",
+  "providers.search.none": "Aucun fournisseur ni rôle de modèle trouvé",
   "providers.none": "Aucun plugin activé ne propose de fournisseur de modèles",
   "providers.unread": "Impossible de charger les fournisseurs",
   "providers.ready":
@@ -78,8 +78,19 @@ export const fr: Record<string, string> = {
     "Pour les résumés, les titres et l’extraction de faits.",
   "providers.utility.unset": "Modèle par défaut de Runtime",
   "providers.embedding": "Modèle d’embedding",
-  "providers.embedding.use": "Retrouve plus sûrement les souvenirs utiles.",
+  "providers.embedding.use":
+    "Permet d’ajouter et de rechercher des sources du projet et de retrouver les souvenirs associés.",
   "providers.embedding.unset": "Désactivé",
+  "providers.embedding.custom": "Personnaliser…",
+  "providers.embedding.customTitle": "Personnaliser le modèle d’embedding",
+  "providers.embedding.provider": "Fournisseur",
+  "providers.embedding.choose": "Choisir un fournisseur",
+  "providers.embedding.name": "Identifiant du modèle ou nom du déploiement",
+  "providers.embedding.invalid":
+    "Saisissez un nom de {{limit}} caractères maximum, sans espaces ni caractères invisibles.",
+  "providers.embedding.byName": "Nom du modèle requis",
+  "providers.embedding.unavailable":
+    "Ce fournisseur ne propose plus de modèles d’embedding.",
   "providers.embedding.none":
-    "Connectez d’abord un fournisseur doté d’un modèle d’embedding, comme OpenAI.",
+    "Connectez ou activez un fournisseur de modèles d’embedding.",
 };

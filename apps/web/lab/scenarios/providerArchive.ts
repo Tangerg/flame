@@ -106,7 +106,7 @@ export const VISUAL_PROVIDERS: readonly Provider[] = [
     ...keyed("saved"),
     enabled: false,
     baseUrl: "http://studio.local:11434/v1",
-    profile: offered({ endpoint: "required", embeddingCapable: true }),
+    profile: offered({ endpoint: "required" }),
   }),
   provider("openrouter"),
   provider("perplexity"),
@@ -183,6 +183,8 @@ export class VisualProviders {
   }
 
   setRole({ role, version, model }: RoleModel): RoleModel {
+    if (this.#state === "changed")
+      this.#roles[role] = { ...this.#roles[role], version: crypto.randomUUID() };
     return this.#command(() => {
       if (this.#roles[role].version !== version)
         return refuse("version_conflict", "The role changed since it was read.");

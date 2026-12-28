@@ -201,6 +201,12 @@ captured link:
   With either lost reply, remove a connection or delete a server, close
   the dialog and filter out the row. The result check should remain
   under the search field and name the affected provider or server.
+- On `state=settings&pane=providers&providers=none`, search for
+  **Embedding model**. Connect Azure OpenAI and use **Custom…** to save a
+  deployment name. Search for the name, reopen the dialog and press Escape.
+  Focus should return to **Custom…**. Try saving a different name with
+  `&providers=changed` to check a conflict and `&providers=lost` to recover
+  the saved name without resubmitting.
 - On `state=settings&pane=tools&tools=checking`, expand **linear** and
   turn off **Update issue**. Keep the switch in view as the result check
   appears. Check three times for a failed lookup, work in progress and
