@@ -405,6 +405,13 @@ in its children. Hold drafts outside the thread so they survive filtering.
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out
 `labels.previous` when the engine can only search forward.
+While the reader loads, pass only `pending` in place of results and `onMove`.
+Use `useFindBar` when the page opens the search itself. Call `show()` from
+the trigger or shortcut, then spread `bar` on the mounted `FindBar`.
+Repeated Find selects the current query. Close returns focus to its origin
+or a page-specific `returnFocus` target. Use `dismiss()` to leave focus alone.
+When one search takes over from another, `captureInput()` transfers the
+focused query, its selection and the original return target to `show(input)`.
 
 In a history, `DaySections` lists the records under the days they happened on.
 The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordSummary`

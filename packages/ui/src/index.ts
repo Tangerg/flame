@@ -56,6 +56,7 @@ export {
 } from "./choice-menu";
 export { FilterMenu, type FilterMenuProps } from "./filter-menu";
 export { BarField, FindBar, type FindBarProps } from "./find-bar";
+export { useFindBar, type FindBarInput } from "./use-find-bar";
 export {
   NumberField,
   QuantityField,

@@ -52,6 +52,7 @@ import {
   isImeKey,
   Tooltip,
   useContentVisible,
+  useFindBar,
 } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { type Frame, useConsoleChannel } from "./channel";
@@ -146,15 +147,10 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     | undefined
   >(undefined);
 
-  const [searching, setSearching] = useState(false);
-  const findInput = useRef<HTMLInputElement>(null);
+  const finder = useFindBar({ returnFocus: focusAddress });
+  const { dismiss: dismissFind } = finder;
   const [query, setQuery] = useState("");
   const [noMatch, setNoMatch] = useState(false);
-  useLayoutEffect(() => {
-    if (!searching) return;
-    findInput.current?.focus();
-    findInput.current?.select();
-  }, [searching]);
   function focusAddress() {
     address.current?.focus();
     address.current?.select();
@@ -266,9 +262,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   useEffect(() => {
     if (!ready) {
       setStopping(false);
-      setSearching(false);
+      dismissFind();
     }
-  }, [ready]);
+  }, [ready, dismissFind]);
   function stop() {
     setStopping(false);
     setStoppedEngine(engine);
@@ -578,9 +574,11 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                   size="sm"
                   variant="ghost"
                   isIconOnly
-                  aria-expanded={searching}
+                  aria-expanded={finder.open}
                   aria-label={t("find")}
-                  onClick={() => setSearching(!searching)}
+                  onClick={() =>
+                    finder.open ? finder.dismiss() : finder.show()
+                  }
                 >
                   <Icon glyph={Search} />
                 </Tooltip.Button>
@@ -683,10 +681,10 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           )}
         </div>
       )}
-      {preview && searching && (
+      {preview && finder.open && (
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <FindBar
-            inputRef={findInput}
+            {...finder.bar}
             labels={{ find: t("find"), next: t("next"), close: t("closeFind") }}
             query={query}
             onQueryChange={(value) => {
@@ -696,10 +694,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
             status={noMatch ? t("common.noMatches") : ""}
             onMove={() => {
               if (query) run(() => preview.perform("find", query));
-            }}
-            onClose={() => {
-              setSearching(false);
-              focusAddress();
             }}
           />
         </div>

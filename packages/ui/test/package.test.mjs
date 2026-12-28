@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -152,6 +152,20 @@ const ask = disclosure => renderToStaticMarkup(h(RequestCard, {
 }, h('input', {'aria-labelledby': 'birds'})));
 assert.match(ask({}), /aria-expanded="false".*Where did they land.*inert="".*Earlier question.*1 \\/ 2.*Later question.*Continue/);
 assert.doesNotMatch(ask(), /aria-expanded=|inert=/);
+const find = state => renderToStaticMarkup(h(FindBar, {
+  labels: {find: 'Find', next: 'Next match', close: 'Close'},
+  query: 'ferry', onQueryChange() {}, onClose() {}, ...state
+}));
+const forward = find({status: 'No matches', onMove() {}});
+assert.match(forward, /role="search"/);
+assert.match(forward, /role="status"[^>]*>No matches/);
+assert.equal(forward.match(/<button /g)?.length, 2);
+const counted = find({current: 1, total: 2, onMove() {}});
+assert.ok(counted.includes('1/2'));
+const waiting = find({pending: 'Loading text'});
+assert.match(waiting, /aria-label="Loading text"/);
+assert.ok(!waiting.includes('1/2'));
+assert.match(waiting.match(/<button [^>]*>/)[0], /disabled/);
 function ReviewPreview({folds}) {
   const view = useReviewView({initial: {folds}});
   const files = [

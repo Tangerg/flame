@@ -1207,6 +1207,22 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationReading").then((module) => ({ default: module.CodeExample })),
   },
   {
+    id: "find-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FindBar", "zh-CN": "页内查找 FindBar" },
+    summary: {
+      en: "Step through matches, try forward-only search or type while a reader loads.",
+      "zh-CN": "前后定位匹配项，试用单向查找和加载时输入。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/find-bar.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.matches, views.forward, views.pending],
+    load: () => import("./foundationFind").then((module) => ({ default: module.FindBarExample })),
+  },
+  {
     id: "code-menu",
     kind: "component",
     panel: "foundation",
