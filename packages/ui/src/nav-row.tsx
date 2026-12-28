@@ -5,6 +5,7 @@ import {
   type ReactElement,
   type ReactNode,
   type Ref,
+  useId,
   useRef,
   useLayoutEffect,
 } from "react";
@@ -22,6 +23,7 @@ import {
   type NavAction,
   type NavToggle,
 } from "./nav-controls";
+import { navDescription, NavPreview, type NavRowPreview } from "./nav-preview";
 import {
   color,
   leading,
@@ -205,7 +207,7 @@ export type NavRowProps = Omit<
   action?: NavAction | ReactElement | false;
   indent?: "none" | "nested";
   tone?: "row" | "faint" | "failed";
-  preview?: ReactNode;
+  preview?: NavRowPreview;
   children?: ReactNode;
 } & (
     | { icon: IconGlyph; toggle?: NavToggle; expanded?: never }
@@ -333,7 +335,7 @@ export function NavRow({
   action,
   indent = "none",
   tone = "row",
-  preview,
+  preview: details,
   className,
   children,
   type: buttonType = "button",
@@ -341,6 +343,9 @@ export function NavRow({
 }: NavRowProps) {
   const track = useHoverTrackItem();
   const text = typeof children === "string" ? children : undefined;
+  const descriptionId = useId();
+  const description = details && navDescription(details);
+  const preview = description ? details : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
   const tooltipActions = useRef<TooltipActions>(null);
   const clipped = useClampedText(labelRef, text);
@@ -371,6 +376,11 @@ export function NavRow({
       data-focus-inset=""
       aria-expanded={expanded}
       {...props}
+      aria-describedby={
+        description
+          ? [props["aria-describedby"], descriptionId].filter(Boolean).join(" ")
+          : props["aria-describedby"]
+      }
       type={buttonType}
       data-active={active ? "" : undefined}
       onPointerEnter={(event) => {
@@ -399,6 +409,11 @@ export function NavRow({
       >
         {children}
       </RowLabel>
+      {description && (
+        <span hidden id={descriptionId}>
+          {description}
+        </span>
+      )}
     </ButtonPrimitive>
   );
   const row =
@@ -417,7 +432,9 @@ export function NavRow({
           placement={preview ? "right start" : "right"}
           offset={8}
         >
-          {preview ?? (
+          {preview ? (
+            <NavPreview title={text} preview={preview} />
+          ) : (
             <span aria-hidden dir="auto">
               {text}
             </span>

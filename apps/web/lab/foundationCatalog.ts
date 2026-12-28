@@ -1255,6 +1255,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationComposition").then((module) => ({ default: module.RecordsExample })),
   },
   {
+    id: "folder-name",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FolderName", "zh-CN": "文件夹名称 FolderName" },
+    summary: {
+      en: "Compare matching folder names, then focus a choice for its entire path.",
+      "zh-CN": "对比同名文件夹，聚焦查看完整路径。",
+    },
+    group: groups.files,
+    source: "packages/ui/src/folder-name.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.folderTwins, views.unicode],
+    load: () =>
+      import("./foundationNavRows").then((module) => ({ default: module.FolderNameExample })),
+  },
+  {
     id: "file-path",
     kind: "component",
     panel: "foundation",
@@ -1792,7 +1809,14 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/nav-row.tsx",
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
-    variants: [views.plain, views.withDetails, views.branches, views.wideName, views.disabled],
+    variants: [
+      views.plain,
+      views.withDetails,
+      views.navPreview,
+      views.branches,
+      views.wideName,
+      views.disabled,
+    ],
     load: () => import("./foundationNavRows").then((module) => ({ default: module.NavRowExample })),
   },
   {

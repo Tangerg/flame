@@ -1,9 +1,11 @@
-import { FileText, Folder, Pin, PinOff, Plus } from "@flame/icons/react";
+import { Briefcase, FileText, Folder, Pin, PinOff, Plus } from "@flame/icons/react";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import {
   ArrivingText,
   Button,
+  FolderName,
   HoverTrack,
   MoreMenu,
   NavGroup,
@@ -21,6 +23,40 @@ function notes(locale: LabLocale) {
   return [copy.bankFerry, copy.bankPier, copy.bankBirds];
 }
 
+export function FolderNameExample({ variant, observe }: LabExampleProps) {
+  const [selected, select] = useState(0);
+  const paths =
+    variant === views.folderTwins.id
+      ? [
+          "/survey/field-station-east/archive/photos",
+          "/survey/field-station-west/archive/photos",
+          "/survey/maps",
+        ]
+      : variant === views.unicode.id
+        ? ["/survey/东岸/النهر", "/survey/西岸/النهر", "/survey/观察日志/渡船"]
+        : ["/survey/photos", "/survey/maps", "/survey/recordings"];
+  const labels = workspaceLabels(paths);
+  return (
+    <HoverTrack styles={vocab.column}>
+      {paths.map((path, i) => (
+        <NavRow
+          key={path}
+          icon={Folder}
+          preview={{ facts: [{ value: path, dir: "ltr" }] }}
+          active={selected === i}
+          aria-current={selected === i ? "page" : undefined}
+          onClick={() => {
+            select(i);
+            observe("path", path);
+          }}
+        >
+          <FolderName suffix={labels.get(path) ?? path} />
+        </NavRow>
+      ))}
+    </HoverTrack>
+  );
+}
+
 export function NavRowExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [selected, select] = useState(0);
@@ -30,7 +66,8 @@ export function NavRowExample({ locale, variant, observe }: LabExampleProps) {
   const nested = variant === views.branches.id;
   const entries = notes(locale);
   const journal = copy.readerJournal.split("\n\n").map((entry) => entry.split("\n"));
-  if (variant === views.wideName.id) entries[0] = copy.navLongNote;
+  const preview = variant === views.navPreview.id;
+  if (variant === views.wideName.id || preview) entries[0] = copy.navLongNote;
   for (let i = 0; i < created; i++) entries.push(copy.readerTitle + " " + (i + 1));
   const pick = (index: number) => {
     select(index);
@@ -78,7 +115,25 @@ export function NavRowExample({ locale, variant, observe }: LabExampleProps) {
             disabled={variant === views.disabled.id}
             onClick={() => pick(i)}
             detail={variant === views.withDetails.id ? journal[i]?.[1] : undefined}
-            note={journal[i]?.[0]}
+            preview={
+              preview
+                ? {
+                    time: { locale, value: `2025-04-1${i + 2}T06:15:00Z` },
+                    facts: [
+                      { icon: Briefcase, value: i === 2 ? undefined : copy.readerTitle },
+                      {
+                        icon: Folder,
+                        value:
+                          i === 0
+                            ? "/survey/field-station-east/observations/ferries"
+                            : "/survey/maps",
+                        dir: "ltr",
+                      },
+                    ],
+                  }
+                : undefined
+            }
+            note={preview ? undefined : journal[i]?.[0]}
           >
             {entry}
           </NavRow>

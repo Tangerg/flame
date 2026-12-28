@@ -156,6 +156,7 @@ export {
   useProviderGlyph,
 } from "./provider-icon";
 export { FileName, FileResult } from "./file-name";
+export { FolderName } from "./folder-name";
 export { FilePath, useClippedPath, type FilePathProps } from "./file-path";
 export { ColorField, type ColorFieldProps } from "./color-field";
 export { ColorPickerInput } from "./color-picker-input";
@@ -264,6 +265,7 @@ export { ArrivingText } from "./arriving-text";
 export { NavList, type NavListProps } from "./nav-list";
 export { NavGroup, type NavGroupProps } from "./nav-group";
 export { NavRow, type NavRowProps } from "./nav-row";
+export type { NavRowPreview } from "./nav-preview";
 export type { NavAction, NavToggle } from "./nav-controls";
 export { actionVisibility } from "./action-visibility";
 export { ActivityText, type ActivityValue } from "./activity-text";

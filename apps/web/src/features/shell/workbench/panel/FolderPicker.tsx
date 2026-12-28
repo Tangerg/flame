@@ -1,6 +1,6 @@
 import { type ReactElement } from "react";
 import { Folder, Plus } from "@flame/icons/react";
-import { ChoiceMenu, type OverlayPlacement } from "@flame/ui";
+import { FolderName, ChoiceMenu, type OverlayPlacement } from "@flame/ui";
 import { useAgent } from "@/features/agent/public/agent";
 import { type SessionFolder, type SessionPlace } from "@/features/agent/public/session";
 import { useComposer } from "@/features/composer/public/composer";
@@ -8,7 +8,6 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
 import { useT } from "@/lib/i18n/index";
-import { PathLabel } from "@/ui/atoms/path-label";
 
 /** Chooses the folder a draft will work in. With no known folder the trigger asks for one. */
 export function FolderPicker({
@@ -56,7 +55,7 @@ export function FolderPicker({
         usable?.map(({ id, name, path }) => ({
           value: id,
           label: name,
-          content: <PathLabel suffix={name} />,
+          content: <FolderName suffix={name} />,
           title: path,
         })) ?? []
       }

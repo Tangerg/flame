@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
 import { type ReactNode } from "react";
 import { Briefcase, X } from "@flame/icons/react";
-import { NoticeTray, Button, ChoiceMenu, vocab } from "@flame/ui";
+import { FolderName, NoticeTray, Button, ChoiceMenu, vocab } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import { useComposer } from "@/features/composer/public/composer";
@@ -12,7 +12,6 @@ import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
 import { Icon } from "@/ui/index";
 import { type IconName } from "@/ui/icons/index";
-import { PathLabel } from "@/ui/atoms/path-label";
 import { FolderPicker } from "./FolderPicker";
 import { useSessionEnvironment } from "./SessionEnvironment";
 import { useFolderName, useStartingPlace, type StartingPlace } from "./startingPlace";
@@ -101,7 +100,7 @@ function EnvironmentRow({ place }: { place: StartingPlace }) {
               size="sm"
             >
               <Icon name="folder" size="sm" className={stylex.props(vocab.hold).className} />
-              {name ? <PathLabel suffix={name} /> : <span>{t("composer.folder.choose")}</span>}
+              {name ? <FolderName suffix={name} /> : <span>{t("composer.folder.choose")}</span>}
               {props["aria-haspopup"] === "menu" && <MenuMark />}
             </Button>
           )}

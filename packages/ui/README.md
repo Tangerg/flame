@@ -92,6 +92,7 @@ promise settles.
 | Choose from a catalog with details                   | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
 | Navigate matches straight from a search field        | `InlineAutocomplete`                                                                                  | Matching entries, the current destination and opening a result                          |
 | Filter visible choices                               | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
+| Distinguish folders with matching names              | `FolderName`                                                                                          | A unique suffix from `workspaceLabels`                                                  |
 | Show a path in order                                 | `FilePath`                                                                                            | The exact path and where it appears                                                     |
 | Browse matching filenames and lines                  | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
 | Summarize a set of changed files                     | `FileChanges`                                                                                         | Counts, available file destinations and review action                                   |
@@ -477,6 +478,12 @@ the counts are incomplete and omit a file's `onOpen` when there is no
 destination. The list reveals the first four files if at least two more
 would remain. For a full directory-aware picker use `DiffFileList`.
 
+Use `FolderName` for the shortest suffix that distinguishes a location.
+Pass `workspaceLabels` the paths in the collection, then give each row
+its suffix. The folder appears first, with space reserved for the first
+directory of the suffix when names match. Give the full path to the row's
+`preview` or the menu item's `title`.
+
 `FilePath` keeps the original order. Its compact form gives the filename
 the most room. Use `inspect` in a toolbar to make a clipped path focusable
 and reveal it in a tooltip. Inside another button use the compact form and
@@ -586,8 +593,11 @@ the row also opens a page, give it a separate `toggle` beside its icon.
 The trailing `action` can be a single command or a menu trigger. Keep
 interactive elements out of the row label, detail and preview.
 
-A text label reveals itself on overflow. Supply `preview` for a richer
-look at the destination. Use `ArrivingText` for the same title in a heading.
+A text label reveals itself on overflow. For a richer preview, supply
+`preview.facts` and an optional `time` with an ISO value and locale. A
+plain title heads the preview. The row's accessible description includes
+the same facts and a precise timestamp even while the preview is closed.
+Use `ArrivingText` for the same title in a heading.
 `NavGroup` shows the count when closed and keeps its children mounted.
 An empty group shows only its action, if provided.
 
