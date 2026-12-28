@@ -129,7 +129,9 @@ Press `Shift+Enter` to add a line or `F2` to switch to multiline editing and
 see both keys. During a Run, the footer shows how to queue a follow-up.
 Add text to see the key for steering the Run. The line above the
 composer shows what the Run is doing and how to stop it. In narrow windows,
-the action and stop control take priority over elapsed time. When a short reply
+the action and stop control take priority over elapsed time. If you attach
+midway through a Run, the timer stays hidden until Flame sees the next
+execution segment start or receives the final active time. When a short reply
 finishes, its status, elapsed time and cost appear below the reply if space
 permits. Notices and controls for ongoing work stay by the composer.
 

@@ -341,8 +341,9 @@ editor. If the user has already written a draft, keep the input in history.
   subagents and tool output default to a short tail. Other replies start
   expanded.
   The active status and live link use the same transcript entry. Runtime
-  snapshots supply the active duration and take precedence during recovery
-  and cancellation.
+  snapshots supply settled active time and take precedence during recovery
+  and cancellation. Only an observed transition can start a live clock.
+  Replacing the view within that segment preserves its original time base.
   The status link checks the displayed Run and live entry again
   before opening that entry independently of the transcript cursor.
   The transcript reports how many rows extend past the viewport or

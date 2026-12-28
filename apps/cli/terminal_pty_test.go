@@ -27,6 +27,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/localstate"
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/runtimebinding"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
+	"github.com/Tangerg/flame/apps/cli/internal/delivery/format"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
@@ -3660,6 +3661,42 @@ func TestInteractiveNavigationKeepsTheSourceRunAndQueueLive(t *testing.T) {
 			quitInteractiveSession(t, session)
 		})
 	}
+}
+
+func TestInteractiveReopeningAnActiveReplyDoesNotRestartItsTimer(t *testing.T) {
+	resume := make(chan struct{})
+	hosted := startPTYRuntime(t, runtimefixture.StreamReply(t, resume))
+	connection := observePTYRuntime(t, hosted.remote)
+	open := terminalWithSharedWorkbench(t, hosted)
+	session := open("--workspace", hosted.workspace)
+	waitForVisibleTerminalText(t, session, "Ask flame")
+	writeTerminalInput(t, session, "check the release\r")
+	// Wait for an animation tick, not the first frame before the clock runs.
+	hasTime := func() bool {
+		t.Helper()
+		screen := waitForVisibleTerminalText(t, session, "Inspecting", "⠸", "f9 live")
+		_, row := terminalLabelCell(t, screen, "f9 live")
+		status, _, _ := strings.Cut(screen.Rows()[row-1], "f9 live")
+		return strings.ContainsAny(status, "0123456789")
+	}
+	if !hasTime() {
+		t.Fatal("no elapsed time on the Run started here")
+	}
+	id := readPTYSession(t, connection).Info.ID
+	quitInteractiveSession(t, session)
+	session = open("--session", id)
+	if hasTime() {
+		t.Fatal("the new terminal measured an already running reply from attachment")
+	}
+	close(resume)
+	view := waitForFinishedRuns(t, connection, id, 1)
+	run, _ := view.LatestRun()
+	elapsed, err := conversation.ActiveDuration(run)
+	if err != nil || elapsed <= 0 {
+		t.Fatalf("final active duration = %v, error = %v", elapsed, err)
+	}
+	waitForVisibleTerminalText(t, session, "All clear", "completed", format.Duration(elapsed))
+	quitInteractiveSession(t, session)
 }
 
 func TestInteractiveReopenedSessionDoesNotSendItsQueueByItself(t *testing.T) {

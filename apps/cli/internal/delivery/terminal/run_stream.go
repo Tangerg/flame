@@ -27,14 +27,24 @@ type activeDurationClock struct {
 	segmentStartedAt time.Time
 }
 
-func (a *activeDurationClock) start(carried time.Duration, at time.Time) {
-	a.carried = carried
-	a.segmentStartedAt = at
+// Runtime settles active time at segment boundaries. A snapshot can tell us
+// that a segment is running, but not how long it ran before we attached.
+func (r *runs) observeSegment(previous *sessionState, at time.Time) (protocol.Run, error) {
+	active, _ := r.session.ActiveRun()
+	duration, err := conversation.ActiveDuration(active)
+	if err != nil {
+		return protocol.Run{}, err
+	}
+	if previous == nil || !previous.running() || previous.runID() != active.ID || r.execution.clock.carried != duration {
+		r.execution.clock = activeDurationClock{carried: duration, segmentStartedAt: at}
+		r.status.elapsed = ""
+	}
+	return active, nil
 }
 
 func (a *activeDurationClock) elapsed(at time.Time) time.Duration {
 	if a.segmentStartedAt.IsZero() {
-		return a.carried
+		return 0
 	}
 	current := at.Sub(a.segmentStartedAt)
 	if current < 0 {
@@ -202,7 +212,7 @@ func (r *runs) withdrawPrompt() {
 		r.session.starting = false
 		r.sessions.presentRecorded()
 		r.status.Reset()
-		r.resumeRestored()
+		r.resumeRestored(nil)
 	}
 	r.syncAnimation()
 }

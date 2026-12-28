@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"errors"
+	"time"
 
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -104,26 +105,29 @@ func (l *sessionLifecycle) presentSessionUpdate(event conversation.SessionUpdate
 		return nil
 	case event.PreviewEnd != nil:
 		if transcript.hasPreview(event.PreviewEnd.PreviewID) {
-			return l.reconcileRunSnapshot(l.state.View, transcript, event.PreviewEnd.PreviewID)
+			return l.reconcileRunSnapshot(l.state.View, transcript, event.PreviewEnd.PreviewID, time.Time{})
 		}
 		return nil
 	}
 	view := *event.Snapshot
+	var observed time.Time
 	if reset {
 		l.tasks.operations.Cancel(earlierMessagesOperation)
 		if transcript.readingHistory() {
 			view = view.WithLoadedHistory(l.state.View)
 		}
 		transcript = nil
+	} else {
+		observed = time.Now()
 	}
-	if err := l.presentSessionChange(view, transcript); err != nil {
+	if err := l.presentSessionChange(view, transcript, observed); err != nil {
 		return err
 	}
 	l.finishRelease()
 	return nil
 }
 
-func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews *transcriptView) error {
+func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews *transcriptView, observed time.Time) error {
 	previous := &l.state
 	sameTurn := previous.Info.LastRootID == view.Info.LastRootID && previous.Info.ActiveRootID == view.Info.ActiveRootID
 	if previous.starting && !l.runs.openingVisible(view) {
@@ -141,7 +145,7 @@ func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews
 		return nil
 	}
 	finished := previous.busy() || previous.Info.LastRootID != view.Info.LastRootID
-	if err := l.reconcileRunSnapshot(view, previews, ""); err != nil {
+	if err := l.reconcileRunSnapshot(view, previews, "", observed); err != nil {
 		return err
 	}
 	resolved := l.steering.follow()
