@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -327,6 +327,18 @@ assert.match(dataTable, /aria-label="Journeys · Row 2"[^>]*value=""/);
 assert.match(dataTable, /aria-label="Column 2 · Row 2"[^>]*value="-5"/);
 assert.match(dataTable, /aria-label="Row 1"[^>]*maxLength="18"/i);
 assert.match(dataTable, /aria-label="Column 2"[^>]*maxLength="24"/i);
+const updateButton=entries=>renderToStaticMarkup(h(UpdateFeed,{
+  labels:{title:"Activity",trigger:count=>count?count+" unread":"Activity",markRead:"Read",read:"Seen",clear:"Clear",empty:"No updates"},
+  groups:[{id:"operations",entries:[{id:"pending",state:"running",title:"In progress"}]},{id:"notices",entries}],
+  onRead(){},onClear(){}
+}));
+const updateSummary=updateButton([{id:"seen",title:"Seen",read:true}]);
+assert.match(updateSummary,/aria-label="1 unread"/);
+assert.match(updateSummary,/data-slot="badge-label"[^>]*>1</);
+assert.doesNotMatch(updateSummary,/In progress|Seen/);
+assert.match(updateButton(Array.from({length:10},(_,i)=>({id:String(i),title:"Done"}))),/aria-label="11 unread".*data-slot="badge-label"[^>]*>9[+]</);
+assert.match(renderToStaticMarkup(h(StatusDot,{label:"Working",state:"running"})),/data-state="running".*role="img".*aria-label="Working"/);
+assert.match(renderToStaticMarkup(h(StatusDot,{state:"danger"},"Upload failed")),/aria-hidden="true".*Upload failed/);
 const glance = renderToStaticMarkup(h(Glance, {label: "Overview", trigger: h(Button, null, "Show notes")}, "Notes"));
 assert.match(glance, /aria-haspopup="dialog"/);
 assert.match(glance, /aria-expanded="false"/);

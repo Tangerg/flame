@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type RefObject } from "react";
-import { ActivityLink, actionVisibility, isConcealed, toneInk } from "@flame/ui";
+import { StatusDot, ActivityLink, actionVisibility, isConcealed, toneInk } from "@flame/ui";
 import {
   isAgentRunFailure,
   useCurrentRootMaterial,
@@ -25,7 +25,7 @@ import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import { useSeen } from "@/ui/atoms/use-seen";
-import { StatusDot, useContentVisible } from "@/ui/index";
+import { useContentVisible } from "@/ui/index";
 import { SubagentStopButton } from "./SubagentStopButton";
 
 export const SUBAGENT_RUN = "data-subagent-run";
@@ -59,7 +59,7 @@ export function SubagentStanding({ subagent }: { subagent: Subagent }) {
   const { state, label, tone } = subagentStanding(useT(), subagent);
   const place = useRef<HTMLSpanElement>(null);
   useFailureSeen(place, subagent.run, useContentVisible());
-  if (state === "running") return <StatusDot tone="running" label={label} />;
+  if (state === "running") return <StatusDot state="running" label={label} />;
   return label ? (
     <span ref={place} data-tone={tone} {...stylex.props(tone !== "default" && toneInk[tone])}>
       {label}

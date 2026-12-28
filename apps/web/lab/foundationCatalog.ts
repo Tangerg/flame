@@ -502,6 +502,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationFeedback").then((module) => ({ default: module.EmptyStateExample })),
   },
   {
+    id: "status-dot",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "StatusDot", "zh-CN": "状态点 StatusDot" },
+    summary: {
+      en: "Compare labeled, compact and wrapping states.",
+      "zh-CN": "对照带文字、独立使用和长状态换行的效果。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/status-dot.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.states, views.dots, views.wrappedStatus],
+    load: () =>
+      import("./foundationUpdates").then((module) => ({ default: module.StatusDotExample })),
+  },
+  {
     id: "notice",
     kind: "component",
     panel: "foundation",
@@ -668,6 +685,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.bottom, views.top, views.right, views.left],
     load: () =>
       import("./foundationOverlays").then((module) => ({ default: module.PopoverExample })),
+  },
+  {
+    id: "update-feed",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "UpdateFeed", "zh-CN": "通知列表 UpdateFeed" },
+    summary: {
+      en: "Open a result, mark a notice as read or clear finished work.",
+      "zh-CN": "打开结果、标记已读，或一次清除已结束的项目。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/update-feed.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.grouped, views.running, views.scrolling, views.empty],
+    load: () =>
+      import("./foundationUpdates").then((module) => ({ default: module.UpdateFeedExample })),
   },
   {
     id: "glance",

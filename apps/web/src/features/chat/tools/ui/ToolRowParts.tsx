@@ -2,8 +2,7 @@ import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName, type ToolDetail } from "@/features/agent/public/messagePresentation";
-import { StatusDot } from "@/ui/index";
-import { actionVisibility, vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
+import { StatusDot, actionVisibility, vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
 import { useMemo, type ReactNode } from "react";
 import { useT, labelText, type Translate } from "@/lib/i18n/index";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
@@ -23,7 +22,7 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
   const t = useT();
   switch (status) {
     case "running":
-      return <StatusDot tone="running" />;
+      return <StatusDot state="running" />;
     case "err":
       return (
         <span data-slot="tool-status" data-tone="danger" {...stylex.props(styles.failure)}>

@@ -4,13 +4,6 @@ export const businessMessages = {
     scenarios: { "zh-CN": "完整业务场景", en: "Product scenarios" },
   },
   stories: {
-    status: {
-      title: { "zh-CN": "运行状态", en: "Run status" },
-      summary: {
-        "zh-CN": "直接比较 AgentStatusPill 的状态色与长文案。",
-        en: "Compare the actual AgentStatusPill tones and longer labels.",
-      },
-    },
     attachments: {
       title: { "zh-CN": "输入区附件", en: "Composer attachments" },
       summary: {
@@ -55,7 +48,6 @@ export const businessMessages = {
     },
   },
   variants: {
-    all: { "zh-CN": "全部状态", en: "All states" },
     long: { "zh-CN": "长内容", en: "Long content" },
     short: { "zh-CN": "短内容", en: "Short content" },
     failure: { "zh-CN": "失败", en: "Failure" },
@@ -64,17 +56,6 @@ export const businessMessages = {
     mixed: { "zh-CN": "两张图与引用", en: "Two images and a reference" },
   },
   samples: {
-    status: {
-      idle: { "zh-CN": "等待输入", en: "Ready for input" },
-      running: { "zh-CN": "正在运行", en: "Running" },
-      waiting: { "zh-CN": "等待审批", en: "Waiting for approval" },
-      ok: { "zh-CN": "已完成", en: "Completed" },
-      err: { "zh-CN": "执行失败", en: "Failed" },
-    },
-    longStatus: {
-      "zh-CN": "正在等待你确认工作区文件的修改权限",
-      en: "Waiting for your approval to change workspace files",
-    },
     referenceAnswer: {
       "zh-CN":
         '# 带来源的结论\n\n已确认的观察支持当前结论。[^来源] 阅读[来源说明](https://example.test/contract "查看来源说明")可以了解上下文。\n\n继续比较材料时，再次引用同一份来源。[^来源] 返回后仍应停留在选中的这处引用。',

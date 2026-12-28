@@ -45,6 +45,8 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  dots: { id: "dots", title: { en: "Dots only", "zh-CN": "仅状态点" } },
+  wrappedStatus: { id: "wrapped-status", title: { en: "Long status", "zh-CN": "长状态" } },
   dropCue: { id: "drop", title: { en: "File drop", "zh-CN": "拖入文件" } },
   followUp: { id: "follow-up", title: { en: "Add instructions", "zh-CN": "补充说明" } },
   chooseTarget: { id: "choose", title: { en: "Choose a destination", "zh-CN": "先选目标" } },

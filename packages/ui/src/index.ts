@@ -400,6 +400,16 @@ export {
   type GlanceRowProps,
 } from "./glance";
 export {
+  StatusDot,
+  type StatusDotProps,
+  type StatusDotState,
+} from "./status-dot";
+export {
+  UpdateFeed,
+  type FeedEntry,
+  type UpdateFeedProps,
+} from "./update-feed";
+export {
   Steps,
   type StepItem,
   type StepStatus,

@@ -1,9 +1,8 @@
 import { iconGlyph } from "@/ui/icons/index";
 import { AgentAppShell } from "@/ui/agent/index";
 import { AgentContentCard } from "@/ui/agent/index";
-import { AgentStatusPill } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
-import { DraftBox, NavRow, Button, Tooltip, Icon } from "@flame/ui";
+import { StatusDot, DraftBox, NavRow, Button, Tooltip, Icon } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
@@ -114,7 +113,7 @@ function FoundationSurface({ sidebarOpen }: { sidebarOpen: boolean }) {
         <span {...stylex.props(fx.truncate, fx.semibold, fx.ink, typeStep.uiMd)}>
           Visual foundation
         </span>
-        <AgentStatusPill tone="idle">Ready</AgentStatusPill>
+        <StatusDot state="idle">Ready</StatusDot>
         <span {...stylex.props(fx.minRail)} />
         <Tooltip>
           <Button aria-label="Open context dock" variant="ghost" isIconOnly size="sm">
@@ -157,7 +156,7 @@ function FoundationSurface({ sidebarOpen }: { sidebarOpen: boolean }) {
                 <Button variant="outline" size="sm">
                   Review
                 </Button>
-                <AgentStatusPill tone="waiting">Needs input</AgentStatusPill>
+                <StatusDot state="warning">Needs input</StatusDot>
               </div>
             </section>
           </div>

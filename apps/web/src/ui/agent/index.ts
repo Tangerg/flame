@@ -6,7 +6,6 @@ export {
 export { retainDraftFocus } from "@/ui/agent/draft-focus";
 export { AgentContentCard } from "@/ui/agent/content-card";
 export { AgentContextDock, AgentDockRow, AgentDockSeparator } from "@/ui/agent/context-dock";
-export { AgentStatusPill } from "@/ui/agent/status-pill";
 export { AgentDockToggle, AgentSurfaceHeader } from "@/ui/agent/surface-header";
 export { AgentWorkspaceView } from "@/ui/agent/workspace-view";
 export { AgentJumpToBottom } from "@/ui/agent/jump-to-bottom";

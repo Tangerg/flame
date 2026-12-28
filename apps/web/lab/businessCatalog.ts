@@ -7,10 +7,9 @@ import {
   VISUAL_WORKSPACE_SCENARIOS,
 } from "./scenarios/workspaceFixtureStates";
 import { businessMessages as messages } from "./businessMessages";
-import { attachmentVariants, referenceVariants, statusVariants } from "./businessVariants";
+import { attachmentVariants, referenceVariants } from "./businessVariants";
 import type { FixtureVariant, LabFixtureTarget, LabStory } from "./story";
 
-const COMPACT_PREVIEW = { width: 480, height: 260 } as const;
 const PRODUCT_PREVIEW = { width: 1440, height: 900 } as const;
 
 function variantsFrom<T extends readonly [unknown, ...unknown[]]>(
@@ -43,18 +42,6 @@ function computerVariant(sample: (typeof COMPUTER_FIXTURE_VARIANTS)[number]): Fi
 }
 
 export const businessStories: readonly LabStory[] = [
-  {
-    kind: "component",
-    panel: "business",
-    id: "business-status",
-    ...messages.stories.status,
-    group: messages.groups.conversation,
-    source: "apps/web/src/ui/agent/status-pill.tsx",
-    ...COMPACT_PREVIEW,
-    variants: statusVariants,
-    load: () =>
-      import("./businessNavigation").then((module) => ({ default: module.StatusExample })),
-  },
   {
     kind: "component",
     panel: "business",

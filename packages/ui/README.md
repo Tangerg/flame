@@ -129,6 +129,7 @@ promise settles.
 | Browse a compact navigation list                     | `NavGroup` and `NavRow`                                                                               | Open groups, active destination, optional preview and independent actions               |
 | Navigate to a record                                 | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
 | Read a record in place                               | `ListRow` with a `RecordDisclosure`                                                                   | Expanded content and any retained editor state                                          |
+| Review updates from a button                         | `UpdateFeed`, `StatusDot`                                                                             | Ordered groups, unread labels, read and clear actions and where each result opens       |
 | Show how things stand without leaving the page       | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end                  | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
 | Look back on what happened                           | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
@@ -491,6 +492,21 @@ opening a dialog. It receives the trigger, where focus returns when the
 dialog closes. Put a risky command last,
 mark it as `danger` and confirm deletion in a `ConfirmDialog` that names the
 record.
+
+Use `UpdateFeed` for notifications that stay available after a toast.
+Give each group and entry a stable ID. The feed keeps their order and
+omits empty groups. Use `title` for the result people are looking for,
+`detail` for what happened and `time` for a localized time. The trigger
+receives the full unread count even when the badge shows `9+`.
+
+The caller owns read state. Keep running entries when handling `onClear`.
+The feed offers no read action for work in progress. Opening an unread
+result calls `onRead` once. The result and settings actions receive the
+bell as their focus return target.
+
+Use `StatusDot` with visible text as children. Pass a `label` for a
+standalone signal or leave it unnamed when adjacent text says the same
+thing. Long text wraps with the dot aligned to the first line.
 
 Use `Glance` to show a short overview from a button. Give it a `trigger`
 and a `label`. Pass `open` and `onOpenChange` when a command can also open it.

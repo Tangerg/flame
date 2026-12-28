@@ -1,20 +1,6 @@
 import type { ComposerImageAttachment } from "@/features/composer/public/attachments";
-import type { DotTone } from "@/lib/tone";
 import type { LabVariant } from "./story";
 import { businessMessages as messages } from "./businessMessages";
-
-export const statusTones = [
-  "idle",
-  "running",
-  "waiting",
-  "ok",
-  "err",
-] as const satisfies readonly DotTone[];
-
-export const statusVariants = [
-  { id: "all", title: messages.variants.all, longLabel: false },
-  { id: "long", title: messages.variants.long, longLabel: true },
-] as const;
 
 export const referenceVariants = [
   { id: "short", title: messages.variants.short, long: false },
