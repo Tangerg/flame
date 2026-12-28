@@ -31,8 +31,6 @@ export function observedMutation<T>(idempotencyKey: string, result: () => T): Mu
   return handle;
 }
 
-type MutationExecution<T> = (idempotencyKey: string, options: MutationAttemptOptions) => Promise<T>;
-
 export class MutationLookupError extends Error {
   override readonly name = "MutationLookupError";
   constructor(
@@ -67,18 +65,4 @@ export function mutationSettlementIsUnknown(error: unknown): boolean {
   if (error instanceof RpcError || error instanceof RpcTransportError)
     return refusalRegistration(error) === undefined;
   return error instanceof MutationLookupError || error instanceof RpcProtocolError;
-}
-
-export function createMutationPromise<T>(
-  execute: MutationExecution<T>,
-  idempotencyKey: string,
-  options: MutationAttemptOptions = {},
-): MutationPromise<T> {
-  const promise = Promise.resolve().then(() => {
-    if (options.signal?.aborted) throw new RpcCancellationError(options.signal.reason);
-    return execute(idempotencyKey, options);
-  });
-  return mutationHandle(promise, idempotencyKey, (retryOptions = options) =>
-    createMutationPromise(execute, idempotencyKey, retryOptions),
-  );
 }

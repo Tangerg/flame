@@ -5,18 +5,15 @@ import { RpcCancellationError } from "./errors";
 import { readRunAdmission, RunHistoryRemovedError } from "./runAdmission";
 import { pluginError } from "./pluginResult";
 import { checkRequest, isPluginDeliveryMethod, type PluginDeliveryMethod } from "./request";
-import {
-  createMutationPromise,
-  isUnrecordedRefusal,
-  MutationLookupError,
-  type MutationPromise,
-} from "./mutation";
-import type { MutationJournal, MutationReservation } from "./mutationJournal";
+import { isUnrecordedRefusal, MutationLookupError, type MutationPromise } from "./mutation";
+import type { MutationAttempt, MutationJournal, MutationReservation } from "./mutationJournal";
 import {
   isRuntimeCommandMethod,
   type PendingRuntimeCommand,
   type RuntimeCommandMethod,
   type ReviewIntent,
+  type CommandMethod,
+  type WireCommand,
 } from "./mutationJournalEntry";
 import { requireCapabilities } from "./preflight";
 import type { DispatchPhase } from "./durableMutationJournal";
@@ -36,15 +33,15 @@ import {
   type WireResult,
 } from "@flame/runtime-client/methods";
 
-type CommandCallOptions<M extends WireMethodName> = Omit<
+type CommandCallOptions<M extends CommandMethod> = Omit<
   RpcCallOptions<M>,
   "idempotencyKey" | "idempotencyNamespace" | "beforeDispatch"
 >;
 
-type CommandDispatch = <M extends WireMethodName>(
+type CommandDispatch = <M extends CommandMethod>(
   method: M,
   params: WireParams<M>,
-  reservation: MutationReservation,
+  attempt: MutationAttempt,
   options?: CommandCallOptions<M>,
 ) => Promise<WireResult<M>>;
 
@@ -95,14 +92,10 @@ type MutationOpeningOptions = {
   | { original?: undefined; requestedKey?: string }
 );
 
-type OpenMutation = <M extends WireMethodName, Result>(
+type OpenMutation = <M extends CommandMethod, Result>(
   method: M,
   params: WireParams<M>,
-  execute: (
-    preparedParams: WireParams<M>,
-    reservation: MutationReservation,
-    signal?: AbortSignal,
-  ) => Promise<Result>,
+  execute: (preparedParams: WireParams<M>, attempt: MutationAttempt) => Promise<Result>,
   options?: MutationOpeningOptions,
 ) => MutationPromise<Result>;
 
@@ -142,23 +135,22 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
   };
 
   // A reservation can outlive the capabilities observed when it was admitted.
-  const dispatchCommand: CommandDispatch = async <M extends WireMethodName>(
+  const dispatchCommand: CommandDispatch = async <M extends CommandMethod>(
     method: M,
     prepared: WireParams<M>,
-    reservation: MutationReservation,
+    attempt: MutationAttempt,
     callOptions?: CommandCallOptions<M>,
   ) => {
-    const { namespace: idempotencyNamespace, delivery } = reservation.lookup();
-    const owner = WIRE_METHOD_POLICY[method].idempotency;
+    const { namespace: idempotencyNamespace, idempotencyKey, signal } = attempt;
     // Start, Respond and Steer look up their own admission. Cancel shares the
     // Run owner on the wire but uses the ordinary command journal here.
-    if (delivery !== "reserved" && owner !== "ownerPlugin" && isRuntimeCommandMethod(method)) {
+    if (attempt.needsLookup && isRuntimeCommandMethod(method)) {
       const lookup = await inspectCommand(
         callDirect,
         method,
-        reservation.idempotencyKey,
+        idempotencyKey,
         idempotencyNamespace,
-        callOptions?.signal,
+        signal,
       );
       if (lookup.state !== "absent") {
         if (method === "runs.cancel") {
@@ -178,16 +170,15 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
         ) as WireResult<M>;
       }
     }
-    // Retention bounds another dispatch, never observation of the original decision.
-    reservation.authorizeDispatch();
     let phase: DispatchPhase | undefined;
     try {
       return await send(method, prepared, {
+        signal,
         ...callOptions,
-        idempotencyKey: reservation.idempotencyKey,
+        idempotencyKey,
         idempotencyNamespace,
         beforeDispatch: () => {
-          phase = reservation.markDispatched();
+          phase = attempt.markDispatched();
         },
       });
     } catch (error) {
@@ -198,29 +189,19 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
     }
   };
 
-  const openMutation = <M extends WireMethodName, Result>(
+  const openMutation = <M extends CommandMethod, Result>(
     method: M,
-    params: WireParams<M>,
-    execute: (
-      preparedParams: WireParams<M>,
-      reservation: MutationReservation,
-      signal?: AbortSignal,
-    ) => Promise<Result>,
+    params: unknown,
+    execute: (preparedParams: WireParams<M>, attempt: MutationAttempt) => Promise<Result>,
     opening: MutationOpeningOptions = {},
   ): MutationPromise<Result> => {
     const { signal, requestedKey, original } = opening;
     if (!original && signal?.aborted) throw new RpcCancellationError(signal.reason);
-    const preparedParams = captureRequest(method, params);
+    const request = { method, params: captureRequest(method, params) };
     const reservation = original
-      ? original.reserve(preparedParams)
-      : options.mutationJournal.reserve(method, preparedParams, requestedKey, opening.reviewIntent);
-    const create = () =>
-      createMutationPromise(
-        (_, attempt) => execute(preparedParams, reservation, attempt.signal),
-        reservation.idempotencyKey,
-        { signal },
-      );
-    return reservation.track(create);
+      ? original.reserve(request.params)
+      : options.mutationJournal.reserve(request as WireCommand, requestedKey, opening.reviewIntent);
+    return reservation.run((attempt) => execute(request.params, attempt), signal);
   };
 
   const retryCommand: WireCallPath["retryCommand"] = (method, identity, params, signal) => {
@@ -232,8 +213,7 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
     return openMutation(
       method,
       params,
-      (prepared, reservation, attemptSignal) =>
-        dispatchCommand(method, prepared, reservation, { signal: attemptSignal }),
+      (prepared, attempt) => dispatchCommand(method, prepared, attempt),
       {
         signal,
         original: {
@@ -265,8 +245,7 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
     return openMutation(
       method,
       params,
-      (preparedParams, reservation, attemptSignal) =>
-        dispatchCommand(method, preparedParams, reservation, { signal: attemptSignal }),
+      (prepared, attempt) => dispatchCommand(method, prepared, attempt),
       { signal },
     ) as WireCallResult<M>;
   };

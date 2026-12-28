@@ -1,4 +1,3 @@
-import { cloneJSON } from "@frame/sdk/json";
 import {
   wireAcknowledgementCheck,
   type WireParams,
@@ -7,10 +6,14 @@ import {
 import type { Receipt, Started, Delivery, Responded } from "@flame/runtime-client/wire";
 import { readMethodResult } from "./client";
 import { inspectCommand, decisionValue } from "./commandResult";
-import { checkRequest, contentDigest } from "./request";
+import { contentDigest } from "./request";
 import { mutationSettlementIsUnknown, observedMutation, type MutationPromise } from "./mutation";
 import type { WireCallPath } from "./wireCallPath";
-import type { PendingRunCommand, MutationJournal } from "./mutationJournal";
+import {
+  copyJournalProjection,
+  type PendingRunCommand,
+  type MutationJournal,
+} from "./mutationJournal";
 import { RpcCancellationError } from "./errors";
 import {
   readRunAdmission,
@@ -88,15 +91,14 @@ export function createRunCommands(
     return openMutation(
       method,
       params,
-      async (prepared, reservation, attemptSignal) => {
-        const { namespace, delivery } = reservation.lookup();
-        const key = reservation.idempotencyKey;
-        if (delivery !== "reserved") {
+      async (prepared, attempt) => {
+        const { namespace, idempotencyKey: key, signal: attemptSignal } = attempt;
+        if (attempt.needsLookup) {
           const record = await lookup(method, prepared, namespace, key, attemptSignal);
           if (record) return accepted(record);
         }
         try {
-          return await dispatchCommand(method, prepared, reservation, { signal: attemptSignal });
+          return await dispatchCommand(method, prepared, attempt);
         } catch (error) {
           const timeout =
             attemptSignal?.aborted &&
@@ -124,8 +126,7 @@ export function createRunCommands(
     signal?: AbortSignal,
   ): Promise<RunCommandRecovery> {
     const method: Method = `runs.${command.operation}`;
-    const { idempotencyKey, namespace } = command;
-    const params = checkRequest(method, cloneJSON(command.params));
+    const { idempotencyKey, namespace, params } = command;
     let observation: Observation;
     let record: Lookup<Method> | undefined;
     try {
@@ -133,8 +134,8 @@ export function createRunCommands(
       observation = record
         ? {
             type: "recorded",
-            receipt: record.receipt,
-            admission: record.admission,
+            receipt: structuredClone(record.receipt),
+            admission: { ...record.admission },
             acknowledge: command.acknowledge,
           }
         : { type: "notRecorded" };
@@ -145,7 +146,7 @@ export function createRunCommands(
     return {
       idempotencyKey,
       operation: command.operation,
-      params,
+      params: copyJournalProjection(params),
       observation,
       retry: (options?: { signal?: AbortSignal }) =>
         record

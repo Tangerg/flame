@@ -1047,7 +1047,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         });
       const first = "First private fork title";
       const next = "Second destination";
-      await expect(dependencies.runtime.forkSession(await preview(first))).rejects.toSatisfy(
+      const review = await preview(first);
+      await expect(dependencies.runtime.forkSession(review)).rejects.toSatisfy(
         mutationSettlementIsUnknown,
       );
       loseFirst = false;
@@ -1057,6 +1058,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         historyId: session.historyId,
         workspaceId: fixture.workspaceId,
       });
+      expect(JSON.stringify(original)).not.toContain(review.preview.id);
       expect(JSON.stringify(storage.snapshot())).not.toContain(first);
       await expect(async () => remote.history.fork(await preview(first))).rejects.toThrow(
         /original history command/,

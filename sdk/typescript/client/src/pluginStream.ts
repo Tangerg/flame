@@ -9,11 +9,7 @@ import {
   failureMessage,
 } from "./errors";
 import { MutationLookupError } from "./mutation";
-import type {
-  MutationReservation,
-  PluginCommandInput,
-  PluginCommandBinding,
-} from "./mutationJournal";
+import type { MutationAttempt, PluginCommandInput, PluginCommandBinding } from "./mutationJournal";
 import type { WireCallPath } from "./wireCallPath";
 import { lookupPluginCommand, pluginDecision, pluginRefusal } from "./pluginResult";
 import {
@@ -37,7 +33,7 @@ async function receiveStream(
   request: CallPluginRequest,
   consume: Consumer,
   parent?: AbortSignal,
-  reservation?: MutationReservation,
+  attempt?: MutationAttempt,
 ): Promise<PluginOutput> {
   const controller = new AbortController();
   const signal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal;
@@ -49,7 +45,7 @@ async function receiveStream(
   );
   const fail = (error: unknown) => {
     if (signal.aborted) return;
-    done.reject(reservation ? new MutationLookupError(error) : error);
+    done.reject(attempt ? new MutationLookupError(error) : error);
     controller.abort();
   };
   const abort = () => done.reject(new RpcCancellationError(signal.reason));
@@ -62,13 +58,13 @@ async function receiveStream(
     )
       mismatch("invocation");
     const { receipt } = start;
-    if (reservation) {
+    if (attempt) {
       if (!receipt) mismatch("receipt");
       verifyCommandReceipt(
         receipt,
         "plugins.stream",
-        reservation.idempotencyKey,
-        reservation.lookup().namespace,
+        attempt.idempotencyKey,
+        attempt.namespace,
         binding,
       );
     } else if (receipt) mismatch("receipt");
@@ -127,8 +123,8 @@ async function receiveStream(
     };
   };
   try {
-    if (reservation)
-      await wire.dispatchCommand("plugins.stream", request, reservation, { signal, observe });
+    if (attempt)
+      await wire.dispatchCommand("plugins.stream", request, attempt, { signal, observe });
     else await wire.callDirect("plugins.stream", request, { signal, observe });
     const result = await outcome;
     if ("error" in result) throw result.error;
@@ -155,14 +151,12 @@ export async function callPluginStream<T>(
     prepare,
     signal,
   );
-  const result = await wire.openMutation(
-    "plugins.stream",
-    request,
-    (prepared, original, attemptSignal) =>
-      original.lookup().delivery === "reserved"
-        ? receiveStream(wire, prepared, consume, attemptSignal, original)
-        : lookupPluginCommand(wire, "plugins.stream", prepared, original, attemptSignal),
-    { signal, original: { reserve: () => reservation } },
+  const result = await reservation.run(
+    (attempt) =>
+      attempt.needsLookup
+        ? lookupPluginCommand(wire, "plugins.stream", request, attempt)
+        : receiveStream(wire, request, consume, attempt.signal, attempt),
+    signal,
   );
   return decode(result.output);
 }

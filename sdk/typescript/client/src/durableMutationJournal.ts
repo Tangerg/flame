@@ -6,7 +6,7 @@ import { isIdempotencyKey } from "./idempotencyKey";
 import {
   type CapturedPluginCommand,
   type ReviewIntent,
-  type JournalMethod,
+  type JournalRequest,
   type DurableMutationIdentity,
   type JournalEntry,
   MAX_IDENTITY_LENGTH,
@@ -48,6 +48,7 @@ export interface MutationJournalScope {
   receiptMs: number;
 }
 
+export type PluginRecoveryAction = "recover" | "retire";
 export type DispatchPhase = "initial" | "replay";
 
 type IsClaimed = (key: MutationKey) => boolean;
@@ -73,18 +74,13 @@ export interface DurableMutationJournal {
   pendingEntries(): JournalEntry[];
   recoverRuntimeCommand(command: PendingRuntimeCommand, params: unknown): DurableMutationIdentity;
   reserve(
-    method: JournalMethod,
-    params: unknown,
+    request: JournalRequest,
     requestedKey: string | undefined,
     claimed: IsClaimed,
     reviewIntent?: ReviewIntent,
   ): DurableMutationIdentity;
-  authorizeDispatch(identity: DurableMutationIdentity): string;
+  needsLookup(identity: DurableMutationIdentity, action?: PluginRecoveryAction): boolean;
   markDispatched(identity: DurableMutationIdentity): DispatchPhase;
-  lookup(identity: DurableMutationIdentity): {
-    namespace: string;
-    delivery: JournalEntry["delivery"] | undefined;
-  };
   withdrawBeforeDispatch(identity: DurableMutationIdentity): (() => void) | undefined;
   settle(identity: DurableMutationIdentity): void;
 }
@@ -281,15 +277,15 @@ export function openDurableMutationJournal(
   };
 
   const createEntry = (
-    method: JournalMethod,
-    params: unknown,
+    request: JournalRequest,
     scope: MutationJournalScope,
     idempotencyKey: string,
     intent: string | ReviewIntent | null = null,
   ) => {
     const createdAt = options.now();
     const salt = crypto.randomUUID();
-    const command = captureJournalCommand(method, params, salt, intent);
+    const { method, params } = request;
+    const command = captureJournalCommand(request, salt, intent);
     if (method !== "content.stage") options.admitNewCommand(method, params);
     return reserveEntry({
       salt,
@@ -334,7 +330,7 @@ export function openDurableMutationJournal(
       if (original) return original;
       if (entries.length >= MAX_ENTRIES)
         throw new MutationJournalCapacityError("Runtime mutation journal capacity is exhausted");
-      const entry = createEntry(method, request, scope, crypto.randomUUID(), intent);
+      const entry = createEntry({ method, params: request }, scope, crypto.randomUUID(), intent);
       return { identity: mutationIdentity(entry), request };
     },
     pendingEntries() {
@@ -357,7 +353,8 @@ export function openDurableMutationJournal(
       }
       return mutationIdentity(entry);
     },
-    reserve(method, params, requestedKey, claimed, reviewIntent) {
+    reserve(request, requestedKey, claimed, reviewIntent) {
+      const { method, params } = request;
       if (requestedKey !== undefined && !isIdempotencyKey(requestedKey)) {
         throw new MutationJournalError("Runtime mutation key is invalid");
       }
@@ -383,14 +380,9 @@ export function openDurableMutationJournal(
             candidate.command.kind === "upload" && matchesCommand(candidate, method, params),
         );
       } else if (reviewIntent !== undefined) {
-        if (method !== `history.${reviewIntent.kind}`)
-          throw new MutationJournalError("Invalid history review identity");
         if (
           entries.some(
-            ({ command }) =>
-              command.kind === "history" &&
-              command.request.method === method &&
-              sameReview(command.intent, reviewIntent),
+            ({ command }) => command.kind === "history" && sameReview(command.intent, reviewIntent),
           )
         )
           throw new MutationJournalOwnershipError(
@@ -407,28 +399,21 @@ export function openDurableMutationJournal(
         if (entries.length >= MAX_ENTRIES) {
           throw new MutationJournalCapacityError("Runtime mutation journal capacity is exhausted");
         }
-        entry = createEntry(
-          method,
-          params,
-          scope,
-          requestedKey ?? crypto.randomUUID(),
-          reviewIntent,
-        );
+        entry = createEntry(request, scope, requestedKey ?? crypto.randomUUID(), reviewIntent);
       }
       return mutationIdentity(entry);
     },
-    authorizeDispatch(identity) {
-      return dispatchEntry(identity).namespace;
+    needsLookup(identity, action) {
+      // Retirement issues a separate command and never dispatches this one.
+      if (action === "retire") return dispatchEntry(identity).delivery !== "reserved";
+      validateScope(identity, requireScope());
+      return readReservedEntry(identity)?.delivery !== "reserved";
     },
     markDispatched(identity) {
       const entry = dispatchEntry(identity);
       if (entry.delivery === "dispatched") return "replay";
       persistEntry({ ...entry, delivery: "dispatched" });
       return "initial";
-    },
-    lookup(identity) {
-      validateScope(identity, requireScope());
-      return { namespace: identity.namespace, delivery: readReservedEntry(identity)?.delivery };
     },
     withdrawBeforeDispatch(identity) {
       const withdrawn = readReservedEntry(identity);

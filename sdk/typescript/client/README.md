@@ -162,6 +162,11 @@ and command identity for retries.
 
 ## Recover after disconnection
 
+Recovery handles expose display data separately from the request used for
+recovery. Editing a plugin binding cannot retarget its receipt lookup.
+A pending history review exposes its intent and key. Its original preview
+stays in the journal. The review kind determines which confirmation to send.
+
 Supply `mutationStorage` to retain unresolved work across client replacement.
 Discovery selects the Runtime store's idempotency namespace. Reconnect to the
 original store and recover using the original metadata. The client refuses

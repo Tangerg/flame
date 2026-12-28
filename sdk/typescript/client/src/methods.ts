@@ -2,7 +2,7 @@ import {
   invokePluginCommand,
   type InvokePluginOptions,
   callPluginCommand,
-  pluginCommandRecovery,
+  pluginCommand,
   type PluginCommand,
 } from "./pluginCommand";
 import { callPluginStream, queryPluginStream } from "./pluginStream";
@@ -246,8 +246,14 @@ import {
 import { openWatch, type StreamingResult } from "./stream";
 import { createRunCommands, type RunCommandRecovery } from "./runCommands";
 
+const worktreeOperations = {
+  [CREATE_TASK_WORKTREE]: "create",
+  [APPLY_WORKTREE_HANDOFF]: "apply",
+  [RELEASE_TASK_WORKTREE]: "release",
+} as const;
+
 type WorktreeCommandRecovery = {
-  readonly operation: "create" | "apply" | "release";
+  readonly operation: (typeof worktreeOperations)[keyof typeof worktreeOperations];
   retry(signal?: AbortSignal): MutationPromise<TaskTree>;
 };
 
@@ -574,6 +580,32 @@ export function createMethods(
 
   const runCommands = createRunCommands(wire, mutationJournal);
 
+  type ConfirmationMethod = `history.${ReviewIntent["kind"]}`;
+  function confirm<M extends ConfirmationMethod>(
+    method: M,
+    { preview }: HistoryPreview | RestorePreview,
+    reviewIntent: ReviewIntent,
+    signal?: AbortSignal,
+  ) {
+    return wire.openMutation(
+      method,
+      { preview },
+      (params, attempt) => wire.dispatchCommand(method, params, attempt),
+      { signal, reviewIntent },
+    );
+  }
+
+  const pendingReview = <M extends ConfirmationMethod>(
+    method: M,
+    pending: ReturnType<typeof mutationJournal.pendingReviews>[number],
+  ) => ({
+    idempotencyKey: pending.idempotencyKey,
+    intent: pending.intent,
+    acknowledge: pending.acknowledge,
+    recover: (signal?: AbortSignal) =>
+      wire.retryCommand(method, pending, pending.confirmation, signal),
+  });
+
   return {
     commands: {
       subscribePending: (notify) => mutationJournal.subscribePending(notify),
@@ -612,70 +644,45 @@ export function createMethods(
       preview: (input, signal) => call("history.preview", input, signal),
       operation: (input, signal) => call("history.operation", input, signal),
       fork: (review, signal) =>
-        wire.openMutation(
-          "history.fork",
-          { preview: review.preview },
-          (params, reservation, attempt) =>
-            wire.dispatchCommand("history.fork", params, reservation, { signal: attempt }),
-          { signal, reviewIntent: historyIntent(review.proposal) },
-        ),
+        confirm("history.fork", review, historyIntent(review.proposal), signal),
       pendingForks: (sessionId) =>
-        mutationJournal.pendingReviews().flatMap((p) =>
-          p.intent.kind === "fork" && p.intent.sessionId === sessionId
-            ? [
-                {
-                  ...p,
-                  recover: (signal?: AbortSignal) =>
-                    wire.retryCommand("history.fork", p, p.request.params, signal),
-                },
-              ]
-            : [],
-        ),
+        mutationJournal
+          .pendingReviews()
+          .flatMap((p) =>
+            p.intent.kind === "fork" && p.intent.sessionId === sessionId
+              ? [pendingReview("history.fork", p)]
+              : [],
+          ),
       rollback: (review, signal, handoff) =>
-        wire.openMutation(
+        confirm(
           "history.rollback",
-          { preview: review.preview },
-          (params, reservation, attempt) =>
-            wire.dispatchCommand("history.rollback", params, reservation, { signal: attempt }),
-          { signal, reviewIntent: historyIntent(review.proposal, handoff === "composer") },
+          review,
+          historyIntent(review.proposal, handoff === "composer"),
+          signal,
         ),
       pendingRollbacks: (sessionId) =>
-        mutationJournal.pendingReviews().flatMap((p) =>
-          p.intent.kind === "rollback" && p.intent.sessionId === sessionId
-            ? [
-                {
-                  ...p,
-                  recover: (signal?: AbortSignal) =>
-                    wire.retryCommand("history.rollback", p, p.request.params, signal),
-                },
-              ]
-            : [],
-        ),
+        mutationJournal
+          .pendingReviews()
+          .flatMap((p) =>
+            p.intent.kind === "rollback" && p.intent.sessionId === sessionId
+              ? [pendingReview("history.rollback", p)]
+              : [],
+          ),
       export: (input, signal) => call("history.export", input, signal),
       previewRestore: (input, signal) => call("history.previewRestore", input, signal),
       pendingRestores: ({ sessionId, workspaceId, sha256 }) =>
-        mutationJournal.pendingReviews().flatMap((p) =>
-          p.intent.kind === "restore" &&
-          p.intent.sessionId === sessionId &&
-          p.intent.workspaceId === workspaceId &&
-          p.intent.sha256 === sha256
-            ? [
-                {
-                  ...p,
-                  recover: (signal?: AbortSignal) =>
-                    wire.retryCommand("history.restore", p, p.request.params, signal),
-                },
-              ]
-            : [],
-        ),
+        mutationJournal
+          .pendingReviews()
+          .flatMap((p) =>
+            p.intent.kind === "restore" &&
+            p.intent.sessionId === sessionId &&
+            p.intent.workspaceId === workspaceId &&
+            p.intent.sha256 === sha256
+              ? [pendingReview("history.restore", p)]
+              : [],
+          ),
       restore: (review, signal) =>
-        wire.openMutation(
-          "history.restore",
-          { preview: review.preview },
-          (params, reservation, attempt) =>
-            wire.dispatchCommand("history.restore", params, reservation, { signal: attempt }),
-          { signal, reviewIntent: restoreIntent(review) },
-        ),
+        confirm("history.restore", review, restoreIntent(review), signal),
     },
     projects: {
       background: (params, signal) => call("projects.background", params, signal),
@@ -740,28 +747,10 @@ export function createMethods(
       handoff: (request, signal) => call(APPLY_WORKTREE_HANDOFF, request, signal),
       release: (request, signal) => call(RELEASE_TASK_WORKTREE, request, signal),
       pendingCommands: () =>
-        mutationJournal.pendingWorktreeCommands().map(({ request, ...identity }) => {
-          switch (request.method) {
-            case CREATE_TASK_WORKTREE:
-              return {
-                operation: "create",
-                retry: (signal) =>
-                  wire.retryCommand(request.method, identity, request.params, signal),
-              };
-            case APPLY_WORKTREE_HANDOFF:
-              return {
-                operation: "apply",
-                retry: (signal) =>
-                  wire.retryCommand(request.method, identity, request.params, signal),
-              };
-            case RELEASE_TASK_WORKTREE:
-              return {
-                operation: "release",
-                retry: (signal) =>
-                  wire.retryCommand(request.method, identity, request.params, signal),
-              };
-          }
-        }),
+        mutationJournal.pendingWorktreeCommands().map(({ request, ...identity }) => ({
+          operation: worktreeOperations[request.method],
+          retry: (signal) => wire.retryCommand(request.method, identity, request.params, signal),
+        })),
     },
 
     hooks: {
@@ -814,11 +803,7 @@ export function createMethods(
     plugins: {
       retention: (request, signal) => call("plugins.retention", request ?? {}, signal),
       commands: () =>
-        mutationJournal
-          .pluginCommands()
-          .map((command) =>
-            command.state === "recoverable" ? pluginCommandRecovery(command, wire) : command,
-          ),
+        mutationJournal.pluginCommands().map((command) => pluginCommand(command, wire)),
       commandsVersion: mutationJournal.pluginCommandsVersion,
       subscribeCommands: mutationJournal.subscribePluginCommands,
       observeRecovery: mutationJournal.observePluginRecovery,
