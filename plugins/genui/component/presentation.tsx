@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import * as token from "@flame/ui/tokens.stylex";
 import {
   Metadata,
   Skeleton,
@@ -36,10 +37,13 @@ export class ReadingBoundary extends Component<
   }
 }
 
+// Match a one-line FormField at the current density and text scale.
+export const pendingFieldHeight = `calc(${token.fontSize.uiSm} * ${token.leading.body} + ${token.layout.labelGap} + max(var(--control-target-min, 0px), var(--control-height-md)))`;
+
 const heights = {
   line: "1.5em",
   section: "2.25rem",
-  field: "4rem",
+  field: pendingFieldHeight,
   metric: "3em",
   plot: "14em",
   sparkline: "3.5em",

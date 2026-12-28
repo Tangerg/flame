@@ -51,7 +51,11 @@ import {
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/validation";
 import { text, useDisplay, usePreference, type Renderers } from "./display";
-import { PendingView, ReadingBoundary } from "./presentation";
+import {
+  pendingFieldHeight,
+  PendingView,
+  ReadingBoundary,
+} from "./presentation";
 import { controls } from "./controls";
 import { readings, tileInlineSize } from "./readings";
 import { diagram } from "./diagram";
@@ -314,22 +318,46 @@ const components = createReactComponents(trustedComponentApis, {
       <InlineMarkdown>{text(props.text)}</InlineMarkdown>
     </span>
   ),
-  row: ({ props, buildChild }) => (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        flexGrow: props.weight,
-        maxWidth: "100%",
-        justifyContent: justification[props.justify ?? "start"],
-        alignItems: props.align,
-        gap: spacing[props.gap ?? "normal"],
-        minWidth: 0,
-      }}
-    >
-      {useChildren(props.children, buildChild)}
-    </div>
-  ),
+  row: ({ props, buildChild, context }) => {
+    const { bindings, readOnly } = useDisplay();
+    const { surface, path } = context.dataContext;
+    const graph = surface?.componentsModel;
+    let minHeight: string | undefined;
+    // A compact editor may arrive first in every repeated row. A late
+    // labeled field would move the focused control once for each earlier row.
+    if (graph && path !== "/" && bindings && !bindings.closed && !readOnly) {
+      const children = graph.getChildIds(context.componentModel.id);
+      if (
+        children.some((id) => !graph.has(id)) &&
+        children.some((id) => {
+          const child = graph.get(id);
+          return (
+            child &&
+            fieldValueSchemas.has(child.type) &&
+            bindings.isReady(id, path)
+          );
+        })
+      )
+        minHeight = pendingFieldHeight;
+    }
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          flexGrow: props.weight,
+          maxWidth: "100%",
+          justifyContent: justification[props.justify ?? "start"],
+          alignItems: props.align,
+          gap: spacing[props.gap ?? "normal"],
+          minHeight,
+          minWidth: 0,
+        }}
+      >
+        {useChildren(props.children, buildChild)}
+      </div>
+    );
+  },
   column: ({ props, buildChild }) => (
     <div
       style={{

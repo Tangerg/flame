@@ -130,7 +130,9 @@ reset and structural list mutations wait for closure. Only direct
 relative fields may write to a keyed row before then.
 
 The renderer uses the catalog's pending presentation for an unresolved
-field, reading, table or figure. Known diagram dimensions reserve the
+field, reading, table or figure. An editable template row with undeclared
+siblings reserves room for a labeled field so a late input does not move
+the controls in every following row. Known diagram dimensions reserve the
 same aspect ratio as the drawing. A bad resolved reading is local to
 its component. The next changed value can restore it. Graph violations
 still reject the block. The data model and theme own values and motion.

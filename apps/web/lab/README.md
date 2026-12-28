@@ -350,7 +350,10 @@ captured link:
 - Add `&lines` to a streaming fixture to advance one source line at a
   time. Observe `[data-genui-state]` and `data-genui-closed` for the actual
   client lifecycle. The motion preference can change independently.
-- In `stream-rows&stream&lines`, change North to East, tick it and set
+- In `stream-rows&stream&lines`, focus the second checkbox as soon as
+  it appears. Step to the name and count fields at a width that fits
+  the row. The checkbox should stay in place and keep keyboard focus.
+  Change North to East, tick it and set
   Cases to 0. West initially has no Cases editor. Move up and Reset stay
   disabled until closure. Close and check West has 3, East has 0 and its
   check mark, and total cases is 3. Reset restores West and Updated with
