@@ -12,7 +12,7 @@ import {
   type CatalogApi,
 } from "@a2ui/agent";
 import type { ComponentModel, SurfaceModel } from "@a2ui/web_core";
-import { fieldNames, catalog } from "./catalog.ts";
+import { fieldValueSchemas, catalog } from "./catalog.ts";
 import { ExpressSource, InterfaceLimit, InvalidInterface } from "./capacity.ts";
 import {
   admitSurface,
@@ -164,7 +164,7 @@ export function declaresEdit({ type, properties }: ComponentModel): boolean {
   return (
     properties.visible !== false &&
     properties.disabled !== true &&
-    (fieldNames.has(type) ||
+    (fieldValueSchemas.has(type) ||
       !!properties.selection ||
       !!properties.action?.functionCall)
   );

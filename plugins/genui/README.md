@@ -105,7 +105,9 @@ before longer data and drawings. Keep related results in the same fence.
 
 A reachable control can edit an initialized draft field once its local
 dependencies pass the [policy](contracts/policy.ts). Missing siblings
-can arrive later. Range input works before its diagram. Direct dragging
+can arrive later. Check declared field defaults against the catalog's
+literal value types before enabling the control. Range input works
+before its diagram. Direct dragging
 and associated playback wait for that drawing. Mount checks after their
 references resolve. Neither late checks nor closure replace the surface.
 Operations that need the whole draft or a stable template scope, including

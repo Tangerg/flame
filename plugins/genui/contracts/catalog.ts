@@ -265,8 +265,8 @@ const inputs = {
     }),
   }),
 };
-export const fieldNames: ReadonlySet<string> = new Set(
-  Object.values(inputs).map((field) => field.name),
+export const fieldValueSchemas: ReadonlyMap<string, z.ZodType> = new Map(
+  Object.values(inputs).map(({ name, schema }) => [name, schema.shape.value]),
 );
 
 export const trustedComponentApis = {

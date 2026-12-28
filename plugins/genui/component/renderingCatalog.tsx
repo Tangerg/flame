@@ -46,7 +46,7 @@ import {
 import {
   catalogFunctions,
   createCatalog,
-  fieldNames,
+  fieldValueSchemas,
   trustedComponentApis,
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/validation";
@@ -169,7 +169,7 @@ function createReactComponents<Components extends Record<string, ComponentApi>>(
         if (
           !bindings?.closed &&
           (!bindings?.ready.has(node.componentId) || node.dataPath !== "/") &&
-          (fieldNames.has(node.type) ||
+          (fieldValueSchemas.has(node.type) ||
             name === "dialog" ||
             name === "diff" ||
             name === "tabs" ||

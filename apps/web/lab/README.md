@@ -344,6 +344,8 @@ captured link:
   note. Stop before closure and inspect unsent edits. Try `stream-invalid`
   and `stream-conflict` with streaming and a changed count. No active
   controls survive a rejected graph or an incompatible field type.
+  Open `stream-conflict` directly. The invalid default must be rejected
+  even without an edit.
 - In `decimal&stream` close the block, copy the live sentence and verify
   that three uses cost exactly 0.3 credits. Both the change and remainder
   are zero. Compare two and four. Clear the input, reset and finish.

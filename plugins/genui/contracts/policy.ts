@@ -6,7 +6,11 @@ import {
 } from "@a2ui/web_core";
 import { ActionSchema } from "@a2ui/web_core/v1_0";
 import { isJSONObject } from "@frame/sdk/json";
-import { CATALOG_ID, fieldNames, trustedComponentApis } from "./catalog.ts";
+import {
+  CATALOG_ID,
+  fieldValueSchemas,
+  trustedComponentApis,
+} from "./catalog.ts";
 import { drawingSize, drawingMembers } from "./diagram.ts";
 import { handleTrack, sliderRange } from "./slider.ts";
 import { actionPattern } from "./operations.ts";
@@ -106,7 +110,7 @@ function admitExpressions(
             waiting.add(id);
             continue;
           }
-          if (!target || !fieldNames.has(target.type))
+          if (!target || !fieldValueSchemas.has(target.type))
             throw new InvalidInterface(
               "validation must reference input fields",
             );
@@ -119,7 +123,7 @@ function admitExpressions(
 
   // A field cannot validate a group containing itself.
   for (const [key, value] of Object.entries(properties))
-    visit(value, key !== "@checks" || !fieldNames.has(type));
+    visit(value, key !== "@checks" || !fieldValueSchemas.has(type));
 }
 
 export class InvalidBinding extends InvalidInterface {}
@@ -128,7 +132,7 @@ export function writePath({
   type,
   properties,
 }: ComponentModel): string | undefined {
-  if (fieldNames.has(type)) return properties.value?.["@path"];
+  if (fieldValueSchemas.has(type)) return properties.value?.["@path"];
   if (properties.selection) return properties.selection.value?.["@path"];
   return properties.action?.functionCall?.args?.path;
 }
@@ -171,6 +175,7 @@ function admitBindings(surface: SurfaceModel, waiting?: Set<string>) {
     if (visited.has(key)) return;
     visited.add(key);
     const props = component.properties;
+    const field = fieldValueSchemas.get(component.type);
     function check(path: unknown) {
       if (typeof path !== "string" || !path || path === ".")
         throw new InvalidBinding("expected an editable field");
@@ -179,6 +184,18 @@ function admitBindings(surface: SurfaceModel, waiting?: Set<string>) {
           throw new InvalidBinding("editable values must bind below /draft");
         if (targets.has(path.split("/", 3).join("/")))
           throw new InvalidBinding("edit keyed items through a list template");
+        if (field) {
+          const value = surface.dataModel.get(path);
+          // The binding itself is valid syntax. Its concrete value must
+          // match the catalog's literal arm, never another binding.
+          if (
+            value != null &&
+            (isJSONObject(value) || !field.safeParse(value).success)
+          ) {
+            if (!waiting) throw new InvalidBinding("invalid field default");
+            waiting.add(id);
+          }
+        }
         if (waiting) {
           if (!surface.dataModel.hasPath(path)) waiting.add(id);
           // A numeric position can refer to a different row on the next update.
@@ -199,11 +216,7 @@ function admitBindings(surface: SurfaceModel, waiting?: Set<string>) {
       }
     }
     const list = listAction(props.action);
-    if (
-      fieldNames.has(component.type) ||
-      props.selection ||
-      (props.action?.functionCall && !list)
-    )
+    if (field || props.selection || (props.action?.functionCall && !list))
       check(writePath(component));
     // Until all template scopes and list operations are known, a position
     // cannot authorize a write to a particular record.
