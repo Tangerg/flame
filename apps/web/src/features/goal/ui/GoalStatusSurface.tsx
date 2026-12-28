@@ -8,6 +8,7 @@ import { useCallback, useRef, useState } from "react";
 import { Icon } from "@/ui/index";
 import { Slot } from "@/extensions/host/Slot";
 import {
+  NoticeTray,
   Button,
   ConfirmDialog,
   Disclosure,
@@ -22,7 +23,6 @@ import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { durationText } from "@/lib/format";
 import { useElapsedMillis } from "@/lib/useElapsedMillis";
-import { AgentTrayRow } from "@/ui/agent/index";
 import { useConversationKey } from "@/features/agent/public/session";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useComposer } from "@/features/composer/public/composer";
@@ -96,24 +96,23 @@ const gs = stylex.create({
 });
 
 export function GoalStatusSurface() {
+  const composer = useComposer();
   const material = useActiveGoalMaterial();
   const goal = material.value?.current;
   const writable = useRuntimeCapability(GOAL_RUNTIME_FEATURE);
 
   return (
-    <AgentTrayRow key={useConversationKey()} shown={!!goal}>
-      {goal && (
-        <GoalRow
-          key={tupleKey(
-            goal.sessionId,
-            material.generation.toString(),
-            writable ? "writable" : "read-only",
-          )}
-          goal={goal}
-          writable={writable}
-        />
+    <NoticeTray.Row
+      key={tupleKey(
+        useConversationKey(),
+        material.generation.toString(),
+        writable ? "writable" : "read-only",
       )}
-    </AgentTrayRow>
+      shown={!!goal}
+      onFocusExit={() => focusComposer(composer)}
+    >
+      {goal && <GoalRow goal={goal} writable={writable} />}
+    </NoticeTray.Row>
   );
 }
 
@@ -123,18 +122,6 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
 
   const t = useT();
   const { clear: clearGoal, resume: resumeGoal, stop: stopGoal } = useGoalCommands();
-  const composerAccess = useComposer();
-  // The row retires with its goal (cleared, settled or withdrawn); focus it
-  // held continues in the composer instead of falling to the document.
-  const rowRef = useCallback(
-    (row: HTMLDivElement | null) => {
-      if (!row) return;
-      return () => {
-        if (row.contains(row.ownerDocument.activeElement)) focusComposer(composerAccess);
-      };
-    },
-    [composerAccess],
-  );
   const readerTrigger = useRef<HTMLButtonElement>(null);
   const [readerOpen, setReaderOpen] = useState(false);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
@@ -181,7 +168,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
 
   return (
     <>
-      <div ref={rowRef} data-slot="goal-status-row" {...stylex.props(gs.bar)}>
+      <div data-slot="goal-status-row" {...stylex.props(gs.bar)}>
         <div data-slot="goal-identity" {...stylex.props(vocab.line, gs.identity)}>
           <Icon
             name="target"

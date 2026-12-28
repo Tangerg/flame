@@ -61,18 +61,19 @@ const styles = stylex.create({
   action: { marginBlock: "calc((1.5rem - var(--control-height-sm)) / 2)" },
 });
 
-export type NoticeAction = {
+export interface NoticeCommand {
   label: string;
+  onClick: NonNullable<ButtonProps["onClick"]>;
+  isPending?: boolean;
+  disabled?: boolean;
+}
+
+export type NoticeAction = {
   finalFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
 } & (
-  | {
-      onClick: NonNullable<ButtonProps["onClick"]>;
-      isPending?: boolean;
-      disabled?: boolean;
-      href?: undefined;
-    }
+  | (NoticeCommand & { href?: undefined })
   /** Goes on in the browser. */
-  | { href: string }
+  | { label: string; href: string }
 );
 
 export interface NoticeProps extends Omit<AlertProps, "title"> {
@@ -124,7 +125,7 @@ export const NoticeFocus = createContext<{
   body: RefObject<HTMLElement | null>;
 } | null>(null);
 
-function useFocusedAction(finalFocus: NoticeAction["finalFocus"]) {
+export function useNoticeActionFocus(finalFocus?: NoticeAction["finalFocus"]) {
   const hadFocus = useRef(false);
   const panel = useContext(NoticeFocus);
   const destination = useRef(finalFocus);
@@ -159,7 +160,7 @@ function useFocusedAction(finalFocus: NoticeAction["finalFocus"]) {
 }
 
 function WayForward({ label, finalFocus, ...action }: NoticeAction) {
-  const ref = useFocusedAction(finalFocus);
+  const ref = useNoticeActionFocus(finalFocus);
   const placement = stylex.props(styles.action);
   if (action.href === undefined)
     return (

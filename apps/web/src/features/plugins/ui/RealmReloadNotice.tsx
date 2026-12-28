@@ -1,9 +1,8 @@
+import { Refresh } from "@flame/icons/react";
 import { useSyncExternalStore } from "react";
 import { type InstalledPluginsOwner } from "@/features/plugins/adapters/installedPlugins";
 import { useT } from "@/lib/i18n/index";
-import { AgentTrayNotice } from "@/ui/agent/index";
-import { Icon } from "@/ui/index";
-import { Button } from "@flame/ui";
+import { NoticeTray } from "@flame/ui";
 
 export function RealmReloadNotice({
   owner,
@@ -17,17 +16,16 @@ export function RealmReloadNotice({
   const required = useSyncExternalStore(owner.subscribeReloadRequired, owner.reloadRequired);
   return (
     <div data-slot="realm-reload-notice">
-      <AgentTrayNotice
+      <NoticeTray.Item
         shown={required}
-        mark={<Icon name="refresh" size="sm" />}
-        action={
-          <Button size="sm" variant="ghost" onClick={() => void owner.reload().catch(owner.report)}>
-            {t("window.reload")}
-          </Button>
-        }
+        icon={Refresh}
+        action={{
+          label: t("window.reload"),
+          onClick: () => void owner.reload().catch(owner.report),
+        }}
       >
         {t("window.reload.panels")}
-      </AgentTrayNotice>
+      </NoticeTray.Item>
     </div>
   );
 }

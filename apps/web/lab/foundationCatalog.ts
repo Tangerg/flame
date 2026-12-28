@@ -518,6 +518,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationAsync").then((module) => ({ default: module.NoticeExample })),
   },
   {
+    id: "notice-tray",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "NoticeTray", "zh-CN": "提示栏 NoticeTray" },
+    summary: {
+      en: "Resolve one or more notices without losing the current draft.",
+      "zh-CN": "处理一条或多条提示，继续编辑原来的草稿。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/notice-tray.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.retry, views.warning, views.pending, views.restoreList, views.withField],
+    load: () =>
+      import("./foundationTray").then((module) => ({ default: module.NoticeTrayExample })),
+  },
+  {
     id: "async-content",
     kind: "component",
     panel: "foundation",

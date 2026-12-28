@@ -1,14 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
 import { type ReactNode } from "react";
-import { Button, vocab } from "@flame/ui";
+import { NoticeTray, Button, vocab } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
 import { useProjects } from "@/features/projects/public/projects";
 import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
-import { AgentTrayRow } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 import { type IconName } from "@/ui/icons/index";
 import { PathLabel } from "@/ui/atoms/path-label";
@@ -77,9 +76,9 @@ function Fact({
 export function ComposerEnvironment({ shown }: { shown: boolean }) {
   const place = useStartingPlace();
   return (
-    <AgentTrayRow shown={shown && !!place}>
+    <NoticeTray.Row shown={shown && !!place}>
       {place && <EnvironmentRow place={place} />}
-    </AgentTrayRow>
+    </NoticeTray.Row>
   );
 }
 

@@ -547,5 +547,11 @@ export {
 
 export { codeSyntaxColors } from "./code-syntax";
 export { ImageNotice } from "./image-notice";
+export {
+  NoticeTray,
+  type NoticeTrayProps,
+  type NoticeTrayItemProps,
+  type NoticeTrayEntry,
+} from "./notice-tray";
 export { Notice, type NoticeAction, type NoticeProps } from "./notice";
 export { AsyncContent, type AsyncContentProps } from "./async-content";

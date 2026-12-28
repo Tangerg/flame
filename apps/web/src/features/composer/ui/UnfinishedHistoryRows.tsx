@@ -1,6 +1,5 @@
-import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { Button, vocab } from "@flame/ui";
+import { NoticeTray } from "@flame/ui";
 import { useAgent, type AgentAccess } from "@/features/agent/public/agent";
 import { withSavedContents } from "@/features/agent/public/input";
 import { useActiveSessionId } from "@/features/agent/public/session";
@@ -14,8 +13,6 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useHeld } from "@/lib/useHeld";
-import { AgentTrayNotice, AgentTrayNotices } from "@/ui/agent/index";
-import { Icon } from "@/ui/index";
 
 type UnfinishedOperation = ReturnType<AgentAccess["pendingHistory"]>[number];
 
@@ -71,12 +68,11 @@ function UnfinishedHistory({ sessionId }: { sessionId: string }) {
     unfinished.unshift(recovering);
   // A message handed back counts as unfinished until the draft that took it is saved.
   const lasting = useHeld(unfinished.length > 0, WORTH_SAYING_MS);
-  const mark = <Icon name="alert" size="sm" className={stylex.props(vocab.hold).className} />;
   if ("error" in pending)
     return (
-      <AgentTrayNotice shown mark={mark}>
+      <NoticeTray.Item>
         {rpcErrorText(pending.error) ?? t("session.unfinished.unreadable")}
-      </AgentTrayNotice>
+      </NoticeTray.Item>
     );
 
   const recover = async (operation: UnfinishedOperation) => {
@@ -101,21 +97,15 @@ function UnfinishedHistory({ sessionId }: { sessionId: string }) {
 
   const notices = unfinished.map((operation) => ({
     id: operation.key,
-    mark,
-    action: (
-      <Button
-        size="sm"
-        variant="ghost"
-        isPending={recovering?.key === operation.key}
-        disabled={recovering !== undefined && recovering.key !== operation.key}
-        onClick={() => void recover(operation)}
-      >
-        {t(
-          operation.kind === "fork" ? "session.unfinished.checkCopy" : "session.unfinished.resume",
-        )}
-      </Button>
-    ),
-    children: t(
+    action: {
+      label: t(
+        operation.kind === "fork" ? "session.unfinished.checkCopy" : "session.unfinished.resume",
+      ),
+      isPending: recovering?.key === operation.key,
+      disabled: recovering !== undefined && recovering.key !== operation.key,
+      onClick: () => void recover(operation),
+    },
+    message: t(
       operation.kind === "rollback"
         ? "session.unfinished.rollback"
         : operation.newTask
@@ -123,5 +113,5 @@ function UnfinishedHistory({ sessionId }: { sessionId: string }) {
           : "session.unfinished.fork",
     ),
   }));
-  return <AgentTrayNotices notices={lasting ? notices : []} />;
+  return <NoticeTray.List items={lasting ? notices : []} />;
 }

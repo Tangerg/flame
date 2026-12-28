@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
-import { ActivityText, Button, Tooltip, vocab } from "@flame/ui";
+import { NoticeTray, ActivityText, Button, Tooltip, vocab } from "@flame/ui";
 import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import { toolActionLabel, toolIntent } from "@/features/agent/public/messagePresentation";
@@ -18,7 +18,6 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { useToolSource } from "@/features/plugins/public/tools";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useT } from "@/lib/i18n/index";
-import { AgentTrayRow } from "@/ui/agent/index";
 import { Icon, TextButton } from "@/ui/index";
 
 const styles = stylex.create({
@@ -63,9 +62,14 @@ export function UnknownOutcomesRow() {
   const folder = resolvedWorkspaceCwd(useActiveSessionWorkspace());
   const openSource = useOpenReferenceSource();
   const toolSource = useToolSource();
+  const composer = useComposer();
 
   return (
-    <AgentTrayRow key={useConversationKey()} shown={outcomes.length > 0 && historyId !== null}>
+    <NoticeTray.Row
+      key={useConversationKey()}
+      shown={outcomes.length > 0 && historyId !== null}
+      onFocusExit={() => composer.focus()}
+    >
       <div data-slot="unknown-outcomes" {...stylex.props(styles.review, typeStep.uiSm)}>
         <div role="status" {...stylex.props(styles.title)}>
           <Icon
@@ -132,7 +136,7 @@ export function UnknownOutcomesRow() {
           />
         )}
       </div>
-    </AgentTrayRow>
+    </NoticeTray.Row>
   );
 }
 
@@ -159,12 +163,7 @@ function Acknowledge({
     try {
       const accepted = await acknowledge({ sessionId, historyId, effectIds });
       if (!accepted || agent.getActiveSessionId() !== sessionId) return;
-      // With reduced motion the tray can unmount before the acknowledgement resolves.
-      if (
-        page.activeElement === focus ||
-        (focus === button && !button.isConnected && page.activeElement === page.body)
-      )
-        composer.focus();
+      if (page.activeElement === focus) composer.focus();
     } finally {
       setPending(false);
     }

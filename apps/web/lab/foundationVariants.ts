@@ -45,6 +45,7 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  restoreList: { id: "recover", title: { en: "Recover drafts", "zh-CN": "恢复多份草稿" } },
   withField: { id: "draft", title: { en: "Return to the draft", "zh-CN": "返回草稿" } },
   withoutPrimary: { id: "no-favorites", title: { en: "No favorites", "zh-CN": "没有常用项" } },
   switchViews: { id: "switch", title: { en: "Switch views", "zh-CN": "切换视图" } },

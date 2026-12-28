@@ -119,6 +119,7 @@ promise settles.
 | Edit a record in place                         | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
 | Add and remove sets of fields                  | `FieldList` with a `FormRow` for related inputs                                                       | The rows, their fields, a new row and translated action names                           |
 | Ask before taking something away               | `ConfirmDialog`                                                                                       | Which record goes, what that leads to and the command                                   |
+| Resolve interruptions above an editor          | `NoticeTray` with `Item`, `List` or `Row`                                                             | Status, keyed messages and recovery actions                                             |
 | Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
 | Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
 | Hold the place of what is being read           | `SkeletonForm`, `SkeletonList`, `SkeletonText`, `TranscriptLoading`, or shapes in one `SkeletonGroup` | The words read aloud, and showing the last value instead once there is one              |
@@ -281,6 +282,15 @@ already shows needs no notice. Read it out with an `Announcement`.
 Set the action's `finalFocus` to return to an editor when the notice goes
 away. Use a function if the target can change, as when filtering out the
 row that held it. This only moves focus if it is still on the action.
+
+Put a `NoticeTray` above an editor for updates that can wait while the user
+types. Keep each `Item` to one message and at most one action. Use `pending`
+while reconnecting. All messages are polite and describe their own action.
+For several recoveries, give `List` stable IDs and mark only the active
+action pending. A `Row` can hold related controls with their own semantics.
+Let `shown` fold it away. The tray takes focus when a focused row leaves
+and yields it to `finalFocus` or the enclosing region when empty. A custom
+row can use `onFocusExit` to return directly to its editor.
 
 Pass `AsyncContent` an `undefined` value until the first read completes. An
 empty list is a result. Render its empty state in the child function. Keep

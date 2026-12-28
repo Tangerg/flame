@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -646,6 +646,20 @@ assert.match(closedNav,/Field notes.*>42<.*inert="".*First ferry/);
 const openNav = navGroup(true,navEntry);
 assert.match(openNav,/aria-expanded="true".*Field notes.*First ferry/);
 assert.doesNotMatch(openNav,/>42<|inert=/);
+const tray = renderToStaticMarkup(h(NoticeTray, {label:'Draft notices'},
+  h(NoticeTray.Item,{shown:false},'Obsolete'),
+  h(NoticeTray.Item,{status:'pending'},'Waiting'),
+  h(NoticeTray.List,{items:[
+    {id:'ferry',message:'Ferry',action:{label:'Recover',onClick(){}}},
+    {id:'bank',message:'Bank',action:{label:'Remove',icon:Brain,onClick(){}}},
+  ]}),
+  h(NoticeTray.Row,{shown:true},h('b',null,'Compare'))
+));
+assert.equal(tray.match(/role="status"/g)?.length, 3);
+assert.equal(tray.match(/data-slot="spinner"/g)?.length, 1);
+assert.equal(tray.match(/aria-describedby="/g)?.length, 2);
+assert.match(tray,/Waiting.*Ferry.*Recover.*Bank.*aria-label="Remove".*Compare/);
+assert.doesNotMatch(tray,/Obsolete|role="alert"/);
 const working = renderToStaticMarkup(h(ActivityLine, {label:'Reading notes', detail:{kind:'path',value:'journal/may.md'}}));
 assert.match(working, /Reading notes/);
 assert.match(working, /may.md/);

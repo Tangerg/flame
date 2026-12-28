@@ -8,12 +8,6 @@ export {
   AgentComposerSurface,
   retainDraftFocus,
 } from "@/ui/agent/composer-surface";
-export {
-  AgentComposerTray,
-  AgentTrayNotice,
-  AgentTrayNotices,
-  AgentTrayRow,
-} from "@/ui/agent/composer-top-tray-surface";
 export { AgentContentCard } from "@/ui/agent/content-card";
 export { activeDockTab, revealActiveDockTab, type AgentDockTab } from "@/ui/agent/dock-tab-strip";
 export {
