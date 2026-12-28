@@ -540,6 +540,9 @@ down arrow and a number fit. You can also press `End` or click **follow**.
 While text is selected, new output waits behind a `paused` indicator.
 Clear the selection to catch up. In a finished entry that does not fit,
 the corner shows how much of it you have read.
+When there is room beside the title, a kept search shows the query and
+match count there. Click **prev** or **next** to step in either direction.
+On narrower screens, click the query or count to reopen the search bar.
 The footer offers clickable actions. During live output and reviews, select
 text to see the copy action. `y` still copies the whole entry without a
 selection. These keys work with either navigation mode.

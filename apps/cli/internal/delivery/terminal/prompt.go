@@ -804,6 +804,14 @@ func (p *promptView) sessionHint() keyHint {
 // controlGap sets facts and keys on one row apart without a divider.
 const controlGap = 4
 
+func (h keyHint) draw(view grid.View, theme kit.Theme, x int, controls *[]footerControl) int {
+	used := h.line(theme).Draw(view, x, 0)
+	if h.action != "" {
+		*controls = append(*controls, footerControl{action: h.action, area: grid.Area(x, 0, used, 1)})
+	}
+	return used
+}
+
 // Leave room for the way back after the primary action. Other keys fill the
 // row in order, including when remapped. A guide without a key is a note.
 func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHint, gap int) []footerControl {
@@ -813,13 +821,6 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 	}
 	left, right := 0, width
 	var controls []footerControl
-	draw := func(hint keyHint, x int) int {
-		used := hint.line(theme).Draw(view, x, 0)
-		if hint.action != "" {
-			controls = append(controls, footerControl{action: hint.action, area: grid.Area(x, 0, used, 1)})
-		}
-		return used
-	}
 	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" })
 	guideX := width - guide.line(theme).Width()
 	guideGap := gap
@@ -841,14 +842,14 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 				continue
 			}
 		}
-		left = x + draw(hint, x)
+		left = x + hint.draw(view, theme, x, &controls)
 	}
 	if left+guideGap <= guideX && guideX < width {
 		if len(guide.captions) > 0 {
 			guide.label = fitPromptLabel(guideX-left-guideGap-1, guide.captions...)
 			guideX = width - guide.line(theme).Width()
 		}
-		draw(guide, guideX)
+		guide.draw(view, theme, guideX, &controls)
 	}
 	return controls
 }
