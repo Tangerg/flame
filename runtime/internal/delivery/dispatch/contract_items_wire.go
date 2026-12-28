@@ -28,7 +28,7 @@ func registerItemUnions(s *Shapes) {
 	}})
 	s.union(UnionSpec{Discriminator: "type", GoType: typeOf[protocol.ItemBody](), Variants: []VariantSpec{
 		{Tag: string(protocol.BodyMessage), Required: []string{"blocks"}, Optional: []string{"phase", "delivery"}},
-		{Tag: string(protocol.BodyTool), Required: []string{"tool", "target", "childIds", "effects"}, Optional: []string{"title", "arguments", "result", "structured", "resultRef", "problem", "resolution"}},
+		{Tag: string(protocol.BodyTool), Required: []string{"tool", "target", "childIds", "effects"}, Optional: []string{"title", "arguments", "editedArguments", "result", "structured", "resultRef", "problem", "resolution"}},
 		{Tag: string(protocol.BodyQuestion), Required: []string{"fields"}, Optional: []string{"resolution"}},
 		{Tag: string(protocol.BodyPlanReview), Required: []string{"plan"}, Optional: []string{"resolution"}},
 		{Tag: string(protocol.BodyCompaction), Required: []string{"throughItemId", "summary"}},

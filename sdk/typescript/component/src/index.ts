@@ -207,7 +207,10 @@ export interface CapturedToolResult {
   readonly name: string;
   readonly fn: string;
   readonly fnKind?: "path" | "prose";
+  /** The submitted arguments, including when the owner revised a file edit. */
   readonly args: string;
+  /** The complete replacement approved for a built-in edit or apply_patch. */
+  readonly editedArgs?: string;
   /** `unknown` may have taken effect. */
   readonly status: "running" | "ok" | "err" | "unknown" | "canceled" | "denied";
   readonly resultShape?: ResultShape;

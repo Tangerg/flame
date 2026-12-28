@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.e1b5cb16f77e57e329ff98ca684fcb9ee70b6e26e6a2be3715dbde885e0d54ae` · 131 methods
+Protocol `flame.rpc.71a56b19c0870350e8dedf3b69d5edf58ba1dc75b5055eac9bc0585aff4ffa68` · 131 methods
 
 ## Methods
 
@@ -402,7 +402,7 @@ The `type` field selects the variant. Fields outside that variant are rejected.
 | tag | required | optional |
 | --- | --- | --- |
 | `message` | `blocks` | `phase`, `delivery` |
-| `tool` | `tool`, `target`, `childIds`, `effects` | `title`, `arguments`, `result`, `structured`, `resultRef`, `problem`, `resolution` |
+| `tool` | `tool`, `target`, `childIds`, `effects` | `title`, `arguments`, `editedArguments`, `result`, `structured`, `resultRef`, `problem`, `resolution` |
 | `question` | `fields` | `resolution` |
 | `planReview` | `plan` | `resolution` |
 | `compaction` | `throughItemId`, `summary` | — |

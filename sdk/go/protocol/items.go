@@ -110,6 +110,10 @@ type ItemBody struct {
 	Effects    []Effect       `json:"effects,omitzero"`
 	Problem    *FailureData   `json:"problem,omitzero"`
 
+	// For an edit or apply_patch revised at approval, these replace the
+	// submitted Arguments in full. The tool result records what took effect.
+	EditedArguments jsontext.Value `json:"editedArguments,omitzero"`
+
 	Fields []question.Field `json:"fields,omitzero"`
 	Plan   *Plan            `json:"plan,omitzero"`
 	// Resolution is absent while the request waits, and from a tool call that

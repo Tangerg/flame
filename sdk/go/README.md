@@ -105,6 +105,9 @@ session. Refresh both on `protocol.TopicPolicy`.
   by can carry a suffix.
   Treat unknown Tool output as opaque. For questions, preserve field order
   and use an empty inner slice for an explicitly skipped field.
+- For a built-in `edit` or `apply_patch`, use `ItemBody.EditedArguments` when
+  present in place of the submitted `Arguments`. Check the outcome and the
+  Tool result before presenting an edit as applied.
 
 ## Develop against the module
 

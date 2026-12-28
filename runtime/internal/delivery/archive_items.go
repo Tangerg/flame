@@ -238,6 +238,11 @@ func restoreArchiveItems(out *sessions.Snapshot, art protocol.Archive, runs map[
 		if err != nil {
 			return err
 		}
+		// The archived invocation owns the edit. Its optional copy on the
+		// public Item must agree whenever the archive includes it.
+		if len(value.Body.EditedArguments) == 0 {
+			check.Body.EditedArguments = nil
+		}
 		if !equivalentJSON(check.Body, value.Body) || check.State != value.State || check.Kind != value.Kind || !check.FinishedAt.Equal(value.FinishedAt) {
 			return fmt.Errorf("item %q does not match the recorded evidence", value.ID)
 		}

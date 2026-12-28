@@ -74,6 +74,10 @@ func (r Ref) IsBuiltIn(name builtincontract.Name) bool {
 	return r.source.kind == BuiltInKind && r.name == string(name)
 }
 
+func (r Ref) IsFileEdit() bool {
+	return r.IsBuiltIn(builtincontract.Edit) || r.IsBuiltIn(builtincontract.ApplyPatch)
+}
+
 // Restore reads back a Ref from the kind and the name of its source and its own
 // name there.
 func Restore(kind SourceKind, source, name string) (Ref, error) {
