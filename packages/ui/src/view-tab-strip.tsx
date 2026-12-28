@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useContentVisible } from "./content-visibility";
 import { handoffFocus } from "./focus";
 import { space } from "./tokens.stylex";
-import type { ViewTab } from "./view-tabs";
 
 const fade = ":is([data-overflow-start], [data-overflow-end])";
 const mask =
@@ -106,26 +106,20 @@ export function ViewTabStrip({
   children,
 }: {
   viewport: RefObject<HTMLDivElement | null>;
-  tabs: readonly ViewTab[];
+  tabs: readonly { id: string }[];
   selectedId: string | null;
   overflowMenu: ReactNode;
   children: ReactNode;
 }) {
   const stripRef = useRef<HTMLDivElement>(null);
   const scrollFrame = useRef(0);
-  const tabStructure = JSON.stringify(
-    tabs.map(({ id, title, file, display }) => [
-      id,
-      title,
-      file?.pinned,
-      display?.detail,
-    ]),
-  );
+  const visible = useContentVisible();
+  const tabOrder = JSON.stringify(tabs.map(({ id }) => id));
 
   useLayoutEffect(() => {
     const root = viewport.current;
     const strip = stripRef.current;
-    if (!root || !strip || strip.hidden) return;
+    if (!visible || !root || !strip || strip.hidden) return;
     if (root.ownerDocument.activeElement === root)
       handoffFocus(root, activeViewTab(root));
     const interrupt = () => cancelAnimationFrame(scrollFrame.current);
@@ -141,9 +135,17 @@ export function ViewTabStrip({
         root.scrollLeft = activeTabOffset(root);
       reflectOverflow(root);
     };
-    const observer = new ResizeObserver(reflect);
+    // The switcher changes the viewport and tab widths. Apply the new
+    // layout outside the observer's own delivery cycle.
+    let layoutFrame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(layoutFrame);
+      layoutFrame = requestAnimationFrame(reflect);
+    });
     observer.observe(strip);
     observer.observe(root);
+    for (const tab of root.querySelectorAll("[data-view-tab]"))
+      observer.observe(tab);
     const scrolled = () => reflectOverflow(root);
     const wheel = (event: WheelEvent) => {
       interrupt();
@@ -165,11 +167,12 @@ export function ViewTabStrip({
     reflect();
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(layoutFrame);
       root.removeEventListener("scroll", scrolled);
       root.removeEventListener("pointerdown", interrupt);
       root.removeEventListener("wheel", wheel);
     };
-  }, [viewport, tabStructure]);
+  }, [viewport, tabOrder, visible]);
 
   useLayoutEffect(() => {
     const root = viewport.current;
