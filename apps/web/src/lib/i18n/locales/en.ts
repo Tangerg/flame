@@ -1234,6 +1234,7 @@ export const en = {
   "duration.seconds": "{{sec}}s",
   "duration.minutes": "{{min}}m {{sec}}s",
   "duration.hours": "{{hr}}h {{min}}m",
+  "composer.textAttachment.keys": "Press Down Arrow to preview or Enter to edit.",
   "composer.textAttachment.title": "Edit text",
   "composer.textAttachment.save": "Save",
   "composer.textAttachment.restore": "Put back in message",

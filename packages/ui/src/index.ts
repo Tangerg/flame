@@ -82,6 +82,7 @@ export {
 } from "./segmented-control";
 export { Alert, type AlertProps } from "./alert";
 export { Chip, type ChipProps } from "./chip";
+export { AttachmentChip, type AttachmentChipProps } from "./attachment-chip";
 export { Badge, type BadgeProps } from "./badge";
 export { Card, Surface, type CardProps, type SurfaceProps } from "./card";
 export { Disclosure, type DisclosureProps } from "./disclosure";

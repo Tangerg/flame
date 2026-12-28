@@ -1,15 +1,15 @@
 import type { ReactElement } from "react";
-import { isImeKey } from "@flame/ui";
+import { AttachmentChip, type AttachmentChipProps } from "@flame/ui";
 import {
   readReferenceSource,
   readViewSource,
   type InstalledViewTarget,
 } from "@flame/component-sdk/view-reference";
-import { AttachedText } from "@/features/composer/public/AttachedText";
+import { iconGlyph } from "@/ui/icons/index";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useWorkspaceViews, type WorkspaceViewSpec } from "@/features/workspace/public/views";
 import { readFileReference, type FileReference } from "@/features/workspace/public/fileReference";
-import { Chip, fileIconName, type IconName } from "@/ui/index";
+import { fileIconName, type IconName } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { readTranscriptSource, type TranscriptSource } from "@/ui/agent/transcript-source";
 
@@ -71,48 +71,29 @@ interface QuoteChipProps {
   quote: Quote;
   icon: IconName;
   onOpen?: (trigger: HTMLElement) => void;
-  onRemove?: () => void;
-  removeLabel: string;
+  remove?: AttachmentChipProps["remove"];
 }
 
-function QuoteChip({ label, quote, icon, onOpen, ...remove }: QuoteChipProps) {
+function QuoteChip({ label, quote, icon, onOpen, remove }: QuoteChipProps) {
   const t = useT();
-  // A card would only repeat a quote as short as its label.
-  if (!quote.details && quote.text.trim() === label)
-    return (
-      <Chip icon={icon} onClick={onOpen && ((event) => onOpen(event.currentTarget))} {...remove}>
-        {label}
-      </Chip>
-    );
+  const { details, ...excerpt } = quote;
+  const preview =
+    !details && quote.text.trim() === label
+      ? undefined
+      : {
+          ...excerpt,
+          details: details ? { label: t("composer.reference.details"), text: details } : undefined,
+        };
   return (
-    <AttachedText label={label} {...quote} onPress={onOpen}>
-      {(preview) => (
-        <Chip
-          icon={icon}
-          hint={false}
-          {...remove}
-          aria-description={onOpen ? t("composer.reference.keys") : undefined}
-          aria-keyshortcuts={onOpen ? "ArrowDown" : undefined}
-          onKeyDown={(event) => {
-            if (
-              !onOpen ||
-              event.key !== "ArrowDown" ||
-              event.defaultPrevented ||
-              event.altKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.shiftKey ||
-              isImeKey(event.nativeEvent)
-            )
-              return;
-            event.preventDefault();
-            preview();
-          }}
-        >
-          {label}
-        </Chip>
-      )}
-    </AttachedText>
+    <AttachmentChip
+      icon={iconGlyph(icon)}
+      preview={preview}
+      onOpen={onOpen}
+      hint={preview && onOpen ? t("composer.reference.keys") : undefined}
+      remove={remove}
+    >
+      {label}
+    </AttachmentChip>
   );
 }
 
@@ -142,16 +123,16 @@ export function ReferenceChip({
   onRemove?: () => void;
 }): ReactElement {
   const t = useT();
-  const remove = { onRemove, removeLabel: t("composer.reference.remove") };
+  const remove = onRemove && { onClick: onRemove, label: t("composer.reference.remove") };
   const page = webAddress(text);
   if (page)
     return (
-      <Chip icon="globe" href={page.href} hint={page.href} {...remove}>
+      <AttachmentChip icon={iconGlyph("globe")} href={page.href} hint={page.href} remove={remove}>
         {label === text ? page.host + page.pathname.replace(/\/$/u, "") : label}
-      </Chip>
+      </AttachmentChip>
     );
   const { source, body } = readReference(text);
-  const chip = { label, quote: readQuote(body, !!source && !("kind" in source)), ...remove };
+  const chip = { label, quote: readQuote(body, !!source && !("kind" in source)), remove };
   return source ? (
     <SourcedQuoteChip source={source} {...chip} />
   ) : (

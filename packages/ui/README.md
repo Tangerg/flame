@@ -128,6 +128,7 @@ promise settles.
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
 | Inspect a screenshot or browse images          | `ImageGallery`                                                                                        | Grouping, selection, captions, action and return focus                                  |
 | Talk with an agent                             | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
+| Attach a file or a passage                     | `AttachmentChip`                                                                                      | Name, icon, preview, destination and removal                                            |
 | Say what an agent did on the way               | `ActivityLine`                                                                                        | What was done, to which file or by which command, and how it stands                     |
 | Ask before the work goes on                    | `RequestCard`                                                                                         | The question, what it is about and the answers                                          |
 
@@ -378,6 +379,14 @@ it where it was.
 When a summary stands in for a folded message, mark just the summary with
 `data-reading-preview`. Keep the full text in the fold so conversation search
 can find and reveal it once.
+
+Use `AttachmentChip` for a named file, link or excerpt. Pass its name as
+children and a short count or size as `detail` to keep that part visible.
+With `preview`, the pointer can reveal the text and a press keeps it open.
+When `onOpen` opens a source or an editor, Enter goes there and Arrow Down
+opens the preview. Describe those keys in `hint`. Pass a validated web URL
+as `href` for an external link. The separate `remove` button includes the
+name in its accessible label. Its owner returns focus after removal.
 
 The dock holds what waits for the reader over a `MessageField`. A `Notice`
 directly in the dock shares its background and keeps its action alongside

@@ -520,6 +520,25 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationComposition").then((module) => ({ default: module.RecordsExample })),
   },
   {
+    id: "attachment-chip",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "AttachmentChip", "zh-CN": "附件项 AttachmentChip" },
+    summary: {
+      en: "Preview an excerpt, open its source or inspect a file in progress.",
+      "zh-CN": "预览摘录、打开原文，或查看文件处理状态。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/attachment-chip.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.excerpt, views.snippet, views.states],
+    load: () =>
+      import("./foundationAttachments").then((module) => ({
+        default: module.AttachmentChipExample,
+      })),
+  },
+  {
     id: "page-stepper",
     kind: "component",
     panel: "foundation",

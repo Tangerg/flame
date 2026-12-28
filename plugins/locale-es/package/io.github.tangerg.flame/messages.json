@@ -1212,6 +1212,7 @@
   "duration.seconds": "{{sec}} s",
   "duration.minutes": "{{min}} min {{sec}} s",
   "duration.hours": "{{hr}} h {{min}} min",
+  "composer.textAttachment.keys": "Pulsa la flecha abajo para ver la vista previa o Intro para editar.",
   "composer.textAttachment.title": "Editar texto",
   "composer.textAttachment.save": "Guardar",
   "composer.textAttachment.restore": "Devolver al mensaje",

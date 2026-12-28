@@ -4,7 +4,6 @@ import { flushSync } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { ChoiceList, ChoiceOption, SkeletonList } from "@flame/ui";
-import { Chip as ReferenceChip } from "@/ui/index";
 import { TranscriptMark } from "@/ui/index";
 import { FilePath } from "@/ui/index";
 import { Gauge } from "@/ui/index";
@@ -15,6 +14,7 @@ import {
   Switch,
   Input,
   Alert,
+  AttachmentChip,
   Chip,
   Tooltip,
   SegmentedControl,
@@ -400,13 +400,21 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="reference-chip-kbd">
         <div {...stylex.props(styles.row)}>
-          <ReferenceChip icon="file" onClick={noop} onRemove={noop} removeLabel="Remove">
+          <AttachmentChip
+            icon={iconGlyph("file")}
+            onOpen={noop}
+            remove={{ label: "Remove", onClick: noop }}
+          >
             main.go
-          </ReferenceChip>
-          <ReferenceChip icon="image">screenshot.png</ReferenceChip>
-          <ReferenceChip icon="alert" failed onRemove={noop} removeLabel="Remove">
+          </AttachmentChip>
+          <AttachmentChip icon={iconGlyph("image")}>screenshot.png</AttachmentChip>
+          <AttachmentChip
+            icon={iconGlyph("alert")}
+            failed
+            remove={{ label: "Remove", onClick: noop }}
+          >
             Couldn’t read notes.png
-          </ReferenceChip>
+          </AttachmentChip>
           <Kbd>⌘</Kbd>
           <Kbd>K</Kbd>
         </div>

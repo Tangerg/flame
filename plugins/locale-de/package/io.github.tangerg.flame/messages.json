@@ -1184,6 +1184,7 @@
   "duration.seconds": "{{sec}} s",
   "duration.minutes": "{{min}} min {{sec}} s",
   "duration.hours": "{{hr}} Std. {{min}} min",
+  "composer.textAttachment.keys": "Mit der Pfeiltaste nach unten die Vorschau öffnen, mit der Eingabetaste bearbeiten.",
   "composer.textAttachment.title": "Text bearbeiten",
   "composer.textAttachment.save": "Speichern",
   "composer.textAttachment.restore": "In die Nachricht zurücklegen",

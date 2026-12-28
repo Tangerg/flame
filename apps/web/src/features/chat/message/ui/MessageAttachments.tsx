@@ -7,7 +7,9 @@ import { ImageBlock } from "@/features/chat/message/ui/cards/index";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { ReferenceChip } from "@/features/composer/public/ReferenceChip";
 import { useT } from "@/lib/i18n/index";
-import { Chip, fileIconName } from "@/ui/index";
+import { fileIconName } from "@/ui/index";
+import { iconGlyph } from "@/ui/icons/index";
+import { AttachmentChip } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 
 export type AttachedBlock = Extract<
@@ -100,9 +102,9 @@ function AttachedChip({ block }: { block: Exclude<AttachedBlock, { kind: "image"
       return <FileChip file={block} />;
     case "restricted":
       return (
-        <Chip icon="alert">
+        <AttachmentChip icon={iconGlyph("alert")}>
           {t(`message.restricted.${block.part}`)}
-        </Chip>
+        </AttachmentChip>
       );
   }
 }
@@ -112,13 +114,13 @@ function FileChip({ file }: { file: DraftFile }) {
   const save = useMessageSave();
   const download = useCommandAction({ fallback: t("message.attachment.downloadFailed") });
   return (
-    <Chip
-      icon={fileIconName(file.label)}
+    <AttachmentChip
+      icon={iconGlyph(fileIconName(file.label))}
       hint={t("message.attachment.download")}
       isPending={download.busy}
-      onClick={() => download.run(() => save.attachment(file.content))}
+      onOpen={() => download.run(() => save.attachment(file.content))}
     >
       {file.label}
-    </Chip>
+    </AttachmentChip>
   );
 }

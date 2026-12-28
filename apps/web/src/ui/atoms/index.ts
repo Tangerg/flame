@@ -1,4 +1,3 @@
-export { Chip } from "@/ui/atoms/chip";
 export { DataError } from "@/ui/atoms/data-error";
 export { DataView } from "@/ui/atoms/data-view";
 export { FailureDetails } from "@/ui/atoms/failure-details";

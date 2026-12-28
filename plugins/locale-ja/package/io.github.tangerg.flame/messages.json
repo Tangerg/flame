@@ -1156,6 +1156,7 @@
   "duration.seconds": "{{sec}} 秒",
   "duration.minutes": "{{min}} 分 {{sec}} 秒",
   "duration.hours": "{{hr}} 時間 {{min}} 分",
+  "composer.textAttachment.keys": "下矢印キーでプレビュー、Enter キーで編集します。",
   "composer.textAttachment.title": "テキストを編集",
   "composer.textAttachment.save": "保存",
   "composer.textAttachment.restore": "メッセージに戻す",

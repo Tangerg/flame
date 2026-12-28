@@ -1156,6 +1156,7 @@
   "duration.seconds": "{{sec}} 秒",
   "duration.minutes": "{{min}} 分 {{sec}} 秒",
   "duration.hours": "{{hr}} 小時 {{min}} 分",
+  "composer.textAttachment.keys": "按向下鍵預覽，按 Enter 鍵編輯。",
   "composer.textAttachment.title": "編輯文字",
   "composer.textAttachment.save": "儲存",
   "composer.textAttachment.restore": "放回輸入框",

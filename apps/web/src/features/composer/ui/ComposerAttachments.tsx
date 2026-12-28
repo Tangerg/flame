@@ -10,8 +10,9 @@ import { countLines } from "@/features/composer/domain/largePaste";
 import { clsx } from "clsx";
 import { AnimatePresence, motion } from "motion/react";
 import { chipPresence } from "@/lib/motion";
-import { Chip, reveal } from "@/ui/index";
+import { reveal } from "@/ui/index";
 import {
+  AttachmentChip,
   ButtonPrimitive,
   DialogPresence,
   Icon,
@@ -25,7 +26,6 @@ import {
 import { useT, type Translate } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import type { DraftEditorHandle } from "@/features/composer/ui/DraftEditor";
-import { AttachedText } from "@/features/composer/public/AttachedText";
 import { ReferenceChip } from "@/features/composer/public/ReferenceChip";
 
 const textPreviewSegmenter = new Intl.Segmenter();
@@ -134,9 +134,12 @@ export function ComposerAttachments({ parts, onRemove, editor, composerInput }: 
     switch (part.kind) {
       case "attachment":
         return (
-          <Chip icon="file-text" onRemove={remove(part)}>
+          <AttachmentChip
+            icon={iconGlyph("file-text")}
+            remove={{ label: t("common.remove"), onClick: remove(part) }}
+          >
             {part.label}
-          </Chip>
+          </AttachmentChip>
         );
       case "reference":
         return <ReferenceChip label={part.label} text={part.text} onRemove={remove(part)} />;
@@ -151,14 +154,13 @@ export function ComposerAttachments({ parts, onRemove, editor, composerInput }: 
         );
       case "image":
         return (
-          <Chip
-            icon="alert"
+          <AttachmentChip
+            icon={iconGlyph("alert")}
             failed
-            onRemove={remove(part)}
-            removeLabel={t("composer.removeImage", { name: labelOf(part).name })}
+            remove={{ label: t("common.remove"), onClick: remove(part) }}
           >
             {imageStatus(part)}
-          </Chip>
+          </AttachmentChip>
         );
     }
   };
@@ -301,33 +303,28 @@ function TextAttachmentChip({
   }, [draft]);
   return (
     <>
-      <AttachedText
-        label={label.name}
-        text={attachment.text}
-        onPress={(trigger) => {
+      <AttachmentChip
+        icon={iconGlyph("file-text")}
+        detail={label.size}
+        hint={t("composer.textAttachment.keys")}
+        preview={{ text: attachment.text }}
+        onOpen={(trigger) => {
           exit.current = null;
           restore.current ??= () => {
             if (!isConcealed(trigger)) trigger.focus({ preventScroll: true });
           };
           setDraft(attachment.text);
         }}
+        onPointerDownCapture={() => {
+          restore.current = editor.current?.captureFocusReturn() ?? null;
+        }}
+        onKeyDownCapture={() => {
+          restore.current = null;
+        }}
+        remove={{ label: t("composer.textAttachment.remove"), onClick: onRemove }}
       >
-        <Chip
-          icon="file-text"
-          hint={false}
-          detail={label.size}
-          onPointerDownCapture={() => {
-            restore.current = editor.current?.captureFocusReturn() ?? null;
-          }}
-          onKeyDownCapture={() => {
-            restore.current = null;
-          }}
-          onRemove={onRemove}
-          removeLabel={t("composer.textAttachment.remove")}
-        >
-          {label.name}
-        </Chip>
-      </AttachedText>
+        {label.name}
+      </AttachmentChip>
       <DialogPresence>
         {draft !== null && (
           <TextEditorDialog

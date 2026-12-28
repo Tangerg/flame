@@ -1212,6 +1212,7 @@
   "duration.seconds": "{{sec}} s",
   "duration.minutes": "{{min}} min {{sec}} s",
   "duration.hours": "{{hr}} h {{min}} min",
+  "composer.textAttachment.keys": "Appuyez sur la flèche bas pour prévisualiser ou sur Entrée pour modifier.",
   "composer.textAttachment.title": "Modifier le texte",
   "composer.textAttachment.save": "Enregistrer",
   "composer.textAttachment.restore": "Remettre dans le message",
