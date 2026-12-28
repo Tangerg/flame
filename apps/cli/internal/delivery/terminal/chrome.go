@@ -324,13 +324,13 @@ func (a *activityView) HeightForWidth(width int) int {
 	return min(len(items)+1, maximum)
 }
 
-// panelRows leaves the page to the conversation between Runs, when the status
-// row says where the plan stopped.
+// Keep the current step above the composer. The sidebar and the plan reader
+// have room for the surrounding steps without displacing the conversation.
 func (a *activityView) panelRows(width int) int {
 	if !a.session.busy() {
 		return 0
 	}
-	return a.HeightForWidth(width)
+	return min(1, a.HeightForWidth(width))
 }
 
 func (a *activityView) stoppedAt() string {

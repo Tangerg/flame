@@ -359,9 +359,9 @@ func (s *shellView) prepare(space image.Point, finding bool, covered, drawer int
 		if !wide {
 			planRows = items[plan].Element.Measure(layout.Down, inner)
 		}
-		// Without room for gaps, a list would read as part of the conversation.
+		// Without room for gaps, a queue would read as part of the conversation.
 		if space.Y < tallShellRows {
-			queueRows, planRows = min(queueRows, 1), min(planRows, 1)
+			queueRows = min(queueRows, 1)
 		}
 	}
 	// The composer and the text get breathing room first; taller shells also

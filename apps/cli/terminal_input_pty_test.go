@@ -685,6 +685,17 @@ func TestInteractiveCancelSearchReturnsToThePageBeingRead(t *testing.T) {
 	waitForVisibleTerminalText(t, s, "unmatched", "No matches")
 	writeTerminalInput(t, s, "\x1b[27u")
 	waitForVisibleTerminalText(t, s, "Find ANCHOR  2/2", "ANCHOR second")
+	if err := s.Resize(ptytest.Size{Cols: 52, Rows: 18}); err != nil {
+		t.Fatal(err)
+	}
+	writeTerminalInput(t, s, "draft!\x1b[D\x1bOR")
+	waitForVisibleTerminalText(t, s, "Find ANCHOR  1/2", "ANCHOR first", "draft!")
+	writeTerminalInput(t, s, "\t")
+	reading := waitForVisibleTerminalText(t, s, "tab prompt", "Find ANCHOR  1/2", "esc clear", "↓")
+	clickTerminalLabel(t, s, reading, "↓")
+	waitForVisibleTerminalText(t, s, "input received", "Find ANCHOR  1/2", "tab prompt")
+	writeTerminalInput(t, s, "\t?")
+	waitForVisibleTerminalText(t, s, "draft?!", "enter send")
 	quitInteractiveSession(t, s)
 }
 

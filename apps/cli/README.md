@@ -134,10 +134,10 @@ finishes, its status, elapsed time and cost appear below the reply if space
 permits. Notices and controls for ongoing work stay by the composer.
 
 Press `Ctrl+X`, use `/shortcuts` or click **shortcuts** when it appears at
-the right of the footer. While you write during a Run or a decision is
-waiting, the footer gives priority to the actions at hand. `Ctrl+X` still
-opens the guide. The guide lists the controls for the focused
-area first. Search by key, action or area. The mouse wheel moves the
+the right of the footer. The guide hint makes room for a kept search,
+a selection, a pending decision or work during a Run. `Ctrl+X` still opens
+the guide. It lists the controls for the focused area first.
+Search by key, action or area. The mouse wheel moves the
 selection, which stays in view when you resize the terminal. Press
 `Enter` to show the shortcut and its alternatives by the composer.
 Long hints wrap above the draft. Choosing a hint leaves the action for
@@ -380,7 +380,8 @@ wrapped lines without adding line breaks. Press `r` to read the Markdown source.
 You can resize the window while reading or selecting code. A table that
 wraps differently above the code leaves your place and selection intact.
 
-The plan stands above the composer while a Run works on it. Between Runs the
+The current plan step takes one line above the composer during a Run.
+The sidebar shows the surrounding steps when it is open. Between Runs the
 status row names the step where the plan stopped, until every step is done.
 Click the plan in either place or in the sidebar, press `F7` or run
 `/view-plan` to read and search all steps. The reader follows plan
@@ -524,8 +525,9 @@ Earlier messages stay available across turns. After a disconnect, Flame keeps
 your place when the latest page still reaches the last completed turn you saw.
 If the conversation has moved past it, scroll up to load older messages again.
 When you scroll up, a thin bar on the right shows your position. The line
-above the draft shows how many rows are below the window, or **latest**
-when space is tight. The Run status still refers to the latest request.
+above the draft shows how many rows are below the window. In narrow windows
+the count can shorten to a down arrow and a number, or **latest** on the
+bottom edge of the draft. The Run status still refers to the latest request.
 Click the count or press `Ctrl+End` to follow the latest output again.
 For a completed Run, the time and cost return when available and space
 permits. `Tab` returns to the composer.

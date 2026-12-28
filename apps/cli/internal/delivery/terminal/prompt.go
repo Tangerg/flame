@@ -406,13 +406,19 @@ func (p *promptView) escapeClearsSearch() bool {
 	return !selected && p.composer.recall == nil && !p.composer.popup.Open() && !p.composer.popup.Pending() && p.suggest().suffix == ""
 }
 
-func (p *promptView) drawSearchControls(query string, width int, add func(keymap.Action, string, grid.Style)) {
+func (p *promptView) drawSearchControls(query string, width int, below string, add func(keymap.Action, string, grid.Style)) {
 	t := p.transcript
 	// Labels have two padding cells and share one intervening border cell.
 	const gap = 3
 	clear := "clear"
 	if p.escapeClearsSearch() {
 		clear = "esc"
+	}
+	// A one-row reading bar has no lower edge to carry the way back.
+	// Reserve it before offering optional keys, in either focus.
+	if below != "" {
+		minimum := t.search.countWidth() + text.Width(clear) + 2*gap - 1
+		width = min(width, max(minimum, width-text.Width(below)-gap))
 	}
 	position := p.theme.Glyphs.Ellipsis
 	matches := 0
@@ -447,7 +453,7 @@ func (p *promptView) drawSearchControls(query string, width int, add func(keymap
 		case p.mouse && text.Width("prev")+text.Width("next")+2*gap <= room:
 			add(previousMatch, "prev", p.theme.Muted)
 			add(nextMatch, "next", p.theme.Muted)
-		case nextKey != "" && text.Width(next)+gap <= room:
+		case !p.mouse && nextKey != "" && text.Width(next)+gap <= room:
 			add(nextMatch, next, p.theme.Muted)
 		}
 	}
@@ -503,10 +509,18 @@ func (p *promptView) drawFooter(frame scene.Frame, title, position string, foote
 	}
 	parked := footer.review.dialog != nil
 	t := p.transcript
+	below := ""
+	if !t.scroll.FollowingEnd() && t.endOffset > 0 {
+		below = fmt.Sprintf("%s %d", p.theme.Glyphs.Descending, t.endOffset)
+	}
 	reading := title == "" && footer.query == "" && (position != "" || p.notice.receipt != "")
 	switch {
 	case footer.query != "":
-		p.drawSearchControls(footer.query, top.Dx(), func(action keymap.Action, label string, style grid.Style) {
+		reserve := below
+		if parked {
+			reserve = ""
+		}
+		p.drawSearchControls(footer.query, top.Dx(), reserve, func(action keymap.Action, label string, style grid.Style) {
 			add(&top, action, label, style)
 		})
 	case title != "":
@@ -521,8 +535,9 @@ func (p *promptView) drawFooter(frame scene.Frame, title, position string, foote
 		}
 		add(&bottom, openReview, p.reviewLabel(footer.review, bottom.Dx()-2), reviewShortcutStyle(p.theme))
 	}
-	if !t.scroll.FollowingEnd() && t.endOffset > 0 {
-		label := fmt.Sprintf("%s %d below", p.theme.Glyphs.Descending, t.endOffset)
+	if below != "" {
+		count := below + " below"
+		label := count
 		if key := firstKey(p.keys, scrollBottom); key != "" {
 			label += "  " + key
 		}
@@ -531,10 +546,8 @@ func (p *promptView) drawFooter(frame scene.Frame, title, position string, foote
 		if position != "" {
 			space = top.Max.X - inset - text.Width("Reading "+position) - 3
 		}
-		if height < promptPaneMinRows && text.Width(label)+2 > space {
-			label = latest
-		}
-		if x := top.Max.X - text.Width(label) - 2; !parked && x >= top.Min.X {
+		label = fitPromptLabel(space-2, label, count, below)
+		if x := top.Max.X - text.Width(label) - 2; !parked && label != "" && x >= top.Min.X {
 			end := top
 			end.Min.X = x
 			add(&end, scrollBottom, label, p.theme.Accent)
@@ -798,6 +811,10 @@ func (p *promptView) sessionHint() keyHint {
 	if waiting := p.waitingBehind(); waiting > 0 {
 		return keyHint{key: firstKey(p.keys, showDashboard), label: countedNoun(waiting, "session") + " waiting", action: showDashboard, awaits: true}
 	}
+	t := p.transcript
+	if p.interrupts.parked() || t.search.Query() != "" || t.selection.Active() || t.Focused() && p.actions().active {
+		return keyHint{}
+	}
 	return optionalKey(firstKey(p.keys, showShortcuts), "shortcuts", showShortcuts)
 }
 
@@ -821,7 +838,7 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 	}
 	left, right := 0, width
 	var controls []footerControl
-	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" })
+	hints = slices.DeleteFunc(hints, func(hint keyHint) bool { return hint.key == "" || text.Width(hint.key) > width })
 	guideX := width - guide.line(theme).Width()
 	guideGap := gap
 	switch {
@@ -836,7 +853,11 @@ func drawKeyHints(view grid.View, theme kit.Theme, hints []keyHint, guide keyHin
 	}
 	for i, hint := range hints {
 		x := left
-		if i > 0 {
+		if i == 0 {
+			if hint.line(theme).Width() > width {
+				hint.label = ""
+			}
+		} else {
 			x += gap
 			if x+hint.line(theme).Width() > right {
 				continue
@@ -934,6 +955,9 @@ func (c *promptCompletion) selectionHints(width int, escape keymap.Action) ([]ke
 	if replace.line(c.theme).Width()+controlGap+dismiss.line(c.theme).Width() > width {
 		replace.label = "newline"
 	}
+	if replace.line(c.theme).Width()+2+dismiss.line(c.theme).Width() > width {
+		dismiss.label = ""
+	}
 	keys := c.editor.Controller().Bindings().Map()
 	copyHint := keyHint{key: firstKey(keys, base.Copy, c.keys), label: "copy", action: base.Copy}
 	return []keyHint{replace, copyHint}, dismiss
@@ -1027,7 +1051,7 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 		hints = append(hints, keyHint{key: firstKey(p.focus, base.FocusNext, p.keys), label: "read"})
 	}
 	guide := p.sessionHint()
-	if guide.optional && (parked || actions.active && hasInput) {
+	if guide.optional && actions.active && hasInput {
 		guide = keyHint{}
 	}
 	return hints, guide
