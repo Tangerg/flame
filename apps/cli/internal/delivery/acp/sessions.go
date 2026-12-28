@@ -22,15 +22,8 @@ func (a *agent) newSession(ctx context.Context, _ *acp.AgentConn, request *acp.N
 
 func (a *agent) listSessions(ctx context.Context, _ *acp.AgentConn, request *acp.ListSessionsRequest) (*acp.ListSessionsResponse, error) {
 	cursor, _ := request.Cursor.Get()
-	query := conversation.SessionQuery{Cursor: cursor}
-	if cwd, exists := request.Cwd.Get(); exists {
-		resolved, err := a.runtime.Resolve(ctx, cwd)
-		if err != nil {
-			return nil, runtimeError(err)
-		}
-		query.Workspace = resolved.Path
-	}
-	page, err := a.runtime.ListSessions(ctx, query)
+	cwd, _ := request.Cwd.Get()
+	page, err := a.runtime.ListSessions(ctx, conversation.SessionQuery{Cursor: cursor, Workspace: cwd})
 	if err != nil {
 		return nil, runtimeError(err)
 	}
@@ -84,7 +77,7 @@ func (a *agent) openSession(ctx context.Context, id acp.SessionID, cwd string, s
 	if err != nil {
 		return conversation.View{}, runtimeError(err)
 	}
-	if resolved.Path != snapshot.Workspace.Path {
+	if resolved.ID != snapshot.Info.WorkspaceID {
 		return conversation.View{}, invalidParams("cwd does not match the Flame session workspace")
 	}
 	return snapshot, nil

@@ -34,7 +34,10 @@ flame --runtime-url https://agent.example/flame -C ./local-context \
 `--workspace` names a folder on the Runtime host. With a Runtime on this
 machine, a relative path starts from the folder of `-C` or the current one. Any
 other Runtime needs an absolute path. The CLI resolves the folder through Runtime
-and sends its ID. Use `--version` for Session metadata. For favorites, pass the
+and sends its ID. `sessions ls --workspace` matches that identity even when
+several paths name the same directory. The Session JSON includes `workspace.id`,
+`workspace.path`, `workspace.availability` and, for a repository, `workspace.repositoryId`.
+Use `--version` for Session metadata. For favorites, pass the
 `preferencesVersion` from `sessions ls --json` to `--preferences-version`. For
 defaults, pass `session.defaultsVersion` from `sessions show --json` to
 `--defaults-version`. Refresh after a version conflict before deciding again.

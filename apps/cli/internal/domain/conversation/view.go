@@ -15,7 +15,7 @@ import (
 // treat the view and its contents as immutable.
 type View struct {
 	protocol.SessionView
-	Workspace  workspace.Workspace
+	Workspace  workspace.Binding
 	Blocks     map[string]Block
 	Interrupts []Interrupt
 }

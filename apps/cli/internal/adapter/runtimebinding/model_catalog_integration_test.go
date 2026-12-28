@@ -2,12 +2,55 @@ package runtimebinding
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
+
+func TestModelPickerFollowsAnEmptyPageWhenModelsLeaveTheCatalog(t *testing.T) {
+	const size = pagination.DefaultPageSize
+	var rows, want []string
+	for i := range 2*size + 1 {
+		id := fmt.Sprintf("model-%04d", i)
+		rows = append(rows, fmt.Sprintf(`{"object":"model","id":%q}`, id))
+		if i < size || i == 2*size {
+			want = append(want, id)
+		}
+	}
+	var listed atomic.Bool
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		models := rows
+		if listed.Swap(true) {
+			models = slices.Concat(rows[:size], rows[2*size:])
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"object":"list","data":[%s]}`, strings.Join(models, ","))
+	}))
+	t.Cleanup(provider.Close)
+	t.Setenv("FLAME_PROVIDER", "openai-compatible")
+	t.Setenv("FLAME_APIKEY", "test-key")
+	t.Setenv("FLAME_MODEL", want[0])
+	t.Setenv("FLAME_BASEURL", provider.URL+"/v1")
+	connection := openIntegrationRuntime(t, t.TempDir())
+	catalog, err := connection.ListModels(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, model := range catalog.Models {
+		got = append(got, model.Model)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("model picker after the middle page disappeared = %v, want %v", got, want)
+	}
+}
 
 func TestModelPickerListsConfiguredProvidersAndKeepsHealthyCatalogs(t *testing.T) {
 	configureIntegrationRuntime(t)

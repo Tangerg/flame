@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/journal"
@@ -15,63 +16,30 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-const (
-	workspaceFilePageLimit           = 500
-	maximumWorkspaceFilePageRequests = 40
-)
+const maximumWorkspaceFilePageRequests = 40
 
-func (r *Connection) Resolve(ctx context.Context, path string) (workspace.Workspace, error) {
+func (r *Connection) Resolve(ctx context.Context, path string) (workspace.Binding, error) {
 	locator := protocol.Locator{Kind: protocol.LocatorDefault}
 	if path != "" {
 		locator = protocol.Locator{Kind: protocol.LocatorHostPath, Path: path}
 	}
 	resolved, err := r.client.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: locator})
 	if path != "" && errors.Is(err, protocol.ErrWorkspaceUnavailable) {
-		return workspace.Workspace{}, fmt.Errorf("workspace %s: %w", path, classifyError(err))
+		return workspace.Binding{}, fmt.Errorf("workspace %s: %w", path, classifyError(err))
 	}
 	if err != nil {
-		return workspace.Workspace{}, classifyError(err)
+		return workspace.Binding{}, classifyError(err)
 	}
 	if resolved == nil {
-		return workspace.Workspace{}, runtimeContractViolation("resolve workspace returned nil")
+		return workspace.Binding{}, runtimeContractViolation("resolve workspace returned nil")
 	}
-	return resolvedWorkspace(*resolved), nil
+	return workspace.BindingOf(*resolved), nil
 }
 
-func (r *Connection) List(ctx context.Context) ([]workspace.Summary, error) {
-	var query protocol.ListWorkspacesRequest
-	var values []protocol.Workspace
-	for {
-		result, err := r.client.ListWorkspaces(ctx, query)
-		if err != nil {
-			return nil, classifyError(err)
-		}
-		values = append(values, result.Data...)
-		if result.NextCursor == "" {
-			break
-		}
-		if result.NextCursor == query.Cursor {
-			return nil, runtimeContractViolation("workspace catalog did not advance")
-		}
-		query.Cursor = result.NextCursor
-	}
-	summaries, err := projectUniqueValues(
-		"list workspaces",
-		values,
-		projectWorkspaceSummary,
-		func(summary workspace.Summary) string { return summary.Workspace.ID },
-	)
-	if err != nil {
-		return nil, err
-	}
-	for _, summary := range summaries {
-		if summary.LastActive == nil || summary.LastActive.IsZero() {
-			return nil, runtimeContractViolation(
-				"list workspaces returned workspace %q without an activity time", summary.Workspace.Path,
-			)
-		}
-	}
-	return summaries, nil
+func (r *Connection) ListWorkspaces(ctx context.Context) ([]protocol.Workspace, error) {
+	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Workspace], error) {
+		return r.client.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{PageQuery: q})
+	}, func(w protocol.Workspace) string { return w.ID })
 }
 
 func (r *Connection) ListTaskWorktrees(ctx context.Context, path string) (workspace.TaskCatalog, error) {
@@ -88,10 +56,12 @@ func (r *Connection) ListTaskWorktrees(ctx context.Context, path string) (worksp
 		return out, classifyError(err)
 	}
 	if len(current.Data) > 0 {
-		source, err = r.sessionWorkspace(ctx, current.Data[0].SourceID)
-		if err != nil {
-			return out, err
+		id := current.Data[0].SourceID
+		index := slices.IndexFunc(current.Sources, func(w protocol.Workspace) bool { return w.ID == id })
+		if index < 0 {
+			return out, runtimeContractViolation("task catalog omitted source workspace %q", id)
 		}
+		source = workspace.BindingOf(current.Sources[index])
 	}
 	checkout, err := r.client.GetWorkspaceCheckout(ctx, protocol.WorkspaceRequest{WorkspaceID: source.ID})
 	if err != nil {
@@ -101,33 +71,29 @@ func (r *Connection) ListTaskWorktrees(ctx context.Context, path string) (worksp
 		return out, nil
 	}
 	out.Source, out.Revision = source, checkout.Revision
-	query := protocol.ListTasksRequest{SourceID: source.ID}
-	var pages pagination.Traversal
-	for {
-		page, err := r.client.ListTasks(ctx, query)
+	tasks, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.TaskTree], error) {
+		page, err := r.client.ListTasks(ctx, protocol.ListTasksRequest{SourceID: source.ID, PageQuery: q})
 		if err != nil {
-			return workspace.TaskCatalog{}, classifyError(err)
+			return nil, err
 		}
-		for _, task := range page.Data {
-			if !task.Available {
-				continue
-			}
-			located, err := r.taskDirectory(ctx, task)
-			if err != nil {
-				return workspace.TaskCatalog{}, err
-			}
-			if located.Workspace.IsAvailable() {
-				out.Tasks = append(out.Tasks, located)
-			}
+		return &page.Page, nil
+	}, func(task protocol.TaskTree) string { return task.ID })
+	if err != nil {
+		return workspace.TaskCatalog{}, err
+	}
+	for _, task := range tasks {
+		if !task.Available {
+			continue
 		}
-		if page.NextCursor == "" {
-			return out, nil
-		}
-		if err := pages.Advance(page.NextCursor); err != nil {
+		located, err := r.taskDirectory(ctx, task)
+		if err != nil {
 			return workspace.TaskCatalog{}, err
 		}
-		query.Cursor = page.NextCursor
+		if located.Workspace.IsAvailable() {
+			out.Tasks = append(out.Tasks, located)
+		}
 	}
+	return out, nil
 }
 
 func (r *Connection) taskDirectory(ctx context.Context, task protocol.TaskTree) (workspace.TaskDirectory, error) {
@@ -168,28 +134,27 @@ func (r *Connection) gitWorkspace(ctx context.Context, path string) (string, err
 }
 
 func (r *Connection) changes(ctx context.Context, workspaceID string, mode protocol.ComparisonMode) (*protocol.Changes, error) {
-	request := protocol.ListChangesRequest{WorkspaceID: workspaceID, Mode: mode}
-	var values protocol.Changes
-	var pages pagination.Traversal
-	for {
-		page, err := r.client.ListChanges(ctx, request)
+	var result protocol.Changes
+	files, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.FileChange], error) {
+		page, err := r.client.ListChanges(ctx, protocol.ListChangesRequest{
+			WorkspaceID: workspaceID, Mode: mode, Revision: result.Comparison.Revision, PageQuery: q,
+		})
 		if err != nil {
-			return nil, classifyError(err)
-		}
-		if page == nil || page.Comparison.WorkspaceID != workspaceID || page.Comparison.Mode != mode || request.Cursor != "" && values.Comparison != page.Comparison {
-			return nil, runtimeContractViolation("change comparison shifted while paging")
-		}
-		values.Comparison = page.Comparison
-		values.Data = append(values.Data, page.Data...)
-		if page.NextCursor == "" {
-			return &values, nil
-		}
-		if err := pages.Advance(page.NextCursor); err != nil {
 			return nil, err
 		}
-		request.Revision, request.Cursor = values.Comparison.Revision, page.NextCursor
+		if page.Comparison.WorkspaceID != workspaceID || page.Comparison.Mode != mode || q.Cursor != "" && result.Comparison != page.Comparison {
+			return nil, runtimeContractViolation("change comparison shifted while paging")
+		}
+		result.Comparison = page.Comparison
+		return &page.Page, nil
+	}, func(file protocol.FileChange) string { return file.Path })
+	if err != nil {
+		return nil, err
 	}
+	result.Data = files
+	return &result, nil
 }
+
 func (r *Connection) Changes(ctx context.Context, path string) ([]workspace.Change, error) {
 	workspaceID, err := r.gitWorkspace(ctx, path)
 	if err != nil {
@@ -199,7 +164,11 @@ func (r *Connection) Changes(ctx context.Context, path string) ([]workspace.Chan
 	if err != nil {
 		return nil, err
 	}
-	return projectUniqueValues("list workspace changes", list.Data, projectChange, func(change workspace.Change) string { return change.Path })
+	changes := make([]workspace.Change, len(list.Data))
+	for i, file := range list.Data {
+		changes[i] = projectChange(file)
+	}
+	return changes, nil
 }
 
 func (r *Connection) Diff(ctx context.Context, request workspace.DiffRequest) (workspace.Diff, error) {
@@ -293,10 +262,10 @@ func (r *Connection) Search(ctx context.Context, request workspace.SearchRequest
 	return *value, nil
 }
 
-func (r *Connection) locate(ctx context.Context, root, name string) (workspace.Workspace, string, error) {
+func (r *Connection) locate(ctx context.Context, root, name string) (workspace.Binding, string, error) {
 	target, err := r.Resolve(ctx, root)
 	if err != nil {
-		return workspace.Workspace{}, "", err
+		return workspace.Binding{}, "", err
 	}
 	path, err := workspacePath(target.Path, name)
 	return target, path, err
@@ -377,12 +346,12 @@ func (r *Connection) Files(ctx context.Context, request workspace.FilesRequest) 
 		page, err := r.client.ListFiles(ctx, protocol.ListFilesRequest{
 			WorkspaceID: root.ID, Directory: path, Glob: request.Glob,
 			Recursive: request.Recursive, IncludeIgnored: request.IncludeIgnored,
-			PageQuery: protocol.PageQuery{Limit: new(workspaceFilePageLimit), Cursor: pages.Cursor()},
+			PageQuery: protocol.PageQuery{Limit: new(pagination.MaximumPageSize), Cursor: pages.Cursor()},
 		})
 		if err != nil {
 			return workspace.FileListing{}, classifyError(err)
 		}
-		if err := validateFilePage(page, pages.Cursor(), workspaceFilePageLimit); err != nil {
+		if err := validateFilePage(page, pages.Cursor(), pagination.MaximumPageSize); err != nil {
 			return workspace.FileListing{}, err
 		}
 		result.Entries = append(result.Entries, page.Data...)
@@ -408,10 +377,11 @@ func (r *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 	if err != nil {
 		return workspace.FileContent{}, err
 	}
-	value, err := r.client.ReadFile(ctx, protocol.ReadFileRequest{
-		WorkspaceID: root.ID, Path: path, Mode: protocol.ReadText,
-		FirstLine: protocolOptionalPositiveInt(request.FirstLine),
-	})
+	query := protocol.ReadFileRequest{WorkspaceID: root.ID, Path: path, Mode: protocol.ReadText}
+	if request.FirstLine != 0 {
+		query.FirstLine = &request.FirstLine
+	}
+	value, err := r.client.ReadFile(ctx, query)
 	if err != nil {
 		return workspace.FileContent{}, classifyError(err)
 	}
@@ -428,31 +398,18 @@ func (r *Connection) Read(ctx context.Context, request workspace.ReadRequest) (w
 	return result, nil
 }
 
-func (r *Connection) sessionWorkspace(ctx context.Context, id string) (workspace.Workspace, error) {
+func (r *Connection) sessionWorkspace(ctx context.Context, id string) (workspace.Binding, error) {
 	if id == "" {
-		return workspace.Workspace{}, nil
+		return workspace.Binding{}, nil
 	}
 	page, err := r.client.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{WorkspaceID: id})
 	if err != nil {
-		return workspace.Workspace{}, classifyError(err)
+		return workspace.Binding{}, classifyError(err)
 	}
 	if page == nil || len(page.Data) != 1 || page.Data[0].ID != id {
-		return workspace.Workspace{}, runtimeContractViolation("workspace lookup did not return %q", id)
+		return workspace.Binding{}, runtimeContractViolation("workspace lookup did not return %q", id)
 	}
-	return resolvedWorkspace(page.Data[0]), nil
-}
-
-func resolvedWorkspace(value protocol.Workspace) workspace.Workspace {
-	return workspace.Workspace{ID: value.ID, Path: value.Root.HostPath, State: value.State}
-}
-
-func projectWorkspaceSummary(value protocol.Workspace) workspace.Summary {
-	return workspace.Summary{
-		Workspace:  resolvedWorkspace(value),
-		Name:       value.Name,
-		Sessions:   value.SessionCount,
-		LastActive: value.LastActiveAt,
-	}
+	return workspace.BindingOf(page.Data[0]), nil
 }
 
 func projectChange(value protocol.FileChange) workspace.Change {

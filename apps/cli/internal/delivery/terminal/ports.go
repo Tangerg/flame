@@ -90,8 +90,8 @@ type ApprovalPolicy interface {
 }
 
 type Workspaces interface {
-	Resolve(context.Context, string) (workspace.Workspace, error)
-	List(context.Context) ([]workspace.Summary, error)
+	Resolve(context.Context, string) (workspace.Binding, error)
+	ListWorkspaces(context.Context) ([]protocol.Workspace, error)
 	FileNames(ctx context.Context, workspace, folder string) (workspace.FileNames, error)
 	Diff(context.Context, workspace.DiffRequest) (workspace.Diff, error)
 	Search(context.Context, workspace.SearchRequest) (protocol.Search, error)

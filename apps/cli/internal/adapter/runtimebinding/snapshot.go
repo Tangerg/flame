@@ -74,7 +74,7 @@ func (r *Connection) openView(ctx context.Context, id string, source *protocol.S
 	return projectView(*source, bound, blocks)
 }
 
-func projectView(source protocol.SessionView, bound workspace.Workspace, blocks map[string]conversation.Block) (conversation.View, error) {
+func projectView(source protocol.SessionView, bound workspace.Binding, blocks map[string]conversation.Block) (conversation.View, error) {
 	view := conversation.View{SessionView: source, Workspace: bound, Blocks: blocks}
 	key := source.Info.Key()
 	for _, request := range source.Requests {
@@ -140,7 +140,7 @@ func (r *Connection) ObserveSession(ctx context.Context, id string) (conversatio
 	}}, nil
 }
 
-func (r *Connection) follow(ctx context.Context, bound *workspace.Workspace, event protocol.SessionEvent) (conversation.SessionEvent, error) {
+func (r *Connection) follow(ctx context.Context, bound *workspace.Binding, event protocol.SessionEvent) (conversation.SessionEvent, error) {
 	switch {
 	case event.Preview != nil:
 		return conversation.SessionEvent{Preview: event.Preview}, nil

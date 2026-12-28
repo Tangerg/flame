@@ -24,21 +24,18 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 		IDPrefix:  query.IDPrefix,
 		Activity:  query.Status,
 	}
+	var selected workspace.Binding
 	if query.Workspace != "" {
-		resolved, err := r.Resolve(ctx, query.Workspace)
+		selected, err = r.Resolve(ctx, query.Workspace)
 		if err != nil {
 			return conversation.SessionPage{}, err
 		}
-		request.WorkspaceID = resolved.ID
+		request.WorkspaceID = selected.ID
 	}
 	page, err := r.client.ListSessions(ctx, request)
 	if err != nil {
 		return conversation.SessionPage{}, classifyError(err)
 	}
-	return r.projectSessionPage(ctx, page, query, limit)
-}
-
-func (r *Connection) projectSessionPage(ctx context.Context, page *protocol.Page[protocol.SessionCard], query conversation.SessionQuery, limit int) (conversation.SessionPage, error) {
 	if page == nil {
 		return conversation.SessionPage{}, runtimeContractViolation("list sessions returned a nil page")
 	}
@@ -50,17 +47,22 @@ func (r *Connection) projectSessionPage(ctx context.Context, page *protocol.Page
 		return conversation.SessionPage{}, runtimeContractViolation("list sessions: %v", err)
 	}
 	result := conversation.SessionPage{Items: make([]conversation.Session, 0, len(page.Data)), NextCursor: page.NextCursor}
-	byID := make(map[string]workspace.Workspace)
-	if len(page.Data) > 0 {
-		catalog, err := r.List(ctx)
+	byID := make(map[string]workspace.Binding)
+	if selected.ID != "" {
+		byID[selected.ID] = selected
+	} else if len(page.Data) > 0 {
+		catalog, err := r.ListWorkspaces(ctx)
 		if err != nil {
 			return conversation.SessionPage{}, err
 		}
-		for _, summary := range catalog {
-			byID[summary.Workspace.ID] = summary.Workspace
+		for _, w := range catalog {
+			byID[w.ID] = workspace.BindingOf(w)
 		}
 	}
 	for _, value := range page.Data {
+		if selected.ID != "" && value.WorkspaceID != selected.ID {
+			return conversation.SessionPage{}, runtimeContractViolation("workspace %q returned session %q from %q", selected.ID, value.ID, value.WorkspaceID)
+		}
 		_, found := byID[value.WorkspaceID]
 		if !found && value.WorkspaceID != "" {
 			// The final binding may have moved after the page was read.
@@ -70,14 +72,9 @@ func (r *Connection) projectSessionPage(ctx context.Context, page *protocol.Page
 			}
 			byID[value.WorkspaceID] = bound
 		}
-		projected := projectSessionCard(value, byID[value.WorkspaceID])
-		if query.Workspace != "" && projected.Workspace.Path != query.Workspace {
-			return conversation.SessionPage{}, runtimeContractViolation(
-				"list sessions for workspace %q returned session %q from %q",
-				query.Workspace, projected.ID, projected.Workspace.Path,
-			)
-		}
-		result.Items = append(result.Items, projected)
+		result.Items = append(result.Items, conversation.Session{
+			SessionInfo: protocol.SessionInfo{SessionCard: value}, Workspace: byID[value.WorkspaceID],
+		})
 	}
 	if err := requireUniqueIdentities("list sessions", result.Items, func(value conversation.Session) string {
 		return value.ID
@@ -85,10 +82,6 @@ func (r *Connection) projectSessionPage(ctx context.Context, page *protocol.Page
 		return conversation.SessionPage{}, err
 	}
 	return result, nil
-}
-
-func projectSessionCard(value protocol.SessionCard, bound workspace.Workspace) conversation.Session {
-	return conversation.Session{SessionInfo: protocol.SessionInfo{SessionCard: value}, Workspace: bound}
 }
 
 func (r *Connection) CreateSession(ctx context.Context, workspacePath string) (protocol.Session, error) {

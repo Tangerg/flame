@@ -191,7 +191,7 @@ func goalUsageLabel(used protocol.GoalUsage, amount func(protocol.Money) string)
 	return strings.Join(parts, "  ")
 }
 
-func displayWorkspace(value workspace.Workspace) string {
+func displayWorkspace(value workspace.Binding) string {
 	path := value.Path
 	if path == "." || path == "" {
 		return "workspace"
@@ -203,7 +203,7 @@ func displayWorkspace(value workspace.Workspace) string {
 }
 
 // fitWorkspace keeps the directory's own name when the whole path has no room.
-func fitWorkspace(value workspace.Workspace, width int, ellipsis string) string {
+func fitWorkspace(value workspace.Binding, width int, ellipsis string) string {
 	label := statusLineText(displayWorkspace(value))
 	leaf := path.Base(strings.ReplaceAll(value.Path, "\\", "/"))
 	if text.Width(label) <= width || leaf == "." || leaf == "/" || leaf == value.Path {

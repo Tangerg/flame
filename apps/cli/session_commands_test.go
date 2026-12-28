@@ -7,7 +7,9 @@ import (
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
@@ -72,6 +74,48 @@ func TestRenameReportsItsOwnCommitWhenAnotherClientRenamesAgain(t *testing.T) {
 		}
 	default:
 		t.Fatal("rename did not reach Runtime")
+	}
+}
+
+func TestSessionListMatchesTheResolvedWorkspace(t *testing.T) {
+	hosted := startTestRuntime(t, "http://127.0.0.1:1")
+	init := exec.CommandContext(t.Context(), "git", "-C", hosted.workspace, "init", "--quiet", "--template=")
+	init.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "GIT_CONFIG_NOSYSTEM=1"}
+	if output, err := init.CombinedOutput(); err != nil {
+		t.Fatalf("initialize test workspace: %v: %s", err, output)
+	}
+	connection := observePTYRuntime(t, hosted.remote)
+	created, err := connection.CreateSession(t.Context(), hosted.workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connection.CreateSession(t.Context(), t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	env := terminalTestEnvironment(t, map[string]string{
+		"FLAME_CLI_RUNTIME_ENDPOINT": hosted.remote.Endpoint, "FLAME_RUNTIME_TOKEN": hosted.remote.Token,
+	})
+	path := hosted.workspace + string(filepath.Separator) + "."
+	output := runTestBinary(t, standaloneBinary(t), env, "sessions", "ls", "--workspace", path, "--json")
+	page := decodeCommandJSON[struct {
+		Items []struct {
+			ID        string `json:"id"`
+			Workspace struct {
+				ID           string `json:"id"`
+				RepositoryID string `json:"repositoryId"`
+				Path         string `json:"path"`
+			} `json:"workspace"`
+		} `json:"items"`
+	}](t, output, "filtered session catalog")
+	if len(page.Items) != 1 || page.Items[0].ID != created.ID {
+		t.Fatalf("session catalog for %q = %+v, want only %q", path, page.Items, created.ID)
+	}
+	canonical, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound := page.Items[0].Workspace; bound.ID != created.WorkspaceID || bound.RepositoryID != bound.ID || bound.Path != canonical {
+		t.Fatalf("session workspace = %+v, want repository %q at %q", bound, created.WorkspaceID, canonical)
 	}
 }
 

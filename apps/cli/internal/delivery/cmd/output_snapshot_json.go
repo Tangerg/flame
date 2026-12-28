@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -29,7 +30,7 @@ type sessionFrame struct {
 	Provider             string            `json:"provider,omitzero"`
 	Model                string            `json:"model,omitzero"`
 	ReasoningEffort      string            `json:"reasoningEffort,omitzero"`
-	Workspace            workspaceFrame    `json:"workspace"`
+	Workspace            workspace.Binding `json:"workspace"`
 	CreatedAt            time.Time         `json:"createdAt,omitzero"`
 	UpdatedAt            time.Time         `json:"updatedAt,omitzero"`
 	LastActivityAt       time.Time         `json:"lastActivityAt,omitzero"`
@@ -39,12 +40,6 @@ type sessionFrame struct {
 	Favorite             bool              `json:"favorite,omitzero"`
 	Version              string            `json:"version"`
 	Unresolved           []protocol.Effect `json:"unresolved,omitempty"`
-}
-
-type workspaceFrame struct {
-	Path           string `json:"path"`
-	RepositoryRoot string `json:"repositoryRoot"`
-	Availability   string `json:"availability"`
 }
 
 type runJSONFrame struct {
@@ -118,10 +113,7 @@ func encodeSession(session conversation.Session) sessionFrame {
 	return sessionFrame{HistoryID: session.HistoryID,
 		ID: session.ID, Title: session.Title, Status: string(session.Activity),
 		Provider: model.Provider, Model: model.Model, ReasoningEffort: model.ReasoningEffort,
-		Workspace: workspaceFrame{
-			Path: session.Workspace.Path, RepositoryRoot: session.Workspace.RepositoryRoot,
-			Availability: string(session.Workspace.State),
-		},
+		Workspace: session.Workspace,
 		CreatedAt: session.CreatedAt, UpdatedAt: session.UpdatedAt, LastActivityAt: session.LastActivityAt,
 		DefaultsVersion: session.Defaults.Version, DefaultMaxModelCalls: session.Defaults.MaxModelCalls,
 		PreferencesVersion: session.Preferences.Version, Favorite: session.Preferences.Favorite, Version: session.Version,

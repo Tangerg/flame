@@ -15,7 +15,7 @@ import (
 
 type Session struct {
 	protocol.SessionInfo
-	Workspace workspace.Workspace
+	Workspace workspace.Binding
 }
 
 func (s Session) Held() bool {

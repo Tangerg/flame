@@ -20,7 +20,7 @@ type Runtime interface {
 	CreateSession(context.Context, string) (protocol.Session, error)
 	AcknowledgeEffects(context.Context, conversation.Session) error
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
-	Resolve(context.Context, string) (workspace.Workspace, error)
+	Resolve(context.Context, string) (workspace.Binding, error)
 }
 
 type agent struct {

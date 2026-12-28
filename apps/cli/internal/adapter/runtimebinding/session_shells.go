@@ -5,30 +5,13 @@ import (
 	"iter"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (r *Connection) ListSessionShells(ctx context.Context, sessionID string) ([]protocol.Shell, error) {
-	var out []protocol.Shell
-	var pages pagination.Traversal
-	for {
-		page, err := r.client.ListShells(ctx, protocol.ListShellsRequest{SessionID: sessionID, PageQuery: protocol.PageQuery{Cursor: pages.Cursor()}})
-		if err != nil {
-			return nil, classifyError(err)
-		}
-		out = append(out, page.Data...)
-		if err := pages.Advance(page.NextCursor); err != nil {
-			return nil, runtimeContractViolation("list shells: %v", err)
-		}
-		if pages.Cursor() == "" {
-			break
-		}
-	}
-	if err := requireUniqueIdentities("list shells", out, func(sh protocol.Shell) string { return sh.ID }); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Shell], error) {
+		return r.client.ListShells(ctx, protocol.ListShellsRequest{SessionID: sessionID, PageQuery: q})
+	}, func(sh protocol.Shell) string { return sh.ID })
 }
 
 func (r *Connection) StopSessionShell(ctx context.Context, ref protocol.ShellKey) error {
