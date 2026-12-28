@@ -4,18 +4,15 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"strings"
-	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
 )
 
 type SkillLibraries struct {
-	user         *skillauthoring.Store
-	repositories sync.Map
-	journal      string
+	user    *skillauthoring.Store
+	journal string
 }
 
 func NewSkillLibraries(user *skillauthoring.Store, journal string) (*SkillLibraries, error) {
@@ -25,15 +22,7 @@ func NewSkillLibraries(user *skillauthoring.Store, journal string) (*SkillLibrar
 	return &SkillLibraries{user: user, journal: journal}, nil
 }
 
-func (l *SkillLibraries) Library(_ context.Context, root string, scope skills.Scope) (string, error) {
-	store, err := l.store(scope, root)
-	if err != nil {
-		return "", err
-	}
-	return store.Library(), nil
-}
-
-func (l *SkillLibraries) Admit(ctx context.Context, root string, proposal skills.Proposal) error {
+func (l *SkillLibraries) Admit(ctx context.Context, root session.Workspace, proposal skills.Proposal) error {
 	store, err := l.store(proposal.Scope, root)
 	if err != nil {
 		return err
@@ -41,7 +30,7 @@ func (l *SkillLibraries) Admit(ctx context.Context, root string, proposal skills
 	return store.Admit(ctx, proposal)
 }
 
-func (l *SkillLibraries) Publish(ctx context.Context, root string, proposal skills.Proposal, review string, admit func(context.Context, func(context.Context) error) error) error {
+func (l *SkillLibraries) Publish(ctx context.Context, root session.Workspace, proposal skills.Proposal, review string, admit func(context.Context, func(context.Context) error) error) error {
 	store, err := l.store(proposal.Scope, root)
 	if err != nil {
 		return err
@@ -49,31 +38,12 @@ func (l *SkillLibraries) Publish(ctx context.Context, root string, proposal skil
 	return store.Publish(ctx, proposal, review, l.journal, admit)
 }
 
-func (l *SkillLibraries) store(scope skills.Scope, repositoryRoot string) (*skillauthoring.Store, error) {
+func (l *SkillLibraries) store(scope skills.Scope, root session.Workspace) (*skillauthoring.Store, error) {
 	switch scope {
 	case skills.ScopeUser:
 		return l.user, nil
 	case skills.ScopeRepository:
-		if strings.TrimSpace(repositoryRoot) == "" {
-			return nil, errors.New("workspace Skill libraries: repository root is required")
-		}
-		if loaded, ok := l.repositories.Load(repositoryRoot); ok {
-			store, ok := loaded.(*skillauthoring.Store)
-			if !ok {
-				return nil, errors.New("workspace Skill libraries: repository cache contains an invalid entry")
-			}
-			return store, nil
-		}
-		created, err := skillauthoring.NewRepositoryStore(repositoryRoot, skillcatalog.RepositoryDirectory(repositoryRoot))
-		if err != nil {
-			return nil, err
-		}
-		loaded, _ := l.repositories.LoadOrStore(repositoryRoot, created)
-		store, ok := loaded.(*skillauthoring.Store)
-		if !ok {
-			return nil, errors.New("workspace Skill libraries: repository cache contains an invalid entry")
-		}
-		return store, nil
+		return skillauthoring.NewRepositoryStore(root)
 	default:
 		return nil, errors.New("workspace Skill libraries: invalid Skill scope")
 	}

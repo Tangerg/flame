@@ -29,8 +29,8 @@ func (s *SkillMoveStore) Prepare(ctx context.Context, move skillauthoring.Lifecy
 		if !claimed {
 			return operation.ErrInProgress
 		}
-		_, err = s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_skill_move(id, name, destination, directory_id, document_revision, prepared_result, receipt_key)
-			VALUES(1,?,?,?,?,?,?)`, move.Name, move.Destination, move.DirectoryID, move.DocumentRevision, move.Result, move.Receipt.Key)
+		_, err = s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_skill_move(id, name, destination, root_id, directory_id, document_revision, prepared_result, receipt_key)
+			VALUES(1,?,?,?,?,?,?,?)`, move.Name, move.Destination, move.RootID, move.DirectoryID, move.DocumentRevision, move.Result, move.Receipt.Key)
 		return err
 	})
 }
@@ -38,11 +38,11 @@ func (s *SkillMoveStore) Prepare(ctx context.Context, move skillauthoring.Lifecy
 func (s *SkillMoveStore) Pending(ctx context.Context) (skillauthoring.LifecycleMove, bool, error) {
 	return scopedPair(ctx, s.db.read, func(tx context.Context) (skillauthoring.LifecycleMove, bool, error) {
 		var move skillauthoring.LifecycleMove
-		err := s.db.connection(tx).QueryRowContext(tx, `SELECT move.name, move.destination, move.directory_id, move.document_revision,
+		err := s.db.connection(tx).QueryRowContext(tx, `SELECT move.name, move.destination, move.root_id, move.directory_id, move.document_revision,
 			move.prepared_result,move.receipt_key, receipt.fingerprint
 			FROM pending_skill_move move LEFT JOIN idempotency_records receipt
 			ON receipt.key=move.receipt_key AND receipt.kind=? WHERE move.id=1`, idempotencyPendingResponse).
-			Scan(&move.Name, &move.Destination, &move.DirectoryID, &move.DocumentRevision, &move.Result, &move.Receipt.Key, &move.Receipt.Fingerprint)
+			Scan(&move.Name, &move.Destination, &move.RootID, &move.DirectoryID, &move.DocumentRevision, &move.Result, &move.Receipt.Key, &move.Receipt.Fingerprint)
 		if errors.Is(err, sql.ErrNoRows) {
 			return skillauthoring.LifecycleMove{}, false, nil
 		}
@@ -59,8 +59,8 @@ func (s *SkillMoveStore) Pending(ctx context.Context) (skillauthoring.LifecycleM
 func (s *SkillMoveStore) Complete(ctx context.Context, move skillauthoring.LifecycleMove, cause error) error {
 	return s.db.independent(ctx, func(tx context.Context) error {
 		result, err := s.db.connection(tx).ExecContext(tx, `DELETE FROM pending_skill_move
-			WHERE id=1 AND name=? AND destination=? AND directory_id=? AND document_revision=? AND receipt_key=?`,
-			move.Name, move.Destination, move.DirectoryID, move.DocumentRevision, move.Receipt.Key)
+			WHERE id=1 AND name=? AND destination=? AND root_id=? AND directory_id=? AND document_revision=? AND receipt_key=?`,
+			move.Name, move.Destination, move.RootID, move.DirectoryID, move.DocumentRevision, move.Receipt.Key)
 		if err != nil {
 			return err
 		}

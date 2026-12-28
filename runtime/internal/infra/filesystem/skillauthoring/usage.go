@@ -40,8 +40,6 @@ func (s *Store) RecordUse(ctx context.Context, name string, now time.Time) error
 	if !validName(name) {
 		return fmt.Errorf("skillauthoring: invalid skill name %q", name)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	root, cleanup, err := s.openWritableRoot(ctx, "record skill use")
 	if err != nil {
 		return err
@@ -68,8 +66,6 @@ func (s *Store) ArchiveIdle(ctx context.Context, now time.Time, inactiveSince ti
 	if err := contextError(ctx, "archive idle skills"); err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	root, cleanup, err := s.openWritableRoot(ctx, "archive idle skills")
 	if err != nil {
 		return nil, err
@@ -108,7 +104,7 @@ func (s *Store) ArchiveIdle(ctx context.Context, now time.Time, inactiveSince ti
 			record.FirstSeen = now.UTC()
 		}
 		if !record.lastActivity().After(inactiveSince) {
-			if err := s.archiveActive(root, name); err != nil {
+			if err := archiveActive(root, name); err != nil {
 				return archived, err
 			}
 			delete(usage, name)

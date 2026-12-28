@@ -3,11 +3,11 @@ package pluginservices
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 
@@ -66,7 +66,7 @@ func (l skillLibrary) read(ctx context.Context, request skillprovider.UserSkillR
 		return skillprovider.UserSkill{}, err
 	}
 	current, revision, err := l.documents.CurrentDocument(ctx, request.Name)
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, skillspec.ErrInvalidSkill) {
+	if errors.Is(err, skillspec.ErrSkillNotFound) || errors.Is(err, skillspec.ErrInvalidSkill) {
 		return skillprovider.UserSkill{}, nil
 	}
 	if err != nil {
@@ -88,7 +88,7 @@ func (l skillLibrary) admit(ctx context.Context, draft skillprovider.Draft) (str
 	if err := proposal.Validate(); err != nil {
 		return struct{}{}, unpublishable(err.Error())
 	}
-	err := l.governance.files.Admit(ctx, "", proposal)
+	err := l.governance.files.Admit(ctx, session.Workspace{}, proposal)
 	if errors.Is(err, skills.ErrConflict) || errors.Is(err, skills.ErrProposalChanged) {
 		err = unpublishable(err.Error())
 	}

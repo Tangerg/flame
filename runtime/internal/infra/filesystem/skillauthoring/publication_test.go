@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
@@ -27,9 +28,11 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()
-			repository := t.TempDir()
-			library := filepath.Join(repository, "skills")
-			store, err := NewRepositoryStore(repository, library)
+			repository, err := directoryid.Bind(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			store, err := NewRepositoryStore(repository)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -37,7 +40,7 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 				Scope: skills.ScopeRepository, Name: "revise", Description: "Read the deployment manifest.",
 				Instructions: "Read the current deployment manifest.", Origin: skills.ProposalOriginRequested,
 			}
-			path := filepath.Join(library, proposal.Name, skillspec.SkillFile)
+			path := filepath.Join(store.Library(), proposal.Name, skillspec.SkillFile)
 			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 				t.Fatal(err)
 			}

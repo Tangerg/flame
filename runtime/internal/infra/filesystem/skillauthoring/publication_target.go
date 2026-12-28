@@ -30,7 +30,7 @@ func (p publication) preimage(ctx context.Context) ([]byte, error) {
 	if digestDocument(active, exists) != p.proposal.Previous {
 		return nil, skills.ErrProposalChanged
 	}
-	if err := requireVacantDirectory(p.root, p.store.archiveDir(name)); err != nil {
+	if err := requireVacantDirectory(p.root, archiveDir(name)); err != nil {
 		return nil, err
 	}
 	if p.proposal.Revises() {
@@ -103,7 +103,7 @@ func (p publication) prepare(ctx context.Context) (publicationProof, error) {
 // The staged file identifies this publication even if a later edit has changed
 // its bytes. A same-content replacement cannot prove the move.
 func (p publication) placed(proof publicationProof) (bool, error) {
-	for _, document := range []string{p.activeDocument(), filepath.Join(p.store.archiveDir(p.proposal.Name), skillspec.SkillFile)} {
+	for _, document := range []string{p.activeDocument(), filepath.Join(archiveDir(p.proposal.Name), skillspec.SkillFile)} {
 		id, err := documentFileID(p.root, document)
 		if err != nil {
 			return false, err

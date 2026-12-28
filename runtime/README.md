@@ -714,6 +714,15 @@ directory. All three readers use the same selected
 sources. Only an explicit read puts instructions or resource content in
 the conversation.
 
+A waiting Run keeps the selected source of each name. Recovery opens only
+those libraries and installed releases. A replacement directory at the same
+path cannot supply the old selection. An edit inside the original library
+remains visible to a later read.
+
+Treat the ID returned by `skills.discover` as opaque. A detail request
+uses that ID and version to read the selected document. If its source or
+contents changed, list the directory again before requesting the new version.
+
 ### Files and Git
 
 Directory pages list folders first and sort names case-insensitively, breaking

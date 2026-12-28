@@ -32,6 +32,14 @@ type packageSkillSource struct {
 	authority Packages
 }
 
+func (s *packageSkillSource) names(context.Context) ([]string, error) {
+	names := make([]string, len(s.bundle.Skills))
+	for i, item := range s.bundle.Skills {
+		names[i] = item.Name
+	}
+	return names, nil
+}
+
 func (s *packageSkillSource) Lookup(ctx context.Context, name string) (skillspec.Summary, error) {
 	if err := skillSourceContextError(ctx, skillSourceLookup); err != nil {
 		return skillspec.Summary{}, err
@@ -55,16 +63,8 @@ func (s *packageSkillSource) document(ctx context.Context, name string) (*skills
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(content) > domainskills.MaxAuthoredSkillDocumentBytes {
-		return nil, nil, domainskills.ErrDocumentTooLarge
-	}
 	skill, err := skilldocument.Load(ctx, name, content)
 	return skill, content, err
-}
-
-func (s *packageSkillSource) Load(ctx context.Context, name string) (*skillspec.Skill, error) {
-	skill, _, err := s.document(ctx, name)
-	return skill, err
 }
 
 func (s *packageSkillSource) OpenResource(ctx context.Context, name, resource string) (fs.File, error) {
@@ -97,17 +97,6 @@ func (f *skillResourceBytes) Mode() fs.FileMode          { return filesystem.Rea
 func (f *skillResourceBytes) ModTime() time.Time         { return time.Time{} }
 func (f *skillResourceBytes) IsDir() bool                { return false }
 func (f *skillResourceBytes) Sys() any                   { return nil }
-
-func (s *packageSkillSource) List(ctx context.Context) ([]skillspec.Summary, error) {
-	if err := skillSourceContextError(ctx, skillSourceList); err != nil {
-		return nil, err
-	}
-	result := make([]skillspec.Summary, 0, len(s.bundle.Skills))
-	for _, skill := range s.bundle.Skills {
-		result = append(result, skillspec.Summary{Name: skill.Name, Description: skill.Description})
-	}
-	return result, nil
-}
 
 func (s *packageSkillSource) documentPath(name string) string {
 	return filepath.Join(s.bundle.Root, name, skillspec.SkillFile)

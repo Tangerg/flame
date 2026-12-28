@@ -10,15 +10,15 @@ import (
 	"sync"
 	"syscall"
 
-	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
 
 func openFilesystem(directory session.Workspace) (*os.Root, *fs.LocalExecutor, func() error, error) {
-	root, err := workspaceadapter.OpenRoot(directory)
+	root, err := directoryid.OpenRoot(directory)
 	if err != nil {
 		return nil, nil, nil, err
 	}

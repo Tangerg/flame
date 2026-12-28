@@ -72,8 +72,10 @@ type commandRoute struct {
 	method    string
 	input     framevalue.JSON
 	streaming bool
-	resolve   func(context.Context) (plugin.ContributionSource, error)
-	target    func(identity.InstallationID) framecall.Target
+	// prepare checks a new command before borrowing a backend or starting a transaction.
+	prepare func(context.Context) error
+	resolve func(context.Context) (plugin.ContributionSource, error)
+	target  func(identity.InstallationID) framecall.Target
 }
 
 func (r commandRoute) commandMethod(contract *plugincontract.Capability) (frame.Method, error) {
@@ -127,6 +129,11 @@ func (r commandRoute) admitReplay(ctx context.Context, record plugin.CommandReco
 // acceptCommand records a command together with the instance that will receive
 // it. Another call may have recorded the same command first.
 func (c *CommandCalls) acceptCommand(ctx context.Context, route commandRoute) (*openedCommand, error) {
+	if route.prepare != nil {
+		if err := route.prepare(ctx); err != nil {
+			return nil, err
+		}
+	}
 	candidate, err := route.resolve(ctx)
 	if err != nil {
 		return nil, err
@@ -193,7 +200,7 @@ func (o *openedCommand) release(ctx context.Context) {
 }
 
 // run sends the command, or learns the end of one that was sent before.
-func (o *openedCommand) run(ctx context.Context, emit frame.Send[framevalue.JSON], scoped []frame.Implementation) (plugins.CommandReceipt, error) {
+func (o *openedCommand) run(ctx context.Context, emit frame.Send[framevalue.JSON]) (plugins.CommandReceipt, error) {
 	if o.lease == nil {
 		return o.calls.observe(ctx, o.record)
 	}
@@ -202,7 +209,7 @@ func (o *openedCommand) run(ctx context.Context, emit frame.Send[framevalue.JSON
 	if err != nil {
 		return plugins.CommandReceipt{}, err
 	}
-	end, err := o.lease.Command(ctx, o.record.Source.Contribution, o.method, o.input, emit, scoped...)
+	end, err := o.lease.Command(ctx, o.record.Source.Contribution, o.method, o.input, emit)
 	o.calls.publish.Notify(dataNotices(o.record.Source)...)
 	if err != nil {
 		return plugins.CommandReceipt{}, err
@@ -313,19 +320,19 @@ func currentMethod(snapshot plugin.Snapshot, record plugin.CommandRecord) (frame
 }
 
 // settleCommand runs one command of Runtime's own to its end.
-func (c *CommandCalls) settleCommand(ctx context.Context, route commandRoute, scoped ...frame.Implementation) (plugin.CommandRecord, plugins.CommandReceipt, error) {
+func (c *CommandCalls) settleCommand(ctx context.Context, route commandRoute) (plugin.CommandRecord, plugins.CommandReceipt, error) {
 	opened, err := c.openCommand(ctx, route)
 	if err != nil {
 		return plugin.CommandRecord{}, plugins.CommandReceipt{}, err
 	}
-	receipt, err := opened.run(ctx, nil, scoped)
+	receipt, err := opened.run(ctx, nil)
 	return opened.record, receipt, err
 }
 
 // invokeCommand settles a command for its output. A failure the plugin settled
 // on is an error like an end that nobody can learn.
-func (c *CommandCalls) invokeCommand(ctx context.Context, route commandRoute, scoped ...frame.Implementation) (plugin.CommandRecord, framevalue.JSON, error) {
-	record, receipt, err := c.settleCommand(ctx, route, scoped...)
+func (c *CommandCalls) invokeCommand(ctx context.Context, route commandRoute) (plugin.CommandRecord, framevalue.JSON, error) {
+	record, receipt, err := c.settleCommand(ctx, route)
 	if err != nil {
 		return record, framevalue.JSON{}, err
 	}
@@ -339,22 +346,18 @@ func installationCommand(method string, input any, resolve func(context.Context)
 	return commandRoute{method: method, input: admitted, resolve: resolve, target: plugin.InstallationTarget}, err
 }
 
-func invokeResolvedCommand[P, R any](ctx context.Context, c *CommandCalls, method frame.TypedMethod[P, R], input P, resolve func(context.Context) (plugin.ContributionSource, error), scoped ...frame.Implementation) (R, error) {
+func invokeBoundCommand[P, R any](ctx context.Context, c *CommandCalls, method frame.TypedMethod[P, R], input P, source plugin.ContributionSource) (R, error) {
 	var value R
-	route, err := installationCommand(method.Method().Name(), input, resolve)
+	route, err := installationCommand(method.Method().Name(), input, func(context.Context) (plugin.ContributionSource, error) { return source, nil })
 	if err != nil {
 		return value, err
 	}
-	_, output, err := c.invokeCommand(ctx, route, scoped...)
+	_, output, err := c.invokeCommand(ctx, route)
 	if err != nil {
 		return value, err
 	}
 	err = output.Decode(&value)
 	return value, err
-}
-
-func boundTo(source plugin.ContributionSource) func(context.Context) (plugin.ContributionSource, error) {
-	return func(context.Context) (plugin.ContributionSource, error) { return source, nil }
 }
 
 func (c *CommandCalls) Invalidate(ctx context.Context, source plugin.ContributionSource, commit operation.Reply[struct{}]) error {

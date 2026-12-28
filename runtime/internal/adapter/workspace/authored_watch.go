@@ -8,11 +8,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/fileobservation"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 	skillspec "github.com/Tangerg/scope/skills"
 )
@@ -91,7 +91,7 @@ func (a AuthoredWatcher) skillTargets(
 	targets = append(targets, skillFileTarget(personalRoot, personalRoot),
 		skillFileTarget(a.personalSkills.ArchiveLibrary(), personalRoot))
 	for _, scope := range scopes {
-		targets = append(targets, skillFileTarget(skillcatalog.RepositoryDirectory(scope.Workspace), scope.Workspace))
+		targets = append(targets, skillFileTarget(skilldocument.RepositoryDirectory(scope.Workspace), scope.Workspace))
 	}
 	return targets
 }

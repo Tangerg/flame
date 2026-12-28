@@ -7,17 +7,18 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/skill"
 )
 
-func (s *handler) skillRoot(ctx context.Context, id string, unavailable error) (string, error) {
+func (s *handler) skillRoot(ctx context.Context, id string, unavailable error) (session.Workspace, error) {
 	location, err := s.WorkspaceDiscovery.Require(ctx, id)
 	if err != nil {
-		return "", workspaceTargetError(err, unavailable)
+		return session.Workspace{}, workspaceTargetError(err, unavailable)
 	}
-	return location.Path(), nil
+	return location, nil
 }
 
 func skillReadError(err, outside error) error {
@@ -28,11 +29,11 @@ func skillReadError(err, outside error) error {
 }
 
 func (s *handler) ListDiscoveredSkills(ctx context.Context, in protocol.DiscoverSkillsRequest) (*protocol.Discovered, error) {
-	path, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrWorkspaceUnavailable)
+	root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrWorkspaceUnavailable)
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.WorkspaceSkills.List(ctx, path)
+	found, err := s.WorkspaceSkills.List(ctx, root)
 	if err != nil {
 		return nil, skillReadError(err, protocol.ErrWorkspaceUnavailable)
 	}
@@ -42,11 +43,7 @@ func (s *handler) ListDiscoveredSkills(ctx context.Context, in protocol.Discover
 	}
 	out := make([]protocol.Skill, 0, len(found.Skills))
 	for _, summary := range found.Skills {
-		value, err := presentSkillSummary(summary)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, value)
+		out = append(out, presentSkillSummary(summary))
 	}
 	page, err := catalogPage(ctx, s, out, SkillsDiscoveredList, in.PageQuery, in.WorkspaceID, func(v protocol.Skill) string { return v.ID })
 	if err != nil {
@@ -56,35 +53,19 @@ func (s *handler) ListDiscoveredSkills(ctx context.Context, in protocol.Discover
 }
 
 func (s *handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetailRequest) (*protocol.SkillDetail, error) {
-	path, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
+	root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.WorkspaceSkills.List(ctx, path)
+	detail, err := s.WorkspaceSkills.Get(ctx, root, in.SkillID)
 	if err != nil {
 		return nil, skillReadError(err, protocol.ErrPathForbidden)
 	}
-	for _, summary := range found.Skills {
-		item, err := presentSkillSummary(summary)
-		if err != nil {
-			return nil, err
-		}
-		if item.ID != in.SkillID {
-			continue
-		}
-		if item.Version != in.Version {
-			return nil, protocol.ErrSourceChanged
-		}
-		detail, err := s.WorkspaceSkills.Get(ctx, path, summary.Name)
-		if err != nil {
-			return nil, skillReadError(err, protocol.ErrPathForbidden)
-		}
-		if detail.SkillSummary != summary {
-			return nil, protocol.ErrSourceChanged
-		}
-		return &protocol.SkillDetail{Skill: item, Path: detail.Path, Instructions: detail.Instructions, Digest: detail.Revision}, nil
+	item := presentSkillSummary(detail.SkillSummary)
+	if item.Version != in.Version {
+		return nil, protocol.ErrSourceChanged
 	}
-	return nil, protocol.ErrSourceChanged
+	return &protocol.SkillDetail{Skill: item, Path: detail.Path, Instructions: detail.Instructions, Digest: detail.Revision}, nil
 }
 
 func (s *handler) ListManagedSkills(ctx context.Context, in protocol.ListManagedSkillsRequest) (*protocol.Page[protocol.ManagedSkill], error) {
@@ -107,11 +88,11 @@ func presentManagedSkill(entry skills.Entry) protocol.ManagedSkill {
 }
 
 func (s *handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillProposalsRequest) (*protocol.Page[protocol.SkillProposal], error) {
-	path, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrNotFound)
+	root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrNotFound)
 	if err != nil {
 		return nil, err
 	}
-	reviews, err := s.WorkspaceSkills.Reviews(ctx, path, skill.ReviewStatus(in.Status))
+	reviews, err := s.WorkspaceSkills.Reviews(ctx, root, skill.ReviewStatus(in.Status))
 	if err != nil {
 		return nil, skillReadError(err, protocol.ErrNotFound)
 	}
@@ -156,17 +137,6 @@ func presentSkillProposalScope(scope skills.Scope) (protocol.SkillProposalScope,
 	}
 }
 
-func presentSkillScope(scope skills.Scope) (protocol.SkillScope, bool) {
-	switch scope {
-	case skills.ScopeRepository:
-		return protocol.SkillScopeRepository, true
-	case skills.ScopeUser:
-		return protocol.SkillScopeUser, true
-	default:
-		return "", false
-	}
-}
-
 func presentSkillProposalOrigin(origin skills.ProposalOrigin) (protocol.SkillProposalOrigin, bool) {
 	switch origin {
 	case skills.ProposalOriginRequested:
@@ -178,27 +148,14 @@ func presentSkillProposalOrigin(origin skills.ProposalOrigin) (protocol.SkillPro
 	}
 }
 
-func skillIdentity(rootID, name string, scope protocol.SkillScope, release *protocol.ReleaseID) string {
-	parts := []string{string(scope), rootID, name}
-	if release != nil {
-		parts = append(parts, release.InstallationID, release.Release)
+func presentSkillSummary(summary workspace.SkillSummary) protocol.Skill {
+	value := protocol.Skill{
+		ID: summary.Source.ID(summary.Name), Name: summary.Name, Description: summary.Description,
+		Scope: protocol.SkillScope(summary.Source.Scope()), RootID: summary.Source.RootID(),
 	}
-	return protocol.ContentDigest(fmt.Appendf(nil, "%q", parts))
-}
-
-func presentSkillSummary(summary workspace.SkillSummary) (protocol.Skill, error) {
-	value := protocol.Skill{Name: summary.Name, Description: summary.Description, RootID: summary.RootID}
 	if release, found := summary.Source.Installation(); found {
-		value.Scope = protocol.SkillScopeInstallation
 		value.Release = &protocol.ReleaseID{InstallationID: release.InstallationID.String(), Release: release.Digest.String()}
-	} else {
-		scope, ok := presentSkillScope(summary.Source.Scope())
-		if !ok {
-			return protocol.Skill{}, fmt.Errorf("delivery: unsupported Skill scope %q", summary.Source.Scope())
-		}
-		value.Scope = scope
 	}
-	value.ID = skillIdentity(value.RootID, value.Name, value.Scope, value.Release)
 	value.Version = protocol.ContentDigest([]byte(value.ID + summary.Revision))
-	return value, nil
+	return value
 }

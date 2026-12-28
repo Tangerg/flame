@@ -25,35 +25,32 @@ func (s *handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkill
 		return settlement, nil, err
 	}, func(data []byte, recovering bool) ([]byte, error) {
 		work := call.dispatch()
-		var target workspace.SkillReviewTarget
-		if err := json.Unmarshal(data, &target, json.RejectUnknownMembers(true)); err != nil {
+		var review workspace.SkillReview
+		if err := json.Unmarshal(data, &review, json.RejectUnknownMembers(true)); err != nil {
 			return nil, err
 		}
-		if err := target.Validate(); err != nil {
+		if err := review.Validate(); err != nil {
 			return nil, err
 		}
 		root, err := s.skillRoot(work, in.WorkspaceID, protocol.ErrPathForbidden)
-		if err != nil || root != target.Root {
+		if err != nil {
 			if recovering {
 				return nil, errors.Join(operation.ErrOutcomePending, err)
 			}
-			if err != nil {
-				return encodeAcknowledgement(err)
-			}
-			return encodeAcknowledgement(protocol.ErrPathForbidden)
+			return encodeAcknowledgement(err)
 		}
 		if in.Decision == protocol.SkillApprove {
-			err = s.WorkspaceSkills.ApproveReview(work, target)
+			err = s.WorkspaceSkills.Approve(work, root, review)
 		} else {
-			err = s.WorkspaceSkills.RejectReview(work, target)
+			err = s.WorkspaceSkills.Reject(work, review)
 		}
 		return settleSkillReview(call, in, err, recovering)
 	})
 	return call.result(ctx, payload, err)
 }
 
-func (s *handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkillRequest) (workspace.SkillReviewTarget, error) {
-	var zero workspace.SkillReviewTarget
+func (s *handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkillRequest) (workspace.SkillReview, error) {
+	var zero workspace.SkillReview
 	root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
 	if err != nil {
 		return zero, err
@@ -62,18 +59,18 @@ func (s *handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkil
 	if err != nil {
 		return zero, err
 	}
-	target, err := s.WorkspaceSkills.ReviewTarget(ctx, root, author, in.ProposalID)
+	review, err := s.WorkspaceSkills.Review(ctx, root, author, in.ProposalID)
 	if err != nil {
 		return zero, skillDecisionError(err)
 	}
-	row, err := presentSkillProposal(in.WorkspaceID, target.Review)
+	row, err := presentSkillProposal(in.WorkspaceID, review)
 	if err != nil {
 		return zero, err
 	}
 	if row.Status != protocol.ProposalOpen || row.Version != in.Version || row.Digest != in.Digest {
 		return zero, protocol.ErrProposalChanged
 	}
-	return target, nil
+	return review, nil
 }
 
 func skillDecisionError(err error) error {

@@ -2,13 +2,26 @@ package skilldocument
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"path/filepath"
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/frame/sdk/go"
 	skillspec "github.com/Tangerg/scope/skills"
 )
+
+func RepositoryDirectory(project string) string {
+	return filepath.Join(project, identity.AuthoredDirectory, "skills")
+}
+
+func Revision(content []byte) string {
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:])
+}
 
 func Load(ctx context.Context, name string, content []byte) (*skillspec.Skill, error) {
 	if len(content) > skills.MaxAuthoredSkillDocumentBytes {

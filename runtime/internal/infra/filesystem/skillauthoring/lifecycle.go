@@ -18,6 +18,7 @@ type LifecycleMove struct {
 	Result           []byte
 	Name             string
 	Destination      skills.Lifecycle
+	RootID           string
 	DirectoryID      string
 	DocumentRevision string
 	Receipt          operation.ReplayClaim
@@ -42,14 +43,12 @@ func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycl
 	if err := to.Validate(); err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	root, release, err := s.openWritableRoot(ctx, "move skill")
 	if err != nil {
 		return err
 	}
 	defer release()
-	source, destination := s.movePaths(name, to)
+	source, destination := movePaths(name, to)
 	directory, revision, err := readMoveSource(ctx, root, name, source)
 	if err != nil {
 		return err
@@ -68,7 +67,10 @@ func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycl
 	if err != nil {
 		return err
 	}
-	move := LifecycleMove{Result: result, Name: name, Destination: to, DirectoryID: directory, DocumentRevision: revision, Receipt: submission.Receipt}
+	move := LifecycleMove{
+		RootID: rootID, Name: name, Destination: to, DirectoryID: directory, DocumentRevision: revision,
+		Receipt: submission.Receipt, Result: result,
+	}
 	if err := s.moves.Prepare(ctx, move); err != nil {
 		return err
 	}
@@ -91,8 +93,6 @@ func (s *Store) ResumeMove(ctx context.Context, receipt operation.ReplayClaim) e
 	if s.moves == nil {
 		return errUserLifecycleRequired
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	root, release, err := s.openLeasedRoot(ctx, "recover skill move")
 	if err != nil {
 		return err
@@ -101,6 +101,14 @@ func (s *Store) ResumeMove(ctx context.Context, receipt operation.ReplayClaim) e
 	move, pending, err := s.moves.Pending(ctx)
 	if err != nil || !pending || move.Receipt != receipt {
 		return err
+	}
+	// A bundle can keep its directory identity when moved to a different library.
+	rootID, err := directoryid.OfRoot(root)
+	if err != nil {
+		return errors.Join(operation.ErrOutcomePending, err)
+	}
+	if rootID != move.RootID {
+		return s.moves.Complete(ctx, move, skills.ErrConflict)
 	}
 	usage, err := readUsage(ctx, root)
 	if err != nil {
@@ -124,8 +132,8 @@ func (s *Store) requireSettledMove(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) movePaths(name string, to skills.Lifecycle) (string, string) {
-	active, archived := s.activeDir(name), s.archiveDir(name)
+func movePaths(name string, to skills.Lifecycle) (string, string) {
+	active, archived := name, archiveDir(name)
 	if to == skills.Active {
 		return archived, active
 	}
@@ -154,7 +162,7 @@ func readMoveSource(ctx context.Context, root *os.Root, name, source string) (st
 }
 
 func (s *Store) completeMove(ctx context.Context, root *os.Root, move LifecycleMove, usage map[string]usageRecord) (refusal, pendingErr error) {
-	source, destination := s.movePaths(move.Name, move.Destination)
+	source, destination := movePaths(move.Name, move.Destination)
 	cause := move.apply(ctx, root, source, destination, usage)
 	if cause != nil && !errors.Is(cause, skills.ErrNotFound) && !errors.Is(cause, skills.ErrConflict) {
 		return nil, errors.Join(operation.ErrOutcomePending, cause)
@@ -227,8 +235,8 @@ func clearSkillUsage(ctx context.Context, root *os.Root, usage map[string]usageR
 	return writeUsage(ctx, root, usage)
 }
 
-func (s *Store) archiveActive(root *os.Root, name string) error {
-	active, archived := s.movePaths(name, skills.Archived)
+func archiveActive(root *os.Root, name string) error {
+	active, archived := movePaths(name, skills.Archived)
 	if err := requireVacantDirectory(root, archived); err != nil {
 		return err
 	}

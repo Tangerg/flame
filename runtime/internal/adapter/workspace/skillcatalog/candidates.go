@@ -28,100 +28,43 @@ func (s Sources) Validate() error {
 	return nil
 }
 
-type candidates struct {
-	readers map[skillprovider.Choice]selectedSkill
-	items   []skillprovider.Candidate
-	// copies counts the installed packages that supply each name.
-	copies map[string]int
-}
-
-func (c *candidates) add(name, source string, scope skill.Scope, reader selectedSkill) error {
-	ref := skillprovider.Choice{Name: name, Source: source}
-	if _, exists := c.readers[ref]; exists {
-		return errors.New("skillcatalog: two sources of a Skill have one identity")
-	}
-	c.readers[ref] = reader
-	c.items = append(c.items, skillprovider.Candidate{Name: name, Source: source, Scope: scope})
-	if scope == skill.Installation {
-		c.copies[name]++
-	}
-	return nil
-}
-
-func (c *candidates) directories(ctx context.Context, user, repository *Directory) error {
-	for _, layer := range []struct {
-		source *Directory
-		origin workspaceapp.SkillSource
-		scope  skill.Scope
-	}{
-		{user, workspaceapp.UserSkillSource(), skill.User}, {repository, workspaceapp.RepositorySkillSource(), skill.Repository},
-	} {
-		if layer.source == nil {
-			continue
-		}
-		entries, err := layer.source.directoryEntries(ctx)
+func (s *resolvedSkills) discover(ctx context.Context, discover Discover) error {
+	var items []skillprovider.Candidate
+	offered := make(map[skillprovider.Choice]workspaceapp.SkillSource)
+	s.installedCopies = make(map[string]int)
+	for origin, reader := range s.readers {
+		names, err := reader.names(ctx)
 		if err != nil {
 			return err
 		}
-		for _, name := range skillCandidateNames(entries) {
-			if err := c.add(name, string(layer.scope), layer.scope, selectedSkill{source: layer.source, origin: layer.origin}); err != nil {
-				return err
+		source := origin.Reference()
+		for _, name := range names {
+			offered[skillprovider.Choice{Name: name, Source: source}] = origin
+			items = append(items, skillprovider.Candidate{Name: name, Source: source, Scope: origin.Scope()})
+			if origin.Scope() == skill.Installation {
+				s.installedCopies[name]++
 			}
 		}
 	}
-	return nil
-}
-
-func (c *candidates) bundles(bundles []Bundle, packages Packages) error {
-	for _, bundle := range bundles {
-		origin, err := workspaceapp.InstallationSkillSource(bundle.Dependency)
-		if err != nil {
-			return err
-		}
-		source := &packageSkillSource{bundle: bundle, authority: packages}
-		for _, bundled := range bundle.Skills {
-			if err := c.add(bundled.Name, bundle.Dependency.String(), skill.Installation, selectedSkill{source: source, origin: origin}); err != nil {
-				return err
-			}
-		}
+	if len(items) == 0 {
+		return nil
 	}
-	return nil
-}
-
-func (c *candidates) choose(ctx context.Context, discover Discover) (Selection, error) {
-	if len(c.items) == 0 {
-		return nil, nil
-	}
-	slices.SortFunc(c.items, func(a, b skillprovider.Candidate) int {
+	slices.SortFunc(items, func(a, b skillprovider.Candidate) int {
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Source, b.Source))
 	})
-	catalog, err := discover(ctx, skillprovider.Candidates{Items: c.items})
+	catalog, err := discover(ctx, skillprovider.Candidates{Items: items})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	chosen := make(map[string]bool, len(catalog.Entries))
+	s.choices = make(Selection, len(catalog.Entries))
 	for _, choice := range catalog.Entries {
-		_, offered := c.readers[choice]
-		conflict := choice.Source == "" && c.copies[choice.Name] > 1
-		if chosen[choice.Name] || !offered && !conflict {
-			return nil, fmt.Errorf("%w: the Skills provider chose %q from a source it was not offered", workspaceapp.ErrSkillUnavailable, choice.Name)
+		origin, found := offered[choice]
+		conflict := choice.Source == "" && s.installedCopies[choice.Name] > 1
+		_, chosen := s.choices[choice.Name]
+		if chosen || !found && !conflict {
+			return fmt.Errorf("%w: the Skills provider chose %q from a source it was not offered", workspaceapp.ErrSkillUnavailable, choice.Name)
 		}
-		chosen[choice.Name] = true
+		s.choices[choice.Name] = origin
 	}
-	return catalog.Entries, nil
-}
-
-// read leaves out a chosen Skill whose directory is gone, so that a waiting
-// Run resumes and is told that the Skill no longer exists.
-func (c *candidates) read(choices Selection) map[string]selectedSkill {
-	byName := make(map[string]selectedSkill, len(choices))
-	for _, choice := range choices {
-		reader, found := c.readers[choice]
-		if !found && choice.Source != "" {
-			continue
-		}
-		reader.packageCopy = c.copies[choice.Name] > 0
-		byName[choice.Name] = reader
-	}
-	return byName
+	return nil
 }

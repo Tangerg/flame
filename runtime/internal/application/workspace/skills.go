@@ -3,14 +3,9 @@ package workspace
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -24,8 +19,9 @@ import (
 var ErrSkillUnavailable = errors.New("workspace: skill is unavailable")
 
 type SkillCatalog interface {
-	List(ctx context.Context, cwd string) (SkillDiscovery, error)
-	Get(ctx context.Context, cwd, name string) (SkillDetail, error)
+	// List reports one choice per visible name, with entries and diagnostics in name order.
+	List(ctx context.Context, root session.Workspace) (SkillDiscovery, error)
+	Get(ctx context.Context, root session.Workspace, id string) (SkillDetail, error)
 }
 
 type SkillCurator interface {
@@ -35,13 +31,13 @@ type SkillCurator interface {
 	RecoverPendingMove(ctx context.Context) error
 }
 
-type SkillProposals interface {
+type skillProposals interface {
 	SubmitProposal(ctx context.Context, location session.Workspace, proposal skills.Proposal) (skills.ProposalRef, error)
 	// Reviews selects one status unless it is empty.
-	Reviews(ctx context.Context, repositoryRoot string, status skill.ReviewStatus) ([]SkillReview, error)
-	Review(ctx context.Context, repositoryRoot string, author plugin.BindingChoice, revision string) (SkillReview, error)
-	Approve(ctx context.Context, target SkillReviewTarget) error
-	Reject(ctx context.Context, target SkillReviewTarget) error
+	Reviews(ctx context.Context, root session.Workspace, status skill.ReviewStatus) ([]SkillReview, error)
+	Review(ctx context.Context, root session.Workspace, author plugin.BindingChoice, revision string) (SkillReview, error)
+	Approve(ctx context.Context, root session.Workspace, review SkillReview) error
+	Reject(ctx context.Context, review SkillReview) error
 }
 
 // SkillReview is a proposal as its provider keeps it. The command that proposed
@@ -67,18 +63,16 @@ func (r SkillReview) Validate() error {
 }
 
 type Skills struct {
-	scope     *Scope
-	catalog   SkillCatalog
-	curator   SkillCurator
-	proposals SkillProposals
+	SkillCatalog
+	curator SkillCurator
+	skillProposals
 }
 
-func NewSkills(scope *Scope, catalog SkillCatalog, curator SkillCurator, proposals SkillProposals) (*Skills, error) {
+func NewSkills(catalog SkillCatalog, curator SkillCurator, proposals skillProposals) (*Skills, error) {
 	for _, required := range []struct {
 		name  string
 		value any
 	}{
-		{name: "scope", value: scope},
 		{name: "catalog", value: catalog},
 		{name: "curator", value: curator},
 		{name: "proposal store", value: proposals},
@@ -88,49 +82,8 @@ func NewSkills(scope *Scope, catalog SkillCatalog, curator SkillCurator, proposa
 		}
 	}
 	return &Skills{
-		scope: scope, catalog: catalog, curator: curator, proposals: proposals,
+		SkillCatalog: catalog, curator: curator, skillProposals: proposals,
 	}, nil
-}
-
-func (s *Skills) List(ctx context.Context, cwd string) (SkillDiscovery, error) {
-	root, err := s.scope.ResolveRoot(cwd)
-	if err != nil {
-		return SkillDiscovery{}, err
-	}
-	catalog, err := s.catalog.List(ctx, root)
-	if err != nil {
-		return SkillDiscovery{}, err
-	}
-	if err := catalog.Validate(); err != nil {
-		return SkillDiscovery{}, err
-	}
-	slices.SortFunc(catalog.Skills, func(first, second SkillSummary) int {
-		return cmp.Compare(first.Name, second.Name)
-	})
-	slices.SortFunc(catalog.Diagnostics, func(a, b SkillDiagnostic) int { return cmp.Compare(a.Name, b.Name) })
-	return catalog, nil
-}
-
-func (s *Skills) Get(ctx context.Context, cwd, name string) (SkillDetail, error) {
-	if err := skills.ValidateName(name); err != nil {
-		return SkillDetail{}, err
-	}
-	root, err := s.scope.ResolveRoot(cwd)
-	if err != nil {
-		return SkillDetail{}, err
-	}
-	detail, err := s.catalog.Get(ctx, root, name)
-	if err != nil {
-		return SkillDetail{}, err
-	}
-	if err := validateSkillSummary(detail.SkillSummary); err != nil {
-		return SkillDetail{}, err
-	}
-	revision, err := hex.DecodeString(detail.Revision)
-	if err != nil || len(revision) != sha256.Size || detail.Name != name || strings.TrimSpace(detail.Path) == "" || !utf8.ValidString(detail.Instructions) || len(detail.Instructions) > skills.MaxAuthoredSkillDocumentBytes {
-		return SkillDetail{}, fmt.Errorf("workspace: invalid Skill detail %q", name)
-	}
-	return detail, nil
 }
 
 func (s *Skills) Managed(ctx context.Context) ([]skills.Entry, error) {
@@ -196,25 +149,16 @@ func (s *Skills) SubmitProposal(ctx context.Context, location session.Workspace,
 	if err := proposal.Validate(); err != nil {
 		return skills.ProposalRef{}, err
 	}
-	return s.proposals.SubmitProposal(ctx, location, proposal)
+	return s.skillProposals.SubmitProposal(ctx, location, proposal)
 }
 
-func (s *Skills) Reviews(ctx context.Context, cwd string, status skill.ReviewStatus) ([]SkillReview, error) {
-	root, err := s.scope.ResolveRoot(cwd)
-	if err != nil {
-		return nil, err
-	}
-	reviews, err := s.proposals.Reviews(ctx, root, status)
+func (s *Skills) Reviews(ctx context.Context, root session.Workspace, status skill.ReviewStatus) ([]SkillReview, error) {
+	reviews, err := s.skillProposals.Reviews(ctx, root, status)
 	if err != nil {
 		return nil, err
 	}
 	if open := lo.CountBy(reviews, func(r SkillReview) bool { return r.Status == skill.Open }); open > 2*plugin.MaxInstallations*skill.MaxPendingProposalsPerScope {
 		return nil, fmt.Errorf("%w: review catalog contains %d pending proposals", skills.ErrProposalQueueFull, open)
-	}
-	for index, review := range reviews {
-		if err := review.Validate(); err != nil {
-			return nil, fmt.Errorf("workspace: Skill proposal %d is invalid: %w", index+1, err)
-		}
 	}
 	slices.SortFunc(reviews, func(first, second SkillReview) int {
 		return cmp.Or(
@@ -230,48 +174,4 @@ func (s *Skills) Reviews(ctx context.Context, cwd string, status skill.ReviewSta
 		}
 	}
 	return reviews, nil
-}
-
-func validateSkillSummary(summary SkillSummary) error {
-	if err := summary.Source.Validate(); err != nil {
-		return err
-	}
-	return (skills.Entry{
-		Name: summary.Name, Description: summary.Description, Lifecycle: skills.Active,
-	}).Validate()
-}
-
-// SkillReviewTarget is a review as a person read it to decide on it. Nothing
-// else may be published for that decision.
-type SkillReviewTarget struct {
-	Root   string      `json:"root"`
-	Review SkillReview `json:"review"`
-}
-
-func (r SkillReviewTarget) Validate() error {
-	if !filepath.IsAbs(r.Root) {
-		return errors.New("workspace: a Skill review requires its resolved root")
-	}
-	return r.Review.Validate()
-}
-
-func (s *Skills) ReviewTarget(ctx context.Context, cwd string, author plugin.BindingChoice, revision string) (SkillReviewTarget, error) {
-	root, err := s.scope.ResolveRoot(cwd)
-	if err != nil {
-		return SkillReviewTarget{}, err
-	}
-	review, err := s.proposals.Review(ctx, root, author, revision)
-	if err != nil {
-		return SkillReviewTarget{}, err
-	}
-	target := SkillReviewTarget{Root: root, Review: review}
-	return target, target.Validate()
-}
-
-func (s *Skills) ApproveReview(ctx context.Context, target SkillReviewTarget) error {
-	return s.proposals.Approve(ctx, target)
-}
-
-func (s *Skills) RejectReview(ctx context.Context, target SkillReviewTarget) error {
-	return s.proposals.Reject(ctx, target)
 }

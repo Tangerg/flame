@@ -70,7 +70,7 @@ func (h *chosenHooks) Evaluate(ctx context.Context, request hookprovider.Evaluat
 		}
 	}
 	calling = operation.Bind(calling, "hooks.evaluate", operation.Identity(calling)+":"+string(request.Input.Event))
-	advice, err := invokeResolvedCommand(calling, h.calls, method, request, boundTo(h.source))
+	advice, err := invokeBoundCommand(calling, h.calls, method, request, h.source)
 	if err != nil {
 		return hookprovider.Advice{}, err
 	}

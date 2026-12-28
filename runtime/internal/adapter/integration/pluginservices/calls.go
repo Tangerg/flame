@@ -96,7 +96,7 @@ func (c *installedCall) openCommand(ctx context.Context) (plugins.OpenedCall, er
 		return plugins.OpenedCall{}, err
 	}
 	invoke := consumedOnce(ctx, func() { command.release(ctx) }, func(send frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
-		receipt, err := command.run(ctx, send, nil)
+		receipt, err := command.run(ctx, send)
 		if err != nil {
 			return framevalue.JSON{}, err
 		}

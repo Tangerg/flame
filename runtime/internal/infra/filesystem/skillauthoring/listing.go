@@ -20,8 +20,6 @@ func (s *Store) List(ctx context.Context) ([]skills.Entry, error) {
 	if err := contextError(ctx, "list managed skills"); err != nil {
 		return nil, err
 	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
 	root, cleanup, err := s.openLeasedRoot(ctx, "list managed skills")
 	if err != nil {
 		return nil, err
