@@ -21,6 +21,8 @@ import {
   RecordGroup,
   RecordHeading,
   RecordSummary,
+  RevisionChoice,
+  type RevisionSide,
   SearchField,
   TextArea,
   Chip,
@@ -171,6 +173,24 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
         </Button>
       </FormActions>
     </Form>
+  );
+}
+
+export function RevisionChoiceExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [side, setSide] = useState<RevisionSide>("mine");
+  return (
+    <RevisionChoice
+      label={copy.keepVersion}
+      mine={{ label: copy.mine, text: copy.revisedSentence }}
+      theirs={{ label: copy.theirs, text: copy.originalSentence }}
+      value={side}
+      disabled={variant === views.disabled.id}
+      onValueChange={(next) => {
+        setSide(next);
+        observe("version", next);
+      }}
+    />
   );
 }
 

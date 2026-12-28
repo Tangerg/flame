@@ -45,6 +45,8 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  largeCount: { id: "large-count", title: { en: "Many pages", "zh-CN": "多页" } },
+  menu: { id: "menu", title: { en: "Menu", "zh-CN": "菜单" } },
   single: { id: "single", title: { en: "Single image", "zh-CN": "单图操作" } },
 } as const satisfies Record<string, LabVariant>;
 
