@@ -58,6 +58,7 @@ import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncCo
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
+import { FileTree } from '@flame/ui/virtual-tree';
 import assert from 'node:assert/strict';
 const h = createElement;
 assert.equal(providerDisplayName('AZUREOPENAI'), 'Azure OpenAI');
@@ -339,6 +340,15 @@ assert.doesNotMatch(updateSummary,/In progress|Seen/);
 assert.match(updateButton(Array.from({length:10},(_,i)=>({id:String(i),title:"Done"}))),/aria-label="11 unread".*data-slot="badge-label"[^>]*>9[+]</);
 assert.match(renderToStaticMarkup(h(StatusDot,{label:"Working",state:"running"})),/data-state="running".*role="img".*aria-label="Working"/);
 assert.match(renderToStaticMarkup(h(StatusDot,{state:"danger"},"Upload failed")),/aria-hidden="true".*Upload failed/);
+const treeMarkup = renderToStaticMarkup(h(FileTree, {
+  locale:'en', labels:{title:'Project files',loading:'Loading',empty:'No files',copy:'Copy path',close:'Close',retry:'Retry',more:'More'},
+  expanded:[],onExpandedChange(){},currentPath:'map.md',onOpen(){},
+  useDirectory: path => {
+    assert.equal(path, '');
+    return {entries:[{path:'map.md',name:'map.md',kind:'file'},{path:'current',name:'current',kind:'symlink'}]};
+  }
+}));
+assert.match(treeMarkup,/aria-label="Project files".*role="treegrid".*aria-rowcount="2"/);
 const glance = renderToStaticMarkup(h(Glance, {label: "Overview", trigger: h(Button, null, "Show notes")}, "Notes"));
 assert.match(glance, /aria-haspopup="dialog"/);
 assert.match(glance, /aria-expanded="false"/);

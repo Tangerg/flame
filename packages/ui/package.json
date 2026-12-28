@@ -112,7 +112,7 @@
       "import": "./dist/select.js"
     },
     "./virtual-tree": {
-      "stylex": "./src/virtual-tree.ts",
+      "stylex": "./src/virtual-tree.tsx",
       "types": "./dist/virtual-tree.d.ts",
       "import": "./dist/virtual-tree.js"
     }

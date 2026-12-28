@@ -142,10 +142,12 @@ function FileState({
 /** Reveal a shortened path on hover or keyboard focus, including both sides of a move. */
 export function DiffFileTooltip({
   file,
+  status,
   shortened,
   children,
 }: {
   file: Pick<DiffFileSummary, "path" | "previous">;
+  status?: string;
   shortened?: boolean;
   children: ReactElement;
 }) {
@@ -155,13 +157,14 @@ export function DiffFileTooltip({
   return (
     <Tooltip
       canOpen={(button) =>
-        Boolean(previous) || Boolean(shortened) || pathClips(button)
+        Boolean(previous || status || shortened) || pathClips(button)
       }
     >
       {children}
       <Tooltip.Content placement="top start">
         <span aria-hidden="true" {...stylex.props(styles.listTooltip)}>
           <FilePath variant="code" path={path} />
+          {status && !previous && <span>{status}</span>}
           {previous && (
             <PreviousPath
               label={previous.label}

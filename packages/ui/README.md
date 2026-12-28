@@ -96,6 +96,7 @@ promise settles.
 | Browse matching filenames and lines                  | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
 | Summarize a set of changed files                     | `FileChanges`                                                                                         | Counts, available file destinations and review action                                   |
 | Name a file in search results                        | `FileResult`                                                                                          | Path and kind                                                                           |
+| Browse folders and reopen a file                     | `FileTree` from `@flame/ui/virtual-tree`                                                              | Directory pages, expanded folders, current path, file marks and open actions            |
 | Find a file by its name                              | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Find text on a page                                  | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
 | Go somewhere or run something by its name            | `SearchOverlay`                                                                                       | Results for a query, what each does and what stands in for them                         |
@@ -441,6 +442,22 @@ with the same context share a heading. `currentId` marks the open destination.
 Use `compact` above a file tree
 and `menu` within a popover. The selection handler receives both the
 original item and the field to come back to.
+
+Use `FileTree` from `@flame/ui/virtual-tree` in a container with a
+bounded height. Wrap it in `FileFilter` when search covers files beyond
+the expanded folders. The tree owns arrow navigation, typeahead, virtual
+rows and the path menu. Set `currentPath` to reveal a file opened elsewhere.
+Pass back the expanded paths from `onExpandedChange`.
+
+The tree calls `useDirectory(path, enabled)` for the root (`""`) and for
+folders. Paths are relative and slash-separated. Only load while enabled.
+Without `entries` the first page is pending. An empty array is a loaded
+directory. Keep the last entries during refresh or failure. Set `more`
+for another page and `more.manual` when the reader needs to request it.
+For a renamed file give its mark a `previous` path and label.
+`onOpen` receives the path, the originating element and a return function.
+Keep the function for a reader that can outlive a row. It returns true
+when the tree has taken focus, even while waiting for the row.
 
 Use `FileResult` for file suggestions in a `SearchOverlay`, `FileFilter` or
 composer. The filename comes first, the folder moves below it in a narrow
