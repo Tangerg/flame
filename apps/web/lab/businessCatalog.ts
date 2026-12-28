@@ -11,7 +11,6 @@ import {
   activityVariants,
   attachmentVariants,
   composerVariants,
-  fileVariants,
   launcherVariants,
   navigationVariants,
   referenceVariants,
@@ -139,18 +138,6 @@ export const businessStories: readonly LabStory[] = [
     variants: launcherVariants,
     load: () =>
       import("./businessLauncher").then((module) => ({ default: module.LauncherExample })),
-  },
-  {
-    kind: "component",
-    panel: "business",
-    id: "business-files",
-    ...messages.stories.files,
-    group: messages.groups.workspace,
-    source: "apps/web/src/ui/atoms/file-path.tsx",
-    ...READING_PREVIEW,
-    variants: fileVariants,
-    load: () =>
-      import("./businessFiles").then((module) => ({ default: module.FileIdentityExample })),
   },
   {
     kind: "fixture",

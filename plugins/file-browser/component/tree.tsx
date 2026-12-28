@@ -20,6 +20,7 @@ import {
   Button,
   ContextMenu,
   FileFilter,
+  Notice,
   FileIcon,
   Icon,
   type IconGlyph,
@@ -547,22 +548,22 @@ function FilteredTree() {
         filter: t("filter"),
         clear: t("common.clearSearch"),
         results: t("results"),
+        none: t("noMatch"),
+        loading: t("common.loading"),
       }}
       query={query}
       onQueryChange={setQuery}
-      paths={error ? [] : paths}
+      paths={paths}
       currentPath={lastFilePath}
-      status={
-        error ? (
-          <>
-            <p role="alert">{failureText(error, t, t("searchFailed"))}</p>
-            <Button onClick={() => void refetch()} variant="ghost" size="sm">
-              {t("common.retry")}
-            </Button>
-          </>
-        ) : (
-          !isPending && <p role="status">{t("noMatch")}</p>
-        )
+      pending={isPending}
+      failure={
+        error
+          ? {
+              message: failureText(error, t, t("searchFailed")),
+              retryLabel: t("common.retry"),
+              onRetry: () => void refetch(),
+            }
+          : undefined
       }
       onOpen={(path, field) => files.open(path, field)}
     >
@@ -749,17 +750,17 @@ function TreeViewport() {
   return (
     <ContextMenu>
       {failure && (
-        <div role="alert" style={styles.statuses}>
-          {failure}
-          <Button
-            onClick={(event) => {
-              handoffFocus(event.currentTarget, tree.current);
-              setFailure(undefined);
+        <div style={styles.statuses}>
+          <Notice
+            status="danger"
+            action={{
+              label: t("common.close"),
+              finalFocus: tree,
+              onClick: () => setFailure(undefined),
             }}
-            variant="ghost"
           >
-            {t("common.close")}
-          </Button>
+            {failure}
+          </Notice>
         </div>
       )}
       <ContextMenu.Trigger

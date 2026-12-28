@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { type StyleXArray, type StyleXStyles } from "@stylexjs/stylex";
 import { type Ref } from "react";
 import { face, type as typeStep } from "@flame/ui/tokens.stylex";
-import { FilePath } from "@/ui/atoms/file-path";
+import { FilePath } from "@flame/ui";
 import { vocab } from "@flame/ui/vocabulary";
 interface ToolTextValue {
   kind: "path" | "machine" | "prose";
@@ -26,7 +26,7 @@ export function ToolText({
         ref={ref}
         path={value.value}
         className={stylex.props(styles).className}
-        wrap={wrap}
+        variant={wrap ? "wrap" : "compact"}
       />
     );
   }

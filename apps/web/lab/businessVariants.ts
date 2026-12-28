@@ -139,16 +139,6 @@ export const attachmentVariants = [
 
 export const launcherVariants = [{ id: "default", title: messages.variants.default }] as const;
 
-export const fileVariants = [
-  { id: "default", title: messages.variants.default, path: "apps/web/src/App.tsx" },
-  {
-    id: "long",
-    title: messages.variants.long,
-    path: "apps/web/src/features/workspace/application/a-very-long-recorded-workspace-file-for-layout-inspection.ts",
-  },
-  { id: "unicode", title: messages.variants.unicode, path: "工作区/界面实验室/组件示例.tsx" },
-] as const;
-
 export function businessVariant<T extends LabVariant>(variants: readonly T[], id: string): T {
   const selected = variants.find((variant) => variant.id === id);
   if (!selected) throw new Error(`Unknown business preview variant: ${id}`);

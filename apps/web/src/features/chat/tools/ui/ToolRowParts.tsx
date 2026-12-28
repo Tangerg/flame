@@ -4,9 +4,8 @@ import { type ToolCall } from "@/features/agent/public/sessionView";
 import { builtinToolName, type ToolDetail } from "@/features/agent/public/messagePresentation";
 import { reveal } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
-import { compactFilePathOverflows } from "@/ui/atoms/file-path";
-import { useClampedText, vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
-import { useMemo, useRef, type ReactNode } from "react";
+import { vocab, Button, CopyButton, Tooltip, Icon } from "@flame/ui";
+import { useMemo, type ReactNode } from "react";
 import { useT, labelText, type Translate } from "@/lib/i18n/index";
 import { type AsyncFeedback, useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { failureText } from "@/lib/rpcErrors";
@@ -37,13 +36,6 @@ const styles = stylex.create({
 
 export function ToolRowActions({ children }: { children: ReactNode }) {
   return <span {...stylex.props(styles.actions)}>{children}</span>;
-}
-
-export function useExpandedToolPath(detail: ToolDetail | undefined, expanded: boolean) {
-  const pathRef = useRef<HTMLSpanElement>(null);
-  const path = expanded && detail?.kind === "path" ? detail.value : undefined;
-  const clipped = useClampedText(pathRef, path, undefined, compactFilePathOverflows);
-  return { pathRef, expandedPath: clipped ? path : undefined };
 }
 
 export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {

@@ -204,7 +204,7 @@ export function ReviewPath({ path, previous, status, done }: ReviewFile) {
         )}
         <bdi
           dir="ltr"
-          data-diff-path-part=""
+          data-file-path-part=""
           {...stylex.props(
             styles.file,
             source && styles.renamed,
@@ -218,7 +218,7 @@ export function ReviewPath({ path, previous, status, done }: ReviewFile) {
         {folder && (
           <span
             dir="rtl"
-            data-diff-path-part=""
+            data-file-path-part=""
             {...stylex.props(
               styles.folder,
               sameFolder && styles.sharedFolder,

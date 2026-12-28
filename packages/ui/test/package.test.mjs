@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -83,6 +83,14 @@ assert.doesNotMatch(unavailable, /Reading files|Earlier files|No files/);
 const stale = filesView(['notes.md'], failure);
 assert.match(stale, /Earlier files.*Retry read.*notes.md/);
 assert.doesNotMatch(stale, /Reading files|Missing files/);
+for (const path of ['/', '/notes.md', 'design/', 'src//readme.ts', '工作区/図書館/阅读笔记.md']) {
+  for (const variant of ['compact', 'wrap', 'code', 'inspect']) {
+    const display = renderToStaticMarkup(h(FilePath, {path, variant}));
+    assert.equal(display.replace(/<[^>]*>/g, ''), path);
+  }
+}
+const suggestion = renderToStaticMarkup(h(FileResult, {path: 'docs/notes.md'}));
+assert.match(suggestion, /class="sr-only">docs\\/notes.md</);
 const currentFile = 'work/production/current/index.ts';
 const files = [
   {path: currentFile, added: 2, removed: 1},

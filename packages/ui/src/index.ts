@@ -133,7 +133,8 @@ export {
   ProviderIcon,
   useProviderGlyph,
 } from "./provider-icon";
-export { FileName } from "./file-name";
+export { FileName, FileResult } from "./file-name";
+export { FilePath, useClippedPath, type FilePathProps } from "./file-path";
 export { ColorField, type ColorFieldProps } from "./color-field";
 export { ColorPickerInput } from "./color-picker-input";
 export { MENU_SURFACE, CARD_SURFACE } from "./control-surface";
@@ -294,7 +295,6 @@ export {
 export { useFieldVisibility } from "./field-visibility";
 export {
   type DiffFileSummary,
-  DiffFilePath,
   DiffFileTooltip,
   DiffFileList,
   DiffFileHeader,

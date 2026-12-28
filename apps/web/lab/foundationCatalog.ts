@@ -467,6 +467,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationOverlays").then((module) => ({ default: module.DialogExample })),
   },
   {
+    id: "search-overlay",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SearchOverlay", "zh-CN": "快速查找 SearchOverlay" },
+    summary: {
+      en: "Choose a result across groups and return to the opener.",
+      "zh-CN": "跨分组选取结果，关闭后回到触发按钮。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/search-overlay.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.grouped, views.list, views.noMatches],
+    load: () =>
+      import("./foundationFiles").then((module) => ({ default: module.SearchOverlayExample })),
+  },
+  {
     id: "reader-dialog",
     kind: "component",
     panel: "foundation",
@@ -670,6 +687,56 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.list, views.cards],
     load: () =>
       import("./foundationComposition").then((module) => ({ default: module.RecordsExample })),
+  },
+  {
+    id: "file-path",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FilePath", "zh-CN": "文件路径 FilePath" },
+    summary: {
+      en: "Preserve the filename and reveal a clipped path on focus.",
+      "zh-CN": "优先保留文件名，在路径显示不全时聚焦查看全文。",
+    },
+    group: groups.files,
+    source: "packages/ui/src/file-path.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.inspect, views.unicode, views.wrapped, views.literal],
+    load: () => import("./foundationFiles").then((module) => ({ default: module.FilePathExample })),
+  },
+  {
+    id: "file-result",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileResult", "zh-CN": "文件结果 FileResult" },
+    summary: {
+      en: "Identify files with the same name by their folder.",
+      "zh-CN": "对照目录区分同名文件，窄屏时文件名和目录分行。",
+    },
+    group: groups.files,
+    source: "packages/ui/src/file-name.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.duplicates, views.kinds],
+    load: () =>
+      import("./foundationFiles").then((module) => ({ default: module.FileResultExample })),
+  },
+  {
+    id: "file-filter",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileFilter", "zh-CN": "文件筛选 FileFilter" },
+    summary: {
+      en: "Keep the original list in place while filtering by name and folder.",
+      "zh-CN": "按目录或名称筛选文件，清除后回到原列表。",
+    },
+    group: groups.files,
+    source: "packages/ui/src/file-filter.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.filtered, views.noMatches, views.retry, views.list],
+    load: () =>
+      import("./foundationFiles").then((module) => ({ default: module.FileFilterExample })),
   },
   {
     id: "attachment-chip",

@@ -1,47 +1,24 @@
 import * as stylex from "@stylexjs/stylex";
 import { Copy, ExternalLink, FolderOpen } from "@flame/icons/react";
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   CodeMenu,
   Dropdown,
   MoreMenu,
   SegmentedControl,
   Toolbar,
-  Tooltip,
-  useClampedText,
+  FilePath,
   useCopy,
 } from "@flame/ui";
 import { type } from "@flame/ui/tokens.stylex";
 import { type WorkspaceFileMode } from "@/features/workspace/application/navigationState";
 import { type LineRange } from "@/lib/highlight/PierreReader";
 import { useT } from "@/lib/i18n/index";
-import { compactFilePathOverflows, FilePath } from "@/ui/atoms/file-path";
 
 const styles = stylex.create({
   // The path gives way first, so the actions stay beside it at any length.
   path: { flex: "1 1 0", width: 0, minWidth: 0 },
 });
-
-function ShownPath({ path }: { path: string }) {
-  const label = useRef<HTMLSpanElement>(null);
-  const clipped = useClampedText(label, path, undefined, compactFilePathOverflows);
-  return (
-    <Tooltip disabled={!clipped}>
-      <div
-        dir="ltr"
-        role={clipped ? "group" : undefined}
-        aria-label={clipped ? path : undefined}
-        tabIndex={clipped ? 0 : undefined}
-        {...stylex.props(styles.path, type.uiSm)}
-      >
-        <FilePath ref={label} path={path} />
-      </div>
-      <Tooltip.Content placement="bottom start">
-        <bdi dir="ltr">{path}</bdi>
-      </Tooltip.Content>
-    </Tooltip>
-  );
-}
 
 export function FileToolbar({
   path,
@@ -118,7 +95,11 @@ export function FileToolbar({
       }
     >
       {navigation}
-      <ShownPath path={path} />
+      <FilePath
+        path={path}
+        variant="inspect"
+        className={stylex.props(styles.path, type.uiSm).className}
+      />
     </Toolbar>
   );
 }

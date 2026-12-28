@@ -83,6 +83,8 @@ promise settles.
 | Switch between open views in a narrow space    | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Find an item                                   | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Filter visible choices                         | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
+| Show a path in order                           | `FilePath`                                                                                            | The exact path and where it appears                                                     |
+| Name a file in search results                  | `FileResult`                                                                                          | Path and kind                                                                           |
 | Find a file by its name                        | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Find text on a page                            | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
 | Go somewhere or run something by its name      | `SearchOverlay`                                                                                       | Results for a query, what each does and what stands in for them                         |
@@ -279,6 +281,19 @@ a short list of actions, or `picker` when choosing needs its own dialog.
 With no alternatives, only the main action appears. For paged searches,
 place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
 receive focus after changing pages.
+
+Use `FileResult` for file suggestions in a `SearchOverlay`, `FileFilter` or
+composer. The filename comes first, the folder moves below it in a narrow
+list, and the accessible name gives the full path. Use `FileName` when the
+row already has an icon. Pass `FileFilter` an undefined `paths` while idle
+and an empty list for a completed search without matches. A failed search
+offers a retry that returns focus to the query.
+
+`FilePath` keeps the original order. Its compact form gives the filename
+the most room. Use `inspect` in a toolbar to make a clipped path focusable
+and reveal it in a tooltip. Inside another button use the compact form and
+`useClippedPath` to show the rest on expansion. Use `wrap` for the full path
+in prose or `code` in a review.
 
 Use `SessionResult` in search and session pickers. Pass the short workspace
 name and the full path together. When two titles in one folder match, set

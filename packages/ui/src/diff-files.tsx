@@ -1,12 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import {
-  Fragment,
   useImperativeHandle,
   useRef,
   type ReactElement,
   type ReactNode,
   type Ref,
 } from "react";
+import { FilePath, pathClips } from "./file-path";
 import { FileIcon } from "./file-icon";
 import { DiffStat } from "./diff-stat";
 import { useHeadingTag } from "./heading-level";
@@ -114,31 +114,13 @@ const directoryEnd = (path: string) => path.lastIndexOf("/") + 1;
 const parentDirectory = (path: string) =>
   path.slice(0, Math.max(0, directoryEnd(path) - 1));
 
-export function DiffFilePath({ path }: { path: string }) {
-  return (
-    <span dir="ltr" {...stylex.props(styles.directory, type.uiSm)}>
-      {path.split("/").map((segment, index, segments) => (
-        <Fragment key={index}>
-          {segment}
-          {index < segments.length - 1 && (
-            <>
-              {"/"}
-              <wbr />
-            </>
-          )}
-        </Fragment>
-      ))}
-    </span>
-  );
-}
-
 function PreviousPath({
   path,
   label,
 }: NonNullable<DiffFileSummary["previous"]>) {
   return (
     <span {...stylex.props(styles.identity)}>
-      <span>{label}</span> <DiffFilePath path={path} />
+      <span>{label}</span> <FilePath variant="code" path={path} />
     </span>
   );
 }
@@ -201,17 +183,13 @@ export function DiffFileTooltip({
   return (
     <Tooltip
       canOpen={(button) =>
-        Boolean(previous) ||
-        Boolean(shortened) ||
-        [...button.querySelectorAll<HTMLElement>("[data-diff-path-part]")].some(
-          (part) => part.scrollWidth > part.clientWidth,
-        )
+        Boolean(previous) || Boolean(shortened) || pathClips(button)
       }
     >
       {children}
       <Tooltip.Content placement="top start">
         <span aria-hidden="true" {...stylex.props(styles.listTooltip)}>
-          <DiffFilePath path={path} />
+          <FilePath variant="code" path={path} />
           {previous && (
             <PreviousPath
               label={previous.label}
@@ -261,7 +239,7 @@ function DiffFileListRow({
           <FileIcon path={file.path} {...stylex.props(styles.fileIcon)} />
           <span
             dir="ltr"
-            data-diff-path-part=""
+            data-file-path-part=""
             {...stylex.props(styles.name, type.uiMd, vocab.truncate)}
           >
             {file.path.slice(directoryEnd(file.path))}
@@ -269,7 +247,7 @@ function DiffFileListRow({
           {directory && (
             <span
               dir="ltr"
-              data-diff-path-part=""
+              data-file-path-part=""
               {...stylex.props(
                 styles.inlineDirectory,
                 type.uiSm,
@@ -401,7 +379,7 @@ export function DiffFileHeader({
       </div>
       {!compact && (
         <>
-          {parentPath && <DiffFilePath path={parentPath} />}
+          {parentPath && <FilePath variant="code" path={parentPath} />}
           <FileState file={file} />
         </>
       )}

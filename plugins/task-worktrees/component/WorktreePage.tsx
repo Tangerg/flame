@@ -8,7 +8,7 @@ import {
   DiffBody,
   DiffFileHeader,
   DiffFileList,
-  DiffFilePath,
+  FilePath,
   diffFileRow,
   type DiffFileSummary,
   Facts,
@@ -277,7 +277,8 @@ function PatchReader({
       <div>
         {file.previousPath && (
           <Metadata>
-            {t("renamedFrom")} <DiffFilePath path={file.previousPath} />
+            {t("renamedFrom")}{" "}
+            <FilePath variant="code" path={file.previousPath} />
           </Metadata>
         )}
         {file.patches.map((patch) =>

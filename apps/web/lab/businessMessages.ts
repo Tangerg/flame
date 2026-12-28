@@ -54,13 +54,6 @@ export const businessMessages = {
         en: "Pick a local panel with the pointer or the arrow keys.",
       },
     },
-    files: {
-      title: { "zh-CN": "文件标识", en: "File identity" },
-      summary: {
-        "zh-CN": "编辑本地路径，观察 FilePath 的目录、文件名与溢出展示。",
-        en: "Edit a local path and inspect FilePath directory, filename and overflow presentation.",
-      },
-    },
     agent: {
       title: { "zh-CN": "Agent 场景", en: "Agent scenarios" },
       summary: {
@@ -102,7 +95,6 @@ export const businessMessages = {
     progress: { "zh-CN": "进度", en: "Progress" },
     failure: { "zh-CN": "失败", en: "Failure" },
     compact: { "zh-CN": "窄容器", en: "Narrow container" },
-    unicode: { "zh-CN": "多语言路径", en: "Unicode path" },
     pending: { "zh-CN": "读取中", en: "Reading" },
     reference: { "zh-CN": "文件引用", en: "File reference" },
     mixed: { "zh-CN": "两张图与引用", en: "Two images and a reference" },
@@ -180,7 +172,5 @@ export const businessMessages = {
     changes: { "zh-CN": "改动", en: "Changes" },
     trajectory: { "zh-CN": "会话轨迹", en: "Session trajectory" },
     diagnostics: { "zh-CN": "诊断", en: "Diagnostics" },
-    path: { "zh-CN": "示例路径", en: "Sample path" },
-    pathPreview: { "zh-CN": "路径展示", en: "Path presentation" },
   },
 } as const;
