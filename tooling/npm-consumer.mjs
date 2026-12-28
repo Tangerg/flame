@@ -31,19 +31,31 @@ export function createConsumerLock(rootLock, consumer, artifacts) {
   // npm ci caches tarballs without registry metadata. Seed the consumer from
   // the frozen root selections; npm prunes unused entries during installation.
   // Workspace links cannot escape into the independent consumer.
+  const entries = Object.entries(rootLock.packages);
   const packages = Object.fromEntries(
-    Object.entries(rootLock.packages).filter(
+    entries.filter(
       ([name, entry]) => name.startsWith("node_modules/") && !entry.link,
     ),
   );
   for (const { manifest, resolved, integrity } of artifacts) {
-    packages[`node_modules/${manifest.name}`] = {
+    const location = `node_modules/${manifest.name}`;
+    packages[location] = {
       version: manifest.version,
       resolved,
       integrity,
       dependencies: manifest.dependencies,
       peerDependencies: manifest.peerDependencies,
     };
+    // A workspace can resolve a different version than the hoisted one.
+    // Its private dependencies move with the packed workspace.
+    const workspace = rootLock.packages[location];
+    if (!workspace?.link) continue;
+    const prefix = `${workspace.resolved}/node_modules/`;
+    for (const [name, entry] of entries) {
+      if (!entry.link && name.startsWith(prefix))
+        packages[`${location}/node_modules/${name.slice(prefix.length)}`] =
+          entry;
+    }
   }
   return {
     name: consumer.name,
