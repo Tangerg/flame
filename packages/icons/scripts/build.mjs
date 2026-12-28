@@ -46,12 +46,16 @@ for (const field of ["name", "component"]) {
   if (new Set(glyphs.map((g) => g[field])).size !== glyphs.length)
     throw new Error(`duplicate ${field}`);
 }
-// Generated modules are outside the authoring directory and are replaced as a unit.
 await rm(dist, { recursive: true, force: true });
 await rm(join(root, "react/generated"), { recursive: true, force: true });
 await mkdir(join(root, "react/generated"), { recursive: true });
 await mkdir(join(dist, "svg/16"), { recursive: true });
 await mkdir(join(dist, "svg/24"), { recursive: true });
+// One module lets consumers drop unused drawings without resolving a file per icon.
+const components = [
+  'import { createIcon } from "../createIcon.js";',
+  'export type { IconProps, IconComponent } from "../createIcon.js";',
+];
 for (const glyph of glyphs) {
   const pair = [16, 24].map((grid) => {
     const base = masters.get(`${grid}/${glyph.source}`);
@@ -71,14 +75,13 @@ for (const glyph of glyphs) {
       join(dist, `svg/${master.grid}/${glyph.name}.svg`),
       writeSvg(master),
     );
-  await writeFile(
-    join(root, `react/generated/${glyph.name}.ts`),
-    `import { createIcon } from "../createIcon.js";\nexport const ${glyph.component} = /* @__PURE__ */ createIcon(${JSON.stringify(glyph.component)}, ${JSON.stringify(pair[0])}, ${JSON.stringify(pair[1])});\n`,
+  components.push(
+    `export const ${glyph.component} = /* @__PURE__ */ createIcon(${JSON.stringify(glyph.component)}, ${JSON.stringify(pair[0])}, ${JSON.stringify(pair[1])});`,
   );
 }
 await writeFile(
   join(root, "react/generated/index.ts"),
-  `export type { IconProps, IconComponent } from "../createIcon.js";\n${glyphs.map((g) => `export { ${g.component} } from "./${g.name}.js";`).join("\n")}\n`,
+  components.join("\n") + "\n",
 );
 const catalog = glyphs.map(({ name, component, label, tags, group }) => ({
   name,

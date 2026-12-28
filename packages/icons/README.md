@@ -24,8 +24,8 @@ action mappings belong to the consuming application.
 1. Follow the [drawing standard](DESIGN.md). Author both path-only SVGs under
    `source/16` and `source/24`. Reuse family contours and modifiers.
 2. Update `catalog.mjs` for names, family relationships, categories and search
-   terms. The build emits React modules, declarations, standalone SVGs,
-   metadata and the preview under `dist/`.
+   terms. The build emits one React module with named exports, declarations,
+   standalone SVGs, metadata and the preview under `dist/`.
 3. From the repository root, check the package and review the result.
 
 ```sh
