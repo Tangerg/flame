@@ -50,7 +50,7 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 		}
 		return nil, errors.New("start crash fixture must not dispatch a model")
 	})
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	endpoint := host.Endpoint()
 	if phase == "commit" {
 		session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
@@ -109,5 +109,38 @@ func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, "unexpected-model-call")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("acceptance query dispatched model work: %v", err)
+	}
+}
+
+func TestStartKeepsItsReceiptWhenTheCallerCancelsAtCommit(t *testing.T) {
+	if !runCancellationFixture(t) {
+		return
+	}
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	key := fixtureCommandKey("start-before-interruption")
+	stores := interceptCommit(t, home, "AFTER INSERT ON idempotency_records WHEN NEW.key='"+key+"'", func(context.Context) { cancel() })
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("completed")))
+	session, err := api.command[*protocol.SessionInfo](t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{Title: "Start receipt", WorkspaceID: testWorkspaceID(t, api, home)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := protocol.StartRunRequest{Target: existingTarget(session), Input: []protocol.InputBlock{{Kind: protocol.InputText, Text: "keep the original turn"}}}
+	options := runCommandOptions(host.Endpoint(), key)
+	first := host.Endpoint().Invoke(ctx, delivery.RunsStart, input, options)
+	if ctx.Err() == nil || first.Failure != nil || first.Receipt == nil {
+		t.Fatalf("start interrupted at commit: context %v, receipt %+v, failure %v", ctx.Err(), first.Receipt, first.Failure)
+	}
+	lookup, err := api.query[*protocol.CommandLookup](t.Context(), delivery.CommandsGet, protocol.GetCommandRequest{Key: key})
+	if err != nil || lookup.Receipt == nil || !first.Receipt.Equal(*lookup.Receipt) || lookup.Outcome != protocol.DecisionDone {
+		t.Fatalf("lookup lost the original acceptance: %+v, %v", lookup, err)
+	}
+	replay := host.Endpoint().Invoke(t.Context(), delivery.RunsStart, input, options)
+	if replay.Failure != nil || replay.Receipt == nil || !first.Receipt.Equal(*replay.Receipt) || *first.Value.(*protocol.Started) != *replay.Value.(*protocol.Started) {
+		t.Fatalf("replay changed the accepted start: %+v", replay)
 	}
 }

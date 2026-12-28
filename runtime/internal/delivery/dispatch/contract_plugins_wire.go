@@ -65,6 +65,14 @@ func registerPluginUnions(s *Shapes) {
 
 }
 
+func installationID(field string) []FieldConstraint {
+	var rules []FieldConstraint
+	for _, pattern := range identity.InstallationIDPatterns() {
+		rules = append(rules, FieldConstraint{Field: field, Kind: ConstraintPattern, Value: pattern})
+	}
+	return rules
+}
+
 func registerPluginValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginChunk](), Constraints: []FieldConstraint{wideField("seq")}})
 
@@ -85,8 +93,9 @@ func registerPluginValues(s *Shapes) {
 		{Tag: string(extension.ComponentScopeSession), Required: []string{"sessionId", "historyId"}},
 		{Tag: string(extension.ComponentScopeToolResult), Required: []string{"sessionId", "historyId", "itemId"}},
 	}})
-	var contextFields []FieldConstraint
-	for _, name := range []string{"workspaceId", "sessionId", "historyId", "itemId", "version", "installationId", "clientId", "path"} {
+	installation := installationID("installationId")
+	contextFields := slices.Clone(installation)
+	for _, name := range []string{"workspaceId", "sessionId", "historyId", "itemId", "version", "clientId", "path"} {
 		contextFields = append(contextFields, FieldConstraint{Field: name, Kind: ConstraintNonEmpty})
 	}
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ComponentContext](), Constraints: contextFields})
@@ -112,7 +121,6 @@ func registerPluginValues(s *Shapes) {
 		return FieldConstraint{Field: field, Kind: ConstraintPattern, Value: identity.DeclarationIDPattern}
 	}
 	nonEmpty := func(field string) FieldConstraint { return FieldConstraint{Field: field, Kind: ConstraintNonEmpty} }
-	installation := FieldConstraint{Field: "installationId", Kind: ConstraintPattern, Value: identity.InstallationIDPattern()}
 	localeTag := []FieldConstraint{nonEmpty("tag"), {Field: "tag", Kind: ConstraintMaxLength, Limit: plugin.MaxLocaleTagBytes}}
 	title := []FieldConstraint{nonEmpty("title"), {Field: "title", Kind: ConstraintMaxLength, Limit: plugin.MaxPresentationTitleBytes}}
 	for _, spec := range []FieldConstraintSpec{
@@ -123,10 +131,10 @@ func registerPluginValues(s *Shapes) {
 		{GoType: typeOf[protocol.PluginPointValue](), Constraints: []FieldConstraint{nonEmpty("contract"), declared("id")}},
 		{GoType: typeOf[protocol.ResolvePluginPointRequest](), Constraints: []FieldConstraint{declared("pointId"), nonEmpty("target.scope"), nonEmpty("target.reference")}},
 		{GoType: typeOf[protocol.ComponentRef](), Constraints: []FieldConstraint{declared("componentId"), {Field: "contextDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
-		{GoType: typeOf[protocol.ReleaseID](), Constraints: []FieldConstraint{installation, {Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
-		{GoType: typeOf[protocol.PluginInstallation](), Constraints: []FieldConstraint{{Field: "distributionDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
-		{GoType: typeOf[protocol.BindingChoice](), Constraints: []FieldConstraint{installation, declared("contributionId"), {Field: "contractDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
-		{GoType: typeOf[protocol.Source](), Constraints: []FieldConstraint{installation, declared("contributionId"), nonEmpty("contract"), {Field: "contractDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}, {Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}},
+		{GoType: typeOf[protocol.ReleaseID](), Constraints: slices.Concat(installation, []FieldConstraint{{Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}})},
+		{GoType: typeOf[protocol.PluginInstallation](), Constraints: slices.Concat(installationID("id"), []FieldConstraint{{Field: "distributionDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}})},
+		{GoType: typeOf[protocol.BindingChoice](), Constraints: slices.Concat(installation, []FieldConstraint{declared("contributionId"), {Field: "contractDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}})},
+		{GoType: typeOf[protocol.Source](), Constraints: slices.Concat(installation, []FieldConstraint{declared("contributionId"), nonEmpty("contract"), {Field: "contractDigest", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}, {Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}})},
 		{GoType: typeOf[protocol.PluginRequirement](), Constraints: []FieldConstraint{declared("id"), nonEmpty("contract")}},
 		{GoType: typeOf[protocol.Dependency](), Constraints: []FieldConstraint{declared("id")}},
 	} {
@@ -178,15 +186,16 @@ func registerPluginValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListCompositionsRequest](), Constraints: []FieldConstraint{nonEmpty("contract")}})
 
 	for _, shape := range []reflect.Type{typeOf[protocol.StagePluginRequest](), typeOf[protocol.UninstallPluginRequest](), typeOf[protocol.SelectPluginRequest](), typeOf[protocol.SetPluginEnablementRequest](), typeOf[protocol.ConfigurePluginRequest](), typeOf[protocol.SetPluginManagementRequest](), typeOf[protocol.SetPluginReleaseTrackingRequest]()} {
-		constraints := []FieldConstraint{installation, nonEmpty("version")}
+		constraints := append(slices.Clone(installation), nonEmpty("version"))
 		if shape != typeOf[protocol.StagePluginRequest]() && shape != typeOf[protocol.UninstallPluginRequest]() {
 			constraints = append(constraints, FieldConstraint{Field: "release", Kind: ConstraintPattern, Value: framevalue.DigestPattern()})
 		}
 		s.valueConstraint(FieldConstraintSpec{GoType: shape, Constraints: constraints})
 	}
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.BackendStatus](), Constraints: []FieldConstraint{installation}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RestartBackendRequest](), Constraints: []FieldConstraint{installation}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.BackendStatus](), Constraints: installation})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.RestartBackendRequest](), Constraints: installation})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PackageSource](), Constraints: []FieldConstraint{nonEmpty("catalogId"), nonEmpty("entryId"), nonEmpty("ref"), {Field: "sha256", Kind: ConstraintPattern, Value: framevalue.DigestPattern()}}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListPluginsRequest](), Constraints: []FieldConstraint{installation}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListRetentionRequest](), Constraints: installation})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListPluginsRequest](), Constraints: installation})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListPluginCatalogRequest](), Constraints: []FieldConstraint{nonEmpty("catalogId")}})
 }

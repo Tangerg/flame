@@ -321,6 +321,12 @@ export const fr = {
   "sheets.keyboard":
     "Les flèches déplacent, Entrée ou la saisie modifie, Suppr vide et Échap annule.",
   "sheets.actions": "Actions sur la sélection",
+  "sheets.emptyRange": "Les cellules sélectionnées sont vides.",
+  "sheets.unlisted_one": "{{count}} autre cellule n’est pas affichée.",
+  "sheets.unlisted_many": "{{count}} autres cellules ne sont pas affichées.",
+  "sheets.unlisted_other": "{{count}} autres cellules ne sont pas affichées.",
+  "docs.runIds":
+    "Identifiants des fragments de texte dans l’ordre des citations",
   "docs.title": "Éditeur de document",
   "docs.body": "Corps du document",
   "docs.paragraph": "Paragraphe {{number}}",
@@ -389,9 +395,11 @@ export const fr = {
   "slides.elements": "Éléments de cette diapositive",
   "slides.noFrame": "sans position",
   "slides.changed": "Modifié",
-  "slides.select": "Sélectionnez un élément sur le canevas ou dans la liste.",
-  "slides.element": "Élément",
-  "slides.name": "Nom",
+  "slides.previous": "Diapositive précédente",
+  "slides.next": "Diapositive suivante",
+  "slides.find": "Rechercher une diapositive par numéro ou titre",
+  "slides.findElement": "Rechercher un élément",
+  "slides.whole": "Diapositive entière",
   "slides.kind.text": "Texte",
   "slides.kind.shape": "Forme",
   "slides.kind.picture": "Image",
@@ -584,6 +592,9 @@ export const fr = {
     "Saisissez une taille valide supérieure ou égale à zéro.",
   more: "Plus",
 } satisfies Record<
-  keyof typeof en | "author.slideCount_many" | "checks.cells_many",
+  | keyof typeof en
+  | "author.slideCount_many"
+  | "checks.cells_many"
+  | "sheets.unlisted_many",
   string
 >;

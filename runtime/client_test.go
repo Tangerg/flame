@@ -41,14 +41,34 @@ func TestRuntimeClients(t *testing.T) {
 		t.Fatal(err)
 	}
 	host, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: endpoint, PluginControl: http.NotFoundHandler(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo,
+		Endpoint: endpoint, PluginControl: http.NotFoundHandler(), Addr: "127.0.0.1:0",
 		LocalToken: "test-local-token",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	server := httptest.NewServer(host.Handler())
 	t.Cleanup(server.Close)
+
+	t.Run("public build agrees with discovery", func(t *testing.T) {
+		res, err := server.Client().Get(server.URL + protocol.InfoPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var info protocol.RuntimeInfo
+		if err := json.UnmarshalRead(res.Body, &info); err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode != http.StatusOK || info.Build == "" || info.Build != discovery.ServerInfo.Build || info.Revision != discovery.Revision {
+			t.Fatalf("public Runtime info %+v disagrees with discovery %+v, revision %s", info, discovery.ServerInfo, discovery.Revision)
+		}
+	})
 
 	t.Run("respond acknowledgement must match the requested input", func(t *testing.T) {
 		testResponseAcknowledgements(t, host.Handler(), discovery.Scope)

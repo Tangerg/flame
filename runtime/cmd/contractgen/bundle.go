@@ -39,9 +39,7 @@ func walkWireTypes(registry *delivery.Registry, shapes *dispatch.Shapes) *schema
 	}
 	for _, meta := range registry.Metas() {
 		set.walk(meta.Params)
-		if meta.Result != nil {
-			set.walk(meta.Result)
-		}
+		set.walk(meta.Result)
 		if meta.Event != nil {
 			set.walk(meta.Event)
 		}

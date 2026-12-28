@@ -2,11 +2,11 @@ package dispatch
 
 import (
 	"reflect"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -87,8 +87,8 @@ func registerToolValues(s *Shapes) {
 		{Tag: string(protocol.ToolPlugin), Required: []string{"installationId", "name", "fingerprint"}},
 		{Tag: string(protocol.ToolMCP), Required: []string{"server", "name", "fingerprint"}},
 	}})
-	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ToolID](), Constraints: []FieldConstraint{
-		{Field: "installationId", Kind: ConstraintPattern, Value: identity.InstallationIDPattern()}, mcpServerName("server"),
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ToolID](), Constraints: slices.Concat(installationID("installationId"), []FieldConstraint{
+		mcpServerName("server"),
 		{Field: "name", Kind: ConstraintNonEmpty}, {Field: "fingerprint", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
-	}})
+	})})
 }

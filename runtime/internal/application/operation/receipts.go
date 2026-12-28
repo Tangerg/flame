@@ -56,6 +56,7 @@ type CommandEvidence struct {
 	External                                bool
 	Answered                                []transcript.Item
 	CancelTarget                            run.Run
+	CancelReason                            string
 	Expired                                 bool
 	Method, RequestID, Fingerprint          string
 	DecidedAt, LookupUntil                  time.Time
@@ -84,12 +85,6 @@ func (r CommandEvidence) AwaitedDispatch(key string) string {
 }
 
 func (r CommandEvidence) Retired() bool { return r.Plugin != nil && r.Plugin.Retired() }
-
-type CommandReader interface {
-	NextCommandChange() <-chan struct{}
-	ActiveDispatch(string) <-chan struct{}
-	InspectCommand(context.Context, string) (CommandEvidence, bool, error)
-}
 
 // Wakeups only invalidate reads. A subscriber must re-read the committed key
 // after every wakeup, including wakeups caused by other commands.

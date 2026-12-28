@@ -36,7 +36,7 @@ import {
 import { blockText, numberedParagraphs, styleOf } from "./docs-draft";
 import type { LiveEditor } from "./live";
 import { shownText } from "./sheets-grid";
-import { chartText, frameText } from "./slides-presentation";
+import { chartText, frameText, type SlideTarget } from "./slides-presentation";
 
 type ChangeLine = { label?: string; original: string; revised: string };
 // A change locates its target only when the shown revision still has it.
@@ -203,8 +203,6 @@ export function RevisionChanges<T, Operation>({
 
 const textLine = (original: string, revised: string): ChangeLine[] =>
   original === revised ? [] : [{ original, revised }];
-
-export type SlideTarget = { slide: string; element?: string };
 
 function elementItem(
   slide: string,

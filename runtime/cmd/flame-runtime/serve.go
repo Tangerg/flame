@@ -27,10 +27,11 @@ func run(ctx context.Context, errw io.Writer) (err error) {
 	defer stop()
 	restoreSignals := context.AfterFunc(ctx, stop)
 	defer restoreSignals()
-	shutdownTelemetry := configureTelemetry(resolvedVersion())
+	build := resolvedVersion()
+	shutdownTelemetry := configureTelemetry(build)
 	defer func() { err = errors.Join(err, shutdownTelemetry(context.WithoutCancel(ctx))) }()
 
-	instance, cfg, paths, err := bootstrapRuntime(ctx)
+	instance, cfg, paths, err := bootstrapRuntime(ctx, build)
 	if err != nil {
 		return err
 	}
@@ -73,7 +74,6 @@ func configureHTTPServer(instance *bootstrap.Instance, srv config.Server, data l
 		Endpoint:       instance.Endpoint(),
 		PluginControl:  instance.PluginControl(),
 		Addr:           srv.Listen,
-		ServerInfo:     instance.ServerInfo(),
 		LocalToken:     token.Value(),
 		CORSOrigins:    srv.CORSOrigins,
 		WorkspaceRoots: srv.WorkspaceRoots,

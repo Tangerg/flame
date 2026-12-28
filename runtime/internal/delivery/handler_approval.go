@@ -11,27 +11,27 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) GetApprovalMode(ctx context.Context, _ struct{}) (*protocol.Policy, error) {
-	policy, err := s.approvals.Policy(ctx, identity.SessionID{})
+func (s *handler) GetApprovalMode(ctx context.Context, _ struct{}) (*protocol.Policy, error) {
+	policy, err := s.Approvals.Policy(ctx, identity.SessionID{})
 	if err != nil {
 		return nil, err
 	}
 	return presentPolicy(policy), nil
 }
 
-func (s *Handler) GetSessionApprovalMode(ctx context.Context, in protocol.GetSessionRequest) (*protocol.EffectiveMode, error) {
+func (s *handler) GetSessionApprovalMode(ctx context.Context, in protocol.GetSessionRequest) (*protocol.EffectiveMode, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
 	}
-	policy, err := s.approvals.Policy(ctx, id)
+	policy, err := s.Approvals.Policy(ctx, id)
 	if err != nil {
 		return nil, wireSessionErr(err)
 	}
 	return presentEffectiveMode(policy, in.SessionID), nil
 }
 
-func (s *Handler) commitPlanMode(ctx context.Context, in protocol.SetPlanModeRequest, outcome atomicOutcome) error {
+func (s *handler) commitPlanMode(ctx context.Context, in protocol.SetPlanModeRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(next approvals.Policy) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentEffectiveMode(next, in.SessionID))
 	})
@@ -42,11 +42,11 @@ func (s *Handler) commitPlanMode(ctx context.Context, in protocol.SetPlanModeReq
 	if in.Version == "" {
 		return protocol.NewFailure(protocol.ErrInvalidParams, "version is required")
 	}
-	err = s.approvals.SetPlanMode(ctx, id, in.Version, in.Enabled, s.sessions.ClaimIdleSession, reply)
+	err = s.Approvals.SetPlanMode(ctx, id, in.Version, in.Enabled, s.Sessions.ClaimIdleSession, reply)
 	return wireSessionMutationErr(wirePolicyErr(err), id)
 }
 
-func (s *Handler) commitApprovalMode(ctx context.Context, in protocol.SetApprovalModeRequest, outcome atomicOutcome) error {
+func (s *handler) commitApprovalMode(ctx context.Context, in protocol.SetApprovalModeRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(next approvals.Policy) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentPolicy(next))
 	})
@@ -54,7 +54,7 @@ func (s *Handler) commitApprovalMode(ctx context.Context, in protocol.SetApprova
 	if !ok || in.Version == "" {
 		return protocol.NewFailure(protocol.ErrInvalidParams, "mode and version are required")
 	}
-	return wirePolicyErr(s.approvals.SetDefaultMode(ctx, in.Version, mode, reply))
+	return wirePolicyErr(s.Approvals.SetDefaultMode(ctx, in.Version, mode, reply))
 }
 
 func wirePolicyErr(err error) error {

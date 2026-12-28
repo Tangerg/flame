@@ -40,6 +40,15 @@ caller and method capabilities, binds command identity, dispatches the use case
 and checks the result or stream against the method. HTTP owns transport details
 such as local authentication and SSE framing.
 
+The endpoint creates the instance ID. HTTP `/info` and `runtime.describe`
+read the same build from that endpoint. It takes one
+[command store](../internal/delivery/handler.go).
+Its receipts, staged content, caller scope and action signing key belong to
+the same leased database. A request must pass that database's directory
+check before reading or writing. Plugin operations enter the admission gate
+of the [Frame store](../internal/adapter/persistence/framework.go) that owns
+their transaction.
+
 For a new operation, define its request, response and failure semantics with
 the binding, register it once, and regenerate the
 [protocol and clients](../../DEVELOPMENT.md#verification-and-toolchains).

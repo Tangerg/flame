@@ -23,11 +23,11 @@ func (i *idempotencyStore) InspectCommand(ctx context.Context, key string) (oper
 		err := i.db.connection(ctx).QueryRowContext(ctx, `SELECT c.kind,c.settlement_owner <> 'local',c.fingerprint,c.method,c.request_id,c.decided_at,c.expires_at,c.payload,
             COALESCE(c.operation,''),COALESCE(c.run_id,''),COALESCE(c.session_id,''),COALESCE(c.user_item_id,''),
             COALESCE(c.segment_id,''),c.material_run_id IS NULL,COALESCE(c.plugin_id,''),p.retired_at,
-            COALESCE(c.admitted_history_id,''),COALESCE(i.seq,0),COALESCE(i.accepted_at,0)
+            COALESCE(c.admitted_history_id,''),COALESCE(i.seq,0),COALESCE(i.accepted_at,0),COALESCE(c.cancel_reason,'')
             FROM idempotency_records c LEFT JOIN plugin_commands p ON c.plugin_id=p.id
             LEFT JOIN session_inputs i ON i.item_id=c.user_item_id AND i.run_id=c.material_run_id WHERE c.key=?`, key).Scan(
 			&kind, &result.External, &result.Fingerprint, &result.Method, &result.RequestID, &decided, &expiry, &payload, &result.RunOperation, &result.RunID, &result.SessionID, &result.UserItemID,
-			&result.SegmentID, &result.Removed, &pluginID, &retired, &result.HistoryID, &result.InputSequence, &accepted)
+			&result.SegmentID, &result.Removed, &pluginID, &retired, &result.HistoryID, &result.InputSequence, &accepted, &result.CancelReason)
 		if errors.Is(err, sql.ErrNoRows) {
 			return result, false, nil
 		}

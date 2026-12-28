@@ -9,18 +9,27 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-// runCancellation lasts until its Run has ended, whichever Segment executes the
+// Cancellation lasts until its Run has ended, whichever Segment executes the
 // Run meanwhile. The first request gives the reason and later ones join it.
-type runCancellation struct {
+type Cancellation struct {
 	reason  string
 	settled chan struct{}
 	err     error
 }
 
+func (c *Cancellation) Wait(ctx context.Context) error {
+	select {
+	case <-c.settled:
+		return c.err
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	}
+}
+
 type registry struct {
 	mu            sync.Mutex
 	owners        map[identity.RunID]*runTreeOwner
-	cancellations map[identity.RunID]*runCancellation
+	cancellations map[identity.RunID]*Cancellation
 }
 
 // Reserve the owner before a reader can see the committed Segment. Only
@@ -55,13 +64,13 @@ func (r *registry) owner(root identity.RunID) *runTreeOwner {
 	return r.owners[root]
 }
 
-func (r *registry) beginCancellation(id identity.RunID, reason string) (cancellation *runCancellation, first bool) {
+func (r *registry) beginCancellation(id identity.RunID, reason string) (cancellation *Cancellation, first bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if joined := r.cancellations[id]; joined != nil {
 		return joined, false
 	}
-	cancellation = &runCancellation{reason: reason, settled: make(chan struct{})}
+	cancellation = &Cancellation{reason: reason, settled: make(chan struct{})}
 	r.cancellations[id] = cancellation
 	return cancellation, true
 }
@@ -73,7 +82,7 @@ func (r *registry) endCancellation(id identity.RunID) {
 }
 
 // A cancellation of the root covers its whole tree.
-func (r *registry) cancellationLocked(id, rootID identity.RunID) *runCancellation {
+func (r *registry) cancellationLocked(id, rootID identity.RunID) *Cancellation {
 	if own := r.cancellations[id]; own != nil {
 		return own
 	}

@@ -19,13 +19,12 @@ import (
 // A notification is only a reason to read. Several commits can coalesce while a
 // client is slow, so a change always leads from what it received last.
 type sessionViews struct {
-	actionKey
 	mu      sync.Mutex
 	readers map[string]map[chan struct{}]struct{}
 }
 
-func newSessionViews(actionKey [32]byte) *sessionViews {
-	return &sessionViews{actionKey: actionKey, readers: make(map[string]map[chan struct{}]struct{})}
+func newSessionViews() *sessionViews {
+	return &sessionViews{readers: make(map[string]map[chan struct{}]struct{})}
 }
 
 func (v *sessionViews) subscribe(ctx context.Context, id string) (<-chan struct{}, func()) {
@@ -162,7 +161,7 @@ func revised[T any](known digests, records []T, key func(T) string) ([]T, digest
 	return changed, current, nil
 }
 
-func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.SessionView, iter.Seq2[protocol.SessionEvent, error], error) {
+func (s *handler) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.SessionView, iter.Seq2[protocol.SessionEvent, error], error) {
 	reader, err := s.viewReader(request.GetSessionSnapshotRequest)
 	if err != nil {
 		return nil, nil, err
@@ -179,7 +178,7 @@ func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 	var previews *runs.PreviewReader
 	var stopPreviews func()
 	if request.Previews == nil || *request.Previews {
-		previews, stopPreviews = s.runStreams.ObservePreviews(ctx, reader.sessionID, reader.children)
+		previews, stopPreviews = s.RunStreams.ObservePreviews(ctx, reader.sessionID, reader.children)
 	}
 	return first, func(yield func(protocol.SessionEvent, error) bool) {
 		defer remove()

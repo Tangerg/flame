@@ -21,7 +21,6 @@ import {
   PanelHeader,
   RecordMeta,
   RecordPanel,
-  SearchField,
   SegmentedControl,
   selectAllInReader,
   useFocusReturn,
@@ -476,25 +475,22 @@ export function Research({
               ))}
             </SegmentedControl>
           }
-          search={
-            <SearchField
-              ref={field}
-              aria-label={t(`search.${part}`)}
-              placeholder={t(`search.${part}`)}
-              clearLabel={t("common.clearSearch")}
-              value={typed}
-              onValueChange={setTyped}
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  !isImeKey(event.nativeEvent) &&
-                  part === "materials" &&
-                  search
-                )
-                  void contents.search(search);
-              }}
-            />
-          }
+          search={{
+            ref: field,
+            label: t(`search.${part}`),
+            clearLabel: t("common.clearSearch"),
+            value: typed,
+            onValueChange: setTyped,
+            onKeyDown: (event) => {
+              if (
+                event.key === "Enter" &&
+                !isImeKey(event.nativeEvent) &&
+                part === "materials" &&
+                search
+              )
+                void contents.search(search);
+            },
+          }}
           actions={records.length > 0 && addButton}
         />
       }

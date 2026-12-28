@@ -94,11 +94,11 @@ export function FrameFields({
   );
   return (
     <RecordGroup>
-      <FormRow>
+      <FormRow compact>
         {control("x")}
         {control("y")}
       </FormRow>
-      <FormRow>
+      <FormRow compact>
         {control("width")}
         {control("height")}
       </FormRow>
@@ -125,6 +125,17 @@ export function RunField({
         rows={1}
         value={value}
         onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Escape" &&
+            value !== text &&
+            !event.defaultPrevented &&
+            !isImeKey(event.nativeEvent)
+          ) {
+            event.preventDefault();
+            setValue(text);
+          }
+        }}
         onBlur={() => {
           if (value !== text) onCommit(value);
         }}

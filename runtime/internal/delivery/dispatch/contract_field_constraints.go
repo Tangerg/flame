@@ -153,7 +153,7 @@ func (f FieldConstraintSpec) validate() error {
 	}
 	for index, constraint := range f.Constraints {
 		if slices.ContainsFunc(f.Constraints[:index], func(previous FieldConstraint) bool {
-			return previous.Field == constraint.Field && previous.Kind == constraint.Kind
+			return previous.Field == constraint.Field && previous.Kind == constraint.Kind && previous.Value == constraint.Value
 		}) {
 			return fmt.Errorf(
 				"%s.%s declares constraint %s twice",

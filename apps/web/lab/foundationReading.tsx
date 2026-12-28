@@ -1,10 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
-import { companion } from "@flame/brand-assets";
+import { useState } from "react";
+import { companion, mark, plush } from "@flame/brand-assets";
 import { codeLabels, createTranslator, imageLabels } from "@flame/component-sdk";
 import {
+  Button,
   Callout,
   CodeBlock,
   EvidenceImage,
+  ImageGallery,
   ImageViewport,
   Markdown,
   type CalloutKind,
@@ -160,4 +163,62 @@ export function ImageExample({ variant, locale }: LabExampleProps) {
       </div>
     );
   return <EvidenceImage src={companion} alt={copy.image} labels={labels} />;
+}
+
+export function ImageGalleryExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const labels = imageLabels(createTranslator({}, locale));
+  const [open, setOpen] = useState(true);
+  const [index, setIndex] = useState(0);
+  const [refused, setRefused] = useState(false);
+  const images = [
+    { src: companion, alt: copy.image },
+    { src: plush, alt: copy.plush },
+    { src: mark, alt: copy.mark },
+  ];
+  const image = images[index]!;
+  const gallery = variant === views.gallery.id;
+  function change(next: boolean) {
+    if (next) setRefused(false);
+    setOpen(next);
+    observe("openChange", next);
+  }
+  return (
+    <ImageGallery
+      open={open}
+      onOpenChange={change}
+      image={image}
+      label={image.alt}
+      labels={labels}
+      trigger={<Button>{image.alt}</Button>}
+      navigation={
+        gallery
+          ? {
+              index,
+              count: images.length,
+              previousLabel: copy.previousImage,
+              nextLabel: copy.nextImage,
+              onIndexChange: (next) => {
+                setIndex(next);
+                observe("image", next + 1);
+              },
+            }
+          : undefined
+      }
+      action={
+        gallery
+          ? undefined
+          : {
+              label: copy.chooseImage,
+              failure: refused ? { message: copy.imageRefused } : undefined,
+              onClick: () => {
+                const accepted = variant !== views.retry.id || refused;
+                observe("choose", accepted);
+                if (accepted) change(false);
+                else setRefused(true);
+              },
+            }
+      }
+    />
+  );
 }

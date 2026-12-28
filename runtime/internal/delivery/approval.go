@@ -1,8 +1,6 @@
 package delivery
 
 import (
-	"reflect"
-
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -18,22 +16,22 @@ const (
 
 func registerApproval(registry *Registry) {
 	ruleErrors := []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrRuleConflict, protocol.ErrRuleInvalid, protocol.ErrSourceChanged}
-	registry.command(MethodMeta{Name: approvalPutRule, GoName: "PutRule", Errors: ruleErrors, Result: reflect.TypeFor[*protocol.Rule]()}, atomicReplay((*Handler).commitRule))
+	registry.command[*protocol.Rule](MethodMeta{Name: approvalPutRule, GoName: "PutRule", Errors: ruleErrors}, atomicReplay((*handler).commitRule))
 
 	registry.query(MethodMeta{Name: approvalGetMode, GoName: "GetApprovalMode"},
-		(*Handler).GetApprovalMode)
+		(*handler).GetApprovalMode)
 
 	registry.query(MethodMeta{Name: approvalGetSessionMode, GoName: "GetSessionApprovalMode", Errors: []protocol.ProblemKind{protocol.ErrNotFound}},
-		(*Handler).GetSessionApprovalMode)
+		(*handler).GetSessionApprovalMode)
 
-	registry.command(MethodMeta{
+	registry.command[*protocol.EffectiveMode](MethodMeta{
 		Name: approvalSetPlanMode, GoName: "SetPlanMode",
 		Errors:          []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrSessionBusy, protocol.ErrModeForbidden},
-		CapabilityRules: requires(protocol.FeaturePlan), Result: reflect.TypeFor[*protocol.EffectiveMode](),
-	}, atomicReplay((*Handler).commitPlanMode))
+		CapabilityRules: requires(protocol.FeaturePlan),
+	}, atomicReplay((*handler).commitPlanMode))
 
-	registry.command(MethodMeta{Name: approvalSetMode, GoName: "SetApprovalMode", Errors: []protocol.ProblemKind{protocol.ErrModeForbidden}, Result: reflect.TypeFor[*protocol.Policy]()}, atomicReplay((*Handler).commitApprovalMode))
+	registry.command[*protocol.Policy](MethodMeta{Name: approvalSetMode, GoName: "SetApprovalMode", Errors: []protocol.ProblemKind{protocol.ErrModeForbidden}}, atomicReplay((*handler).commitApprovalMode))
 
-	registry.query(MethodMeta{Name: ApprovalListRules, GoName: "ListRules", Errors: []protocol.ProblemKind{protocol.ErrNotFound}}, (*Handler).ListRules)
-	registry.command(MethodMeta{Name: approvalRemoveRule, GoName: "RemoveRule", Result: reflect.TypeFor[*protocol.Removed]()}, atomicReplay((*Handler).commitRemoveRule))
+	registry.query(MethodMeta{Name: ApprovalListRules, GoName: "ListRules", Errors: []protocol.ProblemKind{protocol.ErrNotFound}}, (*handler).ListRules)
+	registry.command[*protocol.Removed](MethodMeta{Name: approvalRemoveRule, GoName: "RemoveRule"}, atomicReplay((*handler).commitRemoveRule))
 }

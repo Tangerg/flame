@@ -95,7 +95,7 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime, publish 
 	pluginsDirectory := filepath.Join(cfg.stores.DataDirectory, "plugins")
 	content, err := distribution.Open(distribution.Config{
 		Directory: filepath.Join(pluginsDirectory, "frame"),
-		Admission: cfg.stores.Admission,
+		Admission: cfg.stores.Frame().Admission(),
 		Trust: func(_ context.Context, source distribution.Source, _ distribution.Release) error {
 			if !filepath.IsAbs(source.Location) {
 				return errors.New("plugins: an explicitly selected local package is required")
@@ -135,7 +135,7 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 
 func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetime *runtimeLifetime, owner frame.Lifetime) (*frameworkComposition, error) {
 	lifetime.frameworkCauses = owner.ObserveCloseCauses()
-	host, err := framehost.New(ctx, framehost.Config{Authority: stores.Frame, Lifetime: owner, Limits: framehost.Limits{MaxInstallations: plugin.MaxInstallations}, Log: slog.Default()})
+	host, err := framehost.New(ctx, framehost.Config{Authority: stores.Frame(), Lifetime: owner, Limits: framehost.Limits{MaxInstallations: plugin.MaxInstallations}, Log: slog.Default()})
 	if err != nil {
 		return nil, err
 	}
@@ -253,11 +253,8 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 }
 
 func restoreFramework(ctx context.Context, stores *persistence.Bundle, definitions *plugins.FrameworkDefinitions) error {
-	records, err := stores.Frame.Installations(ctx)
+	records, err := stores.Installations.Recover(ctx)
 	if err != nil {
-		return err
-	}
-	if err := stores.PluginUses.RecoverPrepared(ctx); err != nil {
 		return err
 	}
 	if err := definitions.Restore(ctx, records, stores.PluginReleases); err != nil {
@@ -289,15 +286,15 @@ func (r *frameworkRecovery) restore(ctx context.Context) error {
 	defer work.Finish()
 	ctx = work.Context()
 	if err := r.process.Recover(ctx); err != nil {
-		r.stores.Admission.RequireRecovery(err)
+		r.stores.Frame().Admission().RequireRecovery(err)
 		return errors.Join(framehost.ErrRecoveryRequired, err)
 	}
 	// Browser executions of an earlier process may stay unproven: their Realms
 	// resume with cleanup-only credentials and cannot admit work, and a window
 	// that crashed never sends their original proofs. Their execution protection
 	// still retains the release content they were planned from.
-	err = r.stores.Admission.Recover(ctx, func(ctx context.Context) error {
-		attempts, err := r.stores.Frame.PendingAttempts(ctx)
+	err = r.stores.Frame().Admission().Recover(ctx, func(ctx context.Context) error {
+		attempts, err := r.stores.Frame().PendingAttempts(ctx)
 		if err != nil {
 			return err
 		}

@@ -7,11 +7,15 @@ import {
   useState,
 } from "react";
 import {
-  type Capture,
+  type PageCapture,
+  type ScreenCapture,
+  Screenshot,
+  Snapshot,
+} from "./snapshot";
+import {
   styles,
   ConsoleToggle,
   ShareButton,
-  Snapshot,
   sendText,
   useLaunchFocus,
 } from "./surface";
@@ -104,8 +108,13 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const stopButton = useRef<HTMLButtonElement>(null);
   const [frame, setFrame] = useState<Frame>();
   const [picking, pick] = useState(false);
-  const snapshotTrigger = useRef<HTMLElement>(null);
-  const [snapshot, setSnapshot] = useState<Capture>();
+  const triggers = {
+    selection: useRef<HTMLButtonElement>(null),
+    inspect: useRef<HTMLButtonElement>(null),
+    diagnostics: useRef<HTMLButtonElement>(null),
+    screenshot: useRef<HTMLButtonElement>(null),
+  };
+  const [snapshot, setSnapshot] = useState<PageCapture | ScreenCapture>();
   const [feedback, setFeedback] = useState("");
   const keyboard = useRef<HTMLTextAreaElement>(null);
   const attachKeyboard = useCallback((field: HTMLTextAreaElement | null) => {
@@ -168,14 +177,11 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       setSnapshot(
         state.selection
           ? {
+              kind: "selection",
               label: t("selection"),
-              text: [
-                source && source.origin + source.pathname,
-                state.title,
-                state.selection,
-              ]
-                .filter(Boolean)
-                .join("\n"),
+              url: source ? source.origin + source.pathname : undefined,
+              title: state.title,
+              text: state.selection,
             }
           : undefined,
       );
@@ -183,9 +189,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     if (state.screenshot) {
       setFeedback("");
       setSnapshot({
-        label: t("screenshot"),
-        text: state.title,
-        image: "data:image/jpeg;base64," + state.screenshot,
+        kind: "screenshot",
+        title: state.title,
+        image: state.screenshot,
       });
     }
   });
@@ -222,10 +228,15 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         setSnapshot(
           message.data
             ? {
-                label: t(message.scope),
-                text: [message.url, message.title, message.data]
-                  .filter(Boolean)
-                  .join("\n"),
+                kind: message.scope,
+                label: t(
+                  message.scope === "inspect"
+                    ? "element.picked"
+                    : message.scope,
+                ),
+                url: message.url,
+                title: message.title,
+                text: message.data,
               }
             : undefined,
         );
@@ -577,6 +588,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               {chromeReady && (
                 <>
                   <ConsoleToggle
+                    ref={triggers.inspect}
                     glyph={Crosshair}
                     label={t("inspect")}
                     pressed={picking}
@@ -586,9 +598,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                     size="sm"
                     variant="ghost"
                     isIconOnly
+                    ref={triggers.diagnostics}
                     aria-label={t("diagnostics")}
-                    onClick={(event) => {
-                      snapshotTrigger.current = event.currentTarget;
+                    onClick={() => {
                       if (frame)
                         send({ type: "diagnostics", document: frame.document });
                     }}
@@ -601,9 +613,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                 size="sm"
                 variant="ghost"
                 isIconOnly
+                ref={triggers.selection}
                 aria-label={t("previewSelection")}
-                onClick={(event) => {
-                  snapshotTrigger.current = event.currentTarget;
+                onClick={() => {
                   if (preview) run(() => preview.perform("selection"));
                   else if (frame)
                     send({ type: "selection", document: frame.document });
@@ -616,16 +628,16 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                   size="sm"
                   variant="ghost"
                   isIconOnly
+                  ref={triggers.screenshot}
                   aria-label={t("screenshot")}
-                  onClick={(event) => {
-                    snapshotTrigger.current = event.currentTarget;
+                  onClick={() => {
                     if (preview) run(() => preview.perform("screenshot"));
                     else if (frame) {
                       setFeedback("");
                       setSnapshot({
-                        label: t("screenshot"),
-                        text: frame.title ?? "",
-                        image: "data:image/jpeg;base64," + frame.data,
+                        kind: "screenshot",
+                        title: frame.title,
+                        image: frame.data,
                       });
                     }
                   }}
@@ -700,8 +712,16 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         </Notice>
       )}
       <Snapshot
-        value={snapshot}
-        trigger={snapshotTrigger}
+        value={snapshot?.kind === "screenshot" ? undefined : snapshot}
+        trigger={snapshot ? triggers[snapshot.kind] : address}
+        returnFocus={() => address.current}
+        dismiss={() => setSnapshot(undefined)}
+        context={context}
+        locale={locale}
+      />
+      <Screenshot
+        value={snapshot?.kind === "screenshot" ? snapshot : undefined}
+        trigger={triggers.screenshot}
         returnFocus={() => address.current}
         dismiss={() => setSnapshot(undefined)}
         context={context}
@@ -728,7 +748,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           if (!position || ![0, 2].includes(event.button) || !frame) return;
           event.preventDefault();
           if (picking) {
-            snapshotTrigger.current = null;
             send({ type: "inspect", ...position, document: frame.document });
             pick(false);
             return;

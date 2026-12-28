@@ -41,7 +41,6 @@ import {
   FormActions,
   FormField,
   Notice,
-  SearchField,
   FilterBar,
   Select,
   Input,
@@ -205,17 +204,15 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
       controls={
         <FilterBar
           label={t("controls.label")}
-          search={
-            <SearchField
-              id="search"
-              ref={searchElement}
-              aria-label={t("search.label")}
-              placeholder={t("search.placeholder")}
-              clearLabel={t("common.clearSearch")}
-              value={search}
-              onValueChange={setSearch}
-            />
-          }
+          search={{
+            id: "search",
+            ref: searchElement,
+            label: t("search.label"),
+            placeholder: t("search.placeholder"),
+            clearLabel: t("common.clearSearch"),
+            value: search,
+            onValueChange: setSearch,
+          }}
           actions={
             <Tooltip.Button
               aria-label={t("common.refresh")}

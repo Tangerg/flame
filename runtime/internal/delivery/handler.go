@@ -1,7 +1,6 @@
 package delivery
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 
@@ -26,7 +25,21 @@ import (
 	"github.com/samber/lo"
 )
 
-type HandlerConfig struct {
+// A receipt, its staged bytes, caller scope and action credentials all
+// belong to the same leased store.
+type CommandStore interface {
+	operation.ReplayStore
+	operation.ContentStore
+	ValidateStorage() error
+	StoreIdentity() operation.StoreIdentity
+	ActionKey() [32]byte
+	NextCommandChange() <-chan struct{}
+	CommandsChanged()
+	ActiveDispatch(string) <-chan struct{}
+	TrackDispatch(string) func()
+}
+
+type Config struct {
 	ManagedSecrets   secret.Registry
 	Sessions         *sessions.Coordinator
 	SessionShells    sessionShells
@@ -50,9 +63,7 @@ type HandlerConfig struct {
 	FileChanges  func(func(workspaceapp.FileChangeNotice))
 	ShellChanges func(func(string))
 
-	ServerInfo       protocol.ServerInfo
-	IdempotencyStore operation.ReplayStore
-	ActionKey        [32]byte
+	Store CommandStore
 
 	Invalidations func(func(invalidation.Notice))
 
@@ -72,75 +83,21 @@ type HandlerConfig struct {
 	IsolationAvailable bool
 }
 
-type Handler struct {
-	managedSecrets secret.Registry
-	serverInfo     protocol.ServerInfo
-
-	sessions         *sessions.Coordinator
-	sessionShells    sessionShells
-	mcp              *mcpapp.Coordinator
-	plugins          *plugins.Coordinator
-	pluginBindings   *plugins.Bindings
-	pluginCalls      pluginCallUseCases
-	pluginBrowser    pluginbrowser.Service
-	approvals        *approvals.RuntimePolicy
-	models           *modelapp.Coordinator
-	tools            *tools.Catalog
-	runs             *runs.Coordinator
-	runOpenings      *runs.Openings
-	runCancellations *runs.Cancellations
-	runStreams       *runs.Segments
-	queries          *sessions.QueryCoordinator
-	projects         *projects.Coordinator
-	usage            *sessions.UsageReporter
-	feedback         *feedback.Recorder
-
-	goals *goals.Driver
-
-	workspaceFiles         *workspaceapp.Files
-	workspaceVCS           *workspaceapp.VCS
-	workspaceDiscovery     *workspaceapp.Discovery
-	taskWorktrees          *workspaceapp.TaskWorktrees
-	worktreeForks          *sessions.WorktreeForks
-	workspaceSkills        *workspaceapp.Skills
-	hooks                  *apphooks.Catalog
-	workspaceWatch         *workspaceapp.Watch
-	workspaceAuthoredWatch *workspaceapp.AuthoredWatch
-
-	features featureAvailability
-
-	storeIdentity operation.StoreIdentity
-	commands      operation.CommandReader
-	content       operation.ContentStore
-
+type handler struct {
+	Config
+	server        protocol.ServerInfo
+	actions       actionKey
 	runtimeEvents *runtimeEventHub
 	views         *sessionViews
 }
 
-type featureAvailability struct {
-	git       bool
-	isolation bool
-}
-
-func NewHandler(cfg HandlerConfig) (*Handler, error) {
-	if err := cfg.validate(); err != nil {
-		return nil, err
-	}
-	handler := newHandler(cfg)
-	handler.observeNotificationSources(cfg)
-	return handler, nil
-}
-
-func (c HandlerConfig) validate() error {
-	if c.ActionKey == ([32]byte{}) {
-		return errors.New("delivery: action key is required")
-	}
+func (c Config) validate() error {
 	for _, required := range []struct {
 		name  string
 		value any
 	}{
 		{name: "Sessions", value: c.Sessions},
-		{name: "IdempotencyStore", value: c.IdempotencyStore},
+		{name: "Store", value: c.Store},
 		{name: "SessionShells", value: c.SessionShells},
 		{name: "MCP", value: c.MCP},
 		{name: "Plugins", value: c.Plugins},
@@ -153,6 +110,7 @@ func (c HandlerConfig) validate() error {
 		{name: "Runs", value: c.Runs},
 		{name: "RunOpenings", value: c.RunOpenings},
 		{name: "RunCancellations", value: c.RunCancellations},
+		{name: "RunStreams", value: c.RunStreams},
 		{name: "Queries", value: c.Queries},
 		{name: "Projects", value: c.Projects},
 		{name: "Usage", value: c.Usage},
@@ -175,73 +133,16 @@ func (c HandlerConfig) validate() error {
 			return fmt.Errorf("delivery: %s is required", required.name)
 		}
 	}
-	if c.ServerInfo.Build == "" {
-		return errors.New("delivery: ServerInfo.Build is required")
-	}
-	if err := ValidateInstanceID(c.ServerInfo.InstanceID); err != nil {
-		return fmt.Errorf("delivery: ServerInfo.InstanceID: %w", err)
-	}
 	return nil
 }
 
-func newHandler(cfg HandlerConfig) *Handler {
-	return &Handler{
-		sessions:               cfg.Sessions,
-		sessionShells:          cfg.SessionShells,
-		mcp:                    cfg.MCP,
-		plugins:                cfg.Plugins,
-		pluginBindings:         cfg.PluginBindings,
-		pluginCalls:            cfg.PluginCalls,
-		pluginBrowser:          cfg.PluginBrowser,
-		approvals:              cfg.Approvals,
-		models:                 cfg.Models,
-		tools:                  cfg.Tools,
-		runs:                   cfg.Runs,
-		runOpenings:            cfg.RunOpenings,
-		runCancellations:       cfg.RunCancellations,
-		runStreams:             cfg.RunStreams,
-		queries:                cfg.Queries,
-		projects:               cfg.Projects,
-		usage:                  cfg.Usage,
-		feedback:               cfg.Feedback,
-		serverInfo:             cfg.ServerInfo,
-		managedSecrets:         cfg.ManagedSecrets,
-		runtimeEvents:          newRuntimeEventHub(),
-		views:                  newSessionViews(cfg.ActionKey),
-		goals:                  cfg.Goals,
-		workspaceFiles:         cfg.WorkspaceFiles,
-		workspaceVCS:           cfg.WorkspaceVCS,
-		workspaceDiscovery:     cfg.WorkspaceDiscovery,
-		taskWorktrees:          cfg.TaskWorktrees,
-		worktreeForks:          cfg.WorktreeForks,
-		workspaceSkills:        cfg.WorkspaceSkills,
-		hooks:                  cfg.Hooks,
-		workspaceWatch:         cfg.WorkspaceWatch,
-		workspaceAuthoredWatch: cfg.WorkspaceAuthoredWatch,
-		features:               featureAvailability{git: cfg.GitAvailable, isolation: cfg.IsolationAvailable},
-		commands:               cfg.IdempotencyStore,
-		content:                cfg.IdempotencyStore,
-		storeIdentity:          cfg.IdempotencyStore.StoreIdentity(),
-	}
-}
-
-func (s *Handler) observeNotificationSources(cfg HandlerConfig) {
-	cfg.ShellChanges(func(sessionID string) {
-		for _, topic := range CatalogTopics(invalidation.Shells) {
-			s.runtimeEvents.publish(catalogChange{name: topic, session: sessionID})
-		}
-	})
-	s.observeFileChanges(cfg.FileChanges)
-	s.observeInvalidations(cfg.Invalidations)
-}
-
-func (features featureAvailability) keys() []string {
+func (s *handler) featureKeys() []string {
 	keys := slices.DeleteFunc(protocol.FeatureKeys(), func(key string) bool {
 		switch key {
 		case protocol.FeatureGit, protocol.FeatureCheckpoints:
-			return !features.git
+			return !s.GitAvailable
 		case protocol.FeatureIsolation:
-			return !features.isolation
+			return !s.IsolationAvailable
 		}
 		return false
 	})

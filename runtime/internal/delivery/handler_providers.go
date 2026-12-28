@@ -12,8 +12,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListProviders(ctx context.Context, in protocol.ListProvidersRequest) (*protocol.Page[protocol.Provider], error) {
-	providers, err := s.models.ListProviders(ctx, in.Provider)
+func (s *handler) ListProviders(ctx context.Context, in protocol.ListProvidersRequest) (*protocol.Page[protocol.Provider], error) {
+	providers, err := s.Models.ListProviders(ctx, in.Provider)
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (s *Handler) ListProviders(ctx context.Context, in protocol.ListProvidersRe
 	return catalogPage(ctx, s, out, providersList, in.PageQuery, []string{in.Provider, enabled}, func(p protocol.Provider) string { return p.ID })
 }
 
-func (s *Handler) commitProviderUpdate(ctx context.Context, in protocol.UpdateProviderRequest, outcome atomicOutcome) error {
+func (s *handler) commitProviderUpdate(ctx context.Context, in protocol.UpdateProviderRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(configured modelapp.ProviderSummary) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, new(presentProvider(configured)))
 	})
@@ -40,10 +40,10 @@ func (s *Handler) commitProviderUpdate(ctx context.Context, in protocol.UpdatePr
 		return err
 	}
 	patch.Enabled = in.Enabled
-	return providerProblem(s.models.UpdateProvider(ctx, in.Provider, in.Version, patch, reply))
+	return providerProblem(s.Models.UpdateProvider(ctx, in.Provider, in.Version, patch, reply))
 }
 
-func (s *Handler) connectionPatch(address protocol.PatchValue[string], credential *protocol.SecretEdit) (provider.Patch, error) {
+func (s *handler) connectionPatch(address protocol.PatchValue[string], credential *protocol.SecretEdit) (provider.Patch, error) {
 	var patch provider.Patch
 	if credential != nil {
 		switch credential.Op {
@@ -60,7 +60,7 @@ func (s *Handler) connectionPatch(address protocol.PatchValue[string], credentia
 			if credential.SecretID == "" {
 				return provider.Patch{}, protocol.ErrSecretInvalid
 			}
-			patch.APIKey = provider.Set(provider.ManagedKey(s.managedSecrets, credential.SecretID))
+			patch.APIKey = provider.Set(provider.ManagedKey(s.ManagedSecrets, credential.SecretID))
 		case protocol.SecretClear:
 			if credential.Value != nil {
 				return provider.Patch{}, protocol.ErrSecretInvalid
@@ -102,12 +102,12 @@ var providerStates = wireVocabulary[modelapp.ProviderTestOutcome, protocol.Probe
 	{modelapp.ProviderTestFailed, protocol.ProbeFailed},
 }
 
-func (s *Handler) testProvider(ctx context.Context, in protocol.TestProviderRequest) (*protocol.Probe, error) {
+func (s *handler) testProvider(ctx context.Context, in protocol.TestProviderRequest) (*protocol.Probe, error) {
 	patch, err := s.connectionPatch(in.BaseURL, in.Credential)
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.models.TestProvider(ctx, in.Provider, in.Version, in.Model, patch)
+	result, err := s.Models.TestProvider(ctx, in.Provider, in.Version, in.Model, patch)
 	if err != nil {
 		return nil, providerProblem(err)
 	}

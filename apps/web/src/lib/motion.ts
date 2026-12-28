@@ -61,13 +61,6 @@ export function useMotion() {
   return useMemo(() => createMotion(appearance), [appearance]);
 }
 
-export const chipPresence = {
-  initial: { opacity: 0, scale: 0.92 },
-  animate: { opacity: 1, scale: 1 },
-  exit: { opacity: 0, scale: 0.92 },
-  transition: selectionTransition,
-};
-
 // Transcript rows sit inside a masked scroller. Animate their painted position
 // without fading or transforming the whole surface into a composited layer.
 export const stepEnter = {

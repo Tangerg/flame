@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkillRequest, call keyedCall) protocol.OperationResult {
+func (s *handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkillRequest, call keyedCall) protocol.OperationResult {
 	payload, err := call.replay.InvokeDeferred(ctx, call.key, call.fingerprint, operation.WorkflowSettlement, call.admit, func() (settlement, outcome []byte, err error) {
 		review, err := s.prepareSkillReview(ctx, in)
 		if err != nil {
@@ -43,16 +43,16 @@ func (s *Handler) replaySkillReview(ctx context.Context, in protocol.ReviewSkill
 			return encodeAcknowledgement(protocol.ErrPathForbidden)
 		}
 		if in.Decision == protocol.SkillApprove {
-			err = s.workspaceSkills.ApproveReview(work, target)
+			err = s.WorkspaceSkills.ApproveReview(work, target)
 		} else {
-			err = s.workspaceSkills.RejectReview(work, target)
+			err = s.WorkspaceSkills.RejectReview(work, target)
 		}
 		return settleSkillReview(call, in, err, recovering)
 	})
 	return call.result(ctx, payload, err)
 }
 
-func (s *Handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkillRequest) (workspace.SkillReviewTarget, error) {
+func (s *handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkillRequest) (workspace.SkillReviewTarget, error) {
 	var zero workspace.SkillReviewTarget
 	root, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
 	if err != nil {
@@ -62,7 +62,7 @@ func (s *Handler) prepareSkillReview(ctx context.Context, in protocol.ReviewSkil
 	if err != nil {
 		return zero, err
 	}
-	target, err := s.workspaceSkills.ReviewTarget(ctx, root, author, in.ProposalID)
+	target, err := s.WorkspaceSkills.ReviewTarget(ctx, root, author, in.ProposalID)
 	if err != nil {
 		return zero, skillDecisionError(err)
 	}

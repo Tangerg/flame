@@ -19,7 +19,7 @@ type exportDocument struct {
 	data        []byte
 }
 
-func (s *Handler) commitExport(ctx context.Context, in protocol.ExportHistoryRequest, outcome atomicOutcome) error {
+func (s *handler) commitExport(ctx context.Context, in protocol.ExportHistoryRequest, outcome atomicOutcome) error {
 	document, err := s.prepareExport(ctx, in)
 	if err != nil {
 		return err
@@ -34,7 +34,7 @@ func (s *Handler) commitExport(ctx context.Context, in protocol.ExportHistoryReq
 	})
 }
 
-func (s *Handler) prepareExport(ctx context.Context, in protocol.ExportHistoryRequest) (*exportDocument, error) {
+func (s *handler) prepareExport(ctx context.Context, in protocol.ExportHistoryRequest) (*exportDocument, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -59,8 +59,8 @@ func (s *Handler) prepareExport(ctx context.Context, in protocol.ExportHistoryRe
 	return out, nil
 }
 
-func (s *Handler) exportTrajectory(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
-	release, err := s.sessions.ClaimIdleSession(ctx, id)
+func (s *handler) exportTrajectory(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
+	release, err := s.Sessions.ClaimIdleSession(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -83,8 +83,8 @@ func (s *Handler) exportTrajectory(ctx context.Context, id identity.SessionID, i
 	return nil
 }
 
-func (s *Handler) exportSession(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
-	snapshot, err := s.sessions.ExportSession(ctx, id, in.HistoryID)
+func (s *handler) exportSession(ctx context.Context, id identity.SessionID, in protocol.ExportHistoryRequest, out *exportDocument) error {
+	snapshot, err := s.Sessions.ExportSession(ctx, id, in.HistoryID)
 	if err != nil {
 		return err
 	}
@@ -113,7 +113,7 @@ func (s *Handler) exportSession(ctx context.Context, id identity.SessionID, in p
 		out.purpose, out.name, out.media, out.data = "archive", in.SessionID+".flame.json", "application/json", data
 		return nil
 	}
-	document, err := s.pluginCalls.RenderSessionMarkdown(ctx, id, data)
+	document, err := s.PluginCalls.RenderSessionMarkdown(ctx, id, data)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()

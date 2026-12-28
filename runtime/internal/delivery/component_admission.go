@@ -30,9 +30,9 @@ func (e *Endpoint) authorizeBrowser(ctx context.Context, name Name, params any) 
 		}
 		return ctx, nil
 	case protocol.AcquireComponentRequest:
-		return ctx, browserError(e.target.pluginBrowser.Authenticate(ctx, framehost.RealmID(in.RealmID)))
+		return ctx, browserError(e.target.PluginBrowser.Authenticate(ctx, framehost.RealmID(in.RealmID)))
 	case protocol.SealRealmRequest:
-		return ctx, browserError(e.target.pluginBrowser.Authenticate(ctx, framehost.RealmID(in.RealmID)))
+		return ctx, browserError(e.target.PluginBrowser.Authenticate(ctx, framehost.RealmID(in.RealmID)))
 	}
 	if _, preparing := credentials.Preparation(); preparing && name == PluginsAsset {
 		return ctx, nil
@@ -99,8 +99,8 @@ func (e *Endpoint) BindBrowser(ctx context.Context) (context.Context, error) {
 	return operation.WithComponent(ctx, binding), nil
 }
 
-func (s *Handler) componentUse(ctx context.Context, id string) (pluginbrowser.Binding, error) {
-	b, err := s.pluginBrowser.Use(ctx, id)
+func (s *handler) componentUse(ctx context.Context, id string) (pluginbrowser.Binding, error) {
+	b, err := s.PluginBrowser.Use(ctx, id)
 	if err != nil {
 		return pluginbrowser.Binding{}, err
 	}
@@ -115,7 +115,7 @@ func (s *Handler) componentUse(ctx context.Context, id string) (pluginbrowser.Bi
 	return b, nil
 }
 
-func (s *Handler) checkComponentAccess(ctx context.Context) error {
+func (s *handler) checkComponentAccess(ctx context.Context) error {
 	b, ok := operation.ComponentFrom(ctx)
 	if !ok {
 		return nil
@@ -216,7 +216,7 @@ func allowsComponentTopic(ctx context.Context, topic protocol.Topic) bool {
 	return true
 }
 
-func (s *Handler) checkComponentTarget(ctx context.Context, name Name, members protocol.WireMembers, params any) error {
+func (s *handler) checkComponentTarget(ctx context.Context, name Name, members protocol.WireMembers, params any) error {
 	b, ok := operation.ComponentFrom(ctx)
 	if !ok {
 		return nil
@@ -260,15 +260,15 @@ func (s *Handler) checkComponentTarget(ctx context.Context, name Name, members p
 }
 
 // Cross-checkout Session access requires a ready task on every request.
-func (s *Handler) requireTaskWorkspace(ctx context.Context, workspaceID string) error {
+func (s *handler) requireTaskWorkspace(ctx context.Context, workspaceID string) error {
 	if workspaceID == "" {
 		return protocol.ErrAudienceForbidden
 	}
-	location, err := s.workspaceDiscovery.Require(ctx, workspaceID)
+	location, err := s.WorkspaceDiscovery.Require(ctx, workspaceID)
 	if err != nil {
 		return wireWorkspaceError(err)
 	}
-	state, err := s.taskWorktrees.Classify(location)
+	state, err := s.TaskWorktrees.Classify(location)
 	if err != nil {
 		return taskWorktreeError(err)
 	}

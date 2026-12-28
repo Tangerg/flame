@@ -5,7 +5,6 @@ import {
   FilterBar,
   FilterMenu,
   Icon,
-  SearchField,
   SegmentedControl,
 } from "@flame/ui";
 import { ORIGINS, type Filters } from "./useFilters";
@@ -42,16 +41,13 @@ export function Controls({
           </SegmentedControl>
         )
       }
-      search={
-        <SearchField
-          ref={filters.field}
-          aria-label={t("search")}
-          placeholder={t("search")}
-          clearLabel={t("common.clearSearch")}
-          value={filters.search}
-          onValueChange={filters.setSearch}
-        />
-      }
+      search={{
+        ref: filters.field,
+        label: t("search"),
+        clearLabel: t("common.clearSearch"),
+        value: filters.search,
+        onValueChange: filters.setSearch,
+      }}
       actions={
         <>
           <FilterMenu

@@ -24,7 +24,7 @@ func samePreview(issued, given protocol.Preview) bool {
 }
 
 // The stored preparation is immutable, but its preconditions must be checked again.
-func (s *Handler) issuePreview(ctx context.Context, method Name, source *protocol.SessionKey, value any) (protocol.Preview, error) {
+func (s *handler) issuePreview(ctx context.Context, method Name, source *protocol.SessionKey, value any) (protocol.Preview, error) {
 	data, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		return protocol.Preview{}, err
@@ -34,22 +34,22 @@ func (s *Handler) issuePreview(ctx context.Context, method Name, source *protoco
 	if source != nil {
 		stored.SessionID, stored.HistoryID = source.SessionID, source.HistoryID
 	}
-	if err := s.content.PublishContent(ctx, operation.ContentOwner(ctx), stored, now); err != nil {
+	if err := s.Store.PublishContent(ctx, operation.ContentOwner(ctx), stored, now); err != nil {
 		return protocol.Preview{}, err
 	}
-	return s.views.preview(ctx, method, stored.Ref, stored.ExpiresAt, stored.SHA256), nil
+	return s.actions.preview(ctx, method, stored.Ref, stored.ExpiresAt, stored.SHA256), nil
 }
 
-func (s *Handler) inspectPreview(ctx context.Context, method Name, in protocol.Preview, value any) error {
+func (s *handler) inspectPreview(ctx context.Context, method Name, in protocol.Preview, value any) error {
 	now := time.Now()
 	if !in.ExpiresAt.After(now) {
 		return protocol.ErrPreviewExpired
 	}
-	stored, ok, err := s.content.ReadContent(ctx, in.ID, now)
+	stored, ok, err := s.Store.ReadContent(ctx, in.ID, now)
 	if err != nil {
 		return err
 	}
-	if !ok || stored.Purpose != "private."+string(method) || !samePreview(s.views.preview(ctx, method, in.ID, stored.ExpiresAt, stored.SHA256), in) {
+	if !ok || stored.Purpose != "private."+string(method) || !samePreview(s.actions.preview(ctx, method, in.ID, stored.ExpiresAt, stored.SHA256), in) {
 		return protocol.ErrPreviewChanged
 	}
 	return decodeStoredJSON(stored.Data, value)

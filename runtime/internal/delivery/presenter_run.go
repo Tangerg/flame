@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -20,12 +21,13 @@ func presentRunStatus(status rundomain.State) protocol.RunStatus {
 	}
 }
 
-func presentCancellation(target rundomain.Run) *protocol.Cancellation {
+func cancelAdmission(record operation.CommandEvidence) (*protocol.Cancellation, error) {
+	target := record.CancelTarget
 	id := target.ID().String()
 	if target.State().IsTerminal() {
-		return &protocol.Cancellation{RunID: id, State: protocol.CancellationAlreadyEnded, Outcome: new(presentOutcome(target))}
+		return &protocol.Cancellation{RunID: id, State: protocol.CancellationAlreadyEnded, Outcome: new(presentOutcome(target))}, nil
 	}
-	return &protocol.Cancellation{RunID: id, State: protocol.CancellationRequested}
+	return &protocol.Cancellation{RunID: id, State: protocol.CancellationRequested}, nil
 }
 
 func presentOutcome(run rundomain.Run) protocol.Outcome {

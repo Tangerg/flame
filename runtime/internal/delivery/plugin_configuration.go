@@ -13,7 +13,7 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-func (s *Handler) commitPluginConfiguration(ctx context.Context, in protocol.ConfigurePluginRequest, o atomicOutcome) error {
+func (s *handler) commitPluginConfiguration(ctx context.Context, in protocol.ConfigurePluginRequest, o atomicOutcome) error {
 	id, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err != nil {
 		return err
@@ -46,5 +46,5 @@ func (s *Handler) commitPluginConfiguration(ctx context.Context, in protocol.Con
 		slices.SortFunc(violations, func(a, b protocol.FieldError) int { return cmp.Compare(a.Field, b.Field) })
 		return protocol.InvalidParameters(&protocol.ConstraintError{Fields: violations})
 	}
-	return directoryError(protocol.ErrConfigInvalid, s.plugins.Configure(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, changes, o.installation()))
+	return directoryError(protocol.ErrConfigInvalid, s.Plugins.Configure(ctx, plugins.InstallationTarget{ID: id, Version: in.Version}, digest, changes, o.installation()))
 }

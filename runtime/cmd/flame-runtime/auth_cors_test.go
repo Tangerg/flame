@@ -219,7 +219,7 @@ func newRuntimeHTTPConfig(t *testing.T) runtimehttp.Config {
 			t.Error(err)
 		}
 	})
-	return runtimehttp.Config{Endpoint: host.Endpoint(), PluginControl: host.PluginControl(), ServerInfo: host.ServerInfo(), Addr: "127.0.0.1:0", LocalToken: "test-token"}
+	return runtimehttp.Config{Endpoint: host.Endpoint(), PluginControl: host.PluginControl(), Addr: "127.0.0.1:0", LocalToken: "test-token"}
 }
 
 func startHTTPServer(t *testing.T, config runtimehttp.Config) *runtimehttp.Server {

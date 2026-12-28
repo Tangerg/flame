@@ -81,8 +81,10 @@ promise settles.
 | Choose a value                                 | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more                         | Options, selection and validation                                                       |
 | Turn independent options on or off             | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
 | Switch between open views in a narrow space    | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
-| Find an item                                   | `SearchField` with a catalog or list                                                                  | Controlled query, filtering and empty state                                             |
+| Find an item                                   | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Filter visible choices                         | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
+| Show a path in order                           | `FilePath`                                                                                            | The exact path and where it appears                                                     |
+| Name a file in search results                  | `FileResult`                                                                                          | Path and kind                                                                           |
 | Find a file by its name                        | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Find text on a page                            | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
 | Go somewhere or run something by its name      | `SearchOverlay`                                                                                       | Results for a query, what each does and what stands in for them                         |
@@ -98,9 +100,11 @@ promise settles.
 | Choose a step on an ordered path               | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
 | Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
+| Read a selection or inspect a result           | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
 | Edit a record in place                         | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
 | Ask before taking something away               | `ConfirmDialog`                                                                                       | Which record goes, what that leads to and the command                                   |
 | Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
+| Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
 | Hold the place of what is being read           | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one              |
 | Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
 | Navigate to a record                           | `RecordSummary` inside the navigation control                                                         | Destination, history and sibling actions                                                |
@@ -112,6 +116,7 @@ promise settles.
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                   | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
+| Move through named items in order              | `ItemStepper` for adjacent items and a searchable list                                                | Stable keys in reading order, names, search terms and labels                            |
 | Find a page during review                      | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
 | Move to a spreadsheet cell or range            | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
 | Jump to related locations                      | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
@@ -119,13 +124,16 @@ promise settles.
 | Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
 | Explore observations                           | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
+| Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
-| Review many files on one page                  | `ReviewBody`, with `ReviewJump`, `ReviewNote` and `ReviewNoteEditor`                                  | Patches, folds, what each note is about and its text                                    |
+| Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, folds, what each note is about and its text                                    |
 | Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
-| Look through a set of images                   | `ImageGallery`                                                                                        | Grouping, selection, captions, save action and return focus                             |
+| Inspect a screenshot or browse images          | `ImageGallery`                                                                                        | Grouping, selection, captions, action and return focus                                  |
 | Talk with an agent                             | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
+| Attach a file or a passage                     | `AttachmentChip`                                                                                      | Name, icon, preview, destination and removal                                            |
+| Group pictures and named attachments           | `AttachmentTray` with `AttachmentImage` and `AttachmentChip`                                          | Stable IDs, pictures, content, localized actions and announcements                      |
 | Say what an agent did on the way               | `ActivityLine`                                                                                        | What was done, to which file or by which command, and how it stands                     |
 | Ask before the work goes on                    | `RequestCard`                                                                                         | The question, what it is about and the answers                                          |
 
@@ -137,8 +145,9 @@ their own names. Say what the control expects in `hint` and what to correct in
 `error`. The error takes the hint's line, describes the control and marks it
 invalid. A command on the value, such as Browse, goes in `action`. It sits by
 the control or beside the label when a `TextArea` takes the full line.
-`FormRow` aligns controls when a label wraps and
-stacks fields in source order at narrow widths. ChoiceList rows extend into
+`FormRow` aligns controls when a label wraps and stacks fields in source
+order at narrow widths. Use `compact` for short values such as paired
+coordinates that still fit in `8rem`. ChoiceList rows extend into
 the surrounding gutter so their marks align with the text. Set
 `bleed={false}` inside an unpadded surface or a grid cell. A `ChoiceOption`
 shows its `label` and optional `description`, preserving line breaks in
@@ -194,7 +203,21 @@ Set the action's `finalFocus` to return to an editor when the notice goes
 away. Use a function if the target can change, as when filtering out the
 row that held it. This only moves focus if it is still on the action.
 
+Pass `AsyncContent` an `undefined` value until the first read completes. An
+empty list is a result. Render its empty state in the child function. Keep
+the last value during refresh so rows stay mounted and usable. On failure
+the notice shows the reason and a retry action. Its `staleTitle` tells readers
+when they are looking at earlier results. Omit the child function when the
+results live elsewhere in the same view.
+
 ## Dialogs
+
+`ReaderDialog` opens on the reading area. A string preserves line breaks.
+Pass children for structured results and `source` for a file or page address.
+If a reader can act on the content, supply one `action`. Its `failure` stays
+beside the controls so the reader can retry without losing their place.
+Use `bodyRef` to hand focus back to the contents when an inline action goes
+away, and `finalFocus` to return to the opener on close.
 
 `FormDialog` holds fields and the one command that uses them. Focus starts in
 the first field. Enter submits from a field of one line, Command-Enter or
@@ -244,7 +267,9 @@ drops only the task it was opened for. Compose a `Modal` for something to read.
 ## Lists of records
 
 `FilterBar` opens the page. Its first line holds the search and the action that
-adds a record. A `SegmentedControl` that chooses among several lists comes
+adds a record. Pass the field label, clear label, value and change handler in
+`search`. The label doubles as the placeholder unless you supply a hint.
+A `SegmentedControl` that chooses among several lists comes
 before them, in `lists`. Choices that narrow the list are its children and take
 the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
 many apply.
@@ -257,6 +282,19 @@ With no alternatives, only the main action appears. For paged searches,
 place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
 receive focus after changing pages.
 
+Use `FileResult` for file suggestions in a `SearchOverlay`, `FileFilter` or
+composer. The filename comes first, the folder moves below it in a narrow
+list, and the accessible name gives the full path. Use `FileName` when the
+row already has an icon. Pass `FileFilter` an undefined `paths` while idle
+and an empty list for a completed search without matches. A failed search
+offers a retry that returns focus to the query.
+
+`FilePath` keeps the original order. Its compact form gives the filename
+the most room. Use `inspect` in a toolbar to make a clipped path focusable
+and reveal it in a tooltip. Inside another button use the compact form and
+`useClippedPath` to show the rest on expansion. Use `wrap` for the full path
+in prose or `code` in a review.
+
 Use `SessionResult` in search and session pickers. Pass the short workspace
 name and the full path together. When two titles in one folder match, set
 `precise` to tell their activity times apart to the second.
@@ -267,7 +305,10 @@ worktrees or to tell records with identical titles apart. It extends
 matching prefixes until each is unique. Open the exact record on display
 using its full ID.
 
-In settings, `PinnedList` keeps the `FilterBar` visible as the rows scroll.
+In settings, `SearchList` keeps the search field and actions visible as the
+rows scroll. Pass the same `search` as for `FilterBar`. Supply `empty` with
+an icon and title only when a completed read has no visible rows. With an
+active search the list offers to clear it and returns focus to the field.
 When an unanswered action loses its row to a filter or a deletion, move its
 result check to `feedback`. Name the record there. Keep just one check per
 action across the row, any open dialog and the top of the list.
@@ -368,6 +409,27 @@ it where it was.
 When a summary stands in for a folded message, mark just the summary with
 `data-reading-preview`. Keep the full text in the fold so conversation search
 can find and reveal it once.
+
+Use `AttachmentChip` for a named file, link or excerpt. Pass its name as
+children and a short count or size as `detail` to keep that part visible.
+With `preview`, the pointer can reveal the text and a press keeps it open.
+When `onOpen` opens a source or an editor, Enter goes there and Arrow Down
+opens the preview. Describe those keys in `hint`. Pass a validated web URL
+as `href` for an external link. The separate `remove` button includes the
+name in its accessible label. Its owner returns focus after removal.
+
+`AttachmentTray` puts pictures before named attachments and keeps each
+group in input order. Give each entry a stable `id`. Pass `image` and a
+button label to browse the ready images in one gallery. An explicit
+`image: undefined` holds a place while the picture loads. Use `content`
+for a chip or a failed read. With `draft`, the tray folds away when empty,
+limits its height and announces changes. Return focus to the editor after
+removing an entry. Use `align="end"` for an outgoing message.
+
+When the message already owns a gallery that includes inline images,
+pass its trigger as `content` with `picture: true`. Use `AttachmentImage`
+for a full image, a small preview or a square tile. Keep image validation,
+alternative text, read failures and download policy with the caller.
 
 The dock holds what waits for the reader over a `MessageField`. A `Notice`
 directly in the dock shares its background and keeps its action alongside
@@ -470,6 +532,18 @@ values for people who cannot see the insertions and deletions.
 
 ## Panels and reading
 
+Use `CodeMenu` to share line wrapping with code blocks and reviews. The
+find and line actions run after the menu closes. The range describes the
+lines on screen. The reader can fetch a different part for any positive
+line number and takes focus when the picker closes. Put additional commands
+in a `Dropdown.Section` of `MoreMenu.Item`s.
+
+`ReviewControls` combines `ReviewJump`, layout, find, wrapping and bulk
+folding. Pass the same files as `ReviewBody` and keep the selected layout
+and folds with the reading position. Move focus to the reader on a jump.
+Use the `actions` slot for visible commands and `menu` for extra menu items.
+With no files, only those commands remain.
+
 Pair `ReviewPath` with `DiffFileTooltip` around its row or disclosure trigger.
 The full path appears on hover or focus when the row runs out of room. A rename
 keeps both names visible ahead of their shared folder. Show `ReviewCounts`
@@ -516,9 +590,12 @@ full size. Its `onLoad` and `onError` describe the inline image. Use them to
 enable actions that require seeing the evidence or to offer a retry. Opening
 the zoom view leaves that state alone.
 
-Use one `ImageGallery` for a set that belongs together, such as the images
-in one reply. Supply the current image and its zero-based position. Keep the
-selection and any save failure with that set. When several controls open it,
+Use `ImageGallery` for a screenshot or a set of images that belongs together,
+such as the pictures in one reply. Supply the current image and, for a set,
+its zero-based position. Use a text `action` for a choice such as adding the
+screenshot to a message. Give the action an `icon` for a familiar command
+such as Download. Keep any failure with the image the user acted on.
+When several controls open the gallery,
 use `useFocusReturn` to return to the one that opened it. Left and Right move
 between pictures, Home and End reach the first and last. In the image itself,
 the arrows pan. A fitted picture follows the available space as it changes.

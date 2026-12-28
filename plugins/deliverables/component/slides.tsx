@@ -1,6 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
-import { Button, PanelSection, RecordGroup, Chip } from "@flame/ui";
+import {
+  isImeKey,
+  ItemStepper,
+  PanelSection,
+  RecordGroup,
+  Select,
+} from "@flame/ui";
 import { type Frame } from "../contracts/content";
 import {
   slideLayoutSchema,
@@ -30,9 +36,11 @@ import {
 } from "./slides-draft";
 import {
   describeSlideObject,
-  label,
+  elementChoice,
+  slideChoice,
   slideComment,
   slideTarget,
+  type SlideTarget,
 } from "./slides-presentation";
 import { Comments } from "./comments";
 import { slideSuggestion, savedElement } from "./slides-revisions";
@@ -71,14 +79,7 @@ function SelectionActions({
     <>
       {saved &&
         handoff.menu(
-          () => ({
-            reference: selectionReference(live.document, saved, original, t),
-            target: {
-              document: live.document.document.id,
-              revision: live.document.revision.id,
-              object: original?.id ?? saved.id,
-            },
-          }),
+          () => selectionReference(saved, original, t),
           element !== undefined && !original,
         )}
       <CopyLink
@@ -122,9 +123,12 @@ export function SlideStudio({
     live;
   const change = (operation: SlideOperation, target?: ElementView) =>
     apply((current) => record(current, operation, target));
-  const [slideId, setSlideId] = useState<string>();
-  const [elementId, setElementId] = useState<string>();
-  const handoff = useHandoff(state, t);
+  const [selection, setSelection] = useState<SlideTarget>();
+  const handoff = useHandoff(state, live.document, t);
+  const select = (target: SlideTarget) => {
+    setSelection(target);
+    handoff.clear();
+  };
   const editor = useRef<HTMLDivElement>(null);
   const selectedControl = useRef<HTMLButtonElement>(null);
   const savedLayout = live.read?.value;
@@ -136,14 +140,17 @@ export function SlideStudio({
     [savedLayout, editedDraft],
   );
   const slide =
-    layout?.slides.find((entry) => entry.id === slideId) ?? layout?.slides[0];
-  const element = slide?.elements.find((entry) => entry.id === elementId);
-  const original = savedElement(savedLayout, elementId);
+    layout?.slides.find((entry) => entry.id === selection?.slide) ??
+    layout?.slides[0];
+  const element = slide?.elements.find(
+    (entry) => entry.id === selection?.element,
+  );
+  const original = savedElement(savedLayout, element?.id);
   const savedSlide = savedLayout?.slides.find(
     (entry) => entry.id === slide?.id,
   );
   const changed = (target: ElementView) =>
-    !!draft?.operations.some(
+    !!editedDraft?.operations.some(
       (operation) =>
         operation.id === target.id ||
         target.text.some((run) => run.id === operation.id),
@@ -158,11 +165,10 @@ export function SlideStudio({
     change({ type: "replaceText", id, expect, text });
   const remove = (target: ElementView) => {
     change({ type: "deleteElement", id: target.id }, target);
-    setElementId(undefined);
+    if (slide) locate({ slide: slide.id });
   };
   const insert = useInsertion(live, savedLayout, (slide, added) => {
-    setSlideId(slide);
-    setElementId(added);
+    select({ slide, element: added });
   });
   const additions = savedSlide && savedLayout && (
     <SlideAdditions
@@ -182,24 +188,23 @@ export function SlideStudio({
     [ids[index], ids[target]] = [ids[target]!, ids[index]!];
     restructure([{ type: "reorderSlides", ids }]);
   };
-  const locate = (object: string) => {
-    const target = slideTarget(object);
-    setSlideId(target.slide);
-    setElementId(target.element);
-    handoff.clear();
-    editor.current?.scrollIntoView({ block: "nearest" });
+  const locate = (target: SlideTarget) => {
+    editor.current?.focus({ preventScroll: true });
+    select(target);
   };
-  useFocus(link, savedLayout && live.viewed, locate);
+  useFocus(link, savedLayout && live.viewed, (object) =>
+    locate(slideTarget(object)),
+  );
   const selected = element?.id ?? slide?.id;
   useLayoutEffect(() => {
     const region = editor.current;
     if (
       region &&
       region.ownerDocument.activeElement === region &&
-      link?.object === selected
+      (selection?.element ?? selection?.slide) === selected
     )
       selectedControl.current?.focus();
-  }, [link, selected]);
+  }, [selection, selected]);
   const reference = (
     <SelectionActions
       state={state}
@@ -236,12 +241,7 @@ export function SlideStudio({
       />
       <RevisionChanges live={live} dateTime={dateTime} t={t}>
         {(before, after) => (
-          <SlideChanges
-            before={before}
-            after={after}
-            onOpen={(target) => locate(target.element ?? target.slide)}
-            t={t}
-          />
+          <SlideChanges before={before} after={after} onOpen={locate} t={t} />
         )}
       </RevisionChanges>
       {savedLayout && savedSlide && (
@@ -260,8 +260,19 @@ export function SlideStudio({
           ref={editor}
           tabIndex={-1}
           role="group"
-          aria-label={t("slides.elements")}
+          aria-label={t("slides.title")}
           onKeyDown={(event) => {
+            if (
+              event.defaultPrevented ||
+              isImeKey(event.nativeEvent) ||
+              !event.currentTarget.contains(event.target as Node)
+            )
+              return;
+            if (event.key === "Escape" && element) {
+              event.preventDefault();
+              if (!event.repeat) locate({ slide: slide.id });
+              return;
+            }
             if (
               (event.metaKey || event.ctrlKey) &&
               event.key.toLowerCase() === "z" &&
@@ -278,63 +289,54 @@ export function SlideStudio({
             alignItems: "flex-start",
           }}
         >
-          <nav
-            aria-label={t("slides.list")}
-            style={{ flex: "0 1 11rem", minWidth: "9rem" }}
-          >
-            <RecordGroup variant="list">
-              {layout.slides.map((entry) => (
-                <Button
-                  key={entry.id}
-                  ref={entry.id === selected ? selectedControl : undefined}
-                  aria-current={entry.id === slide.id ? "page" : undefined}
-                  onClick={() => {
-                    setSlideId(entry.id);
-                    setElementId(undefined);
-                  }}
-                  variant={entry.id === slide.id ? "tertiary" : "ghost"}
-                >
-                  {t("slides.slide", { number: entry.number })}
-                  {entry.name ? ` · ${entry.name}` : ""}
-                  {entry.hidden && <Chip>{t("slides.hidden")}</Chip>}
-                </Button>
-              ))}
-            </RecordGroup>
-          </nav>
-          <div style={{ flex: "3 1 22rem", minWidth: 0 }}>
+          <RecordGroup style={{ flex: "3 1 22rem", minWidth: 0 }}>
+            <ItemStepper
+              ref={element ? undefined : selectedControl}
+              items={layout.slides.map((entry) => slideChoice(entry, t))}
+              value={slide.id}
+              onValueChange={(id) => select({ slide: id })}
+              labels={{
+                current: t("slides.list"),
+                previous: t("slides.previous"),
+                next: t("slides.next"),
+              }}
+              search={{ label: t("slides.find"), empty: t("common.noMatches") }}
+            />
             <Canvas
               layout={layout}
               slide={slide}
               selected={element?.id}
               editable={editable}
-              onSelect={(id) => {
-                setElementId(id);
-                handoff.clear();
-              }}
+              onSelect={(id) => select({ slide: slide.id, element: id })}
               onFrame={setFrame}
               onDelete={remove}
               t={t}
             />
-            <RecordGroup variant="list" aria-label={t("slides.elements")}>
-              {slide.elements.map((entry) => (
-                <Button
-                  key={entry.id}
-                  ref={entry.id === selected ? selectedControl : undefined}
-                  aria-pressed={entry.id === element?.id}
-                  onClick={() => {
-                    setElementId(entry.id);
-                    handoff.clear();
-                  }}
-                  variant={entry.id === element?.id ? "tertiary" : "ghost"}
-                >
-                  {t(`slides.kind.${entry.kind}`)} · {label(entry, t)}
-                  {!entry.frame && ` · ${t("slides.noFrame")}`}
-                  {changed(entry) && <Chip>{t("slides.changed")}</Chip>}
-                </Button>
-              ))}
-            </RecordGroup>
-          </div>
-          <div style={{ flex: "2 1 16rem", minWidth: 0 }}>
+          </RecordGroup>
+          <RecordGroup style={{ flex: "2 1 16rem", minWidth: 0 }}>
+            {slide.elements.length > 0 && (
+              <Select
+                ref={element ? selectedControl : undefined}
+                aria-label={t("slides.elements")}
+                value={element?.id ?? slide.id}
+                onValueChange={(id) =>
+                  select({
+                    slide: slide.id,
+                    element: id === slide.id ? undefined : id,
+                  })
+                }
+                search={{
+                  label: t("slides.findElement"),
+                  empty: t("common.noMatches"),
+                }}
+                options={[
+                  { value: slide.id, label: t("slides.whole") },
+                  ...slide.elements.map((entry) =>
+                    elementChoice(entry, changed(entry), t),
+                  ),
+                ]}
+              />
+            )}
             {element ? (
               <ElementInspector
                 key={element.id}
@@ -385,7 +387,7 @@ export function SlideStudio({
               />
             )}
             {handoff.status}
-          </div>
+          </RecordGroup>
         </div>
       )}
     </PanelSection>

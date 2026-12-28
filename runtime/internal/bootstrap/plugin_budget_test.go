@@ -78,7 +78,7 @@ func TestInstalledPluginMaximumReplySurvivesOriginalKeyLookup(t *testing.T) {
 	installed := poMCPActivate(r, directory)
 	r.awaitBackend(installed.ID, protocol.BackendRunning)
 	discovery := r.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
-	client := connectRunObserver(t, r.Instance, discovery.ServerInfo)
+	client := connectRuntimeHTTP(t, r.Instance, 0)
 	request := installationCall(installed, name, method.Method().Name(), "{}")
 	doc, err := client.GetPluginContract(ctx, protocol.GetPluginContractRequest{Source: request.Source})
 	if err != nil || len(doc.Signatures) != 1 {

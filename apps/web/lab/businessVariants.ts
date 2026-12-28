@@ -2,7 +2,6 @@ import type { ComponentProps } from "react";
 import type { AgentActivityDisclosure } from "@/ui/agent/index";
 import type { ComposerImageAttachment } from "@/features/composer/public/attachments";
 import type { DotTone } from "@/lib/tone";
-import type { AlertProps } from "@flame/ui";
 import type { LabVariant } from "./story";
 import { businessMessages as messages } from "./businessMessages";
 
@@ -139,30 +138,6 @@ export const attachmentVariants = [
 ] as const satisfies readonly (LabVariant & { id: AttachmentVariantId })[];
 
 export const launcherVariants = [{ id: "default", title: messages.variants.default }] as const;
-
-export const dataVariants = {
-  ready: { id: "ready", title: messages.variants.ready },
-  loading: { id: "loading", title: messages.variants.loading },
-  empty: { id: "empty", title: messages.variants.empty },
-  failure: { id: "failure", title: messages.variants.failure },
-} as const;
-
-export const messageVariants = [
-  { id: "info", status: "accent", title: messages.variants.info },
-  { id: "warning", status: "warning", title: messages.variants.warning },
-  { id: "error", status: "danger", title: messages.variants.failure },
-  { id: "success", status: "success", title: messages.variants.success },
-] as const satisfies readonly (LabVariant & { status: AlertProps["status"] })[];
-
-export const fileVariants = [
-  { id: "default", title: messages.variants.default, path: "apps/web/src/App.tsx" },
-  {
-    id: "long",
-    title: messages.variants.long,
-    path: "apps/web/src/features/workspace/application/a-very-long-recorded-workspace-file-for-layout-inspection.ts",
-  },
-  { id: "unicode", title: messages.variants.unicode, path: "工作区/界面实验室/组件示例.tsx" },
-] as const;
 
 export function businessVariant<T extends LabVariant>(variants: readonly T[], id: string): T {
   const selected = variants.find((variant) => variant.id === id);

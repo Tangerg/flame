@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func (s *Handler) UsageReport(ctx context.Context, in protocol.UsageReportRequest) (*protocol.UsageReport, error) {
+func (s *handler) UsageReport(ctx context.Context, in protocol.UsageReportRequest) (*protocol.UsageReport, error) {
 	sessionID, err := optionalSessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -55,7 +55,7 @@ func (s *Handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 	if err != nil {
 		return nil, err
 	}
-	report, err := s.usage.Report(ctx, filter, limit, position)
+	report, err := s.Usage.Report(ctx, filter, limit, position)
 	if errors.Is(err, sessions.ErrUsageRange) {
 		return nil, protocol.ErrRangeInvalid
 	}

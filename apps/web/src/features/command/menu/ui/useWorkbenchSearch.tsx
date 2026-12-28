@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useMemo } from "react";
-import { FileIcon, FileName, SessionResult } from "@flame/ui";
+import { FileResult, SessionResult } from "@flame/ui";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
@@ -140,12 +140,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const fileItems = (found ?? []).map(({ path }) => ({
     key: `file:${path}`,
     onSelect: (origin?: HTMLElement) => void openFile(path, origin),
-    children: (
-      <>
-        <FileIcon path={path} />
-        <FileName path={path} />
-      </>
-    ),
+    children: <FileResult path={path} />,
   }));
   const outcomes = !available
     ? t("runtime.connection.unavailable")

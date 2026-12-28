@@ -3,10 +3,8 @@ import { Activity, Suspense, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { ChoiceList, ChoiceOption, SkeletonList } from "@flame/ui";
-import { Chip as ReferenceChip } from "@/ui/index";
+import { ChoiceList, ChoiceOption, FilePath, SkeletonList } from "@flame/ui";
 import { TranscriptMark } from "@/ui/index";
-import { FilePath } from "@/ui/index";
 import { Gauge } from "@/ui/index";
 import { Loader } from "@/ui/index";
 import { SectionLabel } from "@/ui/index";
@@ -15,6 +13,7 @@ import {
   Switch,
   Input,
   Alert,
+  AttachmentChip,
   Chip,
   Tooltip,
   SegmentedControl,
@@ -159,14 +158,13 @@ function AtomsGallery() {
           controls={
             <FilterBar
               label="Memory controls"
-              search={
-                <SearchField
-                  aria-label="Search memory"
-                  placeholder="Recorded text or ID"
-                  value={search}
-                  onValueChange={setSearch}
-                />
-              }
+              search={{
+                label: "Search memory",
+                placeholder: "Recorded text or ID",
+                value: search,
+                onValueChange: setSearch,
+                clearLabel: "Clear search",
+              }}
               actions={
                 <Toolbar label="Memory actions">
                   <Tooltip>
@@ -400,13 +398,21 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="reference-chip-kbd">
         <div {...stylex.props(styles.row)}>
-          <ReferenceChip icon="file" onClick={noop} onRemove={noop} removeLabel="Remove">
+          <AttachmentChip
+            icon={iconGlyph("file")}
+            onOpen={noop}
+            remove={{ label: "Remove", onClick: noop }}
+          >
             main.go
-          </ReferenceChip>
-          <ReferenceChip icon="image">screenshot.png</ReferenceChip>
-          <ReferenceChip icon="alert" failed onRemove={noop} removeLabel="Remove">
+          </AttachmentChip>
+          <AttachmentChip icon={iconGlyph("image")}>screenshot.png</AttachmentChip>
+          <AttachmentChip
+            icon={iconGlyph("alert")}
+            failed
+            remove={{ label: "Remove", onClick: noop }}
+          >
             Couldn’t read notes.png
-          </ReferenceChip>
+          </AttachmentChip>
           <Kbd>⌘</Kbd>
           <Kbd>K</Kbd>
         </div>

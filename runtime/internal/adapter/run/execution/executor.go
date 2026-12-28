@@ -10,7 +10,6 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -50,8 +49,7 @@ type originalToolResults interface {
 }
 
 type InteractionExecutorConfig struct {
-	Admission              framehost.Admission
-	RequirePlugins         func(context.Context, []plugin.Dependency) error
+	Framework              framehost.Host
 	Lifetime               context.Context
 	ExecutionTrees         executionJournal
 	OriginalToolResults    originalToolResults
@@ -79,15 +77,14 @@ type InteractionExecutor struct {
 }
 
 func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecutor, error) {
-	if !config.Admission.Valid() {
-		return nil, errors.New("execution: installation admission is required")
+	if !config.Framework.Valid() {
+		return nil, errors.New("execution: plugin host is required")
 	}
 	for _, capability := range []struct {
 		name  string
 		value any
 	}{
 		{name: "lifetime", value: config.Lifetime},
-		{name: "plugin release requirement", value: config.RequirePlugins},
 		{name: "execution tree store", value: config.ExecutionTrees},
 		{name: "chat resolver", value: config.ChatResolver},
 		{name: "model composition", value: config.CallComposition},

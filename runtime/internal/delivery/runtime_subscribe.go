@@ -24,7 +24,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) WatchRuntime(ctx context.Context, request protocol.WatchRuntimeRequest) (*protocol.CatalogStart, iter.Seq2[protocol.CatalogEvent, error], error) {
+func (s *handler) WatchRuntime(ctx context.Context, request protocol.WatchRuntimeRequest) (*protocol.CatalogStart, iter.Seq2[protocol.CatalogEvent, error], error) {
 	interests, err := s.catalogInterests(ctx, request.Topics)
 	if err != nil {
 		return nil, nil, err
@@ -82,7 +82,7 @@ func closeWatchers(watchers []io.Closer) error {
 	return err
 }
 
-func (s *Handler) catalogInterests(ctx context.Context, topics []protocol.Topic) ([]catalogInterest, error) {
+func (s *handler) catalogInterests(ctx context.Context, topics []protocol.Topic) ([]catalogInterest, error) {
 	if len(topics) == 0 || len(topics) > protocol.MaxSubscriptionTopics {
 		return nil, protocol.ErrTopicInvalid
 	}
@@ -114,7 +114,7 @@ func (s *Handler) catalogInterests(ctx context.Context, topics []protocol.Topic)
 			return nil, protocol.ErrTopicInvalid
 		}
 		if topic.WorkspaceID != "" {
-			root, err := s.workspaceDiscovery.Require(ctx, topic.WorkspaceID)
+			root, err := s.WorkspaceDiscovery.Require(ctx, topic.WorkspaceID)
 			if err != nil {
 				return nil, protocol.ErrTopicInvalid
 			}
@@ -139,7 +139,7 @@ func (s *Handler) catalogInterests(ctx context.Context, topics []protocol.Topic)
 	return interests, nil
 }
 
-func (s *Handler) checkCatalogSource(ctx context.Context, source protocol.Source) error {
+func (s *handler) checkCatalogSource(ctx context.Context, source protocol.Source) error {
 	if !componentAllowsSource(ctx, source) {
 		return protocol.ErrTopicInvalid
 	}
@@ -147,19 +147,19 @@ func (s *Handler) checkCatalogSource(ctx context.Context, source protocol.Source
 	if err != nil {
 		return protocol.ErrTopicInvalid
 	}
-	err = s.plugins.CheckActive(ctx, parsed)
+	err = s.Plugins.CheckActive(ctx, parsed)
 	if errors.Is(err, plugin.ErrNotFound) || errors.Is(err, plugin.ErrStale) || errors.Is(err, plugin.ErrUnavailable) {
 		return protocol.ErrTopicInvalid
 	}
 	return err
 }
 
-func (s *Handler) inCatalogSession(ctx context.Context, topic protocol.Topic, sessionID string) (bool, error) {
+func (s *handler) inCatalogSession(ctx context.Context, topic protocol.Topic, sessionID string) (bool, error) {
 	id, err := identity.ParseSession(sessionID)
 	if err != nil {
 		return false, protocol.ErrTopicInvalid
 	}
-	info, err := s.sessions.Info(ctx, id)
+	info, err := s.Sessions.Info(ctx, id)
 	if err != nil {
 		return false, err
 	}
@@ -171,7 +171,7 @@ func matchesSessionScope(topic protocol.Topic, scope invalidation.SessionScope) 
 		(topic.ProjectID == "" || topic.ProjectID == scope.ProjectID.String())
 }
 
-func (s *Handler) catalogWatchers(ctx context.Context, subscription *runtimeSubscription, fail func(error)) ([]io.Closer, error) {
+func (s *handler) catalogWatchers(ctx context.Context, subscription *runtimeSubscription, fail func(error)) ([]io.Closer, error) {
 	var scopes []workspaceapp.WatchScope
 	positions := make(map[string]int)
 	var watchers []io.Closer
@@ -194,7 +194,7 @@ func (s *Handler) catalogWatchers(ctx context.Context, subscription *runtimeSubs
 			if interest.topic.Name == protocol.TopicHooks {
 				resource = workspaceapp.AuthoredHooks
 			}
-			watcher, err := s.workspaceAuthoredWatch.Watch(roots, []workspaceapp.AuthoredResource{resource}, func(workspaceapp.AuthoredResource) {
+			watcher, err := s.WorkspaceAuthoredWatch.Watch(roots, []workspaceapp.AuthoredResource{resource}, func(workspaceapp.AuthoredResource) {
 				s.runtimeEvents.publishTo(subscription, i, nil)
 			}, fail)
 			if err != nil {
@@ -204,7 +204,7 @@ func (s *Handler) catalogWatchers(ctx context.Context, subscription *runtimeSubs
 		}
 	}
 	if len(scopes) > 0 {
-		watcher, err := s.workspaceWatch.Watch(scopes, func(change workspaceapp.ObservationChange) {
+		watcher, err := s.WorkspaceWatch.Watch(scopes, func(change workspaceapp.ObservationChange) {
 			if i, ok := positions[change.Key]; ok {
 				s.runtimeEvents.publishTo(subscription, i, change.Paths)
 			}
@@ -218,7 +218,7 @@ func (s *Handler) catalogWatchers(ctx context.Context, subscription *runtimeSubs
 	// Never acknowledge an observation of the replacement.
 	for _, interest := range subscription.interests {
 		if interest.root != "" {
-			if _, err := s.workspaceDiscovery.Require(ctx, interest.topic.WorkspaceID); err != nil {
+			if _, err := s.WorkspaceDiscovery.Require(ctx, interest.topic.WorkspaceID); err != nil {
 				return watchers, err
 			}
 		}
@@ -226,7 +226,7 @@ func (s *Handler) catalogWatchers(ctx context.Context, subscription *runtimeSubs
 	return watchers, nil
 }
 
-func (s *Handler) consumeCatalog(ctx context.Context, subscription *runtimeSubscription, failures <-chan error, yield func(protocol.CatalogEvent, error) bool) error {
+func (s *handler) consumeCatalog(ctx context.Context, subscription *runtimeSubscription, failures <-chan error, yield func(protocol.CatalogEvent, error) bool) error {
 	var dayBoundary <-chan time.Time
 	var timer *time.Timer
 	if slices.ContainsFunc(subscription.interests, func(i catalogInterest) bool { return i.topic.Name == protocol.TopicBackground }) {
@@ -285,7 +285,7 @@ func (s *Handler) consumeCatalog(ctx context.Context, subscription *runtimeSubsc
 	}
 }
 
-func (s *Handler) recheckCatalog(ctx context.Context, subscription *runtimeSubscription) error {
+func (s *handler) recheckCatalog(ctx context.Context, subscription *runtimeSubscription) error {
 	err := s.checkCatalogAccess(ctx, subscription.interests)
 	if errors.Is(err, protocol.ErrTopicInvalid) {
 		return protocol.NewFailure(protocol.ErrForbidden, "the subscription is no longer authorized", err)
@@ -293,7 +293,7 @@ func (s *Handler) recheckCatalog(ctx context.Context, subscription *runtimeSubsc
 	return err
 }
 
-func (s *Handler) checkCatalogAccess(ctx context.Context, interests []catalogInterest) error {
+func (s *handler) checkCatalogAccess(ctx context.Context, interests []catalogInterest) error {
 	for _, i := range interests {
 		if source := i.topic.Source; source != nil {
 			if err := s.checkCatalogSource(ctx, *source); err != nil {

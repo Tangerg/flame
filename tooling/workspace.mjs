@@ -26,7 +26,7 @@ import {
   workspaces,
 } from "./npm-workspaces.mjs";
 
-const runtimeBindings = "sdk/go/protocol/runtime_capability.generated.go";
+const runtimeDescriptors = "sdk/go/protocol/runtime_capability.generated.go";
 const wireRevision = "sdk/go/protocol/version.generated.go";
 const wireValidator = "sdk/go/protocol/wire_constraints.generated.go";
 const wireEnumVocabulary = "sdk/go/protocol/wire_enums.generated.go";
@@ -39,19 +39,18 @@ async function generateRuntimeContract(repository, env) {
     const validator = join(sourceRoot, wireValidator);
     const enumVocabulary = join(sourceRoot, wireEnumVocabulary);
     const overlay = join(temporary, "sources.json");
-    // The previous bindings may reference request and reply types that no
-    // longer exist. Only downstream generators consume the method catalog.
-    const methods = join(temporary, "methods.go");
+    // Do not compile the previous projections into their own generator.
+    const descriptors = join(temporary, "descriptors.go");
     const revision = join(temporary, "revision.go");
     await writeFile(revision, 'package protocol\nconst Version = ""\n');
     await writeFile(
-      methods,
-      'package protocol\nimport frame "github.com/Tangerg/frame/sdk/go"\nvar runtimeMethods []func() (frame.Method, error)\n',
+      descriptors,
+      "package protocol\nvar runtimeDescriptors map[string]string\n",
     );
     const inputs = {
       [join(sourceRoot, wireRevision)]: revision,
       [validator]: "",
-      [join(sourceRoot, runtimeBindings)]: methods,
+      [join(sourceRoot, runtimeDescriptors)]: descriptors,
       [join(sourceRoot, "sdk/go/plugin/backend/unit.go")]: "",
     };
     await writeFile(
@@ -61,7 +60,7 @@ async function generateRuntimeContract(repository, env) {
           [join(sourceRoot, wireRevision)]: revision,
           [validator]: "",
           [enumVocabulary]: "",
-          [join(sourceRoot, runtimeBindings)]: "",
+          [join(sourceRoot, runtimeDescriptors)]: "",
           [join(sourceRoot, "sdk/go/protocol/runtime_capability.go")]: "",
         },
       }),
@@ -146,7 +145,7 @@ async function generateRuntimeContract(repository, env) {
       temporary,
       { ...env, GOWORK: "off", GOPROXY: "off" },
     );
-    // The backend descriptors consume the Runtime methods just generated above.
+    // The Node backend projects the same admitted descriptors as the Go backend.
     await writeFile(overlay, JSON.stringify({ Replace: {} }));
     go(
       [
@@ -270,8 +269,8 @@ export async function checkGenerated() {
     );
     // One generation must also repair the downstream Node descriptors.
     await writeFile(
-      join(scratch, runtimeBindings),
-      "package protocol\n\nvar runtimeMethods []RemovedWireMethod\n",
+      join(scratch, runtimeDescriptors),
+      "package protocol\n\nvar runtimeDescriptors []RemovedWireDescriptor\n",
     );
     const discoverySample = join(
       scratch,

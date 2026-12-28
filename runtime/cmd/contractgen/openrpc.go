@@ -108,9 +108,9 @@ func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet) openrpcMethod {
 		Name:           meta.Name.String(),
 		ParamStructure: "by-name",
 		Params:         []openrpcParam{},
-		Kind:           meta.Kind.String(),
-		Operation:      meta.Operation.String(),
-		Idempotency:    meta.Idempotency.String(),
+		Kind:           meta.Kind().String(),
+		Operation:      meta.Operation().String(),
+		Idempotency:    meta.Idempotency().String(),
 		Pagination:     meta.Pagination.String(),
 		Features:       meta.Features(),
 		Capabilities:   capabilityRowsFor(meta),
@@ -123,7 +123,7 @@ func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet) openrpcMethod {
 			Schema:   external(requestPropertySchema(set, requestFrame, meta.Params, field.Name)),
 		})
 	}
-	if meta.Idempotency.Replays() {
+	if meta.Idempotency().Replays() {
 		command := external(set.walk(reflect.TypeFor[protocol.CommandIn]()))
 		method.Params = append(method.Params, openrpcParam{
 			Name: protocol.CommandMember, Required: meta.RequiresCommand(), Schema: command,
@@ -133,12 +133,9 @@ func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet) openrpcMethod {
 			method.RequestFrame.Required = append(method.RequestFrame.Required, protocol.CommandMember)
 		}
 	}
-	result := &wiregen.Schema{Type: wiregen.SchemaTypeObject, UnevaluatedProps: new(false)}
-	if meta.Result != nil {
-		result = set.walk(meta.Result)
-		if meta.ResultNullable {
-			result = &wiregen.Schema{AnyOf: []*wiregen.Schema{result, {Type: wiregen.SchemaTypeNull}}}
-		}
+	result := set.walk(meta.Result)
+	if meta.ResultNullable {
+		result = &wiregen.Schema{AnyOf: []*wiregen.Schema{result, {Type: wiregen.SchemaTypeNull}}}
 	}
 	if meta.ReturnsDecision() {
 		decision := &wiregen.Schema{

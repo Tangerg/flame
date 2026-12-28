@@ -12,10 +12,10 @@ import (
 )
 
 func (e *Endpoint) CaptureRoots(paths []string) (*operation.ReadGrant, error) {
-	return e.target.workspaceDiscovery.CaptureRoots(paths)
+	return e.target.WorkspaceDiscovery.CaptureRoots(paths)
 }
 
-func (s *Handler) ResolveWorkspace(ctx context.Context, in protocol.ResolveWorkspaceRequest) (*protocol.Workspace, error) {
+func (s *handler) ResolveWorkspace(ctx context.Context, in protocol.ResolveWorkspaceRequest) (*protocol.Workspace, error) {
 	locator := in.Locator
 	switch locator.Kind {
 	case protocol.LocatorDefault:
@@ -36,7 +36,7 @@ func (s *Handler) ResolveWorkspace(ctx context.Context, in protocol.ResolveWorks
 	default:
 		return nil, protocol.ErrInvalidParams
 	}
-	resolved, err := s.workspaceDiscovery.Resolve(ctx, locator.RootID, locator.Path)
+	resolved, err := s.WorkspaceDiscovery.Resolve(ctx, locator.RootID, locator.Path)
 	if err != nil {
 		return nil, wireWorkspaceError(err)
 	}
@@ -44,12 +44,12 @@ func (s *Handler) ResolveWorkspace(ctx context.Context, in protocol.ResolveWorks
 	return &out, err
 }
 
-func (s *Handler) ListWorkspaces(ctx context.Context, in protocol.ListWorkspacesRequest) (*protocol.Page[protocol.Workspace], error) {
+func (s *handler) ListWorkspaces(ctx context.Context, in protocol.ListWorkspacesRequest) (*protocol.Page[protocol.Workspace], error) {
 	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.workspaceDiscovery.Workspaces(ctx, in.ProjectID, in.WorkspaceID, position, limit)
+	page, err := s.WorkspaceDiscovery.Workspaces(ctx, in.ProjectID, in.WorkspaceID, position, limit)
 	if err != nil {
 		return nil, wireWorkspaceError(wirePageError(err))
 	}
@@ -63,7 +63,7 @@ func (s *Handler) ListWorkspaces(ctx context.Context, in protocol.ListWorkspaces
 	return protocol.NewPageWithCursor(out, s.pageCursor(ctx, page.NextCursor)), nil
 }
 
-func (s *Handler) presentWorkspace(ctx context.Context, value workspaceapp.Summary) (protocol.Workspace, error) {
+func (s *handler) presentWorkspace(ctx context.Context, value workspaceapp.Summary) (protocol.Workspace, error) {
 	id, path := value.Workspace.ID(), value.Workspace.Path()
 	name := filepath.Base(path)
 	out := protocol.Workspace{
@@ -83,7 +83,7 @@ func (s *Handler) presentWorkspace(ctx context.Context, value workspaceapp.Summa
 	if operation.GrantFrom(ctx) != nil {
 		out.Root.HostPath = ""
 	} else {
-		state, err := s.taskWorktrees.Classify(value.Workspace)
+		state, err := s.TaskWorktrees.Classify(value.Workspace)
 		if err != nil {
 			return protocol.Workspace{}, err
 		}
@@ -97,7 +97,7 @@ func (s *Handler) presentWorkspace(ctx context.Context, value workspaceapp.Summa
 				out.State = protocol.WorkspaceUnavailable
 			}
 		}
-		out.IsolationAvailable = s.features.isolation && out.State == protocol.WorkspaceReady
+		out.IsolationAvailable = s.IsolationAvailable && out.State == protocol.WorkspaceReady
 	}
 	out.Version = fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s/%s/%s/%s/%t/%d/%d", id, out.Kind, out.State, out.RepositoryID, out.IsolationAvailable, out.SessionCount, value.LastActiveAt.UnixNano())))
 	return out, nil

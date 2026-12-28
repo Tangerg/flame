@@ -54,7 +54,7 @@ func (o *CallComposition) hold(ctx context.Context) (*heldExchange, error) {
 	for _, source := range slices.Concat(observers, inputs) {
 		held.releases = append(held.releases, source.Dependency())
 	}
-	err = o.admission.Admit(ctx, func(ctx context.Context) error {
+	err = o.calls.framework.Admission().Admit(ctx, func(ctx context.Context) error {
 		if err := plugins.RequireReleasesUnder(ctx, o.calls.framework, held.releases); err != nil {
 			return err
 		}

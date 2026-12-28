@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewRequest) (*protocol.ApprovalPreview, error) {
+func (s *handler) PreviewApproval(ctx context.Context, in protocol.PreviewRequest) (*protocol.ApprovalPreview, error) {
 	if len(in.Arguments) == 0 && in.RememberID == "" {
 		return nil, protocol.ErrInvalidParams
 	}
@@ -68,7 +68,7 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 		}
 	}
 	if in.RememberID != "" {
-		options, err := rememberChoices(s.approvals, row, initial, proposal(row, initial).Digest)
+		options, err := rememberChoices(s.Approvals, row, initial, proposal(row, initial).Digest)
 		if err != nil {
 			return nil, err
 		}
@@ -81,7 +81,7 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 		if value.Scope == "" {
 			return nil, protocol.ErrRememberForbidden
 		}
-		review, err := s.approvals.PrepareRule(ctx, prompt.Remember(row.Set.Root.SessionID(), row.Set.WorkspaceID, arguments, value.Scope, decision))
+		review, err := s.Approvals.PrepareRule(ctx, prompt.Remember(row.Set.Root.SessionID(), row.Set.WorkspaceID, arguments, value.Scope, decision))
 		if errors.Is(err, approval.ErrSourceAuthorityChanged) {
 			return nil, protocol.ErrProposalChanged
 		}
@@ -93,20 +93,20 @@ func (s *Handler) PreviewApproval(ctx context.Context, in protocol.PreviewReques
 		}
 		reply.Rule = new(presentRuleSpec(review.Candidate))
 		reply.Conflicts = append(reply.Conflicts, review.Conflicts...)
-	} else if err := s.approvals.CheckSource(ctx, prompt.Tool); err != nil {
+	} else if err := s.Approvals.CheckSource(ctx, prompt.Tool); err != nil {
 		if errors.Is(err, approval.ErrSourceAuthorityChanged) {
 			return nil, protocol.ErrProposalChanged
 		}
 		return nil, err
 	}
-	staged, err := s.runs.StagePreview(ctx, value)
+	staged, err := s.Runs.StagePreview(ctx, value)
 	if errors.Is(err, runs.ErrInterruptNotOpen) {
 		return nil, protocol.ErrRequestClosed
 	}
 	if err != nil {
 		return nil, err
 	}
-	reply.Preview = s.views.approvalPreview(ctx, in.Condition, staged)
+	reply.Preview = s.actions.approvalPreview(ctx, in.Condition, staged)
 	return reply, nil
 }
 
@@ -129,16 +129,16 @@ func requireAnswerAction(action protocol.Action, condition string) error {
 	return nil
 }
 
-func (v *sessionViews) approvalPreview(ctx context.Context, condition string, value runs.ApprovalPreview) protocol.Preview {
-	return v.preview(ctx, RequestsPreview, value.ID, value.ExpiresAt, condition, value.ItemID.String(), value.ProposalDigest, string(value.Decision), string(value.Scope))
+func (key actionKey) approvalPreview(ctx context.Context, condition string, value runs.ApprovalPreview) protocol.Preview {
+	return key.preview(ctx, RequestsPreview, value.ID, value.ExpiresAt, condition, value.ItemID.String(), value.ProposalDigest, string(value.Decision), string(value.Scope))
 }
 
-func (s *Handler) confirmedApproval(ctx context.Context, row sessions.RequestRow, condition string, answer protocol.Answer) (runs.ApprovalPreview, error) {
+func (s *handler) confirmedApproval(ctx context.Context, row sessions.RequestRow, condition string, answer protocol.Answer) (runs.ApprovalPreview, error) {
 	preview := answer.Preview
 	if !preview.ExpiresAt.After(time.Now()) {
 		return runs.ApprovalPreview{}, protocol.ErrPreviewExpired
 	}
-	captured, err := s.runs.ApprovalPreview(ctx, preview.ID)
+	captured, err := s.Runs.ApprovalPreview(ctx, preview.ID)
 	if errors.Is(err, runs.ErrPreviewChanged) {
 		return runs.ApprovalPreview{}, protocol.ErrPreviewChanged
 	}
@@ -150,7 +150,7 @@ func (s *Handler) confirmedApproval(ctx context.Context, row sessions.RequestRow
 	}
 	if captured.ItemID != row.Request.Item.ID() || captured.RootRunID != row.Set.Root.ID() ||
 		captured.SetVersion != row.Set.Root.RequestVersion || captured.Decision != approval.Decision(answer.Decision) ||
-		!samePreview(s.views.approvalPreview(ctx, condition, captured), *preview) {
+		!samePreview(s.actions.approvalPreview(ctx, condition, captured), *preview) {
 		return runs.ApprovalPreview{}, protocol.ErrPreviewChanged
 	}
 	arguments, err := row.Request.Approval.EffectiveArguments(captured.EditedArguments)

@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"database/sql/driver"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -12,15 +11,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	modernsqlite "modernc.org/sqlite"
 )
 
 const (
 	sessionMutationKey  = "original-session-mutation"
 	mutatedSessionTitle = "Original command title"
 	laterSessionTitle   = "Later session title"
-	sessionAckWrite     = "receipt write"
-	sessionAckCommitted = "receipt commit"
 )
 
 type sessionMutationCrashInput struct {
@@ -33,14 +29,6 @@ func TestSessionMutationAcknowledgementCrashHelper(t *testing.T) {
 	if cut == "" {
 		return
 	}
-	if cut == sessionAckWrite {
-		if err := modernsqlite.RegisterScalarFunction("test_crash_session_mutation_ack", 0, func(_ *modernsqlite.FunctionContext, _ []driver.Value) (driver.Value, error) {
-			os.Exit(commandCrashExit)
-			return nil, nil
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
 	encoded, err := os.ReadFile(os.Getenv("FLAME_TEST_SESSION_MUTATION_ACK_INPUT"))
 	if err != nil {
 		t.Fatal(err)
@@ -50,24 +38,13 @@ func TestSessionMutationAcknowledgementCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := decodeSessionMutationCrashInput(t, input)
-	host, api, stores := openProtocolRuntime(t, newReplyStub("unused"))
-	endpoint := host.Endpoint()
-	switch cut {
-	case sessionAckWrite:
-		questionCrashDatabase(t, os.Getenv("FLAME_HOME"), `CREATE TRIGGER session_mutation_ack_crash
-			BEFORE UPDATE OF payload ON idempotency_records BEGIN SELECT test_crash_session_mutation_ack(); END`)
-	case sessionAckCommitted:
-		endpoint, err = delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
-			Lifetime:         t.Context(),
-			IdempotencyStore: atomicReceiptCommitCrashStore{ReplayStore: stores.Idempotency},
-			ValidateStorage:  stores.ValidateDirectory,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-	default:
-		t.Fatalf("unknown mutation cut %q", cut)
+	stores := receiptCrashStores(t, sessionMutationKey, cut)
+	host := assembleTestRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("unused")))
+	if cut == receiptCommit {
+		observeReceiptCommit(t, host, sessionMutationKey, crashOnReceiptCommit)
 	}
+	serveProtocolRuntime(t, host)
+	endpoint := host.Endpoint()
 	result := endpoint.Invoke(t.Context(), input.Method, request, protocol.CommandOptions{IdempotencyKey: sessionMutationKey})
 	t.Fatalf("session mutation did not reach the acknowledgement cut: %+v", result.Failure)
 }
@@ -99,7 +76,7 @@ func decodeCrashRequest[T any](t *testing.T, data jsontext.Value) T {
 func TestSessionMutationAcknowledgementsSurviveProcessCrash(t *testing.T) {
 	for _, method := range []delivery.Name{delivery.SessionsUpdate, delivery.SessionsDelete, "history.restore"} {
 		t.Run(string(method), func(t *testing.T) {
-			for _, cut := range []string{sessionAckWrite, sessionAckCommitted} {
+			for _, cut := range []string{receiptWrite, receiptCommit} {
 				t.Run(cut, func(t *testing.T) { testSessionMutationAcknowledgementCrash(t, method, cut) })
 			}
 		})
@@ -144,8 +121,8 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 		t.Fatal(err)
 	}
 	requireCrash(t, "TestSessionMutationAcknowledgementCrashHelper", "FLAME_TEST_SESSION_MUTATION_ACK_CUT="+cut, "FLAME_TEST_SESSION_MUTATION_ACK_INPUT="+path)
-	if cut == sessionAckWrite {
-		questionCrashDatabase(t, home, "DROP TRIGGER session_mutation_ack_crash")
+	if cut == receiptWrite {
+		questionCrashDatabase(t, home, "DROP TRIGGER receipt_write_crash")
 	}
 
 	restarted, api, _ := openProtocolRuntime(t, newReplyStub("unused"))
@@ -158,7 +135,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 			t.Fatalf("Session grants after %s: %+v, %v, want %d", method, rules, err, want)
 		}
 	}
-	if cut == sessionAckWrite {
+	if cut == receiptWrite {
 		checkGrants(1)
 		current, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: original.ID})
 		if err != nil || current.Title != original.Title || current.Version != original.Version {

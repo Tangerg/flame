@@ -16,12 +16,12 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-func (s *Handler) openRealm(ctx context.Context, in protocol.OpenRealmRequest) (*protocol.RealmOpened, error) {
+func (s *handler) openRealm(ctx context.Context, in protocol.OpenRealmRequest) (*protocol.RealmOpened, error) {
 	var resume *framehost.RealmID
 	if in.ResumeRealmID != "" {
 		resume = new(framehost.RealmID(in.ResumeRealmID))
 	}
-	value, err := s.pluginBrowser.Open(ctx, pluginbrowser.OpenRequest{OperationID: operation.Identity(ctx), ResumeToken: in.ResumeToken, Resume: resume})
+	value, err := s.PluginBrowser.Open(ctx, pluginbrowser.OpenRequest{OperationID: operation.Identity(ctx), ResumeToken: in.ResumeToken, Resume: resume})
 	if err != nil {
 		return nil, browserError(err)
 	}
@@ -32,7 +32,7 @@ func (s *Handler) openRealm(ctx context.Context, in protocol.OpenRealmRequest) (
 	}}, nil
 }
 
-func (s *Handler) acquireComponent(ctx context.Context, in protocol.AcquireComponentRequest) (*protocol.Use, error) {
+func (s *handler) acquireComponent(ctx context.Context, in protocol.AcquireComponentRequest) (*protocol.Use, error) {
 	installation, digest, err := parseInstallationRelease(in.InstallationID, in.Release)
 	if err != nil {
 		return nil, err
@@ -53,7 +53,7 @@ func (s *Handler) acquireComponent(ctx context.Context, in protocol.AcquireCompo
 	if err := s.verifyComponentContext(ctx, in.InstallationID, target); err != nil {
 		return nil, err
 	}
-	value, err := s.pluginBrowser.Acquire(ctx, pluginbrowser.ComponentRequest{
+	value, err := s.PluginBrowser.Acquire(ctx, pluginbrowser.ComponentRequest{
 		Command: framebrowser.CommandID(in.Command), Realm: framehost.RealmID(in.RealmID),
 		Installation: installation, Digest: digest, Component: component, Context: target}, parent)
 	if err != nil {
@@ -62,7 +62,7 @@ func (s *Handler) acquireComponent(ctx context.Context, in protocol.AcquireCompo
 	return &protocol.Use{Context: protocol.ComponentContext(value.Effective), Acquired: wireAcquiredUse(value.Acquired)}, nil
 }
 
-func (s *Handler) verifyComponentContext(ctx context.Context, installation string, target pluginbrowser.ComponentContext) error {
+func (s *handler) verifyComponentContext(ctx context.Context, installation string, target pluginbrowser.ComponentContext) error {
 	switch target.Scope {
 	case extension.ComponentScopeClient:
 		if target.ClientID != "" {
@@ -73,13 +73,13 @@ func (s *Handler) verifyComponentContext(ctx context.Context, installation strin
 			return nil
 		}
 	case extension.ComponentScopeWorkspace:
-		if _, err := s.workspaceDiscovery.Require(ctx, target.WorkspaceID); err == nil {
+		if _, err := s.WorkspaceDiscovery.Require(ctx, target.WorkspaceID); err == nil {
 			return nil
 		}
 	case extension.ComponentScopeFile:
 		root, err := s.fileRoot(ctx, target.WorkspaceID, target.Path)
 		if err == nil && target.Version != "" {
-			_, err = s.workspaceFiles.Read(ctx, root, workspace.FileReadPlan{Path: target.Path, Version: target.Version, Mode: workspace.VerifyFile})
+			_, err = s.WorkspaceFiles.Read(ctx, root, workspace.FileReadPlan{Path: target.Path, Version: target.Version, Mode: workspace.VerifyFile})
 			if s.verifyFileRead(ctx, target.WorkspaceID, err) == nil {
 				return nil
 			}
@@ -89,7 +89,7 @@ func (s *Handler) verifyComponentContext(ctx context.Context, installation strin
 		if err != nil {
 			return protocol.ErrComponentInvalid
 		}
-		session, err := s.sessions.Info(ctx, id)
+		session, err := s.Sessions.Info(ctx, id)
 		if err == nil && session.HistoryID == target.HistoryID {
 			return nil
 		}
@@ -107,10 +107,10 @@ func (s *Handler) verifyComponentContext(ctx context.Context, installation strin
 	return protocol.ErrComponentInvalid
 }
 
-func (s *Handler) sealRealm(ctx context.Context, in protocol.SealRealmRequest) (*protocol.RealmClosure, error) {
-	end := s.pluginBrowser.Seal
+func (s *handler) sealRealm(ctx context.Context, in protocol.SealRealmRequest) (*protocol.RealmClosure, error) {
+	end := s.PluginBrowser.Seal
 	if in.DocumentDestroyed {
-		end = s.pluginBrowser.DocumentDestroyed
+		end = s.PluginBrowser.DocumentDestroyed
 	}
 	outstanding, err := end(ctx, framehost.RealmID(in.RealmID))
 	if err != nil {
@@ -147,8 +147,8 @@ func wireAcquiredUse(value framebrowser.AcquiredUse) protocol.PluginBrowserAcqui
 	return protocol.PluginBrowserAcquiredUse{ID: value.ID, Owner: protocol.PluginBrowserExitScope(value.Owner), Objects: value.Objects}
 }
 
-func (s *Handler) ListRetention(ctx context.Context, in protocol.ListRetentionRequest) (*protocol.Page[protocol.Retention], error) {
-	retained, err := s.pluginBrowser.Retained(ctx)
+func (s *handler) ListRetention(ctx context.Context, in protocol.ListRetentionRequest) (*protocol.Page[protocol.Retention], error) {
+	retained, err := s.PluginBrowser.Retained(ctx)
 	if err != nil {
 		return nil, err
 	}

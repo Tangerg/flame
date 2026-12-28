@@ -23,16 +23,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-func (s *Handler) StartRun(ctx context.Context, in protocol.StartRunRequest) (*protocol.Started, error) {
-	evidence, err := s.admitRunCommand(ctx, runs.CommandStartOpening, func(command *runs.CommandIdentity) error {
-		return s.start(ctx, in, command)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return startAdmission(evidence)
-}
-
 func startAdmission(evidence operation.CommandEvidence) (*protocol.Started, error) {
 	input, err := inputAdmission(evidence)
 	if err != nil {
@@ -40,12 +30,12 @@ func startAdmission(evidence operation.CommandEvidence) (*protocol.Started, erro
 	}
 	return &protocol.Started{
 		SessionKey: protocol.SessionKey{SessionID: evidence.SessionID, HistoryID: evidence.HistoryID},
-		RunID:      evidence.RunID, UserItemID: input.UserItemID, Delivery: input,
+		RunID:      evidence.RunID, UserItemID: input.UserItemID, Delivery: *input,
 	}, nil
 }
 
-func (s *Handler) start(ctx context.Context, in protocol.StartRunRequest, identity *runs.CommandIdentity) error {
-	command := runs.StartCommand{Acceptance: identity}
+func (s *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, intent runs.CommandIdentity) error {
+	command := runs.StartCommand{Acceptance: &intent}
 	switch target := in.Target; target.Kind {
 	case protocol.StartNew:
 		if target.Opening == nil {
@@ -61,7 +51,7 @@ func (s *Handler) start(ctx context.Context, in protocol.StartRunRequest, identi
 		if err != nil {
 			return err
 		}
-		info, err := s.sessions.Info(ctx, id)
+		info, err := s.Sessions.Info(ctx, id)
 		if err != nil {
 			return wireSessionErr(err)
 		}
@@ -108,7 +98,7 @@ func (s *Handler) start(ctx context.Context, in protocol.StartRunRequest, identi
 			return err
 		}
 	}
-	if _, err := s.runOpenings.Start(opening, command); err != nil {
+	if _, err := s.RunOpenings.Start(opening, command); err != nil {
 		return wireRunStartErr(err)
 	}
 	return nil
@@ -156,7 +146,7 @@ func bindTrigger(command *runs.StartCommand, trigger protocol.Trigger) error {
 	return nil
 }
 
-func (s *Handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlock) ([]transcript.ContentBlock, error) {
+func (s *handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlock) ([]transcript.ContentBlock, error) {
 	input := make([]transcript.ContentBlock, len(blocks))
 	var bytes int64
 	for i, block := range blocks {

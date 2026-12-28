@@ -77,7 +77,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 		t.Fatalf("Runtime.Close returned before the original runner released its process: %v", err)
 	default:
 	}
-	pending, err := cfg.stores.Frame.Attempt(ctx, instanceID)
+	pending, err := cfg.stores.Frame().Attempt(ctx, instanceID)
 	if err != nil || pending.State() != framehost.AttemptApproved {
 		t.Fatalf("unproved exit lost original protection: %+v, %v", pending, err)
 	}
@@ -91,7 +91,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	if err := framework.WaitInstanceRetired(ctx, instanceID); err != nil {
 		t.Fatalf("retire original plugin backend: %v", err)
 	}
-	records, err := cfg.stores.Frame.Attempts(ctx)
+	records, err := cfg.stores.Frame().Attempts(ctx)
 	if err != nil || len(records) != 1 || records[0].Attempt.ID != pending.Attempt.ID || records[0].State() != framehost.AttemptReleased || !records[0].ExitProven() {
 		t.Fatalf("expected the original backend and its exact exit proof: %+v, %v", records, err)
 	}
@@ -133,13 +133,7 @@ func TestBlockedStdioPluginReleasesProcessAfterRestartAndDisable(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	api, err := pluginProtocolHandler(host, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := host.bindEndpoint(api.handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
-		t.Fatal(err)
-	}
+	api := bindTestEndpoint(t, host)
 	restarted := &poMCPRuntime{t: t, Instance: host, api: api}
 	defer restarted.close()
 	restartedPID := waitPluginPID(t, marker, firstPID, lifecycleWaitBudget(t))

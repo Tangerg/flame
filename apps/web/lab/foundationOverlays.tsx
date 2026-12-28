@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
@@ -8,6 +8,7 @@ import {
   FormDialog,
   FormField,
   Popover,
+  ReaderDialog,
   TextArea,
   Tooltip,
   Input,
@@ -72,6 +73,49 @@ export function PopoverExample({ variant, locale, observe }: LabExampleProps) {
         </Popover.Dialog>
       </Popover.Content>
     </Popover>
+  );
+}
+
+export function ReaderDialogExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const plain = variant === views.plain.id;
+  function change(next: boolean) {
+    if (next) setRefused(false);
+    setOpen(next);
+    observe("openChange", next);
+  }
+  return (
+    <>
+      <Button ref={trigger} aria-haspopup="dialog" onClick={() => change(true)}>
+        {copy.readerTitle}
+      </Button>
+      <ReaderDialog
+        open={open}
+        title={copy.readerTitle}
+        closeLabel={copy.close}
+        finalFocus={trigger}
+        onClose={() => change(false)}
+        source={plain ? undefined : "notes.txt"}
+        action={
+          variant === views.retry.id
+            ? {
+                label: copy.save,
+                failure: refused ? copy.readerFailure : undefined,
+                onClick: () => {
+                  observe("save", refused);
+                  if (refused) change(false);
+                  else setRefused(true);
+                },
+              }
+            : undefined
+        }
+      >
+        {plain ? copy.readerBody : copy.readerJournal}
+      </ReaderDialog>
+    </>
   );
 }
 

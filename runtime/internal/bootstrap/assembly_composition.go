@@ -242,8 +242,7 @@ func buildExecutionComposition(
 		Lifetime:               lifetime.context,
 		ExecutionTrees:         cfg.stores.ExecutorCheckpoints,
 		OriginalToolResults:    toolRuntime.toolResults,
-		Admission:              toolRuntime.admission,
-		RequirePlugins:         toolRuntime.requirePlugins,
+		Framework:              policy.framework.host,
 		BuildID:                cfg.buildID,
 		ChatResolver:           modelServices.chats,
 		CallComposition:        toolRuntime.callComposition,
@@ -259,7 +258,7 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Interaction executor: %w", err)
 	}
-	if err := cfg.stores.Admission.RegisterUseOwner(interactionExecutor.UseOwner()); err != nil {
+	if err := policy.framework.host.Admission().RegisterUseOwner(interactionExecutor.UseOwner()); err != nil {
 		return executionComposition{}, err
 	}
 	lifetime.executor = interactionExecutor

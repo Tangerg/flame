@@ -1,3 +1,4 @@
+import type { RuntimeAccess } from "@/features/connection/public/runtime";
 import { workspaceFilePath } from "@/lib/path";
 
 import { queryClient, replaceCachedRead } from "@/lib/queryClient";
@@ -16,7 +17,7 @@ const observedReads = new Set([
   WORKSPACE_CHECKOUT_KEY,
 ]);
 
-export function workspaceReadTargets(): WorkspaceReadTarget[] {
+function workspaceReadTargets(): WorkspaceReadTarget[] {
   const scopes = new Map<string, Set<string>>();
   for (const query of queryClient.getQueryCache().getAll()) {
     const [key, value] = query.queryKey;
@@ -37,14 +38,22 @@ export function workspaceReadTargets(): WorkspaceReadTarget[] {
     }));
 }
 
-export function subscribeWorkspaceReadTargets(onChange: () => void): () => void {
-  let previous = JSON.stringify(workspaceReadTargets());
-  return queryClient.getQueryCache().subscribe(() => {
-    const next = JSON.stringify(workspaceReadTargets());
-    if (next === previous) return;
-    previous = next;
-    onChange();
-  });
+// Capabilities and reads can both be present before this connection starts listening.
+export function subscribeWorkspaceReadTargets(
+  capabilities: RuntimeAccess["capabilities"],
+  update: (reads: readonly WorkspaceReadTarget[]) => void,
+): () => void {
+  if (!capabilities.hasCapability("fileWatch")) return () => {};
+  let previous: string | undefined;
+  const publish = () => {
+    const reads = workspaceReadTargets();
+    const key = JSON.stringify(reads);
+    if (previous === key) return;
+    previous = key;
+    update(reads);
+  };
+  publish();
+  return queryClient.getQueryCache().subscribe(publish);
 }
 
 export function installWorkspaceFocusRefresh(): () => void {

@@ -29,7 +29,7 @@ type itemSource struct {
 	Digest string `json:"digest"`
 }
 
-func (s *Handler) itemReference(ctx context.Context, key protocol.SessionKey, id string, part int, data []byte, mediaType, name string) (*protocol.Content, error) {
+func (s *handler) itemReference(ctx context.Context, key protocol.SessionKey, id string, part int, data []byte, mediaType, name string) (*protocol.Content, error) {
 	digest := protocol.ContentDigest(data)
 	token, err := s.signReference(ctx, itemContentPrefix, itemSource{SessionKey: key, ItemID: id, Part: part, Digest: digest})
 	if err != nil {
@@ -42,7 +42,7 @@ func (s *Handler) itemReference(ctx context.Context, key protocol.SessionKey, id
 	return &protocol.Content{Ref: token, SHA256: digest, Bytes: strconv.Itoa(len(data)), Purpose: purpose, MediaType: mediaType, Name: name}, nil
 }
 
-func (s *Handler) readItemContent(ctx context.Context, ref string) (operation.StagedContent, error) {
+func (s *handler) readItemContent(ctx context.Context, ref string) (operation.StagedContent, error) {
 	var empty operation.StagedContent
 	var source itemSource
 	if !s.openReference(ctx, itemContentPrefix, ref, &source) || !componentHistory(ctx, source.SessionKey, source.ItemID) {
@@ -57,7 +57,7 @@ func (s *Handler) readItemContent(ctx context.Context, ref string) (operation.St
 		return empty, ErrContentGone
 	}
 	value := operation.StagedContent{Ref: ref, Purpose: "result", SHA256: source.Digest}
-	item, found, err := s.queries.Item(ctx, id, source.HistoryID, itemID)
+	item, found, err := s.Queries.Item(ctx, id, source.HistoryID, itemID)
 	if err != nil && !errors.Is(err, sessions.ErrItemNotCommitted) {
 		if errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) {
 			return empty, ErrContentGone
@@ -75,7 +75,7 @@ func (s *Handler) readItemContent(ctx context.Context, ref string) (operation.St
 				blocks = body.Content
 			}
 		} else if errors.Is(err, sessions.ErrItemNotCommitted) {
-			input, err := s.queries.Input(ctx, id, source.HistoryID, itemID)
+			input, err := s.Queries.Input(ctx, id, source.HistoryID, itemID)
 			if err != nil {
 				if errors.Is(err, sessions.ErrInputUnavailable) || errors.Is(err, session.ErrNotFound) || errors.Is(err, sessions.ErrHistoryChanged) {
 					return empty, ErrContentGone

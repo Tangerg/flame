@@ -15,11 +15,8 @@ import (
 
 func New(t testing.TB, store *persistence.Bundle) *plugins.FrameworkDefinitions {
 	t.Helper()
-	if store == nil || !store.Frame.Valid() || !store.Admission.Valid() {
-		t.Fatal("pluginhost: original framework store is required")
-	}
 	host, err := framehost.New(context.Background(), framehost.Config{
-		Authority: store.Frame,
+		Authority: store.Frame(),
 		Drivers:   []framehost.Driver{refusalDriver{frame.LocalProcess}, refusalDriver{frame.BrowserJS}, refusalDriver{frame.StaticResource}},
 	})
 	if err != nil {
@@ -32,7 +29,7 @@ func New(t testing.TB, store *persistence.Bundle) *plugins.FrameworkDefinitions 
 			t.Error(err)
 		}
 	})
-	records, err := store.Frame.Installations(context.Background())
+	records, err := store.Installations.Recover(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +37,7 @@ func New(t testing.TB, store *persistence.Bundle) *plugins.FrameworkDefinitions 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := definitions.Restore(context.Background(), records, store.PluginReleases); err != nil {
+	if err := definitions.Restore(t.Context(), records, store.PluginReleases); err != nil {
 		t.Fatal(err)
 	}
 	return definitions

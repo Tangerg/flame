@@ -1,9 +1,8 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { type ComposerReference, type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
-  Facts,
   FormActions,
   Metadata,
   RecordGroup,
@@ -17,37 +16,32 @@ import {
   type Frame,
 } from "../contracts/content";
 import { type ElementView, type SlideView } from "../contracts/layouts";
-import type { DocumentRead } from "./types";
-import { label } from "./slides-presentation";
-import { selectionPreamble } from "./live";
+import { label, slideName } from "./slides-presentation";
+import type { ReferenceSource } from "./live";
 import { ChartFields } from "./slides-chart";
 import { FrameFields, RunField } from "./slides-fields";
 
 export function selectionReference(
-  document: DocumentRead,
   slide: SlideView,
   element: ElementView | undefined,
   t: Translate,
-): ComposerReference {
-  const name = [
-    document.document.title,
-    t("slides.slide", { number: slide.number }),
-    ...(element ? [label(element, t)] : []),
-  ]
-    .join(" · ")
-    .replace(/\s+/gu, " ")
-    .trim();
-  const text = [
-    ...selectionPreamble(document),
-    `Slide ${slide.number}${slide.name ? ` ${JSON.stringify(slide.name)}` : ""}: ${slide.id}`,
-    ...(element
-      ? [
-          `Element ${JSON.stringify(element.name)} (${element.kind}): ${element.id}`,
-        ]
-      : []),
-    "Read this exact revision with deliverables_read_slides. The current field values are its expect values.",
-  ].join("\n");
-  return { label: name, text };
+): ReferenceSource {
+  return {
+    object: element?.id ?? slide.id,
+    label: slideName(slide, t, element),
+    excerpt: element
+      ? label(element, t)
+      : slide.name || t("slides.slide", { number: slide.number }),
+    details: [
+      `Slide ${slide.number}${slide.name ? ` ${JSON.stringify(slide.name)}` : ""}: ${slide.id}`,
+      ...(element
+        ? [
+            `Element ${JSON.stringify(element.name)} (${element.kind}): ${element.id}`,
+          ]
+        : []),
+      "Read this exact revision with deliverables_read_slides. The current field values are its expect values.",
+    ],
+  };
 }
 
 export function editableTarget(event: KeyboardEvent): boolean {
@@ -91,12 +85,6 @@ export function ElementInspector({
   const savedLegend = original?.chart?.legendPosition;
   return (
     <RecordGroup>
-      <Facts
-        values={[
-          [t("slides.element"), t(`slides.kind.${element.kind}`)],
-          [t("slides.name"), element.name || null],
-        ]}
-      />
       {element.frameSource && element.frameSource !== "slide" && (
         <Metadata>{t(`slides.inherited.${element.frameSource}`)}</Metadata>
       )}
@@ -190,7 +178,6 @@ export function SlideInspector({
   const structural = editable && !dirty;
   return (
     <RecordGroup>
-      <Metadata>{t("slides.select")}</Metadata>
       {slide.notes.map((run, index) => {
         const savedText =
           saved?.notes.find((entry) => entry.id === run.id)?.text ?? run.text;

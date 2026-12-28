@@ -1,6 +1,8 @@
 import { useState, type ComponentProps, type MouseEventHandler, type ReactElement } from "react";
+import { Download } from "@flame/icons/react";
 import { ImageGallery, type ImageSource } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
+import { imageGalleryLabels } from "@/ui/imageLabels";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useMessageSave } from "@/features/chat/public/messageSave";
 import { MESSAGE_CONTENT_SELECTOR } from "@/features/chat/message/ui/messageContent";
@@ -75,6 +77,7 @@ function collectGallery(trigger: HTMLButtonElement, fallback: ImageSource): Gall
 export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: Props) {
   const { image: saveInlineImage } = useMessageSave();
   const t = useT();
+  const labels = imageGalleryLabels(t);
   const [gallery, setGallery] = useState<GalleryState | null>(null);
   const active = gallery?.items[gallery.index] ?? item;
   const activeLabel = active?.alt || active?.title || t("message.image.previewTitle");
@@ -133,26 +136,20 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
       }
       image={active}
       label={activeLabel}
-      labels={{
-        close: t("message.image.close"),
-        description: t("message.image.description"),
-        fit: t("message.image.fit"),
-        actualSize: t("message.media.centerActualSize"),
-        zoomIn: t("message.image.zoomIn"),
-        zoomOut: t("message.image.zoomOut"),
-      }}
+      labels={labels}
       navigation={
         gallery
           ? {
               index: gallery.index,
               count: gallery.items.length,
               onIndexChange: select,
-              previousLabel: t("message.image.previous"),
-              nextLabel: t("message.image.next"),
+              previousLabel: labels.previous,
+              nextLabel: labels.next,
             }
           : undefined
       }
-      download={{
+      action={{
+        icon: Download,
         label: t("message.image.download"),
         isPending: save.busy,
         onClick: download,

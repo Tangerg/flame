@@ -17,16 +17,12 @@ import type { MCPServer } from "@flame/runtime-client/wire";
 import { Plus, Server } from "@flame/icons/react";
 import {
   Announcement,
-  Button,
   ConfirmDialog,
   DialogPresence,
   Dropdown,
-  EmptyState,
-  FilterBar,
   Icon,
-  PinnedList,
+  SearchList,
   RecordGroup,
-  SearchField,
   useFocusReturn,
   SkeletonList,
   SplitButton,
@@ -145,31 +141,30 @@ function McpServersPane({
   const dialog = { context, settings, locale, finalFocus, t, onClose: close };
 
   return (
-    <PinnedList
-      controls={
-        <FilterBar
-          label={t("title")}
-          search={
-            <SearchField
-              ref={field}
-              aria-label={t("mcp.search")}
-              placeholder={t("mcp.search")}
-              clearLabel={t("common.clearSearch")}
-              value={search}
-              onValueChange={setSearch}
-            />
-          }
-          actions={
-            <AddServer
-              onAdd={open({ kind: ADD })}
-              onImport={(opener) => {
-                settings.beginImport(context);
-                open({ kind: IMPORT })(opener);
-              }}
-              t={t}
-            />
-          }
+    <SearchList
+      label={t("title")}
+      search={{
+        ref: field,
+        label: t("mcp.search"),
+        clearLabel: t("common.clearSearch"),
+        value: search,
+        onValueChange: setSearch,
+      }}
+      actions={
+        <AddServer
+          onAdd={open({ kind: ADD })}
+          onImport={(opener) => {
+            settings.beginImport(context);
+            open({ kind: IMPORT })(opener);
+          }}
+          t={t}
         />
+      }
+      empty={
+        shown?.length === 0 && {
+          icon: Server,
+          title: t(servers?.length ? "mcp.search.none" : "mcp.empty"),
+        }
       }
       feedback={[
         ...new Set([...state.commands.keys(), ...state.feedback.keys()]),
@@ -210,27 +205,7 @@ function McpServersPane({
         t={t}
         retry={() => setAttempt((count) => count + 1)}
       />
-      {shown?.length === 0 && (
-        <EmptyState
-          icon={Server}
-          size="compact"
-          title={t(servers?.length ? "mcp.search.none" : "mcp.empty")}
-          action={
-            Boolean(servers?.length) && (
-              <Button
-                variant="tertiary"
-                size="sm"
-                onClick={() => {
-                  setSearch("");
-                  field.current?.focus();
-                }}
-              >
-                {t("common.clearSearch")}
-              </Button>
-            )
-          }
-        />
-      )}
+
       {shown && shown.length > 0 && (
         <RecordGroup variant="list">
           {shown.map((server) => (
@@ -303,6 +278,6 @@ function McpServersPane({
           />
         )}
       </DialogPresence>
-    </PinnedList>
+    </SearchList>
   );
 }

@@ -47,6 +47,11 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
 - **Copy research reference** identifies the project document and its open
   revision. For a PDF, choose a preview first to include that rendering. In
   Project research, a page of the imported material leads to the same preview.
+- When you send a selection or a comment to the composer, hover over its
+  reference or press Down Arrow to read it. **Reference details** shows the
+  request and the exact revision. Press Escape to close the preview and
+  Enter on the reference to reopen the source. A spreadsheet reference shows
+  up to 200 cells in row order and links to the entire range.
 - Opening a document shows its latest preview. A link to an earlier preview
   takes you there directly. Select the pages covered by one verdict and enter your notes.
   Open **Page overview** to jump to a page. A check marks a page reviewed
@@ -65,6 +70,12 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
   `'Q1 revenue'!$B$3`. Press Enter to select it or Escape to keep your place.
   A link to the selection opens the whole range. A reference in a message
   also keeps the revision from which you selected the cells.
+- In a presentation, use the arrows beside the title to change slides.
+  Open the list to jump by number or title. The element selector also
+  includes objects without a position on the canvas. Choose **Whole slide**
+  to work with the slide itself. Select a positioned object and press
+  Shift+Tab to focus it on the canvas. Move it with the arrow keys.
+  Escape cancels an unfinished edit or drag before it clears the selection.
 - A rendered page, formula result, check or review belongs to one revision and
   source hash. Render again after editing. Saving a file alone records neither
   visual review nor delivery to another person.

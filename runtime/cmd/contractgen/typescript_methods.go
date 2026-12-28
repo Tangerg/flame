@@ -43,9 +43,9 @@ func newWireMethods(registry *delivery.Registry, set *schemaSet) string {
 }
 
 func (m *methodsEmitter) methodPolicy(metas []delivery.MethodMeta) {
-	m.line("export type WireOperationKind = %s;", methodPolicyUnion(metas, func(meta delivery.MethodMeta) string { return meta.Operation.String() }))
-	m.line("export type WireResponseKind = %s;", methodPolicyUnion(metas, func(meta delivery.MethodMeta) string { return meta.Kind.String() }))
-	m.line("export type WireIdempotencyPolicy = %s;", methodPolicyUnion(metas, func(meta delivery.MethodMeta) string { return meta.Idempotency.String() }))
+	m.line("export type WireOperationKind = %s;", methodPolicyUnion(metas, func(meta delivery.MethodMeta) string { return meta.Operation().String() }))
+	m.line("export type WireResponseKind = %s;", methodPolicyUnion(metas, func(meta delivery.MethodMeta) string { return meta.Kind().String() }))
+	m.line("export type WireIdempotencyPolicy = %s;", methodPolicyUnion(metas, func(meta delivery.MethodMeta) string { return meta.Idempotency().String() }))
 	m.line("export type WirePaginationKind = %s;", methodPolicyUnion(metas, func(meta delivery.MethodMeta) string { return meta.Pagination.String() }))
 	m.line("")
 	m.line("export interface WireMethodPolicy {")
@@ -59,9 +59,9 @@ func (m *methodsEmitter) methodPolicy(metas []delivery.MethodMeta) {
 	m.line("export const WIRE_METHOD_POLICY = {")
 	for _, meta := range metas {
 		m.line("  %s: {", wiregen.Literal(meta.Name.String()))
-		m.line("    operation: %s,", wiregen.Literal(meta.Operation.String()))
-		m.line("    response: %s,", wiregen.Literal(meta.Kind.String()))
-		m.line("    idempotency: %s,", wiregen.Literal(meta.Idempotency.String()))
+		m.line("    operation: %s,", wiregen.Literal(meta.Operation().String()))
+		m.line("    response: %s,", wiregen.Literal(meta.Kind().String()))
+		m.line("    idempotency: %s,", wiregen.Literal(meta.Idempotency().String()))
 		m.line("    returnsDecision: %t,", meta.ReturnsDecision())
 		m.line("    pagination: %s,", wiregen.Literal(meta.Pagination.String()))
 		m.line("  },")
@@ -70,12 +70,12 @@ func (m *methodsEmitter) methodPolicy(metas []delivery.MethodMeta) {
 	m.line("")
 	var responseReplayPolicies []delivery.MethodMeta
 	for _, meta := range metas {
-		if meta.Idempotency.ReplaysResponse() {
+		if meta.Idempotency().ReplaysResponse() {
 			responseReplayPolicies = append(responseReplayPolicies, meta)
 		}
 	}
 	responseReplay := methodPolicyValues(responseReplayPolicies, func(meta delivery.MethodMeta) string {
-		return meta.Idempotency.String()
+		return meta.Idempotency().String()
 	})
 	m.line("const RESPONSE_REPLAY_POLICIES: readonly WireIdempotencyPolicy[] = [%s];", strings.Join(responseReplay, ", "))
 	m.line("")
@@ -245,7 +245,7 @@ func (m *methodsEmitter) valueMethodNames(metas []delivery.MethodMeta) {
 	m.line("// Methods whose validated wire result becomes a value in the ergonomic SDK.")
 	m.line("const VALUE_METHOD_NAMES = [")
 	for _, meta := range metas {
-		if meta.Result != nil {
+		if meta.ReturnsValue() {
 			m.line("  %s,", wiregen.Literal(meta.Name.String()))
 		}
 	}
@@ -267,7 +267,7 @@ func (m *methodsEmitter) shapes(metas []delivery.MethodMeta) string {
 	fmt.Fprintln(&out, "export interface WireShapes {")
 	for _, meta := range metas {
 		members := []string{"params: " + m.shape(meta.Params)}
-		if meta.Result != nil {
+		if meta.ReturnsValue() {
 			result := m.shape(meta.Result)
 			if meta.ResultNullable {
 				result += " | null"

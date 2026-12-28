@@ -3,7 +3,7 @@ import { useId } from "react";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { AgentActivityDisclosure, settledApprovalFocus, ToolText } from "@/ui/agent/index";
 import { settledApproval, type ToolMetaItem } from "@/features/agent/public/messagePresentation";
-import { DiffStat, quoteSourceProps, vocab } from "@flame/ui";
+import { DiffStat, quoteSourceProps, useClippedPath, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { toolCardModel } from "@/features/chat/tools/application/toolCardModel";
 import { toolCallIconFor } from "@/features/agent/public/toolIcon";
@@ -17,7 +17,6 @@ import {
   ToolActionFailureLine,
   ToolStatusMarks,
   ToolRowActions,
-  useExpandedToolPath,
   useToolRowActions,
 } from "@/features/chat/tools/ui/ToolRowParts";
 interface Props {
@@ -56,9 +55,10 @@ export function ToolCard({ tool, inlineRenderer, expanded, onExpandedChange }: P
   const background = useBackgroundCommand(tool);
   const approval = settledApproval(tool);
   const decision = approval && t(`approval.settled.${approval}`);
-  const { pathRef, expandedPath } = useExpandedToolPath(
-    detail,
-    !inlineRenderer && expanded && model.disclosable,
+  const { pathRef, expandedPath } = useClippedPath(
+    !inlineRenderer && expanded && model.disclosable && detail?.kind === "path"
+      ? detail.value
+      : undefined,
   );
 
   return (

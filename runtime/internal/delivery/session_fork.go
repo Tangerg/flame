@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) reviewedFork(ctx context.Context, intent historyIntent) (sessions.ForkSpec, error) {
+func (s *handler) reviewedFork(ctx context.Context, intent historyIntent) (sessions.ForkSpec, error) {
 	proposal := intent.Proposal
 	id, err := sessionParameter(proposal.SessionID)
 	if err != nil {
@@ -32,7 +32,7 @@ func (s *Handler) reviewedFork(ctx context.Context, intent historyIntent) (sessi
 	return sessions.ForkSpec{ParentID: id, FromRunID: intent.Through, Basis: intent.Source, Destination: draft}, s.checkReviewedWorkspace(ctx, intent)
 }
 
-func (s *Handler) replayFork(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
+func (s *handler) replayFork(ctx context.Context, in protocol.Confirmation, call keyedCall) protocol.OperationResult {
 	var intent historyIntent
 	reviewErr := s.inspectPreview(ctx, sessionsFork, in.Preview, &intent)
 	if reviewErr == nil && !intent.Proposal.NewTask {
@@ -41,8 +41,8 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 			if err != nil {
 				return err
 			}
-			err = s.sessions.Fork(ctx, spec, atomicWriteReply(outcome.complete, func(tx context.Context, child sessions.ForkResult) ([]byte, error) {
-				return encodeFork(tx, s.content, child, call.method)
+			err = s.Sessions.Fork(ctx, spec, atomicWriteReply(outcome.complete, func(tx context.Context, child sessions.ForkResult) ([]byte, error) {
+				return encodeFork(tx, s.Store, child, call.method)
 			}))
 			return forkError(err)
 		})
@@ -50,7 +50,7 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 	submission := call.workflow()
 	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 		if retained {
-			return s.worktreeForks.Resume(call.dispatch(), submission.Receipt)
+			return s.WorktreeForks.Resume(call.dispatch(), submission.Receipt)
 		}
 		if reviewErr != nil {
 			return reviewErr
@@ -59,7 +59,7 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 		if err != nil {
 			return err
 		}
-		return forkError(s.worktreeForks.Fork(ctx, spec, intent.Task, submission))
+		return forkError(s.WorktreeForks.Fork(ctx, spec, intent.Task, submission))
 	}, encodeAcknowledgement)
 	return call.result(ctx, payload, err)
 }

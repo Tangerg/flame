@@ -146,12 +146,9 @@ func (c *checkEmitter) methodResults(registry *delivery.Registry) string {
 	var out strings.Builder
 	out.WriteString("\nconst METHOD_RESULTS: Record<WireMethodName, WireCheck> = {\n")
 	for _, meta := range registry.Metas() {
-		check := c.call("object", "{}", "[]")
-		if meta.Result != nil {
-			check = c.compile(c.set.walk(meta.Result))
-			if meta.ResultNullable {
-				check = c.call("nullable", check)
-			}
+		check := c.compile(c.set.walk(meta.Result))
+		if meta.ResultNullable {
+			check = c.call("nullable", check)
 		}
 		fmt.Fprintf(&out, "  %s: %s,\n", wiregen.Literal(meta.Name.String()), indent(check))
 	}

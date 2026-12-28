@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"bytes"
 	json "encoding/json/v2"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -32,30 +30,16 @@ func pluginCLICommand(t *testing.T, runtime *poMCPRuntime) func(...string) []byt
 func pluginCLIInvocation(t *testing.T, runtime *poMCPRuntime) func(...string) ([]byte, []byte, error) {
 	t.Helper()
 	directory := t.TempDir()
-	const token = "cli-plugin-acceptance-token"
-	discovery := runtime.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
-	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: runtime.Endpoint(), PluginControl: runtime.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, LocalToken: token,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	remote := httptest.NewServer(server.Handler())
-	t.Cleanup(func() {
-		remote.Close()
-		if err := server.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	remote := serveRuntimeHTTP(t, runtimeHTTPHandler(t, runtime.Instance))
 	config := filepath.Join(directory, "config.yaml")
 	if err := os.WriteFile(config, []byte("{}\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	return func(arguments ...string) ([]byte, []byte, error) {
 		t.Helper()
-		command := exec.CommandContext(t.Context(), fixturePath("flame"), append([]string{"--config", config, "--runtime-url", remote.URL}, arguments...)...)
+		command := exec.CommandContext(t.Context(), fixturePath("flame"), append([]string{"--config", config, "--runtime-url", remote.Endpoint}, arguments...)...)
 		command.Dir = directory
-		command.Env = append(os.Environ(), "FLAME_HOME="+filepath.Join(directory, "home"), "FLAME_RUNTIME_TOKEN="+token)
+		command.Env = append(os.Environ(), "FLAME_HOME="+filepath.Join(directory, "home"), "FLAME_RUNTIME_TOKEN="+remote.Token)
 		var stderr bytes.Buffer
 		command.Stderr = &stderr
 		output, err := command.Output()

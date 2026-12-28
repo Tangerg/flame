@@ -74,12 +74,12 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 			return nil
 		}
 	}
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	endpoint := host.Endpoint()
 	options := runCommandOptions(endpoint, steerCrashKey)
 	requestPath := filepath.Join(home, "steer-request.json")
 	if phase == steerCommitCrash {
-		client := connectRuntimeHTTP(t, host, api, 1<<20)
+		client := connectRuntimeHTTP(t, host, 1<<20)
 		upload, err := client.StageContent(t.Context(), protocol.Upload{Key: fixtureCommandKey("steer-image"), Scope: endpoint.Scope(t.Context()), Purpose: "attachment", MediaType: "image/png", Data: []byte("f")})
 		if err != nil {
 			t.Fatal(err)

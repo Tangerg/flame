@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import type { ComposerReference, Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
@@ -22,7 +22,6 @@ import type { DocumentRead } from "./types";
 import type { Draft, DraftUpdate } from "./live-draft";
 import {
   CopyLink,
-  selectionPreamble,
   useFocus,
   useHandoff,
   useLiveEditor,
@@ -65,37 +64,24 @@ import * as token from "@flame/ui/tokens.stylex";
 
 const REFERENCE_CELLS = 200;
 
-function selectionReference(
-  document: DocumentRead,
-  sheet: SheetView,
-  range: CellRange,
-): ComposerReference {
-  const area = rangeText(range);
-  const cells = sheet.cells.filter((cell) => within(range, pointOf(cell.ref)));
-  const listed = cells.slice(0, REFERENCE_CELLS).map((cell) => {
+function cellExcerpt(sheet: SheetView, range: CellRange, t: Translate): string {
+  const cells = sheet.cells.flatMap((cell) => {
+    const point = pointOf(cell.ref);
+    return within(range, point) ? [{ cell, ...point }] : [];
+  });
+  cells.sort((a, b) => a.row - b.row || a.column - b.column);
+  const listed = cells.slice(0, REFERENCE_CELLS).map(({ cell }) => {
     const shown = shownText(cell.shown);
     const formula =
       cell.input?.type === "formula" ? cell.input.value : undefined;
     return `${cell.ref}\t${formula && shown ? `${formula} → ${shown}` : (formula ?? shown)}`;
   });
-  return {
-    label: [document.document.title, sheet.name, area]
-      .join(" · ")
-      .replace(/\s+/gu, " ")
-      .trim(),
-    text: [
-      ...selectionPreamble(document),
-      `Sheet: ${JSON.stringify(sheet.name)} (${sheet.id})`,
-      `Range: ${area}`,
-      ...(listed.length
-        ? ["Cells with values:", ...listed]
-        : ["The range is empty."]),
-      ...(cells.length > REFERENCE_CELLS
-        ? [`${cells.length - REFERENCE_CELLS} more cells are not listed.`]
-        : []),
-      "Read this exact revision with deliverables_read_sheets. Each cell has its own expect value.",
-    ].join("\n"),
-  };
+  if (!listed.length) listed.push(t("sheets.emptyRange"));
+  if (cells.length > REFERENCE_CELLS)
+    listed.push(
+      t("sheets.unlisted", { count: cells.length - REFERENCE_CELLS }),
+    );
+  return listed.join("\n");
 }
 
 export function recalculate(
@@ -161,7 +147,8 @@ function SheetActions({
 }) {
   const { document, dirty } = live;
   const current = live.viewed === live.head && !live.switching;
-  const object = cellId(sheet.id, rangeText(range));
+  const area = rangeText(range);
+  const object = cellId(sheet.id, area);
   const uncalculated = sheet.cells.some(
     (cell) => cell.input?.type === "formula" && cell.shown.type === "blank",
   );
@@ -170,12 +157,14 @@ function SheetActions({
       <Toolbar label={t("sheets.actions")}>
         {handoff.menu(
           () => ({
-            reference: selectionReference(document, sheet, range),
-            target: {
-              document: document.document.id,
-              revision: document.revision.id,
-              object,
-            },
+            object,
+            label: t("sheets.op.setCell", { sheet: sheet.name, ref: area }),
+            excerpt: cellExcerpt(sheet, range, t),
+            details: [
+              `Sheet: ${JSON.stringify(sheet.name)} (${sheet.id})`,
+              `Range: ${area}`,
+              "Read this exact revision with deliverables_read_sheets. Each cell has its own expect value.",
+            ],
           }),
           dirty,
         )}
@@ -228,7 +217,7 @@ export function WorkbookStudio({
     holding: editing !== undefined,
   });
   const { editedDraft, editable, dirty, apply, undo } = live;
-  const handoff = useHandoff(state, t);
+  const handoff = useHandoff(state, live.document, t);
   const layout = live.read?.value;
   const [missingCell, setMissingCell] = useState(false);
   const [anchor, setAnchor] = useState<Point>({ row: 1, column: 1 });

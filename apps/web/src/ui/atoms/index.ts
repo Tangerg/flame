@@ -1,8 +1,5 @@
-export { Chip } from "@/ui/atoms/chip";
 export { DataError } from "@/ui/atoms/data-error";
-export { DataView } from "@/ui/atoms/data-view";
 export { FailureDetails } from "@/ui/atoms/failure-details";
-export { FilePath } from "@/ui/atoms/file-path";
 export { TranscriptMark } from "@/ui/atoms/transcript-mark";
 export { TextLink } from "@/ui/atoms/text-link";
 export { reveal } from "@/ui/atoms/reveal";

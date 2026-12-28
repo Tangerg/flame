@@ -1,4 +1,4 @@
-import { Notice, type NoticeAction, SkeletonList } from "@flame/ui";
+import { AsyncContent, type NoticeAction } from "@flame/ui";
 import { failureText } from "./errorText";
 import type { Translate } from "./translate";
 
@@ -23,20 +23,25 @@ export function SnapshotStatus({
   explain?(error: unknown, t: Translate): string;
   t: Translate;
 }) {
-  if (error === undefined)
-    return value === undefined && <SkeletonList label={t("common.loading")} />;
   return (
-    <Notice
-      status="danger"
-      title={value === undefined ? failed : t("common.outOfDate")}
-      action={{
-        label: t("common.retry"),
-        finalFocus,
-        onClick: reload,
-        isPending: loading,
-      }}
-    >
-      {explain(error, t)}
-    </Notice>
+    <AsyncContent
+      value={value}
+      loading={{ label: t("common.loading") }}
+      failure={
+        error === undefined
+          ? undefined
+          : {
+              title: failed,
+              staleTitle: t("common.outOfDate"),
+              message: explain(error, t),
+              retry: {
+                label: t("common.retry"),
+                finalFocus,
+                onClick: reload,
+                isPending: loading,
+              },
+            }
+      }
+    />
   );
 }

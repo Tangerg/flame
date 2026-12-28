@@ -16,7 +16,7 @@ type restoreReview struct {
 	BlockedBy string
 }
 
-func (s *Handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestoreRequest) (*protocol.RestorePreview, error) {
+func (s *handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestoreRequest) (*protocol.RestorePreview, error) {
 	if in.Mode != protocol.RestoreCreate && in.Mode != protocol.RestoreReplace || (in.Mode == protocol.RestoreReplace) != (in.Existing != nil) || in.WorkspaceID == "" || in.Ref == "" || in.SHA256 == "" {
 		return nil, protocol.ErrInvalidParams
 	}
@@ -27,7 +27,7 @@ func (s *Handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestore
 	review := restoreReview{Request: in}
 	result := &protocol.RestorePreview{PreviewRestoreRequest: in, SessionID: snapshot.Session.ID().String(), Items: len(snapshot.Items)}
 	result.Roots, result.Unresolved = archiveOverview(snapshot)
-	review.Basis, err = s.sessions.CheckRestore(ctx, snapshot)
+	review.Basis, err = s.Sessions.CheckRestore(ctx, snapshot)
 	if err != nil {
 		if !errors.Is(err, sessions.ErrUnresolvedHistory) && !errors.Is(err, run.ErrSessionBusy) {
 			return nil, restoreError(err)
@@ -44,9 +44,9 @@ func (s *Handler) PreviewRestore(ctx context.Context, in protocol.PreviewRestore
 	return result, nil
 }
 
-func (s *Handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestoreRequest) (sessions.Snapshot, error) {
+func (s *handler) restoreSnapshot(ctx context.Context, in protocol.PreviewRestoreRequest) (sessions.Snapshot, error) {
 	var zero sessions.Snapshot
-	stored, err := readStagedContent(ctx, s.content, in.Ref)
+	stored, err := readStagedContent(ctx, s.Store, in.Ref)
 	if errors.Is(err, ErrContentGone) {
 		return zero, protocol.ErrContentGone
 	}
@@ -93,7 +93,7 @@ func archiveOverview(snapshot sessions.Snapshot) (int, []protocol.Effect) {
 	return roots, unresolved
 }
 
-func (s *Handler) commitRestore(ctx context.Context, in protocol.Confirmation, outcome atomicOutcome) error {
+func (s *handler) commitRestore(ctx context.Context, in protocol.Confirmation, outcome atomicOutcome) error {
 	var review restoreReview
 	if err := s.inspectPreview(ctx, historyRestore, in.Preview, &review); err != nil {
 		return err
@@ -119,7 +119,7 @@ func (s *Handler) commitRestore(ctx context.Context, in protocol.Confirmation, o
 		}
 		return encodeAtomicResult(outcome.method, result)
 	})
-	err = s.sessions.RestoreSession(ctx, snapshot, review.Basis, reply)
+	err = s.Sessions.RestoreSession(ctx, snapshot, review.Basis, reply)
 	return restoreCommitError(restoreError(err))
 }
 

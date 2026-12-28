@@ -34,18 +34,61 @@ export function label(element: ElementView, t: Translate): string {
   return excerpt(element) || element.name || t(`slides.kind.${element.kind}`);
 }
 
+export function elementName(element: ElementView, t: Translate) {
+  const kind = t(`slides.kind.${element.kind}`);
+  const title = label(element, t);
+  return title === kind ? kind : `${kind} · ${title}`;
+}
+
+export function slideChoice(slide: SlideView, t: Translate) {
+  const first = slide.elements.find((entry) => entry.kind === "text");
+  const title = slide.name || (first && excerpt(first));
+  return {
+    value: slide.id,
+    label: [
+      t("slides.slide", { number: slide.number }),
+      slide.hidden && t("slides.hidden"),
+      title,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    keywords: [String(slide.number)],
+  };
+}
+
+export function elementChoice(
+  element: ElementView,
+  changed: boolean,
+  t: Translate,
+) {
+  const title = elementName(element, t);
+  const detail = !element.frame && t("slides.noFrame");
+  return {
+    value: element.id,
+    label: [changed && t("slides.changed"), title, detail]
+      .filter(Boolean)
+      .join(" · "),
+    description:
+      element.name && !title.includes(element.name) ? element.name : undefined,
+    keywords: [element.name],
+  };
+}
+
+export type SlideTarget = { slide: string; element?: string };
+
 // An element identity names its slide part before "#element:".
-export function slideTarget(object: string): {
-  slide: string;
-  element?: string;
-} {
+export function slideTarget(object: string): SlideTarget {
   const separator = object.indexOf("#element:");
   return separator < 0
     ? { slide: object }
     : { slide: object.slice(0, separator), element: object };
 }
 
-function slideName(slide: SlideView, t: Translate, element?: ElementView) {
+export function slideName(
+  slide: SlideView,
+  t: Translate,
+  element?: ElementView,
+) {
   const name = t("slides.slide", { number: slide.number });
   const value = element && label(element, t);
   return [name, slide.name, value !== slide.name && value]

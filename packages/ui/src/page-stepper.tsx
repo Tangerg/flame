@@ -1,8 +1,15 @@
 import { ChevronLeft, ChevronRight } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useState, type CSSProperties, type KeyboardEvent } from "react";
+import {
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type Ref,
+} from "react";
+import { Announcement } from "./announcement";
 import { Icon } from "./font-scale";
 import { isImeKey } from "./keyboard";
+import { Select, type SelectOption, type SelectSearch } from "./select";
 import { color, radius, space, surface, type } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
@@ -14,6 +21,8 @@ const styles = stylex.create({
     gap: space.s0_5,
     fontVariantNumeric: "tabular-nums",
   },
+  items: { minWidth: 0, gap: space.s1 },
+  choice: { flex: 1, marginInlineEnd: space.s1 },
   page: {
     boxSizing: "content-box",
     width: "calc(var(--page-digits) * 1ch)",
@@ -41,6 +50,80 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
   },
 });
+
+function StepButton({
+  label,
+  previous,
+  onStep,
+}: {
+  label: string;
+  previous?: boolean;
+  onStep?: () => void;
+}) {
+  return (
+    <Tooltip.Button
+      aria-label={label}
+      variant="ghost"
+      size="sm"
+      isIconOnly
+      disabled={!onStep}
+      focusableWhenDisabled
+      onClick={onStep}
+    >
+      <Icon glyph={previous ? ChevronLeft : ChevronRight} />
+    </Tooltip.Button>
+  );
+}
+
+export function ItemStepper({
+  ref,
+  items,
+  value,
+  onValueChange,
+  labels,
+  search,
+}: {
+  ref?: Ref<HTMLButtonElement>;
+  items: readonly Pick<SelectOption<string>, "value" | "label" | "keywords">[];
+  value: string;
+  onValueChange(value: string): void;
+  labels: { current: string; previous: string; next: string };
+  search: SelectSearch;
+}) {
+  const index = items.findIndex((item) => item.value === value);
+  function step(to: number) {
+    const item = items[to];
+    return index >= 0 && item ? () => onValueChange(item.value) : undefined;
+  }
+  return (
+    <div
+      role="group"
+      aria-label={labels.current}
+      {...stylex.props(styles.stepper, styles.items)}
+    >
+      <Select
+        ref={ref}
+        aria-label={labels.current}
+        options={items}
+        value={value}
+        search={search}
+        onValueChange={onValueChange}
+        {...stylex.props(styles.choice)}
+      />
+      {items.length > 1 && (
+        <>
+          <StepButton
+            previous
+            label={labels.previous}
+            onStep={step(index - 1)}
+          />
+          <StepButton label={labels.next} onStep={step(index + 1)} />
+          <Announcement>{items[index]?.label}</Announcement>
+        </>
+      )}
+    </div>
+  );
+}
 
 /** Turns the pages of a document one at a time, or goes to the one that is typed. */
 export function PageStepper({
@@ -75,20 +158,6 @@ export function PageStepper({
     event.stopPropagation();
   }
 
-  const turn = (to: number, label: string, glyph: typeof ChevronLeft) => (
-    <Tooltip.Button
-      aria-label={label}
-      variant="ghost"
-      size="sm"
-      isIconOnly
-      disabled={to < 1 || to > pages}
-      focusableWhenDisabled
-      onClick={() => onPageChange(to)}
-    >
-      <Icon glyph={glyph} />
-    </Tooltip.Button>
-  );
-
   return (
     <div
       role="group"
@@ -96,7 +165,11 @@ export function PageStepper({
       {...stylex.props(styles.stepper, type.uiSm)}
       style={{ "--page-digits": String(pages).length } as CSSProperties}
     >
-      {turn(page - 1, labels.previous, ChevronLeft)}
+      <StepButton
+        previous
+        label={labels.previous}
+        onStep={page > 1 ? () => onPageChange(page - 1) : undefined}
+      />
       <input
         type="text"
         inputMode="numeric"
@@ -110,7 +183,10 @@ export function PageStepper({
         {...stylex.props(styles.page)}
       />
       <span {...stylex.props(styles.total)}>/ {pages}</span>
-      {turn(page + 1, labels.next, ChevronRight)}
+      <StepButton
+        label={labels.next}
+        onStep={page < pages ? () => onPageChange(page + 1) : undefined}
+      />
     </div>
   );
 }

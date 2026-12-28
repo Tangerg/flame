@@ -21,7 +21,8 @@ import {
   RecordGroup,
   RecordHeading,
   RecordSummary,
-  SearchField,
+  RevisionChoice,
+  type RevisionSide,
   TextArea,
   Chip,
   Input,
@@ -48,15 +49,13 @@ export function PanelExample({ variant, locale, observe }: LabExampleProps) {
       controls={
         <FilterBar
           label={copy.filters}
-          search={
-            <SearchField
-              aria-label={copy.search}
-              placeholder={copy.searchPlaceholder}
-              clearLabel={copy.clear}
-              value={search}
-              onValueChange={change}
-            />
-          }
+          search={{
+            label: copy.search,
+            placeholder: copy.searchPlaceholder,
+            clearLabel: copy.clear,
+            value: search,
+            onValueChange: change,
+          }}
         />
       }
     >
@@ -171,6 +170,24 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
         </Button>
       </FormActions>
     </Form>
+  );
+}
+
+export function RevisionChoiceExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [side, setSide] = useState<RevisionSide>("mine");
+  return (
+    <RevisionChoice
+      label={copy.keepVersion}
+      mine={{ label: copy.mine, text: copy.revisedSentence }}
+      theirs={{ label: copy.theirs, text: copy.originalSentence }}
+      value={side}
+      disabled={variant === views.disabled.id}
+      onValueChange={(next) => {
+        setSide(next);
+        observe("version", next);
+      }}
+    />
   );
 }
 

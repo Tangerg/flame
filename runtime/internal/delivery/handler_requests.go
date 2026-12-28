@@ -46,7 +46,7 @@ func requestError(err error) error {
 	return wireSessionErr(wirePageError(err))
 }
 
-func (s *Handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequest) (*protocol.Page[protocol.Request], error) {
+func (s *handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequest) (*protocol.Page[protocol.Request], error) {
 	id, err := optionalSessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -62,14 +62,14 @@ func (s *Handler) ListRequests(ctx context.Context, in protocol.ListRequestsRequ
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.queries.Requests(ctx, sessions.RequestFilter{SessionID: id, HistoryID: in.HistoryID, RootRunID: rootID, Kind: string(in.Kind)}, position, limit)
+	page, err := s.Queries.Requests(ctx, sessions.RequestFilter{SessionID: id, HistoryID: in.HistoryID, RootRunID: rootID, Kind: string(in.Kind)}, position, limit)
 	if err != nil {
 		return nil, requestError(err)
 	}
 	return s.presentRequestPage(ctx, page)
 }
 
-func (s *Handler) presentRequestPage(ctx context.Context, page pagination.Page[sessions.RequestRow]) (*protocol.Page[protocol.Request], error) {
+func (s *handler) presentRequestPage(ctx context.Context, page pagination.Page[sessions.RequestRow]) (*protocol.Page[protocol.Request], error) {
 	items := make([]protocol.Request, 0, len(page.Rows))
 	actions := make(map[*sessions.RequestSet]protocol.Action)
 	for _, row := range page.Rows {
@@ -78,7 +78,7 @@ func (s *Handler) presentRequestPage(ctx context.Context, page pagination.Page[s
 			action = s.answerAction(ctx, row.Set.Root)
 			actions[row.Set] = action
 		}
-		request, err := presentRequest(s.approvals, row, action)
+		request, err := presentRequest(s.Approvals, row, action)
 		if err != nil {
 			return nil, err
 		}
@@ -87,11 +87,11 @@ func (s *Handler) presentRequestPage(ctx context.Context, page pagination.Page[s
 	return protocol.NewPageWithCursor(items, s.pageCursor(ctx, page.NextCursor)), nil
 }
 
-func (s *Handler) answerAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
+func (s *handler) answerAction(ctx context.Context, root sessions.RunRecord) protocol.Action {
 	return s.presentRun(ctx, root).Actions.Respond
 }
 
-func (s *Handler) readRequest(ctx context.Context, key protocol.SessionKey, id string) (sessions.RequestRow, error) {
+func (s *handler) readRequest(ctx context.Context, key protocol.SessionKey, id string) (sessions.RequestRow, error) {
 	sessionID, err := sessionParameter(key.SessionID)
 	if err != nil {
 		return sessions.RequestRow{}, err
@@ -100,7 +100,7 @@ func (s *Handler) readRequest(ctx context.Context, key protocol.SessionKey, id s
 	if err != nil {
 		return sessions.RequestRow{}, err
 	}
-	page, err := s.queries.Requests(ctx, sessions.RequestFilter{SessionID: sessionID, HistoryID: key.HistoryID, ItemID: item}, "", 1)
+	page, err := s.Queries.Requests(ctx, sessions.RequestFilter{SessionID: sessionID, HistoryID: key.HistoryID, ItemID: item}, "", 1)
 	if err != nil {
 		return sessions.RequestRow{}, requestError(err)
 	}
@@ -110,19 +110,19 @@ func (s *Handler) readRequest(ctx context.Context, key protocol.SessionKey, id s
 	return page.Rows[0], nil
 }
 
-func (s *Handler) GetRequest(ctx context.Context, in protocol.GetRequestRequest) (*protocol.Request, error) {
+func (s *handler) GetRequest(ctx context.Context, in protocol.GetRequestRequest) (*protocol.Request, error) {
 	row, err := s.readRequest(ctx, in.SessionKey, in.RequestID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := presentRequest(s.approvals, row, s.answerAction(ctx, row.Set.Root))
+	out, err := presentRequest(s.Approvals, row, s.answerAction(ctx, row.Set.Root))
 	if err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-func (s *Handler) readOpenSet(ctx context.Context, key protocol.SessionKey, root string) (sessions.RequestSet, error) {
+func (s *handler) readOpenSet(ctx context.Context, key protocol.SessionKey, root string) (sessions.RequestSet, error) {
 	sessionID, err := sessionParameter(key.SessionID)
 	if err != nil {
 		return sessions.RequestSet{}, err
@@ -131,7 +131,7 @@ func (s *Handler) readOpenSet(ctx context.Context, key protocol.SessionKey, root
 	if err != nil {
 		return sessions.RequestSet{}, err
 	}
-	set, err := s.queries.OpenRequests(ctx, sessionID, key.HistoryID, id)
+	set, err := s.Queries.OpenRequests(ctx, sessionID, key.HistoryID, id)
 	if err != nil {
 		return sessions.RequestSet{}, requestError(err)
 	}

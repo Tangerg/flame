@@ -3,6 +3,7 @@ package execution
 import (
 	"context"
 
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
@@ -51,8 +52,8 @@ func (i *interactionSession) pluginReleases() []plugin.Dependency {
 
 func (i *InteractionExecutor) publishInteraction(ctx context.Context, session *interactionSession) error {
 	releases := session.pluginReleases()
-	return i.config.Admission.Admit(ctx, func(ctx context.Context) error {
-		if err := i.config.RequirePlugins(ctx, releases); err != nil {
+	return i.config.Framework.Admission().Admit(ctx, func(ctx context.Context) error {
+		if err := plugins.RequireReleasesUnder(ctx, i.config.Framework, releases); err != nil {
 			return err
 		}
 		return i.sessions.register(session)

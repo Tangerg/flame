@@ -6,47 +6,18 @@ import (
 	"errors"
 	"sync/atomic"
 
-	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/Tangerg/frame/runtime/sqlite"
 	"github.com/Tangerg/frame/sdk/go"
 )
 
-type databaseBoundary interface {
-	identity() any
-	read(context.Context, func(sqlite.Reader) error) error
-	write(context.Context, func(context.Context, sqlite.Executor) error) error
+type database struct {
+	store             sqlite.Store
+	owner             sqlite.Owner
+	validateDirectory func() error
 }
 
-type database struct{ boundary databaseBoundary }
+type databaseScopeKey struct{ db *database }
 
-type frameDatabase struct {
-	store     sqlite.Store
-	owner     sqlite.Owner
-	admission framehost.Admission
-}
-
-func newDatabase(store sqlite.Store, admission framehost.Admission) (*database, error) {
-	owner, err := store.Owner(flameOwner)
-	if err != nil {
-		return nil, err
-	}
-	return &database{boundary: &frameDatabase{store: store, owner: owner, admission: admission}}, nil
-}
-
-func (d *frameDatabase) identity() any { return d.store }
-
-func (d *frameDatabase) read(ctx context.Context, read func(sqlite.Reader) error) error {
-	return d.store.Read(ctx, read)
-}
-
-func (d *frameDatabase) write(ctx context.Context, write func(context.Context, sqlite.Executor) error) error {
-	if d.admission.CheckAdmitted(ctx) == nil {
-		return errors.New("persistence: admitted mutation requires its original transaction capability")
-	}
-	return d.owner.Update(ctx, write)
-}
-
-type databaseScopeKey struct{ owner any }
 type databaseScope struct {
 	reader sqlite.Reader
 	writer sqlite.Executor
@@ -54,7 +25,7 @@ type databaseScope struct {
 }
 
 func (d *database) scope(ctx context.Context) (*databaseScope, bool) {
-	scope, found := ctx.Value(databaseScopeKey{d.boundary.identity()}).(*databaseScope)
+	scope, found := ctx.Value(databaseScopeKey{d}).(*databaseScope)
 	return scope, found
 }
 
@@ -69,7 +40,7 @@ func (d *database) withExecutor(ctx context.Context, executor sqlite.Executor, w
 func (d *database) withScope(ctx context.Context, scope *databaseScope, work func(context.Context) error) error {
 	scope.active.Store(true)
 	defer scope.active.Store(false)
-	return work(context.WithValue(ctx, databaseScopeKey{d.boundary.identity()}, scope))
+	return work(context.WithValue(ctx, databaseScopeKey{d}, scope))
 }
 
 func (d *database) read(ctx context.Context, read func(context.Context) error) error {
@@ -82,7 +53,7 @@ func (d *database) read(ctx context.Context, read func(context.Context) error) e
 		}
 		return d.withReader(ctx, original.reader, read)
 	}
-	return d.boundary.read(ctx, func(reader sqlite.Reader) error { return d.withReader(ctx, reader, read) })
+	return d.store.Read(ctx, func(reader sqlite.Reader) error { return d.withReader(ctx, reader, read) })
 }
 
 func (d *database) write(ctx context.Context, write func(context.Context) error) error {
@@ -98,7 +69,10 @@ func (d *database) write(ctx context.Context, write func(context.Context) error)
 		}
 		return write(ctx)
 	}
-	return d.boundary.write(ctx, func(ctx context.Context, executor sqlite.Executor) error { return d.withExecutor(ctx, executor, write) })
+	if d.store.Admission().CheckAdmitted(ctx) == nil {
+		return errors.New("persistence: admitted mutation requires its original transaction capability")
+	}
+	return d.owner.Update(ctx, func(ctx context.Context, executor sqlite.Executor) error { return d.withExecutor(ctx, executor, write) })
 }
 
 func (d *database) independent(ctx context.Context, write func(context.Context) error) error {

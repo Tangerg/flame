@@ -1,14 +1,15 @@
 import type { ReactElement } from "react";
+import { AttachmentChip, type AttachmentChipProps } from "@flame/ui";
 import {
   readReferenceSource,
   readViewSource,
   type InstalledViewTarget,
 } from "@flame/component-sdk/view-reference";
-import { AttachedText } from "@/features/composer/public/AttachedText";
+import { iconGlyph } from "@/ui/icons/index";
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useWorkspaceViews, type WorkspaceViewSpec } from "@/features/workspace/public/views";
 import { readFileReference, type FileReference } from "@/features/workspace/public/fileReference";
-import { Chip, fileIconName, type IconName } from "@/ui/index";
+import { fileIconName, type IconName } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { readTranscriptSource, type TranscriptSource } from "@/ui/agent/transcript-source";
 
@@ -39,6 +40,7 @@ function readReference(text: string): { source?: ReferenceSource; body: string }
 
 interface Quote {
   text: string;
+  details?: string;
   origin?: string;
   code?: boolean;
 }
@@ -46,12 +48,16 @@ interface Quote {
 const FENCED = /^(?:`([^`\n]+)`\n)?(`{3,})\n([\s\S]*)\n\2$/u;
 
 /** A quote without the marks that tell a model what it is. */
-function readQuote(text: string): Quote {
+function readQuote(text: string, fromView: boolean): Quote {
   const fenced = FENCED.exec(text);
   if (fenced) return { origin: fenced[1], text: fenced[3]!, code: true };
-  const lines = text.split("\n");
+  const end = fromView ? text.indexOf("\n\n") : -1;
+  const lines = (end === -1 ? text : text.slice(0, end)).split("\n");
   if (lines.every((line) => line.startsWith(">")))
-    return { text: lines.map((line) => line.replace(/^> ?/u, "")).join("\n") };
+    return {
+      text: lines.map((line) => line.replace(/^> ?/u, "")).join("\n"),
+      details: end === -1 ? undefined : text.slice(end + 2),
+    };
   return { text };
 }
 
@@ -66,24 +72,30 @@ interface QuoteChipProps {
   quote: Quote;
   icon: IconName;
   onOpen?: (trigger: HTMLElement) => void;
-  onRemove?: () => void;
-  removeLabel: string;
+  remove?: AttachmentChipProps["remove"];
 }
 
-function QuoteChip({ label, quote, icon, onOpen, ...remove }: QuoteChipProps) {
-  // A card would only repeat a quote as short as its label.
-  if (quote.text.trim() === label)
-    return (
-      <Chip icon={icon} onClick={onOpen && ((event) => onOpen(event.currentTarget))} {...remove}>
-        {label}
-      </Chip>
-    );
+function QuoteChip({ label, detail, quote, icon, onOpen, remove }: QuoteChipProps) {
+  const t = useT();
+  const { details, ...excerpt } = quote;
+  const preview =
+    !details && quote.text.trim() === label
+      ? undefined
+      : {
+          ...excerpt,
+          details: details ? { label: t("composer.reference.details"), text: details } : undefined,
+        };
   return (
-    <AttachedText label={label} {...quote} onPress={onOpen}>
-      <Chip icon={icon} hint={false} {...remove}>
-        {label}
-      </Chip>
-    </AttachedText>
+    <AttachmentChip
+      icon={iconGlyph(icon)}
+      detail={detail}
+      preview={preview}
+      onOpen={onOpen}
+      hint={preview && onOpen ? t("composer.reference.keys") : undefined}
+      remove={remove}
+    >
+      {label}
+    </AttachmentChip>
   );
 }
 
@@ -116,16 +128,16 @@ export function ReferenceChip({
   onRemove?: () => void;
 }): ReactElement {
   const t = useT();
-  const remove = { onRemove, removeLabel: t("composer.reference.remove") };
+  const remove = onRemove && { onClick: onRemove, label: t("composer.reference.remove") };
   const page = webAddress(text);
   if (page)
     return (
-      <Chip icon="globe" href={page.href} hint={page.href} {...remove}>
+      <AttachmentChip icon={iconGlyph("globe")} href={page.href} hint={page.href} remove={remove}>
         {label === text ? page.host + page.pathname.replace(/\/$/u, "") : label}
-      </Chip>
+      </AttachmentChip>
     );
   const { source, body } = readReference(text);
-  const chip = { label, quote: readQuote(body), ...remove };
+  const chip = { label, quote: readQuote(body, !!source && !("kind" in source)), remove };
   return source ? (
     <SourcedQuoteChip source={source} {...chip} />
   ) : (

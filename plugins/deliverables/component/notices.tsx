@@ -15,7 +15,7 @@ import {
   Metadata,
   RecordBody,
   DialogPresence,
-  Modal,
+  ReaderDialog,
   ProgressBar,
   RecordGroup,
   Toolbar,
@@ -265,43 +265,27 @@ export function PendingCommands({
       ) : null}
       <DialogPresence>
         {opener && state.commands.length > 0 && (
-          <Modal
+          <ReaderDialog
             open
-            onOpenChange={(open) => {
-              if (!open) setOpener(undefined);
-            }}
+            title={t("command.title")}
+            closeLabel={t("common.close")}
+            onClose={() => setOpener(undefined)}
+            bodyRef={content}
+            finalFocus={() =>
+              opener.isConnected ? opener : (body.current ?? false)
+            }
           >
-            <Modal.Backdrop>
-              <Modal.Container
-                size="md"
-                initialFocus={content}
-                finalFocus={() =>
-                  opener.isConnected ? opener : (body.current ?? false)
-                }
-              >
-                <Modal.Dialog>
-                  <Modal.CloseTrigger aria-label={t("common.close")} />
-                  <Modal.Header>
-                    <Modal.Heading>{t("command.title")}</Modal.Heading>
-                  </Modal.Header>
-                  <Modal.Body ref={content} tabIndex={0}>
-                    <RecordGroup>
-                      <RecordBody>{t("command.help")}</RecordBody>
-                      {state.commands.map((command) => (
-                        <CommandRecovery
-                          key={command.id}
-                          state={state}
-                          command={command}
-                          content={content}
-                          t={t}
-                        />
-                      ))}
-                    </RecordGroup>
-                  </Modal.Body>
-                </Modal.Dialog>
-              </Modal.Container>
-            </Modal.Backdrop>
-          </Modal>
+            <RecordBody>{t("command.help")}</RecordBody>
+            {state.commands.map((command) => (
+              <CommandRecovery
+                key={command.id}
+                state={state}
+                command={command}
+                content={content}
+                t={t}
+              />
+            ))}
+          </ReaderDialog>
         )}
       </DialogPresence>
     </>

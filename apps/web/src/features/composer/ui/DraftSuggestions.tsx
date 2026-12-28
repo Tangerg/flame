@@ -27,7 +27,7 @@ import {
 } from "lexical";
 import type { FileKind } from "@flame/runtime-client/wire";
 import * as stylex from "@stylexjs/stylex";
-import { Button, ButtonPrimitive, FileIcon, FileName, MENU_SURFACE } from "@flame/ui";
+import { Button, ButtonPrimitive, FileResult, MENU_SURFACE } from "@flame/ui";
 import { FLOATING_PANEL } from "@flame/ui/floating-surface";
 import { color, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { resolvedWorkspaceId, useActiveSessionWorkspace } from "@/features/agent/public/session";
@@ -64,7 +64,6 @@ const styles = stylex.create({
     backgroundColor: "transparent",
     borderWidth: 0,
   },
-  fileOption: { alignItems: "center" },
   selected: { backgroundColor: surface.hover },
   optionDescription: {
     minWidth: 0,
@@ -313,25 +312,16 @@ export function DraftSuggestions({ commands }: { commands: readonly SlashCommand
                   role="option"
                   id={optionId(index)}
                   aria-selected={selectedIndex === index}
-                  aria-label={option.source.kind === "file" ? option.label : undefined}
-                  title={option.source.kind === "file" ? option.label : undefined}
                   tabIndex={-1}
                   key={option.key}
                   ref={(node) => option.setRefElement(node)}
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setHighlightedIndex(index)}
                   onClick={() => selectOptionAndCleanUp(option)}
-                  {...stylex.props(
-                    styles.option,
-                    kind === "file" && styles.fileOption,
-                    selectedIndex === index && styles.selected,
-                  )}
+                  {...stylex.props(styles.option, selectedIndex === index && styles.selected)}
                 >
                   {option.source.kind === "file" ? (
-                    <>
-                      <FileIcon path={option.label} type={option.source.type} />
-                      <FileName path={option.label} />
-                    </>
+                    <FileResult path={option.label} type={option.source.type} />
                   ) : (
                     <>
                       <span>{option.label}</span>

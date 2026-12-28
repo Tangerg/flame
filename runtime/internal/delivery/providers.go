@@ -1,8 +1,6 @@
 package delivery
 
 import (
-	"reflect"
-
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -13,8 +11,8 @@ const (
 )
 
 func registerProviders(registry *Registry) {
-	registry.query(MethodMeta{Name: providersList, GoName: "ListProviders"}, (*Handler).ListProviders)
-	registry.command(MethodMeta{Name: ProvidersUpdate, GoName: "UpdateProvider", Errors: []protocol.ProblemKind{protocol.ErrEndpointForbidden, protocol.ErrSecretInvalid, protocol.ErrSourceChanged}, Result: reflect.TypeFor[*protocol.Provider]()}, atomicReplay((*Handler).commitProviderUpdate))
+	registry.query(MethodMeta{Name: providersList, GoName: "ListProviders"}, (*handler).ListProviders)
+	registry.command[*protocol.Provider](MethodMeta{Name: ProvidersUpdate, GoName: "UpdateProvider", Errors: []protocol.ProblemKind{protocol.ErrEndpointForbidden, protocol.ErrSecretInvalid, protocol.ErrSourceChanged}}, atomicReplay((*handler).commitProviderUpdate))
 
-	registerExternalCommand(registry, MethodMeta{Name: providersTest, GoName: "TestProvider", Errors: []protocol.ProblemKind{protocol.ErrEndpointForbidden, protocol.ErrSecretInvalid, protocol.ErrSourceChanged}}, (*Handler).testProvider)
+	registerExternalCommand(registry, MethodMeta{Name: providersTest, GoName: "TestProvider", Errors: []protocol.ProblemKind{protocol.ErrEndpointForbidden, protocol.ErrSecretInvalid, protocol.ErrSourceChanged}}, (*handler).testProvider)
 }

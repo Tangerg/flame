@@ -24,7 +24,7 @@ type historyIntent struct {
 	Evidence         sessions.CheckpointEvidence
 }
 
-func (s *Handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposal) (*protocol.HistoryPreview, error) {
+func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposal) (*protocol.HistoryPreview, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -49,7 +49,7 @@ func (s *Handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 		selection.Destination = &draft
 		intent.TargetID = draft.Workspace.ID()
 	}
-	review, err := s.sessions.ReviewHistory(ctx, selection)
+	review, err := s.Sessions.ReviewHistory(ctx, selection)
 	if err != nil {
 		return nil, historyError(err)
 	}
@@ -104,7 +104,7 @@ func (s *Handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	return out, nil
 }
 
-func (s *Handler) previewForkTree(ctx context.Context, id identity.SessionID, intent *historyIntent, draft session.Draft) (*protocol.Handoff, error) {
+func (s *handler) previewForkTree(ctx context.Context, id identity.SessionID, intent *historyIntent, draft session.Draft) (*protocol.Handoff, error) {
 	spec := sessions.ForkSpec{ParentID: id, FromRunID: intent.Through, Basis: intent.Source, Destination: draft}
 	checkout, err := s.checkout(ctx, protocol.WorkspaceRequest{WorkspaceID: intent.WorkspaceID})
 	if err != nil {
@@ -113,7 +113,7 @@ func (s *Handler) previewForkTree(ctx context.Context, id identity.SessionID, in
 	if checkout == nil {
 		return nil, protocol.ErrBoundaryInvalid
 	}
-	review, err := s.worktreeForks.Preview(ctx, spec)
+	review, err := s.WorktreeForks.Preview(ctx, spec)
 	if err != nil {
 		return nil, historyError(err)
 	}
@@ -131,7 +131,7 @@ func (s *Handler) previewForkTree(ctx context.Context, id identity.SessionID, in
 	}, nil
 }
 
-func (s *Handler) checkReviewedWorkspace(ctx context.Context, intent historyIntent) error {
+func (s *handler) checkReviewedWorkspace(ctx context.Context, intent historyIntent) error {
 	if intent.CheckoutRevision == "" {
 		return nil
 	}

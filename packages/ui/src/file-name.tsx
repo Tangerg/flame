@@ -1,10 +1,21 @@
 import * as stylex from "@stylexjs/stylex";
+import type { ComponentProps } from "react";
+import { FileIcon } from "./file-icon";
 import { color, space } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
 
 const NARROW = "@container files (width < 17rem)";
 
 const styles = stylex.create({
+  result: {
+    display: "flex",
+    flex: "1 1 0",
+    minWidth: 0,
+    containerName: "files",
+    containerType: "inline-size",
+    alignItems: "flex-start",
+    gap: space.s1_5,
+  },
   root: {
     display: "flex",
     flex: 1,
@@ -34,15 +45,38 @@ export function splitPath(path: string) {
 export function FileName({ path }: { path: string }) {
   const { name, folder } = splitPath(path);
   return (
-    <span {...stylex.props(styles.root)}>
-      <bdi dir="ltr" {...stylex.props(styles.name, vocab.truncate)}>
+    <span dir="ltr" {...stylex.props(styles.root)}>
+      <span className="sr-only">{path}</span>
+      <bdi
+        aria-hidden="true"
+        dir="ltr"
+        {...stylex.props(styles.name, vocab.truncate)}
+      >
         {name}
       </bdi>
       {folder && (
-        <span dir="rtl" {...stylex.props(styles.folder, vocab.truncate)}>
+        <span
+          aria-hidden="true"
+          dir="rtl"
+          {...stylex.props(styles.folder, vocab.truncate)}
+        >
           <bdi dir="ltr">{folder}</bdi>
         </span>
       )}
+    </span>
+  );
+}
+
+export function FileResult({
+  path,
+  type,
+}: Pick<ComponentProps<typeof FileIcon>, "path" | "type">) {
+  return (
+    <span title={path} {...stylex.props(styles.result)}>
+      <span {...stylex.props(vocab.firstLine)}>
+        <FileIcon path={path} type={type} />
+      </span>
+      <FileName path={path} />
     </span>
   );
 }

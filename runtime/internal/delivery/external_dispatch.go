@@ -42,7 +42,7 @@ func checkCommandIntent(record operation.CommandEvidence, fingerprint string) pr
 func (e *Endpoint) busyCommand(ctx context.Context, method *Method, publicKey, fingerprint string) protocol.OperationResult {
 	result := failed(protocol.NewFailure(protocol.ErrCommandProcessing, operation.ErrInProgress.Error()))
 	key := operation.ScopedKey(ctx, publicKey)
-	record, found, err := e.store.InspectCommand(ctx, key)
+	record, found, err := e.target.Store.InspectCommand(ctx, key)
 	if err != nil {
 		return failed(projectError(err))
 	}
@@ -52,7 +52,7 @@ func (e *Endpoint) busyCommand(ctx context.Context, method *Method, publicKey, f
 	if failure := checkCommandIntent(record, fingerprint); failure != nil {
 		return failed(failure)
 	}
-	if method.Meta.Kind == kindUnary && e.store.ActiveDispatch(record.AwaitedDispatch(key)) != nil {
+	if method.Meta.Kind() == kindUnary && e.target.Store.ActiveDispatch(record.AwaitedDispatch(key)) != nil {
 		result.Receipt = commandReceipt(e.Scope(ctx), publicKey, record)
 	}
 	return result
@@ -62,7 +62,7 @@ func (e *Endpoint) busyCommand(ctx context.Context, method *Method, publicKey, f
 // and live dispatch jointly prove progress to duplicate calls and lookups.
 func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, parameters any, wait time.Duration) protocol.OperationResult {
 	key := call.key
-	previous, found, err := e.store.InspectCommand(ctx, key)
+	previous, found, err := e.target.Store.InspectCommand(ctx, key)
 	if err != nil {
 		return failed(projectError(err))
 	}
@@ -73,7 +73,7 @@ func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, paramete
 		if len(previous.Payload) != 0 {
 			return call.result(ctx, previous.Payload, nil)
 		}
-		if done := e.store.ActiveDispatch(previous.AwaitedDispatch(key)); done != nil {
+		if done := e.target.Store.ActiveDispatch(previous.AwaitedDispatch(key)); done != nil {
 			if _, completed := awaitDispatch(ctx, wait, done); !completed {
 				return failed(projectError(protocol.ErrCommandProcessing))
 			}
@@ -95,15 +95,15 @@ func (e *Endpoint) observeExternal(ctx context.Context, call keyedCall, paramete
 	done := make(chan protocol.OperationResult, 1)
 	var finish func()
 	if !found {
-		finish = e.store.TrackDispatch(key)
+		finish = e.target.Store.TrackDispatch(key)
 	}
 	dispatched := false
 	call.dispatch = func() context.Context {
 		dispatched = true
 		if finish == nil {
-			finish = e.store.TrackDispatch(key)
+			finish = e.target.Store.TrackDispatch(key)
 		}
-		e.store.CommandsChanged()
+		e.target.Store.CommandsChanged()
 		close(admitted)
 		return work
 	}

@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"database/sql/driver"
 	json "encoding/json/v2"
 	"errors"
 	"net/http"
@@ -12,21 +11,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-
-	modernsqlite "modernc.org/sqlite"
 )
 
 const (
 	rollbackCrashMethod   = delivery.Name("history.rollback")
 	rollbackCrashKey      = "rollback-acknowledgement-crash"
 	rollbackCrashProvider = "openai"
-	rollbackReceiptWrite  = "receipt write"
-	rollbackReceiptCommit = "receipt commit"
 )
 
 func callSessionRollback(ctx context.Context, endpoint *delivery.Endpoint, request protocol.Confirmation, key string) (*protocol.RollbackResult, error) {
@@ -40,50 +33,24 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 	if cut == "" {
 		return
 	}
-	if cut == rollbackReceiptWrite {
-		if err := modernsqlite.RegisterScalarFunction("test_crash_rollback_ack", 0, func(_ *modernsqlite.FunctionContext, _ []driver.Value) (driver.Value, error) {
-			os.Exit(commandCrashExit)
-			return nil, nil
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	home := os.Getenv("FLAME_HOME")
 	restoreType := protocol.RollbackScope(os.Getenv("FLAME_TEST_ROLLBACK_CRASH_SCOPE"))
-	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stores.Close()
+	stores := receiptCrashStores(t, rollbackCrashKey, cut)
 	cfg := protocolRuntimeConfig(t, stores, newReplyStub("unused"))
 	cfg.modelProviders = nil
 	cfg.defaultSelection = testsupport.MustModelSelection(rollbackCrashProvider, completedResponsesModel)
-	host, api := buildProtocolRuntime(t, cfg, home)
-	endpoint := host.Endpoint()
-	switch cut {
-	case rollbackReceiptWrite:
-		questionCrashDatabase(t, home, `CREATE TRIGGER rollback_ack_crash BEFORE UPDATE OF payload ON idempotency_records BEGIN SELECT test_crash_rollback_ack(); END`)
-	case rollbackReceiptCommit:
-		if restoreType == protocol.RollbackHistory {
-			endpoint, err = delivery.NewEndpoint(api.handler, delivery.EndpointConfig{
-				Lifetime:         t.Context(),
-				IdempotencyStore: atomicReceiptCommitCrashStore{ReplayStore: stores.Idempotency},
-				ValidateStorage:  stores.ValidateDirectory,
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-	default:
-		t.Fatalf("unknown rollback crash cut %q", cut)
+	host := assembleTestRuntime(t, cfg)
+	if cut == receiptCommit && restoreType == protocol.RollbackHistory {
+		observeReceiptCommit(t, host, rollbackCrashKey, crashOnReceiptCommit)
 	}
+	serveProtocolRuntime(t, host)
+	endpoint := host.Endpoint()
 	meta := protocol.CommandOptions{IdempotencyKey: rollbackCrashKey}
 	var request protocol.Confirmation
 	if err := json.Unmarshal([]byte(os.Getenv("FLAME_TEST_ROLLBACK_REQUEST")), &request); err != nil {
 		t.Fatal(err)
 	}
 	result := endpoint.Invoke(t.Context(), rollbackCrashMethod, request, meta)
-	if cut == rollbackReceiptCommit && restoreType != protocol.RollbackHistory && result.Failure == nil {
+	if cut == receiptCommit && restoreType != protocol.RollbackHistory && result.Failure == nil {
 		if response, ok := result.Value.(*protocol.RollbackResult); ok && response.Maintenance.State == protocol.MaintenanceCommitted {
 			os.Exit(commandCrashExit)
 		}
@@ -94,7 +61,7 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 func TestRollbackAcknowledgementSurvivesProcessCrash(t *testing.T) {
 	for _, scope := range []protocol.RollbackScope{protocol.RollbackHistory, protocol.RollbackFiles, protocol.RollbackHistoryAndFiles} {
 		t.Run(string(scope), func(t *testing.T) {
-			for _, cut := range []string{rollbackReceiptWrite, rollbackReceiptCommit} {
+			for _, cut := range []string{receiptWrite, receiptCommit} {
 				t.Run(cut, func(t *testing.T) { testRollbackAcknowledgementCrash(t, cut, scope) })
 			}
 		})
@@ -157,22 +124,22 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 	requireCrash(t, "TestRollbackAcknowledgementCrashHelper", "FLAME_HOME="+home, "FLAME_TEST_ROLLBACK_CRASH_CUT="+cut,
 		"FLAME_TEST_ROLLBACK_REQUEST="+string(encoded), "FLAME_TEST_ROLLBACK_CRASH_SCOPE="+string(scope))
 	wantRuns := runsAfterRollbackCut(cut, scope)
-	if cut == rollbackReceiptWrite {
-		questionCrashDatabase(t, home, "DROP TRIGGER rollback_ack_crash")
+	if cut == receiptWrite {
+		questionCrashDatabase(t, home, "DROP TRIGGER receipt_write_crash")
 	}
 	if material != "" {
 		got, err := os.ReadFile(material)
 		if err != nil || string(got) != originalFile {
 			t.Fatalf("working tree after receipt cut = %q, %v, want %q", got, err, originalFile)
 		}
-		if cut == rollbackReceiptCommit {
+		if cut == receiptCommit {
 			if err := os.WriteFile(material, []byte(newFile), 0600); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 	reopenTestStores(t, &cfg)
-	if material != "" && cut == rollbackReceiptWrite {
+	if material != "" && cut == receiptWrite {
 		persisted, err := cfg.stores.Runs.ListRuns(ctx, testsupport.MustSessionID(session.ID))
 		if err != nil || len(persisted) != 2 {
 			t.Fatalf("history changed before the receipt committed: %v, %v", persisted, err)
@@ -196,7 +163,7 @@ func testRollbackAcknowledgementCrash(t *testing.T, cut string, scope protocol.R
 		if pending, err := cfg.stores.WorkspaceMutations.ListPending(ctx); err != nil || len(pending) != 0 {
 			t.Fatalf("startup left the completed intent pending: %+v, %v", pending, err)
 		}
-		if cut == rollbackReceiptWrite {
+		if cut == receiptWrite {
 			if err := os.WriteFile(material, []byte(newFile), 0600); err != nil {
 				t.Fatal(err)
 			}
@@ -254,7 +221,7 @@ func prepareRollbackWorkspace(t *testing.T, cfg *assemblyConfig, original string
 // runsAfterRollbackCut is the number of Runs the restarted Runtime must list
 // before the original rollback is replayed.
 func runsAfterRollbackCut(cut string, scope protocol.RollbackScope) int {
-	if scope == protocol.RollbackFiles || cut == rollbackReceiptWrite && scope == protocol.RollbackHistory {
+	if scope == protocol.RollbackFiles || cut == receiptWrite && scope == protocol.RollbackHistory {
 		return 2
 	}
 	return 1

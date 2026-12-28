@@ -21,8 +21,6 @@ import (
 const serverReadHeaderTimeout = 10 * time.Second
 
 type Server struct {
-	info protocol.RuntimeInfo
-
 	localToken  string
 	grant       *operation.ReadGrant
 	corsOrigins []string
@@ -49,8 +47,6 @@ type Config struct {
 
 	Addr string
 
-	ServerInfo protocol.ServerInfo
-
 	LocalToken string
 
 	CORSOrigins    []string
@@ -76,9 +72,6 @@ func NewServer(cfg Config) (*Server, error) {
 		if _, ok := bareOriginURL(origin); !ok || strings.Contains(origin, "*") {
 			return nil, errors.New("http: an exact browser origin is required")
 		}
-	}
-	if err := delivery.ValidateInstanceID(cfg.ServerInfo.InstanceID); err != nil {
-		return nil, fmt.Errorf("http: ServerInfo.InstanceID: %w", err)
 	}
 	rpc, err := NewRPCHandler(cfg.Endpoint)
 	if err != nil {
@@ -109,7 +102,6 @@ func NewServer(cfg Config) (*Server, error) {
 		socketCtx:     socketCtx,
 		closeSockets:  closeSockets,
 		unstarted:     unstartedConnections{waiting: make(map[net.Conn]struct{})},
-		info:          protocol.RuntimeInfo{Product: "flame", Revision: protocol.Version, Build: cfg.ServerInfo.Build},
 	}
 	s.streamed = s.instrumentRequests(s.protectRuntime(rpc))
 	s.httpServer = &http.Server{

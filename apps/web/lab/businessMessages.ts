@@ -54,27 +54,6 @@ export const businessMessages = {
         en: "Pick a local panel with the pointer or the arrow keys.",
       },
     },
-    data: {
-      title: { "zh-CN": "数据读取状态", en: "Data reading states" },
-      summary: {
-        "zh-CN": "固定输入驱动加载、空态、失败与成功；重试仅记录回调。",
-        en: "Fixed inputs drive loading, empty, failed and loaded states; Retry only records its callback.",
-      },
-    },
-    message: {
-      title: { "zh-CN": "业务反馈", en: "Product feedback" },
-      summary: {
-        "zh-CN": "比较真实 Alert 的语义色、可访问角色与操作。",
-        en: "Compare Alert statuses, accessible roles and actions.",
-      },
-    },
-    files: {
-      title: { "zh-CN": "文件标识", en: "File identity" },
-      summary: {
-        "zh-CN": "编辑本地路径，观察 FilePath 的目录、文件名与溢出展示。",
-        en: "Edit a local path and inspect FilePath directory, filename and overflow presentation.",
-      },
-    },
     agent: {
       title: { "zh-CN": "Agent 场景", en: "Agent scenarios" },
       summary: {
@@ -116,13 +95,6 @@ export const businessMessages = {
     progress: { "zh-CN": "进度", en: "Progress" },
     failure: { "zh-CN": "失败", en: "Failure" },
     compact: { "zh-CN": "窄容器", en: "Narrow container" },
-    loading: { "zh-CN": "加载中", en: "Loading" },
-    empty: { "zh-CN": "空态", en: "Empty" },
-    ready: { "zh-CN": "已加载", en: "Loaded" },
-    info: { "zh-CN": "信息", en: "Information" },
-    warning: { "zh-CN": "警告", en: "Warning" },
-    success: { "zh-CN": "成功", en: "Success" },
-    unicode: { "zh-CN": "多语言路径", en: "Unicode path" },
     pending: { "zh-CN": "读取中", en: "Reading" },
     reference: { "zh-CN": "文件引用", en: "File reference" },
     mixed: { "zh-CN": "两张图与引用", en: "Two images and a reference" },
@@ -200,31 +172,5 @@ export const businessMessages = {
     changes: { "zh-CN": "改动", en: "Changes" },
     trajectory: { "zh-CN": "会话轨迹", en: "Session trajectory" },
     diagnostics: { "zh-CN": "诊断", en: "Diagnostics" },
-    emptyTitle: { "zh-CN": "没有已记录的文件", en: "No captured files" },
-    emptyDescription: {
-      "zh-CN": "选择“已加载”变体查看本地示例条目。",
-      en: "Select the Loaded variant to inspect local sample entries.",
-    },
-    errorTitle: { "zh-CN": "无法读取示例文件", en: "Could not read the sample files" },
-    errorDescription: {
-      "zh-CN": "此场景保留失败状态，重试操作记录在事件面板中。",
-      en: "This scene retains its failure; Retry is recorded in the event panel.",
-    },
-    info: {
-      "zh-CN": "此示例使用本地记录，无需连接 Runtime。",
-      en: "This sample uses local records and needs no Runtime connection.",
-    },
-    warning: {
-      "zh-CN": "保留的结果可能已过期，请检查源信息。",
-      en: "The retained result may be stale; inspect its source.",
-    },
-    error: {
-      "zh-CN": "读取未完成，原始输入仍然保留。",
-      en: "The read did not complete; the original input is retained.",
-    },
-    success: { "zh-CN": "本地示例输入已更新。", en: "The local sample input was updated." },
-    inspect: { "zh-CN": "检查详情", en: "Inspect details" },
-    path: { "zh-CN": "示例路径", en: "Sample path" },
-    pathPreview: { "zh-CN": "路径展示", en: "Path presentation" },
   },
 } as const;

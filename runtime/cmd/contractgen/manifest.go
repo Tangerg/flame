@@ -226,9 +226,9 @@ func methods(registry *delivery.Registry) ([]methodEntry, error) {
 		out = append(out, methodEntry{
 			GoName:       meta.GoName,
 			Name:         meta.Name.String(),
-			Kind:         meta.Kind.String(),
-			Operation:    meta.Operation.String(),
-			Idempotency:  meta.Idempotency.String(),
+			Kind:         meta.Kind().String(),
+			Operation:    meta.Operation().String(),
+			Idempotency:  meta.Idempotency().String(),
 			Pagination:   meta.Pagination.String(),
 			Errors:       meta.ProblemTypes(),
 			Features:     meta.Features(),

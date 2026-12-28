@@ -17,6 +17,7 @@ import (
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/google/uuid"
 )
 
 // Canonical postorder places the owning Run last in every parked or accepted tree.
@@ -740,14 +741,9 @@ func digestCheck(column string) string {
 }
 
 func installationIDCheck(column string) string {
-	var glob strings.Builder
-	for index, size := range []int{8, 4, 4, 4, 12} {
-		if index > 0 {
-			glob.WriteByte('-')
-		}
-		glob.WriteString(strings.Repeat("[0-9a-f]", size))
-	}
-	return fmt.Sprintf("%[1]s GLOB '%[2]s' AND %[1]s <> '00000000-0000-0000-0000-000000000000'", column, glob.String())
+	zero := uuid.Nil.String()
+	glob := strings.ReplaceAll(zero, "0", "[0-9a-f]")
+	return fmt.Sprintf("%[1]s GLOB '%[2]s' AND %[1]s <> '%[3]s'", column, glob, zero)
 }
 
 func serverNameCheck() string {

@@ -12,16 +12,13 @@ import {
 } from "react";
 import {
   Button,
-  EmptyState,
-  FilterBar,
   Kbd,
   ListRow,
   PanelSection,
-  PinnedList,
+  SearchList,
   RecordGroup,
   RecordHeading,
   RecordMeta,
-  SearchField,
   useContentVisible,
   Input,
 } from "@flame/ui";
@@ -388,37 +385,35 @@ export function ShortcutsPane() {
 
   const editingActive = editing !== null;
   return (
-    <PinnedList
+    <SearchList
       className={stylex.props(sc.rows).className}
-      controls={
-        <FilterBar
-          label={t("settings.pane.shortcuts")}
-          search={
-            <SearchField
-              ref={filter}
-              aria-label={t("shortcuts.filterAria")}
-              placeholder={t("shortcuts.filter")}
-              clearLabel={t("common.clearSearch")}
-              disabled={editingActive}
-              value={query}
-              onValueChange={setQuery}
-            />
-          }
-          actions={
-            Object.keys(overrides).length > 0 && (
-              <Button
-                variant="ghost"
-                disabled={editingActive}
-                onClick={() => {
-                  focusReturn.current = { trigger: null };
-                  resetAll();
-                }}
-              >
-                {t("shortcuts.resetAll")}
-              </Button>
-            )
-          }
-        />
+      label={t("settings.pane.shortcuts")}
+      search={{
+        ref: filter,
+        label: t("shortcuts.filterAria"),
+        placeholder: t("shortcuts.filter"),
+        clearLabel: t("common.clearSearch"),
+        disabled: editingActive,
+        value: query,
+        onValueChange: setQuery,
+      }}
+      actions={
+        Object.keys(overrides).length > 0 && (
+          <Button
+            variant="ghost"
+            disabled={editingActive}
+            onClick={() => {
+              focusReturn.current = { trigger: null };
+              resetAll();
+            }}
+          >
+            {t("shortcuts.resetAll")}
+          </Button>
+        )
+      }
+      empty={
+        shown.length === 0 &&
+        shownComposer.length === 0 && { icon: iconGlyph("search"), title: t("shortcuts.empty") }
       }
     >
       {shownComposer.length > 0 && (
@@ -460,11 +455,6 @@ export function ShortcutsPane() {
           </RecordGroup>
         </PanelSection>
       )}
-      {shown.length === 0 && shownComposer.length === 0 && (
-        <RecordGroup variant="list">
-          <EmptyState icon={iconGlyph("search")} title={t("shortcuts.empty")} />
-        </RecordGroup>
-      )}
-    </PinnedList>
+    </SearchList>
   );
 }

@@ -7,7 +7,6 @@ import {
   Facts,
   FilterBar,
   PanelSection,
-  SearchField,
   Select,
   Table,
   useTableSort,
@@ -120,16 +119,14 @@ export function Breakdown({
       {!byDay && (items.length >= WORTH_SEARCHING || filter) && (
         <FilterBar
           label={t("controls.label")}
-          search={
-            <SearchField
-              ref={input}
-              aria-label={t("filter.label")}
-              placeholder={t("filter.placeholder")}
-              clearLabel={t("common.clearFilters")}
-              value={filter}
-              onValueChange={setFilter}
-            />
-          }
+          search={{
+            ref: input,
+            label: t("filter.label"),
+            placeholder: t("filter.placeholder"),
+            clearLabel: t("common.clearFilters"),
+            value: filter,
+            onValueChange: setFilter,
+          }}
         />
       )}
       {rows.length > 0 ? (

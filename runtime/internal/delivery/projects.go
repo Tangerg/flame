@@ -1,8 +1,6 @@
 package delivery
 
 import (
-	"reflect"
-
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -16,17 +14,17 @@ const (
 func registerProjects(registry *Registry) {
 	registerProjectBackground(registry)
 	registry.query(MethodMeta{Name: projectsList, GoName: "ListProjects"},
-		(*Handler).ListProjects)
+		(*handler).ListProjects)
 
 	registry.query(MethodMeta{
 		Name: projectsGet, GoName: "GetProject",
 		Errors: []protocol.ProblemKind{protocol.ErrNotFound},
-	}, (*Handler).GetProject)
+	}, (*handler).GetProject)
 
-	registry.command(MethodMeta{Name: projectsCreate, GoName: "CreateProject", Result: reflect.TypeFor[*protocol.Project]()}, atomicReplay((*Handler).commitCreateProject))
+	registry.command[*protocol.Project](MethodMeta{Name: projectsCreate, GoName: "CreateProject"}, atomicReplay((*handler).commitCreateProject))
 
-	registry.command(MethodMeta{
+	registry.command[*protocol.Project](MethodMeta{
 		Name: projectsUpdate, GoName: "UpdateProject",
-		Errors: []protocol.ProblemKind{protocol.ErrNotFound}, Result: reflect.TypeFor[*protocol.Project](),
-	}, atomicReplay((*Handler).commitUpdateProject))
+		Errors: []protocol.ProblemKind{protocol.ErrNotFound},
+	}, atomicReplay((*handler).commitUpdateProject))
 }

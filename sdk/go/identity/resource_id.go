@@ -114,41 +114,28 @@ func (id *ID[K]) Scan(source any) error {
 func ValidateSession(text string) error { _, err := ParseSession(text); return err }
 func ValidateRun(text string) error     { _, err := ParseRun(text); return err }
 
-var installationIDExpression = regexp.MustCompile(nonzeroUUIDPattern())
+// Both expressions apply to one value. This keeps the canonical spelling
+// and the nonzero requirement portable across Go and JSON Schema.
+var installationIDPatterns = [...]*regexp.Regexp{
+	regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`),
+	regexp.MustCompile(`[1-9a-f]`),
+}
 
-func InstallationIDPattern() string { return installationIDExpression.String() }
-
-func nonzeroUUIDPattern() string {
-	alternatives := make([]string, 0, 32)
-	for first := range 32 {
-		var pattern strings.Builder
-		digit := 0
-		for _, size := range []int{8, 4, 4, 4, 12} {
-			if digit > 0 {
-				pattern.WriteByte('-')
-			}
-			for range size {
-				switch {
-				case digit < first:
-					pattern.WriteByte('0')
-				case digit == first:
-					pattern.WriteString("[1-9a-f]")
-				default:
-					pattern.WriteString("[0-9a-f]")
-				}
-				digit++
-			}
-		}
-		alternatives = append(alternatives, pattern.String())
+func InstallationIDPatterns() []string {
+	patterns := make([]string, len(installationIDPatterns))
+	for i, expression := range installationIDPatterns {
+		patterns[i] = expression.String()
 	}
-	return "^(?:" + strings.Join(alternatives, "|") + ")$"
+	return patterns
 }
 
 type InstallationID struct{ value }
 
 func ParseInstallation(text string) (InstallationID, error) {
-	if !installationIDExpression.MatchString(text) {
-		return InstallationID{}, fmt.Errorf("installation identity must be a canonical nonzero UUID")
+	for _, expression := range installationIDPatterns {
+		if !expression.MatchString(text) {
+			return InstallationID{}, fmt.Errorf("installation identity must be a canonical nonzero UUID")
+		}
 	}
 	return InstallationID{value: value{text: text}}, nil
 }

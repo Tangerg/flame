@@ -8,7 +8,8 @@ import {
   type ReactElement,
   type KeyboardEvent,
 } from "react";
-import { ChevronLeft, ChevronRight, Download, X } from "@flame/icons/react";
+import { ChevronLeft, ChevronRight, X } from "@flame/icons/react";
+import { Button } from "./button";
 import {
   ImageViewport,
   isImageCameraTarget,
@@ -22,7 +23,7 @@ import { Notice } from "./notice";
 import { ScrollRegion } from "./scroll-region";
 import { color, radius, space, surface, type } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
-import { Icon } from "./font-scale";
+import { Icon, type IconGlyph } from "./font-scale";
 
 export interface ImagePreviewLabels extends ImageViewportLabels {
   close: string;
@@ -81,15 +82,16 @@ interface Navigation {
   onIndexChange(index: number): void;
 }
 
-interface DownloadAction {
+interface ImageAction {
   label: string;
-  isPending: boolean;
+  icon?: IconGlyph;
+  isPending?: boolean;
   disabled?: boolean;
   onClick(): void;
   failure?: {
-    title: string;
+    title?: string;
     message: string;
-    action: { label: string; onClick(): void };
+    action?: { label: string; onClick(): void };
   };
 }
 
@@ -101,7 +103,7 @@ type GalleryProps = Pick<
   label: string;
   labels: ImagePreviewLabels;
   navigation?: Navigation;
-  download?: DownloadAction;
+  action?: ImageAction;
 };
 
 export function ImageGallery({
@@ -109,13 +111,20 @@ export function ImageGallery({
   label,
   labels,
   navigation,
-  download,
+  action,
   ...dialog
 }: GalleryProps) {
   const description = useRef<HTMLSpanElement>(null);
-  const downloadButton = useRef<HTMLButtonElement>(null);
+  const actionButton = useRef<HTMLButtonElement>(null);
   const failureId = useId();
-  const failure = download?.failure;
+  const failure = action?.failure;
+  const actionProps = {
+    ref: actionButton,
+    "aria-describedby": failure ? failureId : undefined,
+    isPending: action?.isPending,
+    disabled: action?.disabled,
+    onClick: action?.onClick,
+  };
   const pages = navigation && navigation.count > 1 ? navigation : undefined;
   useLayoutEffect(() => {
     if (dialog.open && description.current) description.current.scrollTop = 0;
@@ -177,19 +186,20 @@ export function ImageGallery({
             {/* WebKit needs a new text node to repaint a changed caption. */}
             <Fragment key={pages?.index}>{label}</Fragment>
           </ScrollRegion>
-          {download && (
-            <Tooltip.Button
-              {...control}
-              ref={downloadButton}
-              aria-label={download.label}
-              aria-describedby={failure ? failureId : undefined}
-              isPending={download.isPending}
-              disabled={download.disabled}
-              onClick={download.onClick}
-            >
-              <Icon glyph={Download} />
-            </Tooltip.Button>
-          )}
+          {action &&
+            (action.icon ? (
+              <Tooltip.Button
+                {...control}
+                {...actionProps}
+                aria-label={action.label}
+              >
+                <Icon glyph={action.icon} />
+              </Tooltip.Button>
+            ) : (
+              <Button {...actionProps} variant="primary">
+                {action.label}
+              </Button>
+            ))}
           <Tooltip.Button
             {...control}
             aria-label={labels.close}
@@ -199,12 +209,20 @@ export function ImageGallery({
           </Tooltip.Button>
         </div>
         {failure && (
-          <ScrollRegion label={failure.title} styles={styles.feedback}>
+          <ScrollRegion
+            label={failure.title ?? failure.message}
+            styles={styles.feedback}
+          >
             <Notice
               id={failureId}
               status="danger"
               title={failure.title}
-              action={{ ...failure.action, finalFocus: downloadButton }}
+              action={
+                failure.action && {
+                  ...failure.action,
+                  finalFocus: actionButton,
+                }
+              }
             >
               {failure.message}
             </Notice>

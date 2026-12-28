@@ -338,11 +338,14 @@ independent identities. Never reinterpret an old artifact as a new format.
 - Start, Steer, Respond and Cancel are unary admissions. After a lost reply,
   inspect `commands.get` under the original scope, method and key. Verify
   the history before following the admitted Run through `sessions.watch`.
-  A receipt can survive removal of the work it originally identified.
+  The receipt belongs to the committed admission, even if the caller stops
+  waiting. A receipt can survive removal of the work it originally identified.
 - `runs.cancel` takes the targeted Run and its current cancel condition. An
   accepted stop follows its Run until the Run has ended, through a pause, an
   answer or a restart. A later stop of the same Run joins it. `waitMs` bounds
-  how long the reply waits for the end. `alreadyEnded` carries the outcome,
+  how long the reply waits for the end. A waiting `commands.get` and a replay
+  can see the acceptance while the original caller is still waiting.
+  `alreadyEnded` carries the outcome,
   which is only `canceled` when the stop won. `requested` means that the Run
   is still ending: follow it, or repeat the key to wait again.
 - `goals.start` compares `slotVersion` and requires the observed `GoalTarget`

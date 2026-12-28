@@ -1,14 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import type { BindingChoice, Role } from "@flame/runtime-client/wire";
-import {
-  ListRow,
-  Notice,
-  PanelSection,
-  RecordGroup,
-  Select,
-  SettingField,
-  SkeletonList,
-} from "@flame/ui";
+import { AsyncContent, ListRow, PanelSection, RecordGroup, Select, SettingField } from "@flame/ui";
 import { usePluginProviders, type PackageOperations } from "@/features/plugins/adapters/packages";
 import { chooseProvider, roleSubject } from "@/features/plugins/adapters/pluginTasks";
 import { isHeld, type CommandState } from "@/features/plugins/adapters/trackedCommands";
@@ -39,37 +31,44 @@ export function ProviderSelections({
   const roles = usePluginProviders();
   const { commands } = operations;
   const states = useSyncExternalStore(commands.subscribe, commands.snapshot);
-  if (roles.data?.length === 0) return null;
+  if (roles.data?.length === 0 && !roles.error) return null;
   return (
     <PanelSection title={t("plugins.roles")}>
-      {roles.isPending && <SkeletonList variant="label" label={t("common.loading")} />}
-      {roles.error && (
-        <Notice
-          status="danger"
-          action={{
-            label: t("common.retry"),
-            onClick: () => void roles.refetch(),
-            isPending: roles.isFetching,
-          }}
-        >
-          {failureText(roles.error, t("common.failed"))}
-        </Notice>
-      )}
-      <RecordGroup variant="list">
-        {roles.data
-          ?.map((role) => ({ role, title: roleTitle(role.role, t) }))
-          .sort((a, b) => compare(a.title, b.title))
-          .map(({ role, title }) => (
-            <RoleRow
-              key={role.role}
-              role={role}
-              title={title}
-              plugins={plugins}
-              operations={operations}
-              command={states.get(roleSubject(role.role))}
-            />
-          ))}
-      </RecordGroup>
+      <AsyncContent
+        value={roles.data}
+        loading={{ label: t("common.loading"), variant: "label" }}
+        failure={
+          roles.error
+            ? {
+                staleTitle: t("common.outOfDate"),
+                message: failureText(roles.error, t("common.failed")),
+                retry: {
+                  label: t("common.retry"),
+                  onClick: () => void roles.refetch(),
+                  isPending: roles.isFetching,
+                },
+              }
+            : undefined
+        }
+      >
+        {(roles) => (
+          <RecordGroup variant="list">
+            {roles
+              .map((role) => ({ role, title: roleTitle(role.role, t) }))
+              .sort((a, b) => compare(a.title, b.title))
+              .map(({ role, title }) => (
+                <RoleRow
+                  key={role.role}
+                  role={role}
+                  title={title}
+                  plugins={plugins}
+                  operations={operations}
+                  command={states.get(roleSubject(role.role))}
+                />
+              ))}
+          </RecordGroup>
+        )}
+      </AsyncContent>
     </PanelSection>
   );
 }

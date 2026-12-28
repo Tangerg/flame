@@ -69,7 +69,7 @@ func (o *CallComposition) SelectModel(ctx context.Context, proposal models.Selec
 func (o *CallComposition) selectedModelRoute(ctx context.Context, contract *plugincontract.Capability) (plugin.ContributionSource, bool, error) {
 	var source plugin.ContributionSource
 	chosen := false
-	err := o.admission.Admit(ctx, func(ctx context.Context) error {
+	err := o.calls.framework.Admission().Admit(ctx, func(ctx context.Context) error {
 		resolved, err := o.calls.role(ctx, contract)
 		if err != nil || resolved.Availability == plugin.Unselected {
 			return err

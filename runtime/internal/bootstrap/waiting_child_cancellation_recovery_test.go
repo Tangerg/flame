@@ -107,7 +107,7 @@ func TestCommittedChildStopSurvivesThePreparationDeadline(t *testing.T) {
 		close(expired)
 		<-resume
 	})
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, singleWaitingChildModel(nil, nil)), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, singleWaitingChildModel(nil, nil)))
 	defer release()
 	ctx := t.Context()
 	root, child := startWaitingChild(t, ctx, api, home)

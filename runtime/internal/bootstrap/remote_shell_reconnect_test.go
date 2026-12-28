@@ -5,7 +5,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"iter"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +16,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -63,7 +61,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	cfg.distribution.Shell = shell
 	cfg.modelProviders = scriptedProviders{model: model}
-	host, api := buildProtocolRuntime(t, cfg, cfg.stores.DataDirectory)
+	host, api := buildProtocolRuntime(t, cfg)
 	if err := cfg.stores.ApprovalModes.SetDefaultMode(t.Context(), approval.ModeYolo); err != nil {
 		t.Fatal(err)
 	}
@@ -71,28 +69,14 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const token = "remote-shell-test-token"
-	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
-		Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, LocalToken: token,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := server.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	remote := httptest.NewServer(server.Handler())
-	t.Cleanup(remote.Close)
+	remote := serveRuntimeHTTP(t, runtimeHTTPHandler(t, host))
 	backend := newBackendClient(t, host)
 	defer backend.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	connect := func() *runtimeclient.Client {
 		t.Helper()
-		client, err := runtimeclient.Connect(ctx, runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token})
+		client, err := runtimeclient.Connect(ctx, remote)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -431,8 +415,8 @@ func TestShellReadersDrainTheRetainedLogBeforeReportingOverflow(t *testing.T) {
 	const command = "read -r line < advance; exec head -c 10000000 /dev/zero"
 	f := openCallingRuntime(t, approval.ModeYolo, shellCall(command, true))
 	t.Cleanup(f.close)
-	first := connectRuntimeHTTP(t, f.Instance, f.api, 0)
-	second := connectRuntimeHTTP(t, f.Instance, f.api, 0)
+	first := connectRuntimeHTTP(t, f.Instance, 0)
+	second := connectRuntimeHTTP(t, f.Instance, 0)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	if err := exec.CommandContext(ctx, "mkfifo", filepath.Join(f.workspace(), "advance")).Run(); err != nil {

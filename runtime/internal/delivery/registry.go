@@ -2,28 +2,27 @@ package delivery
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"iter"
 	"reflect"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type Registry struct {
 	byName map[Name]*Method
+	byRun  map[runs.CommandOperation]*Method
 	names  []Name
 }
 
 type Method struct {
 	Meta        MethodMeta
-	invoke      func(*Handler, context.Context, any) rawResult
-	prepare     func(owner *Handler, ctx context.Context, parameters any, recorded *plugin.Command) (*Method, error)
+	invoke      func(*handler, context.Context, any) rawResult
 	ownedReplay ownedReplay
-	external    bool
+	run         *runAdmission
 	plugin      plugins.Call
 }
 
@@ -34,11 +33,21 @@ type rawResult struct {
 }
 
 func newRegistry() *Registry {
-	return &Registry{byName: make(map[Name]*Method)}
+	return &Registry{
+		byName: make(map[Name]*Method),
+		byRun:  make(map[runs.CommandOperation]*Method),
+	}
 }
 
-func (r *Registry) add(meta MethodMeta, invoke func(*Handler, context.Context, any) rawResult) *Method {
-	if err := meta.Validate(); err != nil {
+func (r *Registry) add(meta MethodMeta, mode handling, sig signature, invoke func(*handler, context.Context, any) rawResult) *Method {
+	meta.handling = mode
+	meta.signature = sig
+	pagination, err := paginationOf(meta.Params, meta.Result)
+	if err != nil {
+		panic(fmt.Sprintf("operation: %s has invalid pagination shapes: %v", meta.Name, err))
+	}
+	meta.Pagination = pagination
+	if err := meta.validate(); err != nil {
 		panic("operation: invalid method registration: " + err.Error())
 	}
 	if _, exists := r.byName[meta.Name]; exists {
@@ -57,12 +66,12 @@ func (r *Registry) lookup(name Name) (*Method, bool) {
 
 func (r *Registry) Streams(name Name) bool {
 	method, found := r.lookup(name)
-	return found && method.Meta.Kind == KindStream
+	return found && method.Meta.Kind() == KindStream
 }
 
 func (r *Registry) HasUnaryQuery(name string) bool {
 	method, found := r.lookup(Name(name))
-	return found && method.Meta.Kind == kindUnary && method.Meta.Operation == OperationQuery
+	return found && method.Meta.Kind() == kindUnary && method.Meta.Operation() == OperationQuery
 }
 
 func (r *Registry) Metas() []MethodMeta {
@@ -93,75 +102,52 @@ func cloneCapabilityRules(rules []CapabilityRule) []CapabilityRule {
 func (r *Registry) StreamMethods() []string {
 	var out []string
 	for _, name := range r.names {
-		if r.byName[name].Meta.Kind == KindStream {
+		if r.byName[name].Meta.Kind() == KindStream {
 			out = append(out, name.String())
 		}
 	}
 	return out
 }
 
-func (r *Registry) query[Params, Response any](meta MethodMeta, call func(*Handler, context.Context, Params) (Response, error)) {
-	meta.Operation = OperationQuery
-	meta.Idempotency = idempotencyNone
-	r.registerUnary(meta, call)
+func (r *Registry) query[Params, Response any](meta MethodMeta, call func(*handler, context.Context, Params) (Response, error)) {
+	r.add(meta, queryMethod, unary[Params, Response](), unaryCall(call))
 }
 
-func (r *Registry) runCommand[Params, Response any](meta MethodMeta, call func(*Handler, context.Context, Params) (Response, error)) {
-	meta.Operation = OperationCommand
-	meta.Idempotency = IdempotencyOwnerRun
-	r.registerUnary(meta, call)
+func (r *Registry) nullableQuery[Params, Response any](meta MethodMeta, call func(*handler, context.Context, Params) (*Response, error)) {
+	r.add(meta, queryMethod, nullable[Params, Response](), unaryCall(call))
 }
 
-// The endpoint only dispatches a value inspected or decoded as Meta.Params.
-func (r *Registry) external[Params any](meta MethodMeta, settle func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult) {
-	r.command(meta, settle).external = true
+func (r *Registry) command[Response, Params any](meta MethodMeta, settle func(*handler, context.Context, Params, keyedCall) protocol.OperationResult) {
+	r.recorded[Response](meta, runtimeCommand, settle)
 }
 
-// Register a single invocation path for each kind of receipt owner.
-func (r *Registry) command[Params any](
-	meta MethodMeta,
-	settle func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult,
-) *Method {
-	meta.Kind = kindUnary
-	meta.Operation = OperationCommand
-	meta.Idempotency = idempotencyOwnerRuntime
-	meta.Pagination = paginationNone
-	meta.Params = reflect.TypeFor[Params]()
-	method := r.add(meta, nil)
-	method.ownedReplay = func(handler *Handler, ctx context.Context, parameters any, call keyedCall) protocol.OperationResult {
-		return settle(handler, ctx, parameters.(Params), call)
+func (r *Registry) external[Response, Params any](meta MethodMeta, settle func(*handler, context.Context, Params, keyedCall) protocol.OperationResult) {
+	r.recorded[Response](meta, externalCommand, settle)
+}
+
+func (r *Registry) recorded[Response, Params any](
+	meta MethodMeta, mode handling,
+	settle func(*handler, context.Context, Params, keyedCall) protocol.OperationResult,
+) {
+	method := r.add(meta, mode, unary[Params, Response](), nil)
+	method.ownedReplay = func(s *handler, ctx context.Context, parameters any, call keyedCall) protocol.OperationResult {
+		return settle(s, ctx, parameters.(Params), call)
 	}
-	return method
 }
 
-func (r *Registry) registerUnary[Params, Response any](meta MethodMeta, call func(*Handler, context.Context, Params) (Response, error)) {
-	meta.Kind = kindUnary
-	meta.Params = reflect.TypeFor[Params]()
-	meta.Result = reflect.TypeFor[Response]()
-	pagination, err := paginationOf(meta.Params, meta.Result)
-	if err != nil {
-		panic(fmt.Sprintf("operation: %s has invalid pagination shapes: %v", meta.Name, err))
-	}
-	meta.Pagination = pagination
-	r.add(meta, func(handler *Handler, ctx context.Context, parameters any) rawResult {
-		value, err := call(handler, ctx, parameters.(Params))
+func unaryCall[Params, Response any](call func(*handler, context.Context, Params) (Response, error)) func(*handler, context.Context, any) rawResult {
+	return func(s *handler, ctx context.Context, parameters any) rawResult {
+		value, err := call(s, ctx, parameters.(Params))
 		return rawResult{value: value, err: err}
-	})
+	}
 }
 
 func (r *Registry) subscription[Params, Ack, Event any](
 	meta MethodMeta,
-	call func(*Handler, context.Context, Params) (Ack, iter.Seq2[Event, error], error),
+	call func(*handler, context.Context, Params) (Ack, iter.Seq2[Event, error], error),
 ) {
-	meta.Kind = KindStream
-	meta.Operation = OperationSubscription
-	meta.Idempotency = idempotencyNone
-	meta.Params = reflect.TypeFor[Params]()
-	meta.Result = reflect.TypeFor[Ack]()
-	meta.Event = reflect.TypeFor[Event]()
-	meta.Pagination = paginationNone
-	r.add(meta, func(handler *Handler, ctx context.Context, parameters any) rawResult {
-		ack, events, err := call(handler, ctx, parameters.(Params))
+	r.add(meta, subscriptionMethod, stream[Params, Ack, Event](), func(s *handler, ctx context.Context, parameters any) rawResult {
+		ack, events, err := call(s, ctx, parameters.(Params))
 		return rawResult{value: ack, events: eraseEventType(events), err: err}
 	})
 }
@@ -191,9 +177,6 @@ const (
 )
 
 func paginationOf(params, result reflect.Type) (PaginationKind, error) {
-	if params == nil {
-		return paginationNone, errors.New("params type is required")
-	}
 	if err := protocol.ValidateWireType(params); err != nil {
 		return paginationNone, fmt.Errorf("invalid params declaration: %w", err)
 	}
@@ -246,9 +229,6 @@ func paginationOf(params, result reflect.Type) (PaginationKind, error) {
 }
 
 func isPageResult(result reflect.Type) (bool, error) {
-	if result == nil {
-		return false, nil
-	}
 	if err := protocol.ValidateWireType(result); err != nil {
 		return false, fmt.Errorf("invalid result declaration: %w", err)
 	}

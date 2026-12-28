@@ -41,7 +41,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+		return buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	}
 	host, api := open()
 	t.Cleanup(func() {

@@ -19,7 +19,7 @@ import (
 func (r *poMCPRuntime) requireComponentModule(asset protocol.PluginAssetRequest) {
 	t := r.t
 	t.Helper()
-	client := connectRuntimeHTTP(t, r.Instance, r.api, 4<<20)
+	client := connectRuntimeHTTP(t, r.Instance, 4<<20)
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
 	command := func() protocol.CommandOptions { return protocol.CommandOptions{IdempotencyKey: rand.Text()} }

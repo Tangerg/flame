@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	"reflect"
 	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -18,13 +17,13 @@ const (
 func registerProjectBackground(registry *Registry) {
 	registry.query(MethodMeta{Name: ProjectsGetBackground, GoName: "GetProjectBackground",
 		Errors: []protocol.ProblemKind{protocol.ErrNotFound}},
-		(*Handler).GetProjectBackground)
-	registry.command(MethodMeta{Name: ProjectsSetBackground, GoName: "SetProjectBackgroundPolicy",
-		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrPolicyInvalid}, Result: reflect.TypeFor[*protocol.BackgroundPolicy](),
-	}, atomicReplay((*Handler).commitProjectBackground))
+		(*handler).GetProjectBackground)
+	registry.command[*protocol.BackgroundPolicy](MethodMeta{Name: ProjectsSetBackground, GoName: "SetProjectBackgroundPolicy",
+		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrPolicyInvalid},
+	}, atomicReplay((*handler).commitProjectBackground))
 }
 
-func (s *Handler) GetProjectBackground(ctx context.Context, in protocol.GetBackgroundRequest) (*protocol.Background, error) {
+func (s *handler) GetProjectBackground(ctx context.Context, in protocol.GetBackgroundRequest) (*protocol.Background, error) {
 	id, err := wireIdentity("projectId", in.ProjectID, identity.ParseProject)
 	if err != nil {
 		return nil, err
@@ -33,7 +32,7 @@ func (s *Handler) GetProjectBackground(ctx context.Context, in protocol.GetBackg
 	if err != nil {
 		return nil, err
 	}
-	state, err := s.projects.Background(ctx, id, position, limit)
+	state, err := s.Projects.Background(ctx, id, position, limit)
 	if err != nil {
 		return nil, wireProjectErr(wirePageError(err))
 	}
@@ -54,7 +53,7 @@ func (s *Handler) GetProjectBackground(ctx context.Context, in protocol.GetBackg
 	}, nil
 }
 
-func (s *Handler) commitProjectBackground(ctx context.Context, in protocol.SetBackgroundPolicyRequest, outcome atomicOutcome) error {
+func (s *handler) commitProjectBackground(ctx context.Context, in protocol.SetBackgroundPolicyRequest, outcome atomicOutcome) error {
 	reply := atomicReply(outcome.complete, func(saved project.BackgroundPolicy) ([]byte, error) {
 		view := presentBackgroundPolicy(saved)
 		return encodeAtomicResult(outcome.method, &view)
@@ -82,7 +81,7 @@ func (s *Handler) commitProjectBackground(ctx context.Context, in protocol.SetBa
 	if policy.Validate() != nil {
 		return protocol.ErrVersionConflict
 	}
-	return wireProjectErr(s.projects.SetBackground(ctx, id, policy, reply))
+	return wireProjectErr(s.Projects.SetBackground(ctx, id, policy, reply))
 }
 
 func presentBackgroundPolicy(value project.BackgroundPolicy) protocol.BackgroundPolicy {

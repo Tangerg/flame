@@ -27,7 +27,7 @@ import {
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
-import { selectionPreamble, type LiveState, useHandoff } from "./live";
+import { type LiveState, type ReferenceSource, useHandoff } from "./live";
 import type { DocumentRead, Thread } from "./types";
 
 export type CommentTarget = { object: string; quote: string; label: string };
@@ -69,37 +69,30 @@ function messageReference(
   thread: Thread,
   message: Thread["messages"][number],
   label: string,
-  document: DocumentRead,
-) {
+): ReferenceSource {
   const first = thread.messages[0]!;
   return {
-    thread: true,
-    reference: {
-      label,
-      text: [
-        ...selectionPreamble(document, thread.anchor.revision),
-        "Comment thread: " + thread.id + " (version " + thread.version + ")",
-        ...(thread.anchor.object
-          ? ["Object: " + JSON.stringify(thread.anchor.object)]
-          : []),
-        ...(thread.anchor.quote
-          ? ["Quoted then: " + JSON.stringify(thread.anchor.quote)]
-          : []),
-        ...(message.id !== first.id
-          ? ["Original comment " + first.id + ": " + JSON.stringify(first.body)]
-          : []),
-        "Selected message " + message.id + ": " + JSON.stringify(message.body),
-        ...(message.revision
-          ? ["Revision cited in this message: " + message.revision]
-          : []),
-        "Read the exact thread with deliverables_list_threads. If the thread has changed, confirm before proceeding.",
-      ].join("\n"),
-    },
-    target: {
-      document: document.document.id,
-      revision: thread.anchor.revision,
-      object: thread.anchor.object,
-    },
+    threadRevision: thread.anchor.revision,
+    object: thread.anchor.object,
+    label,
+    excerpt: JSON.stringify(message.body),
+    details: [
+      "Comment thread: " + thread.id + " (version " + thread.version + ")",
+      ...(thread.anchor.object
+        ? ["Object: " + JSON.stringify(thread.anchor.object)]
+        : []),
+      ...(thread.anchor.quote
+        ? ["Quoted then: " + JSON.stringify(thread.anchor.quote)]
+        : []),
+      ...(message.id !== first.id
+        ? ["Original comment " + first.id + ": " + JSON.stringify(first.body)]
+        : []),
+      "Selected message: " + message.id,
+      ...(message.revision
+        ? ["Revision cited in this message: " + message.revision]
+        : []),
+      "Read the exact thread with deliverables_list_threads. If the thread has changed, confirm before proceeding.",
+    ],
   };
 }
 
@@ -181,7 +174,7 @@ function ThreadEntry({
   dateTime,
   t,
 }: CommentProps & { thread: Thread }) {
-  const handoff = useHandoff(state, t);
+  const handoff = useHandoff(state, document, t);
   const target = { id: thread.documentId, thread: thread.id };
   const reply = state.comments.get(thread.documentId + "/" + thread.id);
   const locale = dateTime.resolvedOptions().locale;
@@ -279,9 +272,7 @@ function ThreadEntry({
                 {t("comments.revision", { id: message.revision.slice(0, 12) })}
               </Button>
             )}
-            {handoff.menu(() =>
-              messageReference(thread, message, label, document),
-            )}
+            {handoff.menu(() => messageReference(thread, message, label))}
           </>
         ),
       }))}

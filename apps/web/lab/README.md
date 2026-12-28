@@ -335,6 +335,27 @@ captured link:
   Forecast, then open the reference in the composer. All nine cells
   should be selected again on Revenue. Move to another cell and press
   the same reference a second time. It should restore the range again.
+  Hover over the reference. The values should come first, including the
+  error and its formula in C3. On North America's forecast compare
+  `A1:B100`, `A1:B101` and `A1:AA120`. Their references list up to
+  200 cells and say when one or two more are left out. Focus the reference
+  and press Down Arrow. Tab into the preview and press End. The last row
+  and **Reference details** should both be visible. Open the details and
+  check the request and revision. Escape returns to the reference.
+  Repeat with a paragraph in the hosting offer and the chart on slide 1
+  of the outage briefing. Enter should return to that paragraph or chart
+  even if you have selected something else.
+  With `&documents=slides`, open the outage briefing at a narrow width.
+  Its first slide should fit above the slide actions. Search for
+  `Response` to compare two slide numbers. Choose slide 10 and open
+  **Whole slide**. Search for `Event 6` to select **Queues drained** or
+  `Call tree` for the group without a position. Press Shift+Tab from
+  the element selector to move a positioned element with the arrows.
+  Try Escape during a drag and during a resize. Releasing the pointer
+  should leave the original position and dimensions intact.
+  Escape in a changed text field should restore its value. Escape again
+  should select the slide. Check the hidden slide at 11 and the untitled
+  slide at 13. Advance to the end and go back without losing focus.
   With `&documents=exports`, the hosting offer has two previews from the same
   second. Choose the earlier one (`666666667`) and check its ID in the PDF
   and ZIP export options. Retry the interrupted ZIP and cancel it halfway
@@ -699,6 +720,10 @@ evidence and reports text length or redacts credential-shaped values.
 
 ## Extend
 
+Put reusable `@flame/ui` components in Foundation, including full interactions
+such as reading a long selection or browsing pictures. Examples should work
+with local values alone. Business examples show how product features use them.
+
 Add a typed story to the appropriate catalog and a colocated lazy example
 accepting `LabExampleProps`. Specify source path, natural viewport, and
 nonempty variants. Report meaningful public interactions through `observe`.
@@ -745,10 +770,14 @@ release. Stop its workers and remove the disposable profile and app afterward.
 
 ## Design comparisons
 
-| Inspect                                          | Lab example                                          | Production owner                                                                                                                                |
-| ------------------------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Separate selection from commands                 | Foundation `select` and `dropdown`                   | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx)                     |
-| Read or open a record                            | Foundation `records`, Business `business-navigation` | [Saved reports](../../../plugins/usagereports/component/views.tsx)                                                                              |
-| Confirm changes and return focus                 | Foundation `modal`                                   | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx) |
-| Handle waiting input and streaming changes       | Agent `question` and `long-content` fixtures         | [Conversation blocks](../src/features/chat/message/ui/BlockRenderer.tsx)                                                                        |
-| Inspect captured file and installed report reads | Workspace `dock-review` and `dock-usage-reports`     | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md)                                         |
+| Inspect                                          | Lab example                                                            | Production owner                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Separate selection from commands                 | Foundation `select` and `dropdown`                                     | [Usage periods](../../../plugins/usage/component/component.tsx), [plugin actions](../src/features/plugins/ui/PluginRow.tsx)                            |
+| Read or open a record                            | Foundation `records`, Business `business-navigation`                   | [Saved reports](../../../plugins/usagereports/component/views.tsx)                                                                                     |
+| Move from a menu into a field                    | Foundation `more-menu`, `text-editor-dialog`, `code-menu`              | [File reader](../src/features/workspace/ui/files/FileToolbar.tsx)                                                                                      |
+| Find a file and read its path                    | Foundation `file-path`, `file-result`, `file-filter`, `search-overlay` | [File browser](../../../plugins/file-browser/component/tree.tsx), [Quick open](../src/features/command/menu/ui/useWorkbenchSearch.tsx)                 |
+| Navigate and fold changed files                  | Foundation `review-controls`, `review-jump`                            | [Diff review](../../../plugins/diff/component/ChangesToolbar.tsx), [Pull request review](../../../plugins/github/component/reviewToolbar.tsx)          |
+| Retry without losing previous results            | Foundation `notice` and `async-content`                                | [Provider selection](../src/features/plugins/ui/ProviderSelections.tsx), [Live plugin reads](../../../sdk/typescript/component/src/snapshotStatus.tsx) |
+| Confirm changes and return focus                 | Foundation `dialog`                                                    | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx)        |
+| Handle waiting input and streaming changes       | Agent `question` and `long-content` fixtures                           | [Conversation blocks](../src/features/chat/message/ui/BlockRenderer.tsx)                                                                               |
+| Inspect captured file and installed report reads | Workspace `dock-review` and `dock-usage-reports`                       | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md)                                                |

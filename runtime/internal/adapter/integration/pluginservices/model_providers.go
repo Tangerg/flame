@@ -32,7 +32,6 @@ type providerConnections interface {
 
 type ModelProvidersConfig struct {
 	Framework     framehost.Host
-	Admission     framehost.Admission
 	Installations plugins.Store
 	Selections    plugins.SelectionStore
 	Backends      *backend.Backends
@@ -48,7 +47,7 @@ type ModelProviders struct {
 }
 
 func NewModelProviders(config ModelProvidersConfig) (*ModelProviders, error) {
-	if !config.Framework.Valid() || !config.Admission.Valid() || lo.IsNil(config.Installations) || lo.IsNil(config.Selections) || config.Backends == nil || lo.IsNil(config.Connections) {
+	if !config.Framework.Valid() || lo.IsNil(config.Installations) || lo.IsNil(config.Selections) || config.Backends == nil || lo.IsNil(config.Connections) {
 		return nil, errors.New("model providers: installed sources, admission, backends and connections are required")
 	}
 	contract, err := modelprovider.Contract()
@@ -72,7 +71,7 @@ func (p *ModelProviders) serving(ctx context.Context, id string) (plugin.Contrib
 }
 
 func (p *ModelProviders) current(ctx context.Context, id string) (source plugin.ContributionSource, err error) {
-	err = p.config.Admission.Admit(ctx, func(ctx context.Context) error {
+	err = p.config.Framework.Admission().Admit(ctx, func(ctx context.Context) error {
 		source, err = p.serving(ctx, id)
 		return err
 	})
@@ -82,7 +81,7 @@ func (p *ModelProviders) current(ctx context.Context, id string) (source plugin.
 func (p *ModelProviders) Offers(ctx context.Context, filter string) (map[string]modelapp.Offer, error) {
 	offers := make(map[string]modelapp.Offer)
 	bySource := make(map[plugin.ContributionSource][]string)
-	err := p.config.Admission.Admit(ctx, func(ctx context.Context) error {
+	err := p.config.Framework.Admission().Admit(ctx, func(ctx context.Context) error {
 		chosen, err := p.chosen(ctx, filter)
 		if err != nil {
 			return err

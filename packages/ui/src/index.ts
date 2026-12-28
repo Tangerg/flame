@@ -21,6 +21,7 @@ export {
 export { DialogPresence } from "./dialog-presence";
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
+export { ReaderDialog, type ReaderDialogProps } from "./reader-dialog";
 export {
   TextEditorDialog,
   TextEditorField,
@@ -81,6 +82,12 @@ export {
 } from "./segmented-control";
 export { Alert, type AlertProps } from "./alert";
 export { Chip, type ChipProps } from "./chip";
+export { AttachmentChip, type AttachmentChipProps } from "./attachment-chip";
+export {
+  AttachmentTray,
+  AttachmentImage,
+  type AttachmentEntry,
+} from "./attachment-tray";
 export { Badge, type BadgeProps } from "./badge";
 export { Card, Surface, type CardProps, type SurfaceProps } from "./card";
 export { Disclosure, type DisclosureProps } from "./disclosure";
@@ -126,7 +133,8 @@ export {
   ProviderIcon,
   useProviderGlyph,
 } from "./provider-icon";
-export { FileName } from "./file-name";
+export { FileName, FileResult } from "./file-name";
+export { FilePath, useClippedPath, type FilePathProps } from "./file-path";
 export { ColorField, type ColorFieldProps } from "./color-field";
 export { ColorPickerInput } from "./color-picker-input";
 export { MENU_SURFACE, CARD_SURFACE } from "./control-surface";
@@ -167,6 +175,7 @@ export {
   PanelHeader,
   Toolbar,
   FilterBar,
+  type FilterBarProps,
   Hang,
   PanelTitle,
   PanelSection,
@@ -183,9 +192,9 @@ export {
   type OpenedRecord,
   type RecordPanelProps,
 } from "./record-panel";
-export { PinnedList } from "./pinned-list";
+export { SearchList, type SearchListProps } from "./search-list";
 export { SelectionBar } from "./selection-bar";
-export { PageStepper } from "./page-stepper";
+export { ItemStepper, PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";
 export { ViewSwitcher } from "./view-switcher";
 export { CellJump } from "./cell-jump";
@@ -286,7 +295,6 @@ export {
 export { useFieldVisibility } from "./field-visibility";
 export {
   type DiffFileSummary,
-  DiffFilePath,
   DiffFileTooltip,
   DiffFileList,
   DiffFileHeader,
@@ -326,6 +334,8 @@ export {
   type ReviewFile,
 } from "./review";
 export { ReviewJump } from "./review-jump";
+export { ReviewControls, type ReviewControlsProps } from "./review-controls";
+export { CodeMenu, type CodeMenuProps } from "./code-menu";
 export { ReviewNote, ReviewNoteEditor } from "./review-note";
 export { CommentThread, type CommentThreadProps } from "./comment-thread";
 export {
@@ -406,3 +416,4 @@ export {
 export { codeSyntaxColors } from "./code-syntax";
 export { ImageNotice } from "./image-notice";
 export { Notice, type NoticeAction, type NoticeProps } from "./notice";
+export { AsyncContent, type AsyncContentProps } from "./async-content";

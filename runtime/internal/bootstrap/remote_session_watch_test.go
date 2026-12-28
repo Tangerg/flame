@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -40,7 +39,7 @@ func TestRemoteRunOpeningRedeliversOnlyTheOriginalReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := connectRunObserver(t, host, discovery.ServerInfo)
+	client := connectRuntimeHTTP(t, host, 0)
 	options := protocol.CommandOptions{
 		IdempotencyNamespace: discovery.Scope,
 		IdempotencyKey:       "opening-receipt-session",
@@ -109,7 +108,7 @@ func TestRemoteSessionStreamDropsBufferedEventsWhenObservationStops(t *testing.T
 		{name: "observer-cancel", kind: context.Canceled, cause: detached},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			client := connectRunObserver(t, host, discovery.ServerInfo)
+			client := connectRuntimeHTTP(t, host, 0)
 			options := protocol.CommandOptions{
 				IdempotencyNamespace: discovery.Scope,
 				IdempotencyKey:       fixtureCommandKey(test.name + "-session"),
@@ -173,7 +172,7 @@ func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			client := connectSessionObserver(t, host, discovery.ServerInfo, 0, func(frame string) string {
+			client := connectSessionObserver(t, host, 0, func(frame string) string {
 				if strings.Contains(frame, `"session.change"`) {
 					return test.damage(frame, created.ID)
 				}
@@ -220,7 +219,7 @@ func TestRemoteSessionMessageLimitAppliesToTheJSONEnvelope(t *testing.T) {
 		{"at-limit", limit}, {"over-limit", limit + 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			client := connectSessionObserver(t, host, discovery.ServerInfo, limit, func(body string) string {
+			client := connectSessionObserver(t, host, limit, func(body string) string {
 				prefix, data, found := strings.Cut(body, "data: ")
 				envelope, tail, complete := strings.Cut(data, "\n")
 				if !found || !complete || len(envelope) > test.size {
@@ -253,41 +252,16 @@ func TestRemoteSessionMessageLimitAppliesToTheJSONEnvelope(t *testing.T) {
 	}
 }
 
-func connectSessionObserver(t *testing.T, host *Instance, info protocol.ServerInfo, limit int, transform func(string) string) *runtimeclient.Client {
+func connectSessionObserver(t *testing.T, host *Instance, limit int, transform func(string) string) *runtimeclient.Client {
 	t.Helper()
-	const token = "run-stream-test-token"
-	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
-		Addr: "127.0.0.1:0", ServerInfo: info, LocalToken: token,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := server.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	handler := server.Handler()
+	handler := runtimeHTTPHandler(t, host)
 	methodHeader := runtimehttp.Contract().Headers.Method
-	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return connectHTTPHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(methodHeader) == delivery.SessionsWatch.String() {
 			w = &changedSessionFrame{ResponseWriter: w, transform: transform}
 		}
 		handler.ServeHTTP(w, r)
-	}))
-	t.Cleanup(remote.Close)
-
-	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token, MaxMessageBytes: limit})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := client.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	return client
+	}), limit)
 }
 
 type changedSessionFrame struct {

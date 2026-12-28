@@ -18,11 +18,14 @@ import {
 } from "@/features/agent/public/messagePresentation";
 import { changesByMessage } from "@/features/chat/message/application/turnChanges";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
-import { createWorkspaceEventLoop } from "@/features/workspace/application/workspaceEventLoop";
+import { QueryObserver } from "@tanstack/react-query";
+import { startWorkspaceEventSubscription } from "@/features/workspace/application/workspaceEventLoop";
+import { subscribeWorkspaceReadTargets } from "@/features/workspace/adapters/workspaceReadObservation";
 import { subscribeRuntimeWorkspaceEvents } from "@/features/workspace/adapters/runtimeWorkspaceEvents";
 import {
   invalidateWorkspaceEvent,
   replaceWorkspaceReadModels,
+  retireWorkspaceReadModels,
 } from "@/features/workspace/adapters/queryInvalidation";
 
 import { readArchive, restoreArchive, reviewNewTree, reviewRestore } from "./transfer";
@@ -1090,7 +1093,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     ).resolves.toMatchObject({ changedPaths: [path] });
   }, 30_000);
 
-  it("keeps the Web generation and mounted Session through file failure before and after handover", async () => {
+  it("observes an already open file on connection and keeps the mounted Session through file watch failure", async () => {
     const root = join(fixture.root, "web-catalog-root");
     const replacement = root + "-replacement";
     await mkdir(replacement);
@@ -1106,19 +1109,30 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const client = fixture.createRuntimeClient();
     const web = openWebSession(client, sessionId);
     const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
-    web.connection.start(
-      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
-    );
-    await web.connection.status.refresh();
-    const generation = web.connection.stream.connectionGeneration();
-    if (!generation) throw new Error("missing Runtime generation");
-    const stop = new AbortController();
+    const read = (path: string) => ({
+      queryKey: [WORKSPACE_READ_FILE_KEY, { cwd: root, workspaceId, path }],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        client.files.read({ workspaceId, path, mode: "text" }, signal),
+    });
+    const observer = new QueryObserver(queryClient, read(path));
+    const saved = Promise.withResolvers<void>();
+    const unwatch = observer.subscribe(({ data }) => {
+      if (data?.text === "saved") saved.resolve();
+    });
+    await observer.refetch({ throwOnError: true });
     const ready = Promise.withResolvers<void>();
     const recovered = Promise.withResolvers<void>();
     const renamed = Promise.withResolvers<void>();
     const modelChange = Promise.withResolvers<void>();
     const failures: unknown[] = [];
-    const loop = createWorkspaceEventLoop({
+    web.connection.start(
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+    );
+    const stop = startWorkspaceEventSubscription({
+      stream: web.connection.stream,
+      retireReadModels: () => retireWorkspaceReadModels(web.agent.access),
+      subscribeReadTargets: (update) =>
+        subscribeWorkspaceReadTargets(web.connection.capabilities, update),
       subscribeRuntime: (reads, signal) =>
         subscribeRuntimeWorkspaceEvents(() => client, reads, signal),
       handleEvent(event) {
@@ -1131,12 +1145,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         if (event.topics.length === 1 && event.topics.includes("models")) modelChange.resolve();
       },
       invalidateAll: () => replaceWorkspaceReadModels(web.agent.access),
-      openCatalogs: web.connection.stream.openCatalogs,
-      reportDisconnect: (lost) => web.connection.stream.reportConnectionLoss(lost),
       reportWatchFailure: (error) => failures.push(error),
     });
-    loop.retarget([{ workspaceId, paths: [path] }]);
-    const running = loop.start(stop.signal, generation);
+    await web.connection.status.refresh();
+    const generation = web.connection.stream.connectionGeneration();
+    if (!generation) throw new Error("missing Runtime generation");
     const unregister = web.agent.dependencies.sharedMaterial.register<SessionView>(
       "title",
       (_, view) => view.info.card.session.title,
@@ -1150,13 +1163,15 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const entry = () => web.agent.dependencies.view.getSession(sessionId);
     try {
       await within(ready.promise, "file observation handover", 2000);
+      await writeFile(join(root, path), "saved");
+      await within(saved.promise, "the file opened before connection to update", 2000);
       await expect.poll(() => Boolean(entry()?.actions)).toBe(true);
       const original = entry()!.actions;
       await rename(root, root + "-retired");
       await rename(replacement, root);
       await within(recovered.promise, "catalog resync after directory withdrawal", 2000);
       expect(failures).toMatchObject([{ data: { code: "path_forbidden" } }]);
-      loop.retarget([{ workspaceId, paths: ["other.txt"] }]);
+      observer.setOptions(read("other.txt"));
       await expect.poll(() => failures.length).toBe(2);
       expect(failures[1]).toMatchObject({ data: { code: "topic_invalid" } });
       await fixture.client.sessions.update({
@@ -1183,8 +1198,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       expect(entry()?.actions).toBe(original);
       expect(web.connection.stream.connectionGeneration()).toBe(generation);
     } finally {
-      stop.abort();
-      await running;
+      stop();
+      unwatch();
+      queryClient.removeQueries({ queryKey: [WORKSPACE_READ_FILE_KEY, { workspaceId }] });
       unbind();
       unregister();
       web.dispose();

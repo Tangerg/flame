@@ -39,12 +39,12 @@ func (key actionKey) respondAction(ctx context.Context, root sessions.RunRecord)
 	return key.allow(ctx, RunsRespond, root.SessionID().String(), root.HistoryID, root.ID().String(), root.RequestVersion)
 }
 
-func (v *sessionViews) steerAction(ctx context.Context, key protocol.SessionKey, rootID, segment string) protocol.Action {
-	return v.allow(ctx, RunsSteer, key.SessionID, key.HistoryID, rootID, segment)
+func (key actionKey) steerAction(ctx context.Context, session protocol.SessionKey, rootID, segment string) protocol.Action {
+	return key.allow(ctx, RunsSteer, session.SessionID, session.HistoryID, rootID, segment)
 }
 
-func (v *sessionViews) cancelAction(ctx context.Context, key protocol.SessionKey, id string, child bool) protocol.Action {
-	return v.allow(ctx, RunsCancel, key.SessionID, key.HistoryID, id, strconv.FormatBool(child))
+func (key actionKey) cancelAction(ctx context.Context, session protocol.SessionKey, id string, child bool) protocol.Action {
+	return key.allow(ctx, RunsCancel, session.SessionID, session.HistoryID, id, strconv.FormatBool(child))
 }
 
 func matchesCondition(action protocol.Action, condition string) bool {
@@ -55,24 +55,24 @@ func unavailableAction(reason error) protocol.Action {
 	return protocol.Action{Reason: projectError(reason).Problem().Code}
 }
 
-func (s *Handler) startAction(ctx context.Context, entry sessions.Info) (protocol.Action, runs.OpeningBasis, error) {
+func (s *handler) startAction(ctx context.Context, entry sessions.Info) (protocol.Action, runs.OpeningBasis, error) {
 	basis, err := entry.OpeningBasis()
 	if err != nil {
 		err = wireRunStartErr(err)
 		return unavailableAction(err), basis, err
 	}
-	if basis.Isolated && !s.features.isolation {
+	if basis.Isolated && !s.IsolationAvailable {
 		return unavailableAction(protocol.ErrIsolationUnavailable), basis, protocol.ErrIsolationUnavailable
 	}
-	return s.views.allow(ctx, RunsStart, basis.SessionID.String(), basis.HistoryID, basis.LatestRoot.String(), basis.WorkspaceID, basis.Project.String(), strconv.FormatUint(basis.ProjectRevision, 10), strconv.FormatBool(basis.Isolated), basis.DefaultsVersion), basis, nil
+	return s.actions.allow(ctx, RunsStart, basis.SessionID.String(), basis.HistoryID, basis.LatestRoot.String(), basis.WorkspaceID, basis.Project.String(), strconv.FormatUint(basis.ProjectRevision, 10), strconv.FormatBool(basis.Isolated), basis.DefaultsVersion), basis, nil
 }
 
-func (s *Handler) presentInfo(ctx context.Context, entry sessions.Info) (*protocol.SessionInfo, error) {
+func (s *handler) presentInfo(ctx context.Context, entry sessions.Info) (*protocol.SessionInfo, error) {
 	card := presentCard(entry.CatalogEntry)
 	start, _, _ := s.startAction(ctx, entry)
-	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(s.approvals.Resolve(entry.Policy), card.ID), Unresolved: presentEffects(entry.Unresolved)}
+	current := protocol.Current{Start: start, Policy: *presentEffectiveMode(s.Approvals.Resolve(entry.Policy), card.ID), Unresolved: presentEffects(entry.Unresolved)}
 	if entry.ActiveRoot != nil {
-		card.Activity = protocol.SessionStatus(entry.CurrentActivity(s.runStreams.ControlState(*entry.ActiveRoot)))
+		card.Activity = protocol.SessionStatus(entry.CurrentActivity(s.RunStreams.ControlState(*entry.ActiveRoot)))
 	}
 	if entry.Goal != nil {
 		goal, err := presentGoal(*entry.Goal, entry.HistoryID)
@@ -101,7 +101,7 @@ func presentSessionModel(model flamemodel.Selection) protocol.SessionModel {
 	return protocol.SessionModel{Provider: model.Provider(), Model: model.Model(), ReasoningEffort: model.ReasoningEffort()}
 }
 
-func (s *Handler) presentRuns(ctx context.Context, records []sessions.RunRecord) []protocol.Run {
+func (s *handler) presentRuns(ctx context.Context, records []sessions.RunRecord) []protocol.Run {
 	out := make([]protocol.Run, len(records))
 	for i, record := range records {
 		out[i] = s.presentRun(ctx, record)
@@ -109,9 +109,9 @@ func (s *Handler) presentRuns(ctx context.Context, records []sessions.RunRecord)
 	return out
 }
 
-func (s *Handler) presentRun(ctx context.Context, record sessions.RunRecord) protocol.Run {
+func (s *handler) presentRun(ctx context.Context, record sessions.RunRecord) protocol.Run {
 	value := record.Run
-	lineage, control := value.Lineage(), s.runStreams.ControlState(value)
+	lineage, control := value.Lineage(), s.RunStreams.ControlState(value)
 	out := protocol.Run{
 		ID: value.ID().String(), SessionID: value.SessionID().String(), HistoryID: record.HistoryID, RootRunID: lineage.TreeRootID(value.ID()).String(),
 		ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), TaskLabel: record.TaskLabel,
@@ -135,7 +135,7 @@ func (s *Handler) presentRun(ctx context.Context, record sessions.RunRecord) pro
 	return out
 }
 
-func (s *Handler) runActions(ctx context.Context, record sessions.RunRecord, work protocol.Run) protocol.RunActions {
+func (s *handler) runActions(ctx context.Context, record sessions.RunRecord, work protocol.Run) protocol.RunActions {
 	blocked := func(reason error) protocol.RunActions {
 		denied := unavailableAction(reason)
 		return protocol.RunActions{Steer: denied, Respond: denied, Cancel: denied}
@@ -146,7 +146,7 @@ func (s *Handler) runActions(ctx context.Context, record sessions.RunRecord, wor
 	case work.Stopping:
 		return blocked(protocol.ErrRunStopping)
 	}
-	actions := protocol.RunActions{Cancel: s.views.cancelAction(ctx, work.Key(), work.ID, record.Lineage().IsChild())}
+	actions := protocol.RunActions{Cancel: s.actions.cancelAction(ctx, work.Key(), work.ID, record.Lineage().IsChild())}
 	if work.Recovering {
 		actions.Steer = unavailableAction(protocol.ErrSessionBusy)
 		actions.Respond = unavailableAction(protocol.ErrSessionBusy)
@@ -164,11 +164,11 @@ func (s *Handler) runActions(ctx context.Context, record sessions.RunRecord, wor
 		} else if record.RequiredCount == 0 || record.RequestVersion == "" {
 			actions.Respond = unavailableAction(protocol.ErrNotResumable)
 		} else {
-			actions.Respond = s.views.respondAction(ctx, record)
+			actions.Respond = s.actions.respondAction(ctx, record)
 		}
 		return actions
 	}
-	actions.Steer = s.views.steerAction(ctx, work.Key(), work.ID, record.ActiveSegmentID().String())
+	actions.Steer = s.actions.steerAction(ctx, work.Key(), work.ID, record.ActiveSegmentID().String())
 	actions.Respond = unavailableAction(protocol.ErrRequestClosed)
 	return actions
 }

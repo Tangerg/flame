@@ -259,15 +259,92 @@ const layouts = {
 
 const earlierTitle = "Downtime costs";
 
+function extendBriefing(deck: SlideLayout) {
+  const timeline = [
+    "Alert received",
+    "On-call paged",
+    "Incident opened",
+    "Writes paused",
+    "Rollback started",
+    "Queues drained",
+    "Traffic shifted",
+    "Writes resumed",
+    "Orders verified",
+    "Backlog cleared",
+    "All clear",
+    "Report sent",
+  ];
+  for (const [name, text] of [
+    ["Customer impact", "Orders placed during the outage were delayed."],
+    ["What changed", "The checkout service started retrying failed orders."],
+    ["Warning signs", "Order latency doubled in three minutes."],
+    ["Response", "We paused writes and drained the queues."],
+    ["Traffic", "We routed traffic to a standby region."],
+    ["Recovery", "Every delayed order was delivered."],
+    ["Follow-up", "Support followed up with customers the next day."],
+    ["Timeline", ""],
+    [
+      "Internal escalation paths for incidents that affect more than one region",
+      "Call the regional lead first.",
+    ],
+    ["Response", "Publish an update every fifteen minutes."],
+    ["", "Questions for the team"],
+    ["Next steps", "Repeat the failover drill in April."],
+  ] as const) {
+    const slide = structuredClone(deck.slides[1]!);
+    slide.id = "slide" + deck.slides.length;
+    slide.number = deck.slides.length + 1;
+    slide.name = name;
+    slide.hidden = slide.number === 11;
+    slide.elements[0]!.text[0]!.text = name || text;
+    slide.elements[1]!.text[0]!.text = text;
+    if (!name) slide.elements.pop();
+    if (name === "Timeline") {
+      slide.elements.splice(1);
+      for (const [i, step] of timeline.entries()) {
+        slide.elements.push({
+          ...structuredClone(slide.elements[0]!),
+          name: "Event " + (i + 1),
+          frame: {
+            x: 840000 + (i % 3) * 3550000,
+            y: 2100000 + Math.floor(i / 3) * 1100000,
+            width: 3250000,
+            height: 940000,
+          },
+          text: [{ id: "", text: step }],
+        });
+      }
+      slide.elements.push({ id: "", name: "Call tree", kind: "group", text: [] });
+    }
+    slide.elements.forEach((element, i) => {
+      element.id = slide.id + "#element:" + (i + 1);
+      if (element.text.length) element.text[0]!.id = slide.id + "#text:" + (i + 1);
+    });
+    deck.slides.push(slide);
+  }
+}
+
 const FORMULA_ERRORS = [
   { sheet: "revenue", column: "C", row: 3, formula: "=B3/0" },
   { sheet: "forecast", column: "B", row: 63, formula: "=Revenue!C3" },
 ];
 
-function documentLayout(doc: Document, revision: Revision, checks: boolean) {
+function documentLayout(doc: Document, revision: Revision, state: VisualDocumentState | undefined) {
   if (doc.format === "pdf") return;
-  if (checks && doc.format === "xlsx") {
+  if (state === "checks" && doc.format === "xlsx") {
     const workbook: WorkbookLayout = structuredClone(layouts.xlsx);
+    const forecast = workbook.sheets.find((entry) => entry.id === "north-america")!;
+    for (let week = 1; week <= 101; week++) {
+      for (const column of week <= 100 ? ["A", "B"] : ["A"]) {
+        const input = { type: "number" as const, value: column === "A" ? week : 20 + week / 10 };
+        forecast.cells.push({
+          ref: column + week,
+          input,
+          expect: String(input.value),
+          shown: input,
+        });
+      }
+    }
     for (const { sheet, column, row, formula } of FORMULA_ERRORS) {
       const target = workbook.sheets.find((entry) => entry.id === sheet)!;
       const ref = column + row;
@@ -295,12 +372,15 @@ function documentLayout(doc: Document, revision: Revision, checks: boolean) {
     );
   }
   if (doc.format === "docx" && revision.id !== doc.head) return earlierOffer;
-  if (doc.format !== "pptx" || revision.id === doc.head) return layouts[doc.format];
-  const previous = structuredClone(layouts.pptx);
-  const first = previous.slides[0]!;
-  first.name = earlierTitle;
-  first.elements[0]!.text[0]!.text = earlierTitle;
-  return previous;
+  if (doc.format !== "pptx") return layouts[doc.format];
+  const deck: SlideLayout = structuredClone(layouts.pptx);
+  if (state === "slides") extendBriefing(deck);
+  if (revision.id !== doc.head) {
+    const first = deck.slides[0]!;
+    first.name = earlierTitle;
+    first.elements[0]!.text[0]!.text = earlierTitle;
+  }
+  return deck;
 }
 
 function proposedEdits(drafts: boolean): Suggestion[] {
@@ -484,6 +564,7 @@ const DOCUMENT_STATES = [
   "versions",
   "reviews",
   "checks",
+  "slides",
   "setup",
   "page-failed",
   "linked",
@@ -898,7 +979,7 @@ export class VisualDocuments {
             document: doc,
             revision: revision.id,
             sourceSha256: revision.sha256,
-            layoutJSON: JSON.stringify(documentLayout(doc, revision, this.state === "checks")),
+            layoutJSON: JSON.stringify(documentLayout(doc, revision, this.state)),
           } satisfies Result<"blocks">;
         break;
       case METHODS.review: {

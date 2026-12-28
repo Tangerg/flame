@@ -54,6 +54,11 @@ Flame backend entry for its Runtime callbacks, host methods and Tool exports.
 ## Plugin lifecycle
 
 Use `ListPlugins` to inspect the selected release and distribution target.
+Pass the returned ID to installation filters, including `ListRetention`.
+Use `identity.ParseInstallation` for text input. A canonical lowercase,
+nonzero UUID with no matches gives an empty page. A malformed ID fails
+validation. Schema consumers must apply every `identity.InstallationIDPatterns()`
+expression to the same value.
 `SetPluginManagement` changes enrollment at the observed installation version.
 `ListRoles` and `ListCompositions` expose durable choices and their currently
 resolved sources. Submit exact candidates and the observed binding version

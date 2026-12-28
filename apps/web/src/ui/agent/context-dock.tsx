@@ -30,9 +30,8 @@ import {
 import { clsx } from "clsx";
 import { color, font, motion, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 import { Tabs, ContextMenu, Icon, Label, Separator, Tooltip, Button } from "@flame/ui";
-import { handoffFocus, isImeKey, vocab, useContentVisible } from "@flame/ui";
+import { FilePath, handoffFocus, isImeKey, vocab, useContentVisible } from "@flame/ui";
 import { reveal } from "@/ui/atoms/reveal";
-import { FilePath } from "@/ui/atoms/file-path";
 import {
   activeDockTab,
   type AgentDockTab,
@@ -404,7 +403,7 @@ function DockTab({
         }
       />
       <Tooltip.Content placement="bottom" offset={6}>
-        {fileLabel ? <FilePath path={fileLabel.path} wrap /> : tab.title}
+        {fileLabel ? <FilePath path={fileLabel.path} variant="wrap" /> : tab.title}
       </Tooltip.Content>
     </Tooltip>
   );

@@ -77,7 +77,7 @@ func TestScheduleRecoveryCrashHelper(t *testing.T) {
 		disableOriginalScheduleBinding(t, cfg)
 		return
 	}
-	host, api := buildProtocolRuntime(t, cfg, home)
+	host, api := buildProtocolRuntime(t, cfg)
 	if phase == testsupport.ScheduleCrashCommit || phase == testsupport.ScheduleCrashEdited {
 		startOriginalScheduleCreate(t, host, api, home, phase)
 		t.Fatal("original result was not withheld")
@@ -122,7 +122,7 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 	if err := framework.recovery.restore(t.Context()); err != nil {
 		t.Fatalf("recover original execution ownership: %v", err)
 	}
-	if err := cfg.stores.Admission.RecoveryError(); err != nil {
+	if err := cfg.stores.Frame().Admission().RecoveryError(); err != nil {
 		t.Fatalf("original execution ownership did not recover: %v", err)
 	}
 	receipt, err := cfg.stores.CommandAcceptances.Lookup(t.Context(), scheduleCrashKey)

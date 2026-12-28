@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -22,18 +24,22 @@ const (
 	laterCancelReason      = "Cancel it for another reason"
 )
 
+func holdModelOnStop(started, stopped chan<- struct{}, finish <-chan struct{}) chat.Model {
+	return chat.ModelFunc(func(ctx context.Context, _ *chat.Request) (*chat.Response, error) {
+		close(started)
+		<-ctx.Done()
+		close(stopped)
+		<-finish
+		return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
+	})
+}
+
 func TestLaterStopOfARunningRootJoinsTheFirst(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	modelStarted, modelCanceled, modelReturn := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	releaseModel := sync.OnceFunc(func() { close(modelReturn) })
-	model := chat.ModelFunc(func(ctx context.Context, _ *chat.Request) (*chat.Response, error) {
-		close(modelStarted)
-		<-ctx.Done()
-		close(modelCanceled)
-		<-modelReturn
-		return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
-	})
+	model := holdModelOnStop(modelStarted, modelCanceled, modelReturn)
 	host, api, _ := openProtocolRuntime(t, model)
 	defer releaseModel()
 	ctx := t.Context()
@@ -85,7 +91,7 @@ func TestRootCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	stores, parked, releasePark := holdCommitReply(t, home, parkCommit)
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	defer releasePark()
 	ctx := t.Context()
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
@@ -111,7 +117,7 @@ func TestRootCancellationStopsTheRunItsAnswerIsResuming(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	stores, resumed, releaseResume := holdCommitReply(t, home, resumeCommit)
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	defer releaseResume()
 	fixture := &protocolLifecycleFixture{t: t, home: home, ctx: t.Context(), model: model, host: host, api: api, stores: stores}
 	question := fixture.startAndPark(fixture.ctx)
@@ -254,4 +260,79 @@ func startCancelableActiveRoot(t *testing.T, ctx context.Context, api *protocolF
 	}
 	waitForSignal(t, model.firstCallStarted, "the active root's original model")
 	return cancelRequest(t, api, started.RunID, activeRootCancelReason)
+}
+
+type observedCommandStore struct {
+	delivery.CommandStore
+	absent func()
+}
+
+func (s observedCommandStore) InspectCommand(ctx context.Context, key string) (operation.CommandEvidence, bool, error) {
+	record, found, err := s.CommandStore.InspectCommand(ctx, key)
+	if key == activeRootCancelKey && !found && err == nil {
+		s.absent()
+	}
+	return record, found, err
+}
+
+func TestLookupObservesAnAcceptedStopWhileItsCallerWaits(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	started, stopped, finish := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	model := holdModelOnStop(started, stopped, finish)
+	stores := openProtocolStores(t)
+	host := assembleTestRuntime(t, protocolRuntimeConfig(t, stores, model))
+	absent := make(chan struct{})
+	host.application.delivery.Store = observedCommandStore{
+		CommandStore: stores.Idempotency,
+		absent:       sync.OnceFunc(func() { close(absent) }),
+	}
+	api := serveProtocolRuntime(t, host)
+	release := sync.OnceFunc(func() { close(finish) })
+	defer release()
+	ctx, cancelLookup := context.WithCancel(t.Context())
+	defer cancelLookup()
+	session, err := api.command[*protocol.SessionInfo](ctx, delivery.SessionsCreate, protocol.CreateSessionRequest{
+		SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home), Title: "Stop receipt"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opening, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "start working"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForSignal(t, started, "opening the original turn")
+	request := cancelRequest(t, api, opening.RunID, activeRootCancelReason)
+	observations := make(chan protocol.OperationResult, 1)
+	go func() {
+		observations <- host.Endpoint().Invoke(ctx, delivery.CommandsGet, protocol.GetCommandRequest{
+			Key: activeRootCancelKey, WaitMs: protocol.MaxCommandWaitMs,
+		}, protocol.CommandOptions{})
+	}()
+	waitForSignal(t, absent, "the observer reading the unclaimed key")
+	caller, cancel := context.WithCancel(ctx)
+	defer cancel()
+	reply := stopAside(caller, host, request, protocol.CommandOptions{IdempotencyKey: activeRootCancelKey, WaitMs: new(5_000)})
+	waitForSignal(t, stopped, "stopping the original turn")
+	select {
+	case outcome := <-reply:
+		t.Fatalf("stop returned before its acceptance reached the waiting lookup: %+v, %v", outcome.value, outcome.err)
+	case observed := <-observations:
+		lookup, err := observed.Response[*protocol.CommandLookup](delivery.CommandsGet.String())
+		if err != nil || lookup.Receipt == nil || lookup.Receipt.Method != delivery.RunsCancel.String() || lookup.Outcome != protocol.DecisionDone {
+			t.Fatalf("lost accepted stop: %+v %v", lookup, err)
+		}
+		replay := host.Endpoint().Invoke(ctx, delivery.RunsCancel, request, acceptedStop(activeRootCancelKey))
+		repeated, err := replay.Response[*protocol.Cancellation](delivery.RunsCancel.String())
+		requireStopRequested(t, repeated, err, request.RunID)
+		if replay.Receipt == nil || !replay.Receipt.Equal(*lookup.Receipt) {
+			t.Fatalf("replay receipt %+v differs from the observed admission %+v", replay.Receipt, lookup.Receipt)
+		}
+		cancel()
+		response, err := awaitStop(t, reply)
+		requireStopRequested(t, response, err, request.RunID)
+		release()
+		awaitBoundary(t, events, "the Run ending after its caller stopped waiting")
+	}
 }

@@ -32,7 +32,7 @@ func writeSidecar(w http.ResponseWriter, status int, value any) {
 }
 
 func (s *Server) handleInfo(w http.ResponseWriter, _ *http.Request) {
-	writeSidecar(w, http.StatusOK, s.info)
+	writeSidecar(w, http.StatusOK, s.endpoint.RuntimeInfo())
 }
 
 func (s *Server) handleLiveness(w http.ResponseWriter, _ *http.Request) {

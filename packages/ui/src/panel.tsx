@@ -18,6 +18,7 @@ import { CARD_SURFACE } from "./control-surface";
 import { bequeathFocus } from "./focus";
 import { HeadingLevel, useHeadingTag } from "./heading-level";
 import { NoticeFocus } from "./notice";
+import { SearchField, type SearchFieldProps } from "./search-field";
 import { useSharedRef } from "./shared-ref";
 import { SurfaceContext } from "./surface-context";
 import { BODY, useViewPlace, ViewsContext } from "./view-places";
@@ -850,27 +851,40 @@ export function Toolbar({
     </div>
   );
 }
-export function FilterBar({
-  label,
-  lists,
-  search,
-  actions,
-  children,
-}: {
+export interface FilterBarProps {
   label: string;
   /** Chooses among several lists. It comes first, as it decides what is searched. */
   lists?: ReactNode;
-  search: ReactNode;
+  search: Pick<
+    SearchFieldProps,
+    | "id"
+    | "ref"
+    | "disabled"
+    | "placeholder"
+    | "value"
+    | "onValueChange"
+    | "onKeyDown"
+  > & { label: string; clearLabel: string };
   actions?: ReactNode;
   /** What narrows the list further. */
   children?: ReactNode;
-}) {
+}
+
+export function FilterBar({
+  label,
+  lists,
+  search: { label: searchLabel, ...query },
+  actions,
+  children,
+}: FilterBarProps) {
   return (
     <SurfaceContext value>
       <div role="group" aria-label={label} {...stylex.props(styles.filters)}>
         {lists}
         <div {...stylex.props(styles.filterLead)}>
-          <div {...stylex.props(styles.filterSearch)}>{search}</div>
+          <div {...stylex.props(styles.filterSearch)}>
+            <SearchField {...query} aria-label={searchLabel} />
+          </div>
           {actions && (
             <div {...stylex.props(styles.filterActions)}>{actions}</div>
           )}

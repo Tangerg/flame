@@ -26,70 +26,36 @@ const (
 	KindStream MethodKind = "stream"
 )
 
-func (m MethodKind) Valid() bool { return m == kindUnary || m == KindStream }
-
-func (m MethodKind) String() string {
-	if !m.Valid() {
-		return fmt.Sprintf("MethodKind(%q)", string(m))
-	}
-	return string(m)
-}
+func (m MethodKind) String() string { return string(m) }
 
 type OperationKind string
 
 const (
-	operationUnspecified  OperationKind = ""
 	OperationQuery        OperationKind = "query"
 	OperationCommand      OperationKind = "command"
 	OperationSubscription OperationKind = "subscription"
 	OperationExtension    OperationKind = "extension"
 )
 
-func (o OperationKind) Valid() bool {
-	switch o {
-	case OperationQuery, OperationCommand, OperationSubscription, OperationExtension:
-		return true
-	default:
-		return false
-	}
-}
-
-func (o OperationKind) String() string {
-	if o == operationUnspecified {
-		return "unspecified"
-	}
-	if !o.Valid() {
-		return fmt.Sprintf("OperationKind(%q)", string(o))
-	}
-	return string(o)
-}
+func (o OperationKind) String() string { return string(o) }
 
 type IdempotencyPolicy string
 
 const (
-	idempotencyNone IdempotencyPolicy = "none"
-
+	idempotencyNone         IdempotencyPolicy = "none"
 	idempotencyOwnerRuntime IdempotencyPolicy = "ownerRuntime"
-
-	idempotencyOwnerPlugin IdempotencyPolicy = "ownerPlugin"
-
-	IdempotencyOwnerRun IdempotencyPolicy = "ownerRun"
+	idempotencyOwnerPlugin  IdempotencyPolicy = "ownerPlugin"
+	IdempotencyOwnerRun     IdempotencyPolicy = "ownerRun"
 )
 
-func (i IdempotencyPolicy) Valid() bool {
-	return i == idempotencyNone || i.Replays()
-}
+func (i IdempotencyPolicy) String() string { return string(i) }
 
 func (i IdempotencyPolicy) Replays() bool {
-	return i.ReplaysResponse() || i.OwnsOutcome()
+	return i != idempotencyNone
 }
 
 func (i IdempotencyPolicy) ReplaysResponse() bool {
 	return i == idempotencyOwnerRuntime
-}
-
-func (i IdempotencyPolicy) OwnsOutcome() bool {
-	return i == idempotencyOwnerPlugin || i == IdempotencyOwnerRun
 }
 
 type PaginationKind string
@@ -100,8 +66,48 @@ const (
 	paginationNestedCursor PaginationKind = "nestedCursor"
 )
 
-func (p PaginationKind) Valid() bool {
-	return p == paginationNone || p == paginationCursor || p == paginationNestedCursor
+func (p PaginationKind) String() string { return string(p) }
+
+// An extension gets its operation and receipt owner from the selected
+// plugin method. All other methods know both at registration.
+type handling uint8
+
+const (
+	queryMethod handling = iota
+	subscriptionMethod
+	runtimeCommand
+	externalCommand
+	runCommand
+	pluginExtension
+	pluginCommand
+)
+
+func (h handling) Operation() OperationKind {
+	switch h {
+	case queryMethod:
+		return OperationQuery
+	case subscriptionMethod:
+		return OperationSubscription
+	case pluginExtension:
+		return OperationExtension
+	case runtimeCommand, externalCommand, runCommand, pluginCommand:
+		return OperationCommand
+	}
+	panic("unknown method handling")
+}
+
+func (h handling) Idempotency() IdempotencyPolicy {
+	switch h {
+	case queryMethod, subscriptionMethod:
+		return idempotencyNone
+	case runtimeCommand, externalCommand:
+		return idempotencyOwnerRuntime
+	case runCommand:
+		return IdempotencyOwnerRun
+	case pluginExtension, pluginCommand:
+		return idempotencyOwnerPlugin
+	}
+	panic("unknown method handling")
 }
 
 type ConditionOperator string
@@ -142,11 +148,9 @@ type MethodMeta struct {
 	Name   Name
 	GoName string
 
-	Kind      MethodKind
-	Operation OperationKind
-
-	Idempotency IdempotencyPolicy
-	Pagination  PaginationKind
+	handling
+	signature
+	Pagination PaginationKind
 
 	Errors []protocol.ProblemKind
 
@@ -154,14 +158,6 @@ type MethodMeta struct {
 	Acknowledgement []AcknowledgementMatch
 
 	Materializes []Name
-
-	Params reflect.Type
-	Result reflect.Type
-	Event  reflect.Type
-
-	// Cannot be derived: nearly every handler returns a pointer that is never nil, so
-	// pointer-ness says nothing about whether null is legal.
-	ResultNullable bool
 }
 
 func (m MethodMeta) Features() []string {
@@ -203,17 +199,22 @@ func (m MethodMeta) ProblemTypes() []string {
 	return problems
 }
 
-func (m MethodMeta) Validate() error {
+func (m MethodMeta) validate() error {
 	if err := m.validateIdentity(); err != nil {
 		return err
 	}
 	if err := m.validateProblems(); err != nil {
 		return err
 	}
-	if err := m.validateOperationPolicy(); err != nil {
-		return err
+	if m.Event != nil {
+		if err := protocol.ValidateWireType(m.Event); err != nil {
+			return fmt.Errorf("%s: invalid event declaration: %w", m.Name, err)
+		}
 	}
-	if err := m.validateShapes(); err != nil {
+	if m.Pagination != paginationNone && m.Operation() != OperationQuery {
+		return fmt.Errorf("%s: only a query may return a cursor page", m.Name)
+	}
+	if err := m.validateMaterializes(); err != nil {
 		return err
 	}
 	if err := m.validateAcknowledgement(); err != nil {
@@ -231,23 +232,6 @@ func (m MethodMeta) validateIdentity() error {
 			"method name %q is invalid; expected dot-separated non-empty segments",
 			m.Name,
 		)
-	}
-	switch m.Kind {
-	case kindUnary, KindStream:
-	default:
-		return fmt.Errorf(
-			"%s: invalid method kind %s; expected %s or %s",
-			m.Name, m.Kind, kindUnary, KindStream,
-		)
-	}
-	if !m.Operation.Valid() {
-		return fmt.Errorf("%s: invalid operation kind %q", m.Name, string(m.Operation))
-	}
-	if !m.Idempotency.Valid() {
-		return fmt.Errorf("%s: invalid idempotency policy %q", m.Name, m.Idempotency)
-	}
-	if !m.Pagination.Valid() {
-		return fmt.Errorf("%s: invalid pagination kind %s", m.Name, m.Pagination)
 	}
 	return nil
 }
@@ -267,22 +251,15 @@ func (m MethodMeta) validateProblems() error {
 // A run command acknowledges durable admission before delivering observations.
 // A streaming plugin can only provide its outcome in the terminal frame.
 func (m MethodMeta) ReturnsDecision() bool {
-	return m.Idempotency.Replays() && m.Kind == kindUnary
+	return m.Idempotency().Replays() && m.Kind() == kindUnary
 }
 
 func (m MethodMeta) RequiresCommand() bool {
-	return m.Operation == OperationCommand
-}
-
-func (m MethodMeta) validateOperationPolicy() error {
-	if m.Pagination != paginationNone && m.Operation != OperationQuery {
-		return fmt.Errorf("%s: only a query may return a cursor page", m.Name)
-	}
-	return errors.Join(m.validateMaterializes(), m.validateIdempotency())
+	return m.Operation() == OperationCommand
 }
 
 func (m MethodMeta) validateMaterializes() error {
-	if len(m.Materializes) > 0 && m.Operation != OperationQuery {
+	if len(m.Materializes) > 0 && m.Operation() != OperationQuery {
 		return fmt.Errorf("%s: only a query may materialize other query facts", m.Name)
 	}
 	for index, name := range m.Materializes {
@@ -292,60 +269,6 @@ func (m MethodMeta) validateMaterializes() error {
 		if slices.Contains(m.Materializes[:index], name) {
 			return fmt.Errorf("%s: materialized query %q is declared twice", m.Name, name)
 		}
-	}
-	return nil
-}
-
-func (m MethodMeta) validateIdempotency() error {
-	switch m.Operation {
-	case OperationExtension:
-		if m.Idempotency != idempotencyOwnerPlugin {
-			return fmt.Errorf("%s: an extension must resolve plugin command ownership", m.Name)
-		}
-	case OperationQuery:
-		if m.Idempotency != idempotencyNone {
-			return fmt.Errorf("%s: a query must not keep an idempotency replay", m.Name)
-		}
-	case OperationSubscription:
-		if m.Kind != KindStream || m.Idempotency != idempotencyNone {
-			return fmt.Errorf("%s: a subscription must stream and must not keep an idempotency replay", m.Name)
-		}
-	case OperationCommand:
-		if !m.Idempotency.Replays() {
-			return fmt.Errorf("%s: a command must own its replay", m.Name)
-		}
-		if m.Kind == KindStream && !m.Idempotency.OwnsOutcome() {
-			return fmt.Errorf("%s: a streaming command must own its outcome", m.Name)
-		}
-	case operationUnspecified:
-	}
-	return nil
-}
-
-func (m MethodMeta) validateShapes() error {
-	if m.Params == nil {
-		return fmt.Errorf("%s: params type is required — a method with no schema cannot be published", m.Name)
-	}
-	derivedPagination, err := paginationOf(m.Params, m.Result)
-	if err != nil {
-		return fmt.Errorf("%s: invalid pagination shapes: %w", m.Name, err)
-	}
-	if m.Pagination != derivedPagination {
-		return fmt.Errorf(
-			"%s: pagination is %s but its request/result shapes derive %s",
-			m.Name, m.Pagination, derivedPagination,
-		)
-	}
-	if m.Event != nil {
-		if err := protocol.ValidateWireType(m.Event); err != nil {
-			return fmt.Errorf("%s: invalid event declaration: %w", m.Name, err)
-		}
-	}
-	if (m.Kind == KindStream) != (m.Event != nil) {
-		return fmt.Errorf("%s: a stream declares its event type and only a stream has one", m.Name)
-	}
-	if m.ResultNullable && (m.Result == nil || m.Result.Kind() != reflect.Pointer) {
-		return fmt.Errorf("%s: a nullable result needs a pointer to be nil", m.Name)
 	}
 	return nil
 }
@@ -392,20 +315,6 @@ func (m MethodMeta) validateCapabilityRules() error {
 		)
 	}
 	return nil
-}
-
-func (i IdempotencyPolicy) String() string {
-	if !i.Valid() {
-		return fmt.Sprintf("IdempotencyPolicy(%q)", string(i))
-	}
-	return string(i)
-}
-
-func (p PaginationKind) String() string {
-	if !p.Valid() {
-		return fmt.Sprintf("PaginationKind(%q)", string(p))
-	}
-	return string(p)
 }
 
 func (c ConditionOperator) String() string {

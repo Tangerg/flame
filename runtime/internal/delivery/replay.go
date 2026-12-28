@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"reflect"
 	"time"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -53,7 +52,7 @@ func (c keyedCall) workflow() operation.WorkflowSubmission {
 	}
 }
 
-type ownedReplay func(target *Handler, ctx context.Context, parameters any, call keyedCall) protocol.OperationResult
+type ownedReplay func(target *handler, ctx context.Context, parameters any, call keyedCall) protocol.OperationResult
 
 var errIdempotencyRebound = errors.New("idempotency key is already bound to another operation")
 
@@ -66,8 +65,8 @@ func (e *Endpoint) replayOperation(ctx context.Context, method *Method, paramete
 		}
 		return nil
 	}
-	call := keyedCall{replay: e.idempotency, content: e.store, method: method, key: key, fingerprint: parameters.fingerprint, admit: admit}
-	if method.external {
+	call := keyedCall{replay: e.idempotency, content: e.target.Store, method: method, key: key, fingerprint: parameters.fingerprint, admit: admit}
+	if method.Meta.handling == externalCommand {
 		return e.observeExternal(ctx, call, parameters.value, wait)
 	}
 	return method.ownedReplay(e.target, ctx, parameters.value, call)
@@ -124,8 +123,8 @@ func (c keyedCall) invokeAtomic(ctx context.Context, commit func(atomicOutcome) 
 	return c.result(ctx, payload, err)
 }
 
-func atomicReplay[Params any](commit func(*Handler, context.Context, Params, atomicOutcome) error) func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult {
-	return func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
+func atomicReplay[Params any](commit func(*handler, context.Context, Params, atomicOutcome) error) func(*handler, context.Context, Params, keyedCall) protocol.OperationResult {
+	return func(owner *handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
 		return call.invokeAtomic(ctx, func(outcome atomicOutcome) error {
 			return commit(owner, ctx, in, outcome)
 		})
@@ -286,16 +285,14 @@ func decodeStoredJSON(encoded []byte, target any) error {
 func (e *Endpoint) operationFingerprint(name Name, canonical []byte) string {
 	// Use the store's persistent key so even a low-entropy secret is not
 	// recorded as a public digest of a predictable parameter document.
-	hash := hmac.New(sha256.New, e.target.views.actionKey[:])
+	hash := hmac.New(sha256.New, e.target.actions[:])
 	_, _ = hash.Write([]byte("intent\x00" + string(name) + "\x00"))
 	_, _ = hash.Write(canonical)
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
-func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, apply func(*Handler, context.Context, P) (*T, error)) {
-	meta.Result = reflect.TypeFor[*T]()
-
-	registry.external(meta, func(owner *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
+func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, apply func(*handler, context.Context, P) (*T, error)) {
+	registry.external[*T](meta, func(owner *handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
 		payload, err := call.replay.InvokeOnce(ctx, call.key, call.fingerprint, call.admit, call.dispatch, func(work context.Context) ([]byte, error) {
 			value, err := apply(owner, work, in)
 			var payload []byte

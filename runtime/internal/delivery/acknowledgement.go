@@ -24,7 +24,7 @@ func (m MethodMeta) validateAcknowledgement() error {
 	if len(m.Acknowledgement) == 0 {
 		return nil
 	}
-	if m.Result == nil || m.ResultNullable {
+	if !m.ReturnsValue() || m.ResultNullable {
 		return fmt.Errorf("%s: acknowledgement matching requires a non-null result", m.Name)
 	}
 	for _, match := range m.Acknowledgement {

@@ -20,7 +20,7 @@ func (m MethodMeta) checkAudience(ctx context.Context) error {
 }
 
 func (m MethodMeta) serves(ctx context.Context) bool {
-	if m.Operation == OperationExtension && !allowsProfessionalCalls(ctx) {
+	if m.Operation() == OperationExtension && !allowsProfessionalCalls(ctx) {
 		return false
 	}
 	if operation.GrantFrom(ctx) != nil {

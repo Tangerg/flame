@@ -17,40 +17,39 @@ import (
 
 const flameOwner = "flame"
 
-func openFrameworkDatabase(ctx context.Context, path string) (sqlite.Store, framehost.Admission, *InstallationStore, error) {
-	admission := framehost.NewAdmission()
-	owner := &frameworkOwner{}
+func openFrameworkDatabase(ctx context.Context, path string, validateDirectory func() error) (*database, *InstallationStore, error) {
+	db := &database{validateDirectory: validateDirectory}
+	installations := newInstallationStore(newReleaseStore(db))
 	store, err := sqlite.Open(ctx, sqlite.Config{
-		Path: path, Admission: admission,
+		Path: path, Admission: framehost.NewAdmission(),
 		Owners: []sqlite.OwnerSchema{{
 			ID: flameOwner, Statements: currentSchema(), References: referencedPluginReleases,
-			ProjectInstallation: owner.projectInstallation, ReclaimSettledOnCapacity: true,
+			ProjectInstallation: installations.projectInstallation, ReclaimSettledOnCapacity: true,
 		}},
 	})
 	if err != nil {
-		if store.Valid() {
-			err = errors.Join(err, store.Close())
-		}
-		return sqlite.Store{}, framehost.Admission{}, nil, err
+		return nil, nil, err
 	}
-	owner.db, err = newDatabase(store, admission)
-	if err != nil {
-		return sqlite.Store{}, framehost.Admission{}, nil, errors.Join(err, store.Close())
-	}
-	owner.installations = newInstallationStore(newReleaseStore(owner.db, store))
-	useOwner, err := store.Owner(flameOwner)
+	db.store = store
+	db.owner, err = store.Owner(flameOwner)
 	if err == nil {
-		err = admission.RegisterUseOwner(useOwner.UseOwner())
+		err = store.Admission().RegisterUseOwner(db.owner.UseOwner())
 	}
 	if err != nil {
-		return sqlite.Store{}, framehost.Admission{}, nil, errors.Join(err, store.Close())
+		return nil, nil, errors.Join(err, store.Close())
 	}
-	return store, admission, owner.installations, nil
+	return db, installations, nil
 }
 
-type frameworkOwner struct {
-	db            *database
-	installations *InstallationStore
+func (s *InstallationStore) Recover(ctx context.Context) ([]framehost.InstallationRecord, error) {
+	records, err := s.db.store.Installations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.db.owner.RecoverPrepared(ctx); err != nil {
+		return nil, err
+	}
+	return records, nil
 }
 
 func referencedPluginReleases(ctx context.Context, reader sqlite.Reader, installation frame.InstallationID) ([]framevalue.Digest, error) {
@@ -74,13 +73,13 @@ func referencedPluginReleases(ctx context.Context, reader sqlite.Reader, install
 	return releases, rows.Err()
 }
 
-func (o *frameworkOwner) projectInstallation(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) error {
+func (s *InstallationStore) projectInstallation(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) error {
 	intent, ok := change.Intent.(plugins.InstallationIntent)
 	if !ok {
 		return fmt.Errorf("sqlite: installation change carries %T instead of a Flame intent", change.Intent)
 	}
-	return o.db.withExecutor(ctx, executor, func(ctx context.Context) error {
-		released, err := o.writeInstallationProjection(ctx, executor, change, intent)
+	return s.db.withExecutor(ctx, executor, func(ctx context.Context) error {
+		released, err := s.writeInstallationProjection(ctx, executor, change, intent)
 		if err != nil {
 			return err
 		}
@@ -88,7 +87,7 @@ func (o *frameworkOwner) projectInstallation(ctx context.Context, executor sqlit
 	})
 }
 
-func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange, intent plugins.InstallationIntent) ([]framevalue.Digest, error) {
+func (s *InstallationStore) writeInstallationProjection(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange, intent plugins.InstallationIntent) ([]framevalue.Digest, error) {
 	if change.After == nil {
 		var staged sql.NullString
 		if err := executor.QueryRowContext(ctx, `DELETE FROM plugin_installations WHERE id=? AND version=? AND enabled=0 RETURNING staged_digest`, change.Before.ID, intent.ExpectedVersion).Scan(&staged); err != nil {
@@ -117,14 +116,14 @@ func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, execut
 		if err != nil {
 			return nil, err
 		}
-		if err := o.installations.releases.record(ctx, release); err != nil {
+		if err := s.releases.record(ctx, release); err != nil {
 			return nil, err
 		}
 	}
 	if change.Before != nil {
 		selectedBefore = &change.Before.Release
 	}
-	if err := o.installations.projectRecord(ctx, record, selectedBefore, intent); err != nil {
+	if err := s.projectRecord(ctx, record, selectedBefore, intent); err != nil {
 		return nil, err
 	}
 	if selectedBefore != nil && *selectedBefore != record.Selected {

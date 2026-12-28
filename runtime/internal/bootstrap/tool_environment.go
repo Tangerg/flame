@@ -14,12 +14,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
-	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
-	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -34,8 +31,6 @@ type toolEnvironment struct {
 	pluginCalls       *pluginservices.CommandCalls
 	callComposition   *pluginservices.CallComposition
 	publishedServices []frame.Implementation
-	admission         framehost.Admission
-	requirePlugins    func(context.Context, []plugin.Dependency) error
 }
 
 type toolEnvironmentDependencies struct {
@@ -58,7 +53,7 @@ func (environment *toolEnvironment) composeModels(deps toolEnvironmentDependenci
 	providers := cfg.modelProviders
 	if providers == nil {
 		installed, err := pluginservices.NewModelProviders(pluginservices.ModelProvidersConfig{
-			Framework: deps.framework.host, Admission: environment.admission, Installations: cfg.stores.Installations,
+			Framework: deps.framework.host, Installations: cfg.stores.Installations,
 			Selections: cfg.stores.ProviderSelections, Backends: deps.framework.backends, Connections: registry,
 		})
 		if err != nil {
@@ -70,10 +65,7 @@ func (environment *toolEnvironment) composeModels(deps toolEnvironmentDependenci
 	if err != nil {
 		return err
 	}
-	environment.callComposition, err = pluginservices.NewCallComposition(commandCalls, environment.admission)
-	if err != nil {
-		return err
-	}
+	environment.callComposition = pluginservices.NewCallComposition(commandCalls)
 	independent, err := pluginservices.NewIndependentModels(environment.callComposition, modelServices.chats, modelServices.utilityRole, cfg.defaultSelection)
 	if err != nil {
 		return err
@@ -116,7 +108,6 @@ func (environment *toolEnvironment) composeSkills(deps toolEnvironmentDependenci
 
 func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies) (toolEnvironment, error) {
 	cfg := deps.config
-	admission := cfg.stores.Admission
 	commands := deps.framework.commands
 	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, cfg.stores.MCPAuthorization(), deps.framework.connector,
 		mcp.Host{Programs: cfg.mcpExecutables, Environment: cfg.accountEnvironment()}, deps.publish)
@@ -125,10 +116,6 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	}
 	deps.framework.pool = mcpPool
 	environment := toolEnvironment{mcp: mcpPool, shellChanges: newNotificationRelay[string]()}
-	environment.admission = admission
-	environment.requirePlugins = func(ctx context.Context, releases []plugin.Dependency) error {
-		return plugins.RequireReleasesUnder(ctx, deps.framework.host, releases)
-	}
 	reserved, err := hostOperations()
 	if err != nil {
 		return environment, err

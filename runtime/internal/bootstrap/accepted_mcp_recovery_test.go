@@ -14,10 +14,8 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
@@ -118,7 +116,6 @@ func TestRecoveringRunStopsBeforeItsApprovedAction(t *testing.T) {
 // Tools come from an MCP server that is still connecting.
 type recoveringMCPRun struct {
 	host         *Instance
-	info         protocol.ServerInfo
 	home         string
 	id           string
 	unrelatedID  string
@@ -159,15 +156,11 @@ func startRecoveringMCPRun(t *testing.T, restoredTool string) recoveringMCPRun {
 			t.Error(err)
 		}
 	})
-	info := protocol.ServerInfo{
-		Build:      "0.0.0-test",
-		InstanceID: testsupport.RuntimeInstanceID,
-	}
 	startup, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
 	started := make(chan error, 1)
 	go func() {
-		started <- host.start(startup, info, stores.ValidateDirectory)
+		started <- host.start(startup, testBuild)
 	}()
 	select {
 	case err := <-started:
@@ -179,7 +172,7 @@ func startRecoveringMCPRun(t *testing.T, restoredTool string) recoveringMCPRun {
 	}
 	waitForSignal(t, upstream.connecting, "the original MCP handshake to reach the held transport")
 	return recoveringMCPRun{
-		host: host, info: info, home: home, id: accepted[0].RootRunID().String(), unrelatedID: string(unrelatedID),
+		host: host, home: home, id: accepted[0].RootRunID().String(), unrelatedID: string(unrelatedID),
 		inputItemID: accepted[0].InputItemID.String(), upstream: upstream, enteredModel: enteredModel, releaseModel: releaseModel,
 	}
 }
@@ -209,7 +202,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	if err != nil || held.Run.Status != protocol.RunStatusRunning || !held.Run.Recovering || held.Run.Actions.Steer.Allowed() {
 		t.Fatalf("the original Segment lost ownership while its source was connecting: %+v, %v", held, err)
 	}
-	client := connectRunObserver(t, host, f.info)
+	client := connectRuntimeHTTP(t, host, 0)
 	target := protocol.WatchSessionRequest{GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: get.SessionID}, Previews: new(false)}
 
 	steer := protocol.SteerRunRequest{
@@ -375,33 +368,4 @@ func holdRecoveryReply(model chat.Model) (chat.Model, <-chan struct{}, func()) {
 		return model.Call(ctx, request)
 	})
 	return waiting, entered, sync.OnceFunc(func() { close(release) })
-}
-
-func connectRunObserver(t *testing.T, host *Instance, serverInfo protocol.ServerInfo) *runtimeclient.Client {
-	t.Helper()
-	const token = "recovery-observer-test-token"
-	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(),
-		Addr: "127.0.0.1:0", ServerInfo: serverInfo, LocalToken: token,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := server.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	remote := httptest.NewServer(server.Handler())
-	t.Cleanup(remote.Close)
-	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := client.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	return client
 }

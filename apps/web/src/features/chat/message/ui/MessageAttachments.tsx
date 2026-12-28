@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps } from "react";
 import type { ContentBlock, DraftFile } from "@/features/agent/public/contentBlock";
 import { useMessageSave } from "@/features/chat/public/messageSave";
@@ -7,8 +6,9 @@ import { ImageBlock } from "@/features/chat/message/ui/cards/index";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { ReferenceChip } from "@/features/composer/public/ReferenceChip";
 import { useT } from "@/lib/i18n/index";
-import { Chip, fileIconName } from "@/ui/index";
-import { space } from "@flame/ui/tokens.stylex";
+import { fileIconName } from "@/ui/index";
+import { iconGlyph } from "@/ui/icons/index";
+import { AttachmentChip, AttachmentTray } from "@flame/ui";
 
 export type AttachedBlock = Extract<
   ContentBlock,
@@ -32,15 +32,8 @@ export interface AttachedItem {
   readonly block: AttachedBlock;
 }
 
-const styles = stylex.create({
-  root: { display: "flex", flexDirection: "column", gap: space.s2, minWidth: 0, maxWidth: "100%" },
-  row: { display: "flex", flexWrap: "wrap", gap: space.s1_5, minWidth: 0 },
-  end: { justifyContent: "flex-end" },
-});
-
 type PictureSize = "small" | "tile";
 
-/** Pictures first, then everything that has a name. */
 export function AttachedRows({
   items,
   pictures: size,
@@ -51,35 +44,24 @@ export function AttachedRows({
   align?: "end";
 }) {
   const t = useT();
-  const pictures = items.flatMap(({ id, block }) =>
-    block.kind === "image" ? [{ id, block }] : [],
-  );
-  const named = items.flatMap(({ id, block }) => (block.kind === "image" ? [] : [{ id, block }]));
-  const row = stylex.props(styles.row, align === "end" && styles.end);
-  return (
-    <div {...stylex.props(styles.root)}>
-      {pictures.length > 0 && (
-        <div {...row}>
-          {pictures.map(({ id, block }, index) => (
-            <ImageBlock
-              key={id}
-              mime={block.mime}
-              data={block.data}
-              name={block.label || t("message.image.numbered", { index: index + 1 })}
-              size={size}
-            />
-          ))}
-        </div>
-      )}
-      {named.length > 0 && (
-        <div {...row}>
-          {named.map(({ id, block }) => (
-            <AttachedChip key={id} block={block} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  let number = 0;
+  const parts = items.map(({ id, block }) => {
+    if (block.kind !== "image") return { id, content: <AttachedChip block={block} /> };
+    number++;
+    return {
+      id,
+      picture: true,
+      content: (
+        <ImageBlock
+          mime={block.mime}
+          data={block.data}
+          name={block.label || t("message.image.numbered", { index: number })}
+          size={size}
+        />
+      ),
+    };
+  });
+  return <AttachmentTray items={parts} align={align} />;
 }
 
 /** Attachments that stand on their own, so their pictures browse as one gallery. */
@@ -100,9 +82,9 @@ function AttachedChip({ block }: { block: Exclude<AttachedBlock, { kind: "image"
       return <FileChip file={block} />;
     case "restricted":
       return (
-        <Chip icon="alert">
+        <AttachmentChip icon={iconGlyph("alert")}>
           {t(`message.restricted.${block.part}`)}
-        </Chip>
+        </AttachmentChip>
       );
   }
 }
@@ -112,13 +94,13 @@ function FileChip({ file }: { file: DraftFile }) {
   const save = useMessageSave();
   const download = useCommandAction({ fallback: t("message.attachment.downloadFailed") });
   return (
-    <Chip
-      icon={fileIconName(file.label)}
+    <AttachmentChip
+      icon={iconGlyph(fileIconName(file.label))}
       hint={t("message.attachment.download")}
       isPending={download.busy}
-      onClick={() => download.run(() => save.attachment(file.content))}
+      onOpen={() => download.run(() => save.attachment(file.content))}
     >
       {file.label}
-    </Chip>
+    </AttachmentChip>
   );
 }

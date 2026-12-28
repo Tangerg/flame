@@ -1,18 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useRef, type ReactNode } from "react";
-import { FileIcon } from "./file-icon";
-import { FileName } from "./file-name";
+import { FileResult } from "./file-name";
 import { InlineAutocomplete } from "./inline-autocomplete";
 import { isFindKey, isImeKey } from "./keyboard";
+import { Notice } from "./notice";
 import { color, layout, radius, space, surface, type } from "./tokens.stylex";
-import { vocab } from "./vocabulary";
 
 const inset = `calc(${layout.compactGutter} - ${layout.controlGap})`;
 
 const styles = stylex.create({
   view: {
-    containerName: "files",
-    containerType: "inline-size",
     display: "grid",
     gridTemplateRows: "auto minmax(0, 1fr)",
     gridTemplateColumns: "minmax(0, 1fr)",
@@ -43,7 +40,6 @@ const styles = stylex.create({
   status: { paddingInline: layout.compactGutter, color: color.muted },
   row: {
     display: "flex",
-    columnGap: space.s1_5,
     marginInline: layout.controlGap,
     paddingInline: inset,
     paddingBlock: space.s1,
@@ -70,24 +66,32 @@ export function FileFilter({
   onQueryChange,
   paths,
   currentPath,
-  status,
+  pending,
+  failure,
   onOpen,
   children,
 }: {
-  labels: { filter: string; clear: string; results: string };
+  labels: {
+    filter: string;
+    clear: string;
+    results: string;
+    none: string;
+    loading: string;
+  };
   query: string;
   onQueryChange(query: string): void;
   /** What was found. Without a query there is nothing to show but the files. */
   paths: readonly string[] | undefined;
   currentPath: string | null;
-  /** Stands where the results would be when there are none. */
-  status: ReactNode;
+  pending?: boolean;
+  failure?: { message: string; retryLabel: string; onRetry(): void };
   onOpen(path: string, field: HTMLElement): void;
   children: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLDivElement>(null);
-  const results = useMemo(() => paths?.map((id) => ({ id })), [paths]);
+  const matches = useMemo(() => paths?.map((id) => ({ id })), [paths]);
+  const results = failure || (pending && !matches) ? [] : matches;
   const covered = results !== undefined;
   const slot = (...style: stylex.StyleXStyles[]) =>
     stylex.props(...style).className;
@@ -108,11 +112,13 @@ export function FileFilter({
           isImeKey(event.nativeEvent)
         )
           return;
+        const target = files.current?.querySelector<HTMLElement>(
+          '[role="treegrid"], button:not(:disabled)',
+        );
+        if (!target) return;
         event.preventDefault();
         event.stopPropagation();
-        files.current
-          ?.querySelector<HTMLElement>('[role="treegrid"]')
-          ?.focus({ preventScroll: true });
+        target.focus();
       }}
       {...stylex.props(styles.view)}
     >
@@ -130,15 +136,29 @@ export function FileFilter({
           list: slot(styles.below, styles.results),
         }}
         emptyContent={
-          <div {...stylex.props(styles.status, type.uiSm)}>{status}</div>
+          <div {...stylex.props(styles.status, type.uiSm)}>
+            {failure ? (
+              <Notice
+                status="danger"
+                action={{
+                  label: failure.retryLabel,
+                  onClick: failure.onRetry,
+                  finalFocus: input,
+                  isPending: pending,
+                }}
+              >
+                {failure.message}
+              </Notice>
+            ) : (
+              <p role="status">{pending ? labels.loading : labels.none}</p>
+            )}
+          </div>
         }
         renderItem={({ id: path }) => {
           const current = path === currentPath;
           return (
             <div
-              aria-label={path}
               aria-current={current || undefined}
-              title={path}
               onClick={() => input.current && onOpen(path, input.current)}
               {...stylex.props(
                 styles.row,
@@ -146,10 +166,7 @@ export function FileFilter({
                 current && styles.current,
               )}
             >
-              <span {...stylex.props(vocab.firstLine)}>
-                <FileIcon path={path} />
-              </span>
-              <FileName path={path} />
+              <FileResult path={path} />
             </div>
           );
         }}

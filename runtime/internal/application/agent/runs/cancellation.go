@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -127,56 +126,47 @@ func NewCancellations(deps CancellationDependencies) (*Cancellations, error) {
 
 // Accept records a caller's cancellation before it is carried out, so that a
 // restart carries it on.
-func (c *Cancellations) Accept(ctx context.Context, cmd CancelCommand) error {
+func (c *Cancellations) Accept(ctx context.Context, cmd CancelCommand) (*Cancellation, error) {
 	reason, err := normalizeCancellationReason(cmd.Reason)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	target, err := c.target(ctx, cmd.RunID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := cmd.Address.check(target); err != nil {
-		return err
+		return nil, err
 	}
 	if err := c.acceptances.Save(ctx, CommandAcceptance{
 		Key: cmd.Identity.Key, Fingerprint: cmd.Identity.Fingerprint, RequestID: cmd.Identity.RequestID,
 		Operation: CommandCancellation, SessionID: target.Run.SessionID(), RunID: cmd.RunID, CancelReason: reason,
 	}); err != nil {
-		return err
+		return nil, err
 	}
-	if !target.Run.State().IsTerminal() {
-		c.begin(ctx, target.Run.SessionID(), cmd.RunID, reason, c.admission.ReportUnsettled)
-	}
-	return nil
+	return c.Follow(ctx, target.Run, reason), nil
 }
 
-// Cancel joins the cancellation of the Run or starts it. It returns the Run once
-// it has ended or its caller has waited long enough. The cancellation goes on
-// until the Run has ended.
-func (c *Cancellations) Cancel(ctx context.Context, runID identity.RunID, reason string, wait time.Duration) (rundomain.Run, error) {
-	reason, err := normalizeCancellationReason(reason)
-	if err != nil {
-		return rundomain.Run{}, err
+// Follow joins an accepted stop, including one whose last attempt failed.
+// A terminal Run needs no further work.
+func (c *Cancellations) Follow(ctx context.Context, target rundomain.Run, reason string) *Cancellation {
+	if target.State().IsTerminal() {
+		return nil
 	}
+	return c.begin(ctx, target.SessionID(), target.ID(), reason, c.admission.ReportUnsettled)
+}
+
+// Cancel stops autonomous work owned by a Goal. The Goal controls how long
+// it can wait and does not need a user command receipt.
+func (c *Cancellations) Cancel(ctx context.Context, runID identity.RunID) error {
 	target, err := c.target(ctx, runID)
-	if err != nil || target.Run.State().IsTerminal() {
-		return target.Run, err
-	}
-	cancellation := c.begin(ctx, target.Run.SessionID(), runID, reason, c.admission.ReportUnsettled)
-	waiting, stop := context.WithTimeout(ctx, wait)
-	defer stop()
-	select {
-	case <-cancellation.settled:
-		err = cancellation.err
-	case <-waiting.Done():
-		err = context.Cause(ctx)
-	}
 	if err != nil {
-		return rundomain.Run{}, err
+		return err
 	}
-	target, err = c.target(ctx, runID)
-	return target.Run, err
+	if stop := c.Follow(ctx, target.Run, ""); stop != nil {
+		return stop.Wait(ctx)
+	}
+	return nil
 }
 
 // ResumeAccepted carries on the accepted cancellations that a restart or a
@@ -195,7 +185,7 @@ func (c *Cancellations) ResumeAccepted(ctx context.Context) error {
 
 func (c *Cancellations) begin(
 	ctx context.Context, sessionID identity.SessionID, runID identity.RunID, reason string, failed func(),
-) *runCancellation {
+) *Cancellation {
 	cancellation, first := c.segments.registry.beginCancellation(runID, reason)
 	if !first {
 		return cancellation

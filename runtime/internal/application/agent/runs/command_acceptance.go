@@ -184,13 +184,6 @@ type commandAcceptanceReader interface {
 	Lookup(ctx context.Context, key string) (CommandAcceptanceRecord, error)
 }
 
-func (c *Coordinator) LookupCommandAcceptance(ctx context.Context, key string) (CommandAcceptanceRecord, error) {
-	if key == "" {
-		return CommandAcceptanceRecord{}, nil
-	}
-	return c.commandAcceptances.Lookup(ctx, key)
-}
-
 func acceptCommand(key, requestFingerprint, requestID string, opening OpeningCommit) (CommandAcceptance, error) {
 	acceptance := CommandAcceptance{
 		Key:         key,

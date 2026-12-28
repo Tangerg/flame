@@ -41,7 +41,7 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 					return nil, ctx.Err()
 				}
 			})
-			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+			host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 			ctx := t.Context()
 			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 			if err != nil {

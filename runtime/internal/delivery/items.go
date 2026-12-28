@@ -14,14 +14,14 @@ const (
 func registerItems(registry *Registry) {
 	registry.query(MethodMeta{Name: ItemsGet, GoName: "GetItem", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrItemNotCommitted,
-	}}, (*Handler).GetItem)
+	}}, (*handler).GetItem)
 	registry.query(MethodMeta{Name: ItemsList, GoName: "ListItems", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged,
-	}, CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*Handler).ListItems)
+	}, CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*handler).ListItems)
 	registry.query(MethodMeta{Name: ItemsResult, GoName: "GetItemResult", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrResultUnavailable,
-	}}, (*Handler).GetItemResult)
+	}}, (*handler).GetItemResult)
 	registry.query(MethodMeta{Name: ItemsResults, GoName: "ListItemResults", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrSourceChanged,
-	}, CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*Handler).ListItemResults)
+	}, CapabilityRules: descendantsRequireChildRuns("includeChildren")}, (*handler).ListItemResults)
 }

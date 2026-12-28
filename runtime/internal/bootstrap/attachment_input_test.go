@@ -19,25 +19,30 @@ import (
 	"github.com/Tangerg/scope/models/catalog"
 )
 
+type commandReservationGate struct {
+	delivery.CommandStore
+	key      string
+	reserved chan<- struct{}
+	proceed  <-chan struct{}
+}
+
+func (g commandReservationGate) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner, settlement []byte) (operation.ReplayRecord, bool, error) {
+	record, claimed, err := g.CommandStore.Claim(ctx, claim, owner, settlement)
+	if err == nil && claimed && claim.Key == g.key {
+		close(g.reserved)
+		<-g.proceed
+	}
+	return record, claimed, err
+}
+
 func TestContendedUploadTimesOutWithoutDecidingTheOriginalCommand(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	host := assembleTestRuntime(t, cfg)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	api, err := protocolHandler(host, cfg.stores.DataDirectory)
-	if err != nil {
-		t.Fatal(err)
-	}
 	key := fixtureCommandKey("slow-upload")
 	claimed, proceed := make(chan struct{}), make(chan struct{})
-	gate := commandReservationGate{cfg.stores.Idempotency, key, claimed, proceed}
-	if err := startTestRuntimeWithReplayStore(t, host, api, cfg.stores, gate); err != nil {
-		t.Fatal(err)
-	}
-	client := connectRuntimeHTTP(t, host, api, 1<<20)
+	host.application.delivery.Store = commandReservationGate{cfg.stores.Idempotency, key, claimed, proceed}
+	serveProtocolRuntime(t, host)
+	client := connectRuntimeHTTP(t, host, 1<<20)
 	release := sync.OnceFunc(func() { close(proceed) })
 	defer release()
 	budget := protocol.CommandOptions{}.WaitBudget()
@@ -136,7 +141,7 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 	const payload = "Deck d1 revision r12, slide s4, element 7."
 	ctx := t.Context()
 	first, api, _ := openProtocolRuntime(t, model)
-	client := connectRuntimeHTTP(t, first, api, 1<<20)
+	client := connectRuntimeHTTP(t, first, 1<<20)
 	upload, err := client.StageContent(ctx, protocol.Upload{Scope: first.Endpoint().Scope(t.Context()), Key: fixtureCommandKey("slide-description"), Purpose: "attachment", Name: "slide.txt", MediaType: "text/plain", Data: []byte(payload)})
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +205,7 @@ func TestUploadedInputReachesTheModelAndSurvivesRestart(t *testing.T) {
 	if ref.Ref == upload.Value.Ref || ref.SHA256 != upload.Value.SHA256 || ref.Name != "slide.txt" {
 		t.Fatalf("attachment did not transfer to session history: %+v", ref)
 	}
-	reopened := connectRuntimeHTTP(t, second, api, 1<<20)
+	reopened := connectRuntimeHTTP(t, second, 1<<20)
 	data, err := reopened.ReadContent(ctx, ref.Ref)
 	if err != nil || string(data) != payload {
 		t.Fatalf("download after restart: %q,%v", data, err)

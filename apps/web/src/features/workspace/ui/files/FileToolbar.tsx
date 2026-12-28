@@ -1,50 +1,24 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, useState, type ReactNode } from "react";
+import { Copy, ExternalLink, FolderOpen } from "@flame/icons/react";
+import type { ReactNode } from "react";
 import {
+  CodeMenu,
   Dropdown,
-  findKeyLabel,
-  Label,
+  MoreMenu,
   SegmentedControl,
-  setCodeWrap,
   Toolbar,
-  Tooltip,
-  useClampedText,
-  useCodeWrap,
+  FilePath,
   useCopy,
 } from "@flame/ui";
 import { type } from "@flame/ui/tokens.stylex";
 import { type WorkspaceFileMode } from "@/features/workspace/application/navigationState";
-import { GoToLine } from "@/features/workspace/ui/files/GoToLine";
 import { type LineRange } from "@/lib/highlight/PierreReader";
 import { useT } from "@/lib/i18n/index";
-import { compactFilePathOverflows, FilePath } from "@/ui/atoms/file-path";
-import { Icon } from "@/ui/index";
 
 const styles = stylex.create({
   // The path gives way first, so the actions stay beside it at any length.
   path: { flex: "1 1 0", width: 0, minWidth: 0 },
 });
-
-function ShownPath({ path }: { path: string }) {
-  const label = useRef<HTMLSpanElement>(null);
-  const clipped = useClampedText(label, path, undefined, compactFilePathOverflows);
-  return (
-    <Tooltip disabled={!clipped}>
-      <div
-        dir="ltr"
-        role={clipped ? "group" : undefined}
-        aria-label={clipped ? path : undefined}
-        tabIndex={clipped ? 0 : undefined}
-        {...stylex.props(styles.path, type.uiSm)}
-      >
-        <FilePath ref={label} path={path} />
-      </div>
-      <Tooltip.Content placement="bottom start">
-        <bdi dir="ltr">{path}</bdi>
-      </Tooltip.Content>
-    </Tooltip>
-  );
-}
 
 export function FileToolbar({
   path,
@@ -70,10 +44,7 @@ export function FileToolbar({
   onReturnFocus(): void;
 }) {
   const t = useT();
-  const wrapped = useCodeWrap();
   const copy = useCopy(copiedPath, t("file.copyPath"));
-  const menu = useRef<HTMLButtonElement>(null);
-  const [goingToLine, setGoingToLine] = useState(false);
   return (
     <Toolbar
       label={path}
@@ -93,79 +64,42 @@ export function FileToolbar({
             </SegmentedControl>
           )}
           {renderer}
-          <Dropdown>
-            <Tooltip.Button
-              ref={menu}
-              aria-label={t("common.more")}
-              variant="ghost"
-              size="sm"
-              isIconOnly
-            >
-              <Icon name="more" />
-            </Tooltip.Button>
-            <Dropdown.Popover placement="bottom end" offset={6}>
-              <Dropdown.Menu aria-label={t("common.more")}>
-                {text && (
-                  <>
-                    <Dropdown.Section>
-                      <Dropdown.Item shortcut={findKeyLabel()} onAfterClose={text.onFind}>
-                        <Icon name="text-search" />
-                        <Label>{t("find.label")}</Label>
-                      </Dropdown.Item>
-                      <Dropdown.Item onAfterClose={() => setGoingToLine(true)}>
-                        <Icon name="list-ordered" />
-                        <Label>{t("file.goToLine")}</Label>
-                      </Dropdown.Item>
-                    </Dropdown.Section>
-                    <Dropdown.Section
-                      selectionMode="multiple"
-                      selectedKeys={wrapped ? ["wrap"] : []}
-                      onSelectionChange={(keys) => setCodeWrap(keys.has("wrap"))}
-                    >
-                      <Dropdown.Item id="wrap" textValue={t("file.wrap")}>
-                        <Icon name="wrap-text" />
-                        <Label>{t("file.wrap")}</Label>
-                        <Dropdown.ItemIndicator placement="end" />
-                      </Dropdown.Item>
-                    </Dropdown.Section>
-                  </>
-                )}
-                <Dropdown.Section>
-                  <Dropdown.Item onClick={() => void copy()}>
-                    <Icon name="copy" />
-                    <Label>{t("file.copyPath")}</Label>
-                  </Dropdown.Item>
-                  {onReveal && (
-                    <Dropdown.Item onClick={onReveal}>
-                      <Icon name="folder-open" />
-                      <Label>{t("file.reveal")}</Label>
-                    </Dropdown.Item>
-                  )}
-                  {onOpen && (
-                    <Dropdown.Item onClick={onOpen}>
-                      <Icon name="open" />
-                      <Label>{t("file.openElsewhere")}</Label>
-                    </Dropdown.Item>
-                  )}
-                </Dropdown.Section>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
-          {text && (
-            <GoToLine
-              open={goingToLine}
-              onOpenChange={setGoingToLine}
-              anchor={menu}
-              lines={text.lines}
-              onGo={text.onGoToLine}
-              onClosed={onReturnFocus}
-            />
-          )}
+          <CodeMenu
+            label={t("common.more")}
+            find={text && { label: t("find.label"), onFind: text.onFind }}
+            line={
+              text && {
+                label: t("file.goToLine"),
+                ...text.lines,
+                onGo: text.onGoToLine,
+                onReturnFocus,
+              }
+            }
+            wrapLabel={text && t("file.wrap")}
+          >
+            <Dropdown.Section>
+              <MoreMenu.Item icon={Copy} label={t("file.copyPath")} onClick={() => void copy()} />
+              {onReveal && (
+                <MoreMenu.Item icon={FolderOpen} label={t("file.reveal")} onClick={onReveal} />
+              )}
+              {onOpen && (
+                <MoreMenu.Item
+                  icon={ExternalLink}
+                  label={t("file.openElsewhere")}
+                  onClick={onOpen}
+                />
+              )}
+            </Dropdown.Section>
+          </CodeMenu>
         </>
       }
     >
       {navigation}
-      <ShownPath path={path} />
+      <FilePath
+        path={path}
+        variant="inspect"
+        className={stylex.props(styles.path, type.uiSm).className}
+      />
     </Toolbar>
   );
 }

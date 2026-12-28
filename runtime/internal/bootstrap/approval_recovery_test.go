@@ -368,7 +368,7 @@ func TestRemoteResumeRejectsDenialWithEditedArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := connectRunObserver(t, host, discovery.ServerInfo)
+	client := connectRuntimeHTTP(t, host, 0)
 	options := protocol.CommandOptions{
 		IdempotencyNamespace: discovery.Scope,
 		IdempotencyKey:       fixtureCommandKey("approval-mode"),
@@ -459,7 +459,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			}
 			cfg := protocolRuntimeConfig(t, stores, script)
 			cfg.approvalMode = approval.ModeSafe
-			host, api := buildProtocolRuntime(t, cfg, home)
+			host, api := buildProtocolRuntime(t, cfg)
 			ctx := t.Context()
 			session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 				WorkspaceID: testWorkspaceID(t, api, home), Title: "edited approval",
@@ -549,7 +549,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 			}
 			restoredConfig := protocolRuntimeConfig(t, openProtocolStores(t), script)
 			restoredConfig.approvalMode = cfg.approvalMode
-			_, api = buildProtocolRuntime(t, restoredConfig, home)
+			_, api = buildProtocolRuntime(t, restoredConfig)
 			requireRestoredSession(t, ctx, api, *snapshot)
 			_, events, err = api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Continue after the invalid edit."}}, nil)
 			if err != nil {

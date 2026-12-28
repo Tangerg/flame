@@ -23,7 +23,7 @@ func TestFailedStreamObservationSurvivesRuntimeRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, incompleteObservationModel{}), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, incompleteObservationModel{}))
 	ctx := t.Context()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
 	if err != nil {
