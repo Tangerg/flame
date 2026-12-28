@@ -372,11 +372,16 @@ export {
 } from "./number-matrix";
 export { useFieldVisibility } from "./field-visibility";
 export {
+  PatchReader,
+  type PatchPart,
+  type PatchReaderFile,
+  type PatchReaderProps,
+} from "./patch-reader";
+export {
   type DiffFileSummary,
   DiffFileTooltip,
   DiffFileList,
   DiffFileHeader,
-  diffFileRow,
 } from "./diff-files";
 export {
   CodeActions,
@@ -489,6 +494,7 @@ export {
   caretToEnd,
   handoffFocus,
   isConcealed,
+  recordRow,
   reveal,
   useFocusReturn,
 } from "./focus";

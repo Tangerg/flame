@@ -142,6 +142,7 @@ promise settles.
 | Read an open discussion                        | `CommentList`                                                                                         | Ordered messages with their authors, times and actions                                  |
 | Discuss a document or a selection              | `CommentThread` in a record list with a `CommentForm` for replies                                     | The subject, quote, messages, actions and reply draft                                   |
 | Write a comment or a review                    | `CommentForm`                                                                                         | The draft, length limit, context and submission                                         |
+| Read one file from a set of changes            | `DiffFileList`, `DiffFileHeader` and `PatchReader`                                                    | File summaries, patch data and the preferred layout                                     |
 | Preview a few changed files together           | `PatchPreview`                                                                                        | Paths, patches, counts and rename information                                           |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
@@ -782,6 +783,19 @@ find and line actions run after the menu closes. The range describes the
 lines on screen. The reader can fetch a different part for any positive
 line number and takes focus when the picker closes. Put additional commands
 in a `Dropdown.Section` of `MoreMenu.Item`s.
+
+Use `DiffFileList` to pick one file by its full path. The list shortens
+directories only as far as the filenames allow. Its record ID is the path,
+so a `RecordPanel` can return directly to that row. For a nested list,
+`recordRow(list, path)` finds the same button.
+
+`PatchReader` renders one file. Pass its ordered patches, including
+both parts of a file type change. Use `single` for added and deleted
+files, `comparison` for edits to an existing file. Both can wrap lines.
+Only comparisons offer side-by-side reading. Pass `binary` or `metadata`
+without source text. Keep the preferred `layout` in the caller. Columns merge while the reader is too narrow to split.
+Inside a `RecordPanel`, use a compact `DiffFileHeader` in the opened
+heading and set `inRecord` to place the actions beside it.
 
 Use `PatchPreview` for a short list of changes. Each patch can fold
 independently. A rename without changed lines shows both names and no toggle.

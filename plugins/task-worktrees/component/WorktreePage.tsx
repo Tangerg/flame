@@ -4,24 +4,20 @@ import { Refresh } from "@flame/icons/react";
 import {
   Button,
   CodeBlock,
-  CodeWrapButton,
-  DiffBody,
   DiffFileHeader,
   DiffFileList,
-  FilePath,
-  diffFileRow,
-  type DiffFileSummary,
+  recordRow,
+  type PatchReaderFile,
   Facts,
   Icon,
   bequeathFocus,
   Metadata,
   Notice,
   PanelHeader,
+  PatchReader,
   RecordPanel,
-  RecordActions,
   PanelSection,
   RecordMeta,
-  Select,
   Toolbar,
   Tooltip,
   useContentVisible,
@@ -30,11 +26,7 @@ import {
 import type { Handoff, Setup } from "@flame/runtime-client/wire";
 import type { HandoffFile } from "./handoffFiles";
 import { useSessionAttempts, WorktreeSession } from "./WorktreeSession";
-import {
-  type HandoffPosition,
-  type HandoffReading,
-  useHandoff,
-} from "./useHandoff";
+import { type HandoffPosition, useHandoff } from "./useHandoff";
 import {
   conditionOf,
   CONDITION_TONE,
@@ -54,12 +46,13 @@ const CHANGE_WORD = {
   change: "fileModified",
 } as const;
 
-function fileSummary(file: HandoffFile, t: Translate): DiffFileSummary {
-  const binary = file.patches.some((patch) => patch.binary);
+function describeFile(file: HandoffFile, t: Translate): PatchReaderFile {
+  const binary = file.patches.some((patch) => patch.kind === "binary");
   const [patch, ...others] = file.patches;
   const type = (!others.length && patch?.type) || "change";
   return {
     path: file.path,
+    patches: file.patches,
     status: type === "change" && !binary ? undefined : t(CHANGE_WORD[type]),
     added: file.patches.reduce((total, patch) => total + patch.added, 0),
     removed: file.patches.reduce((total, patch) => total + patch.removed, 0),
@@ -128,6 +121,7 @@ export function WorktreePage({
   const { accepted } = changes;
   const reading = accepted?.reading;
   const file = accepted?.files.find((item) => item.path === reading?.path);
+  const selected = file && describeFile(file, t);
   const scrollKey = file ?? accepted?.handoff;
   const positioned = useRef<typeof scrollKey>(undefined);
   const fileHeading = useRef<HTMLHeadingElement>(null);
@@ -149,7 +143,7 @@ export function WorktreePage({
     const focus = pendingFocus.current;
     pendingFocus.current = undefined;
     if (focus?.target === "list" && fileList.current)
-      diffFileRow(fileList.current, focus.path)?.focus();
+      recordRow(fileList.current, focus.path)?.focus();
     else {
       body.scrollTop = reading.top;
       if (focus?.target === "file")
@@ -187,12 +181,8 @@ export function WorktreePage({
             (worktree
               ? worktreeTitle(worktree, t)
               : (visit.name ?? t("unnamed", { id: visit.id.slice(0, 7) }))),
-          heading: file && (
-            <DiffFileHeader
-              ref={fileHeading}
-              compact
-              file={fileSummary(file, t)}
-            />
+          heading: selected && (
+            <DiffFileHeader ref={fileHeading} compact file={selected} />
           ),
           view: file
             ? `file ${file.path}`
@@ -203,12 +193,19 @@ export function WorktreePage({
           backDisabled: actions.staging === "sending",
           onBack: back,
           children:
-            file && reading ? (
+            selected && reading ? (
               <PatchReader
-                t={t}
-                file={file}
+                inRecord
+                file={selected}
+                labels={{
+                  split: t("split"),
+                  binary: t("binary"),
+                  noTextChanges: t("noTextChanges"),
+                  wrap: t("common.wrap"),
+                  unwrap: t("common.unwrap"),
+                }}
                 layout={reading.layout}
-                onChange={(layout) =>
+                onLayoutChange={(layout) =>
                   changes.read({
                     ...reading,
                     layout,
@@ -240,65 +237,6 @@ export function WorktreePage({
     >
       {children}
     </RecordPanel>
-  );
-}
-
-function PatchReader({
-  t,
-  file,
-  layout,
-  onChange,
-}: {
-  t: Translate;
-  file: HandoffFile;
-  layout: HandoffReading["layout"];
-  onChange(layout: HandoffReading["layout"]): void;
-}) {
-  return (
-    <>
-      {file.patches.some((patch) => patch.hasLines && !patch.binary) && (
-        <RecordActions>
-          <Select
-            aria-label={t("layout")}
-            value={layout}
-            onValueChange={(value) =>
-              onChange(value === "split" ? "split" : "unified")
-            }
-            options={[
-              { value: "unified", label: t("unified") },
-              { value: "split", label: t("split") },
-            ]}
-          />
-          <CodeWrapButton
-            labels={{ wrap: t("common.wrap"), unwrap: t("common.unwrap") }}
-          />
-        </RecordActions>
-      )}
-      <div>
-        {file.previousPath && (
-          <Metadata>
-            {t("renamedFrom")}{" "}
-            <FilePath variant="code" path={file.previousPath} />
-          </Metadata>
-        )}
-        {file.patches.map((patch) =>
-          patch.hasLines && !patch.binary ? (
-            <DiffBody
-              key={`${file.path}:${patch.type}`}
-              patch={patch.source}
-              layout={layout}
-              label={file.path}
-            />
-          ) : (
-            (patch.binary || !file.previousPath) && (
-              <Metadata key={`${file.path}:${patch.type}`}>
-                {t(patch.binary ? "binary" : "noTextChanges")}
-              </Metadata>
-            )
-          ),
-        )}
-      </div>
-    </>
   );
 }
 
@@ -408,7 +346,7 @@ function WorktreeDetails({
           ) : accepted.files.length ? (
             <DiffFileList
               ref={fileList}
-              files={accepted.files.map((item) => fileSummary(item, t))}
+              files={accepted.files.map((item) => describeFile(item, t))}
               label={t("changes")}
               onSelect={onOpen}
             />

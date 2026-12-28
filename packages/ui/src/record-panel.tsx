@@ -16,6 +16,7 @@ import {
   availableFocusTarget,
   caretToEnd,
   handoffFocus,
+  recordRow,
   reveal,
   useFocusReturn,
 } from "./focus";
@@ -230,10 +231,8 @@ export function RecordPanel({
     if (activeElement !== page && !region.contains(activeElement)) return;
     const from = before?.row;
     let place = from && "current" in from ? from.current : from;
-    if (!availableFocusTarget(place))
-      place = list.current?.querySelector<HTMLElement>(
-        `[data-record-id="${CSS.escape(returning)}"]`,
-      );
+    if (!availableFocusTarget(place) && list.current)
+      place = recordRow(list.current, returning);
     if (!availableFocusTarget(place)) place = finalFocus() || region;
     if (place === region && listPending)
       shown.current = { awaiting: returning, row: from };

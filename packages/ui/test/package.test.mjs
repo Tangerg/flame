@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -489,6 +489,26 @@ const files = [
   {path: 'docs/later.md', status: 'Renamed', added: 0, removed: 0, previous: {path: 'docs/earlier.md', label: 'Renamed from'}},
 ];
 console.log(renderToStaticMarkup(h(DiffFileList, {files, label: 'Changed files', onSelect() {}})));
+const readPatch = (file, patches) => renderToStaticMarkup(h(PatchReader, {
+  file: {...file, patches}, layout: 'unified', onLayoutChange() {},
+  labels: {wrap: 'Wrap line', unwrap: 'Unwrap line', split: 'Compare columns', binary: 'Binary file', noTextChanges: 'No lines'}
+}));
+const withoutText = {kind:'metadata'};
+const renamedPatch = readPatch(files[2], [withoutText]);
+assert.match(renamedPatch, /later.md.*Renamed from.*earlier.md/);
+assert.doesNotMatch(renamedPatch, /No lines|Compare columns|Wrap line/);
+const binaryPatch = readPatch({path:'image.png', binary:true}, [{kind:'binary'}]);
+assert.match(binaryPatch, /Binary file/);
+assert.doesNotMatch(binaryPatch, /Wrap line|Compare columns|diff-stat/);
+const modeOnly = readPatch({path:'run', added:0, removed:0}, [withoutText]);
+assert.match(modeOnly, /No lines/);
+assert.doesNotMatch(modeOnly, /diff-stat|Compare columns/);
+const replacedPatch = readPatch(files[0], ['deleted text','added text'].map(source=>({source,kind:'single'})));
+assert.match(replacedPatch, /Wrap line.*deleted text.*added text/);
+assert.doesNotMatch(replacedPatch, /Compare columns/);
+assert.equal(replacedPatch.match(/aria-label="Wrap line"/g)?.length, 1);
+const comparedPatch = readPatch(files[0], [{kind:'comparison',source:'both sides'}]);
+assert.match(comparedPatch, /Compare columns.*Wrap line.*both sides/);
 const report = renderToStaticMarkup(h(ScrollFrame, {contentElement: h('table')},
   h('tbody', null, h('tr', null, h('td', null, 'Cycle distance')))));
 assert.match(report, /<table\\b[^>]*>/);
@@ -519,9 +539,9 @@ console.log(renderToStaticMarkup(h(FontScaleProvider, {fontSize: 18},
     assert.match(html, /宿主说明/);
     assert.match(html, /Written with <strong>emphasis<\/strong>/);
     assert.match(html, /Open details/);
-    assert.match(html, /data-diff-file="work\/production\/current\/index\.ts"/);
-    assert.match(html, />production\/current<\/span>/);
-    assert.match(html, />docs<\/span>/);
+    assert.match(html, /data-record-id="work\/production\/current\/index\.ts"/);
+    assert.match(html, />production\/current<\/bdi>/);
+    assert.match(html, />docs<\/bdi>/);
     assert.match(html, /<bdi dir="ltr">docs\/earlier\.md<\/bdi>/);
     assert.match(html, /Review coverage/);
     assert.match(html, /aria-valuenow="3"/);

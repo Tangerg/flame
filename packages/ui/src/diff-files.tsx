@@ -7,12 +7,12 @@ import {
   type Ref,
 } from "react";
 import { FilePath, pathClips } from "./file-path";
+import { FileName, fileNameFrame, splitPath } from "./file-name";
 import { FileIcon } from "./file-icon";
 import { DiffStat } from "./diff-stat";
 import { useHeadingTag } from "./heading-level";
 import { RecordButton, RecordGroup } from "./records";
-import { color, font, layout, space, type, weight } from "./tokens.stylex";
-import { vocab } from "./vocabulary";
+import { color, layout, space, type, weight } from "./tokens.stylex";
 import { workspaceLabels } from "./workspace-labels";
 import { Tooltip, useClampedText } from "./tooltip";
 
@@ -28,20 +28,13 @@ export interface DiffFileSummary {
 
 const styles = stylex.create({
   listIdentity: {
-    display: "flex",
-    alignItems: "baseline",
+    alignItems: "center",
     alignSelf: "center",
     gap: space.s2,
-    flex: 1,
-    minWidth: 0,
+    fontWeight: weight.medium,
+    color: color.foreground,
   },
-  fileIcon: { alignSelf: "center", color: color.muted },
-  inlineDirectory: {
-    flexShrink: 0,
-    minWidth: 0,
-    maxInlineSize: "42%",
-    color: color.muted,
-  },
+  fileIcon: { color: color.muted },
   listTooltip: { display: "grid", gap: space.s1 },
   identity: {
     display: "flex",
@@ -63,14 +56,6 @@ const styles = stylex.create({
     WebkitBoxOrient: "vertical",
     WebkitLineClamp: 2,
     overflow: "hidden",
-  },
-  directory: {
-    color: color.muted,
-    fontFamily: font.mono,
-    fontVariantLigatures: "none",
-    fontWeight: weight.regular,
-    overflowWrap: "anywhere",
-    minWidth: 0,
   },
   state: { color: color.muted, fontWeight: weight.regular },
   listState: {
@@ -94,14 +79,13 @@ const styles = stylex.create({
   },
   headingName: { flex: "1 1 8rem" },
   toolbarLine: { flexWrap: "nowrap", alignItems: "baseline" },
-  toolbarName: { flex: "0 1 auto", maxInlineSize: "70%" },
-  toolbarDirectory: { flex: "1 1 0", minWidth: 0 },
   toolbarState: {
     flex: "0 0 auto",
     maxInlineSize: "55%",
     marginInlineStart: "auto",
   },
   headingActions: {
+    marginInlineStart: "auto",
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
@@ -110,11 +94,9 @@ const styles = stylex.create({
   },
 });
 
-const directoryEnd = (path: string) => path.lastIndexOf("/") + 1;
-const parentDirectory = (path: string) =>
-  path.slice(0, Math.max(0, directoryEnd(path) - 1));
+const parentDirectory = (path: string) => splitPath(path).folder;
 
-function PreviousPath({
+export function PreviousPath({
   path,
   label,
 }: NonNullable<DiffFileSummary["previous"]>) {
@@ -125,9 +107,8 @@ function PreviousPath({
   );
 }
 
-/** A binary file has no lines, and a pure rename changed none. */
-const countsLines = ({ binary, previous, added, removed }: DiffFileSummary) =>
-  !binary && (!previous || added !== 0 || removed !== 0);
+const countsLines = ({ binary, added, removed }: DiffFileSummary) =>
+  !binary && (added !== 0 || removed !== 0);
 
 function FileState({
   file,
@@ -158,15 +139,6 @@ function FileState({
   );
 }
 
-export function diffFileRow(
-  list: ParentNode,
-  path: string,
-): HTMLButtonElement | undefined {
-  return Array.from(
-    list.querySelectorAll<HTMLButtonElement>("[data-diff-file]"),
-  ).find((row) => row.dataset.diffFile === path);
-}
-
 /** Reveal a shortened path on hover or keyboard focus, including both sides of a move. */
 export function DiffFileTooltip({
   file,
@@ -193,11 +165,7 @@ export function DiffFileTooltip({
           {previous && (
             <PreviousPath
               label={previous.label}
-              path={
-                sameFolder
-                  ? previous.path.slice(directoryEnd(previous.path))
-                  : previous.path
-              }
+              path={sameFolder ? splitPath(previous.path).name : previous.path}
             />
           )}
         </span>
@@ -223,41 +191,25 @@ function DiffFileListRow({
       shortened={Boolean(parent && directory !== parent)}
     >
       <RecordButton
-        data-diff-file={file.path}
+        recordId={file.path}
         onClick={(event) => onSelect(file.path, event.currentTarget)}
       >
-        <span className="sr-only">
-          <bdi dir="ltr">{file.path}</bdi>
-          {file.previous && (
-            <>
-              {" "}
-              {file.previous.label} <bdi dir="ltr">{file.previous.path}</bdi>
-            </>
+        <span
+          {...stylex.props(
+            fileNameFrame.container,
+            styles.listIdentity,
+            type.uiMd,
           )}
-        </span>
-        <span aria-hidden="true" {...stylex.props(styles.listIdentity)}>
+        >
           <FileIcon path={file.path} {...stylex.props(styles.fileIcon)} />
-          <span
-            dir="ltr"
-            data-file-path-part=""
-            {...stylex.props(styles.name, type.uiMd, vocab.truncate)}
-          >
-            {file.path.slice(directoryEnd(file.path))}
-          </span>
-          {directory && (
-            <span
-              dir="ltr"
-              data-file-path-part=""
-              {...stylex.props(
-                styles.inlineDirectory,
-                type.uiSm,
-                vocab.truncate,
-              )}
-            >
-              {directory}
-            </span>
-          )}
+          <FileName path={file.path} directory={directory} />
         </span>
+        {file.previous && (
+          <span className="sr-only">
+            {" "}
+            {file.previous.label} <bdi dir="ltr">{file.previous.path}</bdi>
+          </span>
+        )}
         {(file.status || counted) && (
           <span {...stylex.props(styles.listState, styles.state, type.uiSm)}>
             {file.status && <span>{file.status}</span>}
@@ -321,20 +273,15 @@ export function DiffFileHeader({
   ref?: Ref<HTMLHeadingElement>;
 }) {
   const Tag = useHeadingTag();
-  const cut = directoryEnd(file.path);
-  const parentPath = parentDirectory(file.path);
+  const { name, folder } = splitPath(file.path);
   const heading = useRef<HTMLHeadingElement>(null);
-  const directory = useRef<HTMLSpanElement>(null);
   useImperativeHandle(ref, () => heading.current!, [Tag]);
-  const nameClipped = useClampedText(heading, file.path, Tag);
-  const directoryClipped = useClampedText(
-    directory,
-    parentPath,
-    compact ? "span" : undefined,
+  const truncated = useClampedText(
+    heading,
+    file.path,
+    Tag,
+    compact ? pathClips : undefined,
   );
-  const truncated =
-    nameClipped || (compact && parentPath !== "" && directoryClipped);
-
   return (
     <div {...stylex.props(styles.heading)}>
       <div {...stylex.props(styles.headingLine, compact && styles.toolbarLine)}>
@@ -346,43 +293,29 @@ export function DiffFileHeader({
             {...stylex.props(
               styles.name,
               compact
-                ? [styles.toolbarName, vocab.truncate]
+                ? fileNameFrame.container
                 : [styles.clamp, styles.headingName],
               type.uiMd,
             )}
           >
-            {file.path.slice(cut)}
+            {compact ? <FileName path={file.path} /> : name}
           </Tag>
           <Tooltip.Content>
             <span dir="ltr">{file.path}</span>
           </Tooltip.Content>
         </Tooltip>
-        {compact && parentPath && (
-          <span
-            ref={directory}
-            dir="ltr"
-            aria-hidden="true"
-            {...stylex.props(
-              styles.directory,
-              styles.toolbarDirectory,
-              vocab.truncate,
-              type.uiXs,
-            )}
-          >
-            {parentPath}
-          </span>
-        )}
         {compact && <FileState file={file} compact />}
         {children && (
           <div {...stylex.props(styles.headingActions)}>{children}</div>
         )}
       </div>
-      {!compact && (
-        <>
-          {parentPath && <FilePath variant="code" path={parentPath} />}
-          <FileState file={file} />
-        </>
-      )}
+      {!compact &&
+        (folder || file.previous || file.status || countsLines(file)) && (
+          <div {...stylex.props(styles.identity)}>
+            {folder && <FilePath variant="code" path={folder} />}
+            <FileState file={file} />
+          </div>
+        )}
     </div>
   );
 }

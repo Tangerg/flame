@@ -61,8 +61,9 @@ exit code and launch failure separately.
 
 The list, worktree and file share one `RecordPanel`. The worktree names the
 destination repository and branch and lists the files in the accepted
-preview. Open a file in the shared unified or split reader. The filename and
-actions stay above the scrolling patch. Back and Escape return to the file
+preview. `PatchReader` keeps the filename and actions above the scrolling
+patch. A narrow view combines the columns until there is room for both
+again. Back and Escape return to the file
 row, then the worktree row, including a row that appeared after creation.
 Staging holds the page open until the command answers.
 

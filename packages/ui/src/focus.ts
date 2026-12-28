@@ -60,6 +60,12 @@ export function caretToEnd(
 
 const RECORD = '[data-slot="record-list"] > *';
 
+export function recordRow(list: ParentNode, id: string) {
+  return list.querySelector<HTMLButtonElement>(
+    `[data-record-id="${CSS.escape(id)}"]`,
+  );
+}
+
 /** Who takes over from an element that goes: the next record, else the one before, else the region around them. */
 function heirsOf(element: HTMLElement): HTMLElement[] {
   const record = element.closest<HTMLElement>(RECORD);

@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { codeLabels, createTranslator } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
   CodeBody,
   CodeMenu,
+  DiffFileList,
+  DiffFileHeader,
+  PanelHeader,
+  RecordPanel,
+  PatchReader,
+  type PatchReaderProps,
+  type PatchReaderFile,
   FileChanges,
   FileEdit,
   PatchPreview,
@@ -89,7 +97,7 @@ export function CodeMenuExample({ locale, variant, observe }: LabExampleProps) {
   );
 }
 
-function change(path: string, before: string, after: string): ReviewFile {
+function change(path: string, before: string, after: string) {
   return {
     path,
     added: 1,
@@ -135,6 +143,160 @@ function jumpLabels(locale: LabLocale) {
 }
 
 const oneFile = changes.slice(0, 1);
+
+function readingExamples(locale: LabLocale) {
+  const copy = foundationMessages[locale];
+  const text = changes.map(({ patch, ...summary }) => ({
+    ...summary,
+    patches: [{ source: patch, kind: "comparison" as const }],
+  }));
+  const renamed = {
+    path: "src/trips/nearest.ts",
+    previous: { path: "src/trips/closest.ts", label: copy.renamedFrom },
+    status: copy.renamedFile,
+    added: 0,
+    removed: 0,
+    patches: [{ kind: "metadata" as const }],
+  };
+  const binary = {
+    path: "assets/estuary.png",
+    binary: true,
+    patches: [{ kind: "binary" as const }],
+  };
+  return { text, renamed, binary, files: [...text, renamed, binary] };
+}
+
+function patchLabels(locale: LabLocale) {
+  const copy = foundationMessages[locale];
+  return {
+    ...codeLabels(createTranslator({}, locale)),
+    split: copy.sideBySide,
+    binary: copy.binaryFile,
+    noTextChanges: copy.patchUnchanged,
+  };
+}
+
+export function DiffFileListExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const { files } = readingExamples(locale);
+  const [path, setPath] = useState<string | undefined>(
+    variant === views.direct.id ? changes[1].path : undefined,
+  );
+  const [layout, setLayout] = useState<PatchReaderProps["layout"]>("unified");
+  const header = useRef<HTMLHeadingElement>(null);
+  const selected = files.find((file) => file.path === path);
+  return (
+    <RecordPanel
+      label={copy.changedFiles}
+      header={<PanelHeader title={copy.changedFiles} />}
+      opened={
+        selected && {
+          id: selected.path,
+          title: selected.path,
+          initialFocus: header,
+          heading: <DiffFileHeader ref={header} file={selected} compact />,
+          backLabel: copy.backToFiles,
+          onBack: () => {
+            setPath(undefined);
+            observe("back", selected.path);
+          },
+          children: (
+            <PatchReader
+              inRecord
+              file={selected}
+              layout={layout}
+              onLayoutChange={setLayout}
+              labels={patchLabels(locale)}
+            />
+          ),
+        }
+      }
+    >
+      <DiffFileList
+        label={copy.changedFiles}
+        files={files}
+        onSelect={(next) => {
+          setPath(next);
+          observe("select", next);
+        }}
+      />
+    </RecordPanel>
+  );
+}
+
+export function DiffFileHeaderExample({ locale, variant }: LabExampleProps) {
+  const compact = variant === views.compact.id;
+  const { renamed } = readingExamples(locale);
+  const long = {
+    path: "src/field-notes/estuary/summer/observations/east-bank-morning-waterline-readings.test.ts",
+    added: 13,
+    removed: 2,
+  };
+  return <DiffFileHeader compact={compact} file={compact ? long : renamed} />;
+}
+
+export function PatchReaderExample({ locale, variant, observe }: LabExampleProps) {
+  const { text, renamed, binary } = readingExamples(locale);
+  const [layout, setLayout] = useState<PatchReaderProps["layout"]>(
+    variant === views.split.id ? "split" : "unified",
+  );
+  const path = "src/entry.ts";
+  const typeChange: PatchReaderFile = {
+    path,
+    added: 1,
+    removed: 1,
+    patches: [
+      {
+        source: [
+          "diff --git a/src/entry.ts b/src/entry.ts",
+          "deleted file mode 120000",
+          "--- a/src/entry.ts",
+          "+++ /dev/null",
+          "@@ -1 +0,0 @@",
+          "-trips/speed.ts",
+          "",
+        ].join("\n"),
+        kind: "single",
+      },
+      {
+        source: [
+          "diff --git a/src/entry.ts b/src/entry.ts",
+          "new file mode 100644",
+          "--- /dev/null",
+          "+++ b/src/entry.ts",
+          "@@ -0,0 +1 @@",
+          "+export { speed } from './trips/speed';",
+          "",
+        ].join("\n"),
+        kind: "single",
+      },
+    ],
+  };
+  const unchanged = {
+    path,
+    added: 0,
+    removed: 0,
+    patches: [{ kind: "metadata" as const }],
+  };
+  const items: Record<string, PatchReaderFile> = {
+    [views.typeChange.id]: typeChange,
+    [views.renamed.id]: renamed,
+    [views.binary.id]: binary,
+    [views.unchanged.id]: unchanged,
+  };
+  const selected = items[variant] ?? text[2]!;
+  return (
+    <PatchReader
+      file={selected}
+      layout={layout}
+      onLayoutChange={(next) => {
+        setLayout(next);
+        observe("layoutChange", next);
+      }}
+      labels={patchLabels(locale)}
+    />
+  );
+}
 
 export function PatchPreviewExample({ locale, variant }: LabExampleProps) {
   const copy = foundationMessages[locale];

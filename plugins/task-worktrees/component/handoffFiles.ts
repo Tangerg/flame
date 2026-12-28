@@ -1,13 +1,11 @@
 import { splitGitFilePatches } from "@flame/component-sdk/git-patch";
+import type { PatchPart } from "@flame/ui";
 import { processFile, type FileDiffMetadata } from "@pierre/diffs";
 
-type FilePatch = {
-  source: string;
+type FilePatch = PatchPart & {
   type: FileDiffMetadata["type"];
-  binary: boolean;
   added: number;
   removed: number;
-  hasLines: boolean;
 };
 
 export type HandoffFile = {
@@ -15,6 +13,16 @@ export type HandoffFile = {
   previousPath?: string;
   patches: FilePatch[];
 };
+
+function content(source: string, file: FileDiffMetadata): PatchPart {
+  if (source.includes("\nGIT binary patch\n")) return { kind: "binary" };
+  if (!file.hunks.length) return { kind: "metadata" };
+  return {
+    kind:
+      file.type === "new" || file.type === "deleted" ? "single" : "comparison",
+    source,
+  };
+}
 
 export function readHandoffFiles(patch: string): HandoffFile[] {
   const files = new Map<string, HandoffFile>();
@@ -28,9 +36,8 @@ export function readHandoffFiles(patch: string): HandoffFile[] {
     });
     if (!parsed?.name) throw new Error("handoff patch has no file name");
     const entry: FilePatch = {
-      source,
+      ...content(source, parsed),
       type: parsed.type,
-      binary: source.includes("\nGIT binary patch\n"),
       added: parsed.hunks.reduce(
         (total, hunk) => total + hunk.additionLines,
         0,
@@ -39,7 +46,6 @@ export function readHandoffFiles(patch: string): HandoffFile[] {
         (total, hunk) => total + hunk.deletionLines,
         0,
       ),
-      hasLines: parsed.hunks.length > 0,
     };
     const previous = files.get(parsed.name);
     if (previous) {

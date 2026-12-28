@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from "react";
-import { useFontSize } from "./font-scale";
+import { useDiffWidth } from "./diff-layout";
 import type {
   ReviewPosition,
   ReviewReader,
@@ -24,25 +24,9 @@ export function useReviewView({
   const position = useRef(initial?.position);
   const pendingNote = useRef<string>(undefined);
   const [preferSplit, setSplit] = useState(initial?.split ?? false);
-  const [canSplit, setCanSplit] = useState(false);
-  const font = useFontSize();
+  const { measure, canSplit } = useDiffWidth();
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(
     () => initial?.folds ?? new Map(),
-  );
-
-  const measure = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (!node) return;
-      const resize = () => {
-        const width = node.clientWidth;
-        if (width) setCanSplit(width >= 2 * Math.max(176, 13 * font));
-      };
-      resize();
-      const observer = new ResizeObserver(resize);
-      observer.observe(node);
-      return () => observer.disconnect();
-    },
-    [font],
   );
 
   const attach = useCallback(
