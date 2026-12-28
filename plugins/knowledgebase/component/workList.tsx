@@ -5,10 +5,9 @@ import {
   EmptyState,
   Notice,
   PanelSection,
-  RecordButton,
+  RecordEntry,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
 } from "@flame/ui";
 import { recordKey, type Opened } from "./address";
 import { NoMatch } from "./noMatch";
@@ -31,26 +30,21 @@ function WorkRow({
   const { id, title, method, evidence } = work;
   const problems = title ? workProblems(work, claims) : ["work.withheld.why"];
   return (
-    <RecordButton
+    <RecordEntry
       recordId={recordKey("works", id)}
-      onClick={({ currentTarget }) =>
-        onOpen({ part: "works", id }, currentTarget)
+      onOpen={(opener) => onOpen({ part: "works", id }, opener)}
+      title={title || t("work.withheld")}
+      description={
+        <RecordMeta>
+          {title && <span>{evidence?.title ?? method?.name}</span>}
+          {problems.map((problem) => (
+            <RecordMeta key={problem} tone="warning">
+              {t(problem)}
+            </RecordMeta>
+          ))}
+        </RecordMeta>
       }
-    >
-      <RecordSummary
-        title={title || t("work.withheld")}
-        description={
-          <RecordMeta>
-            {title && <span>{evidence?.title ?? method?.name}</span>}
-            {problems.map((problem) => (
-              <RecordMeta key={problem} tone="warning">
-                {t(problem)}
-              </RecordMeta>
-            ))}
-          </RecordMeta>
-        }
-      />
-    </RecordButton>
+    />
   );
 }
 

@@ -672,6 +672,57 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationLists").then((module) => ({ default: module.SearchListExample })),
   },
   {
+    id: "record-entry",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RecordEntry", "zh-CN": "可打开的记录 RecordEntry" },
+    summary: {
+      en: "Open a record or use a separate action without activating the row.",
+      "zh-CN": "打开记录，或单独使用行尾操作。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/record-entry.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.row, views.menu, views.disabled],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.RecordEntryExample })),
+  },
+  {
+    id: "day-sections",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "DaySections", "zh-CN": "按日分组 DaySections" },
+    summary: {
+      en: "Expand entries grouped by local date, with minute or second precision.",
+      "zh-CN": "按本地日期查看记录，展开正文，切换两种时间精度。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/day-sections.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.minutes, views.seconds],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.DaySectionsExample })),
+  },
+  {
+    id: "record-panel",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RecordPanel", "zh-CN": "列表与详情 RecordPanel" },
+    summary: {
+      en: "Open a row, return to it or remove it and continue at the next record.",
+      "zh-CN": "从列表或链接打开详情，返回原行或移除后继续阅读。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/record-panel.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.direct],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.RecordPanelExample })),
+  },
+  {
     id: "records",
     kind: "component",
     panel: "foundation",

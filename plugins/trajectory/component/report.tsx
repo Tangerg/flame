@@ -135,12 +135,14 @@ export function TrajectoryReport({
         </RecordMeta>
       </Metadata>
       <DaySections
+        precision="second"
         records={entries}
         at={({ row }) => row.trace.occurredAt}
         locale={locale}
       >
-        {(entry) => (
+        {(entry, time) => (
           <Observation
+            time={time}
             key={recordKey(entry.row)}
             entry={entry}
             records={expanded}

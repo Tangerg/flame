@@ -107,11 +107,11 @@ promise settles.
 | Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
 | Hold the place of what is being read           | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one              |
 | Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
-| Navigate to a record                           | `RecordSummary` inside the navigation control                                                         | Destination, history and sibling actions                                                |
+| Navigate to a record                           | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
 | Read a record in place                         | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger                                     | Expanded content and any retained editor state                                          |
 | Show how things stand without leaving the page | `Glance` in a `Popover`, with a `GlanceRow` for each thing                                            | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end            | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
-| Look back on what happened                     | `DaySections`, each record a `Disclosure`                                                             | The records in their order and how earlier ones are reached                             |
+| Look back on what happened                     | `DaySections` with `RecordEntry` or `Disclosure`                                                      | The records in their order and how earlier ones are reached                             |
 | Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
@@ -346,7 +346,9 @@ the button and Escape together. A panel that
 keeps its records mounted, so that each stays where it was read, takes the bar
 alone: `RecordBar`.
 
-For a record opened from a link, give its `RecordButton` a `recordId` matching
+Give an openable record a `RecordEntry`. Its `onOpen` receives the button
+to pass as `opened.row`. Use `RecordButton` directly when the row needs
+a custom body. For a record opened from a link, supply a `recordId` matching
 `opened.id`. Set `listPending` while the first page is loading. Returning to
 the list then focuses the matching row when it arrives, provided the reader
 has kept focus on the list. Pass the actual `row` when opening from the list
@@ -355,8 +357,9 @@ so a neighboring record can take over if that row disappears. A matching
 in the list controls, pass its ref as `row`. Those controls mount again when
 the record closes.
 
-Put secondary controls in `RecordButton.actions` to keep them beside the
-button and give them their own keyboard stops. `LocationLinks` shows up to three
+Use `actions` to put secondary controls beside the button. They get their own
+keyboard stops. When a focused row leaves the list, the next record takes focus
+or, at the end of the list, the previous one. `LocationLinks` shows up to three
 destinations directly. With more, the group label or a short summary opens a
 menu. `onOpen` receives the selected ID and the trigger after the menu closes.
 Use `PageLinks` for numbered pages. It orders the pages, removes duplicates
@@ -380,10 +383,11 @@ say whether it found anything, pass that message in `status` instead. Leave out
 `labels.previous` when the engine can only search forward.
 
 In a history, `DaySections` lists the records under the days they happened on.
-A `RecordSummary` takes the `time` and shows it at the end of the title's line;
-with the day said, that is the clock alone. Elsewhere `formatMoment` says when
-something happened: the time, and its date unless that is today. Write how long
-it took with `formatDuration`. When a row with an `icon` opens in place, wrap
+The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordSummary`
+to show the clock at the end of the title line. The day and clock both come
+from `at`. Set `precision="second"` for events close together. Elsewhere
+`formatMoment` includes the date unless that is today. Write how long it took
+with `formatDuration`. When a row with an `icon` opens in place, wrap
 what it opens in `<RecordGroup underTitle>`. The icons then mark where each
 record starts.
 

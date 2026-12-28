@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Activity,
@@ -96,10 +97,12 @@ function describe(row: ObservationRow, t: Translate, fmt: Formatters) {
 const DETAIL_LENGTH = 240;
 
 export function ObservationSummary({
+  time,
   row,
   t,
   fmt,
 }: {
+  time: ReactElement;
   row: ObservationRow;
   t: Translate;
   fmt: Formatters;
@@ -114,11 +117,7 @@ export function ObservationSummary({
       status={
         !ordinary && <RecordMeta tone={statusTone(row)}>{state}</RecordMeta>
       }
-      time={
-        <time dateTime={row.trace.occurredAt}>
-          {fmt.clock(row.trace.occurredAt)}
-        </time>
-      }
+      time={time}
       description={
         (detail || took !== undefined) && (
           <span style={{ display: "flex", gap: token.layout.contentGap }}>

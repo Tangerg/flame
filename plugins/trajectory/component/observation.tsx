@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import type { RefObject } from "react";
+import type { RefObject, ReactElement } from "react";
 import type { SessionComponentContext, Translate } from "@flame/component-sdk";
 import { prettyJSON } from "@frame/sdk/json";
 import {
@@ -69,6 +69,7 @@ const rawRecord = ({ row, attempts }: RecordEntry) =>
     : row;
 
 interface ObservationProps {
+  time: ReactElement;
   entry: RecordEntry;
   records: ExpandedRecords;
   context: SessionComponentContext;
@@ -130,7 +131,9 @@ export function Observation(props: ObservationProps) {
     <Disclosure
       open={records.get(key) !== undefined}
       onOpenChange={(open) => records.setOpen(key, open)}
-      summary={<ObservationSummary row={entry.row} t={t} fmt={fmt} />}
+      summary={
+        <ObservationSummary time={props.time} row={entry.row} t={t} fmt={fmt} />
+      }
     >
       <OpenedObservation {...props} />
     </Disclosure>

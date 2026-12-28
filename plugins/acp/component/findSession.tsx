@@ -24,10 +24,9 @@ import {
   formatMoment,
   Input,
   Notice,
-  RecordButton,
+  RecordEntry,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
   SkeletonList,
   vocab,
 } from "@flame/ui";
@@ -224,30 +223,27 @@ export function FindSession({
     found = (
       <RecordGroup variant="list">
         {rows.map((session: NativeSession, index) => (
-          <RecordButton
+          <RecordEntry
             key={session.id}
             ref={index === 0 ? first : undefined}
             disabled={blocked}
             focusableWhenDisabled
-            onClick={() => take(session.id)}
-          >
-            <RecordSummary
-              title={sessionName(session, t)}
-              time={
-                session.updatedAt && (
-                  <time dateTime={session.updatedAt}>
-                    {formatMoment(locale, session.updatedAt)}
-                  </time>
-                )
-              }
-              status={
-                open.running &&
-                opening === session.id && (
-                  <RecordMeta>{t("find.opening")}</RecordMeta>
-                )
-              }
-            />
-          </RecordButton>
+            onOpen={() => take(session.id)}
+            title={sessionName(session, t)}
+            time={
+              session.updatedAt && (
+                <time dateTime={session.updatedAt}>
+                  {formatMoment(locale, session.updatedAt)}
+                </time>
+              )
+            }
+            status={
+              open.running &&
+              opening === session.id && (
+                <RecordMeta>{t("find.opening")}</RecordMeta>
+              )
+            }
+          />
         ))}
       </RecordGroup>
     );

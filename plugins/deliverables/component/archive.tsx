@@ -18,7 +18,6 @@ import {
 } from "@flame/component-sdk";
 import {
   DaySections,
-  formatClock,
   formatMoment,
   Notice,
   Disclosure,
@@ -26,9 +25,8 @@ import {
   Facts,
   Metadata,
   FilterBar,
-  RecordButton,
+  RecordEntry,
   RecordGroup,
-  RecordSummary,
   Select,
   SkeletonText,
 } from "@flame/ui";
@@ -207,33 +205,27 @@ export function ArchiveList({
       <ArchiveReadStatus read={state.list} retry={state.refresh} t={t} />
       <RecordGroup variant="list" hidden={!entries.length}>
         {entries.map((entry) => (
-          <RecordButton
+          <RecordEntry
             key={entry.id}
             ref={entry === entries[0] ? first : undefined}
             recordId={entry.id}
             aria-current={state.selection?.id === entry.id ? "true" : undefined}
-            onClick={(event) =>
-              onOpen(
-                { id: entry.id, revision: entry.head },
-                event.currentTarget,
-              )
+            onOpen={(row) =>
+              onOpen({ id: entry.id, revision: entry.head }, row)
             }
-          >
-            <RecordSummary
-              icon={FORMAT_ICONS[entry.format]}
-              title={entry.title}
-              time={formatTimestamp(entry.createdAt, date)}
-              description={[
-                draftLabel(entry),
-                entry.title.toLowerCase().endsWith("." + entry.format)
-                  ? undefined
-                  : entry.format.toUpperCase(),
-                outstanding(entry, t),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            />
-          </RecordButton>
+            icon={FORMAT_ICONS[entry.format]}
+            title={entry.title}
+            time={formatTimestamp(entry.createdAt, date)}
+            description={[
+              draftLabel(entry),
+              entry.title.toLowerCase().endsWith("." + entry.format)
+                ? undefined
+                : entry.format.toUpperCase(),
+              outstanding(entry, t),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
         ))}
       </RecordGroup>
       {state.list?.value && !entries.length && (
@@ -354,12 +346,13 @@ export function RevisionHistory({
     <>
       <ArchiveReadStatus read={state.history} retry={state.refresh} t={t} />
       <DaySections
+        precision="second"
         records={entries}
         at={(revision) => revision.createdAt}
         locale={locale}
       >
-        {(revision) => (
-          <RecordButton
+        {(revision, time) => (
+          <RecordEntry
             key={revision.id}
             ref={revision === entries[0] ? first : undefined}
             aria-label={[
@@ -371,28 +364,17 @@ export function RevisionHistory({
             aria-current={
               revision.id === selection.revision ? "true" : undefined
             }
-            onClick={(event) =>
-              onOpen(
-                { id: selection.id, revision: revision.id },
-                event.currentTarget,
-              )
+            onOpen={(row) =>
+              onOpen({ id: selection.id, revision: revision.id }, row)
             }
-          >
-            <RecordSummary
-              title={revisionName(revision, t)}
-              status={
-                revision.id === selectedDocument?.head
-                  ? t("history.current")
-                  : undefined
-              }
-              time={
-                <time dateTime={revision.createdAt}>
-                  {formatClock(locale, revision.createdAt, "second") ||
-                    revision.createdAt}
-                </time>
-              }
-            />
-          </RecordButton>
+            title={revisionName(revision, t)}
+            status={
+              revision.id === selectedDocument?.head
+                ? t("history.current")
+                : undefined
+            }
+            time={time}
+          />
         )}
       </DaySections>
       <ArchivePaging state={state} page="history" first={first} t={t} />

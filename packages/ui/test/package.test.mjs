@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, RecordEntry, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -89,6 +89,16 @@ for (const path of ['/', '/notes.md', 'design/', 'src//readme.ts', '工作区/�
     assert.equal(display.replace(/<[^>]*>/g, ''), path);
   }
 }
+const times = [new Date(2026, 4, 6, 19, 5, 37), new Date(2026, 4, 6, 8, 55, 11), new Date(2026, 4, 5, 19, 5, 8)].map(d => d.toISOString());
+const history = precision => renderToStaticMarkup(h(DaySections,
+  { records: times, at: instant => instant, locale: 'en-GB', precision },
+  (instant, time) => h(RecordEntry, { key: instant, recordId: instant, title: 'Reading', time, onOpen() {} })));
+const minutes = history();
+assert.equal(minutes.split('data-slot="record-list"').length - 1, 2);
+assert.equal(minutes.split('data-record-id=').length - 1, times.length);
+assert.ok(minutes.includes('<time dateTime="' + times[0] + '">19:05</time>'));
+assert.ok(minutes.indexOf(times[0]) < minutes.indexOf(times[1]));
+assert.ok(history('second').includes('<time dateTime="' + times[2] + '">19:05:08</time>'));
 const suggestion = renderToStaticMarkup(h(FileResult, {path: 'docs/notes.md'}));
 assert.match(suggestion, /class="sr-only">docs\\/notes.md</);
 const currentFile = 'work/production/current/index.ts';

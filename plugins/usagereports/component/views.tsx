@@ -9,10 +9,9 @@ import {
   type ConfirmDialogProps,
   Disclosure,
   Facts,
-  RecordButton,
+  RecordEntry,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
   Stats,
   Table,
 } from "@flame/ui";
@@ -41,17 +40,12 @@ export function SavedReports({
   return (
     <RecordGroup variant="list" aria-label={t("archive.list.label")}>
       {reports.map((report) => (
-        <RecordButton
+        <RecordEntry
           key={report.id}
-          onClick={(event) => onOpen(report, event.currentTarget)}
-        >
-          <RecordSummary
-            title={nameOf(report)}
-            status={
-              <RecordMeta>{t(`period.${report.period}.label`)}</RecordMeta>
-            }
-          />
-        </RecordButton>
+          onOpen={(row) => onOpen(report, row)}
+          title={nameOf(report)}
+          status={<RecordMeta>{t(`period.${report.period}.label`)}</RecordMeta>}
+        />
       ))}
     </RecordGroup>
   );

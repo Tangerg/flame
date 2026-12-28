@@ -146,7 +146,7 @@ export function AttachmentTrayExample({ variant, locale, observe }: LabExamplePr
   function remove(id: string, name?: string) {
     if (!draft) return;
     return {
-      label: name ? copy.removeAttachment + " " + name : copy.removeAttachment,
+      label: name ? copy.removeItem + " " + name : copy.removeItem,
       onClick: () => {
         flushSync(() => setRemoved((ids) => [...ids, id]));
         restore.current?.focus({ preventScroll: true });

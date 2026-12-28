@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import {
   problemText,
   useSessionOpener,
@@ -7,11 +8,9 @@ import {
 import type { BackgroundRun } from "@flame/runtime-client/wire";
 import {
   DaySections,
-  formatClock,
   Notice,
-  RecordButton,
+  RecordEntry,
   RecordMeta,
-  RecordSummary,
   type Tone,
 } from "@flame/ui";
 
@@ -44,42 +43,42 @@ export function Runs({
       at={({ admittedAt }) => admittedAt}
       locale={props.locale}
     >
-      {(run) => <RunRow key={run.runId} {...props} run={run} />}
+      {(run, time) => (
+        <RunRow key={run.runId} {...props} run={run} time={time} />
+      )}
     </DaySections>
   );
 }
 
 function RunRow({
   context,
-  run: { title, trigger, sessionId, status, outcome, admittedAt },
-  locale,
+  run: { title, trigger, sessionId, status, outcome },
+  time,
   t,
-}: RunsProps & { run: BackgroundRun }) {
+}: RunsProps & { run: BackgroundRun; time: ReactElement }) {
   const { open, failure } = useSessionOpener(context, t);
   const event = EVENTS[trigger.event];
   const state = outcome?.kind ?? status;
   const problem = outcome && "problem" in outcome && outcome.problem;
   return (
     <>
-      <RecordButton disabled={!open} onClick={() => open?.(sessionId)}>
-        <RecordSummary
-          title={title}
-          status={
-            <RecordMeta>
-              {event && t(event)}
-              {state !== "completed" && (
-                <RecordMeta tone={NEEDS_A_LOOK[state]}>
-                  {t(`run.${state}`)}
-                </RecordMeta>
-              )}
-            </RecordMeta>
-          }
-          time={
-            <time dateTime={admittedAt}>{formatClock(locale, admittedAt)}</time>
-          }
-          description={problem && problemText(problem, t)}
-        />
-      </RecordButton>
+      <RecordEntry
+        disabled={!open}
+        onOpen={() => open?.(sessionId)}
+        title={title}
+        status={
+          <RecordMeta>
+            {event && t(event)}
+            {state !== "completed" && (
+              <RecordMeta tone={NEEDS_A_LOOK[state]}>
+                {t(`run.${state}`)}
+              </RecordMeta>
+            )}
+          </RecordMeta>
+        }
+        time={time}
+        description={problem && problemText(problem, t)}
+      />
       {failure && <Notice status="warning">{failure.text}</Notice>}
     </>
   );

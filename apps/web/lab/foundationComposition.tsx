@@ -17,10 +17,9 @@ import {
   PanelHeader,
   PanelHost,
   RecordBody,
-  RecordButton,
+  RecordEntry,
   RecordGroup,
   RecordHeading,
-  RecordSummary,
   RevisionChoice,
   type RevisionSide,
   TextArea,
@@ -200,19 +199,16 @@ export function RecordsExample({ variant, locale, observe }: LabExampleProps) {
       <RecordGroup variant={variant === views.cards.id ? "cards" : "list"}>
         {titles.map((title, index) => (
           <ListRow key={index} variant={variant === views.cards.id ? "card" : "row"}>
-            <RecordButton
+            <RecordEntry
               aria-current={selected === index ? "true" : undefined}
-              onClick={() => {
+              onOpen={() => {
                 setSelected(index);
                 observe("select", index);
               }}
-            >
-              <RecordSummary
-                title={title}
-                description={copy.recordDescription}
-                status={<Chip color="success">{copy.ready}</Chip>}
-              />
-            </RecordButton>
+              title={title}
+              description={copy.recordDescription}
+              status={<Chip color="success">{copy.ready}</Chip>}
+            />
           </ListRow>
         ))}
       </RecordGroup>

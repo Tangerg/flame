@@ -214,6 +214,7 @@ export { ActivityLine, type ActivityLineProps } from "./activity-line";
 export { MessageField, type MessageFieldProps } from "./message-field";
 export { RequestCard } from "./request-card";
 export { DaySections } from "./day-sections";
+export { RecordEntry, type RecordEntryProps } from "./record-entry";
 export {
   FormRow,
   FormSection,

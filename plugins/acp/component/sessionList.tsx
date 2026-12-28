@@ -1,11 +1,5 @@
 import type { Translate } from "@flame/component-sdk";
-import {
-  DaySections,
-  formatClock,
-  RecordButton,
-  RecordMeta,
-  RecordSummary,
-} from "@flame/ui";
+import { DaySections, RecordEntry, RecordMeta } from "@flame/ui";
 import type { SessionSummary } from "./operations";
 import { folderName, sessionName } from "./sessions";
 
@@ -54,8 +48,8 @@ export function SessionList({
       at={({ updatedAt }) => updatedAt}
       locale={locale}
     >
-      {(session) => {
-        const { id, cwd, updatedAt } = session;
+      {(session, time) => {
+        const { id, cwd } = session;
         const known = [
           hasDraft(id) && t("state.draft"),
           cwd !== here && folderName(cwd),
@@ -64,22 +58,15 @@ export function SessionList({
           .filter(Boolean)
           .join(" · ");
         return (
-          <RecordButton
+          <RecordEntry
             key={id}
             recordId={id}
-            onClick={(event) => onOpen(session, event.currentTarget)}
-          >
-            <RecordSummary
-              title={sessionName(session, t)}
-              time={
-                <time dateTime={updatedAt}>
-                  {formatClock(locale, updatedAt)}
-                </time>
-              }
-              status={<Standing session={session} t={t} />}
-              description={known && <RecordMeta>{known}</RecordMeta>}
-            />
-          </RecordButton>
+            onOpen={(row) => onOpen(session, row)}
+            title={sessionName(session, t)}
+            time={time}
+            status={<Standing session={session} t={t} />}
+            description={known && <RecordMeta>{known}</RecordMeta>}
+          />
         );
       }}
     </DaySections>
