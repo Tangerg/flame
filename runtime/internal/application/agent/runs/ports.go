@@ -127,28 +127,25 @@ type WaitingSubtreeCancellationPreparer interface {
 	) (PreparedWaitingSubtreeCancellation, error)
 }
 
-type WaitingSubtreeDisposition string
+type WaitingSubtreeDisposition bool
 
 const (
-	WaitingSubtreeStaysWaiting   WaitingSubtreeDisposition = "waiting"
-	WaitingSubtreeResumesRunning WaitingSubtreeDisposition = "running"
+	WaitingSubtreeStaysWaiting   WaitingSubtreeDisposition = false
+	WaitingSubtreeResumesRunning WaitingSubtreeDisposition = true
 )
 
-func (w WaitingSubtreeDisposition) Valid() bool {
-	return w == WaitingSubtreeStaysWaiting || w == WaitingSubtreeResumesRunning
-}
-
-type waitingSubtreeChange interface {
-	Apply(disposition WaitingSubtreeDisposition) error
-	Continue(ctx context.Context) error
-	Discard() error
+// The holder of Run admission discards the claim on return. Applying the
+// durable decision consumes it, including any required continuation.
+type WaitingSubtreeChange interface {
+	Apply(context.Context, WaitingSubtreeDisposition) error
+	Discard()
 }
 
 type PreparedWaitingSubtreeCancellation struct {
-	canceledMemberIDs    []string
-	pendingInterruptions []MemberInterruption
-	checkpoint           ExecutorCheckpoint
-	change               waitingSubtreeChange
+	CanceledMembers      map[string]identity.RunID
+	PendingInterruptions []MemberInterruption
+	Checkpoint           ExecutorCheckpoint
+	Change               WaitingSubtreeChange
 }
 
 type sessionReader interface {

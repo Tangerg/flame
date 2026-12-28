@@ -231,7 +231,7 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 }
 
 func checkResumeCapabilities(pending Pending, parkedRuns []run.Run, cmd ResumeCommand) error {
-	root, ok := parkedRoot(pending.Root().RunID, parkedRuns)
+	root, ok := runByID(parkedRuns, pending.Root().RunID)
 	if !ok {
 		return errors.New("runs: pending interrupt set has no parked root Run")
 	}

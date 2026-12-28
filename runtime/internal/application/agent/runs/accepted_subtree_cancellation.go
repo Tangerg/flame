@@ -25,15 +25,6 @@ func (a AcceptedSubtreeCancellation) Disposition() WaitingSubtreeDisposition {
 	return WaitingSubtreeResumesRunning
 }
 
-func (a AcceptedSubtreeCancellation) targetMemberID() string {
-	for _, member := range a.Pending.Continuations {
-		if member.RunID == a.TargetRunID {
-			return member.MemberID
-		}
-	}
-	return ""
-}
-
 func (a AcceptedSubtreeCancellation) Validate() error {
 	if err := a.SessionID.Validate(); err != nil {
 		return fmt.Errorf("runs: accepted subtree cancellation Session: %w", err)

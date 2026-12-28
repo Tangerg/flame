@@ -4,174 +4,96 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-type interactionWaitingSubtreeChange struct {
-	mu sync.Mutex
-
+// The caller that owns Run admission also owns the decision to apply or
+// discard this claim. A storage deadline can pass after the commit.
+type subtreeClaim struct {
 	session    *interactionSession
-	checkpoint runs.ExecutorCheckpoint
 	control    scoperun.Cancellation
-	canceled   []scoperun.ProcessID
-	retired    []*managedDelegateCall
-	stopExpiry func() bool
-	state      interactionWaitingSubtreeChangeState
+	checkpoint runs.ExecutorCheckpoint
+	done       chan struct{}
 }
 
-type interactionWaitingSubtreeChangeState uint8
-
-const (
-	interactionWaitingSubtreeChangePrepared interactionWaitingSubtreeChangeState = iota
-	interactionWaitingSubtreeChangeDiscarded
-	interactionWaitingSubtreeChangeApplyFailed
-	interactionWaitingSubtreeChangeWaiting
-	interactionWaitingSubtreeChangeContinuationReady
-	interactionWaitingSubtreeChangeContinued
-)
-
-func (i interactionWaitingSubtreeChangeState) String() string {
-	switch i {
-	case interactionWaitingSubtreeChangePrepared:
-		return "prepared"
-	case interactionWaitingSubtreeChangeDiscarded:
-		return "discarded"
-	case interactionWaitingSubtreeChangeApplyFailed:
-		return "apply_failed"
-	case interactionWaitingSubtreeChangeWaiting:
-		return "waiting"
-	case interactionWaitingSubtreeChangeContinuationReady:
-		return "continuation_ready"
-	case interactionWaitingSubtreeChangeContinued:
-		return "continued"
-	default:
-		return fmt.Sprintf("unknown(%d)", i)
-	}
-}
-
-func (i *interactionWaitingSubtreeChange) Apply(
-	disposition runs.WaitingSubtreeDisposition,
-) error {
-	if !disposition.Valid() {
-		return fmt.Errorf("execution: invalid waiting subtree disposition %q", disposition)
-	}
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.state != interactionWaitingSubtreeChangePrepared {
-		return fmt.Errorf(
-			"execution: waiting Interaction subtree change cannot be applied from state %s",
-			i.state,
-		)
-	}
-	i.stopExpirationLocked()
-	i.session.delegateSettlement.Lock()
-	err := i.session.beginSubtreeApplication(i)
-	if err == nil {
-		i.session.commitSubtreeApplication(i)
-	}
-	i.session.delegateSettlement.Unlock()
-	if err != nil {
-		return err
-	}
-	// A requested cancellation is accepted immediately and cannot be revoked, so it is
-	// submitted only after the Application commits; preparation must stay abandonable.
-	err = i.session.settleWaitingSubtree(i.session.lifetime.execution, i.control)
-	switch {
-	case err != nil:
-		i.state = interactionWaitingSubtreeChangeApplyFailed
-	case disposition == runs.WaitingSubtreeStaysWaiting:
-		i.state = interactionWaitingSubtreeChangeWaiting
-	default:
-		i.state = interactionWaitingSubtreeChangeContinuationReady
-	}
-	i.session.finishSubtreeApplication(i, disposition, err)
-	if err != nil {
-		return fmt.Errorf("execution: apply waiting Interaction subtree: %w", err)
-	}
-	return nil
-}
-
-func (i *interactionWaitingSubtreeChange) Continue(ctx context.Context) error {
-	if ctx == nil {
-		return errors.New("execution: waiting Interaction subtree continuation context is required")
-	}
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.state != interactionWaitingSubtreeChangeContinuationReady {
-		return fmt.Errorf(
-			"execution: waiting Interaction subtree change cannot continue from state %s",
-			i.state,
-		)
-	}
-	i.state = interactionWaitingSubtreeChangeContinued
-	i.session.segmentClock.start()
-	if err := i.session.acceptSubtreeContinuation(i); err != nil {
-		return err
-	}
-	if err := i.session.resumeTree(ctx); err != nil {
-		return fmt.Errorf("execution: continue applied waiting Interaction subtree: %w", err)
-	}
-	return nil
-}
-
-func (i *interactionWaitingSubtreeChange) Discard() error {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.state != interactionWaitingSubtreeChangePrepared {
-		return nil
-	}
-	i.stopExpirationLocked()
-	i.state = interactionWaitingSubtreeChangeDiscarded
-	i.session.finishSubtreeDiscard(i)
-	return nil
-}
-
-func (i *interactionWaitingSubtreeChange) armExpiration(ctx context.Context) {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.state != interactionWaitingSubtreeChangePrepared {
+func (c *subtreeClaim) Discard() {
+	state := &c.session.state
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.subtree != c || state.boundary == interactionBoundarySubtreeApplying {
 		return
 	}
-	i.stopExpiry = context.AfterFunc(ctx, func() {
-		_ = i.Discard()
-	})
+	state.subtree = nil
+	state.boundary = interactionBoundaryWaiting
+	close(c.done)
 }
 
-func (i *interactionWaitingSubtreeChange) stopExpirationLocked() {
-	if i.stopExpiry != nil {
-		i.stopExpiry()
-		i.stopExpiry = nil
+func (c *subtreeClaim) Apply(ctx context.Context, disposition runs.WaitingSubtreeDisposition) error {
+	session := c.session
+	if err := c.commitProjection(); err != nil {
+		return err
 	}
+	// Scope accepts cancellation irrevocably. Only a committed Run decision
+	// may submit it, even when the original writer's deadline has passed.
+	err := session.settleWaitingSubtree(ctx, c.control)
+	session.state.mu.Lock()
+	session.state.subtree = nil
+	switch {
+	case err != nil:
+		session.state.boundary = interactionBoundaryRecovery
+	case disposition == runs.WaitingSubtreeStaysWaiting:
+		session.state.boundary = interactionBoundaryWaiting
+	default:
+		// Open projection before the parent's next model request can consume
+		// the canceled child's result in the replacement Segment.
+		session.segmentClock.start()
+		session.state.continueExecution()
+	}
+	close(c.done)
+	session.state.mu.Unlock()
+
+	if err != nil || disposition == runs.WaitingSubtreeStaysWaiting {
+		return err
+	}
+	session.lifetime.wakeState()
+	return session.resumeTree(ctx)
 }
 
-func (i *interactionSession) beginSubtreeApplication(
-	change *interactionWaitingSubtreeChange,
-) error {
-	i.state.mu.Lock()
-	defer i.state.mu.Unlock()
-	if i.state.phase == interactionFinished || i.state.boundary != interactionBoundarySubtreePrepared ||
-		i.state.subtreeChange != change {
+func (c *subtreeClaim) commitProjection() error {
+	session := c.session
+	session.delegateSettlement.Lock()
+	defer session.delegateSettlement.Unlock()
+
+	state := &session.state
+	state.mu.Lock()
+	if state.phase == interactionFinished || state.subtree != c || state.boundary != interactionBoundarySubtreePrepared {
+		state.mu.Unlock()
 		return runs.ErrExecutionClaimed
 	}
-	managedCalls := make([]*managedDelegateCall, len(change.canceled))
-	for index, processID := range change.canceled {
-		managed := i.state.delegateChildren[processID]
-		if managed == nil {
-			return fmt.Errorf("execution: canceled Interaction member %s has no Delegate binding", processID)
-		}
-		if i.state.delegateChildren[managed.childProcessID] != managed ||
-			i.state.delegateCalls[managed.identity] != managed {
-			return errors.New("execution: canceled Delegate binding changed before subtree application")
-		}
-		managedCalls[index] = managed
-	}
-	i.state.boundary = interactionBoundarySubtreeApplying
-	change.retired = managedCalls
+	state.boundary = interactionBoundarySubtreeApplying
+	state.waitingCheckpoint = c.checkpoint
+	state.mu.Unlock()
+	session.retireSubtree(c.control.Target)
 	return nil
+}
+
+func (i *interactionSession) retireSubtree(target scoperun.ProcessID) {
+	i.state.mu.Lock()
+	var retired []*managedDelegateCall
+	for id, child := range i.state.delegateChildren {
+		if target.Contains(id) {
+			retired = append(retired, child)
+		}
+	}
+	i.state.mu.Unlock()
+
+	// Child admission can acquire the session lock with a child already held.
+	for _, child := range retired {
+		child.markProjected()
+	}
 }
 
 func (i *interactionSession) settleWaitingSubtree(ctx context.Context, control scoperun.Cancellation) error {
@@ -193,86 +115,4 @@ func (i *interactionSession) settleWaitingSubtree(ctx context.Context, control s
 		return fmt.Errorf("execution: waiting Interaction subtree %s finished with cause %s", control.Target, cause)
 	}
 	return nil
-}
-
-func (i *interactionSession) commitSubtreeApplication(
-	change *interactionWaitingSubtreeChange,
-) {
-	for _, managed := range change.retired {
-		managed.mu.Lock()
-		managed.segmentProjected = true
-		managed.mu.Unlock()
-	}
-	i.state.mu.Lock()
-	defer i.state.mu.Unlock()
-	i.state.waitingCheckpoint = change.checkpoint.Clone()
-}
-
-func (i *interactionSession) finishSubtreeApplication(
-	change *interactionWaitingSubtreeChange,
-	disposition runs.WaitingSubtreeDisposition,
-	applyErr error,
-) {
-	i.state.mu.Lock()
-	defer i.state.mu.Unlock()
-	if i.state.subtreeChange != change || i.state.boundary != interactionBoundarySubtreeApplying {
-		return
-	}
-	if applyErr != nil {
-		i.state.subtreeChange = nil
-		i.state.boundary = interactionBoundarySubtreeRecovery
-		return
-	}
-	if disposition == runs.WaitingSubtreeStaysWaiting {
-		i.state.subtreeChange = nil
-		i.state.boundary = interactionBoundaryWaiting
-		return
-	}
-	i.state.boundary = interactionBoundarySubtreeApplied
-}
-
-// Projection opens before Scope resumes: the next model request can already
-// contain child results that must commit against the replacement Segment.
-func (i *interactionSession) acceptSubtreeContinuation(change *interactionWaitingSubtreeChange) error {
-	i.state.mu.Lock()
-	defer i.state.mu.Unlock()
-	if i.state.subtreeChange != change || i.state.boundary != interactionBoundarySubtreeApplied {
-		return runs.ErrExecutionClaimed
-	}
-	i.state.subtreeChange = nil
-	i.state.continueExecution()
-	i.lifetime.wakeState()
-	return nil
-}
-
-func (i *interactionSession) finishSubtreeDiscard(change *interactionWaitingSubtreeChange) {
-	i.state.mu.Lock()
-	defer i.state.mu.Unlock()
-	if i.state.subtreeChange != change || i.state.boundary != interactionBoundarySubtreePrepared {
-		return
-	}
-	i.state.subtreeChange = nil
-	i.state.boundary = interactionBoundaryWaiting
-}
-
-func (i *interactionSession) discardPreparedSubtree(ctx context.Context) error {
-	for {
-		i.state.mu.Lock()
-		boundary := i.state.boundary
-		preparedSignal := i.state.subtreePrepared
-		change := i.state.subtreeChange
-		i.state.mu.Unlock()
-		if boundary == interactionBoundarySubtreePreparing && preparedSignal != nil {
-			select {
-			case <-preparedSignal:
-				continue
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		}
-		if change == nil {
-			return nil
-		}
-		return change.Discard()
-	}
 }

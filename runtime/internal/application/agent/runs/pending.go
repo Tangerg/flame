@@ -41,6 +41,15 @@ type InterruptAnswer struct {
 	Approval   *ApprovalPrompt
 }
 
+type inputRequestKey struct {
+	memberID  string
+	requestID string
+}
+
+func inputRequestIdentity(memberID, requestID string) inputRequestKey {
+	return inputRequestKey{memberID: memberID, requestID: requestID}
+}
+
 type OpenInterrupt struct {
 	ItemID    identity.ItemID `json:"itemId"`
 	MemberID  string          `json:"memberId"`

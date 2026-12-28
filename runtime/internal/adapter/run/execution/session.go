@@ -12,6 +12,7 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
+	"github.com/Tangerg/flame/runtime/internal/completion"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -70,8 +71,7 @@ type interactionState struct {
 	// as waiting after its cancellation already committed.
 	barrierCapture        chan struct{}
 	cancellationsInFlight int
-	subtreeChange         *interactionWaitingSubtreeChange
-	subtreePrepared       chan struct{}
+	subtree               *subtreeClaim
 	deployments           *interactionDeploymentSet
 	delegateCalls         map[delegateCallIdentity]*managedDelegateCall
 	delegateChildren      map[scoperun.ProcessID]*managedDelegateCall
@@ -106,8 +106,6 @@ const (
 	interactionBoundarySubtreePreparing
 	interactionBoundarySubtreePrepared
 	interactionBoundarySubtreeApplying
-	interactionBoundarySubtreeApplied
-	interactionBoundarySubtreeRecovery
 )
 
 func (i *InteractionExecutor) newSession(
@@ -357,12 +355,15 @@ func (i *interactionSession) publishProjectionFailure(cause error) {
 
 func (i *interactionSession) release(ctx context.Context) error {
 	i.lifetime.beginRelease()
-	if err := i.discardPreparedSubtree(ctx); err != nil {
-		return fmt.Errorf("execution: discard prepared waiting subtree before release: %w", err)
-	}
 	i.state.mu.Lock()
+	claim := i.state.subtree
 	workersStarted := i.state.workersStarted
 	i.state.mu.Unlock()
+	if claim != nil {
+		if err := completion.Wait(ctx, claim.done); err != nil {
+			return fmt.Errorf("execution: wait for the subtree cancellation decision: %w", err)
+		}
+	}
 	if i.engine != nil {
 		if err := i.engine.Close(ctx); err != nil {
 			return fmt.Errorf("execution: close Interaction Runtime: %w", err)

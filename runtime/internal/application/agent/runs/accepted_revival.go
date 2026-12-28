@@ -57,7 +57,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
-	root, found := parkedRoot(rootRunID, values)
+	root, found := runByID(values, rootRunID)
 	if !found {
 		return errors.New("runs: accepted continuation root is missing")
 	}

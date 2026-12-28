@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -73,6 +74,61 @@ func singleWaitingChildModel(continued chan<- struct{}, finish <-chan struct{}) 
 	})
 }
 
+func startWaitingChild(t *testing.T, ctx context.Context, api *protocolFixture, home string) (rootID, childID string) {
+	t.Helper()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel the last waiting child",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opening, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate one question"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := awaitBoundary(t, events, "child question")
+	if len(waiting.Requests) != 1 || waiting.Requests[0].RunID == opening.RunID {
+		t.Fatalf("expected one child question, got %+v", waiting.Requests)
+	}
+	return opening.RunID, waiting.Requests[0].RunID
+}
+
+func TestCommittedChildStopSurvivesThePreparationDeadline(t *testing.T) {
+	if !runCancellationFixture(t) {
+		return
+	}
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	expired, resume := make(chan struct{}), make(chan struct{})
+	release := sync.OnceFunc(func() { close(resume) })
+	const trigger = "AFTER INSERT ON accepted_continuations WHEN NEW.canceled_run_id IS NOT NULL"
+	stores := interceptCommit(t, home, trigger, func(ctx context.Context) {
+		<-ctx.Done()
+		close(expired)
+		<-resume
+	})
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, singleWaitingChildModel(nil, nil)), home)
+	defer release()
+	ctx := t.Context()
+	root, child := startWaitingChild(t, ctx, api, home)
+	request := cancelRequest(t, api, child, waitingChildRecoveryReason)
+	reply, err := stopRun(ctx, host, request, acceptedStop(waitingChildRecoveryKey))
+	requireStopRequested(t, reply, err, child)
+	waitForSignal(t, expired, "the writer's deadline after the cancellation commit")
+	detail, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: request.SessionKey, RunID: child})
+	if err != nil || detail.Run.Outcome == nil || detail.Run.Outcome.Kind != runoutcome.Canceled {
+		t.Fatalf("child cancellation was not committed: %+v, %v", detail, err)
+	}
+
+	waitForRunOutcomeAfter(t, ctx, api, root, runoutcome.Completed, release)
+	reply, err = stopRun(ctx, host, request, stopKey(waitingChildRecoveryKey))
+	requireStopEnded(t, reply, err, child, runoutcome.Canceled, request.Reason)
+	accepted, err := stores.AcceptedContinuations.SubtreeCancellations(ctx, testsupport.MustRunID(root))
+	if err != nil || len(accepted) != 0 {
+		t.Fatalf("settled cancellation still needs recovery: %+v, %v", accepted, err)
+	}
+}
+
 func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	cut := os.Getenv(waitingChildCutEnv)
 	if cut == "" {
@@ -113,31 +169,21 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	}
 	host, api, stores := openWaitingChildCrashRuntime(t, singleWaitingChildModel(continued, finish))
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
-		WorkspaceID: testWorkspaceID(t, api, home), Title: "cancel the last waiting child",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	opening, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "delegate one question"}}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	awaitBoundary(t, events, "child question")
-	pending, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(opening.RunID))
+	marker.RootID, marker.ChildID = startWaitingChild(t, ctx, api, home)
+	pending, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(marker.RootID))
 	if err != nil || !found || len(pending.Interrupts) != 1 {
 		t.Fatalf("expected the original child question: %+v, %v", pending, err)
 	}
-	marker.RootID = opening.RunID
 	marker.ChildMember = pending.Interrupts[0].MemberID
+	var storedChild string
 	for _, member := range pending.Continuations {
 		if member.MemberID == marker.ChildMember {
-			marker.ChildID = member.RunID.String()
+			storedChild = member.RunID.String()
 			break
 		}
 	}
-	if marker.ChildID == "" || marker.ChildID == marker.RootID {
-		t.Fatalf("question did not belong to the child: %+v", marker)
+	if storedChild != marker.ChildID {
+		t.Fatalf("stored question belongs to %q, want %q", storedChild, marker.ChildID)
 	}
 	if afterRelease {
 		if cut == waitingChildRetirementRefused {

@@ -17,28 +17,21 @@ type WaitingSubtreeCancellationRequest struct {
 	reason       string
 }
 
-func (r WaitingSubtreeCancellationRequest) executorRef() ExecutorRef {
+func (r WaitingSubtreeCancellationRequest) ExecutorRef() ExecutorRef {
 	return ExecutorRef{SessionID: r.continuation.Session.ID(), ExecutorID: r.continuation.ExecutorID}
 }
 
-func newWaitingSubtreeCancellationRequest(
-	continuation ExecutionContinuation,
-	targetMemberID string,
-	reason string,
-) (WaitingSubtreeCancellationRequest, error) {
-	if err := continuation.Validate(); err != nil {
-		return WaitingSubtreeCancellationRequest{}, fmt.Errorf("runs: waiting subtree continuation: %w", err)
-	}
-	for _, member := range continuation.Members {
-		if member.MemberID != targetMemberID {
+func (w ExecutionContinuation) cancelChild(target identity.RunID, reason string) (WaitingSubtreeCancellationRequest, error) {
+	for _, member := range w.Members {
+		if member.RunID != target {
 			continue
 		}
 		if member.ParentRunID.IsZero() {
 			return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree target is the root member")
 		}
-		return WaitingSubtreeCancellationRequest{continuation: continuation.Clone(), memberID: targetMemberID, reason: reason}, nil
+		return WaitingSubtreeCancellationRequest{continuation: w, memberID: member.MemberID, reason: reason}, nil
 	}
-	return WaitingSubtreeCancellationRequest{}, errors.New("runs: waiting subtree target is absent from the continuation")
+	return WaitingSubtreeCancellationRequest{}, fmt.Errorf("runs: waiting subtree target %q is absent from the continuation", target)
 }
 
 func (w WaitingSubtreeCancellationRequest) Continuation() ExecutionContinuation {
@@ -76,24 +69,24 @@ func waitingContinuationFromPending(
 	if err := pending.Validate(); err != nil {
 		return ExecutionContinuation{}, err
 	}
-	members, err := waitingMembersFromPending(pending, parked)
+	byID := parkedRunsByID(parked)
+	members, err := waitingMembersFromPending(pending, byID)
 	if err != nil {
 		return ExecutionContinuation{}, err
 	}
-	root, found := parkedRunsByID(parked)[pending.Root().RunID]
+	root, found := byID[pending.Root().RunID]
 	if !found {
 		return ExecutionContinuation{}, fmt.Errorf("runs: waiting root Run %q is not parked", pending.Root().RunID)
 	}
 	return NewExecutionContinuation(ExecutionContinuation{
 		Session: sess, ExecutorID: pending.ExecutorID,
-		RootRunID: pending.Root().RunID, Members: members, Checkpoint: checkpoint.Clone(),
+		RootRunID: pending.Root().RunID, Members: members, Checkpoint: checkpoint,
 		Capabilities:      root.Capabilities(),
 		GoalIncarnationID: root.GoalIncarnationID(),
 	})
 }
 
-func waitingMembersFromPending(pending Pending, parked []run.Run) ([]ExecutionMember, error) {
-	runs := parkedRunsByID(parked)
+func waitingMembersFromPending(pending Pending, runs map[identity.RunID]run.Run) ([]ExecutionMember, error) {
 	members := make([]ExecutionMember, len(pending.Continuations))
 	for index, continuation := range pending.Continuations {
 		value, found := runs[continuation.RunID]
