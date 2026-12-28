@@ -145,7 +145,9 @@ command subscription. Rendering and replay never invoke actions.
 - [Group checks](contracts/validation.ts) use A2UI's resolved field validity
   and the browser's unfinished edits. Each group names only the inputs it
   needs in the same data scope. A hidden field's declared checks still apply.
-  Groups cannot recursively validate themselves. Reset clears unfinished edits.
+  Groups cannot recursively validate themselves. A partial native date, time
+  or number survives ordinary appends and closure. Escape or Reset discards
+  the private state of an incomplete editor and preserves focus if it held it.
 - Flow displays ordered choices and the selected explanation. A one-based
   step binds to a numeric draft field. A null step leaves the group unselected.
   Click, keyboard selection and optional step playback update the same field.

@@ -435,6 +435,10 @@ captured link:
   Shift+Tab to the cutoff minutes and press Backspace, then Escape.
   The cutoff should clear, the weight should stay and Review should work.
   Repeat with the required pickup time and check that Review stays disabled.
+  In `pickup&stream`, start the same edit before the buttons arrive. Close
+  the block and finish the reply. Focus and the incomplete segment should
+  survive both updates. Escape clears only the active edit and keeps focus.
+  Reset during a partial edit should restore all three defaults.
   Check error messages with a different browser and app locale. Try the
   first and last allowed times, then a pickup with seconds. Submit and
   check the captured local time and decimal string.
