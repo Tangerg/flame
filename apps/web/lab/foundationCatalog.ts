@@ -161,6 +161,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.SelectExample })),
   },
   {
+    id: "choice-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ChoiceList", "zh-CN": "选项列表 ChoiceList" },
+    summary: {
+      en: "Pick a numbered option, toggle several items or inspect a pending selection.",
+      "zh-CN": "按数字选择，切换多项，或查看等待生效的选项。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/choice-list.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.numbered, views.multiple, views.pending],
+    load: () =>
+      import("./foundationChoices").then((module) => ({ default: module.ChoiceListExample })),
+  },
+  {
+    id: "choice-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ChoiceField", "zh-CN": "可筛选的选择项 ChoiceField" },
+    summary: {
+      en: "Narrow the options without losing selections, or switch to compact choices.",
+      "zh-CN": "筛选时保留已选项，或用紧凑布局选择。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/choice-field.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.searched, views.compact, views.multiple, views.invalid],
+    load: () =>
+      import("./foundationChoices").then((module) => ({ default: module.ChoiceFieldExample })),
+  },
+  {
     id: "segmented-control",
     kind: "component",
     panel: "foundation",

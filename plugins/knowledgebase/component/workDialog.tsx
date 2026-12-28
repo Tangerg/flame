@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { CommandStatus, type Translate } from "@flame/component-sdk";
 import {
   ChoiceList,
-  ChoiceOption,
   FormDialog,
   FormField,
   FormGroup,
@@ -143,20 +142,13 @@ export function AcceptDialog({
           <ChoiceList
             multiple
             aria-label={t("accept.claims")}
-            values={usable.map(({ id }) => id)}
+            options={usable.map(({ id, statement }) => ({
+              value: id,
+              label: statement ?? "",
+            }))}
             value={selected.map(({ id }) => id)}
             onValueChange={setChosen}
-          >
-            {usable.map(({ id, statement = "" }) => (
-              <ChoiceOption
-                key={id}
-                multiple
-                value={id}
-                selected={chosen.includes(id)}
-                label={statement}
-              />
-            ))}
-          </ChoiceList>
+          />
         ) : (
           <Metadata>{t("accept.noClaims")}</Metadata>
         )}

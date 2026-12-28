@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import type { Field, Resolution, Value } from "@flame/runtime-client/wire";
-import { Input, RequestCard, vocab } from "@flame/ui";
+import { ChoiceList, Input, RequestCard, vocab } from "@flame/ui";
 import {
   color,
   corner,
@@ -27,7 +27,7 @@ import { useRequestAnswer } from "@/features/chat/message/application/questionRe
 import { Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import type { QuestionProps } from "./QuestionCard";
-import { RequestChoices, RequestText, type RequestControlState } from "./RequestControls";
+import { RequestText, type RequestControlState } from "./RequestControls";
 import { SettledAnswer, SettledRequest } from "./SettledRequest";
 
 const styles = stylex.create({
@@ -187,19 +187,29 @@ function QuestionControls({
     onChange: (text: string) => onChange(writeAnswer(field, value, text)),
   };
   if (field.kind === "text") return <RequestText {...words} />;
+  const options = (field.choices ?? []).map((choice) => {
+    const { label, recommended } = choiceWords(choice.label);
+    return {
+      value: choice.label,
+      label,
+      description: choice.description,
+      note: recommended ? t("question.recommended") : undefined,
+    };
+  });
   return (
     <>
-      <RequestChoices
-        {...controls}
-        labelledBy={promptId}
+      <ChoiceList
+        numbered
+        aria-labelledby={promptId}
         multiple={field.kind === "multi"}
-        choices={(field.choices ?? []).map((choice) => ({
-          ...choice,
-          ...choiceWords(choice.label),
-          value: choice.label,
-        }))}
-        chosen={value.chosen ?? []}
-        onChange={(chosen) => onChange(chooseAnswer(field, value, chosen))}
+        disabled={controls.disabled}
+        pending={controls.readOnly}
+        options={options}
+        value={value.chosen ?? []}
+        onValueChange={(next) => {
+          const chosen = options.map((option) => option.value).filter((key) => next.includes(key));
+          onChange(chooseAnswer(field, value, chosen));
+        }}
       />
       {field.allowCustom && <OwnWords {...words} />}
     </>

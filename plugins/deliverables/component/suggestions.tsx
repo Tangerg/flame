@@ -3,7 +3,6 @@ import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   ChoiceList,
-  ChoiceOption,
   ConfirmDialog,
   DialogPresence,
   Disclosure,
@@ -144,33 +143,23 @@ function SuggestedEdits<T, Operation>({
             multiple
             aria-label={suggestion.note || t("suggestions.actions")}
             value={chosen}
-            values={values}
+            options={operations.map((operation, index) => {
+              const change = describe(operation, source);
+              return {
+                value: String(index),
+                label: change.title,
+                description: t("suggestions.comparison", {
+                  original: change.original,
+                  revised: change.revised,
+                }),
+                content: <Edit change={change} locale={locale} />,
+              };
+            })}
             pending={disabled}
             onValueChange={(next) =>
               onSelect(next.length === values.length ? undefined : next)
             }
-          >
-            {operations.map((operation, index) => {
-              const change = describe(operation, source);
-              const key = String(index);
-              return (
-                <ChoiceOption
-                  key={key}
-                  multiple
-                  value={key}
-                  selected={!selected || selected.has(key)}
-                  label={change.title}
-                  description={t("suggestions.comparison", {
-                    original: change.original,
-                    revised: change.revised,
-                  })}
-                  pending={disabled}
-                >
-                  <Edit change={change} locale={locale} />
-                </ChoiceOption>
-              );
-            })}
-          </ChoiceList>
+          />
         ) : (
           operations.map((operation, index) =>
             suggestion.status === "dismissed" || indexes.includes(index) ? (

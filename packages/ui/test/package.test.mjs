@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, RecordEntry, RequestCard, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -106,6 +106,24 @@ const ask = disclosure => renderToStaticMarkup(h(RequestCard, {
 }, h('input', {'aria-labelledby': 'birds'})));
 assert.match(ask({}), /aria-expanded="false".*Where did they land.*inert="".*Earlier question.*1 \\/ 2.*Later question.*Continue/);
 assert.doesNotMatch(ask(), /aria-expanded=|inert=/);
+const choices = multiple => renderToStaticMarkup(h(ChoiceList, {
+  'aria-label': 'Formats', multiple, value: ['doc'], numbered: true, onValueChange() {},
+  options: [
+    {value: 'doc', label: 'DOCX', description: 'Editable', note: 'Suggested'},
+    {value: 'zip', label: 'ZIP', disabled: true, content: h('strong', null, 'Archive')}
+  ]
+}));
+for(const multiple of [false, true]) {
+  const html = choices(multiple);
+  const rows = html.match(/<button[^>]*>/g);
+  assert.equal(rows.length, 2);
+  assert.ok(rows[0].includes(multiple ? 'role="checkbox"' : 'role="radio"'));
+  assert.match(rows[0], /aria-checked="true"/);
+  assert.match(rows[0], /aria-description="Suggested · Editable"/);
+  assert.match(rows[1], / disabled=""/);
+  assert.match(rows[1], /aria-label="ZIP"/);
+  assert.ok(html.includes('<strong>Archive</strong>'));
+}
 const suggestion = renderToStaticMarkup(h(FileResult, {path: 'docs/notes.md'}));
 assert.match(suggestion, /class="sr-only">docs\\/notes.md</);
 const currentFile = 'work/production/current/index.ts';

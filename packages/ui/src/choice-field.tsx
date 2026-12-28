@@ -1,7 +1,7 @@
 import { Combobox } from "@base-ui/react/combobox";
 import * as stylex from "@stylexjs/stylex";
 import { useState, type ReactNode } from "react";
-import { ChoiceList, ChoiceOption } from "./choice-list";
+import { ChoiceList } from "./choice-list";
 import { FormField, FormGroup } from "./form";
 import { Metadata } from "./panel";
 import { SearchField } from "./search-field";
@@ -125,23 +125,11 @@ export function ChoiceField({
           bleed={false}
           aria-label={label}
           value={selected}
-          values={[...visible]}
+          options={matches}
           multiple={multiple}
           onValueChange={onValueChange}
           disabled={disabled}
-        >
-          {matches.map((option) => (
-            <ChoiceOption
-              key={option.value}
-              value={option.value}
-              label={option.label}
-              multiple={multiple}
-              selected={selected.includes(option.value)}
-            >
-              {option.label}
-            </ChoiceOption>
-          ))}
-        </ChoiceList>
+        />
       )}
     </Field>
   );

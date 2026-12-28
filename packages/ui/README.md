@@ -147,12 +147,21 @@ invalid. A command on the value, such as Browse, goes in `action`. It sits by
 the control or beside the label when a `TextArea` takes the full line.
 `FormRow` aligns controls when a label wraps and stacks fields in source
 order at narrow widths. Use `compact` for short values such as paired
-coordinates that still fit in `8rem`. ChoiceList rows extend into
-the surrounding gutter so their marks align with the text. Set
-`bleed={false}` inside an unpadded surface or a grid cell. A `ChoiceOption`
-shows its `label` and optional `description`, preserving line breaks in
-the description. Give it children for richer content and keep the text
-props for the accessible name and description.
+coordinates that still fit in `8rem`.
+
+Give `ChoiceList` one array of `options` and the selected keys as `value`.
+The first key is selected for a single choice. Set `multiple` for independent
+choices. Each option has a `value`, a `label` and an optional `description`.
+A short `note` beside its label is also read with the description. For a
+richer row supply `content` and keep the text for its accessible name and
+description. Rows extend into the surrounding gutter to align the marks
+with the text. Set `bleed={false}` in an unpadded surface or grid cell.
+
+Use `numbered` for a single choice with shortcuts 1 through 9. A disabled
+option keeps its place and cannot be selected. Use `pending` to hold the
+selection while a change is in flight and `busy` to identify the option
+concerned. `selectedRef` points to the first selected key's button. With
+`autoFocus` the selected button or the first enabled option starts focused.
 
 Use `RevisionChoice` for a field changed in both a draft and its saved
 version. Give each option its action and full text. Similar versions

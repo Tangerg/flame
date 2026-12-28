@@ -155,7 +155,8 @@ export { RankedCatalogPicker, type CatalogPickerGroup } from "./catalog-picker";
 export { ChoiceField, type ChoiceFieldProps } from "./choice-field";
 export {
   ChoiceList,
-  ChoiceOption,
+  type ChoiceListProps,
+  type ChoiceOption,
   RevisionChoice,
   type RevisionSide,
 } from "./choice-list";
