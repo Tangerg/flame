@@ -41,6 +41,10 @@ captured link:
   off. Reorder with the keyboard grip. Widen the Dock until the menu disappears,
   then narrow it just enough to bring the menu back. Press Delete on the
   rightmost tab and check that the remaining tabs fit without the menu.
+- `/lab/fixture.html?fixture=shell&state=populated&motion=full` to fold Pinned
+  above Folders and Recent. The heading should stay put. The gap below it
+  should close in step with the list. Open it with Enter, then reverse a
+  fold midway and check that the other headings return to the same places.
 - `/lab/fixture.html?fixture=shell&overlay=finder&finder=pages` to search
   for `freight`. Go to the second page and open zone 21. Its session
   disappears. The search returns to the same query and page with zone 22
@@ -488,6 +492,27 @@ reader's first window. Start at the end, scroll up several screens during
 delivery, then return while the reply is still growing. The reader should
 land on the latest text without replaying the intervening paragraphs.
 Only new arrivals fade in. The last line should stay above the composer.
+
+At 1440 × 900 the turn rail in `state=long-conversation` overflows.
+Scroll over the marks to see earlier turns. The edges should fade where
+more turns are available, with no visible scrollbar. Drag across the marks,
+reverse direction and release outside the rail. Check that the preview
+closes and the last turn reached stays in view.
+
+Select part of a draft. Click an earlier turn in the margin, then jump to
+the bottom. Typing should replace just the selection. Leave the pointer
+over a mark, Tab to the rail and use Home, Page Down and End. The preview
+should follow keyboard focus until the pointer moves. After End, scroll
+the rail up and press End again. The last preview should return. Only
+Enter or Space should move the conversation. Move the pointer away and
+Tab out without jumping. The current mark should return to view.
+Reload with `stream-arrival`. Once the reply starts, click a turn several
+screens back that hasn't been shown yet. It should stay at the reading
+line as the reply grows. Jump to the bottom to resume following.
+
+In `state=canceled`, type a draft and choose **Add to draft** under the
+unused message. Its text should precede the draft, with focus in the editor
+and nothing sent. Undo should restore the original draft.
 
 The Lab compiles shared UI and local StyleX from source. Rebuild icons after
 editing them. After editing an installed component,

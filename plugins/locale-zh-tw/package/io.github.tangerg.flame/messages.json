@@ -590,6 +590,7 @@
   "agent.command.unknown": "不確定有沒有送達",
   "agent.command.retry": "再傳送一次",
   "agent.steer.retired": "原執行記錄已無法使用，無法確認輸入是否已套用。",
+  "agent.steer.addToDraft": "加入草稿",
   "agent.steer.cancelled": "本輪已停止，這則補充沒有用上。",
   "agent.steer.recoveryFailed": "工作復原失敗，未採用此指示。",
   "agent.steer.historyReplaced": "歷史已更換，未採用此指示。",

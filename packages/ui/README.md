@@ -514,6 +514,11 @@ show the source where somebody has to approve all of a text.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and
 focus props address the native viewport. Supply a `contentElement` when the
 measured content must keep its semantics, such as a table with a sticky header.
+
+For a compact navigation strip, use `ScrollShadow` with `hideScrollBar` to
+fade only the edges with more items. Keep keyboard navigation and scroll the
+focused item past the fade.
+
 A separate code renderer should expose
 the lines presented to readers through the [reading text API](src/reading-text.ts).
 Capture the exact material at copy time and announce success only after the
@@ -545,6 +550,9 @@ trigger disappears on activation.
   Scope `Tooltip.Provider` to neighboring controls so moving between them
   skips the initial wait. `Tooltip.ButtonGroup` shares that timing and a
   placement across a row. Each hint stays anchored to its own button.
+- For a single preview that follows adjacent buttons, give the buttons
+  unique IDs under one `Tooltip`. Its `onOpenChange` receives the trigger
+  as the second argument. Set `triggerId` to move the open preview.
 - Choose a button's height with `size` alone. One line makes exactly that
   height, with or without an icon or a border, so neighbors line up. A field
   of one line is as tall as an `md` button. Sizes follow the pointer: a coarse

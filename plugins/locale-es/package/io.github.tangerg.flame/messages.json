@@ -595,6 +595,7 @@
   "agent.command.unknown": "No se sabe si llegó",
   "agent.command.retry": "Enviar de nuevo",
   "agent.steer.retired": "Los datos de la ejecución original no están disponibles; no se puede confirmar si se aplicó la entrada.",
+  "agent.steer.addToDraft": "Añadir al borrador",
   "agent.steer.cancelled": "El turno se detuvo antes de usar esto.",
   "agent.steer.recoveryFailed": "La recuperación falló antes de aplicar las instrucciones.",
   "agent.steer.historyReplaced": "El historial cambió antes de aplicar las instrucciones.",

@@ -579,6 +579,7 @@
   "agent.command.unknown": "届いたか確認できません",
   "agent.command.retry": "もう一度送信",
   "agent.steer.retired": "元の実行記録を利用できないため、入力が適用されたか確認できません。",
+  "agent.steer.addToDraft": "下書きに追加",
   "agent.steer.cancelled": "ターンが停止したため、この追加指示は使われませんでした。",
   "agent.steer.recoveryFailed": "タスクの復旧に失敗し、指示は適用されませんでした。",
   "agent.steer.historyReplaced": "指示が適用される前に履歴が置き換わりました。",

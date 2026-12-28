@@ -637,6 +637,7 @@ export const en = {
   "agent.command.unknown": "Not sure this was received",
   "agent.command.retry": "Send again",
   "agent.steer.retired": "Task history unavailable. Delivery to the model is unconfirmed.",
+  "agent.steer.addToDraft": "Add to draft",
   "agent.steer.cancelled": "The turn stopped before this was used.",
   "agent.steer.recoveryFailed": "Task recovery failed before these instructions were applied.",
   "agent.steer.historyReplaced": "History changed before these instructions were applied.",

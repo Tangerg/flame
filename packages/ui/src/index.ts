@@ -248,6 +248,7 @@ export {
   trackHorizontalScroll,
 } from "./scroll-region";
 export { ScrollFrame } from "./scroll-frame";
+export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
 export { Flow, type FlowProps } from "./flow";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";

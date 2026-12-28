@@ -587,6 +587,7 @@
   "agent.command.unknown": "Unklar, ob angekommen",
   "agent.command.retry": "Erneut senden",
   "agent.steer.retired": "Die ursprünglichen Daten des Laufs sind nicht verfügbar; die Anwendung der Eingabe ist unbestätigt.",
+  "agent.steer.addToDraft": "Zum Entwurf hinzufügen",
   "agent.steer.cancelled": "Der Durchlauf wurde gestoppt, bevor dies berücksichtigt wurde.",
   "agent.steer.recoveryFailed": "Die Aufgabe konnte vor Anwendung dieser Anweisungen nicht wiederhergestellt werden.",
   "agent.steer.historyReplaced": "Der Verlauf wurde vor Anwendung der Anweisungen ersetzt.",

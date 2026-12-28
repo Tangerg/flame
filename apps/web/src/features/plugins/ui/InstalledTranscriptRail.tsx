@@ -41,19 +41,24 @@ function transcriptNavigation(
         stopSize();
       };
     },
-    reveal(itemId) {
+    reveal(itemId, options) {
       signal.throwIfAborted();
       const state = list.getState();
       const index = state.indexByKey(itemId);
       if (index === undefined) return;
       const top = state.positionAtIndex(index);
+      const measured = state.sizeAtIndex(index) !== undefined;
       const viewOffset = 24;
-      // Animate within a page. Travelling through unmeasured rows can take seconds.
       const animated =
         allowMotion &&
+        !options?.instant &&
+        measured &&
         top !== undefined &&
         Math.abs(top - viewOffset - state.scroll) <= state.scrollLength;
       void list.scrollToKey({ key: itemId, animated, viewOffset });
+      // Hold the landing before newly rendered rows replace their estimated heights.
+      // By the time the scroll promise settles, a streaming reply can shift it.
+      if (!measured) list.anchorVisibleContent({ key: itemId });
     },
   };
 }

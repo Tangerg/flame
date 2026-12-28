@@ -46,6 +46,8 @@ measure. An icon-only action needs an accessible name on its control.
   choices across resize. A compact drawer must return focus when dismissed.
   Slide the desktop sidebar at its open width. Keep labels on one line and
   remove a closing section from keyboard navigation as soon as it folds.
+  Tighten the gap below a folded heading as its rows recede. Keep the
+  heading under the pointer still.
 - Start section names, icons and session titles on one leading edge. Give a
   row's state a single mark in one trailing column: running, waiting, failed
   or unread. Leave words and counts to its hover card and accessible name. On
@@ -150,10 +152,13 @@ Underline links.
 Use the workspace file icon and emphasize the filename in detected paths.
 Keep directories and line numbers selectable. Preserve authored link labels.
 
-Keep turn navigation in the conversation's leading margin. Mark the current
-turn and preview one prompt and reply on hover or keyboard focus. Hide the
-rail when the margin narrows. Leave the title and reading measure in place.
-Animate nearby jumps only when motion is enabled.
+Keep turn navigation in the conversation's leading margin. Distinguish the
+current turn from the one being previewed. On hover or keyboard focus, show
+the prompt, its position among loaded turns and a short reply excerpt.
+Keep the marks close together. Fade overflowing edges without adding a
+scrollbar. Let readers browse the rail independently until they leave it.
+Follow a drag immediately. Animate nearby jumps only when motion is enabled.
+Hide the rail when the margin narrows. Leave the title and reading measure in place.
 
 Reserve the last line of a folded prompt for **Show more**. Opening it keeps
 the first visible lines in place. Closing a long log brings back its beginning
@@ -165,8 +170,9 @@ selecting text or working in a row must leave the passage in place. Sending
 takes the reader to the new message: glide to it within a viewport, and go
 there at once from farther away or with reduced motion. Scroll
 text behind the floating jump control down to the composer edge. Keep the
-gap after the last reply inside the transcript. The jump control returns
-focus to the reading region before it disappears. Glide to a measured
+gap after the last reply inside the transcript. Pointer jumps between turns
+or to the end preserve focus and selection in an active draft. Otherwise the
+jump to the end returns focus to the reading region. Glide to a measured
 reply within one viewport. Go directly to a more distant or unmeasured
 reply. A paused reader returns to the same position after inspecting
 another surface.
@@ -285,7 +291,7 @@ for steer input.
 | A question arrives | Leave focus in the editor. Offer an answer action. Preserve partial answers on collapse and identify unanswered questions before submission. |
 | Approval is required | Show the captured target, change or command, reason and relevant timing. Offer edits only where supported. Keep the settled decision beside the actual result. |
 | Input is queued or awaiting confirmation | Keep the text and receipt together above the draft. Keep Stop and connection recovery reachable. |
-| A Steer reaches model context | Show the committed user message once. Put definitively unapplied input after its Run with an edit action. Keep unresolved delivery visible. |
+| A Steer reaches model context | Show the committed user message once. Put definitively unapplied input after its Run. Let the user add it before the current draft without sending. Keep unresolved delivery visible. |
 | A command fails | Name the affected work and the available recovery action. Keep earlier failures beside their own Run. |
 | A Run fails | Say why in one line, below its work and above the actions of its reply. Beside the last one, put what fits the cause: Retry before any work, Continue after some, the settings when a key was rejected. Count down a wait the provider asked for. |
 | A Run is sent again | Keep its message where it is and put the wait for the new reply below it at once. Show none of the steps between. |

@@ -579,6 +579,7 @@
   "agent.command.unknown": "전달 여부가 확인되지 않음",
   "agent.command.retry": "다시 보내기",
   "agent.steer.retired": "원래 실행 기록을 사용할 수 없어 입력 적용 여부를 확인할 수 없습니다.",
+  "agent.steer.addToDraft": "초안에 추가",
   "agent.steer.cancelled": "실행이 중지되어 이 추가 지시는 쓰이지 않았습니다.",
   "agent.steer.recoveryFailed": "작업을 복구하지 못해 지시가 적용되지 않았습니다.",
   "agent.steer.historyReplaced": "기록이 바뀌어 지시가 적용되지 않았습니다.",

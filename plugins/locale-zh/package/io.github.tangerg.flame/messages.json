@@ -622,6 +622,7 @@
   "agent.command.unknown": "不确定有没有送达",
   "agent.command.retry": "再发一次",
   "agent.steer.retired": "任务记录不可用，无法确认模型是否收到。",
+  "agent.steer.addToDraft": "加入草稿",
   "agent.steer.cancelled": "本轮已停止，这条补充没有用上。",
   "agent.steer.recoveryFailed": "任务恢复失败，这条指示未采用。",
   "agent.steer.historyReplaced": "历史已替换，这条指示未采用。",

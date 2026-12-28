@@ -419,7 +419,7 @@ export interface TranscriptRailInput {
   readonly navigation: {
     readLayout(itemIds: readonly string[]): TranscriptRailLayout;
     subscribeLayout(listener: () => void): () => void;
-    reveal(itemId: string): void;
+    reveal(itemId: string, options?: { instant: boolean }): void;
   };
 }
 

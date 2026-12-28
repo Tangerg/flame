@@ -1249,8 +1249,8 @@ export function timingReport(after: boolean): string {
   ].join("\n");
 }
 
-// Enough exchanges that most rows sit outside the transcript reader's render window.
-const LONG_CONVERSATION = Array.from({ length: 40 }, (_, index) => {
+// Overflow both the transcript's render window and the turn rail at desktop size.
+const LONG_CONVERSATION = Array.from({ length: 80 }, (_, index) => {
   const turn = index + 1;
   return [
     message("user", `item_conversation_prompt_${turn}`, `Question ${turn}: what changed?`),
