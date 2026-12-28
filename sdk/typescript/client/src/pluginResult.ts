@@ -11,7 +11,7 @@ import { failureMessage, isErrorType, OperationFailure, RpcProtocolError } from 
 import { MutationLookupError } from "./mutation";
 import type { PluginDeliveryMethod } from "./request";
 import type { MutationAttempt } from "./mutationJournal";
-import type { WireCallPath } from "./wireCallPath";
+import type { RpcClient } from "./client";
 
 function mismatch(path: string): never {
   throw new RpcProtocolError("plugin command", [
@@ -56,13 +56,13 @@ export function pluginDecision(decision: CommandDecision, binding: InvocationTar
 
 // After dispatch only the originally bound provider can establish an outcome.
 export async function lookupPluginCommand(
-  wire: Pick<WireCallPath, "callDirect">,
+  call: RpcClient["call"],
   method: PluginDeliveryMethod,
   binding: InvocationTarget,
   attempt: MutationAttempt,
 ): Promise<PluginOutput> {
   const { namespace: scope, idempotencyKey: key, signal } = attempt;
-  const result = await inspectCommand(wire.callDirect, method, key, scope, signal, binding);
+  const result = await inspectCommand(call, method, key, scope, signal, binding);
   if (!result.decision) throw MutationLookupError.observed(result);
   return pluginDecision(result.decision, binding);
 }

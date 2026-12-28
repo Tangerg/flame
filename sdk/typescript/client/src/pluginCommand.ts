@@ -33,7 +33,8 @@ export function pluginCommand(
       const output = await command
         .reserve("recover")
         .run(
-          async (attempt) => (await lookupPluginCommand(wire, method, binding, attempt)).output,
+          async (attempt) =>
+            (await lookupPluginCommand(wire.callDirect, method, binding, attempt)).output,
           signal,
         );
       return decode(output);
@@ -62,7 +63,7 @@ function deliverCommand(
   waitMs?: number,
 ) {
   return attempt.needsLookup
-    ? lookupPluginCommand(wire, "plugins.call", request, attempt)
+    ? lookupPluginCommand(wire.callDirect, "plugins.call", request, attempt)
     : wire.dispatchCommand("plugins.call", request, attempt, { waitMs });
 }
 
