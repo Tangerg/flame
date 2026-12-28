@@ -90,6 +90,13 @@ function useRejectedEdit(
   }, [context, invalid]);
 }
 
+function clearPartialInput(input: HTMLInputElement) {
+  if (!input.validity.badInput) return false;
+  // WebKit keeps partial date and time segments when the string value is already empty.
+  input.valueAsNumber = Number.NaN;
+  return true;
+}
+
 function useInputValidity(
   context: ComponentContext,
   describe: (input: HTMLInputElement) => string,
@@ -98,8 +105,7 @@ function useInputValidity(
   const ref = useRef<HTMLInputElement>(null);
   const [issue, setIssue] = useState<string>();
   useRejectedEdit(context, issue !== undefined, () => {
-    // Reset also drops incomplete native input when the accepted value did not change.
-    if (ref.current?.validity.badInput) ref.current.value = "";
+    if (ref.current) clearPartialInput(ref.current);
     discard?.();
     setIssue(undefined);
   });
@@ -148,16 +154,11 @@ function useNativeInput(
       onKeyUp: inspect,
       onBlur: inspect,
       onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+        if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
         const input = event.currentTarget;
-        if (
-          event.key !== "Escape" ||
-          !input.validity.badInput ||
-          isImeKey(event.nativeEvent)
-        )
-          return;
+        if (!clearPartialInput(input)) return;
         event.preventDefault();
         event.stopPropagation();
-        input.value = "";
         check(input);
       },
     },
