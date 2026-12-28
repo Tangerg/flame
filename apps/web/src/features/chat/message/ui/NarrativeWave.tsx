@@ -8,7 +8,11 @@ import {
   waveToolCalls,
 } from "@/features/agent/public/messagePresentation";
 import { activityLine, AgentActivityDisclosure } from "@/ui/agent/index";
-import { ToolGroupRows, ToolStatusMarks } from "@/features/chat/public/tools/rendering";
+import {
+  foldedApprovals,
+  ToolGroupRows,
+  ToolStatusMarks,
+} from "@/features/chat/public/tools/rendering";
 import { useT } from "@/lib/i18n/index";
 import { vocab } from "@flame/ui";
 import { type TurnFacts } from "@/features/agent/public/conversation";
@@ -47,6 +51,7 @@ export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Prop
 
   return (
     <AgentActivityDisclosure
+      {...(!open && foldedApprovals(tools, summary))}
       shell="line"
       contentInset="rows"
       contentClassName={stylex.props(activityLine.group).className}

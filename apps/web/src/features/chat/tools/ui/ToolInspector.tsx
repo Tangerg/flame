@@ -1,10 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
 import { Component, createRef, useState, type ReactNode } from "react";
 import { StreamPacer, useStreamReveal } from "@/ui/atoms/stream-reveal";
-import { builtinToolName, settledApproval } from "@/features/agent/public/messagePresentation";
+import {
+  builtinToolName,
+  settledApproval,
+  toolArguments,
+  toolFileChanges,
+} from "@/features/agent/public/messagePresentation";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { CodeArtifact, useContentVisible } from "@/ui/index";
+import { originalFileProposal } from "@/features/chat/tools/ui/FileProposal";
 import { ButtonPrimitive, Disclosure, vocab, isConcealed } from "@flame/ui";
 import { Icon } from "@/ui/icons/index";
 import { chevron } from "@/ui/atoms/chevron";
@@ -28,6 +34,7 @@ const ti = stylex.create({
     display: "inline-flex",
     alignItems: "center",
     gap: space.s1,
+    borderRadius: radius.sm,
     paddingBlock: space.s0_5,
     fontWeight: weight.regular,
     color: { default: color.muted, ":hover": color.foreground },
@@ -47,7 +54,7 @@ const ti = stylex.create({
   reason: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
-function InspectorSection({
+export function InspectorSection({
   label,
   defaultOpen = false,
   children,
@@ -213,21 +220,49 @@ export function ToolInspector({
   const t = useT();
   const visible = useContentVisible();
   const unconfirmed = tool.status === "unknown";
-  if (preview && !unconfirmed) return preview;
+  const edited = settledApproval(tool) === "edited";
+  if (preview && !unconfirmed && !edited) return preview;
 
   const model = toolInspectorModel(tool);
   const hasResult = model.result.text !== "";
   const resultLabel = t("toolInspector.result");
   const running = tool.status === "running";
-  const edited = settledApproval(tool) === "edited";
   const showArguments =
     (edited || builtinToolName(tool) === undefined || tool.status !== "ok") &&
     model.args.text !== "";
-  const argumentsLabel = t(edited ? "toolInspector.originalArguments" : "toolInspector.arguments");
-
-  const args = showArguments && (
-    <ToolSource body={model.args} running={running} label={argumentsLabel} copyable={unconfirmed} />
+  const original =
+    tool.editedArgs &&
+    preview &&
+    originalFileProposal(builtinToolName(tool), toolArguments({ args: tool.args }), t);
+  const argumentsLabel = t(
+    original
+      ? "approval.args.original"
+      : edited
+        ? "toolInspector.originalArguments"
+        : "toolInspector.arguments",
   );
+  const args =
+    original ||
+    (showArguments && (
+      <ToolSource
+        body={model.args}
+        running={running}
+        label={argumentsLabel}
+        copyable={unconfirmed}
+      />
+    ));
+  const approvedLabel = t("toolInspector.approvedArguments");
+  const approved = tool.editedArgs &&
+    (!preview || toolFileChanges(tool).some((file) => !file.patch)) && (
+      <InspectorSection label={approvedLabel}>
+        <ToolSource
+          body={{ text: tool.editedArgs, isJson: true }}
+          running={false}
+          label={approvedLabel}
+          copyable
+        />
+      </InspectorSection>
+    );
   const result = (
     <>
       {hasResult && (
@@ -239,19 +274,22 @@ export function ToolInspector({
     </>
   );
 
-  const resultPanel = (hasResult || model.emptyResult || children !== undefined) && (
-    <ToolResultLayout tool={tool} label={resultLabel} visible={visible}>
-      {children ? children(result) : result}
-    </ToolResultLayout>
-  );
+  const resultPanel =
+    preview ??
+    ((hasResult || model.emptyResult || children !== undefined) && (
+      <ToolResultLayout tool={tool} label={resultLabel} visible={visible}>
+        {children ? children(result) : result}
+      </ToolResultLayout>
+    ));
   if (unconfirmed)
     return (
       <>
         <UnconfirmedTool tool={tool}>{args}</UnconfirmedTool>
-        {preview ?? resultPanel}
+        {approved}
+        {resultPanel}
       </>
     );
-  if (!resultPanel && !args) return null;
+  if (!resultPanel && !args && !approved) return null;
 
   return (
     <div {...stylex.props(ti.body, typeStep.uiMd)}>
@@ -260,6 +298,7 @@ export function ToolInspector({
       ) : (
         resultPanel
       )}
+      {approved}
       {args && (
         <InspectorSection
           label={argumentsLabel}

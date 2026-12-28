@@ -212,6 +212,17 @@ available for inspection. Exclude time spent waiting for a decision from
 execution time. Display provider-defined targets as text unless their owner
 supplies a safe open action.
 
+Keep the approved edit in the conversation. Show the proposed lines during
+review and keep the original proposal available when the owner revises them.
+If the activity folds into a group, let keyboard focus follow the decision
+to that group without interrupting a reply that is still arriving.
+
+Below a finished reply, give each changed file one row. Include only changes
+confirmed by successful calls. Open the recorded lines in place and step
+through successive edits in order. Show a single revised edit immediately.
+Keep the action for today's workspace separate. A later change on disk
+must never rewrite the record of an earlier turn.
+
 Show a subagent on one line at the step that started it: its task, how it
 stands, and the step it is at or why it failed. The line opens its page in the
 Dock. The page is a conversation that begins with the task. A subagent it

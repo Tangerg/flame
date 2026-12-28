@@ -222,7 +222,7 @@ export function projectToolCall(
           ?.filter((part) => part.kind === "text" || part.kind === "excerpt")
           .map((part) => part.text)
           .join("");
-  const args = asRecord(body.arguments) ?? {};
+  const args = asRecord(body.editedArguments ?? body.arguments) ?? {};
   // The transcript retains the submitted arguments. Its description can refer
   // to a different command after the owner edits the approval.
   const tool: ToolPresentation = {
@@ -263,6 +263,7 @@ export function projectToolCall(
     resultShape: presentation?.resultShape,
     ...toolLabelFields(tool),
     args: body.arguments === undefined ? "" : prettyJSON(body.arguments),
+    ...(body.editedArguments !== undefined && { editedArgs: prettyJSON(body.editedArguments) }),
     status:
       approvalDecision === "deny"
         ? "denied"

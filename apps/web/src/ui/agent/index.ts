@@ -8,7 +8,8 @@ export {
   AgentActivityBody,
   AgentActivityDisclosure,
   AgentActivityLink,
-  SETTLED_APPROVAL_SLOT,
+  APPROVAL_ITEMS,
+  settledApprovalFocus,
 } from "@/ui/agent/activity-disclosure";
 export { ArrivingText } from "@/ui/agent/arriving-text";
 export { AgentComposerChip, composerControl } from "@/ui/agent/composer-chip";
@@ -32,7 +33,7 @@ export {
   AgentDockTabs,
   AgentDockSeparator,
 } from "@/ui/agent/context-dock";
-export { AgentFileRow, fileRow } from "@/ui/agent/file-row";
+export { AgentFileDisclosure, AgentFileRow, fileRow } from "@/ui/agent/file-row";
 export { AgentRow } from "@/ui/agent/navigation-row";
 export { AgentStatusPill } from "@/ui/agent/status-pill";
 export { ToolText } from "@/ui/agent/tool-text";

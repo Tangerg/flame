@@ -25,6 +25,17 @@ captured link:
   confirm. Focus should move to the revised command as the form folds
   into one line, without pulling the transcript back up. Repeat with the
   Dock open, with reduced motion, and with a long multiline command.
+- `/lab/fixture.html?fixture=agent&state=waiting-patch&sidebar=open`
+  Edit a line, review the patch and open **Original proposal**. Compare
+  both versions, including the file headers. Press Escape to resume editing.
+  Try a long patch and check that the decision buttons stay within reach.
+  Repeat with a text replacement in `waiting-edit`.
+- `/lab/fixture.html?fixture=agent&state=file-review&sidebar=open`
+  Open the first file below the reply. Step through the three edits and
+  back. Only the second was revised at approval. The third adds a line
+  break. Reveal the last two files with Enter and use Tab to move between
+  them. Check the original proposal in the tool details. Failed and
+  declined changes must stay out of the file list.
 - `/lab/fixture.html?fixture=agent&state=unknown-outcome&sidebar=open`
   Type a draft, then open each action from the tray. Check that focus follows
   the link and that Details reveals the reason and any arguments. Right-click

@@ -34,7 +34,20 @@ type ActivityShell = "line" | "card";
 
 type ActivityLeading = { icon: IconName; leading?: never } | { icon?: never; leading: ReactNode };
 
-export const SETTLED_APPROVAL_SLOT = "approval-settled";
+export const APPROVAL_ITEMS = "data-approval-items";
+
+// A folded group takes the keyboard position of the approvals it now represents.
+export function settledApprovalFocus(items: string[], label: string) {
+  if (!items.length) return;
+  return {
+    [APPROVAL_ITEMS]: items.join(" "),
+    role: "group",
+    "aria-label": label,
+    tabIndex: -1,
+    "data-reading-focus": "follow",
+    "data-chrome-focus": "",
+  } as const;
+}
 
 const styles = stylex.create({
   frame: { minWidth: 0 },

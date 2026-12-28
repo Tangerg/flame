@@ -3,14 +3,19 @@ import { type ComponentPropsWithoutRef, type ReactNode } from "react";
 import {
   ButtonPrimitive,
   DiffFileTooltip,
+  Disclosure,
   FileIcon,
+  ReviewCounts,
   ReviewPath,
   vocab,
   type ReviewFile,
 } from "@flame/ui";
-import { color, motion, radius, space, surface } from "@flame/ui/tokens.stylex";
+import { color, motion, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
+import { reveal } from "@/ui/atoms/reveal";
 
 export const fileRow = stylex.create({
+  heading: { display: "flex", alignItems: "center", minWidth: 0 },
+  name: { flex: 1, minWidth: 0 },
   row: {
     display: "flex",
     alignItems: "center",
@@ -36,6 +41,16 @@ export const fileRow = stylex.create({
   },
 });
 
+function FileLabel({ file }: { file: ReviewFile }) {
+  return (
+    <>
+      <FileIcon path={file.path} size="md" {...stylex.props(vocab.muted, vocab.hold)} />
+      <ReviewPath {...file} />
+      <ReviewCounts {...file} />
+    </>
+  );
+}
+
 /** A file on a line of its own, which a press opens when it can. */
 export function AgentFileRow({
   file,
@@ -43,14 +58,13 @@ export function AgentFileRow({
   children,
   ...props
 }: Omit<ComponentPropsWithoutRef<"button">, "className" | "style" | "title" | "onClick"> & {
-  file: Pick<ReviewFile, "path" | "previous" | "status">;
+  file: ReviewFile;
   onOpen?: (origin: HTMLElement) => void;
   children?: ReactNode;
 }) {
   const content = (
     <>
-      <FileIcon path={file.path} size="md" {...stylex.props(vocab.muted, vocab.hold)} />
-      <ReviewPath {...file} />
+      <FileLabel file={file} />
       {children}
     </>
   );
@@ -68,5 +82,40 @@ export function AgentFileRow({
         <div {...stylex.props(fileRow.row)}>{content}</div>
       )}
     </DiffFileTooltip>
+  );
+}
+
+/** Keep actions on the current file separate from opening its recorded changes. */
+export function AgentFileDisclosure({
+  file,
+  defaultOpen,
+  action,
+  children,
+}: {
+  file: ReviewFile;
+  defaultOpen?: boolean;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Disclosure defaultOpen={defaultOpen}>
+      <div {...stylex.props(fileRow.heading, reveal.host)}>
+        <Disclosure.Heading className={stylex.props(fileRow.name).className}>
+          <DiffFileTooltip file={file}>
+            <Disclosure.Trigger
+              render={<ButtonPrimitive />}
+              type="button"
+              data-focus-inset=""
+              className={stylex.props(fileRow.row, fileRow.action, typeStep.uiMd).className}
+            >
+              <FileLabel file={file} />
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </DiffFileTooltip>
+        </Disclosure.Heading>
+        {action}
+      </div>
+      <Disclosure.Content>{children}</Disclosure.Content>
+    </Disclosure>
   );
 }

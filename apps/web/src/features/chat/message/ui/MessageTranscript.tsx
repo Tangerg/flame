@@ -25,8 +25,7 @@ import { MessageTurn } from "@/features/chat/message/ui/MessageTurn";
 import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
 import { TurnErrorBoundary } from "@/features/chat/message/ui/TurnErrorBoundary";
 import { ToolPathRoot, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
-import { type FileChange } from "@/features/agent/public/messagePresentation";
-import { changesByMessage } from "@/features/chat/message/application/turnChanges";
+import { changesByMessage, type TurnChange } from "@/features/chat/message/application/turnChanges";
 import { markdownStreamId, TranscriptReaders } from "./markdown/MarkdownMessage";
 import { StreamPacer } from "@/ui/atoms/stream-reveal";
 
@@ -87,12 +86,12 @@ interface TranscriptItem {
   opensDay: boolean;
   /** Goes once a message above it that is being changed is sent. */
   replaced: boolean;
-  changes?: readonly FileChange[];
+  changes?: readonly TurnChange[];
 }
 
 const itemKey = (item: TranscriptItem) => messageRowKey(item.row.message);
 
-function sameChanges(a: readonly FileChange[] = [], b: readonly FileChange[] = []): boolean {
+function sameChanges(a: readonly TurnChange[] = [], b: readonly TurnChange[] = []): boolean {
   return (
     a.length === b.length &&
     a.every((change, index) => {
@@ -101,8 +100,14 @@ function sameChanges(a: readonly FileChange[] = [], b: readonly FileChange[] = [
         change.path === other.path &&
         change.from === other.from &&
         change.status === other.status &&
+        change.revised === other.revised &&
         change.added === other.added &&
-        change.removed === other.removed
+        change.removed === other.removed &&
+        change.patches.length === other.patches.length &&
+        change.patches.every(({ patch, excerpt, revised }, i) => {
+          const step = other.patches[i]!;
+          return patch === step.patch && excerpt === step.excerpt && revised === step.revised;
+        })
       );
     })
   );
@@ -114,7 +119,7 @@ const itemByRow = new WeakMap<TranscriptRow, TranscriptItem>();
 
 function transcriptItems(
   rows: readonly TranscriptRow[],
-  changes: ReadonlyMap<string, readonly FileChange[]> | undefined,
+  changes: ReadonlyMap<string, readonly TurnChange[]> | undefined,
   edited: readonly string[],
 ): TranscriptItem[] {
   const dayBreaks = transcriptDayBreaks(rows);

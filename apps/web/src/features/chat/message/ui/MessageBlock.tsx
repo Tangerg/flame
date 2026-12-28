@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence, motion } from "motion/react";
 import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
 import { SteerInputStatus, type TranscriptRow } from "@/features/agent/public/conversation";
-import { type FileChange } from "@/features/agent/public/messagePresentation";
+import { type TurnChange } from "@/features/chat/message/application/turnChanges";
 import {
   memo,
   useCallback,
@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type FocusEvent,
+  type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -28,7 +29,6 @@ import {
 } from "@/features/chat/message-actions/public/messageActions";
 import { useComposer } from "@/features/composer/public/composer";
 import { messageActionMaterialization } from "@/features/chat/message/application/messageBlockModel";
-import { BLOCK_ANCHOR_ATTR } from "@/features/chat/message/application/renderUnitAnchor";
 import { clsx } from "clsx";
 import { useT } from "@/lib/i18n/index";
 import { stepEnter } from "@/lib/motion";
@@ -37,7 +37,7 @@ import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMen
 import { MessageEditor } from "@/features/chat/message/ui/MessageEditor";
 import { renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
 import { isAttached, MessageAttachments } from "@/features/chat/message/ui/MessageAttachments";
-import { SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
+import { APPROVAL_ITEMS } from "@/ui/agent/index";
 import { type StandaloneToolResultFor } from "@/features/chat/public/tools/rendering";
 import {
   MessageVisibleMaterialOwner,
@@ -84,7 +84,7 @@ function useMessageEdit(sessionId: string, { message, runOwner }: TranscriptRow)
 // Pointer focus has no keyboard position to keep, and a focused row would
 // stop the transcript from following the stream.
 function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
-  const lastFocused = useRef<{ element: Element; block: Element | null } | null>(null);
+  const lastFocused = useRef<{ element: Element; approval?: string } | null>(null);
   useEffect(() => {
     const node = column.current;
     const prior = lastFocused.current;
@@ -93,24 +93,33 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
     if (doc.activeElement !== doc.body) return;
     lastFocused.current = null;
     if (prior.element.isConnected) return;
-    if (prior.block && node.contains(prior.block))
-      prior.block
-        .querySelector<HTMLElement>(`[data-slot="${SETTLED_APPROVAL_SLOT}"]`)
+    // A reply can fold this tool into a group anchored to an earlier read.
+    if (prior.approval)
+      node
+        .querySelector<HTMLElement>(`[${APPROVAL_ITEMS}~="${CSS.escape(prior.approval)}"]`)
         ?.focus({ preventScroll: true });
     if (doc.activeElement === doc.body) node.focus({ preventScroll: true });
   });
+  function remember(event: FocusEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) {
+    const element = event.target;
+    if (!(element instanceof Element) || !element.matches(":focus-visible")) {
+      lastFocused.current = null;
+      return;
+    }
+    const owner = element.closest(`[${APPROVAL_ITEMS}]`);
+    lastFocused.current = {
+      element,
+      approval:
+        owner && event.currentTarget.contains(owner)
+          ? owner.getAttribute(APPROVAL_ITEMS)?.split(" ", 1)[0]
+          : undefined,
+    };
+  }
   return {
-    onFocusCapture: (event: FocusEvent<HTMLDivElement>) => {
-      const element = event.target;
-      if (!element.matches(":focus-visible")) {
-        lastFocused.current = null;
-        return;
-      }
-      const block = element.closest(`[${BLOCK_ANCHOR_ATTR}]`);
-      lastFocused.current = {
-        element,
-        block: event.currentTarget.contains(block) ? block : null,
-      };
+    onFocusCapture: remember,
+    onKeyDownCapture: (event: KeyboardEvent<HTMLDivElement>) => {
+      // Keyboard activation can make pointer focus visible without another focus event.
+      if (event.key === "Enter" || event.key === " ") remember(event);
     },
     onBlurCapture: (event: FocusEvent<HTMLDivElement>) => {
       if (event.relatedTarget) lastFocused.current = null;
@@ -225,7 +234,7 @@ function MessageBlockInner({
   isLast: boolean;
   isRunning: boolean;
   standaloneToolResult: StandaloneToolResultFor;
-  changes?: readonly FileChange[];
+  changes?: readonly TurnChange[];
   answerFollows?: boolean;
 }) {
   const msg = row.message;

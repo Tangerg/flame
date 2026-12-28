@@ -1,17 +1,23 @@
 import * as stylex from "@stylexjs/stylex";
 import { Activity, type ReactNode } from "react";
 import type { Proposal, Risk } from "@flame/runtime-client/wire";
-import { isJSONObject, prettyJSON } from "@frame/sdk/json";
+import { equalJSON, isJSONObject, prettyJSON } from "@frame/sdk/json";
 import { approvalHeadline, builtinToolName } from "@/features/agent/public/messagePresentation";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import { isMessageKey, useT, type Translate } from "@/lib/i18n/index";
 import { Icon, Well } from "@/ui/index";
-import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
+import {
+  InspectorSection,
+  originalFileProposal,
+  PatchSource,
+  readReplacement,
+  Replacement,
+} from "@/features/chat/public/tools/rendering";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
-import { Disclosure, ScrollFrame, vocab } from "@flame/ui";
-import { color, face, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
+import { Disclosure, vocab } from "@flame/ui";
+import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { shellApprovalPreview } from "./shellApprovalPreview";
 import { messageStyles as ms } from "../messageStyles";
 import type { ApprovalEditField } from "../../application/approvalArgsEditor";
@@ -20,66 +26,8 @@ const styles = stylex.create({
   head: { flexWrap: "wrap", justifyContent: "space-between" },
   wrap: { flexWrap: "wrap", overflowWrap: "anywhere", rowGap: space.s1 },
   timing: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
-  change: {
-    overflow: "clip",
-    borderRadius: radius.sm,
-    fontVariantLigatures: "none",
-    backgroundColor: surface.surfaceTertiary,
-    margin: 0,
-  },
-  line: { display: "flex" },
-  sign: { width: "2.5em", textAlign: "center", paddingBlockStart: space.s1_5 },
-  pane: {
-    display: "flex",
-    flex: 1,
-    minWidth: 0,
-    maxHeight: `calc(8lh + 2 * ${space.s1_5})`,
-    margin: 0,
-  },
-  value: { paddingInline: space.s3, paddingBlock: space.s1_5 },
-  removed: { backgroundColor: surface.dangerSoft, color: color.dangerSoftForeground },
-  added: { backgroundColor: surface.successSoft, color: color.successSoftForeground },
   editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
-
-function ChangeLine({ text, added = false }: { text: string; added?: boolean }) {
-  const t = useT();
-  const label = t(added ? "approval.edit.after" : "approval.edit.before");
-  const { props, vertical } = useScrollReach();
-  return (
-    <div {...stylex.props(styles.line)}>
-      <dt {...stylex.props(styles.sign, added ? styles.added : styles.removed)}>
-        <span className="sr-only">{label}</span>
-        <span aria-hidden="true">{added ? "+" : "−"}</span>
-      </dt>
-      <dd {...stylex.props(styles.pane)}>
-        <ScrollFrame
-          {...props}
-          role={vertical ? "region" : undefined}
-          aria-label={vertical ? label : undefined}
-        >
-          <div data-copyable="" {...stylex.props(styles.editText, styles.value, vocab.ink)}>
-            {text || (
-              <span {...stylex.props(face.text, typeStep.uiSm, vocab.muted)}>
-                {t("approval.edit.empty")}
-              </span>
-            )}
-          </div>
-        </ScrollFrame>
-      </dd>
-    </div>
-  );
-}
-
-function Replacement({ before, after }: { before: string; after?: string }) {
-  // A long original must never push the proposed command or edit below the fold.
-  return (
-    <dl dir="ltr" {...stylex.props(styles.change, face.mono, typeStep.code)}>
-      <ChangeLine text={before} />
-      {after !== undefined && <ChangeLine text={after} added />}
-    </dl>
-  );
-}
 
 function explainRisk({ reasons }: Risk, t: Translate) {
   return reasons
@@ -135,15 +83,9 @@ export function ApprovalProposal({
   const oldPurpose = previousCommand && args.description === submitted?.description;
   const patch =
     builtin === "apply_patch" && typeof args.patch === "string" ? args.patch : undefined;
-  const replacement =
-    builtin === "edit" &&
-    path &&
-    typeof args.old_string === "string" &&
-    args.old_string &&
-    typeof args.new_string === "string" &&
-    (args.replace_all === undefined || typeof args.replace_all === "boolean")
-      ? { before: args.old_string, after: args.new_string, all: args.replace_all === true }
-      : undefined;
+  const previous =
+    preview && !equalJSON(submitted, args) && originalFileProposal(builtin, submitted, t);
+  const replacement = builtin === "edit" && path ? readReplacement(args) : undefined;
   const remaining = shell?.remaining ?? { ...args };
   if (path) delete remaining.path;
   if (patch) delete remaining.patch;
@@ -255,10 +197,9 @@ export function ApprovalProposal({
                 ))}
               </div>
             )}
-            {patch && (
-              <Well as="code" wrap="pre" cap="md">
-                {patch}
-              </Well>
+            {patch && <PatchSource patch={patch} label={t("approval.args.patch")} />}
+            {previous && (
+              <InspectorSection label={t("approval.args.original")}>{previous}</InspectorSection>
             )}
             {extra !== undefined &&
               (command || patch || replacement ? (

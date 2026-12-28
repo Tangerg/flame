@@ -46,7 +46,7 @@ import {
 import { InteractionPreview } from "./InteractionPreview";
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
-import { activityLine, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
+import { activityLine, APPROVAL_ITEMS } from "@/ui/agent/index";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
@@ -177,8 +177,6 @@ function renderUnit(
   );
 }
 
-const SETTLED_APPROVAL_SELECTOR = `[data-slot="${SETTLED_APPROVAL_SLOT}"]`;
-
 const standingTool = (name: string) =>
   lookupExtensionByKey(TOOL_STANDING_SURFACE, name) !== undefined;
 
@@ -279,7 +277,7 @@ export function renderMessageBlocks(
             ? (event) => {
                 if (
                   event.nativeEvent.composedPath().includes(event.currentTarget) &&
-                  !event.target.matches(SETTLED_APPROVAL_SELECTOR)
+                  !event.target.hasAttribute(APPROVAL_ITEMS)
                 )
                   retainActivity(anchor);
               }

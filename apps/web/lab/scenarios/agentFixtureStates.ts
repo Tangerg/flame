@@ -34,6 +34,7 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "callouts", title: { en: "Callouts", "zh-CN": "提示框" } },
   { id: "narrative", title: { en: "Narrative", "zh-CN": "叙述" } },
   { id: "tool-shells", title: { en: "Tool shells", "zh-CN": "命令工具" } },
+  { id: "file-review", title: { en: "File changes", "zh-CN": "文件改动" } },
   { id: "tool-search", title: { en: "Tool search", "zh-CN": "搜索工具" } },
   { id: "tool-remote", title: { en: "Tool remote", "zh-CN": "远程工具" } },
   { id: "tool-agentic", title: { en: "Tool agentic", "zh-CN": "智能体工具" } },

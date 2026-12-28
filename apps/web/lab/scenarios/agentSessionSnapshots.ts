@@ -103,6 +103,7 @@ export function toolBody(
   tool: FixtureTool,
   fields: {
     arguments: Record<string, unknown>;
+    editedArguments?: Record<string, unknown>;
     result?: unknown;
     /** What the call answered when it failed. */
     failure?: string;
@@ -113,13 +114,14 @@ export function toolBody(
     typeof tool === "string"
       ? { origin: "builtin", name: tool, fingerprint: "2".repeat(64) }
       : tool;
-  const { command, path } = fields.arguments;
+  const { command, path } = fields.editedArguments ?? fields.arguments;
   return {
     type: "tool",
     tool: identity,
     title: typeof tool === "string" ? BUILTIN_TOOLS[tool].title : undefined,
     target: String(command ?? path ?? identity.name),
     arguments: fields.arguments,
+    editedArguments: fields.editedArguments,
     structured: fields.result,
     effects: [],
     childIds: [],
@@ -1897,7 +1899,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     toolBody("apply_patch", {
       arguments: {
         patch:
-          "*** Begin Patch\n*** Add File: docs/atomicity.md\n+The application owns the transaction.\n*** End Patch",
+          "--- a/docs/atomicity.md\n+++ b/docs/atomicity.md\n@@ -1,4 +1,4 @@\n # Atomicity\n \n-The framework owns the transaction.\n+The application owns the transaction.\n Commit the receipt and the session together.\n",
       },
     }),
   ),
@@ -2477,6 +2479,80 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       SHELL_COMMAND,
       SHELL_PATCH,
       PATCH_NEW_FILE,
+      SHELL_FAILED,
+      SHELL_DENIED,
+      RESPONSE,
+    ],
+  },
+
+  "file-review": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "completed" },
+      }),
+    ],
+    items: [
+      PROMPT,
+      PATCH_NEW_FILE,
+      {
+        ...item("item_revised_edit"),
+        kind: "tool",
+        state: "settled",
+        finishedAt: "2026-07-31T08:00:00.052Z",
+        body: toolBody("edit", {
+          arguments: {
+            path: "runtime/internal/session/atomicity.md",
+            old_string: "# Atomicity",
+            new_string: "# Framework transactions",
+          },
+          editedArguments: {
+            path: "runtime/internal/session/atomicity.md",
+            old_string: "# Atomicity",
+            new_string: "# Application transactions",
+          },
+          resolution: { at: CREATED_AT, decision: "allow", resolvedBy: "owner" },
+          result: { replacements: 1 },
+        }),
+      },
+      {
+        ...item("item_add_line_break"),
+        kind: "tool",
+        state: "settled",
+        finishedAt: "2026-07-31T08:00:00.056Z",
+        body: toolBody("edit", {
+          arguments: {
+            path: "runtime/internal/session/atomicity.md",
+            old_string: "Commit the receipt and the session together.",
+            new_string: "Commit the receipt and the session together.\n",
+          },
+          result: { replacements: 1 },
+        }),
+      },
+      SHELL_PATCH,
+      {
+        ...item("item_revised_patch"),
+        kind: "tool",
+        state: "settled",
+        finishedAt: "2026-07-31T08:00:00.084Z",
+        body: toolBody("apply_patch", {
+          arguments: {
+            patch:
+              "--- a/docs/atomicity.md\n+++ b/docs/atomicity.md\n@@ -1 +1 @@\n-Commit once.\n+Retry until committed.\n",
+          },
+          editedArguments: {
+            patch:
+              "--- a/docs/atomicity.md\n+++ b/docs/atomicity.md\n@@ -1 +1 @@\n-Commit once.\n+Commit the receipt and session together.\n--- /dev/null\n+++ b/docs/recovery.md\n@@ -0,0 +1,2 @@\n+# Recovery\n+Return the stored receipt on retry.\n",
+          },
+          resolution: { at: CREATED_AT, decision: "allow", resolvedBy: "owner" },
+          result: {
+            changes: [
+              { path: "docs/atomicity.md", status: "modified", hunks: 1 },
+              { path: "docs/recovery.md", status: "added", hunks: 1 },
+            ],
+          } satisfies PatchResult,
+        }),
+      },
       SHELL_FAILED,
       SHELL_DENIED,
       RESPONSE,

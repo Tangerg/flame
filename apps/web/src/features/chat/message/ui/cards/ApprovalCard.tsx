@@ -9,7 +9,7 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
 import { Icon, Surface } from "@/ui/index";
-import { retainDraftFocus } from "@/ui/agent/index";
+import { APPROVAL_ITEMS, retainDraftFocus } from "@/ui/agent/index";
 import { Button, ButtonGroup, Dropdown, isImeKey, Notice, vocab } from "@flame/ui";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useApprovalCardActions } from "../../application/approvalCardActions";
@@ -184,6 +184,7 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
       aria-busy={!!pending || undefined}
       tabIndex={-1}
       data-slot="approval-surface"
+      {...{ [APPROVAL_ITEMS]: request.itemId }}
       data-reading-focus="group"
       data-chrome-focus=""
       onKeyDown={(event) => {

@@ -3,7 +3,7 @@ import { type ComponentPropsWithoutRef, useLayoutEffect, useState } from "react"
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { toolGroupIconFor } from "@/features/agent/public/toolIcon";
 import { activityStatus } from "@/features/agent/public/messagePresentation";
-import { activityLine, AgentActivityDisclosure } from "@/ui/agent/index";
+import { activityLine, AgentActivityDisclosure, settledApprovalFocus } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import {
   toolGroupModel,
@@ -22,6 +22,13 @@ interface ToolGroupRowsProps {
 interface Props extends ToolGroupRowsProps {
   superseded?: boolean;
   quoteToolId?: string;
+}
+
+export function foldedApprovals(tools: readonly ToolCall[], summary: string) {
+  return settledApprovalFocus(
+    tools.filter((tool) => tool.approvalDecision).map((tool) => tool.id),
+    summary,
+  );
 }
 
 export function ToolGroup({
@@ -43,6 +50,7 @@ export function ToolGroup({
 
   return (
     <AgentActivityDisclosure
+      {...(!model.expanded && foldedApprovals(tools, model.summary))}
       icon={toolGroupIconFor(tools)}
       shell="line"
       contentInset="rows"
