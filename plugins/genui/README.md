@@ -138,8 +138,12 @@ command subscription. Rendering and replay never invoke actions.
   become unavailable. An out-of-range edit stays local until corrected or
   discarded with Escape. Focus stays in the field after a correction.
   Both states fail any group check naming the field.
-  `adjustValue` preserves the field type. For DateTimeInput specify both flags and enable
-  at least one. Generated controls cannot request passwords.
+  `adjustValue` preserves the field type. For DateTimeInput specify both
+  flags and enable at least one. Local times can include seconds. A
+  partially filled date, time or numeric string blocks its group even
+  when the browser reports an empty value. Escape clears the incomplete
+  input. Declared checks still apply to an empty field. Generated controls
+  cannot request passwords.
 - Button content is Text or a labeled Icon. Results, inputs and copy
   actions cannot be nested in the activation target.
 - `followup` sends only the specified message and payload as ordinary Agent

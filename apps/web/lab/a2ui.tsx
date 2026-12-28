@@ -42,6 +42,7 @@ import {
   tasks,
   local,
   forms,
+  pickup,
   choices,
   numbers,
   scopes,
@@ -151,6 +152,7 @@ const examples: Record<string, string> = {
     'root = Button(name, _, remove("/draft/items", "a"))\n$/draft/items = [{id:"a"}, {id:"a"}]\nname = Text("Delete")',
   local,
   forms,
+  pickup,
   choices,
   numbers,
   scopes,
@@ -378,15 +380,15 @@ function Fixture() {
             label="Acceptance conversation"
             data={rows}
             keyExtractor={(row) => row}
-            renderItem={(row) =>
-              row === "70" ? (
-                <Document arrival={arrival} setArrival={setArrival} />
-              ) : (
-                <article style={{ padding: 16, minHeight: row === "69" ? 96 + growth * 1200 : 96 }}>
+            renderItem={(row) => (
+              <article style={{ padding: 16, minHeight: row === "69" ? 96 + growth * 1200 : 96 }}>
+                {row === "70" ? (
+                  <Document arrival={arrival} setArrival={setArrival} />
+                ) : (
                   <p>{`Captured row ${row}`}</p>
-                </article>
-              )
-            }
+                )}
+              </article>
+            )}
           />
         </Activity>
       </ContentVisibility>

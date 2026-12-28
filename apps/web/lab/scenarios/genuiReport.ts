@@ -296,6 +296,20 @@ send = Button(label, "primary", Event("followup", {message:"Review services", pa
 label = Text("Review services")
 `;
 
+export const pickup = `root = Column([pickupTime, cutoff, weight, actions])
+$/draft/pickup = "2026-06-02T10:30"
+$/draft/cutoff = "16:00"
+$/draft/weight = ""
+pickupTime = DateTimeInput($/draft/pickup, true, true, "2026-06-01T08:00", "2026-06-08T18:00", "Pickup", ?required($/draft/pickup, "Choose a pickup time."))
+cutoff = DateTimeInput($/draft/cutoff, false, true, "09:00", "18:00", "Daily cutoff")
+weight = TextField("Weight (kg)", $/draft/weight, _, "number")
+actions = ButtonGroup([review, reset], "Pickup")
+review = Button(label, "primary", Event("followup", {message:"Review pickup", payload:{pickup:$/draft/pickup, cutoff:$/draft/cutoff, weight:$/draft/weight}}), ?areComponentsValid(["pickupTime", "cutoff", "weight"],"Check pickup details."))
+label = Text("Review pickup")
+reset = Button(resetLabel, _, Event("resetDraft"))
+resetLabel = Text("Reset")
+`;
+
 export const choices = `root = Column([delivery, destination, methods, extras, send])
 $/draft/delivery = ["pickup"]
 $/draft/destination = ["lyon"]

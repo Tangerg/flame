@@ -64,7 +64,17 @@ export const fr: Record<string, string> = {
   "choice.label": "Options",
   "choice.filter": "Filtrer {{label}}",
   "choice.hidden": "Sélection conservée pour {{labels}}",
-  "date.label": "Date ou heure",
+  "date.label": "Date",
+  "date.inverted":
+    "La date minimale autorisée est postérieure à la date maximale.",
+  "date.time": "Heure",
+  "date.both": "Date et heure",
+  "number.invalid": "Saisissez un nombre.",
+  "date.incomplete": "Remplissez ce champ en entier.",
+  "date.earliest": "Choisissez {{value}} ou une valeur ultérieure.",
+  "date.latest": "Choisissez {{value}} ou une valeur antérieure.",
+  "date.overnight":
+    "Choisissez une heure entre {{min}} et {{max}} le lendemain.",
   "data.hiddenSelection": "La ligne sélectionnée est masquée dans cette vue.",
   "data.selectRow": "Sélectionner la ligne {{number}}",
   "data.clearSelection": "Effacer la sélection",

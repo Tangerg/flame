@@ -384,6 +384,12 @@ captured link:
   threshold must leave **Send review** usable. In `validation` it must
   disable submission until corrected or reset. In `scopes`, check a hidden
   tab's required note and edit each row independently.
+- In `pickup`, type just a minus sign in the empty weight field or clear
+  the cutoff and fill only its hour. Review stays disabled until the edit
+  is complete, cleared with Escape or reset. Check error messages with
+  a different browser and app locale. Try the first and last allowed
+  times, then a pickup with seconds. Submit and check the captured local
+  time and decimal string.
 - In `choices`, filter City by `montreal`, tab to Montréal and press Space.
   Search for `bike cargo` under Transport. Select the result and submit.
   Check that the captured payload includes both the train and the bike.

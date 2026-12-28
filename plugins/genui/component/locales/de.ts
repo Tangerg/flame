@@ -65,7 +65,16 @@ export const de: Record<string, string> = {
   "choice.label": "Optionen",
   "choice.filter": "{{label}} filtern",
   "choice.hidden": "{{labels}} weiterhin ausgewählt",
-  "date.label": "Datum oder Uhrzeit",
+  "date.label": "Datum",
+  "date.inverted": "Das früheste zulässige Datum liegt nach dem spätesten.",
+  "date.time": "Uhrzeit",
+  "date.both": "Datum und Uhrzeit",
+  "number.invalid": "Geben Sie eine Zahl ein.",
+  "date.incomplete": "Füllen Sie dieses Feld vollständig aus.",
+  "date.earliest": "Wählen Sie {{value}} oder später.",
+  "date.latest": "Wählen Sie {{value}} oder früher.",
+  "date.overnight":
+    "Wählen Sie eine Uhrzeit zwischen {{min}} und {{max}} am Folgetag.",
   "data.hiddenSelection":
     "Die ausgewählte Zeile ist in dieser Ansicht nicht sichtbar.",
   "data.selectRow": "Zeile {{number}} auswählen",

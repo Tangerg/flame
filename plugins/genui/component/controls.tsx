@@ -5,7 +5,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
 import { effect, type ComponentContext } from "@a2ui/web_core";
 import {
@@ -90,8 +92,7 @@ function useRejectedEdit(
 
 function useInputValidity(
   context: ComponentContext,
-  validate: (input: HTMLInputElement) => string | undefined = (input) =>
-    input.validity.valid ? undefined : input.validationMessage,
+  describe: (input: HTMLInputElement) => string,
   discard?: () => void,
 ) {
   const ref = useRef<HTMLInputElement>(null);
@@ -103,7 +104,8 @@ function useInputValidity(
     setIssue(undefined);
   });
   function check(input: HTMLInputElement) {
-    const message = validate(input);
+    const message =
+      input.willValidate && !input.validity.valid ? describe(input) : undefined;
     setIssue(message);
     return message === undefined;
   }
@@ -112,6 +114,54 @@ function useInputValidity(
     if (ref.current) check(ref.current);
   });
   return { ref, issue, check };
+}
+
+function useNativeInput(
+  context: ComponentContext,
+  setValue: (value: string) => void,
+) {
+  const { t } = useDisplay();
+  const { ref, issue, check } = useInputValidity(context, (input) => {
+    if (input.type === "number") return t("number.invalid");
+    const { rangeUnderflow, rangeOverflow } = input.validity;
+    if (rangeUnderflow && rangeOverflow)
+      return input.type === "time"
+        ? t("date.overnight", { min: input.min, max: input.max })
+        : t("date.inverted");
+    if (rangeUnderflow)
+      return t("date.earliest", { value: input.min.replace("T", " ") });
+    if (rangeOverflow)
+      return t("date.latest", { value: input.max.replace("T", " ") });
+    return t("date.incomplete");
+  });
+  // An unfinished number and a partial date segment can both keep value === "".
+  function inspect(event: SyntheticEvent<HTMLInputElement>) {
+    check(event.currentTarget);
+  }
+  return {
+    issue,
+    input: {
+      ref,
+      onChange: (event: SyntheticEvent<HTMLInputElement>) =>
+        setValue(event.currentTarget.value),
+      onInput: inspect,
+      onKeyUp: inspect,
+      onBlur: inspect,
+      onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+        const input = event.currentTarget;
+        if (
+          event.key !== "Escape" ||
+          !input.validity.badInput ||
+          isImeKey(event.nativeEvent)
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        input.value = "";
+        check(input);
+      },
+    },
+  };
 }
 
 export const controls = {
@@ -211,7 +261,7 @@ export const controls = {
     );
   },
   textField: ({ props, context }) => {
-    const { ref, issue, check } = useInputValidity(context);
+    const { input, issue } = useNativeInput(context, props.setValue);
     const field = {
       value: text(props.value ?? ""),
       placeholder:
@@ -232,13 +282,9 @@ export const controls = {
         ) : (
           <Input
             {...field}
-            ref={ref}
+            {...input}
             type={props.variant === "number" ? "number" : "text"}
             step={props.variant === "number" ? "any" : undefined}
-            onChange={(event) => {
-              check(event.currentTarget);
-              props.setValue(event.currentTarget.value);
-            }}
           />
         )}
       </Field>
@@ -329,26 +375,23 @@ export const controls = {
   },
   dateTimeInput: ({ props, context }) => {
     const { t } = useDisplay();
-    const { ref, issue, check } = useInputValidity(context);
-    const type = props.enableTime
+    const { input, issue } = useNativeInput(context, props.setValue);
+    const [type, label] = props.enableTime
       ? props.enableDate
-        ? "datetime-local"
-        : "time"
-      : "date";
+        ? ["datetime-local", t("date.both")]
+        : ["time", t("date.time")]
+      : ["date", t("date.label")];
     return (
       <Field
         weight={props.weight}
-        label={props.label ?? t("date.label")}
+        label={props.label ?? label}
         errors={issue ? [issue] : props.validationErrors}
       >
         <Input
-          ref={ref}
+          {...input}
           type={type}
+          step={props.enableTime ? "any" : undefined}
           value={text(props.value ?? "")}
-          onChange={(event) => {
-            check(event.currentTarget);
-            props.setValue(event.currentTarget.value);
-          }}
           min={props.min}
           max={props.max}
           disabled={props.disabled}
@@ -484,7 +527,6 @@ export const controls = {
     const { ref, issue, check } = useInputValidity(
       context,
       (input) => {
-        if (input.validity.valid) return;
         const typed = input.valueAsNumber;
         if (
           range &&
