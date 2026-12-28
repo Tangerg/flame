@@ -583,6 +583,10 @@ export function DocumentBody({
     </article>
   );
 }
+function visibleFact([, value]: Fact) {
+  return value != null && typeof value !== "boolean" && value !== "";
+}
+
 export function Facts({
   values,
   layout = "columns",
@@ -590,6 +594,8 @@ export function Facts({
   values: readonly Fact[];
   layout?: "columns" | "rows" | "pairs";
 }) {
+  const items = values.filter(visibleFact);
+  if (!items.length) return null;
   const rows = layout === "rows";
   const pairs = layout === "pairs";
   return (
@@ -601,23 +607,21 @@ export function Facts({
         type.uiSm,
       )}
     >
-      {values
-        .filter(([, value]) => value != null)
-        .map(([label, value], index) => (
-          <div
-            key={index}
-            {...stylex.props(
-              styles.fact,
-              rows && styles.factRow,
-              pairs && styles.factPair,
-            )}
-          >
-            <dt {...stylex.props(styles.label, type.uiXs)}>{label}</dt>
-            <dd {...stylex.props(styles.value)}>
-              <bdi>{value}</bdi>
-            </dd>
-          </div>
-        ))}
+      {items.map(([label, value], index) => (
+        <div
+          key={index}
+          {...stylex.props(
+            styles.fact,
+            rows && styles.factRow,
+            pairs && styles.factPair,
+          )}
+        >
+          <dt {...stylex.props(styles.label, type.uiXs)}>{label}</dt>
+          <dd {...stylex.props(styles.value)}>
+            <bdi>{value}</bdi>
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }
@@ -626,10 +630,12 @@ export function Stats({
   className,
   ...props
 }: { values: readonly Fact[] } & ComponentPropsWithRef<"dl">) {
+  const items = values.filter(visibleFact);
+  if (!items.length) return null;
   const styled = stylex.props(styles.stats);
   return (
     <dl {...props} {...styled} className={clsx(styled.className, className)}>
-      {values.map(([label, value], index) => (
+      {items.map(([label, value], index) => (
         <div key={index} {...stylex.props(styles.stat)}>
           <dt {...stylex.props(styles.label, type.uiSm)}>{label}</dt>
           <dd {...stylex.props(type.displaySm, styles.count)}>

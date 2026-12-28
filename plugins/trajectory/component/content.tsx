@@ -158,7 +158,7 @@ function RecordedValue({
   }
   return (
     <PanelSection title={title}>
-      {facts.length > 0 && <Facts layout="rows" values={facts} />}
+      <Facts layout="rows" values={facts} />
       {readers}
     </PanelSection>
   );

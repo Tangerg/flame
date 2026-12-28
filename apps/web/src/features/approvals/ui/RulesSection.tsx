@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, useState, type ReactNode } from "react";
 import {
   Announcement,
@@ -6,6 +5,7 @@ import {
   ConfirmDialog,
   DialogPresence,
   EmptyState,
+  InlineLiteral,
   ListRow,
   Notice,
   PanelSection,
@@ -15,7 +15,6 @@ import {
   SkeletonList,
   Tooltip,
 } from "@flame/ui";
-import { face } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
   approvalSubjectValue,
@@ -226,12 +225,11 @@ function RuleSubject({ subject, t }: { subject: Rule["subject"]; t: Translate })
   if (subject.kind === "all") return t("approval.preview.all");
   const value = approvalSubjectValue(subject);
   if (!value) return t("approval.preview.arguments");
-  if (subject.kind === "exact") return <Literal>{value}</Literal>;
+  if (subject.kind === "exact") return <InlineLiteral>{value}</InlineLiteral>;
   return (
-    <Trans i18nKey="approvals.subject.pattern" components={{ value: <Literal>{value}</Literal> }} />
+    <Trans
+      i18nKey="approvals.subject.pattern"
+      components={{ value: <InlineLiteral>{value}</InlineLiteral> }}
+    />
   );
-}
-
-function Literal({ children }: { children?: string }) {
-  return <span {...stylex.props(face.mono)}>{children}</span>;
 }

@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Facts, MissingValue, StatSwitch, Table, useTableSort } from "@flame/ui";
+import {
+  Facts,
+  InlineLiteral,
+  MissingValue,
+  Stats,
+  StatSwitch,
+  Table,
+  useTableSort,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -15,6 +23,41 @@ const MODELS = [
 const MEASURES = ["cost", "input", "output", "calls"] as const;
 type Measure = (typeof MEASURES)[number];
 const highest = Math.max(...MODELS.map(({ cost }) => cost));
+
+export function FactsExample({ locale, variant }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const layout =
+    variant === views.rows.id ? "rows" : variant === views.pairs.id ? "pairs" : "columns";
+  return (
+    <Facts
+      layout={layout}
+      values={[
+        [copy.name, copy.bankFerry],
+        [copy.time, "05:45"],
+        [copy.folder, <InlineLiteral>observations/east-bank/2026-05</InlineLiteral>],
+        [copy.passengers, 128],
+        [copy.bikes, 0],
+        [copy.luggage, <MissingValue label={copy.noReading} />],
+      ]}
+    />
+  );
+}
+
+export function StatsExample({ locale, variant }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const incomplete = variant === views.gaps.id;
+  const number = new Intl.NumberFormat(locale);
+  return (
+    <Stats
+      aria-label={copy.ferryMeasures}
+      values={[
+        [copy.passengers, incomplete ? 128 : number.format(1_249_800)],
+        [copy.bikes, incomplete ? 0 : number.format(18_040)],
+        [copy.luggage, incomplete ? <MissingValue label={copy.noReading} /> : number.format(7620)],
+      ]}
+    />
+  );
+}
 
 export function TableExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];

@@ -1,25 +1,17 @@
 import { activeLocale, localeToBcp47, type Translate } from "@/lib/i18n/index";
 const formatters = new Map<string, Intl.NumberFormat>();
 
-function decimal(value: number, maximumFractionDigits: number, minimumFractionDigits = 0): string {
+function secondsText(value: number): string {
   const locale = localeToBcp47(activeLocale());
-  const key = `${locale}/${minimumFractionDigits}/${maximumFractionDigits}`;
-  let formatter = formatters.get(key);
+  let formatter = formatters.get(locale);
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale, {
       useGrouping: false,
-      minimumFractionDigits,
-      maximumFractionDigits,
+      maximumFractionDigits: 1,
     });
-    formatters.set(key, formatter);
+    formatters.set(locale, formatter);
   }
   return formatter.format(value);
-}
-
-export function fmtTokens(n: number): string {
-  if (n < 1000) return decimal(n, 0);
-  if (n < 1_000_000) return `${decimal(n / 1000, 1)}k`;
-  return `${decimal(n / 1_000_000, 1, 1)}M`;
 }
 
 // The catalogs own each locale's units and spacing; whole seconds keep a ticking clock steady.
@@ -33,7 +25,7 @@ function clockText(t: Translate, seconds: number): string {
 
 export function fmtDuration(t: Translate, ms: number): string {
   if (ms < 1000) return t("duration.milliseconds", { ms: Math.round(ms) });
-  if (ms < 10_000) return t("duration.seconds", { sec: decimal(ms / 1000, 1) });
+  if (ms < 10_000) return t("duration.seconds", { sec: secondsText(ms / 1000) });
   return clockText(t, Math.round(ms / 1000));
 }
 

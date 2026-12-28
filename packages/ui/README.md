@@ -137,6 +137,7 @@ promise settles.
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Compare edits across several fields            | `EditList`                                                                                            | Targets, before and after values, optional selection and localized descriptions         |
+| Show a path, identifier or color in a line     | `InlineLiteral`                                                                                       | Exact text and optional copy labels                                                     |
 | Read an exact command or replacement           | `LiteralBlock` or `LiteralChange`                                                                     | Literal text, translated labels and whether long lines may wrap                         |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
@@ -507,7 +508,10 @@ and summarizes ranges while keeping every page selectable.
 
 Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value
-can share the available width independently and wrap when needed.
+can share the available width independently and wrap when needed. Use `Stats`
+for a few prominent figures. Both omit null, undefined, booleans and empty
+strings, including the whole list when nothing remains. Zero stays visible.
+Pass `MissingValue` when an expected reading is absent and its label matters.
 
 Give `ReviewNoteEditor` the draft in `text` and the last saved note in
 `savedText` (empty for a new note). Escape closes only an unchanged editor,
@@ -754,6 +758,10 @@ readers who cannot see insertions or deletions. An item with a `target`
 can open the revised content through `onOpen`. Keep removed items without
 a destination. Use `page` for a long review. Supply `selection` when the
 reader can accept some of the edits. All options stay visible while choosing.
+
+Use `InlineLiteral` to keep a short value in reading order and preserve
+its spaces and left-to-right direction. Pass `copy` to offer a button for
+the whole value. Only offer it outside other interactive controls.
 
 Use `LiteralBlock` for exact text without a code toolbar. Supply `copy` to
 offer the full text, including spaces and line breaks. Use `wrap={false}`

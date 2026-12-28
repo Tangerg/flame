@@ -11,6 +11,24 @@ const IN_DESCRIPTION =
   ":is([data-slot='alert-description'] > [data-slot='literal-block'] *)";
 
 const styles = stylex.create({
+  inline: {
+    minWidth: 0,
+    overflowWrap: "anywhere",
+    whiteSpace: "pre-wrap",
+    fontSize: "inherit",
+  },
+  pair: {
+    display: "inline-flex",
+    alignItems: "flex-start",
+    minWidth: 0,
+    maxWidth: "100%",
+    gap: space.s2,
+  },
+  whole: {
+    userSelect: "all",
+    paddingBlock:
+      "max(0px, (max(var(--control-height-sm), var(--control-target-min)) - 1lh) / 2)",
+  },
   block: {
     display: "flex",
     alignItems: "flex-start",
@@ -116,11 +134,39 @@ function LiteralPane({
   );
 }
 
+type LiteralCopy = Pick<
+  ComponentProps<typeof CopyButton>,
+  "label" | "copiedLabel"
+>;
+
+export interface InlineLiteralProps {
+  children: string;
+  copy?: LiteralCopy;
+}
+
+export function InlineLiteral({ children, copy }: InlineLiteralProps) {
+  const text = (
+    <code
+      dir="ltr"
+      {...stylex.props(face.mono, styles.inline, copy && styles.whole)}
+    >
+      {children}
+    </code>
+  );
+  if (!copy) return text;
+  return (
+    <span {...stylex.props(styles.pair)}>
+      {text}
+      <CopyButton {...copy} material={children} />
+    </span>
+  );
+}
+
 export interface LiteralBlockProps {
   label: string;
   text: string;
   wrap?: boolean;
-  copy?: Pick<ComponentProps<typeof CopyButton>, "label" | "copiedLabel">;
+  copy?: LiteralCopy;
 }
 
 export function LiteralBlock({ copy, ...props }: LiteralBlockProps) {

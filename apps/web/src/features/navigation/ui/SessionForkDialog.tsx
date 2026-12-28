@@ -6,6 +6,7 @@ import {
   Disclosure,
   FormDialog,
   FormField,
+  InlineLiteral,
   Metadata,
   Notice,
   Select,
@@ -35,7 +36,6 @@ import { rpcErrorText } from "@/lib/rpcErrors";
 
 const styles = stylex.create({
   destination: { display: "flex", flexDirection: "column", gap: space.s2, minWidth: 0 },
-  path: { display: "block", overflowWrap: "anywhere", userSelect: "text" },
   patch: { "--code-max-height": "min(24rem, 40dvh)" },
 });
 
@@ -321,9 +321,7 @@ export function SessionForkDialog({
             ))}
           {destination && (
             <Metadata>
-              <code dir="ltr" {...stylex.props(styles.path)}>
-                {destination}
-              </code>
+              <InlineLiteral>{destination}</InlineLiteral>
             </Metadata>
           )}
           {loading && location !== "existing" && (

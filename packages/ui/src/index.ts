@@ -314,8 +314,10 @@ export {
 } from "./edit-list";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
 export {
+  InlineLiteral,
   LiteralBlock,
   LiteralChange,
+  type InlineLiteralProps,
   type LiteralBlockProps,
   type LiteralChangeProps,
 } from "./literal-block";

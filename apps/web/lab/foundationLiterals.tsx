@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createTranslator } from "@flame/component-sdk";
-import { LiteralBlock, LiteralChange, Notice, RecordBody } from "@flame/ui";
+import { InlineLiteral, LiteralBlock, LiteralChange, Notice, RecordBody } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -10,6 +10,21 @@ const command = `git diff --word-diff=plain --  "${path}"`;
 const output = Array.from({ length: 18 }, (_, i) => `${path}:${i + 1}  [${(i + 1) * 25}ms]`).join(
   "\n",
 );
+
+export function InlineLiteralExample({ locale, variant }: LabExampleProps) {
+  const t = createTranslator({}, locale);
+  if (variant === views.inline.id)
+    return (
+      <RecordBody>
+        {foundationMessages[locale].runCommand} <InlineLiteral>git status --short</InlineLiteral>
+      </RecordBody>
+    );
+  return (
+    <InlineLiteral copy={{ label: t("common.copyCode"), copiedLabel: t("common.copied") }}>
+      {variant === views.wrapped.id ? command : "rgb(44, 81, 92)"}
+    </InlineLiteral>
+  );
+}
 
 export function LiteralBlockExample({ locale, variant, observe }: LabExampleProps) {
   const t = createTranslator({}, locale);

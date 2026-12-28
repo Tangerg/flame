@@ -5,6 +5,7 @@ import {
   Disclosure,
   Facts,
   formatDuration,
+  InlineLiteral,
   Link,
   ListRow,
   Metadata,
@@ -13,9 +14,7 @@ import {
   RecordHeading,
   RecordMeta,
   RecordSummary,
-  vocab,
 } from "@flame/ui";
-import * as stylex from "@stylexjs/stylex";
 import type { Recheck, Version, Work } from "./operations";
 
 type Standing = "failed" | "running" | "fine" | "other";
@@ -219,7 +218,7 @@ function CheckRow({ check, t }: { check: Check; t: Translate }) {
         <RecordHeading
           title={url ? <ExternalLink href={url}>{name}</ExternalLink> : name}
           status={status}
-          description={local && <Command>{local.command}</Command>}
+          description={local && <InlineLiteral>{local.command}</InlineLiteral>}
         />
       </ListRow>
     );
@@ -230,7 +229,7 @@ function CheckRow({ check, t }: { check: Check; t: Translate }) {
           <RecordSummary
             title={name}
             status={status}
-            description={<Command>{local.command}</Command>}
+            description={<InlineLiteral>{local.command}</InlineLiteral>}
           />
         }
       >
@@ -255,10 +254,6 @@ function CheckRow({ check, t }: { check: Check; t: Translate }) {
     </ListRow>
   );
 }
-
-const Command = ({ children }: { children: string }) => (
-  <code {...stylex.props(vocab.mono)}>{children}</code>
-);
 
 const QUIET = { color: "inherit", fontWeight: "inherit" };
 

@@ -11,11 +11,11 @@ import { Download } from "@flame/icons/react";
 import {
   Button,
   ButtonPrimitive,
-  CopyButton,
   Disclosure,
   DocumentBody,
   Icon,
   ImageGallery,
+  InlineLiteral,
   Notice,
   PanelSection,
   Tile,
@@ -215,37 +215,19 @@ export function Brand({ context, locale }: PluginComponentProps) {
                 display: "flex",
                 flexWrap: "wrap",
                 columnGap: token.space.s4,
+                fontSize: token.fontSize.uiSm,
               }}
             >
               {[
                 [hex, t("copyHex")],
                 [`rgb(${rgb})`, t("copyRgb")],
               ].map(([value, label]) => (
-                <div
+                <InlineLiteral
                   key={value}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: token.space.s1,
-                    minWidth: 0,
-                  }}
+                  copy={{ label, copiedLabel: t("common.copied") }}
                 >
-                  <code
-                    style={{
-                      userSelect: "all",
-                      overflowWrap: "anywhere",
-                      fontSize: token.fontSize.uiSm,
-                      fontFamily: token.font.mono,
-                    }}
-                  >
-                    {value}
-                  </code>
-                  <CopyButton
-                    material={value}
-                    label={label}
-                    copiedLabel={t("common.copied")}
-                  />
-                </div>
+                  {value}
+                </InlineLiteral>
               ))}
             </div>
           </div>

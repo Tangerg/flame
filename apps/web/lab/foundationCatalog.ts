@@ -1117,7 +1117,7 @@ export const foundationStories: readonly LabStory[] = [
     id: "records",
     kind: "component",
     panel: "foundation",
-    title: { en: "Records · Facts", "zh-CN": "记录 Records · Facts" },
+    title: { en: "Records", "zh-CN": "记录 Records" },
     summary: {
       en: "Select a local record in list or card presentation and inspect its complete content.",
       "zh-CN": "在列表或卡片布局中选择本地记录，检查完整正文与事实呈现。",
@@ -1581,6 +1581,38 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationNavigation").then((module) => ({ default: module.CellJumpExample })),
   },
   {
+    id: "facts",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Facts", "zh-CN": "参数列表 Facts" },
+    summary: {
+      en: "Read the same measurements in columns, aligned rows or flexible pairs.",
+      "zh-CN": "用多列、对齐行或成对排列，比较同一组数据。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/records.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.columns, views.rows, views.pairs],
+    load: () => import("./foundationData").then((module) => ({ default: module.FactsExample })),
+  },
+  {
+    id: "stats",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Stats", "zh-CN": "关键数字 Stats" },
+    summary: {
+      en: "Compare long totals, a count of zero and a missing reading.",
+      "zh-CN": "比较大数、零值和未记录的读数。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/records.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.summary, views.gaps],
+    load: () => import("./foundationData").then((module) => ({ default: module.StatsExample })),
+  },
+  {
     id: "table",
     kind: "component",
     panel: "foundation",
@@ -1679,6 +1711,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.stops, views.radius, views.vertical],
     load: () =>
       import("./foundationPlayback").then((module) => ({ default: module.DiagramExample })),
+  },
+  {
+    id: "inline-literal",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "InlineLiteral", "zh-CN": "行内原文 InlineLiteral" },
+    summary: {
+      en: "Read an identifier in a sentence or copy a value that wraps across lines.",
+      "zh-CN": "查看句子中的标识符，复制折成多行的原始值。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/literal-block.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.inline, views.copyable, views.wrapped],
+    load: () =>
+      import("./foundationLiterals").then((module) => ({ default: module.InlineLiteralExample })),
   },
   {
     id: "literal-block",

@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, InlineLiteral, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -89,6 +89,22 @@ for (const [variant, count] of [['field', 2], ['dialog', 3]]) {
   assert.equal(pending.match(/aria-hidden="true"/g)?.length, count);
   assert.doesNotMatch(pending, /<button|<input|tabindex/i);
 }
+const unused = [['Hidden', false], ['Absent', null], ['Empty', ''], ['Unset', undefined]];
+for (const List of [Facts, Stats]) {
+  assert.equal(renderToStaticMarkup(h(List, {values:unused})), '');
+  const readings = renderToStaticMarkup(h(List, {
+    values:[...unused, ['Bikes', 0], ['Luggage', h(MissingValue, {label:'Not recorded'})]]
+  }));
+  assert.equal(readings.match(/<dt /g)?.length, 2);
+  assert.match(readings, />Bikes<.*<bdi>0<\\/bdi>/);
+  assert.match(readings, />Luggage<.*>Not recorded</);
+}
+const identifier = renderToStaticMarkup(h(InlineLiteral, null, 'logs/  activity'));
+assert.match(identifier, /<code dir="ltr"[^>]*>logs\\/  activity</);
+assert.doesNotMatch(identifier, /<button/);
+const colorValue = renderToStaticMarkup(h(InlineLiteral, {copy:{label:'Copy color', copiedLabel:'Copied'}}, '#678'));
+assert.match(colorValue, /aria-label="Copy color"/);
+assert.match(colorValue, />#678</);
 const literal = renderToStaticMarkup(h(LiteralBlock, {
   label: 'Command', text: 'ls  <path>', copy: {label:'Copy command', copiedLabel:'Copied'}
 }));
