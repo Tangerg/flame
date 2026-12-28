@@ -301,7 +301,7 @@ export function MoveDialog({
       }}
     >
       <FormField
-        label={t("move.project")}
+        label={t("project")}
         hint={others?.length === 0 && t("move.noProject")}
         error={
           !!others?.length &&

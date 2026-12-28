@@ -111,7 +111,7 @@ export const de = {
   "move.title": "„{{title}}“ verschieben",
   "move.hint":
     "Erkenntnisse dieses Projekts, die sie zitieren, verlieren ihre Belege und werden ausgeblendet.",
-  "move.project": "Projekt",
+  project: "Projekt",
   "move.choose": "Projekt wählen",
   "move.missing": "Wähle ein Projekt.",
   "move.noProject": "Es gibt kein anderes Projekt.",
@@ -275,6 +275,8 @@ export const de = {
   inboxGap: "Seite {{page}} ohne Text",
   inboxWaiting: "Wartet auf Eingabe",
   inboxApproval: "Genehmigung angefordert · {{tool}}",
+  inboxQuestions_one: "{{count}} Frage",
+  inboxQuestions_other: "{{count}} Fragen",
   inboxPlanReview: "Plan zur Prüfung",
   inboxFailed: "Lauf fehlgeschlagen",
   inboxTimedOut: "Zeitlimit des Laufs erreicht",

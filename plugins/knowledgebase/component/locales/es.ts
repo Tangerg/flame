@@ -113,7 +113,7 @@ export const es = {
   "move.title": "Mover «{{title}}»",
   "move.hint":
     "Las conclusiones de este proyecto que la citan pierden su fundamento y se ocultan.",
-  "move.project": "Proyecto",
+  project: "Proyecto",
   "move.choose": "Elige un proyecto",
   "move.missing": "Elige un proyecto.",
   "move.noProject": "No hay otro proyecto.",
@@ -281,6 +281,9 @@ export const es = {
   inboxGap: "Página {{page}} sin texto",
   inboxWaiting: "En espera de datos",
   inboxApproval: "Aprobación solicitada · {{tool}}",
+  inboxQuestions_one: "{{count}} pregunta",
+  inboxQuestions_many: "{{count}} preguntas",
+  inboxQuestions_other: "{{count}} preguntas",
   inboxPlanReview: "Plan por revisar",
   inboxFailed: "Falló la ejecución",
   inboxTimedOut: "Se agotó el tiempo de ejecución",

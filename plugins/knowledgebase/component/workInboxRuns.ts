@@ -3,7 +3,7 @@ import {
   compareRuntimeInstants,
   latestSessionOutcome,
 } from "@flame/runtime-client";
-import type { Outcome, Request } from "@flame/runtime-client/wire";
+import type { Outcome, Request, Session } from "@flame/runtime-client/wire";
 
 export function runAttention(outcome?: Outcome) {
   switch (outcome?.kind) {
@@ -16,17 +16,18 @@ export function runAttention(outcome?: Outcome) {
   }
 }
 
-interface Issue {
+type SessionLabel = Pick<Session, "title" | "projectId">;
+
+interface Issue extends SessionLabel {
   id: string;
   sessionId: string;
-  title: string;
   at: string;
   outcome: Outcome;
   state: NonNullable<ReturnType<typeof runAttention>>;
 }
 
 export interface InboxRuns {
-  requests: { request: Request; title: string | undefined }[];
+  requests: (Partial<SessionLabel> & { request: Request })[];
   issues: Issue[];
   failures: unknown[];
   stale: boolean;
@@ -37,15 +38,15 @@ export async function readWorkInboxRuns(
   signal: AbortSignal,
   previous?: InboxRuns,
 ): Promise<InboxRuns> {
-  const unread = new Map<string, string | undefined>();
-  for (const { request, title } of previous?.requests ?? [])
-    unread.set(request.sessionId, title);
-  for (const { sessionId, title } of previous?.issues ?? [])
-    unread.set(sessionId, title);
-  const issues: Issue[] = [];
+  const unread = new Map<string, Partial<SessionLabel>>();
+  for (const item of previous?.requests ?? [])
+    unread.set(item.request.sessionId, item);
+  for (const issue of previous?.issues ?? [])
+    unread.set(issue.sessionId, issue);
+  const issues = new Map<string, Issue>();
   const active = new Map<
     string,
-    { title: string; root: string | undefined; openRequests: number }
+    SessionLabel & { root: string | undefined; openRequests: number }
   >();
   const failures: unknown[] = [];
   let stale = false;
@@ -56,6 +57,7 @@ export async function readWorkInboxRuns(
       if (activeRootId || openRequests) {
         active.set(session.id, {
           title: session.title,
+          projectId: session.projectId,
           root: activeRootId,
           openRequests,
         });
@@ -65,10 +67,11 @@ export async function readWorkInboxRuns(
       if (!latest) return;
       const state = runAttention(latest.outcome);
       if (state)
-        issues.push({
+        issues.set(session.id, {
           id: latest.runId,
           sessionId: session.id,
           title: session.title,
+          projectId: session.projectId,
           at: latest.activityAt,
           outcome: latest.outcome,
           state,
@@ -104,20 +107,27 @@ export async function readWorkInboxRuns(
       }
     }
   }
-  const requests = Array.from(pending.values(), (request) => ({
-    request,
-    title:
-      active.get(request.sessionId)?.title ?? unread.get(request.sessionId),
-  }));
-  for (const { request } of requests) unread.delete(request.sessionId);
+  const requests = Array.from(pending.values(), (request) => {
+    const { sessionId } = request;
+    const session =
+      active.get(sessionId) ?? issues.get(sessionId) ?? unread.get(sessionId);
+    return { request, title: session?.title, projectId: session?.projectId };
+  });
+  // A retry can reach a question between the session and request reads.
+  for (const { sessionId } of pending.values()) {
+    issues.delete(sessionId);
+    unread.delete(sessionId);
+  }
   for (const issue of previous?.issues ?? []) {
     if (!unread.has(issue.sessionId)) continue;
-    issues.push(issue);
+    issues.set(issue.sessionId, issue);
     stale = true;
   }
   return {
     requests,
-    issues: issues.sort((a, b) => compareRuntimeInstants(b.at, a.at)),
+    issues: [...issues.values()].sort((a, b) =>
+      compareRuntimeInstants(b.at, a.at),
+    ),
     failures,
     stale,
   };

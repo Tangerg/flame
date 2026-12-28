@@ -19,7 +19,12 @@ it("keeps questions and new failures across inbox pages without duplicating copi
   });
 
   const title = "Older session needing attention";
-  const session = await runtime.sessions.create({ title, workspaceId: fixture.workspaceId });
+  const project = await runtime.projects.create({ name: "Invoice migration" });
+  const session = await runtime.sessions.create({
+    title,
+    projectId: project.id,
+    workspaceId: fixture.workspaceId,
+  });
   async function failRun(id: string) {
     const gate = createProviderGate("E2E_WORK_INBOX_FAILURE", { failure: "lostReply" });
     fixture.providerGate = gate;
@@ -122,6 +127,15 @@ it("keeps questions and new failures across inbox pages without duplicating copi
       throw new Error("connection interrupted while reading requests");
     return fetch(input, init);
   });
+  const reading = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const delayed = fixture.createRuntimeClient(async (input, init) => {
+    if (JSON.parse(String(init?.body)).method === "requests.list") {
+      reading.resolve();
+      await resume.promise;
+    }
+    return fetch(input, init);
+  });
   try {
     const partial = await readWorkInboxRuns(disconnectedPage, signal);
     expect(partial.requests).toMatchObject([question]);
@@ -143,21 +157,34 @@ it("keeps questions and new failures across inbox pages without duplicating copi
     expect(offline.stale).toBe(true);
     await expect(readWorkInboxRuns(runtime, signal, offline)).resolves.toEqual(before);
 
+    const refreshing = readWorkInboxRuns(delayed, signal, before);
+    await within(reading.promise, "the inbox requesting open questions");
     await runtime.runs.respond(answerText(set, "Yes"));
     await awaitRun(runtime, waiting);
     const answered = await readWorkInboxRuns(disconnectedPage, signal, offline);
     expect(answered.requests).toEqual([]);
     expect(answered.issues).toEqual(before.issues);
     expect(answered.failures).toHaveLength(2);
+
+    const retry = await runtime.runs.start({
+      target: await fixture.startTarget(asSessionId(session.card.session.id)),
+      input: [{ kind: "text", text: "E2E_HITL Retry the earlier task." }],
+    });
+    const retrySet = await waitingSet(runtime, retry);
+    resume.resolve();
+    await expect(refreshing).resolves.toMatchObject({
+      requests: [{ title, projectId: project.id, request: retrySet.requests[0] }],
+      issues: [],
+      failures: [],
+      stale: false,
+    });
+    await runtime.runs.respond(answerText(retrySet, "Yes"));
+    await awaitRun(runtime, retry);
   } finally {
+    resume.resolve();
+    await delayed.close();
     await disconnectedPage.close();
   }
-
-  const retry = await runtime.runs.start({
-    target: await fixture.startTarget(asSessionId(session.card.session.id)),
-    input: [{ kind: "text", text: "Retry the earlier task." }],
-  });
-  await awaitRun(runtime, retry);
   await expect(readWorkInboxRuns(runtime, signal, before)).resolves.toEqual({
     requests: [],
     issues: [],

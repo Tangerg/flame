@@ -109,7 +109,7 @@ export const ja = {
   "move.title": "「{{title}}」を移動",
   "move.hint":
     "この資料を引用しているこのプロジェクトの結論は根拠を失い、内容が表示されなくなります。",
-  "move.project": "プロジェクト",
+  project: "プロジェクト",
   "move.choose": "プロジェクトを選択",
   "move.missing": "プロジェクトを選択してください。",
   "move.noProject": "ほかのプロジェクトはありません。",
@@ -265,6 +265,7 @@ export const ja = {
   inboxGap: "{{page}} ページにテキストがありません",
   inboxWaiting: "入力待ち",
   inboxApproval: "承認が必要です · {{tool}}",
+  inboxQuestions_other: "質問 {{count}} 件",
   inboxPlanReview: "確認待ちのプラン",
   inboxFailed: "実行に失敗",
   inboxTimedOut: "実行がタイムアウト",

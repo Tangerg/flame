@@ -28,7 +28,7 @@ import {
   RecordPanel,
   RecordSummary,
 } from "@flame/ui";
-import { ResearchInbox } from "./researchInbox";
+import { ResearchInbox, useInboxProjects } from "./researchInbox";
 import {
   readWorkInboxRuns,
   runAttention,
@@ -37,18 +37,32 @@ import {
 
 type InboxProps = { context: WorkbenchContext; locale: string; t: Translate };
 
-function requestLabel(request: Request, t: Translate) {
+function requestSummary(request: Request, t: Translate) {
   switch (request.kind) {
     case "approval": {
-      const { tool, title = tool.name } = request.options.proposal;
-      return t("inboxApproval", { tool: title });
+      const { tool, title = tool.name, targetLabel } = request.options.proposal;
+      const action = t("inboxApproval", { tool: title });
+      return targetLabel && targetLabel !== title && targetLabel !== tool.name
+        ? { title: targetLabel, status: action }
+        : { title: action };
     }
-    case "question":
-      return request.options.fields[0]!.prompt;
-    case "planReview":
-      return t("inboxPlanReview");
+    case "question": {
+      const { fields } = request.options;
+      return {
+        title: fields[0]!.prompt,
+        status:
+          fields.length > 1 && t("inboxQuestions", { count: fields.length }),
+      };
+    }
+    case "planReview": {
+      const step = request.options.plan.steps[0];
+      const review = t("inboxPlanReview");
+      return step
+        ? { title: step.description, status: review }
+        : { title: review };
+    }
     case "unavailable":
-      return t("inboxWaiting");
+      return { title: t("inboxWaiting") };
   }
 }
 
@@ -73,10 +87,12 @@ function PendingRequest({
   t,
   locale,
   request,
-  title,
-}: InboxProps & { request: Request; title?: string }) {
+  session,
+  project,
+}: InboxProps & { request: Request; session: string; project?: string }) {
   const { open, opening, failure } = useSessionOpener(context, t);
   const { sessionId, runId, rootRunId, itemId, createdAt } = request;
+  const { title, status } = requestSummary(request, t);
   return (
     <>
       <RecordButton
@@ -89,16 +105,25 @@ function PendingRequest({
         }
       >
         <RecordSummary
-          title={<bdi>{requestLabel(request, t)}</bdi>}
+          title={
+            <bdi>
+              <RecordExcerpt>{title}</RecordExcerpt>
+            </bdi>
+          }
+          status={status && <RecordMeta>{status}</RecordMeta>}
           time={
             <time dateTime={createdAt}>{formatMoment(locale, createdAt)}</time>
           }
           description={
-            <bdi>
-              {title === undefined
-                ? sessionId
-                : title || t("common.untitledSession")}
-            </bdi>
+            <>
+              <bdi>{session}</bdi>
+              {project && (
+                <>
+                  {" "}
+                  · <bdi>{project}</bdi>
+                </>
+              )}
+            </>
           }
         />
       </RecordButton>
@@ -114,6 +139,7 @@ export function WorkspaceInbox(props: InboxProps) {
     id: string;
     row?: HTMLElement;
     title?: string;
+    projectId?: string;
   }>();
   useLayoutEffect(
     () =>
@@ -131,6 +157,12 @@ export function WorkspaceInbox(props: InboxProps) {
     (signal, previous) => readWorkInboxRuns(context.runtime, signal, previous),
   );
   const { requests = [], issues = [], failures = [] } = runs.value ?? {};
+  const projects = useInboxProjects(context);
+  const projectNames = new Map(
+    projects.value?.map(({ id, name }) => [id, name]),
+  );
+  const projectName = (id?: string) => id && projectNames.get(id);
+  const untitled = t("common.untitledSession");
   const listed = issues.find(({ id }) => id === selected?.id);
   const complete = runs.value && !failures.length && runs.error === undefined;
   const title = t("workInboxTitle");
@@ -145,7 +177,7 @@ export function WorkspaceInbox(props: InboxProps) {
           id: selected.id,
           row: selected.row,
           title: listed
-            ? listed.title || t("common.untitledSession")
+            ? listed.title || untitled
             : selected.title || selected.id,
           backLabel: t("back"),
           onBack: () => {
@@ -156,6 +188,7 @@ export function WorkspaceInbox(props: InboxProps) {
             <RunReview
               {...props}
               runId={selected.id}
+              project={projectName(listed?.projectId ?? selected.projectId)}
               gone={Boolean(complete && !listed)}
             />
           ),
@@ -187,12 +220,15 @@ export function WorkspaceInbox(props: InboxProps) {
       {requests.length > 0 && (
         <PanelSection title={t("inboxRequests")}>
           <RecordGroup variant="list">
-            {requests.map(({ request, title }) => (
+            {requests.map(({ request, title, projectId }) => (
               <PendingRequest
                 key={request.id}
                 {...props}
                 request={request}
-                title={title}
+                session={
+                  title === undefined ? request.sessionId : title || untitled
+                }
+                project={projectName(projectId)}
               />
             ))}
           </RecordGroup>
@@ -201,23 +237,33 @@ export function WorkspaceInbox(props: InboxProps) {
       {issues.length > 0 && (
         <PanelSection title={t("inboxRuns")}>
           <RecordGroup variant="list">
-            {issues.map(({ id, state, title, at, outcome }) => (
+            {issues.map(({ id, title, projectId, state, at, outcome }) => (
               <RecordButton
                 key={id}
                 recordId={id}
                 ref={bequeathFocus}
                 onClick={({ currentTarget }) => {
-                  select({ id, row: currentTarget, title });
+                  select({
+                    id,
+                    row: currentTarget,
+                    title: title || untitled,
+                    projectId,
+                  });
                   views?.replaceTarget?.(id);
                 }}
               >
                 <RecordSummary
-                  title={<bdi>{title || t("common.untitledSession")}</bdi>}
+                  title={<bdi>{title || untitled}</bdi>}
                   status={
-                    <RecordMeta
-                      tone={outcome.kind === "lost" ? "warning" : "danger"}
-                    >
-                      {t(state)}
+                    <RecordMeta>
+                      <RecordMeta
+                        tone={outcome.kind === "lost" ? "warning" : "danger"}
+                      >
+                        {t(state)}
+                      </RecordMeta>
+                      {projectName(projectId) && (
+                        <bdi>{projectName(projectId)}</bdi>
+                      )}
                     </RecordMeta>
                   }
                   time={<time dateTime={at}>{formatMoment(locale, at)}</time>}
@@ -231,7 +277,7 @@ export function WorkspaceInbox(props: InboxProps) {
       {complete && !requests.length && !issues.length && (
         <Metadata>{t("inboxRunsEmpty")}</Metadata>
       )}
-      <ResearchInbox {...props} />
+      <ResearchInbox {...props} projects={projects} />
     </RecordPanel>
   );
 }
@@ -241,8 +287,9 @@ function RunReview({
   t,
   locale,
   runId,
+  project,
   gone,
-}: InboxProps & { runId: string; gone: boolean }) {
+}: InboxProps & { runId: string; project?: string; gone: boolean }) {
   const reading = useRuntimeSnapshot(context, [], async (signal) => {
     const page = await context.runtime.runs.list({ rootRunId: runId }, signal);
     return page.items.find(({ id }) => id === runId) ?? null;
@@ -288,6 +335,7 @@ function RunReview({
           <Facts
             layout="rows"
             values={[
+              [t("project"), project],
               [
                 t("inboxStarted"),
                 formatMoment(locale, run.createdAt, "second"),

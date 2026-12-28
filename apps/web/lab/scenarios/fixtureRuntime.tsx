@@ -319,7 +319,8 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
     };
     const documents = query.get("documents");
     const inbox = workspaceState === "dock-work-inbox";
-    const emptyInbox = inbox && query.get("inbox") === "empty";
+    const inboxState = query.get("inbox");
+    const emptyInbox = inbox && inboxState === "empty";
 
     const requestedResearch = () => {
       const requested = query.get("research");
@@ -373,8 +374,8 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
         nativeSessions: requestedNativeSessions(),
         workInbox:
           inbox && !emptyInbox
-            ? query.get("inbox") === "interrupted"
-              ? "interrupted"
+            ? inboxState === "interrupted" || inboxState === "projects"
+              ? inboxState
               : "ready"
             : undefined,
         documents: isVisualDocumentState(documents) ? documents : undefined,

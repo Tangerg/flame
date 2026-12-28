@@ -123,16 +123,19 @@ function ReviewRow({
   );
 }
 
-export function ResearchInbox(props: Props) {
-  const { context, t } = props;
-  const projects = useRuntimeSnapshot(
-    context,
-    [{ name: "projects" }],
-    (signal) =>
-      context.runtime.projects
-        .list({ archived: false }, signal)
-        .autoPagingToArray(),
+export function useInboxProjects(context: WorkbenchContext) {
+  return useRuntimeSnapshot(context, [{ name: "projects" }], (signal) =>
+    context.runtime.projects
+      .list({ archived: false }, signal)
+      .autoPagingToArray(),
   );
+}
+
+export function ResearchInbox({
+  projects,
+  ...props
+}: Props & { projects: ReturnType<typeof useInboxProjects> }) {
+  const { t } = props;
   const title = t("inboxProjects");
   return (
     <PanelSection title={title} aria-label={title} tabIndex={-1}>

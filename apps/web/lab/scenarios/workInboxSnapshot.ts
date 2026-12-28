@@ -3,6 +3,8 @@ import { VISUAL_NOW, VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
 import { run, type RuntimeAgentSessionSnapshot } from "./agentSessionSnapshots";
 import { VisualRefusal } from "./visualRefusal";
 
+export type VisualInboxState = "ready" | "interrupted" | "projects";
+
 function session(root: Run, title: string, openRequests = 0): SessionCard {
   const at = root.finishedAt ?? root.createdAt;
   return {
@@ -42,7 +44,7 @@ function ended(id: string, hoursAgo: number, outcome: Outcome) {
 
 export function visualWorkInbox(
   snapshot: RuntimeAgentSessionSnapshot,
-  state: "ready" | "interrupted",
+  state: VisualInboxState,
   publish: () => void,
 ) {
   const rejection: Outcome = {
@@ -74,6 +76,16 @@ export function visualWorkInbox(
     session(timedOut, "Update the weekly usage report"),
     archive,
   ];
+  if (state === "projects") {
+    for (const card of sessions) {
+      if (card === archive || card === copy) continue;
+      card.session = {
+        ...card.session,
+        title: "Verify the release checklist",
+        projectId: card.activeRootId ? "project-agent" : "project-reports",
+      };
+    }
+  }
   let refresh = state === "interrupted" ? "ready" : "done";
   const unavailable = new Set<string>();
   return {

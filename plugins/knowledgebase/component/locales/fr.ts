@@ -114,7 +114,7 @@ export const fr = {
   "move.title": "Déplacer « {{title}} »",
   "move.hint":
     "Les conclusions de ce projet qui la citent perdent leur fondement et sont masquées.",
-  "move.project": "Projet",
+  project: "Projet",
   "move.choose": "Choisissez un projet",
   "move.missing": "Choisissez un projet.",
   "move.noProject": "Il n’y a pas d’autre projet.",
@@ -282,6 +282,9 @@ export const fr = {
   inboxGap: "Page {{page}} sans texte",
   inboxWaiting: "En attente de réponse",
   inboxApproval: "Approbation demandée · {{tool}}",
+  inboxQuestions_one: "{{count}} question",
+  inboxQuestions_many: "{{count}} questions",
+  inboxQuestions_other: "{{count}} questions",
   inboxPlanReview: "Plan à examiner",
   inboxFailed: "Échec de l’exécution",
   inboxTimedOut: "Délai d’exécution dépassé",

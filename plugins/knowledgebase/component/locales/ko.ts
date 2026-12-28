@@ -108,7 +108,7 @@ export const ko = {
   "move.title": "“{{title}}” 이동",
   "move.hint":
     "이 자료를 인용한 이 프로젝트의 결론은 근거를 잃고 내용이 표시되지 않습니다.",
-  "move.project": "프로젝트",
+  project: "프로젝트",
   "move.choose": "프로젝트 선택",
   "move.missing": "프로젝트를 선택하세요.",
   "move.noProject": "다른 프로젝트가 없습니다.",
@@ -264,6 +264,7 @@ export const ko = {
   inboxGap: "{{page}}페이지에 텍스트 없음",
   inboxWaiting: "입력 대기 중",
   inboxApproval: "승인 요청 · {{tool}}",
+  inboxQuestions_other: "질문 {{count}}개",
   inboxPlanReview: "검토할 계획",
   inboxFailed: "실행 실패",
   inboxTimedOut: "실행 시간 초과",

@@ -104,7 +104,7 @@ import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import type { VisualShellSessions } from "./installVisualShellFixture";
 import { VISUAL_PROJECTS, VisualSchedules, type VisualScheduleCommand } from "./scheduleSnapshot";
 import { VisualPullRequests, type VisualPullRequestState } from "./pullRequestArchive";
-import { visualWorkInbox } from "./workInboxSnapshot";
+import { visualWorkInbox, type VisualInboxState } from "./workInboxSnapshot";
 import { VisualDocuments, type VisualDocumentState } from "./documentArchive";
 import { VisualResearch, type VisualResearchState } from "./researchArchive";
 import { VisualNativeSessions, type VisualNativeSessionState } from "./nativeSessionArchive";
@@ -470,7 +470,7 @@ export function createVisualRuntimeTransport(
     scheduleCommand?: VisualScheduleCommand;
     pullRequests?: VisualPullRequestState;
     nativeSessions?: VisualNativeSessionState;
-    workInbox?: "ready" | "interrupted";
+    workInbox?: VisualInboxState;
     research?: VisualResearchState;
     documents?: VisualDocumentState;
     consoleUnavailable?: string;

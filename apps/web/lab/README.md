@@ -98,6 +98,10 @@ captured link:
   Follow a review into the project and back. Use `&target=run-export` for a direct
   link. Escape should return focus to the failed run. Use `&research=unread`
   for partial results and `&inbox=empty` for a clear inbox.
+  With `&inbox=projects`, compare the question and the runs with the same
+  session title. Open each run and check its project, then use Escape to
+  return to that row. Try `&agent-state=waiting-edit` or `&agent-state=plan-review`
+  to see the file awaiting approval or the first step of a proposed plan.
   With `&research=gaps`, choose page 10 of Annual report 2025 from its menu.
   Fill in the text and return to the inbox. The report should keep focus
   and the project count should fall by one.
