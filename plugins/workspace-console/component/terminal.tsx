@@ -61,8 +61,7 @@ import {
   Input,
   MoreMenu,
   Notice,
-  ToggleButtonGroup,
-  ToggleButton,
+  ViewSwitcher,
   Tooltip,
   useContentVisible,
 } from "@flame/ui";
@@ -105,15 +104,12 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
   const [selected, select] = useState(1);
   const [split, setSplit] = useState<number>();
   const menu = useRef<HTMLButtonElement>(null);
-  const active = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<"rename" | "close">();
   const [name, setName] = useState("");
-  const current = tabs.find((tab) => tab.id === selected)!;
+  const index = tabs.findIndex((tab) => tab.id === selected);
+  const current = tabs[index]!;
+  const neighbor = tabs[index + 1] ?? tabs[index - 1];
   const title = (tab: Tab) => tab.name ?? t("terminal") + " " + tab.id;
-  useLayoutEffect(() => {
-    active.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [selected, current.name]);
-
   function activate(id: number) {
     if (id === selected) return;
     if (split === id) setSplit(selected);
@@ -132,45 +128,24 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
     >
       <style>{terminalStyles}</style>
       <div style={{ ...styles.toolbar, flexWrap: "nowrap", gap: space.s1 }}>
-        <div
-          style={{
-            flex: 1,
-            minWidth: 0,
-            overflowX: "auto",
-            scrollbarWidth: "none",
-          }}
-        >
-          <ToggleButtonGroup
-            size="sm"
-            aria-label={t("terminal")}
-            value={[String(selected)]}
-            isDetached
-            disallowEmptySelection
-            onValueChange={([value]) => activate(Number(value))}
-          >
-            {tabs.map((tab) => (
-              <ToggleButton
-                key={tab.id}
-                ref={selected === tab.id ? active : undefined}
-                variant="ghost"
-                value={String(tab.id)}
-                title={title(tab)}
+        <ViewSwitcher
+          label={t("terminal")}
+          allLabel={t("allTerminals")}
+          value={String(selected)}
+          onValueChange={(value) => activate(Number(value))}
+          items={tabs.map((tab) => ({
+            value: String(tab.id),
+            label: title(tab),
+            status: !!tab.last?.status && (
+              <span
+                aria-label={t("status") + " " + tab.last.status}
+                style={{ color: color.dangerSoftForeground }}
               >
-                <bdi style={{ ...styles.directoryName, maxWidth: "16ch" }}>
-                  {title(tab)}
-                </bdi>
-                {!!tab.last?.status && (
-                  <span
-                    aria-label={t("status") + " " + tab.last.status}
-                    style={{ color: color.dangerSoftForeground }}
-                  >
-                    {tab.last.status}
-                  </span>
-                )}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        </div>
+                {tab.last.status}
+              </span>
+            ),
+          }))}
+        />
         <Tooltip.Button
           size="sm"
           variant="ghost"
@@ -187,8 +162,8 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
           aria-label={split ? t("single") : t("split")}
           onClick={() => {
             if (split) setSplit(undefined);
-            else if (tabs.length === 1) add(true);
-            else setSplit(tabs.find((tab) => tab.id !== selected)?.id);
+            else if (neighbor) setSplit(neighbor.id);
+            else add(true);
           }}
         >
           {split ? (
@@ -262,7 +237,7 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
             onCancel={() => setDialog(undefined)}
             onConfirm={() => {
               const kept = tabs.filter((tab) => tab.id !== selected);
-              select(split ?? kept[0]!.id);
+              select(split ?? neighbor!.id);
               setSplit(undefined);
               setTabs(kept);
               setDialog(undefined);
@@ -307,8 +282,10 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
                   <EmptyState
                     icon={TerminalSquare}
                     title={
-                      workspaceLabels([props.path]).get(props.path) ??
-                      props.path
+                      split
+                        ? title(tab)
+                        : (workspaceLabels([props.path]).get(props.path) ??
+                          props.path)
                     }
                     style={{ marginBlock: "auto" }}
                     action={

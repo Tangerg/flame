@@ -70,12 +70,14 @@ export function useWebKit(
   }
 
   const run = useCallback(
-    (task: Promise<void>) => {
+    (perform: () => Promise<void>, onFailure?: () => void) => {
       const lifetime = active.current;
+      if (!lifetime) return;
       setError(undefined);
-      void task.catch((err) => {
-        if (lifetime && !lifetime.signal.aborted)
-          setError(failureText(err, t, t("unavailable")));
+      void perform().catch((err) => {
+        if (lifetime.signal.aborted) return;
+        onFailure?.();
+        setError(failureText(err, t, t("unavailable")));
       });
     },
     [setError, t],

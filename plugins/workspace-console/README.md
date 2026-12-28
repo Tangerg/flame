@@ -43,7 +43,10 @@ The Dock retains hidden views. **Open terminal** starts the first shell.
 Each new terminal has its own PTY. Use the menu next to the tabs to rename
 or close the selected tab. Use the menu in a pane to change its text size,
 detach or stop its process. Splitting shows two terminals side by side or one
-above the other. Search the current pane with Command+F or Ctrl+Shift+F.
+above the other. When the tabs no longer fit, **All terminals** lists
+their full names. Closing a tab selects the other pane in a split or an
+adjacent tab in a single pane.
+Search the current pane with Command+F or Ctrl+Shift+F.
 Enter and Shift+Enter move between matches. Escape returns to the shell.
 A terminal can detach and reconnect for one minute
 while the view is retained. The process survives a broken socket for the same

@@ -2,7 +2,6 @@ import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
 import {
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -41,6 +40,7 @@ import {
   EmptyState,
   FindBar,
   Form,
+  FormField,
   Dropdown,
   SplitButton,
   Notice,
@@ -99,7 +99,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const visible = useContentVisible();
   const viewport = useRef<HTMLDivElement>(null);
   const address = useRef<HTMLInputElement>(null);
-  const errorId = useId();
   const [entry, setEntry] = useState<AddressEntry>();
   const [stopping, setStopping] = useState(false);
   const stopButton = useRef<HTMLButtonElement>(null);
@@ -245,12 +244,12 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const secondary = primary === "Chrome" ? "WebKit" : "Chrome";
   const otherBrowser = t(secondary === "Chrome" ? "openChrome" : "openWebKit");
   function dismissError() {
-    if (preview) native.clearError();
+    if (native.error) native.clearError();
     else dismissChromeError();
   }
   function history(action: "back" | "forward" | "reload") {
     setEntry(undefined);
-    if (preview) run(preview.perform(action));
+    if (preview) run(() => preview.perform(action));
     else send({ type: action });
   }
   useEffect(() => {
@@ -345,9 +344,17 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
 
   useEffect(() => {
     if (!visible || !ready || entry?.kind !== "queued") return;
-    if (preview) run(preview.perform("navigate", entry.value));
-    else if (!send({ type: "navigate", url: entry.value })) return;
-    setEntry({ ...entry, kind: "submitted" });
+    if (!preview && !send({ type: "navigate", url: entry.value })) return;
+    const request: AddressEntry = { ...entry, kind: "submitted" };
+    setEntry(request);
+    if (preview)
+      run(
+        () => preview.perform("navigate", entry.value),
+        () =>
+          setEntry((current) =>
+            current === request ? { ...entry, kind: "editing" } : current,
+          ),
+      );
   }, [entry, preview, ready, run, send, visible]);
 
   const unreachable = chromeReady && frame?.unreachable;
@@ -375,13 +382,13 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       : null;
   };
 
+  const problem = native.error || (!preview && !unreachable && state?.error);
+  const addressError = entry?.kind === "invalid" && t("invalidAddress");
   const addressField = (
     <Input
       ref={address}
       fullWidth
       aria-label={t("address")}
-      aria-invalid={entry?.kind === "invalid" || undefined}
-      aria-describedby={entry?.kind === "invalid" ? errorId : undefined}
       style={!ready ? { paddingInlineStart: space.s9 } : undefined}
       placeholder={t("enterAddress")}
       inputMode="url"
@@ -400,31 +407,21 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         }
       }}
       value={url}
-      onChange={(event) =>
-        setEntry({ value: event.target.value, kind: "editing" })
-      }
+      onChange={(event) => {
+        if (problem) dismissError();
+        setEntry({ value: event.target.value, kind: "editing" });
+      }}
     />
   );
-  const problem =
-    entry?.kind === "invalid"
-      ? t("invalidAddress")
-      : native.error || (!preview && !unreachable && state?.error);
-  const error = problem && (
-    <p role="alert" id={errorId} style={styles.browserError}>
-      {problem}
-    </p>
-  );
   const launch = (
-    <Form
-      style={styles.browserLaunch}
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit(primary);
-      }}
-    >
-      <div style={styles.launchField}>
-        {addressField}
-        <Icon glyph={Globe} size="sm" style={styles.browserMark} />
+    <div style={styles.launchRow}>
+      <div style={{ flex: "1 1 15rem", minWidth: 0 }}>
+        <FormField error={addressError}>
+          <div style={styles.launchField}>
+            {addressField}
+            <Icon glyph={Globe} size="sm" style={styles.browserMark} />
+          </div>
+        </FormField>
       </div>
       <SplitButton
         type="submit"
@@ -450,14 +447,85 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
       >
         {t(primary === "Chrome" ? "openChrome" : "openWebKit")}
       </SplitButton>
-      {error && <div style={styles.launchError}>{error}</div>}
+    </div>
+  );
+
+  const navigation = (
+    <div style={styles.address}>
+      <div style={styles.addressField}>{addressField}</div>
+      <Button
+        type="submit"
+        size="sm"
+        variant="ghost"
+        isPending={loading}
+        disabled={!url.trim()}
+        style={{ flexShrink: 0, whiteSpace: "nowrap" }}
+      >
+        {t("go")}
+      </Button>
+      <Tooltip.Button
+        ref={stopButton}
+        size="sm"
+        variant="ghost"
+        isIconOnly
+        aria-label={t("close") + " " + engine}
+        onClick={() => setStopping(true)}
+      >
+        <Icon glyph={SquareStop} />
+      </Tooltip.Button>
+    </div>
+  );
+  const addressBar = (
+    <Form
+      style={ready ? { gap: space.s2 } : styles.browserLaunch}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(ready ? engine : primary);
+      }}
+    >
+      {ready ? (
+        <FormField error={addressError}>{navigation}</FormField>
+      ) : (
+        launch
+      )}
+      {problem && (
+        <Notice
+          status="danger"
+          action={{
+            label: t("common.close"),
+            onClick: dismissError,
+            finalFocus: address,
+          }}
+        >
+          {problem}
+        </Notice>
+      )}
     </Form>
   );
 
   return (
     <section aria-label={t("browser")} style={styles.pane}>
+      {ready && addressBar}
+      <DialogPresence>
+        {stopping && ready && (
+          <ConfirmDialog
+            open
+            destructive
+            title={t("close") + " " + engine}
+            description={t("stopBrowser")}
+            confirmLabel={t("close")}
+            cancelLabel={t("common.cancel")}
+            onCancel={() => setStopping(false)}
+            onConfirm={stop}
+            finalFocus={() => stopButton.current ?? address.current}
+          />
+        )}
+      </DialogPresence>
       {ready && (
-        <div style={{ ...styles.toolbar, flexWrap: "nowrap", gap: space.s1 }}>
+        <div style={styles.browserTools}>
+          <bdi style={{ ...styles.secondary, marginInlineEnd: space.s1 }}>
+            {engine}
+          </bdi>
           <Tooltip.Button
             size="sm"
             variant="ghost"
@@ -486,82 +554,12 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
             onClick={() => {
               if (preview && native.page?.loading) {
                 settleAddress(false);
-                run(preview.perform("stop"));
+                run(() => preview.perform("stop"));
               } else history("reload");
             }}
           >
             <Icon glyph={native.page?.loading ? X : RotateRight} />
           </Tooltip.Button>
-          <Form
-            style={styles.address}
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit(engine);
-            }}
-          >
-            <div style={styles.addressField}>{addressField}</div>
-            <Button
-              type="submit"
-              size="sm"
-              variant="ghost"
-              isPending={loading}
-              disabled={!url.trim()}
-              style={{ flexShrink: 0, whiteSpace: "nowrap" }}
-            >
-              {t("go")}
-            </Button>
-          </Form>
-          <Tooltip.Button
-            ref={stopButton}
-            size="sm"
-            variant="ghost"
-            isIconOnly
-            aria-label={t("close") + " " + engine}
-            onClick={() => setStopping(true)}
-          >
-            <Icon glyph={SquareStop} />
-          </Tooltip.Button>
-        </div>
-      )}
-      <DialogPresence>
-        {stopping && ready && (
-          <ConfirmDialog
-            open
-            destructive
-            title={t("close") + " " + engine}
-            description={t("stopBrowser")}
-            confirmLabel={t("close")}
-            cancelLabel={t("common.cancel")}
-            onCancel={() => setStopping(false)}
-            onConfirm={stop}
-            finalFocus={() => stopButton.current ?? address.current}
-          />
-        )}
-      </DialogPresence>
-      {ready && (
-        <div style={styles.browserTools}>
-          <bdi style={{ ...styles.secondary, marginInlineEnd: space.s1 }}>
-            {engine}
-          </bdi>
-          {error && (
-            <>
-              {error}
-              {entry?.kind !== "invalid" && (
-                <Tooltip.Button
-                  size="sm"
-                  isIconOnly
-                  variant="ghost"
-                  aria-label={t("dismissError")}
-                  onClick={() => {
-                    dismissError();
-                    address.current?.focus();
-                  }}
-                >
-                  <Icon glyph={X} />
-                </Tooltip.Button>
-              )}
-            </>
-          )}
           {hasPage && (
             <>
               {preview && (
@@ -606,7 +604,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                 aria-label={t("previewSelection")}
                 onClick={(event) => {
                   snapshotTrigger.current = event.currentTarget;
-                  if (preview) run(preview.perform("selection"));
+                  if (preview) run(() => preview.perform("selection"));
                   else if (frame)
                     send({ type: "selection", document: frame.document });
                 }}
@@ -621,7 +619,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
                   aria-label={t("screenshot")}
                   onClick={(event) => {
                     snapshotTrigger.current = event.currentTarget;
-                    if (preview) run(preview.perform("screenshot"));
+                    if (preview) run(() => preview.perform("screenshot"));
                     else if (frame) {
                       setFeedback("");
                       setSnapshot({
@@ -685,7 +683,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
             }}
             status={noMatch ? t("common.noMatches") : ""}
             onMove={() => {
-              if (query) run(preview.perform("find", query));
+              if (query) run(() => preview.perform("find", query));
             }}
             onClose={() => {
               setSearching(false);
@@ -714,6 +712,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         style={{
           ...styles.screen,
           display: visible ? "grid" : "none",
+          overflow: ready ? "hidden" : "auto",
           position: "relative",
           cursor: picking ? "crosshair" : "auto",
           touchAction: ready ? "none" : undefined,
@@ -849,7 +848,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           );
         }}
       >
-        {!ready && launch}
+        {!ready && addressBar}
         {chromeReady && hasPage && (
           <textarea
             key={frame?.document}
@@ -879,23 +878,18 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           />
         )}
         {unreachable && (
-          <div role="alert">
-            <EmptyState
-              icon={Globe}
-              title={t("pageFailed")}
-              action={
-                <Button
-                  size="sm"
-                  variant="tertiary"
-                  isPending={loading}
-                  disabled={!url.trim()}
-                  onClick={() => submit(engine)}
-                >
-                  {t("common.retry")}
-                </Button>
-              }
-            />
-          </div>
+          <Notice
+            status="danger"
+            action={{
+              label: t("common.retry"),
+              isPending: loading,
+              disabled: !url.trim(),
+              onClick: () => submit(engine),
+              finalFocus: address,
+            }}
+          >
+            {t("pageFailed")}
+          </Notice>
         )}
         {chromeReady && hasPage && frame && (
           <img

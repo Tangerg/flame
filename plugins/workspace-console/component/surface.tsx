@@ -69,7 +69,6 @@ export const styles = {
     color: color.foreground,
   },
   address: {
-    flex: 1,
     minWidth: 0,
     display: "flex",
     alignItems: "center",
@@ -77,17 +76,17 @@ export const styles = {
   },
   addressField: { flex: 1, minWidth: 0 },
   browserLaunch: {
-    width: "min(100%, 27rem)",
-    display: "flex",
-    position: "relative",
-    alignItems: "center",
-    gap: space.s2,
-    marginBlockEnd: space.s16,
+    width: "min(100%, 30rem)",
+    gap: space.s3,
+    padding: space.s1,
+    marginBlockEnd: space.s12,
   },
-  launchError: {
-    position: "absolute",
-    top: "100%",
-    paddingBlockStart: space.s2,
+  launchRow: {
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "flex-end",
+    flexWrap: "wrap",
+    gap: space.s2,
   },
   browserMark: {
     position: "absolute",
@@ -96,7 +95,6 @@ export const styles = {
     color: color.muted,
   },
   launchField: {
-    flex: 1,
     minWidth: 0,
     display: "flex",
     position: "relative",
@@ -113,12 +111,6 @@ export const styles = {
     display: "grid",
     gap: space.s0_5,
     paddingBlock: space.s1,
-  },
-  browserError: {
-    color: color.dangerSoftForeground,
-    fontSize: fontSize.uiSm,
-    margin: 0,
-    overflowWrap: "anywhere",
   },
   secondary: { color: color.foregroundFaint, fontSize: fontSize.uiSm },
   start: {

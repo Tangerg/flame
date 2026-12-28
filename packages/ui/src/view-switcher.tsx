@@ -1,0 +1,147 @@
+import { ChevronDown } from "@flame/icons/react";
+import * as stylex from "@stylexjs/stylex";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Dropdown } from "./dropdown";
+import { Icon } from "./font-scale";
+import { Label } from "./menu-text";
+import { ScrollShadow } from "./scroll-shadow";
+import { ToggleButton, ToggleButtonGroup } from "./toggle-button";
+import { space } from "./tokens.stylex";
+import { Tooltip } from "./tooltip";
+
+const styles = stylex.create({
+  root: { display: "flex", flex: 1, minWidth: 0, alignItems: "center" },
+  viewport: { minWidth: 0, flex: 1, scrollPaddingInline: space.s4 },
+  strip: { width: "max-content", padding: space.s1, display: "flex" },
+  title: {
+    minWidth: 0,
+    maxWidth: "16ch",
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+  },
+  fits: {
+    display: {
+      default: null,
+      ':not(:focus):not([aria-expanded="true"])': "none",
+    },
+  },
+});
+
+export function ViewSwitcher({
+  label,
+  allLabel,
+  items,
+  value,
+  onValueChange,
+}: {
+  label: string;
+  allLabel: string;
+  items: readonly { value: string; label: string; status?: ReactNode }[];
+  value: string;
+  onValueChange(value: string): void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const selected = useRef<HTMLButtonElement>(null);
+  const [overflow, setOverflow] = useState(false);
+
+  function choose([next]: Iterable<string>) {
+    if (next !== undefined) onValueChange(next);
+  }
+
+  useLayoutEffect(() => {
+    const container = root.current!;
+    const content = strip.current!;
+    const scroller = viewport.current!;
+    const measure = () => {
+      if (!container.clientWidth) return;
+      setOverflow(content.offsetWidth > container.clientWidth);
+      const focused = content.ownerDocument.activeElement;
+      const target =
+        focused && content.contains(focused) ? focused : selected.current;
+      target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    observer.observe(content);
+    observer.observe(scroller);
+    measure();
+    return () => observer.disconnect();
+  }, [value]);
+
+  return (
+    <div ref={root} {...stylex.props(styles.root)}>
+      <ScrollShadow
+        ref={viewport}
+        hideScrollBar
+        orientation="horizontal"
+        size={14}
+        {...stylex.props(styles.viewport)}
+      >
+        <div ref={strip} {...stylex.props(styles.strip)}>
+          <ToggleButtonGroup
+            aria-label={label}
+            isDetached
+            disallowEmptySelection
+            size="sm"
+            value={[value]}
+            onValueChange={choose}
+          >
+            {items.map((item) => (
+              <ToggleButton
+                key={item.value}
+                ref={item.value === value ? selected : undefined}
+                variant="ghost"
+                value={item.value}
+                title={item.label}
+              >
+                <bdi {...stylex.props(styles.title)}>{item.label}</bdi>
+                {item.status}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+        </div>
+      </ScrollShadow>
+      <Dropdown>
+        <Tooltip.Button
+          aria-label={allLabel}
+          size="sm"
+          variant="ghost"
+          isIconOnly
+          {...stylex.props(!overflow && styles.fits)}
+        >
+          <Icon glyph={ChevronDown} />
+        </Tooltip.Button>
+        <Dropdown.Popover
+          placement="bottom end"
+          offset={6}
+          finalFocus={() => (overflow ? true : selected.current)}
+        >
+          <Dropdown.Menu
+            aria-label={allLabel}
+            selectionMode="single"
+            selectedKeys={[value]}
+            onSelectionChange={choose}
+          >
+            {items.map((item) => (
+              <Dropdown.Item
+                key={item.value}
+                id={item.value}
+                textValue={item.label}
+                onAfterClose={() => selected.current?.focus()}
+              >
+                <Label>
+                  <bdi>{item.label}</bdi>
+                </Label>
+                {item.status}
+                <Dropdown.ItemIndicator placement="end" />
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
+    </div>
+  );
+}

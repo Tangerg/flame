@@ -187,6 +187,7 @@ export { PinnedList } from "./pinned-list";
 export { SelectionBar } from "./selection-bar";
 export { PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";
+export { ViewSwitcher } from "./view-switcher";
 export { PageLinks, pageRanges, type PageLinksProps } from "./page-links";
 export { isSamePassage, passageAt, passageText, type Passage } from "./passage";
 export { PassageReader, type PassageReaderProps } from "./passage-reader";

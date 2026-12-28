@@ -118,9 +118,15 @@ captured link:
   End control and try to start again to see a refusal. With `state=answer`,
   decline the request and look up the answer. Neither scenario runs code
   or connects to a desktop.
-- `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs,
-  split panes and renaming. Use `state=dock-browser&target=http://localhost:4174`
-  to open the address from the terminal. Lab cannot start a shell or browser.
+- `/lab/fixture.html?fixture=workspace&state=dock-terminal` for terminal tabs.
+  In a narrow Dock, add tabs until **All terminals** appears. Select the
+  first tab from the menu and rename it. Split the view and close a tab.
+  The other pane should stay open. Widen the Dock with
+  the menu open, then press Escape to return to the selected tab.
+  Use `state=dock-browser&target=http://localhost:4174` to open the address
+  from the terminal. Try an invalid address, then a local one. Lab cannot
+  start a shell or browser. Close the connection error and check that the
+  address is ready to edit.
 - `/lab/fixture.html?fixture=workspace&state=project-home` to edit project
   instructions, rename, archive and restore the project. Use
   `&agent-state=question` to follow a pending question into the session and
