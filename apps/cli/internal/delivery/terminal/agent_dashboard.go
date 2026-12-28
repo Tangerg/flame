@@ -39,7 +39,7 @@ type agentDashboard struct {
 	reviewOpenings  func()
 	review          func()
 	openingReview   *agentReviewTarget
-	stopRun         func(conversation.Session, protocol.CancelRunRequest)
+	stopRun         func(conversation.Card, protocol.CancelRunRequest)
 	notices         notices
 
 	theme            kit.Theme
@@ -71,7 +71,7 @@ func (a *app) showDashboard() {
 	if a.runtime.SupportsFeature(protocol.FeatureGit) {
 		d.chooseWorktree = func() { a.chooseAgentWorktree(d) }
 	}
-	d.stopRun = func(session conversation.Session, request protocol.CancelRunRequest) {
+	d.stopRun = func(session conversation.Card, request protocol.CancelRunRequest) {
 		active := func() bool {
 			if current, ok := b.pane.stopTarget(session); !ok || current != request {
 				return false
@@ -99,7 +99,7 @@ func (a *app) showDashboard() {
 
 // The selected row and its preview can refresh at different times. A Stop
 // belongs to the Run the user saw, including its original history.
-func (s *sessionCenterPane) stopTarget(session conversation.Session) (protocol.CancelRunRequest, bool) {
+func (s *sessionCenterPane) stopTarget(session conversation.Card) (protocol.CancelRunRequest, bool) {
 	if s.preview == nil || s.preview.view.Info.Key() != session.Key() {
 		return protocol.CancelRunRequest{}, false
 	}
@@ -112,9 +112,9 @@ func (b *sessionBrowser) dashboardOpen() bool {
 	return b.dialog != nil && b.dialog.Open() && b.pane.dashboard != nil
 }
 
-func (s *sessionCenterPane) selectAgent(selected conversation.Session, changed bool) {
+func (s *sessionCenterPane) selectAgent(selected conversation.Card, changed bool) {
 	d := s.dashboard
-	if d.openingReview != nil && !d.openingReview.matches(selected.SessionInfo) {
+	if d.openingReview != nil && !d.openingReview.matches(selected.SessionCard) {
 		d.openingReview = nil
 	}
 	if d.previewWorkspace != selected.Workspace.Path {
@@ -146,8 +146,8 @@ func dashboardPriority(status protocol.SessionStatus) int {
 	}
 }
 
-func (s *sessionCenterPane) sortAgents(rows []conversation.Session) {
-	slices.SortStableFunc(rows, func(a, b conversation.Session) int {
+func (s *sessionCenterPane) sortAgents(rows []conversation.Card) {
+	slices.SortStableFunc(rows, func(a, b conversation.Card) int {
 		if s.dashboard.byWorkspace && a.Workspace.Path != b.Workspace.Path {
 			return strings.Compare(a.Workspace.Path, b.Workspace.Path)
 		}
@@ -167,11 +167,11 @@ func (s *sessionCenterPane) sortAgents(rows []conversation.Session) {
 func (s *sessionCenterPane) showOpening(id string, message authoring.Message) {
 	s.dashboard.openingLabels[id] = promptLabel(message)
 	// The catalog event can arrive before the dispatch receipt supplies the label.
-	if slices.ContainsFunc(s.catalog.items, func(session conversation.Session) bool { return session.ID == id }) {
+	if slices.ContainsFunc(s.catalog.items, func(session conversation.Card) bool { return session.ID == id }) {
 		s.refreshRows()
 	}
 }
 
-func (d *agentDashboard) title(session conversation.Session) string {
-	return displayTitle(session, d.openingLabels[session.ID], promptLabel(d.unsent(session.ID)))
+func (d *agentDashboard) title(session conversation.Card) string {
+	return displayTitle(session.Title, d.openingLabels[session.ID], promptLabel(d.unsent(session.ID)))
 }

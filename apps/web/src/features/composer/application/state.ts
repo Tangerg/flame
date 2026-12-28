@@ -139,5 +139,5 @@ export interface ComposerStatePort {
   recallPreviousHistory(): boolean;
   recallNextHistory(): boolean;
   useUnassignedModel(): SessionModel | undefined;
-  useSetUnassignedModel(): (model: SessionModel) => void;
+  useSetUnassignedModel(): (model: SessionModel | undefined) => void;
 }

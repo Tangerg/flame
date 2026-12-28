@@ -3633,7 +3633,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["allowed", "gates", "mode", "version"]),
   Preferences: object({
     favorite: flag(),
-    version: text(),
+    version: allOf([text(), minLength(1)]),
   }, ["favorite", "version"]),
   Preview: object({
     condition: text(),
@@ -4646,17 +4646,18 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   SessionCard: object({
     activeRootId: text(),
     activity: ref(() => CHECKS.SessionStatus),
+    defaults: ref(() => CHECKS.SessionDefaults),
     hasFailedChild: flag(),
     lastRootId: text(),
     lastRootOutcome: ref(() => CHECKS.Outcome),
     openRequests: integer(),
     preferences: ref(() => CHECKS.Preferences),
     session: ref(() => CHECKS.Session),
-  }, ["activity", "hasFailedChild", "openRequests", "preferences", "session"]),
+  }, ["activity", "defaults", "hasFailedChild", "openRequests", "preferences", "session"]),
   SessionDefaults: object({
-    maxModelCalls: integer(),
+    maxModelCalls: allOf([integer(), minimum("1")]),
     model: ref(() => CHECKS.SessionModel),
-    version: text(),
+    version: allOf([text(), minLength(1)]),
   }, ["version"]),
   SessionDestination: object({
     isolated: flag(),
@@ -4674,8 +4675,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     annotationCount: text(),
     card: ref(() => CHECKS.SessionCard),
     current: ref(() => CHECKS.Current),
-    defaults: ref(() => CHECKS.SessionDefaults),
-  }, ["annotationCount", "card", "current", "defaults"]),
+  }, ["annotationCount", "card", "current"]),
   SessionKey: object({
     historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4705,7 +4705,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   SetFavoriteRequest: object({
     favorite: flag(),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    version: text(),
+    version: allOf([text(), minLength(1)]),
   }, ["favorite", "sessionId", "version"]),
   SetHookTrustRequest: object({
     trusted: flag(),
@@ -4736,7 +4736,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
   }, ["catalogId", "installationId", "release", "version"]),
   SetSessionDefaultsRequest: object({
-    maxModelCalls: anyOf([integer(), literal(null)]),
+    maxModelCalls: anyOf([allOf([integer(), minimum("1")]), literal(null)]),
     model: anyOf([ref(() => CHECKS.SessionModel), literal(null)]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     version: allOf([text(), minLength(1)]),

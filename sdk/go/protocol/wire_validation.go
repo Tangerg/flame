@@ -79,7 +79,7 @@ func validateWireValue(value reflect.Value, path jsontext.Pointer, members WireM
 	case reflect.Struct:
 		for _, field := range WireFields(value.Type()) {
 			if object.present(field.Name) {
-				child := wireMemberValue(value, field.GoName)
+				child := field.value(value)
 				name := path.AppendToken(field.Name)
 				fields = append(fields, validateWireValue(child, name, members)...)
 			}
@@ -141,17 +141,15 @@ func (o wireObject) field(path string) reflect.Value {
 		if !found {
 			return reflect.Value{}
 		}
-		current = wireMemberValue(current, field.GoName)
+		current = field.value(current)
 	}
 	return current
 }
 
-func wireMemberValue(object reflect.Value, name string) reflect.Value {
-	v := object.FieldByName(name)
-	if v.CanInterface() {
-		if patch, ok := v.Interface().(wirePatch); ok {
-			return reflect.ValueOf(patch.patchValue())
-		}
+func (field WireField) value(object reflect.Value) reflect.Value {
+	v := object.FieldByName(field.GoName)
+	if field.patch {
+		return reflect.ValueOf(v.Interface().(wirePatch).patchValue())
 	}
 	return v
 }

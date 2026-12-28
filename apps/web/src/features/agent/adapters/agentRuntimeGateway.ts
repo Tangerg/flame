@@ -56,7 +56,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     const session = await this.#sessionMutations.settle((signal) =>
       client.sessions.create({ workspaceId, model, ...(projectId ? { projectId } : {}) }, signal),
     );
-    return runtimeSessionSummary(client, session);
+    return runtimeSessionSummary(client, session.card);
   }
 
   loadSessionSummary(sessionId: string, signal?: AbortSignal) {

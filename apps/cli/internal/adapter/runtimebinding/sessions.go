@@ -13,10 +13,6 @@ import (
 )
 
 func (r *Connection) ListSessions(ctx context.Context, query conversation.SessionQuery) (conversation.SessionPage, error) {
-	query, err := query.Normalize()
-	if err != nil {
-		return conversation.SessionPage{}, err
-	}
 	limit := query.PageSize.Rows()
 	request := protocol.ListSessionsRequest{
 		PageQuery: protocol.PageQuery{Limit: &limit, Cursor: query.Cursor},
@@ -26,10 +22,11 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 	}
 	var selected workspace.Binding
 	if query.Workspace != "" {
-		selected, err = r.Resolve(ctx, query.Workspace)
+		resolved, err := r.Resolve(ctx, query.Workspace)
 		if err != nil {
 			return conversation.SessionPage{}, err
 		}
+		selected = resolved
 		request.WorkspaceID = selected.ID
 	}
 	page, err := r.client.ListSessions(ctx, request)
@@ -46,7 +43,7 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 	if err := pages.Advance(page.NextCursor); err != nil {
 		return conversation.SessionPage{}, runtimeContractViolation("list sessions: %v", err)
 	}
-	result := conversation.SessionPage{Items: make([]conversation.Session, 0, len(page.Data)), NextCursor: page.NextCursor}
+	result := conversation.SessionPage{Items: make([]conversation.Card, 0, len(page.Data)), NextCursor: page.NextCursor}
 	byID := make(map[string]workspace.Binding)
 	if selected.ID != "" {
 		byID[selected.ID] = selected
@@ -72,11 +69,11 @@ func (r *Connection) ListSessions(ctx context.Context, query conversation.Sessio
 			}
 			byID[value.WorkspaceID] = bound
 		}
-		result.Items = append(result.Items, conversation.Session{
-			SessionInfo: protocol.SessionInfo{SessionCard: value}, Workspace: byID[value.WorkspaceID],
+		result.Items = append(result.Items, conversation.Card{
+			SessionCard: value, Workspace: byID[value.WorkspaceID],
 		})
 	}
-	if err := requireUniqueIdentities("list sessions", result.Items, func(value conversation.Session) string {
+	if err := requireUniqueIdentities("list sessions", result.Items, func(value conversation.Card) string {
 		return value.ID
 	}); err != nil {
 		return conversation.SessionPage{}, err
@@ -108,8 +105,8 @@ func (r *Connection) SetFavorite(ctx context.Context, request protocol.SetFavori
 	if err != nil {
 		return protocol.Preferences{}, err
 	}
-	if saved == nil || saved.Version == "" || saved.Favorite != request.Favorite {
-		return protocol.Preferences{}, runtimeContractViolation("set favorite returned invalid preferences")
+	if saved.Favorite != request.Favorite {
+		return protocol.Preferences{}, runtimeContractViolation("the returned favorite differs from the requested choice")
 	}
 	return *saved, nil
 }
@@ -130,21 +127,18 @@ func (r *Connection) SetSessionDefaults(ctx context.Context, request protocol.Se
 	if err != nil {
 		return protocol.SessionDefaults{}, err
 	}
-	if saved == nil || saved.Version == "" {
-		return protocol.SessionDefaults{}, runtimeContractViolation("session defaults have no version")
-	}
 	return *saved, nil
 }
 
-func (r *Connection) sessionInfo(ctx context.Context, id string) (*protocol.SessionInfo, error) {
+func (r *Connection) sessionInfo(ctx context.Context, id string) (conversation.Session, error) {
 	current, err := r.client.GetSession(ctx, protocol.GetSessionRequest{SessionID: id})
 	if err != nil {
-		return nil, err
+		return conversation.Session{}, err
 	}
-	if current == nil || current.ID != id {
-		return nil, runtimeContractViolation("session lookup did not return %q", id)
+	if current.ID != id {
+		return conversation.Session{}, runtimeContractViolation("session lookup did not return %q", id)
 	}
-	return current, nil
+	return conversation.SessionOf(*current), nil
 }
 
 // Activity belongs to the Session. Its workspace need not be reachable.
@@ -165,7 +159,8 @@ func (r *Connection) ReadSessionInfo(ctx context.Context, sessionID string) (con
 	if err != nil {
 		return conversation.Session{}, err
 	}
-	return conversation.Session{SessionInfo: *current, Workspace: bound}, nil
+	current.Workspace = bound
+	return current, nil
 }
 
 func (r *Connection) UpdateSession(ctx context.Context, input conversation.UpdateSession) (protocol.Session, error) {

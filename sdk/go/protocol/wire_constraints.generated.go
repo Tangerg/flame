@@ -150,6 +150,11 @@ func (s SetSessionDefaultsRequest) validateWire(object wireObject) []FieldError 
 		maxLength("sessionId", s.SessionID, 256),
 		nonEmptyText("version", s.Version),
 	)
+	if s.MaxModelCalls.value != nil {
+		violations.add(
+			positiveNumber("maxModelCalls", *s.MaxModelCalls.value),
+		)
+	}
 	return violations
 }
 
@@ -159,6 +164,7 @@ func (s SetFavoriteRequest) validateWire(object wireObject) []FieldError {
 		nonEmptyText("sessionId", s.SessionID),
 		identity("sessionId", s.SessionID),
 		maxLength("sessionId", s.SessionID, 256),
+		nonEmptyText("version", s.Version),
 	)
 	return violations
 }
@@ -3327,6 +3333,27 @@ func (s SessionModel) validateWire(object wireObject) []FieldError {
 		violations.add(
 			identity("reasoningEffort", s.ReasoningEffort),
 			maxLength("reasoningEffort", s.ReasoningEffort, 32),
+		)
+	}
+	return violations
+}
+
+func (p Preferences) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("version", p.Version),
+	)
+	return violations
+}
+
+func (s SessionDefaults) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("version", s.Version),
+	)
+	if object.present("maxModelCalls") {
+		violations.add(
+			positiveNumber("maxModelCalls", s.MaxModelCalls),
 		)
 	}
 	return violations

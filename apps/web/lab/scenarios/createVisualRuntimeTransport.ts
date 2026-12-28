@@ -268,6 +268,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
             isolated: false,
           },
           activity: root.status === "finished" ? "idle" : root.status,
+          defaults: { version: "visual-defaults-" + id },
           preferences: { version: "visual-preference-" + id, favorite: false },
           openRequests: snapshot.requests?.length ?? 0,
           hasFailedChild: false,
@@ -288,7 +289,6 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
           session.activity === "idle" ? { condition: "visual-start" } : { reason: "session_busy" },
         unresolved: unresolvedEffects(snapshot.items),
       },
-      defaults: { version: "visual-defaults-" + id },
     } satisfies SessionInfo;
   },
   "items.get": (params, { snapshot }) =>
@@ -634,7 +634,6 @@ export function createVisualRuntimeTransport(
         return worktrees.reply({
           card,
           annotationCount: "0",
-          defaults: { version: "visual-defaults-" + card.session.id },
           current: {
             policy: visualMode(approval),
             start: { condition: "visual-start" },

@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -31,10 +30,10 @@ type sessionCenterPane struct {
 	queue      *workbench.Queue
 	needsInput func(string, protocol.SessionStatus) bool
 	unsent     func(id string) authoring.Message
-	picker     *picker[conversation.Session]
+	picker     *picker[sessionRow]
 	catalog    sessionCatalog
 	// untouched reports a session with nothing to return to.
-	untouched     func(conversation.Session) bool
+	untouched     func(conversation.Card) bool
 	previewID     string
 	preview       *sessionPreview
 	previewFailed error
@@ -51,9 +50,9 @@ type sessionCenterPane struct {
 	several        bool
 	dismiss        func()
 	loadMore       func()
-	toggleFavorite func(conversation.Session)
-	rename         func(conversation.Session)
-	delete         func(conversation.Session)
+	toggleFavorite func(conversation.Card)
+	rename         func(conversation.Card)
+	delete         func(conversation.Card)
 }
 
 func (s *sessionCenterPane) tell(message string) { s.show(newNotice(message)) }
@@ -78,29 +77,50 @@ func sessionKeys() *keymap.Map {
 	return keys
 }
 
-func (s *sessionCenterPane) rows(open func(conversation.Session)) pickerConfig[conversation.Session] {
-	return pickerConfig[conversation.Session]{
+// Only a session row has a card. Workspace headings and gaps stay in the picker.
+type sessionRow struct {
+	card    *conversation.Card
+	heading string
+}
+
+func (r sessionRow) key() string {
+	if r.card == nil {
+		return r.heading
+	}
+	return r.card.ID
+}
+
+func chosenSession(row sessionRow, shown bool) (conversation.Card, bool) {
+	if !shown || row.card == nil {
+		return conversation.Card{}, false
+	}
+	return *row.card, true
+}
+
+func (s *sessionCenterPane) rows(open func(conversation.Card)) pickerConfig[sessionRow] {
+	return pickerConfig[sessionRow]{
 		placeholder: "search sessions",
-		key:         func(session conversation.Session) string { return cmp.Or(session.ID, session.Title) },
-		label: func(session conversation.Session) string {
-			if session.Preferences.Favorite {
-				return "* " + s.title(session)
+		key:         sessionRow.key,
+		label: func(row sessionRow) string {
+			title := s.title(*row.card)
+			if row.card.Preferences.Favorite {
+				return "* " + title
 			}
-			return s.title(session)
+			return title
 		},
-		detail:    s.detail,
-		indicator: s.indicator,
-		heading:   func(session conversation.Session) (string, bool) { return session.Title, session.ID == "" },
+		detail:    func(row sessionRow) string { return s.detail(*row.card) },
+		indicator: func(row sessionRow) text.Line { return s.indicator(*row.card) },
+		heading:   func(row sessionRow) (string, bool) { return row.heading, row.card == nil },
 		empty: func() string {
 			if s.catalog.traversal.Cursor() != "" {
 				return "No matches among the loaded sessions"
 			}
 			return ""
 		},
-		choose: open,
-		source: func(_ context.Context, query string, deliver func(base.Matches[conversation.Session])) {
+		choose: func(row sessionRow) { open(*row.card) },
+		source: func(_ context.Context, query string, deliver func(base.Matches[sessionRow])) {
 			rows, pattern := s.matches(query)
-			deliver(base.Matches[conversation.Session]{Items: rows, Pattern: pattern})
+			deliver(base.Matches[sessionRow]{Items: rows, Pattern: pattern})
 		},
 	}
 }
@@ -113,14 +133,14 @@ func (s *sessionCenterPane) watch() {
 	})
 }
 
-func (s *sessionCenterPane) title(session conversation.Session) string {
+func (s *sessionCenterPane) title(session conversation.Card) string {
 	if s.dashboard != nil {
 		return s.dashboard.title(session)
 	}
-	return displayTitle(session, promptLabel(s.unsent(session.ID)))
+	return displayTitle(session.Title, promptLabel(s.unsent(session.ID)))
 }
 
-func (s *sessionCenterPane) detail(session conversation.Session) string {
+func (s *sessionCenterPane) detail(session conversation.Card) string {
 	place, when := "", compactRelativeAge(session.LastActivityAt)
 	if s.several && !s.grouped {
 		place = workspaceName(displayWorkspace(session.Workspace))
@@ -139,7 +159,7 @@ func (s *sessionCenterPane) detail(session conversation.Session) string {
 	return joinStatusLabels(notableState(session), queued, drafted, place, when)
 }
 
-func (s *sessionCenterPane) indicator(session conversation.Session) text.Line {
+func (s *sessionCenterPane) indicator(session conversation.Card) text.Line {
 	dot, style := s.theme.Glyphs.Taken, s.theme.Accent
 	switch session.Activity {
 	case protocol.SessionStatusWaiting:
@@ -172,7 +192,7 @@ func (s *sessionCenterPane) refreshRows() {
 	s.picker.Refresh()
 	next := row
 	for i := range list.Shown() {
-		if session, _ := list.At(i); session.ID == selected.ID {
+		if session, _ := list.At(i); session.key() == selected.key() {
 			next = i
 			break
 		}
@@ -191,7 +211,7 @@ type sessionFilter struct {
 	key, value string
 }
 
-func (s *sessionCenterPane) matches(query string) ([]conversation.Session, string) {
+func (s *sessionCenterPane) matches(query string) ([]sessionRow, string) {
 	var pattern []string
 	var filters []sessionFilter
 	for word := range strings.FieldsSeq(query) {
@@ -216,46 +236,36 @@ func (s *sessionCenterPane) matches(query string) ([]conversation.Session, strin
 		rows = slices.Clone(s.catalog.items)
 	}
 	for _, filter := range filters {
-		rows = slices.DeleteFunc(rows, func(session conversation.Session) bool {
+		rows = slices.DeleteFunc(rows, func(session conversation.Card) bool {
 			return !s.matchesFilter(session, filter)
 		})
 	}
-	s.several = slices.ContainsFunc(rows, func(session conversation.Session) bool {
+	s.several = slices.ContainsFunc(rows, func(session conversation.Card) bool {
 		return session.Workspace.Path != rows[0].Workspace.Path
 	})
 	if d := s.dashboard; d != nil {
 		s.sortAgents(rows)
-		if s.grouped = d.byWorkspace && len(pattern) == 0; s.grouped {
-			rows = underWorkspaces(rows)
-		}
+		s.grouped = d.byWorkspace && len(pattern) == 0
 	}
-	return rows, strings.Join(pattern, " ")
+	choices := make([]sessionRow, 0, len(rows))
+	for i := range rows {
+		if s.grouped && (i == 0 || rows[i].Workspace.Path != rows[i-1].Workspace.Path) {
+			if i > 0 {
+				choices = append(choices, sessionRow{})
+			}
+			choices = append(choices, sessionRow{heading: displayWorkspace(rows[i].Workspace)})
+		}
+		choices = append(choices, sessionRow{card: &rows[i]})
+	}
+	return choices, strings.Join(pattern, " ")
 }
 
 // listed are the loaded sessions that somebody may want back.
-func (s *sessionCenterPane) listed() []conversation.Session {
+func (s *sessionCenterPane) listed() []conversation.Card {
 	return slices.DeleteFunc(slices.Clone(s.catalog.items), s.untouched)
 }
 
-// underWorkspaces puts a heading above the sessions of each workspace. A
-// session without an ID is one.
-func underWorkspaces(sessions []conversation.Session) []conversation.Session {
-	var rows []conversation.Session
-	for i, session := range sessions {
-		if i == 0 || session.Workspace.Path != sessions[i-1].Workspace.Path {
-			if i > 0 {
-				rows = append(rows, conversation.Session{})
-			}
-			var heading conversation.Session
-			heading.Title = displayWorkspace(session.Workspace)
-			rows = append(rows, heading)
-		}
-		rows = append(rows, session)
-	}
-	return rows
-}
-
-func (s *sessionCenterPane) matchesFilter(session conversation.Session, filter sessionFilter) bool {
+func (s *sessionCenterPane) matchesFilter(session conversation.Card, filter sessionFilter) bool {
 	contains := func(value string) bool { return strings.Contains(strings.ToLower(value), filter.value) }
 	switch filter.key {
 	case "a":
@@ -279,7 +289,7 @@ func (s *sessionCenterPane) act(action keymap.Action) bool {
 		s.loadMore()
 		return true
 	}
-	session, shown := s.picker.List().PresentedCurrent()
+	session, shown := chosenSession(s.picker.List().PresentedCurrent())
 	if !shown {
 		return true
 	}
@@ -299,7 +309,7 @@ func (s *sessionCenterPane) hints() []keyHint {
 		return keyHint{key: firstKey(s.keys, action), label: label, action: action}
 	}
 	var hints []keyHint
-	if session, ok := s.picker.visibleChoice(); ok {
+	if session, ok := chosenSession(s.picker.visibleChoice()); ok {
 		favorite := "favorite"
 		if session.Preferences.Favorite {
 			favorite = "unfavorite"
@@ -314,14 +324,14 @@ func (s *sessionCenterPane) hints() []keyHint {
 
 // standing is what a session means to the user. One whose queue rests waits for
 // them as much as one with a question.
-func (s *sessionCenterPane) standing(session conversation.Session) protocol.SessionStatus {
+func (s *sessionCenterPane) standing(session conversation.Card) protocol.SessionStatus {
 	if s.needsInput(session.ID, session.Activity) {
 		return protocol.SessionStatusWaiting
 	}
 	return session.Activity
 }
 
-func agentState(session conversation.Session) string {
+func agentState(session conversation.Card) string {
 	if session.Activity == protocol.SessionStatusIdle && session.LastEnding() != "" {
 		return conversation.Ending(session.LastEnding())
 	}
@@ -330,7 +340,7 @@ func agentState(session conversation.Session) string {
 
 // notableState leaves out settled agents, which need no word. The others must
 // not depend on the color of their dot.
-func notableState(session conversation.Session) string {
+func notableState(session conversation.Card) string {
 	switch state := agentState(session); state {
 	case string(protocol.SessionStatusIdle), string(runoutcome.Completed):
 		return ""

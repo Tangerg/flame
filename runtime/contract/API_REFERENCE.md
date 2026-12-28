@@ -4,7 +4,7 @@
 > declarations to change this reference. The adjacent JSON files carry the
 > machine-readable contract.
 
-Protocol `flame.rpc.7de76dfcf31b11261cd501a0f41398a4b97ccdcb8555101af614efe54fba103c` · 131 methods
+Protocol `flame.rpc.3f5ab4a58f1a2e5500415b877d84e1a586c2fdedf143bb2c55c8ccdd3eef03cb` · 131 methods
 
 ## Methods
 
@@ -634,10 +634,14 @@ TypeScript validator from this single registry projection.
 | `SessionModel` | `model` | `maxLength(256)` |
 | `SessionModel` | `reasoningEffort` | `identity` |
 | `SessionModel` | `reasoningEffort` | `maxLength(32)` |
+| `Preferences` | `version` | `nonEmpty` |
+| `SessionDefaults` | `version` | `nonEmpty` |
+| `SessionDefaults` | `maxModelCalls` | `positive` |
 | `SetSessionDefaultsRequest` | `sessionId` | `nonEmpty` |
 | `SetSessionDefaultsRequest` | `sessionId` | `identity` |
 | `SetSessionDefaultsRequest` | `sessionId` | `maxLength(256)` |
 | `SetSessionDefaultsRequest` | `version` | `nonEmpty` |
+| `SetSessionDefaultsRequest` | `maxModelCalls` | `positive` |
 | `UpdateSessionRequest` | `sessionId` | `nonEmpty` |
 | `UpdateSessionRequest` | `sessionId` | `identity` |
 | `UpdateSessionRequest` | `sessionId` | `maxLength(256)` |

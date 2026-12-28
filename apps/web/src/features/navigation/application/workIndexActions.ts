@@ -53,7 +53,7 @@ export function useWorkIndexActions(): WorkIndexActions {
       startSessionInFolder: (folder, projectId) => start({ place: { folder, projectId } }),
       startSessionLike: (session) => {
         start({ place: sessionPlace(session) });
-        if (session.defaults?.model) setModel(session.defaults.model);
+        setModel(session.defaults.model);
       },
       addFolder: () =>
         directory.choose({

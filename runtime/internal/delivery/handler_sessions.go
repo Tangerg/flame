@@ -234,9 +234,6 @@ func (s *handler) commitSessionDefaults(ctx context.Context, in protocol.SetSess
 		if value == nil {
 			limit = new(int64)
 		} else {
-			if *value <= 0 {
-				return protocol.ErrInvalidParams
-			}
 			limit = value
 		}
 	}
@@ -343,7 +340,13 @@ func presentSession(entry sessions.CatalogEntry) protocol.Session {
 }
 
 func presentCard(entry sessions.Card) protocol.SessionCard {
-	card := protocol.SessionCard{Session: presentSession(entry.CatalogEntry), Preferences: protocol.Preferences(entry.Preferences), Activity: protocol.SessionStatus(entry.Activity), HasFailedChild: entry.HasFailedChild}
+	card := protocol.SessionCard{
+		Session:        presentSession(entry.CatalogEntry),
+		Preferences:    protocol.Preferences(entry.Preferences),
+		Defaults:       presentDefaults(entry.Session.Defaults()),
+		Activity:       protocol.SessionStatus(entry.Activity),
+		HasFailedChild: entry.HasFailedChild,
+	}
 	if active := entry.ActiveRoot; active != nil {
 		card.ActiveRootID = active.ID.String()
 		card.OpenRequests = entry.OpenRequests

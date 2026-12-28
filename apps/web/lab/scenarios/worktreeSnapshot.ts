@@ -196,6 +196,7 @@ function recordedSession(id: string, workspaceId: string, title: string, at: str
       isolated: true,
     },
     activity: "idle",
+    defaults: { version: "visual-defaults" },
     preferences: { version: "visual-preferences", favorite: false },
     openRequests: 0,
     hasFailedChild: false,

@@ -158,9 +158,6 @@ func (c *Coordinator) SetDefaults(ctx context.Context, id identity.SessionID, ve
 }
 
 func (c *Coordinator) SetFavorite(ctx context.Context, id identity.SessionID, next Preferences, complete operation.Reply[Preferences]) error {
-	if next.Version == "" {
-		return session.ErrInvalid
-	}
 	if err := complete(ctx, func(tx context.Context) (Preferences, error) {
 		return c.sessions.SetFavorite(tx, id, next)
 	}); err != nil {

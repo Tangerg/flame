@@ -48,7 +48,7 @@ interface ComposerActions {
   startFileReference(prefix: string): void;
   startSlashCommand(command?: string): void;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
-  setUnassignedModel(model: SessionModel): void;
+  setUnassignedModel(model: SessionModel | undefined): void;
   clear(): void;
   takeBackSend(): boolean;
   captureSubmission(sessionId?: string): ComposerSubmission;

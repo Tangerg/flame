@@ -87,9 +87,9 @@ func (s *sessionCenterPane) canChooseWorktree() bool {
 	return s.picker.Query().Empty()
 }
 
-func (s *sessionCenterPane) replyAgent() (conversation.Session, bool) {
+func (s *sessionCenterPane) replyAgent() (conversation.Card, bool) {
 	target := s.dashboard.target.sessionID
-	session, ok := s.picker.List().Current()
+	session, ok := chosenSession(s.picker.List().Current())
 	return session, ok && target != "" && session.ID == target
 }
 
@@ -110,7 +110,7 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 			return
 		}
 		if message.IsEmpty() {
-			if _, visible := s.picker.List().PresentedCurrent(); visible {
+			if _, visible := chosenSession(s.picker.List().PresentedCurrent()); visible {
 				s.picker.List().Do(base.Activate)
 			}
 			return
@@ -180,7 +180,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 		if editing && d.editor.popup.Submit(false) {
 			return true
 		}
-		selected, ok := s.picker.List().PresentedCurrent()
+		selected, ok := chosenSession(s.picker.List().PresentedCurrent())
 		switch {
 		case editing:
 			s.focusOverview()
@@ -224,7 +224,7 @@ func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 
 func (s *sessionCenterPane) agentListAction(action keymap.Action) bool {
 	d := s.dashboard
-	session, selected := s.picker.List().PresentedCurrent()
+	session, selected := chosenSession(s.picker.List().PresentedCurrent())
 	switch action {
 	case agentGroup:
 		s.toggleGrouping()
@@ -317,7 +317,7 @@ func (s *sessionCenterPane) dashboardKey(key input.Key) bool {
 		return s.picker.List().Do(base.SelectPrev)
 	case 'i':
 		if key.Transition == input.Press {
-			session, visible := s.picker.List().PresentedCurrent()
+			session, visible := chosenSession(s.picker.List().PresentedCurrent())
 			if !visible {
 				return true
 			}

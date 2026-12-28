@@ -1,8 +1,6 @@
 package dispatch
 
 import (
-	"reflect"
-
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -53,9 +51,12 @@ func registerSessionValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionModel](), Constraints: append([]FieldConstraint{
 		{Field: "provider", Kind: ConstraintNonEmpty}, {Field: "model", Kind: ConstraintNonEmpty},
 	}, modelSelectionIdentities()...)})
-	for _, typ := range []reflect.Type{typeOf[protocol.SetSessionDefaultsRequest](), typeOf[protocol.UpdateSessionRequest]()} {
-		s.valueConstraint(FieldConstraintSpec{GoType: typ, Constraints: append(resourceIDs("sessionId"), FieldConstraint{Field: "version", Kind: ConstraintNonEmpty})})
-	}
+	nonEmpty[protocol.Preferences](s, "version")
+	version := FieldConstraint{Field: "version", Kind: ConstraintNonEmpty}
+	limit := FieldConstraint{Field: "maxModelCalls", Kind: ConstraintPositive}
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SessionDefaults](), Constraints: []FieldConstraint{version, limit}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.SetSessionDefaultsRequest](), Constraints: append(resourceIDs("sessionId"), version, limit)})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.UpdateSessionRequest](), Constraints: append(resourceIDs("sessionId"), version)})
 }
 
 func registerPlanValues(s *Shapes) {

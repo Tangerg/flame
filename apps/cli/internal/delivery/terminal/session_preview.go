@@ -148,10 +148,11 @@ func (b *sessionBrowser) refreshPreview() {
 		return
 	}
 	pane := b.pane
-	selected, ok := pane.picker.List().Current()
-	if ok && selected.ID == "" {
+	row, ok := pane.picker.List().Current()
+	if ok && row.card == nil {
 		return
 	}
+	selected, ok := chosenSession(row, ok)
 	changed := pane.previewID != selected.ID
 	if changed {
 		pane.previewID, pane.preview, pane.previewFailed = selected.ID, nil, nil
@@ -188,7 +189,7 @@ func (b *sessionBrowser) presentPreview(view conversation.View, err error) {
 }
 
 // facts come behind what the session did. Its row has its state.
-func (s *sessionCenterPane) facts(session conversation.Session) string {
+func (s *sessionCenterPane) facts(session conversation.Card) string {
 	if s.preview == nil {
 		return session.DefaultModel().Model
 	}
@@ -247,7 +248,7 @@ func (s *sessionCenterPane) activity(gap kit.Gap, space image.Point) kit.Stack {
 }
 
 // caption is the preview below a list, whose row already has the title.
-func (s *sessionCenterPane) caption(session conversation.Session, width int) kit.Stack {
+func (s *sessionCenterPane) caption(session conversation.Card, width int) kit.Stack {
 	inset := previewInset(s.theme.Glyphs)
 	facts := s.facts(session)
 	place := fitWorkspace(session.Workspace, max(width-inset-text.Width(facts)-columnGap, 0), s.theme.Glyphs.Ellipsis)

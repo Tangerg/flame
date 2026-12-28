@@ -36,7 +36,7 @@ export interface AgentSessionSummary {
   status: SessionStatus;
   lastRootOutcome?: AgentSessionRootOutcome;
   childFailures?: AgentSessionChildFailure[];
-  defaults?: SessionDefaults;
+  defaults: SessionDefaults;
   workspace: AgentSessionWorkspace;
   projectId?: string;
   preferences: Preferences;

@@ -199,7 +199,18 @@ export class VisualShellSessions {
 
   get catalog(): SessionCard[] {
     return this.rows.map(
-      ({ time, workspace, preferences, id, title, status, version, historyId, isolated }) => ({
+      ({
+        time,
+        workspace,
+        defaults,
+        preferences,
+        id,
+        title,
+        status,
+        version,
+        historyId,
+        isolated,
+      }) => ({
         session: {
           id,
           title,
@@ -212,6 +223,7 @@ export class VisualShellSessions {
           updatedAt: time,
         },
         activity: status,
+        defaults,
         preferences,
         openRequests: 0,
         hasFailedChild: false,
@@ -309,6 +321,7 @@ function session(
       path: cwd,
       availability: "available",
     },
+    defaults: { version: "visual-defaults-" + id },
     preferences: { version: "visual-preference-" + id, favorite },
     time: time.includes("T") ? time : `2026-07-31T${time}:00Z`,
   };

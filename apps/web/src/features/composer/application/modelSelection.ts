@@ -15,11 +15,10 @@ interface ResolvedComposerModelSelection<T extends ComposerModelOption> {
 
 export function resolveComposerModelSelection<T extends ComposerModelOption>(
   models: readonly T[],
-  selection: SessionModel | null | undefined,
+  selection: SessionModel | undefined,
 ): ResolvedComposerModelSelection<T> | undefined {
-  if (selection === undefined) return undefined;
   // A Session override may name a provider alias absent from discovery.
-  if (selection !== null) {
+  if (selection) {
     const sessionModel = models.find(
       (candidate) => candidate.provider === selection.provider && candidate.id === selection.model,
     );

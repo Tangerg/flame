@@ -26,17 +26,17 @@ type agentReviewTarget struct {
 	root    string
 }
 
-func (t agentReviewTarget) matches(info protocol.SessionInfo) bool {
+func (t agentReviewTarget) matches(info protocol.SessionCard) bool {
 	return info.Activity == protocol.SessionStatusWaiting && info.Key() == t.session && info.ActiveRootID == t.root
 }
 
 func (t agentReviewTarget) ready(preview *sessionPreview) bool {
-	return preview != nil && t.matches(preview.view.Info) && len(preview.view.Interrupts) != 0
+	return preview != nil && t.matches(preview.view.Info.SessionCard) && len(preview.view.Interrupts) != 0
 }
 
 func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 	b := a.sessions
-	session, shown := b.pane.picker.List().PresentedCurrent()
+	session, shown := chosenSession(b.pane.picker.List().PresentedCurrent())
 	if !shown || session.ID != b.pane.previewID || session.Activity != protocol.SessionStatusWaiting {
 		return
 	}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.7de76dfcf31b11261cd501a0f41398a4b97ccdcb8555101af614efe54fba103c",
+  "protocolVersion": "flame.rpc.3f5ab4a58f1a2e5500415b877d84e1a586c2fdedf143bb2c55c8ccdd3eef03cb",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -10480,7 +10480,8 @@
           "type": "boolean"
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -14172,6 +14173,9 @@
         "activity": {
           "$ref": "#/$defs/SessionStatus"
         },
+        "defaults": {
+          "$ref": "#/$defs/SessionDefaults"
+        },
         "hasFailedChild": {
           "type": "boolean"
         },
@@ -14194,6 +14198,7 @@
       "unevaluatedProperties": false,
       "required": [
         "activity",
+        "defaults",
         "hasFailedChild",
         "openRequests",
         "preferences",
@@ -14204,13 +14209,15 @@
       "type": "object",
       "properties": {
         "maxModelCalls": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 1
         },
         "model": {
           "$ref": "#/$defs/SessionModel"
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -14271,17 +14278,13 @@
         },
         "current": {
           "$ref": "#/$defs/Current"
-        },
-        "defaults": {
-          "$ref": "#/$defs/SessionDefaults"
         }
       },
       "unevaluatedProperties": false,
       "required": [
         "annotationCount",
         "card",
-        "current",
-        "defaults"
+        "current"
       ]
     },
     "SessionKey": {
@@ -14426,7 +14429,8 @@
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "unevaluatedProperties": false,
@@ -14587,7 +14591,8 @@
         "maxModelCalls": {
           "anyOf": [
             {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1
             },
             {
               "type": "null"

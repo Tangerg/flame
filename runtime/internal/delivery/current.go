@@ -84,7 +84,7 @@ func (s *handler) presentInfo(ctx context.Context, entry sessions.Info) (*protoc
 	if entry.Maintenance != nil {
 		current.Maintenance = new(presentMaintenance(*entry.Maintenance))
 	}
-	return &protocol.SessionInfo{AnnotationCount: strconv.FormatInt(entry.AnnotationCount, 10), SessionCard: card, Defaults: presentDefaults(entry.Session.Defaults()), Current: current}, nil
+	return &protocol.SessionInfo{AnnotationCount: strconv.FormatInt(entry.AnnotationCount, 10), SessionCard: card, Current: current}, nil
 }
 
 func presentTrigger(source project.BackgroundSource) protocol.TriggerRef {

@@ -18,11 +18,11 @@ type sessionSnapshotRecord struct {
 }
 
 type sessionPageRecord struct {
-	Items      []sessionFrame `json:"items"`
-	NextCursor string         `json:"nextCursor,omitzero"`
+	Items      []cardFrame `json:"items"`
+	NextCursor string      `json:"nextCursor,omitzero"`
 }
 
-type sessionFrame struct {
+type cardFrame struct {
 	HistoryID            string            `json:"historyId"`
 	ID                   string            `json:"id"`
 	Title                string            `json:"title"`
@@ -34,12 +34,16 @@ type sessionFrame struct {
 	CreatedAt            time.Time         `json:"createdAt,omitzero"`
 	UpdatedAt            time.Time         `json:"updatedAt,omitzero"`
 	LastActivityAt       time.Time         `json:"lastActivityAt,omitzero"`
-	DefaultsVersion      string            `json:"defaultsVersion,omitzero"`
+	DefaultsVersion      string            `json:"defaultsVersion"`
 	DefaultMaxModelCalls int64             `json:"defaultMaxModelCalls,omitzero"`
-	PreferencesVersion   string            `json:"preferencesVersion,omitzero"`
+	PreferencesVersion   string            `json:"preferencesVersion"`
 	Favorite             bool              `json:"favorite,omitzero"`
 	Version              string            `json:"version"`
-	Unresolved           []protocol.Effect `json:"unresolved,omitempty"`
+}
+
+type sessionFrame struct {
+	cardFrame
+	Unresolved []protocol.Effect `json:"unresolved,omitempty"`
 }
 
 type runJSONFrame struct {
@@ -84,9 +88,9 @@ func writeSessionJSON(w io.Writer, session conversation.Session) error {
 }
 
 func writeSessionPageJSON(w io.Writer, page conversation.SessionPage) error {
-	record := sessionPageRecord{Items: make([]sessionFrame, 0, len(page.Items)), NextCursor: page.NextCursor}
+	record := sessionPageRecord{Items: make([]cardFrame, 0, len(page.Items)), NextCursor: page.NextCursor}
 	for _, session := range page.Items {
-		record.Items = append(record.Items, encodeSession(session))
+		record.Items = append(record.Items, encodeCard(session))
 	}
 	return writeJSONLine(w, record)
 }
@@ -109,15 +113,18 @@ func writeSessionSnapshotJSON(w io.Writer, snapshot conversation.View) error {
 }
 
 func encodeSession(session conversation.Session) sessionFrame {
+	return sessionFrame{cardFrame: encodeCard(session.Card), Unresolved: session.Current.Unresolved}
+}
+
+func encodeCard(session conversation.Card) cardFrame {
 	model := session.DefaultModel()
-	return sessionFrame{HistoryID: session.HistoryID,
+	return cardFrame{HistoryID: session.HistoryID,
 		ID: session.ID, Title: session.Title, Status: string(session.Activity),
 		Provider: model.Provider, Model: model.Model, ReasoningEffort: model.ReasoningEffort,
 		Workspace: session.Workspace,
 		CreatedAt: session.CreatedAt, UpdatedAt: session.UpdatedAt, LastActivityAt: session.LastActivityAt,
 		DefaultsVersion: session.Defaults.Version, DefaultMaxModelCalls: session.Defaults.MaxModelCalls,
 		PreferencesVersion: session.Preferences.Version, Favorite: session.Preferences.Favorite, Version: session.Version,
-		Unresolved: session.Current.Unresolved,
 	}
 }
 
