@@ -13,7 +13,7 @@ Choose how many results to review.
 root = Column([count, send])
 $/draft/count = 5
 count = Slider("Results", 1, 10, $/draft/count, steps=9)
-send = Button(Text("Review results"), "primary", Event("followup", {count: $/draft/count}, userMessage="Review these results"), ?areComponentsValid(["count"], "Check the result count."))
+send = Button(Text("Review results"), variant="primary", action=Event("followup", {count: $/draft/count}, userMessage="Review these results"), ?areComponentsValid(["count"], "Check the result count."))
 ```
 
 You can also reply with a number.

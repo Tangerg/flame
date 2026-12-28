@@ -173,6 +173,15 @@ Keep these measurements separate from CLI timing. Use the rendered
 `[data-genui-state]` and its `data-genui-closed` flag. Never infer closure
 from animation preferences. No input, draft or answer text is needed.
 
+Separate the first interface in a fresh client from later ones in the
+same document. To investigate a short interaction window, observe the
+public Session preview alongside the client for the same Run. Match its
+bytes against the committed answer before using its fence boundaries.
+Compare delivery span, time to the first control and input to visible
+result. Replay the same opening and remaining source in a fresh client
+and again in another conversation in that client. Holding a chunk for
+inspection can prove early editing, but cannot measure a live lead.
+
 - Record `firstSurfaceMs` when the first meaningful content is visible,
   `firstControlMs` when its control appears and `firstInteractiveMs` when
   it accepts an edit. Placeholders and disabled inputs do not qualify.
