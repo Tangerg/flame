@@ -5,7 +5,6 @@ import {
   Metadata,
   Meter,
   ProgressBar,
-  Skeleton,
   Stats,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
@@ -32,11 +31,11 @@ export function readingText(value: unknown, locale: string, signed = false) {
 }
 
 export function MissingValue() {
-  const { t, bindings } = useDisplay();
+  const { t } = useDisplay();
   return (
     <>
-      <span aria-hidden="true">{bindings?.closed ? "—" : "…"}</span>
-      {bindings?.closed && <span className="sr-only">{t("data.missing")}</span>}
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">{t("data.missing")}</span>
     </>
   );
 }
@@ -83,7 +82,7 @@ function BoundedReading({
   max: unknown;
   progress?: boolean;
 }) {
-  const { t, locale, bindings } = useDisplay();
+  const { t, locale } = useDisplay();
   const amount = numeric(value);
   const total = numeric(max);
   if (
@@ -93,7 +92,6 @@ function BoundedReading({
     amount < 0 ||
     amount > total
   ) {
-    if (!bindings?.closed) return <Skeleton style={{ height: "2rem" }} />;
     const issue =
       total === 0 && amount === 0
         ? "data.noTotal"

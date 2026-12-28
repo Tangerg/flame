@@ -41,16 +41,17 @@ import {
   Tabs,
   TileGrid,
   Separator,
-  Skeleton,
 } from "@flame/ui";
 import {
   catalogFunctions,
   createCatalog,
   fieldValueSchemas,
   trustedComponentApis,
+  type Pending,
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/validation";
 import { text, useDisplay, usePreference, type Renderers } from "./display";
+import { PendingView, ReadingBoundary } from "./presentation";
 import { controls } from "./controls";
 import { readings, tileInlineSize } from "./readings";
 import { diagram } from "./diagram";
@@ -130,15 +131,19 @@ const justification = {
   stretch: "stretch",
 } as const;
 
-function createReactComponents<Components extends Record<string, ComponentApi>>(
-  components: Components,
-  renderers: Renderers<Components>,
-) {
+function createReactComponents<
+  Components extends Record<
+    string,
+    ComponentApi & { pending?: Pending | "button" }
+  >,
+>(components: Components, renderers: Renderers<Components>) {
   const implementations: ReactCatalogComponent[] = [];
   for (const name in components) {
     const Render = renderers[name];
+    const { pending } = components[name];
     const entry = createComponentImplementation(components[name], (options) => {
       const { props, context } = options;
+      const { bindings, readOnly, t } = useDisplay();
       const { properties } = context.componentModel;
       if (
         properties.visible !== undefined &&
@@ -152,7 +157,26 @@ function createReactComponents<Components extends Record<string, ComponentApi>>(
         (!("text" in props) || props.text == null)
       )
         return null;
-      return createElement(Render, options);
+      if (
+        pending &&
+        pending !== "button" &&
+        !bindings?.isReady(context.componentModel.id, context.dataContext.path)
+      )
+        return readOnly ? null : <PendingView kind={pending} values={props} />;
+      const disabled =
+        readOnly &&
+        (pending === "button" ||
+          fieldValueSchemas.has(context.componentModel.type));
+      return (
+        <ReadingBoundary value={props} fallback={t("data.unavailable")}>
+          {createElement(
+            Render,
+            disabled
+              ? { ...options, props: { ...props, disabled: true } }
+              : options,
+          )}
+        </ReadingBoundary>
+      );
     });
     const View = entry.view;
     if (!View) throw new Error("genui: a resolved component view is required");
@@ -161,29 +185,10 @@ function createReactComponents<Components extends Record<string, ComponentApi>>(
       view(options) {
         const { node } = options;
         const surface = useA2uiSurface();
-        const { bindings } = useDisplay();
         useLayoutEffect(() => {
           if (surface && node.componentId === surface.rootId)
             return bindFields(surface.dataModel, node);
         }, [node, surface]);
-        if (
-          !bindings?.closed &&
-          (!bindings?.ready.has(node.componentId) || node.dataPath !== "/") &&
-          (fieldValueSchemas.has(node.type) ||
-            name === "dialog" ||
-            name === "diff" ||
-            name === "tabs" ||
-            name === "disclosure" ||
-            name === "diagram" ||
-            name === "metric" ||
-            name === "facts" ||
-            name === "sentence" ||
-            name === "dataTable" ||
-            name === "plot" ||
-            name === "sparkline")
-        ) {
-          return <Skeleton aria-busy="true" style={{ height: "2rem" }} />;
-        }
         return <View {...options} />;
       },
     });
@@ -388,7 +393,12 @@ const components = createReactComponents(trustedComponentApis, {
               <Tabs.Tab
                 key={index}
                 value={index}
-                disabled={!bindings?.ready.has(declared[index].child)}
+                disabled={
+                  !bindings?.isReady(
+                    declared[index].child,
+                    context.dataContext.path,
+                  )
+                }
               >
                 {text(tab.title)}
                 <Tabs.Indicator />

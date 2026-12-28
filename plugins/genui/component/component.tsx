@@ -108,13 +108,30 @@ export const GenUIBlock = defineComponent<
     }, [input, locale]);
     if (!input || view?.input.identity !== input.identity) return null;
     const visible = view.entry;
-    // Only the sealed source can diagnose an incomplete expression. Capacity
-    // limits still stop preview immediately, even if more text will arrive.
-    const preview = !input.closed && input.status === "running";
-    if (
-      (visible.failure && (!preview || visible.failure.kind === "capacity")) ||
-      (!input.closed && !preview)
-    ) {
+    const { closed, status } = view.input;
+    const running = !closed && status === "running";
+    const readOnly = !!visible.failure || (!closed && !running);
+    const surface = visible.surface;
+    const display = surface &&
+      !surface.disposed &&
+      surface.componentsModel.has(surface.rootId) && (
+        <DisplaySurface
+          key={view.mount}
+          preferences={visible.preferences}
+          surface={surface}
+          context={context}
+          locale={locale}
+          t={t}
+          bindings={visible.bindings}
+          edit={visible.edit}
+          status={status}
+          readOnly={readOnly}
+          closed={closed}
+        />
+      );
+    // A partial error does not diagnose the final source. Revoke writes
+    // immediately, including in open dialogs and active playback sessions.
+    if (readOnly && (!running || visible.failure?.kind === "capacity")) {
       const unsent = visible.unsent;
       return (
         <RecordGroup>
@@ -125,6 +142,7 @@ export const GenUIBlock = defineComponent<
                 : "block.incomplete",
             )}
           </p>
+          {display}
           {unsent && (
             <Disclosure summary={t("block.unsent")}>
               <CodeBlock
@@ -167,9 +185,8 @@ export const GenUIBlock = defineComponent<
         </RecordGroup>
       );
     }
-    const surface = visible.failure ? undefined : visible.surface;
-    if (!surface?.componentsModel.has(surface.rootId))
-      return (
+    return (
+      display || (
         <div role="status">
           <Skeleton
             aria-busy="true"
@@ -177,19 +194,7 @@ export const GenUIBlock = defineComponent<
           />
           <Metadata>{t("block.preview")}</Metadata>
         </div>
-      );
-    return (
-      <DisplaySurface
-        key={view.mount}
-        preferences={visible.preferences}
-        surface={surface}
-        context={context}
-        locale={locale}
-        t={t}
-        bindings={visible.bindings}
-        edit={visible.edit}
-        status={view.input.status}
-      />
+      )
     );
   };
 });
@@ -200,6 +205,8 @@ const DisplaySurface = memo(function DisplaySurface({
   context,
   bindings,
   edit,
+  readOnly,
+  closed,
   status,
   locale,
   t,
@@ -209,14 +216,17 @@ const DisplaySurface = memo(function DisplaySurface({
   context: SessionComponentContext;
   bindings: ExpressSurface["bindings"];
   edit: ExpressSurface["edit"];
+  readOnly: boolean;
+  closed: boolean;
   status: AssistantBlockInput["status"];
   locale: string;
   t: Translate;
 }) {
-  const closed = bindings?.closed === true;
   const [playback, setPlayback] = useState<ActivePlayback>();
   const [dragging, setDragging] = useState(false);
+  const [interaction, setInteraction] = useState<typeof bindings>();
   function interrupt(event: React.SyntheticEvent) {
+    if (!closed && !readOnly) setInteraction(bindings);
     if (playback && !event.nativeEvent.composedPath().includes(playback.button))
       setPlayback(undefined);
   }
@@ -234,17 +244,19 @@ const DisplaySurface = memo(function DisplaySurface({
     };
   }, [dragging]);
   const images = useMemo(() => {
-    if (status === "incomplete") return "unavailable";
+    if (readOnly || status === "incomplete") return "unavailable";
     return closed && status === "complete" ? imageReader(context) : "loading";
-  }, [closed, status, context]);
-  const operations = status === "complete" ? bindings?.operations : undefined;
-  const notice = !closed
-    ? undefined
-    : status === "incomplete"
-      ? "block.stopped"
-      : status === "running" && bindings?.operations
-        ? "block.wait"
-        : undefined;
+  }, [readOnly, closed, status, context]);
+  const operations =
+    !readOnly && status === "complete" ? bindings?.operations : undefined;
+  const notice =
+    !closed || readOnly
+      ? undefined
+      : status === "incomplete"
+        ? "block.stopped"
+        : status === "running" && bindings?.operations
+          ? "block.wait"
+          : undefined;
   const [controller, setController] = useState<InteractionController>();
   const [activeButton, setActiveButton] = useState<string>();
   useLayoutEffect(() => {
@@ -269,12 +281,19 @@ const DisplaySurface = memo(function DisplaySurface({
         overflowWrap: "anywhere",
       }}
     >
+      {readOnly && <Metadata>{t("block.readOnly")}</Metadata>}
       {controller && !activeButton && (
         <InteractionFeedback controller={controller} t={t} />
       )}
       <div
+        data-genui-closed={closed}
+        data-genui-state={readOnly ? "readonly" : closed ? status : "streaming"}
         data-reduce-motion={
-          !closed || dragging || playback?.continuous || undefined
+          readOnly ||
+          (!closed && (!interaction || bindings !== interaction)) ||
+          dragging ||
+          playback?.continuous ||
+          undefined
         }
         onPointerDownCapture={interrupt}
         onPointerMoveCapture={(event) => {
@@ -289,6 +308,7 @@ const DisplaySurface = memo(function DisplaySurface({
             activeButton,
             setActiveButton,
             bindings,
+            readOnly,
             edit,
             playback,
             setPlayback,
@@ -298,7 +318,7 @@ const DisplaySurface = memo(function DisplaySurface({
             images,
           }}
         >
-          <A2uiSurface surface={surface} />
+          <A2uiSurface key={readOnly ? "frozen" : "live"} surface={surface} />
         </CatalogDisplay>
       </div>
       {notice && (

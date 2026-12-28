@@ -16,6 +16,10 @@ function interval(start, end) {
     return end - start;
 }
 
+function lead(time, closed) {
+  if (Number.isFinite(time) && Number.isFinite(closed)) return closed - time;
+}
+
 function measures(row) {
   const { calls, reported, priced, tokens, cost } = row.usage ?? {};
   const spent = reported === calls ? tokens : undefined;
@@ -30,22 +34,34 @@ function measures(row) {
     reasoningTokens: count(spent?.reasoning),
     cacheReadTokens: count(spent?.cacheRead),
     activeMs: count(row.activeMs),
+    skillLoads: row.skillLoads,
     resourceReads: row.resourceReads,
+    nonSkillCalls: row.nonSkillCalls,
+    scriptCalls: row.scriptCalls,
     toolCalls: row.toolCalls,
     firstTextMs: row.firstTextMs,
     firstFenceMs: row.firstFenceMs,
     firstClosedMs: row.firstClosedMs,
+    firstEditableOpenMs: row.firstEditableOpenMs,
     firstEditableFenceMs: row.firstEditableFenceMs,
+    textToEligibleMs: interval(row.firstTextMs, row.firstEligibleMs),
+    openToEligibleMs: interval(row.firstEditableOpenMs, row.firstEligibleMs),
     firstEligibleMs: row.firstEligibleMs,
     eligibleLeadMs: interval(row.firstEligibleMs, row.firstEditableFenceMs),
     firstSurfaceMs: row.firstSurfaceMs,
     firstControlMs: row.firstControlMs,
     firstInteractiveMs: row.firstInteractiveMs,
-    interactionLeadMs:
-      Number.isFinite(row.clientClosedMs) &&
-      Number.isFinite(row.firstInteractiveMs)
-        ? row.clientClosedMs - row.firstInteractiveMs
-        : undefined,
+    firstInputMs: row.firstInputMs,
+    clientClosedMs: row.clientClosedMs,
+    clientFinishedMs: row.clientFinishedMs,
+    interactionLeadMs: lead(row.firstInteractiveMs, row.clientClosedMs),
+    // A correct first response can precede a later failure. Neither an
+    // admitted fence nor a successful final task implies that it occurred.
+    firstUsefulMs: row.firstUsefulMs,
+    usefulLeadMs: lead(row.firstUsefulMs, row.clientClosedMs),
+    inputToUsefulMs: interval(row.firstInputMs, row.firstUsefulMs),
+    feedbackP90Ms: row.feedbackMs && distribution(row.feedbackMs).p90,
+    maxControlShiftPx: row.maxControlShiftPx,
     unexpectedRemounts: count(row.unexpectedRemounts),
     prematureExternalActions: count(row.prematureExternalActions),
     allClosedMs: row.allClosedMs,
@@ -53,7 +69,6 @@ function measures(row) {
     components:
       row.components &&
       Object.values(row.components).reduce((sum, count) => sum + count, 0),
-    firstUsefulMs: row.taskPassed === true ? row.firstUsefulMs : undefined,
     textToCloseMs: interval(row.firstTextMs, row.firstClosedMs),
     closeToFinishMs: interval(row.firstClosedMs, row.finishedMs),
     finishedMs: row.finishedMs,
@@ -83,6 +98,36 @@ function review(rows, key) {
     assessed: assessed.length,
     passed: assessed.filter((row) => row[key]).length,
     failed: assessed.filter((row) => !row[key]).map((row) => row.id),
+  };
+}
+
+function clientReview(rows) {
+  const observed = rows.filter(
+    (row) =>
+      Number.isFinite(row.clientClosedMs) &&
+      (Number.isFinite(row.firstUsefulMs) || row.firstUsefulMs === null),
+  );
+  const early = observed.filter(
+    (row) => lead(row.firstUsefulMs, row.clientClosedMs) > 0,
+  );
+  return {
+    assessed: observed.length,
+    usefulBeforeClose: early.length,
+    late: observed
+      .filter((row) => lead(row.firstUsefulMs, row.clientClosedMs) <= 0)
+      .map((row) => row.id),
+    neverUseful: observed
+      .filter((row) => row.firstUsefulMs === null)
+      .map((row) => row.id),
+    feedbackMs: distribution(rows.flatMap((row) => row.feedbackMs ?? [])),
+    editPreserved: review(rows, "editPreserved"),
+    focusPreserved: review(rows, "focusPreserved"),
+    compositionPreserved: review(rows, "compositionPreserved"),
+    recoveredReadOnly: review(rows, "recoveredReadOnly"),
+    unexpectedRemounts: distribution(rows.map((row) => row.unexpectedRemounts)),
+    prematureExternalActions: distribution(
+      rows.map((row) => row.prematureExternalActions),
+    ),
   };
 }
 
@@ -131,6 +176,7 @@ export function* summarize(reports) {
       interactive: {
         attempts: interactive.length,
         earlyEdit: review(admitted, "earlyEdit"),
+        client: clientReview(interactive),
         streamFailures: interactive.flatMap(({ id, streamFailures }) =>
           (streamFailures ?? []).map((failure) => ({ id, ...failure })),
         ),
@@ -164,6 +210,7 @@ export function* summarize(reports) {
             composition: review(group, "compositionPassed"),
             capability: review(group, "capabilityPassed"),
             task: review(group, "taskPassed"),
+            client: clientReview(group),
           },
         ]),
       ),
@@ -175,8 +222,6 @@ export function* summarize(reports) {
         task: review(rows, "taskPassed"),
         meaning: review(rows, "meaningPassed"),
         interaction: review(rows, "interactionPassed"),
-        editPreserved: review(rows, "editPreserved"),
-        focusPreserved: review(rows, "focusPreserved"),
         presentation: review(rows, "presentationPassed"),
       },
     };

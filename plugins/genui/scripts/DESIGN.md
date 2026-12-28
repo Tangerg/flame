@@ -4,12 +4,15 @@ Use the reader's language. Choose Markdown for a fixed answer, Mermaid
 for a fixed flow. For exploration preserve the range, initial value, exact
 digits, signs and units. Never invent a currency.
 
-Lead with one short fact or the starting condition. Put changing
-conclusions inside the view. Show each result once. Standard controls
-already show their values and actions. Omit usage instructions.
-Let the reader start adjusting while the rest arrives. Write the first
-input and its live result before long data, drawings or actions. Group
-related results and close the fence early.
+Start with the view or one fixed fact. A changing number, comparison
+or recommendation belongs only in a bound result. Never restate it in
+Markdown. Show each result once. Omit usage instructions.
+
+Let the reader change one value and see the correct answer immediately.
+Write that pair before extra fields, explanations, drawings and actions.
+Keep the control and result in place as the rest arrives. Close as soon
+as the view is complete. No padding.
+
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.
 
@@ -62,7 +65,7 @@ submit button. A local preview needs no submit.
 ## checklist
 
 Keep a task and its controls on one wrapping row. Make the task text the
-label. Show progress once and make completed items easy to find.
+label. Let readers tick tasks before adding move buttons. Show progress once.
 
 ## actions
 

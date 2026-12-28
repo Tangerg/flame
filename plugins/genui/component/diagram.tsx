@@ -3,7 +3,6 @@ import { isJSONObject } from "@frame/sdk/json";
 import {
   Diagram,
   Metadata,
-  Skeleton,
   type DiagramProps,
   type DiagramShape,
 } from "@flame/ui";
@@ -282,7 +281,7 @@ function geometry(
 }
 
 export const diagram: Renderers["diagram"] = ({ props, context }) => {
-  const { t, bindings, edit } = useDisplay();
+  const { t, readOnly, edit } = useDisplay();
   const handle = use(DiagramHandle);
   const { width, height, shapes, selection } = props;
   const drawing =
@@ -290,9 +289,7 @@ export const diagram: Renderers["diagram"] = ({ props, context }) => {
       ? geometry(shapes, context.componentModel.properties.shapes)
       : "diagram.unavailable";
   if (typeof drawing === "string")
-    return !bindings?.closed ? (
-      <Skeleton style={{ height: "6rem" }} />
-    ) : (
+    return (
       <Metadata>
         {text(props.label)} · {t(drawing)}
       </Metadata>
@@ -303,13 +300,14 @@ export const diagram: Renderers["diagram"] = ({ props, context }) => {
       width={width}
       height={height}
       shapes={drawing}
-      handle={handle}
+      handle={readOnly ? undefined : handle}
       selectedKey={selection?.value}
       onSelectionChange={
-        selection &&
-        ((key) => {
-          if (edit(context)) selection.setValue(key ?? "");
-        })
+        !readOnly && selection
+          ? (key) => {
+              if (edit(context)) selection.setValue(key ?? "");
+            }
+          : undefined
       }
     />
   );

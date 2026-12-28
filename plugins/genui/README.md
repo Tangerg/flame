@@ -75,6 +75,10 @@ access. A weakly keyed snapshot retains edited draft values and completed
 operation results for an unchanged block while scrolling or resizing.
 For a growing block, restore only fields actually edited in the same
 source prefix. Check the component ID, type, draft path and value shape.
+For a keyed row, the field belongs to the list and record ID. Resolve
+its new position from the incoming IDs before projecting it. Losing or
+duplicating an edited record is a binding failure. Never copy edits
+onto the next occupant of a position.
 A cleared field stays absent. Replacing the draft without an edited field
 keeps its control mounted. New defaults apply to untouched values, including
 siblings in a replacement object. Reset uses the final defaults.
@@ -86,16 +90,22 @@ Switching Sessions or histories creates a new transcript. A new transcript
 or a replacement source starts fresh. The Runtime never persists these
 local edits. An unclosed or rejected block
 keeps its original source and available diagnostics in a closed disclosure.
-After a stop or rejection, another disclosure lets the reader recover
-unsent edits without enabling any actions.
+After an interruption, invalid binding, syntax or catalog failure,
+the last strictly admitted prefix in this transcript remains visible as
+an incomplete read-only preview. It has disabled inputs, no playback
+authority, recorded image access or external actions. Reconstruct it
+once from the original prefix, excluding any provisional text. A policy
+or capacity rejection, or a block with no such prefix, has no preview.
+Another disclosure preserves unsent fields with their paths or record
+identities. No pending confirmation survives the transition.
 If the reply stops after a block closes, that block keeps its local controls
 and edits. Submission, installed actions and recorded images stay unavailable.
 The summary distinguishes syntax, unsupported options, invalid references,
 policy violations and display limits. A placeholder marks pending content.
 Closed blocks with pending external actions explain when submission unlocks.
-The SDK streams partial text, labels and descriptions. A partial parse
-failure stays in the generation state until the fence closes or the reply
-stops. Capacity errors are reported immediately.
+The SDK streams partial text, labels and descriptions. Writes stop on
+a failed preview. Only report a partial error when the fence closes or
+the answer stops, except for capacity errors, which appear immediately.
 
 The SDK can combine complete statements and synthesized string endings
 in a single response part. A strict SDK parse of the original statement
@@ -105,14 +115,25 @@ Declare the root, the initial field, its control and a short live result
 before longer data and drawings. Keep related results in the same fence.
 
 A reachable control can edit an initialized draft field once its local
-dependencies pass the [policy](contracts/policy.ts). Missing siblings
-can arrive later. Check declared field defaults against the catalog's
+dependencies pass the [policy](contracts/policy.ts).
+[Binding admission](contracts/bindings.ts) tracks readiness by component
+and A2UI data scope. An initialized direct field in a top-level draft
+template can be edited early when every record has a unique, nonempty
+string ID. Each row waits for its own field, label and checks. A missing
+sibling or an optional Flow detail can arrive later. Check declared field defaults against the catalog's
 literal value types before enabling the control. Range input works
 before its diagram. Direct dragging
 and associated playback wait for that drawing. Mount checks after their
 references resolve. Neither late checks nor closure replace the surface.
-Operations that need the whole draft or a stable template scope, including
-reset and list mutations, wait for closure.
+Position-only, nested and indirect template edits, template actions,
+reset and structural list mutations wait for closure. Only direct
+relative fields may write to a keyed row before then.
+
+The renderer uses the catalog's pending presentation for an unresolved
+field, reading, table or figure. Known diagram dimensions reserve the
+same aspect ratio as the drawing. A bad resolved reading is local to
+its component. The next changed value can restore it. Graph violations
+still reject the block. The data model and theme own values and motion.
 
 The [policy](contracts/policy.ts) admits one surface from a single catalog.
 Define each name once per block. Components and calculations share the
@@ -366,7 +387,8 @@ change or unmount interrupts playback. A reduced-motion user can explicitly
 play slow steps. No autoplay, stored clock, action execution or invocation
 on a timer.
 
-At first paint and during a streamed preview, values appear in place.
+Initial content and new declarations appear in place. Discrete input
+can animate a reading while the rest of the answer is streaming.
 A drag or continuous playback suppresses reading transitions in this
 surface. Discrete changes use the theme's timing. Text, copy and submitted
 values always reflect the bound data. A transition cannot write back.
@@ -410,12 +432,12 @@ source identifiers. Editing, copying and search use that full text.
 
 ## Migration and verification
 
-Publish the 14.0.0 renderer, generated Skill and catalog v11 with
-the matching Host `@flame/ui`. Install all three together so the host
-can provide Flow. Sentence, Flow and elliptical sweeps use the existing
-A2UI v1 Express fence and bindings. No Runtime or data migration is
-required. Replaying a decimal estimate may now give a corrected result,
-including ties, changes, remainders and halfway rounding.
+Publish the 16.0.0 renderer, generated Skill and catalog v11 with
+the matching Host `@flame/ui`. The wire format is unchanged. No Runtime
+or persisted data migration is required. A top-level draft template with
+unique string IDs now reserves those IDs even without action buttons.
+Replace absolute writes to its positions with relative field bindings.
+Incorrect field defaults in those rows are rejected.
 Historical Markdown stays unchanged. Replay uses the installed catalog.
 Rejected blocks remain available to read or copy. For a completed answer
 the reader can copy a correction request from the source disclosure.

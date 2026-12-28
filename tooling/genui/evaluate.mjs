@@ -99,6 +99,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
   let lastClosedMs;
   let firstTextMs;
   let firstClosedMs;
+  let firstEditableOpenMs;
   let firstEditableFenceMs;
   let firstEligibleMs;
   let earlyEdit;
@@ -136,7 +137,12 @@ async function score([id, expected, prompt, review, , suite], timed) {
         const firstEdit =
           block.capabilities.has("edit") &&
           !capabilities.some((set) => set.has("edit"));
-        if (firstEdit) firstEditableFenceMs = lastClosedMs;
+        if (firstEdit) {
+          firstEditableOpenMs = parts.find(
+            (part) => part.through >= fence.body,
+          )?.ms;
+          firstEditableFenceMs = lastClosedMs;
+        }
         capabilities.push(block.capabilities);
         blocks.push("accepted");
         if (!parts.length) continue;
@@ -149,9 +155,9 @@ async function score([id, expected, prompt, review, , suite], timed) {
             if (through <= fence.body) continue;
             if (through >= fence.close.end) break;
             const prefix = source.slice(0, through - fence.body);
-            stream.update(prefix, false, (surface, bindings) => {
+            stream.update(prefix, false, (surface, _through, bindings) => {
               if (!firstEdit || earlyEdit || !bindings) return;
-              for (const id of bindings.ready) {
+              for (const id of bindings.ready.keys()) {
                 const component = surface.componentsModel.get(id);
                 if (!component || !declaresEdit(component)) continue;
                 firstEligibleMs = ms;
@@ -179,7 +185,13 @@ async function score([id, expected, prompt, review, , suite], timed) {
     ? "none"
     : first.name === "load_skill" && first.arguments?.name === "flame-genui"
       ? "flame-genui"
-      : ["shell", "search_tools", "read_skill_resource"].includes(first.name)
+      : [
+            "shell",
+            "run_script",
+            "grep",
+            "search_tools",
+            "read_skill_resource",
+          ].includes(first.name)
         ? first.name
         : "other";
   const loaded = (name) =>
@@ -222,6 +234,12 @@ async function score([id, expected, prompt, review, , suite], timed) {
     ...(streamFailures.length && { streamFailures }),
     accepted,
     toolCalls: tools.length,
+    nonSkillCalls: tools.filter(
+      ({ name }) => name !== "load_skill" && name !== "read_skill_resource",
+    ).length,
+    scriptCalls: tools.filter(
+      ({ name }) => name === "run_script" || name === "shell",
+    ).length,
     firstTool,
     firstToolCanceled: first?.status === "canceled",
     skillLoads: loaded("load_skill"),
@@ -236,6 +254,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
       firstTextMs,
       firstFenceMs,
       firstClosedMs,
+      firstEditableOpenMs,
       firstEditableFenceMs,
       firstEligibleMs,
       allClosedMs: accepted ? lastClosedMs : undefined,
