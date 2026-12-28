@@ -96,6 +96,25 @@ describe("Go Runtime ↔ HTTP ↔ clients: store admission", () => {
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
   const fixture = useRuntimeFixture("protocol", { packages: ["providers", "schedules"] });
 
+  it("distinguishes an invalid plugin installation from one without retained uses", async () => {
+    const plugins = fixture.client.plugins;
+    for (const installationId of [
+      "00000000-0000-0000-0000-000000000000",
+      "00000000-0000-0000-0000-00000000000F",
+      "00000000000000000000000000000001",
+    ]) {
+      await expect(async () => plugins.retention({ installationId })).rejects.toBeInstanceOf(
+        RpcProtocolError,
+      );
+      const response = await fixture.postRPC("plugins.retention", { installationId });
+      await expect(response.json()).resolves.toMatchObject({
+        error: { data: { code: "invalid_params", field: "/installationId" } },
+      });
+    }
+    const installationId = "00000000-0000-0000-0000-000000000001";
+    await expect(plugins.retention({ installationId }).autoPagingToArray()).resolves.toEqual([]);
+  });
+
   it("checks public information before sending saved credentials to a different revision", async () => {
     const paths: string[] = [];
     const connect = () =>

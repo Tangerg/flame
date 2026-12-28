@@ -103,13 +103,9 @@ func identityItems[Identity ~string](field string, values []Identity) FieldError
 	return FieldError{}
 }
 
-func textPatternItems[Identity ~string](field string, values []Identity, pattern string) FieldError {
+func textPatternItems[Identity ~string](field string, values []Identity, pattern *regexp.Regexp) FieldError {
 	for index, value := range values {
-		if violation := textPattern(
-			field,
-			string(value),
-			pattern,
-		); violation.Field != "" {
+		if violation := textPattern(field, string(value), pattern); violation.Field != "" {
 			violation.Field = violation.Field.AppendToken(strconv.Itoa(index))
 			return violation
 		}
@@ -117,10 +113,9 @@ func textPatternItems[Identity ~string](field string, values []Identity, pattern
 	return FieldError{}
 }
 
-func textPattern(field, value, pattern string) FieldError {
-	matched, err := regexp.MatchString(pattern, value)
-	if err != nil || !matched {
-		return FieldError{Field: WirePointer(field), Detail: fmt.Sprintf("must match %q", pattern)}
+func textPattern(field, value string, pattern *regexp.Regexp) FieldError {
+	if !pattern.MatchString(value) {
+		return FieldError{Field: WirePointer(field), Detail: fmt.Sprintf("must match %q", pattern.String())}
 	}
 	return FieldError{}
 }

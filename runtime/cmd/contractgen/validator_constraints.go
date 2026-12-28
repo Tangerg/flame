@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func constraintCheck(shape reflect.Type, constraint dispatch.FieldConstraint) validatorCheck {
+func constraintCheck(shape reflect.Type, constraint dispatch.FieldConstraint, patterns map[string]string) validatorCheck {
 	selector, leaf, found := protocol.WireGoPath(shape, constraint.Field)
 	if !found {
 		panic(fmt.Sprintf("contractgen: %s has no field %q", shape.Name(), constraint.Field))
@@ -28,7 +28,7 @@ func constraintCheck(shape reflect.Type, constraint dispatch.FieldConstraint) va
 
 	arguments := []string{strconv.Quote(constraint.Field), value}
 	if constraint.Value != "" {
-		arguments = append(arguments, strconv.Quote(constraint.Value))
+		arguments = append(arguments, patterns[constraint.Value])
 	}
 	if constraint.Limit != 0 {
 		arguments = append(arguments, fmt.Sprint(constraint.Limit))
