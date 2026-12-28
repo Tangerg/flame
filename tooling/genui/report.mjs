@@ -36,6 +36,18 @@ function measures(row) {
     firstFenceMs: row.firstFenceMs,
     firstClosedMs: row.firstClosedMs,
     firstEditableFenceMs: row.firstEditableFenceMs,
+    firstEligibleMs: row.firstEligibleMs,
+    eligibleLeadMs: interval(row.firstEligibleMs, row.firstEditableFenceMs),
+    firstSurfaceMs: row.firstSurfaceMs,
+    firstControlMs: row.firstControlMs,
+    firstInteractiveMs: row.firstInteractiveMs,
+    interactionLeadMs:
+      Number.isFinite(row.clientClosedMs) &&
+      Number.isFinite(row.firstInteractiveMs)
+        ? row.clientClosedMs - row.firstInteractiveMs
+        : undefined,
+    unexpectedRemounts: count(row.unexpectedRemounts),
+    prematureExternalActions: count(row.prematureExternalActions),
     allClosedMs: row.allClosedMs,
     renderBytes: row.renderBytes,
     components:
@@ -118,6 +130,10 @@ export function* summarize(reports) {
       },
       interactive: {
         attempts: interactive.length,
+        earlyEdit: review(admitted, "earlyEdit"),
+        streamFailures: interactive.flatMap(({ id, streamFailures }) =>
+          (streamFailures ?? []).map((failure) => ({ id, ...failure })),
+        ),
         generated: generated.length,
         admitted: admitted.length,
         byFirstTool,
@@ -159,6 +175,8 @@ export function* summarize(reports) {
         task: review(rows, "taskPassed"),
         meaning: review(rows, "meaningPassed"),
         interaction: review(rows, "interactionPassed"),
+        editPreserved: review(rows, "editPreserved"),
+        focusPreserved: review(rows, "focusPreserved"),
         presentation: review(rows, "presentationPassed"),
       },
     };

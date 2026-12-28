@@ -1,13 +1,12 @@
-import { ExpressCompiler } from "@a2ui/agent";
-import { ExpressionParser, type SurfaceModel } from "@a2ui/web_core";
+import type { RendererState } from "@a2ui/agent";
+import {
+  ExpressionParser,
+  type ComponentModel,
+  type SurfaceModel,
+} from "@a2ui/web_core";
 import { ActionSchema } from "@a2ui/web_core/v1_0";
 import { isJSONObject } from "@frame/sdk/json";
-import {
-  CATALOG_ID,
-  catalog,
-  fieldNames,
-  trustedComponentApis,
-} from "./catalog.ts";
+import { CATALOG_ID, fieldNames, trustedComponentApis } from "./catalog.ts";
 import { drawingSize, drawingMembers } from "./diagram.ts";
 import { handleTrack, sliderRange } from "./slider.ts";
 import { actionPattern } from "./operations.ts";
@@ -45,62 +44,96 @@ export function externalAction(action: unknown) {
 }
 
 function admitExpressions(
-  value: unknown,
   surface: SurfaceModel,
-  write: unknown,
-  groupAllowed = true,
-): void {
-  if (Array.isArray(value)) {
-    for (const item of value)
-      admitExpressions(item, surface, write, groupAllowed);
-    return;
+  { id, type, properties }: ComponentModel,
+  waiting?: Set<string>,
+) {
+  const write = properties.action?.functionCall;
+
+  function read(path: unknown) {
+    if (
+      waiting &&
+      typeof path === "string" &&
+      (!path.startsWith("/") || !surface.dataModel.hasPath(path))
+    )
+      waiting.add(id);
   }
-  if (!isJSONObject(value)) return;
-  const call = value["@call"] ?? (value === write ? value.call : undefined);
-  if (typeof call === "string") {
-    if (!surface.defaultCatalog?.rendererFunctions.has(call))
-      throw new InvalidInterface(`renderer function is not admitted: ${call}`);
-    if (value.catalogId !== undefined && value.catalogId !== CATALOG_ID)
-      throw new InvalidInterface("catalog is not admitted");
-    if (writes.has(call) !== (value === write))
-      throw new InvalidInterface(
-        "draft actions require a direct button action",
-      );
-    if (call === "formatString") {
-      // Only the template is syntax. Interpolated user and operation data
-      // must never become expressions or a second way to call an action.
-      const template = isJSONObject(value.args) && value.args.value;
-      if (
-        typeof template !== "string" ||
-        new ExpressionParser()
-          .parse(template)
-          .some((part) => isJSONObject(part) && "call" in part)
-      )
+
+  function visit(value: unknown, groupAllowed: boolean): void {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, groupAllowed);
+      return;
+    }
+    if (!isJSONObject(value)) return;
+    read(value["@path"]);
+    const call = value["@call"] ?? (value === write ? value.call : undefined);
+    if (typeof call === "string") {
+      if (!surface.defaultCatalog?.rendererFunctions.has(call))
         throw new InvalidInterface(
-          "use literal formatString templates with paths only",
+          `renderer function is not admitted: ${call}`,
         );
-    }
-    if (call === "areComponentsValid") {
-      const ids = isJSONObject(value.args) && value.args.componentIds;
-      if (
-        !groupAllowed ||
-        !Array.isArray(ids) ||
-        ids.some((id) => {
+      if (value.catalogId !== undefined && value.catalogId !== CATALOG_ID)
+        throw new InvalidInterface("catalog is not admitted");
+      if (writes.has(call) !== (value === write))
+        throw new InvalidInterface(
+          "draft actions require a direct button action",
+        );
+      if (call === "formatString") {
+        // Only the template is syntax. Interpolated values can never supply actions.
+        const template = isJSONObject(value.args) && value.args.value;
+        if (typeof template !== "string")
+          throw new InvalidInterface(
+            "use literal formatString templates with paths only",
+          );
+        for (const part of new ExpressionParser().parse(template)) {
+          if (!isJSONObject(part)) continue;
+          if ("call" in part || "@call" in part)
+            throw new InvalidInterface(
+              "use literal formatString templates with paths only",
+            );
+          if ("path" in part) read(part.path);
+          if ("@path" in part) read(part["@path"]);
+        }
+      }
+      if (call === "areComponentsValid") {
+        const ids = isJSONObject(value.args) && value.args.componentIds;
+        if (!groupAllowed || !Array.isArray(ids))
+          throw new InvalidInterface("validation must reference input fields");
+        for (const field of ids) {
           const target =
-            typeof id === "string" && surface.componentsModel.get(id);
-          return !target || !fieldNames.has(target.type);
-        })
-      )
-        throw new InvalidInterface("validation must reference input fields");
+            typeof field === "string" && surface.componentsModel.get(field);
+          if (waiting && !target && typeof field === "string") {
+            waiting.add(id);
+            continue;
+          }
+          if (!target || !fieldNames.has(target.type))
+            throw new InvalidInterface(
+              "validation must reference input fields",
+            );
+          read(writePath(target));
+        }
+      }
     }
+    for (const item of Object.values(value)) visit(item, groupAllowed);
   }
-  for (const item of Object.values(value))
-    admitExpressions(item, surface, write, groupAllowed);
+
+  // A field cannot validate a group containing itself.
+  for (const [key, value] of Object.entries(properties))
+    visit(value, key !== "@checks" || !fieldNames.has(type));
 }
 
 export class InvalidBinding extends InvalidInterface {}
 
-function listTargets(surface: SurfaceModel) {
+export function writePath({
+  type,
+  properties,
+}: ComponentModel): string | undefined {
+  if (fieldNames.has(type)) return properties.value?.["@path"];
+  if (properties.selection) return properties.selection.value?.["@path"];
+  return properties.action?.functionCall?.args?.path;
+}
+
+function listTargets(surface: SurfaceModel, closed: boolean) {
   const targets = new Set<string>();
   for (const { properties } of surface.componentsModel.values) {
     if (!listAction(properties.action)) continue;
@@ -113,7 +146,10 @@ function listTargets(surface: SurfaceModel) {
       );
     if (targets.has(path.data)) continue;
     const items = surface.dataModel.get<unknown>(path.data);
-    if (!Array.isArray(items) || !recordKeys(items, { field: "id" }))
+    if (
+      closed &&
+      (!Array.isArray(items) || !recordKeys(items, { field: "id" }))
+    )
       throw new InvalidBinding("editable lists require unique string ids");
     targets.add(path.data);
   }
@@ -122,15 +158,16 @@ function listTargets(surface: SurfaceModel) {
 
 // A reused template can be reached from different scopes, even through
 // an empty list. A keyed list owns its structure and its immutable ids.
-function admitBindings(surface: SurfaceModel) {
+function admitBindings(surface: SurfaceModel, waiting?: Set<string>) {
   const graph = surface.componentsModel;
-  const targets = listTargets(surface);
+  const targets = listTargets(surface, !waiting);
+  const ready = new Set<string>();
   type Scope = "readonly" | "draft" | "keyed";
   const visited = new Set<string>();
-  function visit(id: string, scope: Scope) {
+  function visit(id: string, scope: Scope, inTemplate = false) {
     const component = graph.get(id);
     if (!component) return;
-    const key = JSON.stringify([id, scope]);
+    const key = JSON.stringify([id, scope, inTemplate]);
     if (visited.has(key)) return;
     visited.add(key);
     const props = component.properties;
@@ -142,6 +179,18 @@ function admitBindings(surface: SurfaceModel) {
           throw new InvalidBinding("editable values must bind below /draft");
         if (targets.has(path.split("/", 3).join("/")))
           throw new InvalidBinding("edit keyed items through a list template");
+        if (waiting) {
+          if (!surface.dataModel.hasPath(path)) waiting.add(id);
+          // A numeric position can refer to a different row on the next update.
+          for (
+            let end = path.indexOf("/", 7);
+            end >= 0;
+            end = path.indexOf("/", end + 1)
+          ) {
+            if (Array.isArray(surface.dataModel.get(path.slice(0, end))))
+              waiting.add(id);
+          }
+        }
       } else if (
         scope === "readonly" ||
         (scope === "keyed" && path.split("/")[0] === "id")
@@ -149,12 +198,25 @@ function admitBindings(surface: SurfaceModel) {
         throw new InvalidBinding("expected an editable draft field");
       }
     }
-    if (fieldNames.has(component.type)) check(props.value?.["@path"]);
-    if (props.selection !== undefined) check(props.selection.value?.["@path"]);
-    const fn = props.action?.functionCall;
-    if (fn && !listAction(props.action)) check(fn.args?.path);
+    const list = listAction(props.action);
+    if (
+      fieldNames.has(component.type) ||
+      props.selection ||
+      (props.action?.functionCall && !list)
+    )
+      check(writePath(component));
+    // Until all template scopes and list operations are known, a position
+    // cannot authorize a write to a particular record.
+    if (
+      !inTemplate &&
+      !waiting?.has(id) &&
+      !list &&
+      !(props.action && waiting?.has(props.child))
+    )
+      ready.add(id);
     const template = props.children;
     if (isJSONObject(template) && typeof template.path === "string") {
+      inTemplate = true;
       const path = template.path;
       if (path.includes("//") || path.endsWith("/"))
         throw new InvalidBinding("expected a canonical template path");
@@ -171,43 +233,23 @@ function admitBindings(surface: SurfaceModel) {
             : "readonly";
       } else if (path !== "." && scope === "keyed") scope = "draft";
     }
-    for (const child of graph.getChildIds(id)) visit(child, scope);
+    for (const child of graph.getChildIds(id)) visit(child, scope, inTemplate);
   }
   visit(surface.rootId, "readonly");
-  return targets;
+  return { keyedLists: targets, ready };
 }
 
 export interface SurfaceBindings {
+  closed: boolean;
   keyedLists: ReadonlySet<string>;
-  hasChecks: boolean;
+  ready: ReadonlySet<string>;
   operations?: ReadonlySet<string>;
 }
 
-const compiler = new ExpressCompiler(catalog);
-
-// A later component can overwrite an expression before a batch compiles,
-// while a streamed reference has already resolved to that expression.
-// The final graph no longer contains the overwritten declaration.
-function admitNames(source: string) {
-  const names = new Set<string>();
-  for (const [kind, name] of compiler.parseStatements(source, true)) {
-    if (kind !== "ASSIGN" || name.startsWith("$")) continue;
-    if (names.has(name))
-      throw new InvalidBinding(
-        "components and expressions must have distinct names",
-      );
-    names.add(name);
-  }
-}
-
-// Only a sealed graph can authorize edits and actions. Previews have the
-// same resource limits but can still contain forward references.
-export function admitSurface(
-  surfaces: ReadonlyMap<string, SurfaceModel>,
-  finalSource: string | undefined,
-): SurfaceBindings | undefined {
-  const surface = surfaces.values().next().value;
-  if (surfaces.size > 1 || (finalSource !== undefined && !surface))
+export function inspectSurface(state: RendererState, closed: boolean) {
+  const ids = state.surfaceIds;
+  const surface = ids.length ? state.getSurface(ids[0]!) : undefined;
+  if (ids.length > 1 || (closed && !surface))
     throw new InvalidInterface("expected one surface per block");
   if (!surface) return;
   if (surface.defaultCatalog?.id !== CATALOG_ID || surface.sendDataModel)
@@ -229,40 +271,49 @@ export function admitSurface(
     model,
     ...components.map((component) => component.properties),
   ];
-  if (finalSource === undefined) {
-    validateStructure(contents);
-    return;
-  }
-  validateContentCapacity(contents);
-  admitNames(finalSource);
+  if (closed) validateContentCapacity(contents);
+  else validateStructure(contents);
+  return surface;
+}
+
+export function admitSurface(
+  surface: SurfaceModel,
+  closed: boolean,
+): SurfaceBindings {
+  const waiting = closed ? undefined : new Set<string>();
   const operations = new Set<string>();
   let followup = false;
   const results = new Set<string>();
   // Fixed data cannot become a collection after the graph closes.
   // Operation data and editable fields can still arrive or change.
-  const checkRows = (rows: unknown) => {
+  const checkRows = (rows: unknown, id: string) => {
     const path = sourcePath(rows);
     if (
       path?.startsWith("/data/") &&
       !path.startsWith(OPERATION_RESULTS_PATH + "/") &&
       !Array.isArray(surface.dataModel.get(path))
-    )
+    ) {
+      if (waiting) {
+        waiting.add(id);
+        return;
+      }
       throw new InvalidBinding(
         "row sources under /data must contain a literal array; name calculations separately",
       );
+    }
   };
   let drawingBudget = limits.jsonNodes;
-  let hasChecks = false;
-  for (const { type, properties } of components) {
-    if (properties["@checks"]?.length) hasChecks = true;
+  for (const component of surface.componentsModel.values) {
+    const { id, type, properties } = component;
     if (type === trustedComponentApis.operationResult.name)
       results.add(properties.actionId);
-    if (properties.rows !== undefined) checkRows(properties.rows);
+    if (properties.rows !== undefined) checkRows(properties.rows, id);
     if (type === trustedComponentApis.button.name) {
       // Copying, selecting or editing a nested result must never activate
       // the button's action. Only passive labels can name a command.
       const child = surface.componentsModel.get(properties.child);
-      if (
+      if (waiting && !child) waiting.add(id);
+      else if (
         child?.type !== trustedComponentApis.text.name &&
         !(
           child?.type === trustedComponentApis.icon.name &&
@@ -284,10 +335,11 @@ export function admitSurface(
         properties.diagram && surface.componentsModel.get(properties.diagram);
       if (
         properties.diagram &&
+        (target || closed) &&
         target?.type !== trustedComponentApis.diagram.name
       )
         throw new InvalidBinding("slider diagram must reference a Diagram");
-      if (handle) {
+      if (handle && (target || closed || !properties.diagram)) {
         if (!target)
           throw new InvalidBinding("a slider handle requires a diagram");
         const { width, height } = target.properties;
@@ -321,7 +373,7 @@ export function admitSurface(
       const keys = new Set<string>();
       let repeatedTarget = false;
       drawingBudget -= drawingSize(properties.shapes, (rows) => {
-        checkRows(rows);
+        checkRows(rows, id);
         if (Array.isArray(rows)) return rows.length;
         const path = isJSONObject(rows) && rows["@path"];
         if (typeof path !== "string" || !path.startsWith("/data/")) return 0;
@@ -384,24 +436,17 @@ export function admitSurface(
         operations.add(id);
       }
     }
-    // A field cannot validate a group containing itself.
-    for (const [key, value] of Object.entries(properties)) {
-      admitExpressions(
-        value,
-        surface,
-        properties.action?.functionCall,
-        key !== "@checks" || !fieldNames.has(type),
-      );
-    }
+    admitExpressions(surface, component, waiting);
   }
   for (const id of results)
-    if (!operations.has(id))
+    if (closed && !operations.has(id))
       throw new InvalidBinding("a result requires a matching operation button");
   if (operations.size > limits.operations)
     throw new InterfaceLimit("too many operations");
   return {
-    keyedLists: admitBindings(surface),
-    hasChecks,
-    operations: followup || operations.size ? operations : undefined,
+    ...admitBindings(surface, waiting),
+    closed,
+    operations:
+      closed && (followup || operations.size) ? operations : undefined,
   };
 }

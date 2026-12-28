@@ -141,7 +141,7 @@ Remove the `zod3` alias GenUI writes its schemas with when A2UI runs on Zod 4
 property and read the child references of a `Button` to check.
 
 Retest the installed GenUI catalog and bounded Express admission when that
-dependency advances. Until then, Flame limits the incoming [Express source](../../plugins/genui/component/expressSurface.ts)
+dependency advances. Until then, Flame limits the incoming [Express source](../../plugins/genui/contracts/express.ts)
 and bounds the [surface graph and action context](../../plugins/genui/contracts/capacity.ts)
 by size, node count and depth. Graph checks run after compilation.
 
@@ -159,9 +159,10 @@ In `@a2ui/agent@0.4.1` a name can identify both a calculation and a
 component. With `lowest = min(20,18)` and then
 `lowest = Metric("Lowest total",lowest,"USD")`, a single chunk turns
 the value into the string `lowest`. A chunk ending after the calculation
-can instead reject the parent's child reference. The [GenUI policy](../../plugins/genui/contracts/policy.ts)
-checks the SDK's assignments at close. Remove the extra parse when the
-SDK enforces unique definitions across chunks. Check `invalid-shadow`
+can instead reject the parent's child reference. [ExpressBlock](../../plugins/genui/contracts/express.ts)
+checks the SDK's assignments incrementally and at close. Revisit the extra
+parse when the SDK enforces unique definitions across chunks and identifies
+complete statements separately from healed text. Check `invalid-shadow`
 in the UI lab on first render and replay.
 
 ## TanStack Hotkeys recording guard

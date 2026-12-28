@@ -5,6 +5,8 @@ for local views. For source alone use plain `a2ui`.
 Use one top-level `a2ui render` fence per view. On the first line assign
 a component call directly to `root`, before any data. Never alias root
 to another name. For a single slider start with `root = Slider(...)`.
+Initialize each draft field once, next to the control. Never replace its
+parent later. Reference large children by name and define them last.
 
 ```a2ui render
 root = Column([packsInput, amounts])

@@ -114,7 +114,8 @@ export const GenUIBlock = defineComponent<
     if (
       (visible.failure && (!preview || visible.failure.kind === "capacity")) ||
       (!input.closed && !preview)
-    )
+    ) {
+      const unsent = visible.unsent;
       return (
         <RecordGroup>
           <p role="status">
@@ -124,6 +125,17 @@ export const GenUIBlock = defineComponent<
                 : "block.incomplete",
             )}
           </p>
+          {unsent && (
+            <Disclosure summary={t("block.unsent")}>
+              <CodeBlock
+                caption="json"
+                label={t("block.unsent")}
+                labels={codeLabels(t)}
+              >
+                {JSON.stringify(unsent, null, 2)}
+              </CodeBlock>
+            </Disclosure>
+          )}
           <Disclosure summary={t("block.source")}>
             {visible.failure && (
               <RecordHeading
@@ -154,11 +166,15 @@ export const GenUIBlock = defineComponent<
           </Disclosure>
         </RecordGroup>
       );
+    }
     const surface = visible.failure ? undefined : visible.surface;
     if (!surface?.componentsModel.has(surface.rootId))
       return (
         <div role="status">
-          <Skeleton style={{ height: "1.25em", width: "60%" }} />
+          <Skeleton
+            aria-busy="true"
+            style={{ height: "1.25em", width: "60%" }}
+          />
           <Metadata>{t("block.preview")}</Metadata>
         </div>
       );
@@ -171,6 +187,7 @@ export const GenUIBlock = defineComponent<
         locale={locale}
         t={t}
         bindings={visible.bindings}
+        edit={visible.edit}
         status={view.input.status}
       />
     );
@@ -182,6 +199,7 @@ const DisplaySurface = memo(function DisplaySurface({
   preferences,
   context,
   bindings,
+  edit,
   status,
   locale,
   t,
@@ -190,11 +208,12 @@ const DisplaySurface = memo(function DisplaySurface({
   preferences: ExpressSurface["preferences"];
   context: SessionComponentContext;
   bindings: ExpressSurface["bindings"];
+  edit: ExpressSurface["edit"];
   status: AssistantBlockInput["status"];
   locale: string;
   t: Translate;
 }) {
-  const closed = bindings !== undefined;
+  const closed = bindings?.closed === true;
   const [playback, setPlayback] = useState<ActivePlayback>();
   const [dragging, setDragging] = useState(false);
   function interrupt(event: React.SyntheticEvent) {
@@ -220,10 +239,10 @@ const DisplaySurface = memo(function DisplaySurface({
   }, [closed, status, context]);
   const operations = status === "complete" ? bindings?.operations : undefined;
   const notice = !closed
-    ? "block.preview"
+    ? undefined
     : status === "incomplete"
       ? "block.stopped"
-      : status === "running" && bindings.operations
+      : status === "running" && bindings?.operations
         ? "block.wait"
         : undefined;
   const [controller, setController] = useState<InteractionController>();
@@ -254,8 +273,6 @@ const DisplaySurface = memo(function DisplaySurface({
         <InteractionFeedback controller={controller} t={t} />
       )}
       <div
-        inert={!closed}
-        aria-busy={!closed}
         data-reduce-motion={
           !closed || dragging || playback?.continuous || undefined
         }
@@ -271,21 +288,17 @@ const DisplaySurface = memo(function DisplaySurface({
             controller,
             activeButton,
             setActiveButton,
-            preview: !closed,
+            bindings,
+            edit,
             playback,
             setPlayback,
             preferences,
-            keyedLists: bindings?.keyedLists,
             t,
             locale,
             images,
           }}
         >
-          {/* Only checks need to rebind forward references on close. */}
-          <A2uiSurface
-            key={bindings?.hasChecks ? "checked" : "live"}
-            surface={surface}
-          />
+          <A2uiSurface surface={surface} />
         </CatalogDisplay>
       </div>
       {notice && (

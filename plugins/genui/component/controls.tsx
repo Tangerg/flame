@@ -33,7 +33,13 @@ import { InteractionFeedback } from "./interaction";
 import { handleTrack, sliderRange } from "../contracts/slider";
 import { Playback } from "./playback";
 import { rejectEdit, hasUnfinishedEdit } from "../contracts/validation";
-import { text, useDisplay, useInteractions, type Renderers } from "./display";
+import {
+  text,
+  useChange,
+  useDisplay,
+  useInteractions,
+  type Renderers,
+} from "./display";
 import {
   BUILTIN_ACTIONS,
   externalAction,
@@ -59,10 +65,9 @@ function Field({
   errors?: readonly string[];
   children: ReactNode;
 }) {
-  const { preview } = useDisplay();
   return (
     <div style={{ ...placement, flexGrow: weight, width }}>
-      <FormField label={label} error={preview ? undefined : errors?.join(" ")}>
+      <FormField label={label} error={errors?.join(" ")}>
         {children}
       </FormField>
     </div>
@@ -173,7 +178,12 @@ export const controls = {
     const list = listAction(action);
     const remove = list === "remove";
     const controller = useInteractions(external);
-    const { t, activeButton, setActiveButton } = useDisplay();
+    const { t, activeButton, setActiveButton, bindings, edit } = useDisplay();
+    const permitted =
+      bindings?.closed ||
+      (context.dataContext.path === "/" &&
+        action?.functionCall &&
+        bindings?.ready.has(context.componentModel.id));
     const [failure, setFailure] = useState<"failed" | { list: string }>();
     const id = useId();
     const trigger = useRef<HTMLButtonElement>(null);
@@ -193,7 +203,13 @@ export const controls = {
       const subscription = model.subscribe("/", () => setFailure(undefined));
       return () => subscription.unsubscribe();
     }, [failure, model]);
+    const disabled =
+      !permitted ||
+      !!props.disabled ||
+      (external && (!controller || controller.blocked)) ||
+      props.isValid === false;
     function activate() {
+      if (disabled || (!external && !edit(context))) return;
       setFailure(undefined);
       if (external) setActiveButton(id);
       const errors = context.dataContext.surface?.onError.subscribe((error) => {
@@ -218,11 +234,7 @@ export const controls = {
         <Button
           ref={remove || list === "move" ? bequeathFocus : trigger}
           focusableWhenDisabled={active && controller?.blocked}
-          disabled={
-            props.disabled ||
-            (external && (!controller || controller.blocked)) ||
-            props.isValid === false
-          }
+          disabled={disabled}
           style={{ flexGrow: external ? undefined : props.weight }}
           size={props.variant === "primary" && !remove ? "md" : "sm"}
           aria-describedby={failure ? id : undefined}
@@ -263,7 +275,8 @@ export const controls = {
     );
   },
   textField: ({ props, context }) => {
-    const { input, issue } = useNativeInput(context, props.setValue);
+    const change = useChange(context, props.setValue);
+    const { input, issue } = useNativeInput(context, change);
     const field = {
       value: text(props.value ?? ""),
       placeholder:
@@ -279,7 +292,7 @@ export const controls = {
         {props.variant === "longText" ? (
           <TextArea
             {...field}
-            onChange={(event) => props.setValue(event.target.value)}
+            onChange={(event) => change(event.target.value)}
           />
         ) : (
           <Input
@@ -293,6 +306,7 @@ export const controls = {
     );
   },
   flow: ({ props, context }) => {
+    const change = useChange(context, props.setValue);
     const { t } = useDisplay();
     const { steps, value } = props;
     const selected =
@@ -321,7 +335,7 @@ export const controls = {
           value={selected}
           connector={props.connector}
           disabled={props.disabled}
-          onValueChange={props.setValue}
+          onValueChange={change}
         />
         {range && (
           <Playback
@@ -329,35 +343,36 @@ export const controls = {
             range={range}
             value={selected ?? 1}
             disabled={!!props.disabled || selected === null}
-            onChange={props.setValue}
+            onChange={change}
           />
         )}
       </Field>
     );
   },
-  checkbox: ({ props }) => (
+  checkbox: ({ props, context }) => (
     <Field weight={props.weight} errors={props.validationErrors}>
       <Checkbox
         checked={props.value === true}
         disabled={props.disabled}
-        onCheckedChange={props.setValue}
+        onCheckedChange={useChange(context, props.setValue)}
       >
         {text(props.label)}
       </Checkbox>
     </Field>
   ),
-  switch: ({ props }) => (
+  switch: ({ props, context }) => (
     <Field weight={props.weight} errors={props.validationErrors}>
       <Switch
         checked={props.value === true}
         disabled={props.disabled}
-        onCheckedChange={props.setValue}
+        onCheckedChange={useChange(context, props.setValue)}
       >
         {text(props.label)}
       </Switch>
     </Field>
   ),
-  search: ({ props }) => {
+  search: ({ props, context }) => {
+    const change = useChange(context, props.setValue);
     const { t } = useDisplay();
     return (
       <Field
@@ -370,14 +385,15 @@ export const controls = {
           clearLabel={t("common.clearSearch")}
           disabled={props.disabled}
           value={text(props.value ?? "")}
-          onValueChange={props.setValue}
+          onValueChange={change}
         />
       </Field>
     );
   },
   dateTimeInput: ({ props, context }) => {
+    const change = useChange(context, props.setValue);
     const { t } = useDisplay();
-    const { input, issue } = useNativeInput(context, props.setValue);
+    const { input, issue } = useNativeInput(context, change);
     const [type, label] = props.enableTime
       ? props.enableDate
         ? ["datetime-local", t("date.both")]
@@ -401,8 +417,9 @@ export const controls = {
       </Field>
     );
   },
-  choicePicker: ({ props }) => {
-    const { t, preview, locale } = useDisplay();
+  choicePicker: ({ props, context }) => {
+    const change = useChange(context, props.setValue);
+    const { t, locale } = useDisplay();
     const label = props.label ?? t("choice.label");
     return (
       <div style={{ ...placement, flexGrow: props.weight }}>
@@ -413,11 +430,11 @@ export const controls = {
             label: text(option.label),
           }))}
           value={props.value ?? []}
-          onValueChange={props.setValue}
+          onValueChange={change}
           multiple={props.variant === "multipleSelection"}
           compact={props.displayStyle === "chips"}
           disabled={props.disabled}
-          error={preview ? undefined : props.validationErrors?.join(" ")}
+          error={props.validationErrors?.join(" ")}
           empty={t("data.empty")}
           search={
             props.filterable
@@ -437,7 +454,7 @@ export const controls = {
     );
   },
   numberField: ({ props, context }) => {
-    const { t } = useDisplay();
+    const { t, edit } = useDisplay();
     const label = text(props.label);
     const { min, max } = props;
     const count = props.value ?? null;
@@ -486,6 +503,7 @@ export const controls = {
             setRejected(undefined);
             // The generated numeric setter only accepts numbers. A2UI v1 removes
             // the scoped draft entry on a null write, so estimates lose their input.
+            if (!edit(context)) return;
             context.dataContext.set(
               context.componentModel.properties.value["@path"],
               value,
@@ -512,7 +530,12 @@ export const controls = {
     );
   },
   slider: ({ props, context, buildChild }) => {
-    const { t, preview, locale } = useDisplay();
+    const change = useChange(context, props.setValue);
+    const { t, locale, bindings } = useDisplay();
+    // React's resolved child token is for buildChild. Admission uses model IDs.
+    const diagram = context.componentModel.properties.diagram;
+    const diagramReady =
+      !diagram || bindings?.closed || bindings?.ready.has(diagram);
     const min = props.min ?? 0;
     const value = props.value ?? min;
     const range = sliderRange(min, props.max, props.steps);
@@ -551,11 +574,11 @@ export const controls = {
       () => setEdit(undefined),
     );
     const errors = issue ? [issue] : props.validationErrors;
-    const error = preview ? undefined : errors?.join(" ");
+    const error = errors?.join(" ");
     if (!range) return null;
     function move(next: number) {
       if (!range || !Number.isFinite(next)) return;
-      props.setValue(range.at(range.index(next)));
+      change(range.at(range.index(next)));
       setEdit(undefined);
     }
     const active =
@@ -571,26 +594,6 @@ export const controls = {
           flexGrow: props.weight,
         }}
       >
-        {props.diagram && (
-          <DiagramHandle
-            value={
-              handle && active
-                ? {
-                    ...handleTrack(handle, range),
-                    min,
-                    max: props.max,
-                    value,
-                    step: range.step,
-                    label,
-                    disabled: props.disabled,
-                    onValueChange: move,
-                  }
-                : undefined
-            }
-          >
-            {buildChild(props.diagram)}
-          </DiagramHandle>
-        )}
         <RangeField
           label={label}
           formatValue={format}
@@ -614,7 +617,7 @@ export const controls = {
               }
               if (props.steps) move(input.valueAsNumber);
               else {
-                props.setValue(input.valueAsNumber);
+                change(input.valueAsNumber);
                 setEdit(undefined);
               }
             },
@@ -636,9 +639,29 @@ export const controls = {
             mode={props.playback}
             range={range}
             value={value}
-            disabled={!!props.disabled || !!issue || !active}
-            onChange={props.setValue}
+            disabled={!!props.disabled || !!issue || !active || !diagramReady}
+            onChange={change}
           />
+        )}
+        {props.diagram && (
+          <DiagramHandle
+            value={
+              handle && active && diagramReady
+                ? {
+                    ...handleTrack(handle, range),
+                    min,
+                    max: props.max,
+                    value,
+                    step: range.step,
+                    label,
+                    disabled: props.disabled,
+                    onValueChange: move,
+                  }
+                : undefined
+            }
+          >
+            {buildChild(props.diagram)}
+          </DiagramHandle>
         )}
       </div>
     );

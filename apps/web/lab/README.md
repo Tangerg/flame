@@ -331,10 +331,19 @@ captured link:
   and check that typing resumes in the draft.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
-  Select **Show interface** and **Next chunk**. Before **Close block**, the
-  preview must stay inert. Close it, change seats and check a task. Only
-  **Finish** enables submission. Values must survive completion, scrolling,
-  and reflow. **Replay** restores the original source.
+  Select **Show interface** and **Next chunk** until Seats arrives. Change
+  seats before the estimate appears. Check the new count, toggle annual
+  billing and try the local buttons. Reset and list edits wait for
+  **Close block**. Only **Finish** enables submission. Values must survive
+  completion, scrolling and reflow. **Replay** starts a fresh source.
+- In `stream-edits&stream` set Seats to 0, clear Note and turn off Annual
+  billing before the final defaults. Leave the reading viewport and
+  return. Type a note and keep focus through the late check and closure.
+  The total stays zero and the switch stays off. Reset restores 5, Final
+  and annual billing. Repeat with an empty seat count and with a composed
+  note. Stop before closure and inspect unsent edits. Try `stream-invalid`
+  and `stream-conflict` with streaming and a changed count. No active
+  controls survive a rejected graph or an incompatible field type.
 - In `decimal&stream` close the block, copy the live sentence and verify
   that three uses cost exactly 0.3 credits. Both the change and remainder
   are zero. Compare two and four. Clear the input, reset and finish.
@@ -374,7 +383,8 @@ captured link:
   check the location and path guidance without copying the example string.
   In `invalid-catalog` check that the repair request mentions the root
   call, argument order and the Skill without including the unknown widget.
-- In `signed&stream`, check the inert preview and close it. Drag across
+- In `signed&stream`, start changing the range before the drawing arrives.
+  Keep the same value through closure. Drag across
   zero or use the exact field, arrows and slow playback. The seven stops
   from −0.3 to 0.3 should agree, with no accumulated rounding. The vertical
   marker reads 20 at the top and −20 at the bottom. Check focus at each
@@ -390,8 +400,8 @@ captured link:
   to preview another point without changing the selection.
 - `invalid-track` and `invalid-button` retain the source with no active
   controls. `invalid-rows` reports malformed data without dropping a row.
-- In `shares&stream`, follow the two inputs through closure. The preview
-  stays inert and the inputs keep their DOM identity at closure. Clear one
+- In `shares&stream`, edit both inputs before closure. The inputs
+  keep their DOM identity at closure. Clear one
   field and check that the total and both shares become unavailable.
   The comparison between costs must disappear and return when the input
   is restored. Set both costs to zero before finishing. Expect a zero total,
@@ -487,8 +497,8 @@ captured link:
   patch. Verify the exact text copied in each mode.
 - In `images` switch between a landscape and portrait image, open the small
   tool capture, zoom, then close it. Mislabeled, missing, later and external images
-  remain unavailable. Add `&stream` to any scenario to review an inert
-  preview, local edits after closing, then completion and replay. Images
+  remain unavailable. Add `&stream` to any scenario to review early
+  local edits, closure, completion and replay. Images
   should only load on completion. After **Close block**, choose **Stop reply**.
   Confirm that images show an unavailable notice. In a form the fields should
   remain editable, their existing values intact and submission disabled.
@@ -510,7 +520,7 @@ captured link:
 - In `genui-report&stream-arrival`, edit the first note before starting a
   second reply. Reset and submit one report. The other report must retain
   its own draft and receive no feedback from the first.
-  While a reply is still streaming, focus a control in a closed block.
+  While a reply is still streaming, focus a control in the open block.
   Continue typing or using the arrow keys after the reply completes.
   Verify focus and the edited value survive without a second click.
 - `/lab/fixture.html?fixture=agent&state=pasted-text&motion=full&sidebar=open`

@@ -282,7 +282,7 @@ function geometry(
 }
 
 export const diagram: Renderers["diagram"] = ({ props, context }) => {
-  const { t, preview } = useDisplay();
+  const { t, bindings, edit } = useDisplay();
   const handle = use(DiagramHandle);
   const { width, height, shapes, selection } = props;
   const drawing =
@@ -290,7 +290,7 @@ export const diagram: Renderers["diagram"] = ({ props, context }) => {
       ? geometry(shapes, context.componentModel.properties.shapes)
       : "diagram.unavailable";
   if (typeof drawing === "string")
-    return preview ? (
+    return !bindings?.closed ? (
       <Skeleton style={{ height: "6rem" }} />
     ) : (
       <Metadata>
@@ -305,7 +305,12 @@ export const diagram: Renderers["diagram"] = ({ props, context }) => {
       shapes={drawing}
       handle={handle}
       selectedKey={selection?.value}
-      onSelectionChange={selection && ((key) => selection.setValue(key ?? ""))}
+      onSelectionChange={
+        selection &&
+        ((key) => {
+          if (edit(context)) selection.setValue(key ?? "");
+        })
+      }
     />
   );
 };

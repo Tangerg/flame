@@ -256,9 +256,9 @@ function RowResults({
   source?: SourceView;
   render: (view: RowView) => React.ReactNode;
 }) {
-  const { t, preview } = useDisplay();
+  const { t, bindings, edit } = useDisplay();
   const selected = valueText(selection?.value);
-  if (preview && !Array.isArray(data))
+  if (!bindings?.closed && !Array.isArray(data))
     return <Skeleton style={{ height: "3rem" }} />;
   if (!Array.isArray(data)) return <Metadata>{t("data.unavailable")}</Metadata>;
   const rows = projectRows(data, selection, original);
@@ -274,7 +274,7 @@ function RowResults({
   const numeric = typeof selection?.value === "number";
   function select(id: string) {
     if (numeric && !id) return;
-    selection?.setValue(numeric ? Number(id) : id);
+    if (edit(context)) selection?.setValue(numeric ? Number(id) : id);
   }
   return (
     <>
