@@ -195,11 +195,11 @@ export function WorkspaceViewBody({
       restoreWorkspaceViewFocus(element.current, viewId, store);
   }, [visible, store, viewId]);
   useFieldVisibility(element);
-  const scrollRef = scroll.ref;
+  const scrollRef = visible && presentation !== "dock" ? scroll.ref : undefined;
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
       element.current = node;
-      return scrollRef(node);
+      return scrollRef?.(node);
     },
     [scrollRef],
   );
@@ -214,7 +214,6 @@ export function WorkspaceViewBody({
       value={viewId}
       presentation={presentation}
       aria-label={presentation === "dock" ? undefined : title}
-      {...scroll}
       ref={attach}
       tabIndex={presentation === "dock" ? 0 : (scroll.tabIndex ?? -1)}
       data-focus-inset=""

@@ -39,28 +39,23 @@ export function useScrollReach(
         measure();
       };
       const observer = new ResizeObserver(update);
-      observer.observe(node);
-      let observed = new Set<Element>();
       const observe = () => {
-        const next = new Set(node.children);
-        for (const child of observed) {
-          if (!next.has(child)) observer.unobserve(child);
-        }
-        for (const child of next) {
-          if (!observed.has(child)) observer.observe(child);
-        }
-        observed = next;
+        observer.observe(node);
+        for (const child of node.children) observer.observe(child);
       };
       let frame: number | undefined;
-      const content = new MutationObserver(() => {
-        // A descendant can change content during resize delivery. Re-arm the
-        // viewport before the next layout, outside that delivery cycle.
+      const content = new MutationObserver((changes) => {
+        // A detached child reports zero size in the current resize cycle.
+        // Retire it immediately, but start new observations in the next frame.
+        for (const { target, removedNodes } of changes) {
+          if (target !== node) continue;
+          for (const child of removedNodes) if (child instanceof Element) observer.unobserve(child);
+        }
         if (frame !== undefined) return;
         frame = requestAnimationFrame(() => {
           frame = undefined;
+          observer.disconnect();
           observe();
-          observer.unobserve(node);
-          observer.observe(node);
         });
       });
       content.observe(node, {
