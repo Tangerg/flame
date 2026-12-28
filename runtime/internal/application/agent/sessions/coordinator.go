@@ -21,7 +21,7 @@ import (
 
 type Store interface {
 	CatalogVersion(context.Context) (int64, error)
-	ListPage(ctx context.Context, read session.CatalogRead, through int64) ([]CatalogEntry, error)
+	ListPage(ctx context.Context, read CatalogRead) ([]CatalogEntry, error)
 	CatalogEntry(ctx context.Context, id identity.SessionID) (CatalogEntry, error)
 	Get(ctx context.Context, id identity.SessionID) (session.Session, error)
 	Insert(ctx context.Context, value session.Session) error

@@ -100,6 +100,13 @@ const (
 	allowMissingPendingSet
 )
 
+func (policy pendingReadPolicy) check(id identity.RunID, state rundomain.State, hasPending bool) error {
+	if policy == requirePendingSet && state == rundomain.Waiting && !hasPending {
+		return fmt.Errorf("run %q is waiting with no root-owned Pending set", id)
+	}
+	return nil
+}
+
 func scanRun(row scanRow) (rundomain.Run, error) {
 	return scanRunRow(row, requirePendingSet)
 }
@@ -126,12 +133,12 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (run
 	if err != nil {
 		return rundomain.Run{}, err
 	}
-	if _, parked := snapshot.Lifecycle.(rundomain.Parked); parked && pendingPolicy == requirePendingSet && !r.HasPending {
-		return rundomain.Run{}, fmt.Errorf("run %q is waiting with no root-owned Pending set", r.ID)
-	}
 	value, err := rundomain.Restore(snapshot)
 	if err != nil {
 		return rundomain.Run{}, fmt.Errorf("run %q: %w", r.ID, err)
+	}
+	if err := pendingPolicy.check(value.ID(), value.State(), r.HasPending); err != nil {
+		return rundomain.Run{}, err
 	}
 	return value, nil
 }

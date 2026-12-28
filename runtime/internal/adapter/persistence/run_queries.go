@@ -22,6 +22,7 @@ const runColumns = `r.run_id, r.session_id, r.spawned_by_item_id, r.parent_run_i
 	r.active_duration_ns,
 	r.capabilities, r.max_model_calls,r.generation,
 	r.message_mark, r.created_at, r.finished_at, r.updated_at, i.root_run_id IS NOT NULL`
+const pendingRequestCount = `json_array_length(i.pending, '$.interrupts')`
 const runReadJoins = `LEFT JOIN interrupts AS i
 		   ON i.root_run_id = CASE
 		        WHEN r.root_run_id = '' THEN r.run_id
@@ -32,8 +33,11 @@ const rootRunPredicate = `root_run_id = ''`
 const nonTerminalRunPredicate = `state != '` + string(rundomain.Finished) + `'`
 const activeRootRunPredicate = nonTerminalRunPredicate + ` AND ` + rootRunPredicate
 
-// SQLite can otherwise choose the full Session history index for the generated state column.
-const nonTerminalRuns = `runs INDEXED BY idx_runs_session_non_terminal WHERE ` + nonTerminalRunPredicate
+// Filtering out idle sessions can make SQLite scan the full Run ID index
+// instead of the partial index containing only open roots.
+const activeRootIndex = "idx_runs_session_active"
+const activeRoots = `SELECT session_id, run_id, active_segment_id FROM runs INDEXED BY ` + activeRootIndex + `
+    WHERE ` + activeRootRunPredicate
 
 func (r *RunStore) HasRootRun(ctx context.Context, sessionID identity.SessionID) (bool, error) {
 	if err := validateResource("check Session for root Runs", sessionID); err != nil {
@@ -59,16 +63,11 @@ func (r *RunStore) ActiveRoot(ctx context.Context, sessionID identity.SessionID)
 	}
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) (*runs.ActiveRoot, error) {
 		var active runs.ActiveRoot
-		var rawState string
 		err := r.db.connection(ctx).QueryRowContext(ctx,
-			`SELECT run_id, state FROM runs WHERE session_id = ? AND `+activeRootRunPredicate,
-			sessionID,
-		).Scan(&active.RunID, &rawState)
+			`SELECT run_id, active_segment_id FROM (`+activeRoots+`) WHERE session_id = ?`, sessionID,
+		).Scan(&active.ID, &active.SegmentID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
-		}
-		if err == nil {
-			active.State, err = parseRunState(rawState)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: %s in Session %q: %w", operation, sessionID, err)
@@ -84,7 +83,7 @@ const runRecordColumns = runColumns + `,
     coalesce(bg.project_id,''),coalesce(bg.installation_id,''),coalesce(bg.release_digest,''),coalesce(bg.contribution,''),coalesce(bg.contract,''),coalesce(bg.contract_digest,''),
     coalesce(bg.source_name,''),coalesce(bg.source_id,''),coalesce(bg.source_version,''),coalesce(bg.title,''),
     CASE WHEN i.root_run_id=r.run_id THEN i.version ELSE '' END,
-    CASE WHEN i.root_run_id=r.run_id THEN json_array_length(i.pending, '$.interrupts') ELSE 0 END,
+    CASE WHEN i.root_run_id=r.run_id THEN ` + pendingRequestCount + ` ELSE 0 END,
     (SELECT history_id FROM sessions WHERE id=r.session_id),
     (SELECT item_id FROM session_inputs WHERE run_id=r.run_id AND origin='` + string(transcript.UserInputOpening) + `'),
     COALESCE((SELECT key FROM idempotency_records WHERE material_run_id=r.run_id

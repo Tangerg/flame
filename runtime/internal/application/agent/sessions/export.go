@@ -48,9 +48,9 @@ func (i Info) HistoryBasis() (HistoryBasis, error) {
 	if i.Maintenance != nil || i.ActiveRoot != nil || (i.Goal != nil && i.Goal.Status() == goal.StatusActive) {
 		return HistoryBasis{}, run.ErrSessionBusy
 	}
-	b := HistoryBasis{HistoryID: i.HistoryID, Version: i.Version(), Defaults: i.Session.Defaults().Version, Preferences: i.Preferences.Version}
-	if i.LastRoot != nil {
-		b.LastRoot = i.LastRoot.ID().String()
+	b := HistoryBasis{
+		HistoryID: i.HistoryID, Version: i.Version(), LastRoot: i.LastRootID().String(),
+		Defaults: i.Session.Defaults().Version, Preferences: i.Preferences.Version,
 	}
 	b.Plan, _ = i.Plan.Version().Revision()
 	return b, nil
