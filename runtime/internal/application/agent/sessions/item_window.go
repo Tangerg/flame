@@ -28,8 +28,8 @@ type ItemFilter struct {
 	Kinds           []string
 	Order           transcript.SequenceOrder
 	ItemIDs         []identity.ItemID
-	// Open selects what unfinished Runs still work on.
-	Open bool
+	// Active selects candidates for revisions in unfinished Runs.
+	Active bool
 	// ResultsOf selects the results of one exact Tool.
 	ResultsOf tool.Identity
 }
@@ -54,7 +54,7 @@ type ItemRecord struct {
 func (r ItemRecord) Final() bool {
 	switch body := r.Body().(type) {
 	case transcript.UserMessageBody:
-		return r.Delivery.ResponseRecorded || !r.Delivery.RootFinishedAt.IsZero()
+		return !r.Delivery.AwaitingResponse()
 	case transcript.QuestionBody:
 		return r.Decision().By != ""
 	case transcript.ToolCallBody:

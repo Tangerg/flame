@@ -111,7 +111,7 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 		}
 		add := func(filter ItemFilter, before ItemPosition) error {
 			return c.transcript.WalkItems(tx, filter, before, unlimited, func(row ItemRecord) (bool, error) {
-				if shown[row.ID()] {
+				if shown[row.ID()] || filter.Active && row.Final() {
 					return true, nil
 				}
 				if err := include(row); err != nil {
@@ -155,8 +155,8 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 		case next != "":
 			if info.ActiveRoot != nil {
 				open := history
-				open.Open = true
-				if err := add(open, ItemPosition{}); err != nil {
+				open.Active = true
+				if err := add(open, ItemPosition{Ordinal: oldest}); err != nil {
 					return err
 				}
 			}

@@ -23,18 +23,30 @@ const (
 	NotAppliedInput InputDisposition = "notApplied"
 )
 
+// InputEvidence is what the model call carrying an input has recorded.
+// The zero value means there is no record of dispatch.
+type InputEvidence string
+
+const (
+	InputDispatched InputEvidence = "sent"
+	InputIncluded   InputEvidence = "included"
+)
+
 type InputRecord struct {
-	ItemID           identity.ItemID
-	RootRunID        identity.RunID
-	Sequence         int64
-	Origin           transcript.UserInputOrigin
-	AcceptedAt       time.Time
-	AppliedAt        time.Time
-	RootFinishedAt   time.Time
-	Outcome          runoutcome.Kind
-	Blocks           []transcript.ContentBlock
-	DispatchRecorded bool
-	ResponseRecorded bool
+	ItemID         identity.ItemID
+	RootRunID      identity.RunID
+	Sequence       int64
+	Origin         transcript.UserInputOrigin
+	AcceptedAt     time.Time
+	AppliedAt      time.Time
+	RootFinishedAt time.Time
+	Outcome        runoutcome.Kind
+	Blocks         []transcript.ContentBlock
+	Evidence       InputEvidence
+}
+
+func (i InputRecord) AwaitingResponse() bool {
+	return i.Evidence != InputIncluded && i.RootFinishedAt.IsZero()
 }
 
 // A receipt proves admission. Only a committed user Item proves application.

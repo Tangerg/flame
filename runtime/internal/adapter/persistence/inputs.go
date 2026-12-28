@@ -76,10 +76,9 @@ func (s *SessionStores) ReadInputs(ctx context.Context, q sessions.InputQuery) (
 }
 
 // Only the model call that carries the input can attest to its delivery.
-const inputEvidence = `
-    i.archived_observation IS NOT NULL OR EXISTS(SELECT 1 FROM model_calls m WHERE m.id=i.applied_call_id AND m.run_id=i.run_id),
-    coalesce(i.archived_observation='included',0) OR EXISTS(SELECT 1 FROM model_calls m WHERE m.id=i.applied_call_id AND m.run_id=i.run_id
-        AND m.response IS NOT NULL)`
+const inputEvidence = `coalesce(i.archived_observation,
+    (SELECT CASE WHEN m.response IS NULL THEN '` + string(sessions.InputDispatched) + `' ELSE '` + string(sessions.InputIncluded) + `' END
+     FROM model_calls m WHERE m.id=i.applied_call_id AND m.run_id=i.run_id), '')`
 
 // RecordInputDispatch names the model call that carries inputs of a Run.
 func (t *TranscriptStore) RecordInputDispatch(ctx context.Context, runID identity.RunID, dispatch runs.InputDispatch) error {
@@ -140,7 +139,7 @@ func (s *SessionStores) readInputs(ctx context.Context, q sessions.InputQuery) (
 		var applied sql.NullInt64
 		var key sql.NullString
 		var archived *[]transcript.ContentBlock
-		if err := rows.Scan(&input.Sequence, &input.ItemID, &input.Origin, &at, &key, archivedInput.Into(&archived), &input.RootRunID, &input.Outcome, &end, &applied, &input.DispatchRecorded, &input.ResponseRecorded); err != nil {
+		if err := rows.Scan(&input.Sequence, &input.ItemID, &input.Origin, &at, &key, archivedInput.Into(&archived), &input.RootRunID, &input.Outcome, &end, &applied, &input.Evidence); err != nil {
 			return nil, err
 		}
 		input.AcceptedAt = time.Unix(0, at).UTC()
@@ -203,14 +202,8 @@ func (s *SessionStores) restoreInputs(ctx context.Context, id identity.SessionID
 		if input.AppliedAt.IsZero() {
 			body = &input.Blocks
 		}
-		observation := ""
-		if input.ResponseRecorded {
-			observation = "included"
-		} else if input.DispatchRecorded {
-			observation = "sent"
-		}
 		_, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO session_inputs(session_id,run_id,item_id,origin,accepted_at,archived_body,archived_observation)
-    VALUES (?,?,?,?,?,?,nullif(?,''))`, id, input.RootRunID, input.ItemID, input.Origin, input.AcceptedAt.UnixNano(), archivedInput.Of(body), observation)
+    VALUES (?,?,?,?,?,?,nullif(?,''))`, id, input.RootRunID, input.ItemID, input.Origin, input.AcceptedAt.UnixNano(), archivedInput.Of(body), input.Evidence)
 		if err != nil {
 			return err
 		}
