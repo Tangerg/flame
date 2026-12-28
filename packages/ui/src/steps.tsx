@@ -33,59 +33,65 @@ const styles = stylex.create({
   resting: { "--step-current": color.muted },
 });
 
-export interface StepsProps extends ComponentPropsWithRef<"ol"> {
-  /** Nobody works on the steps now, so the current one only marks the place. */
+export interface StepItem {
+  id?: string;
+  status: StepStatus;
+  description: string;
+}
+
+export interface StepsProps extends Omit<
+  ComponentPropsWithRef<"ol">,
+  "children"
+> {
+  items: readonly StepItem[];
+  statusLabel(status: StepStatus): string;
   resting?: boolean;
 }
 
-function StepsRoot({ resting, className, ...props }: StepsProps) {
+export function Steps({
+  items,
+  statusLabel,
+  resting,
+  className,
+  ...props
+}: StepsProps) {
+  if (!items.length) return null;
   const styled = stylex.props(styles.list, resting && styles.resting);
   return (
     <ol
-      // WebKit drops the list from the accessibility tree along with its markers.
       role="list"
       data-slot="steps"
       {...props}
       {...styled}
       className={clsx(styled.className, className)}
-    />
-  );
-}
-
-export interface StepProps extends ComponentPropsWithRef<"li"> {
-  status: StepStatus;
-  /** The status in words. */
-  label: string;
-}
-
-function Step({ status, label, children, className, ...props }: StepProps) {
-  const current = status === "in_progress";
-  const styled = stylex.props(
-    styles.step,
-    status === "completed" && styles.completed,
-    current && styles.current,
-  );
-  return (
-    <li
-      aria-current={current ? "step" : undefined}
-      {...props}
-      {...styled}
-      className={clsx(styled.className, className)}
     >
-      <span
-        role="img"
-        aria-label={label}
-        {...stylex.props(
-          vocab.firstLine,
-          styles.mark,
-          current && styles.currentMark,
-        )}
-      >
-        <Icon glyph={MARKS[status]} size="md" />
-      </span>
-      <bdi {...stylex.props(styles.text)}>{children}</bdi>
-    </li>
+      {items.map(({ id, status, description }, index) => {
+        const current = status === "in_progress";
+        return (
+          <li
+            key={id || index}
+            aria-current={current ? "step" : undefined}
+            {...stylex.props(
+              styles.step,
+              status === "completed" && styles.completed,
+              current && styles.current,
+            )}
+          >
+            <span
+              role="img"
+              aria-label={statusLabel(status)}
+              {...stylex.props(
+                vocab.firstLine,
+                styles.mark,
+                current && styles.currentMark,
+              )}
+            >
+              <Icon glyph={MARKS[status]} size="md" />
+            </span>
+            <bdi {...stylex.props(styles.text)}>{description}</bdi>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
-
-export const Steps = Object.assign(StepsRoot, { Item: Step });

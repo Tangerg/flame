@@ -361,10 +361,11 @@ export {
 } from "./glance";
 export {
   Steps,
-  type StepProps,
+  type StepItem,
   type StepStatus,
   type StepsProps,
 } from "./steps";
+export { StepSummary, type StepSummaryProps } from "./step-summary";
 export {
   Table,
   useTableSort,

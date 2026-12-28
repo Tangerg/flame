@@ -602,6 +602,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationFeedback").then((module) => ({ default: module.StepsExample })),
   },
   {
+    id: "step-summary",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "StepSummary", "zh-CN": "步骤摘要 StepSummary" },
+    summary: {
+      en: "Open the full list at the current step, then advance the work.",
+      "zh-CN": "展开清单查看当前步骤，再将任务推进一步。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/step-summary.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.running, views.upcoming, views.stepFinished, views.scrolling],
+    load: () =>
+      import("./foundationFeedback").then((module) => ({ default: module.StepSummaryExample })),
+  },
+  {
     id: "tooltip",
     kind: "component",
     panel: "foundation",

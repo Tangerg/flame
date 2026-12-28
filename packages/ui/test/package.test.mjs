@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -547,6 +547,21 @@ assert.doesNotMatch(replacedPatch, /Compare columns/);
 assert.equal(replacedPatch.match(/aria-label="Wrap line"/g)?.length, 1);
 const comparedPatch = readPatch(files[0], [{kind:'comparison',source:'both sides'}]);
 assert.match(comparedPatch, /Compare columns.*Wrap line.*both sides/);
+const stepWords = {
+  title:'Report checks', status: status => 'State ' + status,
+  progress: (position, total) => 'Step '+position+' of '+total,
+  complete: (done, total) => 'Done '+done+' of '+total
+};
+const summarize = items => renderToStaticMarkup(h(StepSummary, { items, labels:stepWords }));
+const phases = [{ description:'Read',status:'pending' },{ description:'Check',status:'in_progress' },{ description:'Save',status:'completed' }];
+assert.equal(summarize([]), '');
+assert.match(summarize(phases), /aria-label="Check — Step 2 of 3"/);
+assert.match(summarize([phases[2],phases[0]]), /aria-label="Read — Step 2 of 2"/);
+assert.match(summarize([phases[2]]), /aria-label="Done 1 of 1"/);
+const historySteps = renderToStaticMarkup(h(Steps, {items:phases, statusLabel:stepWords.status, resting:true}));
+assert.match(historySteps, /<ol role="list"/);
+assert.equal(historySteps.match(/aria-current="step"/g)?.length,1);
+assert.match(historySteps, /State pending.*Read.*State in_progress.*Check.*State completed.*Save/);
 const makeRail = (items,current) => renderToStaticMarkup(h(JumpRail, {
   label:'Journal', items, current, itemLabel: index => 'Entry '+index, onJump() {}
 }));

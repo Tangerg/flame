@@ -105,7 +105,7 @@ promise settles.
 | Show task completion                           | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Choose a step on an ordered path               | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
 | Play a path or sweep through a range           | `Playback` with one or more `Playback.Controls`                                                       | The current stop, the number of stops and a way to change the value                     |
-| Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
+| Follow work through its steps                  | `Steps` or `StepSummary` when the list opens on demand                                                | Order, each step's status and that status in words                                      |
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Open a control that owns its actions           | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |
 | Enlarge a chart or document                    | `LightboxDialog`                                                                                      | The chart and controls, or a document and its name                                      |
@@ -508,6 +508,14 @@ destinations directly. With more, the group label or a short summary opens a
 menu. `onOpen` receives the selected ID and the trigger after the menu closes.
 Use `PageLinks` for numbered pages. It orders the pages, removes duplicates
 and summarizes ranges while keeping every page selectable.
+
+Give `Steps` and `StepSummary` the same ordered `items`. Supply the
+`description` and `status` of each step. Provide stable IDs for steps that can
+move. Use `resting` on a list that records a past or proposed state.
+`StepSummary` shows the step in progress, then the first pending step when
+nothing is in progress. When all are complete it shows a completion count.
+Opening reveals that step once. A reader can scroll through the list while
+the work advances. Both components omit empty lists.
 
 Place `JumpRail` beside a reading with several positions. Supply stable
 `id` values in reading order and an `itemLabel` for each one-based position.
