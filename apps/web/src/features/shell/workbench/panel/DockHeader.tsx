@@ -1,17 +1,17 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef } from "react";
-import { Icon, Tooltip } from "@flame/ui";
+import { Icon, Tooltip, ViewMenu, type ViewGroup } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
 import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
 import {
-  AgentDockMenu,
+  activeDockTab,
+  revealActiveDockTab,
   type AgentDockTab,
   AgentDockTabs,
   AgentSurfaceHeader,
 } from "@/ui/agent/index";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { type DockOffers } from "@/features/workspace/public/views";
 import { useT } from "@/lib/i18n/index";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 
@@ -24,7 +24,7 @@ export function DockHeader({
   returnAction,
 }: {
   tabs: AgentDockTab[];
-  offers: DockOffers;
+  offers: readonly ViewGroup[];
   filling: boolean;
   /** Both arrangements are possible, so the Dock can change between them. */
   canFill: boolean;
@@ -38,6 +38,11 @@ export function DockHeader({
     const restore = draftReturn.current;
     draftReturn.current = null;
     return restore?.() ?? false;
+  };
+  const activeId = tabs.find((tab) => tab.active)?.id ?? null;
+  const menuFocus = (button: HTMLButtonElement, opened: boolean) => {
+    if (resumeDraft()) return false;
+    return (opened && activeDockTab(button)) || true;
   };
   const t = useT();
   return (
@@ -62,11 +67,15 @@ export function DockHeader({
         fallbackFocus={fallbackFocus}
         resumeDraft={resumeDraft}
         overflowMenu={
-          <AgentDockMenu
+          <ViewMenu
             label={t("dock.tabs.switch")}
-            tabs={tabs}
-            resumeDraft={resumeDraft}
-            onOpen={navigation.selectDockView}
+            groups={[tabs]}
+            currentId={activeId}
+            finalFocus={menuFocus}
+            onOpen={(id, button) => {
+              if (id === activeId) revealActiveDockTab(button);
+              else navigation.selectDockView(id);
+            }}
           />
         }
         reorder={{
@@ -84,10 +93,10 @@ export function DockHeader({
         }}
       />
       {tabs.length > 0 && (
-        <AgentDockMenu
+        <ViewMenu
           label={t("dock.action.add")}
-          groups={[offers.everyday, offers.occasional].filter(({ length }) => length > 0)}
-          resumeDraft={resumeDraft}
+          groups={offers}
+          finalFocus={menuFocus}
           onOpen={navigation.addDockView}
         />
       )}

@@ -45,6 +45,8 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  withoutPrimary: { id: "no-favorites", title: { en: "No favorites", "zh-CN": "没有常用项" } },
+  switchViews: { id: "switch", title: { en: "Switch views", "zh-CN": "切换视图" } },
   branches: { id: "nested", title: { en: "Nested entries", "zh-CN": "嵌套条目" } },
   wideName: { id: "long", title: { en: "Long title", "zh-CN": "长标题" } },
   selectableText: { id: "selectable", title: { en: "Focus to select", "zh-CN": "聚焦全选" } },

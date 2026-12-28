@@ -1,7 +1,6 @@
 export const businessMessages = {
   groups: {
     conversation: { "zh-CN": "会话与输入", en: "Conversation and input" },
-    workspace: { "zh-CN": "工作区与数据", en: "Workspace and data" },
     scenarios: { "zh-CN": "完整业务场景", en: "Product scenarios" },
   },
   stories: {
@@ -31,13 +30,6 @@ export const businessMessages = {
       summary: {
         "zh-CN": "检查脚注、重复引用和返回原文的路径。",
         en: "Inspect supporting notes, repeated references and return to the answer.",
-      },
-    },
-    launcher: {
-      title: { "zh-CN": "空面板", en: "Empty Dock" },
-      summary: {
-        "zh-CN": "用鼠标或方向键选择一个本地面板。",
-        en: "Pick a local panel with the pointer or the arrow keys.",
       },
     },
     agent: {
@@ -126,11 +118,5 @@ export const businessMessages = {
       "zh-CN": "检查附件后继续编辑这份草稿。",
       en: "Keep this draft while reviewing attachments.",
     },
-    launcher: { "zh-CN": "打开面板", en: "Open a panel" },
-    more: { "zh-CN": "更多", en: "More" },
-    files: { "zh-CN": "文件", en: "Files" },
-    changes: { "zh-CN": "改动", en: "Changes" },
-    trajectory: { "zh-CN": "会话轨迹", en: "Session trajectory" },
-    diagnostics: { "zh-CN": "诊断", en: "Diagnostics" },
   },
 } as const;

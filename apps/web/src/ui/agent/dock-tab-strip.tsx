@@ -1,12 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
-import { handoffFocus } from "@flame/ui";
-import type { IconName } from "@/ui/icons/index";
+import { handoffFocus, type ViewOption } from "@flame/ui";
 
-export interface AgentDockTab {
-  id: string;
-  title: string;
-  icon?: IconName;
-  fileLabel?: { name: string; directory?: string; path: string; pinned?: boolean };
+export interface AgentDockTab extends ViewOption {
+  file?: { path: string; pinned?: boolean };
   badge?: ReactNode;
   description?: string;
   pin?: { label: string; action: () => void };
@@ -78,9 +74,7 @@ export function DockTabStrip({
   const stripRef = useRef<HTMLDivElement>(null);
   const scrollFrame = useRef(0);
   const selectedId = tabs.find((tab) => tab.active)?.id;
-  const tabStructure = JSON.stringify(
-    tabs.map(({ id, title, fileLabel }) => [id, title, fileLabel?.pinned]),
-  );
+  const tabStructure = JSON.stringify(tabs.map(({ id, title, file }) => [id, title, file?.pinned]));
 
   useLayoutEffect(() => {
     const root = viewport.current;

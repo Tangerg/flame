@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -585,6 +585,27 @@ assert.match(reading, /aria-label="Copy departures"/);
 assert.equal(reading.match(/<table\\b/g)?.length, 1);
 assert.match(reading, /<thead>.*Destination.*<tbody>.*East pier/);
 assert.doesNotMatch(reading, /Authored source|View all departures/);
+const launchGroups = [
+  [{id:'notes',title:'Field notes',icon:Brain}],
+  [],
+  [{id:'map',title:'River map',icon:Brain}],
+];
+const launch = groups => renderToStaticMarkup(h(ViewLauncher, {
+  label:'Open a view', moreLabel:'More views',groups,onOpen(){},
+}));
+assert.equal(launch([[],[]]),'');
+assert.match(launch(launchGroups),/<nav aria-label="Open a view".*Field notes.*aria-haspopup="menu".*More views/);
+assert.doesNotMatch(launch(launchGroups),/River map/);
+const onlyViews = launch(launchGroups.slice(1));
+assert.match(onlyViews,/River map/);
+assert.doesNotMatch(onlyViews,/More views|aria-haspopup="menu"/);
+const menuViews = (groups,currentId) => renderToStaticMarkup(h(ViewMenu, {
+  label:'Open a view',groups,currentId,onOpen(){},
+}));
+assert.equal(menuViews([[]]),'');
+assert.match(menuViews(launchGroups),/data-view-menu="open"/);
+assert.doesNotMatch(menuViews(launchGroups),/Field notes/);
+assert.match(menuViews(launchGroups,'notes'),/data-view-menu="switch"/);
 const navAction = { icon:Brain, label:'New entry', onClick(){} };
 const navEntry = h(NavRow, {
   icon:Brain, active:true, 'aria-current':'page',

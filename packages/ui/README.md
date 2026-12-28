@@ -84,6 +84,7 @@ promise settles.
 | Perform an action                              | `Button`, `Dropdown`, or `SplitButton` for the usual way with others in a menu                        | Command, accessible name, pending state and outcome                                     |
 | Choose a value                                 | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more                         | Options, selection and validation                                                       |
 | Turn independent options on or off             | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
+| Open a view from an empty surface or menu      | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
 | Switch between open views in a narrow space    | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Find an item                                   | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details             | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
@@ -473,6 +474,14 @@ Use `ref={bequeathFocus}` on a temporary card, command or `Toolbar` such as
 the actions for an unsaved draft. If there are no records around it, focus
 returns to the closest region with a `tabIndex`. An `EmptyState` hands off
 focus the same way.
+
+Give `ViewLauncher` and `ViewMenu` the same groups of destinations. The
+launcher shows the first nonempty group and puts the rest behind one row.
+The menu opens destinations as commands. Pass `currentId` to switch among
+open views. Choosing the current view calls `onOpen` again so a scrolled
+tab can come back into sight. Keep the full name in `title` and use
+`display` to distinguish similar names on two lines. Use `finalFocus`
+to return to a draft or focus the selected tab.
 
 Use `NavRow` for a destination in a navigation list. Give the current page
 `aria-current="page"`. An active ancestor can share its appearance via

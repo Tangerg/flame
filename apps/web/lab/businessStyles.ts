@@ -5,7 +5,6 @@ export const businessStyles = stylex.create({
   stack: { display: "flex", minWidth: 0, flexDirection: "column", gap: space.s4 },
   row: { display: "flex", minWidth: 0, flexWrap: "wrap", alignItems: "center", gap: space.s3 },
   caption: { color: color.muted, overflowWrap: "anywhere" },
-  launcher: { minHeight: 0, height: "22rem" },
   popup: {
     display: "flex",
     flexDirection: "column",

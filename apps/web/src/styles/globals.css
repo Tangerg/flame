@@ -818,7 +818,7 @@ body,
 }
 
 .agent-dock-tab-strip:not([data-overflow])
-  [data-dock-tab-switcher]:not(:focus-visible, [aria-expanded="true"]) {
+  [data-view-menu="switch"]:not(:focus-visible, [aria-expanded="true"]) {
   display: none;
 }
 

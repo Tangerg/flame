@@ -222,6 +222,13 @@ export {
 } from "./selection-bar";
 export { ItemStepper, PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";
+export { ViewLauncher, type ViewLauncherProps } from "./view-launcher";
+export {
+  ViewMenu,
+  type ViewGroup,
+  type ViewMenuProps,
+  type ViewOption,
+} from "./view-menu";
 export { ViewSwitcher } from "./view-switcher";
 export { CellJump } from "./cell-jump";
 export { LocationLinks, type LocationLinksProps } from "./location-links";

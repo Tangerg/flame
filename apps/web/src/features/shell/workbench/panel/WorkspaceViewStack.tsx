@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { PanelHost } from "@flame/ui/panel";
-import { EmptyState, handoffFocus } from "@flame/ui";
+import { EmptyState, handoffFocus, ViewLauncher, type ViewGroup } from "@flame/ui";
 import { layout, motion } from "@flame/ui/tokens.stylex";
 import { ContentVisibility } from "@/ui/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
@@ -16,11 +16,9 @@ import {
 } from "@/features/workspace/public/fileBrowser";
 import { type InstalledViewIssue } from "@/features/plugins/public/views";
 import { dockViewMarker, WORKSPACE_DOCK_LAUNCHER } from "@/features/workspace/public/navigation";
-import { AgentDockLauncher } from "@/ui/agent/index";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { useT } from "@/lib/i18n/index";
 import {
-  type DockOffers,
   isFileBrowser,
   soleFileBrowser,
   type WorkspaceViewSpec,
@@ -99,7 +97,7 @@ export function WorkspaceViewStack({
   mainViewRef?: InspectionFocus["mainViewRef"];
   launcherRef: InspectionFocus["launcherRef"];
   presentationRef: InspectionFocus["presentationRef"];
-  offers: DockOffers;
+  offers: readonly ViewGroup[];
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>;
   fileViewIds: ReadonlySet<string>;
   viewTitle: (id: string) => string;
@@ -114,11 +112,16 @@ export function WorkspaceViewStack({
   const expiredFolder = main && folderVisit === "expired";
   const preferredBrowserId = scopedFolder?.browserId;
   const browserViewId = preferredBrowserId
-    ? (isFileBrowser(viewsById.get(preferredBrowserId)) ? preferredBrowserId : undefined)
+    ? isFileBrowser(viewsById.get(preferredBrowserId))
+      ? preferredBrowserId
+      : undefined
     : soleFileBrowser(viewsById.values())?.id;
   const readingFile =
-    browserViewId !== undefined && shown && presentedViewId !== null &&
-    fileViewIds.has(presentedViewId) && !expiredFolder;
+    browserViewId !== undefined &&
+    shown &&
+    presentedViewId !== null &&
+    fileViewIds.has(presentedViewId) &&
+    !expiredFolder;
   const stack = useRef<HTMLDivElement>(null);
   const browser = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -140,11 +143,7 @@ export function WorkspaceViewStack({
   const measured = useEffectEvent((element: HTMLElement) => {
     const fits = element.clientWidth >= FILE_SPLIT_MIN_WIDTH;
     const focused = element.ownerDocument.activeElement;
-    if (
-      readingFile &&
-      !fits &&
-      (browser.current?.contains(focused) || focused === trigger.current)
-    )
+    if (readingFile && !fits && (browser.current?.contains(focused) || focused === trigger.current))
       presentationRef.current?.focus({ preventScroll: true });
     setSplitFit((previous) =>
       previous?.presentation === presentation && previous.fits === fits
@@ -182,7 +181,8 @@ export function WorkspaceViewStack({
           },
         }
       : null;
-  const retainBrowser = browserViewId !== undefined &&
+  const retainBrowser =
+    browserViewId !== undefined &&
     (mountedViewIds.has(browserViewId) || [...fileViewIds].some((id) => mountedViewIds.has(id)));
   const viewIds = [
     ...(retainBrowser ? [browserViewId] : []),
@@ -211,18 +211,11 @@ export function WorkspaceViewStack({
           data-focus-inset=""
           {...stylex.props(sh.overlay)}
         >
-          <AgentDockLauncher
+          <ViewLauncher
+            ref={launcherRef}
             label={t("dock.action.add")}
-            {...(offers.everyday.length === 0
-              ? { items: offers.occasional }
-              : {
-                  items: offers.everyday,
-                  more:
-                    offers.occasional.length > 0
-                      ? { label: t("common.more"), items: offers.occasional }
-                      : undefined,
-                })}
-            firstRef={launcherRef}
+            moreLabel={t("common.more")}
+            groups={offers}
             onOpen={workspace.navigation.addDockView}
           />
         </div>
@@ -274,8 +267,10 @@ export function WorkspaceViewStack({
                           const navigation = workspace.navigation;
                           handoffFocus(origin, presentationRef.current);
                           if (navigation.activeViewId() === viewId) navigation.closeView(viewId);
-                          if (folderAtView === null &&
-                            navigation.dock().tabs.some((tab) => tab.viewId === viewId))
+                          if (
+                            folderAtView === null &&
+                            navigation.dock().tabs.some((tab) => tab.viewId === viewId)
+                          )
                             navigation.closeDockView(viewId);
                         }}
                       />

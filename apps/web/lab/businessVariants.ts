@@ -56,8 +56,6 @@ export const attachmentVariants = [
   { id: "mixed", title: messages.variants.mixed },
 ] as const satisfies readonly (LabVariant & { id: AttachmentVariantId })[];
 
-export const launcherVariants = [{ id: "default", title: messages.variants.default }] as const;
-
 export function businessVariant<T extends LabVariant>(variants: readonly T[], id: string): T {
   const selected = variants.find((variant) => variant.id === id);
   if (!selected) throw new Error(`Unknown business preview variant: ${id}`);

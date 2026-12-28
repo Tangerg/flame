@@ -119,9 +119,9 @@ function SortableTabRow({
       {...stylex.props(
         actionVisibility.host,
         styles.tab,
-        tab.fileLabel && styles.fileTab,
-        Boolean(tab.fileLabel?.directory) && styles.qualifiedTab,
-        tab.fileLabel?.pinned && styles.pinnedTab,
+        tab.file && styles.fileTab,
+        Boolean(tab.display) && styles.qualifiedTab,
+        tab.file?.pinned && styles.pinnedTab,
       )}
     >
       <DockTab tab={tab} dragging={dragging} onClose={onClose} />
@@ -356,8 +356,8 @@ function DockTab({
   onClose(source: HTMLElement): void;
   dragging: boolean;
 }) {
-  const { fileLabel } = tab;
-  const qualified = Boolean(fileLabel?.directory);
+  const { file, display } = tab;
+  const qualified = Boolean(display);
   const label = useRef<HTMLSpanElement>(null);
   return (
     <Tooltip
@@ -365,14 +365,14 @@ function DockTab({
       delay={500}
       canOpen={() => {
         const node = label.current;
-        return !!fileLabel || (node !== null && node.scrollWidth > node.clientWidth);
+        return !!file || (node !== null && node.scrollWidth > node.clientWidth);
       }}
     >
       <ContextMenu.Trigger
         render={
           <Tabs.Tab
             value={tab.id}
-            aria-label={fileLabel ? tab.title : undefined}
+            aria-label={file ? tab.title : undefined}
             aria-description={tab.description}
             data-chrome-focus=""
             onMouseDown={retainDraftFocus}
@@ -392,16 +392,16 @@ function DockTab({
             {...stylex.props(styles.label, type.uiSm, qualified && styles.qualifiedFile)}
           >
             <Tabs.Indicator {...stylex.props(styles.indicator)} />
-            <Icon data-dock-tab-icon="" glyph={iconGlyph(tab.icon ?? "panel-r")} size="sm" />
+            <Icon data-dock-tab-icon="" glyph={tab.icon} size="sm" />
             <span ref={label} {...stylex.props(vocab.truncate)}>
-              {fileLabel?.name ?? tab.title}
+              {display?.name ?? tab.title}
             </span>
-            {fileLabel?.directory && (
+            {display && (
               <bdi dir="ltr" {...stylex.props(styles.fileDirectory, vocab.truncate)}>
-                {fileLabel.directory}
+                {display.detail}
               </bdi>
             )}
-            {fileLabel?.pinned && (
+            {file?.pinned && (
               <Icon glyph={iconGlyph("pin")} size="xs" {...stylex.props(vocab.muted)} />
             )}
             {tab.badge != null && (
@@ -411,7 +411,7 @@ function DockTab({
         }
       />
       <Tooltip.Content placement="bottom" offset={6}>
-        {fileLabel ? <FilePath path={fileLabel.path} variant="wrap" /> : tab.title}
+        {file ? <FilePath path={file.path} variant="wrap" /> : tab.title}
       </Tooltip.Content>
     </Tooltip>
   );

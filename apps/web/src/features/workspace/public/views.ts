@@ -5,7 +5,8 @@ import { localizedText } from "@flame/component-sdk";
 import { type ComponentType, type ReactNode } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { type IconName } from "@/ui/icons/index";
+import type { ViewGroup } from "@flame/ui";
+import { iconGlyph, type IconName } from "@/ui/icons/index";
 export interface WorkspaceFileRendererProps {
   source: import("@flame/component-sdk").CapturedFile["source"];
   cwd?: string;
@@ -139,21 +140,16 @@ export function describeWorkspaceViews(
   };
 }
 
-export type DockOffers = Record<
-  NonNullable<DockPlacement["offer"]>,
-  { id: string; title: string; icon?: IconName }[]
->;
-
 export function dockOffers(
   views: readonly WorkspaceViewSpec[],
   titleFor: (id: string) => WorkspaceViewDisplayTitle | undefined,
-): DockOffers {
+): readonly ViewGroup[] {
   const offered = (offer: DockPlacement["offer"]) =>
     views.flatMap(({ id, dock }) => {
       const title = dock?.offer === offer ? titleFor(id) : undefined;
-      return title ? [{ id, title: title.label, icon: dock?.icon }] : [];
+      return title ? [{ id, title: title.label, icon: iconGlyph(dock?.icon ?? "panel-r") }] : [];
     });
-  return { everyday: offered("everyday"), occasional: offered("occasional") };
+  return [offered("everyday"), offered("occasional")];
 }
 
 export function soleFileBrowser(views: Iterable<WorkspaceViewSpec>): WorkspaceViewSpec | undefined {

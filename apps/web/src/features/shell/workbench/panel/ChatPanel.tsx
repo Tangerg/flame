@@ -50,7 +50,8 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
-import { fileIconName } from "@/ui/icons/fileIcon";
+import { iconGlyph } from "@/ui/icons/index";
+import { fileIconGlyph } from "@/ui/icons/fileIcon";
 import {
   CONVERSATION_READING_MIN_PX,
   DOCK_DEFAULT_PX,
@@ -170,15 +171,11 @@ function useDockTabs(
     return {
       id,
       title,
-      icon: file ? fileIconName(file.viewer.intent.path) : view?.dock?.icon,
-      fileLabel: file
-        ? {
-            name: unqualified ?? title,
-            directory: qualifier,
-            path: file.viewer.intent.path,
-            pinned: file.pinned,
-          }
-        : undefined,
+      icon: file
+        ? fileIconGlyph(file.viewer.intent.path)
+        : iconGlyph(view?.dock?.icon ?? "panel-r"),
+      display: file && qualifier ? { name: unqualified ?? title, detail: qualifier } : undefined,
+      file: file ? { path: file.viewer.intent.path, pinned: file.pinned } : undefined,
       badge: Badge ? <Badge /> : undefined,
       description: file?.pinned ? t("dock.tabs.pinnedFile") : undefined,
       pin:
