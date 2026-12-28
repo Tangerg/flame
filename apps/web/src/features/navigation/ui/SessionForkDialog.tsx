@@ -9,11 +9,11 @@ import {
   Metadata,
   Notice,
   Select,
-  Skeleton,
-  SkeletonGroup,
+  SkeletonForm,
+  SkeletonList,
 } from "@flame/ui";
 import { useCodeActionLabels } from "@/ui/index";
-import { radius, space } from "@flame/ui/tokens.stylex";
+import { space } from "@flame/ui/tokens.stylex";
 import { worktreeLabels } from "@/features/workspace/public/queries";
 import {
   isErrorType,
@@ -35,7 +35,6 @@ import { rpcErrorText } from "@/lib/rpcErrors";
 
 const styles = stylex.create({
   destination: { display: "flex", flexDirection: "column", gap: space.s2, minWidth: 0 },
-  pending: { height: "var(--control-height-md)", borderRadius: radius.field },
   path: { display: "block", overflowWrap: "anywhere", userSelect: "text" },
   patch: { "--code-max-height": "min(24rem, 40dvh)" },
 });
@@ -293,11 +292,7 @@ export function SessionForkDialog({
       )}
       {!check && (
         <div {...stylex.props(styles.destination)}>
-          {loading && (
-            <SkeletonGroup label={t("common.loading")}>
-              <Skeleton {...stylex.props(styles.pending)} />
-            </SkeletonGroup>
-          )}
+          {loading && location === "existing" && <SkeletonForm label={t("common.loading")} />}
           {existing &&
             (existing.length > 0 ? (
               <FormField label={t("session.fork.chooseWorktree")}>
@@ -330,6 +325,9 @@ export function SessionForkDialog({
                 {destination}
               </code>
             </Metadata>
+          )}
+          {loading && location !== "existing" && (
+            <SkeletonList label={t("common.loading")} variant="label" count={1} />
           )}
           {proposal?.kind === "new" && proposal.patch && (
             <Disclosure summary={t("session.fork.reviewPatch")}>

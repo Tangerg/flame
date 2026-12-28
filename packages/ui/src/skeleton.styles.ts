@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { motion, radius, space } from "./tokens.stylex";
+import { layout, motion, radius, space } from "./tokens.stylex";
 
 const sweep = stylex.keyframes({
   to: {
@@ -47,6 +47,35 @@ export const skeleton = stylex.create({
     animationDuration: motion.med,
     animationDelay: "200ms",
     animationFillMode: "backwards",
+  },
+  form: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
+    minWidth: 0,
+    maxWidth: "100%",
+  },
+  dialog: { gap: layout.sectionGap },
+  field: {
+    height: layout.labeledFieldHeight,
+    gridTemplateRows: "1fr auto",
+    gap: layout.labelGap,
+  },
+  fieldLabel: {
+    height: "0.625rem",
+    width: "min(45%,8rem)",
+    alignSelf: "center",
+    borderRadius: radius.xs,
+  },
+  control: { height: layout.controlHeight, borderRadius: radius.field },
+  actions: {
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: layout.controlGap,
+  },
+  button: {
+    height: layout.controlHeight,
+    width: "3.75rem",
+    borderRadius: radius.button,
   },
   text: {
     display: "flex",

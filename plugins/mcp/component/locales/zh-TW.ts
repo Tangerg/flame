@@ -19,6 +19,9 @@ export const zhTW: Record<string, string> = {
   "mcp.signIn": "登入",
   "mcp.signIn.continue": "請在瀏覽器中完成登入。",
   "mcp.signIn.open": "開啟登入頁面",
+  "mcp.review": "檢視變更",
+  "mcp.refused.connection":
+    "無法將連線設定套用到新版本。請取消並重新開啟伺服器，編輯目前的連線。",
   "mcp.refused.changed": "這個伺服器剛剛被變更。請看過最新內容後再試。",
   "mcp.form.name": "名稱",
   "mcp.form.name.missing": "請填寫名稱。",

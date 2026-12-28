@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { Fragment } from "react";
-import { ScrollFrame, vocab } from "@flame/ui";
+import { LiteralChange, ScrollFrame, vocab } from "@flame/ui";
 import { color, face, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { useT, type Translate } from "@/lib/i18n/index";
+import type { Translate } from "@/lib/i18n/index";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 
 const styles = stylex.create({
@@ -28,65 +28,14 @@ const styles = stylex.create({
   header: { color: color.muted },
   insertions: { backgroundColor: surface.successSoft },
   deletions: { backgroundColor: surface.dangerSoft },
-  change: {
-    overflow: "clip",
-    borderRadius: radius.sm,
-    fontVariantLigatures: "none",
-    backgroundColor: surface.surfaceTertiary,
-    margin: 0,
-  },
-  line: { display: "flex" },
-  sign: { width: "2.5em", textAlign: "center", paddingBlockStart: space.s1_5 },
-  pane: {
-    display: "flex",
-    flex: 1,
-    minWidth: 0,
-    maxHeight: `calc(8lh + 2 * ${space.s1_5})`,
-    margin: 0,
-  },
-  value: { paddingInline: space.s3, paddingBlock: space.s1_5 },
-  removed: { backgroundColor: surface.dangerSoft, color: color.dangerSoftForeground },
-  added: { backgroundColor: surface.successSoft, color: color.successSoftForeground },
-  editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
-function ChangeLine({ text, added = false }: { text: string; added?: boolean }) {
-  const t = useT();
-  const label = t(added ? "approval.edit.after" : "approval.edit.before");
-  const { props, vertical } = useScrollReach();
-  return (
-    <div {...stylex.props(styles.line)}>
-      <dt {...stylex.props(styles.sign, added ? styles.added : styles.removed)}>
-        <span className="sr-only">{label}</span>
-        <span aria-hidden="true">{added ? "+" : "−"}</span>
-      </dt>
-      <dd {...stylex.props(styles.pane)}>
-        <ScrollFrame
-          {...props}
-          role={vertical ? "region" : undefined}
-          aria-label={vertical ? label : undefined}
-        >
-          <div data-copyable="" {...stylex.props(styles.editText, styles.value, vocab.ink)}>
-            {text || (
-              <span {...stylex.props(face.text, typeStep.uiSm, vocab.muted)}>
-                {t("approval.edit.empty")}
-              </span>
-            )}
-          </div>
-        </ScrollFrame>
-      </dd>
-    </div>
-  );
-}
-
-export function Replacement({ before, after }: { before: string; after?: string }) {
-  // A long original must never push the proposed command or edit below the fold.
-  return (
-    <dl dir="ltr" {...stylex.props(styles.change, face.mono, typeStep.code)}>
-      <ChangeLine text={before} />
-      {after !== undefined && <ChangeLine text={after} added />}
-    </dl>
-  );
+export function changeLabels(t: Translate) {
+  return {
+    original: t("approval.edit.before"),
+    revised: t("approval.edit.after"),
+    empty: t("approval.edit.empty"),
+  };
 }
 
 function lineTone(line: string, inHunk: boolean) {
@@ -173,7 +122,7 @@ export function originalFileProposal(
   if (!change) return;
   return (
     <>
-      <Replacement before={change.before} after={change.after} />
+      <LiteralChange labels={changeLabels(t)} original={change.before} revised={change.after} />
       {change.all && (
         <div {...stylex.props(typeStep.uiSm, vocab.muted)}>{t("approval.edit.all")}</div>
       )}

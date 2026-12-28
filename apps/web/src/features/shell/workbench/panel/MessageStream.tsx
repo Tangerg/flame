@@ -2,16 +2,15 @@ import * as stylex from "@stylexjs/stylex";
 import {
   useCompleteTranscriptRequired,
   usePublishTranscriptReader,
-  type TranscriptReader,
 } from "@/ui/agent/transcript-reader";
 import { readingColumn, type BlockCtx } from "@/features/chat/public/message/rendering";
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { MessageTranscript, ReplyWait } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
-import { Button, handoffFocus, ButtonPrimitive, Link } from "@flame/ui";
+import { Button, handoffFocus, ButtonPrimitive, Link, useReadingState } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useHistoryLoading } from "./historyLoading";
 import { useReadingPlace } from "./readingPlaces";
@@ -40,7 +39,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
   const t = useT();
   const root = useCurrentRootMaterial();
   const { running } = root;
-  const [following, setFollowing] = useState<Pick<TranscriptReader, "list" | "atEnd">>();
+  const [following, follow] = useReadingState();
   const reader = useMemo(
     () => (following ? { sessionId, historyId, ...following } : null),
     [sessionId, historyId, following],
@@ -103,11 +102,7 @@ export function MessageStream({ rows, ctx, sessionId, historyId, hasEarlier }: P
       initialPlace={place}
       // Keep the reader's chosen position when the latest reply grows.
       maintainScrollAtEndThreshold={0}
-      onFollowChange={(list, atEnd) =>
-        setFollowing((current) =>
-          current?.list === list && current.atEnd === atEnd ? current : { list, atEnd },
-        )
-      }
+      onFollowChange={follow}
       ctx={ctx}
       sessionId={sessionId}
       isRunning={running}

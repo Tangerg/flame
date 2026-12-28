@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { layout } from "./tokens.stylex";
 
 const autofill = ":is(:-webkit-autofill, :autofill)";
 
@@ -19,8 +20,7 @@ export const fieldGroupStyles = stylex.create({
       },
       position: "relative",
       display: "flex",
-      height:
-        "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
+      height: layout.controlHeight,
       alignItems: "center",
       overflow: "hidden",
       borderStyle: "solid",

@@ -238,16 +238,12 @@ export class ProviderSettings {
   }
 
   setRole(context: SettingsContext, next: RoleModel) {
-    const { role, version } = next;
+    const { role } = next;
     return this.#send(
       context,
       { role },
       () => context.runtime.models.setRole(next),
-      (context, saved) => {
-        if (this.#snapshot[role].value?.version === version)
-          this.#show(role, { value: saved, loading: false });
-        this.read(context, role);
-      },
+      (context) => this.read(context, role),
     );
   }
 
@@ -263,8 +259,6 @@ export class ProviderSettings {
       this.#command(resource);
   }
 
-  // An answer stands until the next read. It replaces only the version its command
-  // was sent for, because a read may have seen more by the time it arrives.
   #change(
     context: SettingsContext,
     request: UpdateProviderRequest,
@@ -275,15 +269,6 @@ export class ProviderSettings {
       { provider: request.provider },
       () => context.runtime.providers.update(request),
       (context, provider) => {
-        const { providers } = this.#snapshot;
-        this.#show("providers", {
-          ...providers,
-          value: providers.value?.map((other) =>
-            other.id === provider.id && other.version === request.version
-              ? provider
-              : other,
-          ),
-        });
         this.read(context, "providers");
         changed?.(context, provider);
       },

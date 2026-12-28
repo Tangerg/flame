@@ -1,65 +1,127 @@
 import * as stylex from "@stylexjs/stylex";
 import { ArrowDown } from "@flame/icons/react";
 import { useLayoutEffect, useRef } from "react";
+import { Button } from "./button";
 import { handoffFocus } from "./focus";
 import { Icon } from "./font-scale";
-import type { ReadingListHandle } from "./reading-list";
+import { readingViewport, type ReadingState } from "./reading-list";
 import { selectionDurationMs } from "./selection-motion";
 import { corner, motion, space, surface } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
 const styles = stylex.create({
-  button: {
-    "--button-bg": surface.floating,
-    position: "absolute",
-    zIndex: 1,
-    insetBlockEnd: space.s2,
-    insetInlineStart: "calc(50% - var(--button-size) / 2)",
-    boxShadow: { ":not(:focus-visible)": "var(--surface-shadow)" },
+  reveal: {
+    display: "flex",
+    justifyContent: "center",
+    minWidth: 0,
+    pointerEvents: "none",
     transitionProperty: "translate, opacity",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeOut,
   },
-  atEnd: { translate: `0 ${space.s1_5}`, opacity: 0 },
+  overlay: {
+    position: "absolute",
+    zIndex: 1,
+    insetBlockEnd: space.s2,
+    insetInline: space.s2,
+  },
+  hidden: {
+    visibility: "hidden",
+    translate: `0 ${space.s1_5}`,
+    opacity: 0,
+    transitionDuration: motion.instant,
+  },
+  button: {
+    "--button-bg": surface.floating,
+    boxShadow: {
+      ":not(:focus-visible)": "var(--latest-shadow, var(--surface-shadow))",
+    },
+  },
+  shown: { pointerEvents: "auto" },
+  action: { gap: space.s1_5, paddingInline: space.s3, maxWidth: "100%" },
+  label: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
 });
 
-/**
- * The way back to the end of a list for a reader who went up. It floats over
- * the last lines of the positioned box that holds the list.
- */
-export function LatestButton({
-  label,
-  list,
-  atEnd,
-  isInstant,
-}: {
+export interface LatestButtonProps {
+  reader: ReadingState | null;
   label: string;
-  list: ReadingListHandle | undefined;
-  atEnd: boolean;
-  /** A list that grows by many lines a second runs away from a glide. */
+  inline?: boolean;
   isInstant?: boolean;
-}) {
+  action?: { label: string; open(origin: HTMLButtonElement): void };
+  preserveFocus?: (trigger: HTMLButtonElement) => boolean;
+}
+
+export function LatestButton({
+  reader,
+  label,
+  inline = false,
+  isInstant,
+  action,
+  preserveFocus,
+}: LatestButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
+  const visible = reader?.atEnd === false;
+  const list = reader?.list;
   useLayoutEffect(() => {
-    if (atEnd && button.current)
-      handoffFocus(button.current, list?.getScrollableNode());
-  }, [atEnd, list]);
+    if (!visible && button.current)
+      handoffFocus(button.current, readingViewport(list));
+  }, [visible, list]);
+
   return (
-    <Tooltip.Button
-      ref={button}
-      aria-label={label}
-      variant="tertiary"
-      isIconOnly
-      inert={atEnd}
-      onClick={() => {
-        list?.getScrollableNode()?.focus({ preventScroll: true });
-        void list?.scrollToEnd({
-          animated: !isInstant && selectionDurationMs() > 0,
-        });
-      }}
-      {...stylex.props(corner.pill, styles.button, atEnd && styles.atEnd)}
+    <div
+      {...stylex.props(
+        styles.reveal,
+        !inline && styles.overlay,
+        !visible && styles.hidden,
+      )}
     >
-      <Icon glyph={ArrowDown} />
-    </Tooltip.Button>
+      <Tooltip disabled={!visible || !!action}>
+        <Button
+          ref={button}
+          type="button"
+          aria-label={action?.label ?? label}
+          variant="tertiary"
+          isIconOnly={!action}
+          inert={!visible}
+          onMouseDown={(event) => {
+            if (
+              !action &&
+              event.button === 0 &&
+              preserveFocus?.(event.currentTarget)
+            )
+              event.preventDefault();
+          }}
+          onClick={({ currentTarget }) => {
+            if (!visible || !list) return;
+            if (action) return action.open(currentTarget);
+            const viewport = readingViewport(list);
+            if (!viewport) return;
+            if (!preserveFocus?.(currentTarget))
+              viewport.focus({ preventScroll: true });
+            const { data, distanceFromEnd, scrollLength, sizeAtIndex } =
+              list.getState();
+            const animated =
+              !isInstant &&
+              selectionDurationMs() > 0 &&
+              distanceFromEnd <= scrollLength &&
+              data.length > 0 &&
+              sizeAtIndex(data.length - 1) > 0;
+            void list.scrollToEnd({ animated });
+          }}
+          {...stylex.props(
+            corner.pill,
+            styles.button,
+            visible && styles.shown,
+            action && styles.action,
+          )}
+        >
+          <Icon glyph={ArrowDown} size={action ? "md" : "lg"} />
+          {action && (
+            <span {...stylex.props(styles.label)}>{action.label}</span>
+          )}
+        </Button>
+        <Tooltip.Content>{label}</Tooltip.Content>
+      </Tooltip>
+    </div>
   );
 }

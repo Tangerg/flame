@@ -21,6 +21,9 @@ export const fr: Record<string, string> = {
   "mcp.signIn": "Se connecter",
   "mcp.signIn.continue": "Terminez la connexion dans votre navigateur.",
   "mcp.signIn.open": "Ouvrir la page de connexion",
+  "mcp.review": "Vérifier les modifications",
+  "mcp.refused.connection":
+    "Ces paramètres de connexion ne peuvent pas être repris dans la nouvelle version. Annulez et rouvrez le serveur pour modifier la connexion actuelle.",
   "mcp.refused.changed":
     "Ce serveur a changé entre-temps. Vérifiez la dernière version et réessayez.",
   "mcp.form.name": "Nom",

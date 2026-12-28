@@ -4,6 +4,7 @@ import {
   FilterBar,
   ChoiceMenu,
   FilterMenu,
+  InlineAutocomplete,
   ListRow,
   RecordGroup,
   RecordHeading,
@@ -20,6 +21,7 @@ import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
 
 const styles = stylex.create({
+  lookup: { display: "flex", flexDirection: "column", minWidth: 0, height: "min(20rem, 80dvh)" },
   viewport: { paddingBlockEnd: space.s2, paddingInline: space.s3 },
 });
 const formats = [
@@ -143,6 +145,51 @@ export function FilterBarExample(props: LabExampleProps) {
         )}
       </FilterBar>
       <Formats names={names} empty={copy.noFormat} />
+    </div>
+  );
+}
+
+export function InlineAutocompleteExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [current, setCurrent] = useState("PDF");
+  const [value, setValue] = useState(
+    variant === views.noMatches.id ? "HEIC" : variant === views.filtered.id ? "p" : "",
+  );
+  const query = value.trim().toLowerCase();
+  const results =
+    !query && variant === views.filtered.id
+      ? undefined
+      : formats
+          .filter(({ name }) => name.toLowerCase().includes(query))
+          .map(({ name, kind }) => ({
+            id: name,
+            label: name,
+            context: kind === "images" ? copy.imageType : copy.documentType,
+          }));
+  return (
+    <div {...stylex.props(styles.lookup)}>
+      <InlineAutocomplete
+        variant={variant === views.compact.id ? "compact" : "navigation"}
+        label={copy.formatLabel}
+        search={{
+          label: copy.searchFormat,
+          clearLabel: copy.clear,
+          value,
+          onValueChange: (next) => {
+            setValue(next);
+            observe("queryChange.length", next.length);
+          },
+        }}
+        currentId={current}
+        results={results}
+        empty={copy.noFormat}
+        onSelect={({ id }) => {
+          setCurrent(id);
+          observe("select", id);
+        }}
+      >
+        <Formats names={frequent} empty={copy.noFormat} />
+      </InlineAutocomplete>
     </div>
   );
 }

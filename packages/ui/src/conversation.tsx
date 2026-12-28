@@ -1,11 +1,20 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useState, type ReactNode } from "react";
+import { clsx } from "clsx";
+import type { ReactNode } from "react";
 import { ContentVisibility } from "./content-visibility";
 import { LatestButton } from "./latest-button";
-import { ReadingList, type ReadingListHandle } from "./reading-list";
+import { ReadingList, useReadingState } from "./reading-list";
 import { selectionDurationMs } from "./selection-motion";
 import { Skeleton, SkeletonGroup } from "./skeleton";
-import { corner, edge, layout, space } from "./tokens.stylex";
+import {
+  corner,
+  edge,
+  layout,
+  leading,
+  radius,
+  space,
+  type,
+} from "./tokens.stylex";
 
 const besides = (width: string) =>
   `max(${layout.edgeGutter}, (${width} - ${layout.readingWidth}) / 2)`;
@@ -50,14 +59,18 @@ const styles = stylex.create({
     paddingBlockEnd: layout.compactGutter,
   },
   transcript: { position: "relative", containerType: "inline-size" },
-  loading: { gap: space.s2_5, paddingBlockStart: space.s4 },
+  loading: {
+    gap: "calc(1lh - 0.65em)",
+    paddingBlockStart: space.s4,
+    lineHeight: leading.prose,
+  },
   loadingSent: {
     alignSelf: "flex-end",
     width: "40%",
-    height: "calc(1lh + 2 * 0.625rem)",
-    marginBlockEnd: space.s2,
+    height: `calc(1lh + 2 * ${space.s2_5})`,
+    marginBlockEnd: space.s4,
   },
-  loadingLine: { height: "0.65em" },
+  loadingLine: { height: "0.65em", borderRadius: radius.xs },
 });
 
 /**
@@ -133,16 +146,7 @@ export function Transcript<T>({
   footer,
   latestLabel,
 }: TranscriptProps<T>) {
-  const [reader, setReader] = useState<{
-    list: ReadingListHandle;
-    atEnd: boolean;
-  }>();
-  const follow = useCallback(
-    (list: ReadingListHandle, atEnd: boolean | undefined) =>
-      setReader({ list, atEnd: atEnd !== false }),
-    [],
-  );
-  const atEnd = reader?.atEnd !== false;
+  const [reader, follow] = useReadingState();
   const last = items.at(-1);
   return (
     <div {...stylex.props(styles.fill, styles.transcript)}>
@@ -190,17 +194,26 @@ export function Transcript<T>({
           </div>
         )}
       />
-      <LatestButton label={latestLabel} list={reader?.list} atEnd={atEnd} />
+      <LatestButton label={latestLabel} reader={reader} />
     </div>
   );
 }
 
 /** Holds the place of a transcript being read. */
-export function TranscriptLoading({ label }: { label: string }) {
+export function TranscriptLoading({
+  label,
+  columnClassName,
+}: {
+  label: string;
+  columnClassName?: string;
+}) {
   return (
     <SkeletonGroup
       label={label}
-      {...stylex.props(styles.fill, styles.column, styles.loading)}
+      className={clsx(
+        stylex.props(styles.fill, type.prose, styles.loading).className,
+        columnClassName ?? stylex.props(styles.column).className,
+      )}
     >
       <Skeleton {...stylex.props(corner.bubble, styles.loadingSent)} />
       {["92%", "100%", "64%"].map((width) => (

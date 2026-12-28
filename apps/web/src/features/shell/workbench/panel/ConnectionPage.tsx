@@ -2,8 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { motion } from "motion/react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { isLoopbackEndpoint } from "@flame/runtime-client";
-import { Button, CopyButton, FormField, Input, vocab } from "@flame/ui";
-import { WELL_SURFACE } from "@flame/ui/well-surface";
+import { Button, FormField, Input, LiteralBlock, vocab } from "@flame/ui";
 import { color, face, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   endpointRejectionText,
@@ -37,32 +36,10 @@ const styles = stylex.create({
     lineHeight: leading.body,
     color: color.muted,
   },
-  command: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minWidth: 0,
-    gap: space.s2,
-    paddingBlock: space.s1,
-    paddingInlineEnd: space.s1,
-  },
-  commandText: { minWidth: 0, overflowX: "auto", whiteSpace: "pre", color: color.foreground },
   form: { display: "flex", alignItems: "flex-start", gap: space.s2 },
   token: { flex: 1, minWidth: 0 },
   settings: { "--button-fg": color.muted, alignSelf: "center" },
 });
-
-function Command({ children }: { children: string }) {
-  const t = useT();
-  return (
-    <div {...stylex.props(WELL_SURFACE.face, typeStep.code, styles.command)}>
-      <code dir="ltr" {...stylex.props(styles.commandText)}>
-        {children}
-      </code>
-      <CopyButton material={children} label={t("common.copy")} copiedLabel={t("common.copied")} />
-    </div>
-  );
-}
 
 function TokenForm({ rejected, pending }: { rejected: boolean; pending: boolean }) {
   const t = useT();
@@ -128,6 +105,14 @@ export function ConnectionPage() {
   const current = endpoint.currentRuntimeEndpoint();
   const onThisComputer = isLoopbackEndpoint(current);
   const address = <bdi dir="ltr">{runtimeAddressLabel(current)}</bdi>;
+  const command = (text: string) => (
+    <LiteralBlock
+      label={t("approval.args.command")}
+      text={text}
+      wrap={false}
+      copy={{ label: t("toolAction.copyCommand"), copiedLabel: t("common.copied") }}
+    />
+  );
   const settings = (
     <Button
       size="sm"
@@ -158,7 +143,7 @@ export function ConnectionPage() {
           t("runtime.connection.token.title"),
           onThisComputer ? t("runtime.connection.token.body") : address,
           <>
-            {onThisComputer && <Command>{TOKEN_COMMAND}</Command>}
+            {onThisComputer && command(TOKEN_COMMAND)}
             <TokenForm rejected={endpoint.hasRuntimeAccessToken()} pending={pending} />
           </>,
         );
@@ -172,7 +157,7 @@ export function ConnectionPage() {
           ? page(
               t("runtime.connection.start.title"),
               t("runtime.connection.start.body"),
-              <Command>{START_COMMAND}</Command>,
+              command(START_COMMAND),
             )
           : page(
               t("runtime.connection.unreachable.title", {

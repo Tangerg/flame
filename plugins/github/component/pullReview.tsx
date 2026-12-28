@@ -149,9 +149,17 @@ export function PullReview({
   const end = (ended: Task) =>
     setTask((current) => (current === ended ? undefined : current));
 
-  const inspect = () => startInspecting(() => send({}));
+  const inspect = () =>
+    startInspecting(() =>
+      send({}, (updated) => {
+        if (selected && updated.selected?.id !== selected.id)
+          review.showNewest();
+      }),
+    );
   const refresh = () =>
-    startInspecting(() => send(isCurrent ? {} : { revision: selected?.id }));
+    isCurrent
+      ? inspect()
+      : startInspecting(() => send({ revision: selected?.id }));
 
   function record(
     finding: NewFinding,

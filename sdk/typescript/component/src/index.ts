@@ -880,9 +880,10 @@ export function watchRuntimeTopics(
   changed: (event?: CatalogEvent) => void,
   lost?: () => void,
 ): Promise<void> {
+  const captured = structuredClone(request);
   return keepConnected(
     (live) =>
-      watchOnce(runtime, request, signal, (event) => {
+      watchOnce(runtime, captured, signal, (event) => {
         live();
         changed(event);
       }),
@@ -1010,15 +1011,5 @@ export function useRuntimeSnapshot<T>(
     loading: state?.loading ?? true,
     error: state?.unread ?? state?.unwatched,
     reload: () => setAttempt((current) => current + 1),
-    /** Shows a command's reply before the read it causes. */
-    adopt: (next: SetStateAction<T | undefined>) =>
-      setState((current) => ({
-        loading: false,
-        ...current,
-        value:
-          typeof next === "function"
-            ? (next as (value: T | undefined) => T | undefined)(current?.value)
-            : next,
-      })),
   };
 }

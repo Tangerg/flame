@@ -17,6 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 	otelagent "github.com/Tangerg/scope/otel/agent"
@@ -42,24 +43,27 @@ type interactionSession struct {
 	start              runs.RootExecutionStart
 	modelFailures      interactionModelFailures
 	composition        interactionComposition
-	selectedChat       modeladapter.Chat
+	chatResolver       InteractionChatResolver
 	callComposition    interactionCallComposition
 	segmentClock       interactionSegmentClock
 	telemetry          *otelagent.Observer
 	observations       *taskgroup.Group
 }
 
+func (s *interactionSession) resolveChat(ctx context.Context) (modeladapter.Chat, error) {
+	return s.chatResolver.ResolveChat(ctx, flamemodel.Interaction, s.start.ModelSelection)
+}
+
 type interactionState struct {
-	restoreHead      runs.ExecutionTreeHead
-	toolMetadata     map[string]toolCallMetadata
-	mu               sync.Mutex
-	inputAdjustments map[scoperun.ProcessID]int64
-	pendingInputs    map[scoperun.SignalID]runs.AppliedUserInput
-	process          *scoperun.Handle[scoperun.Payload]
-	observer         context.Context
-	phase            interactionPhase
-	workersStarted   bool
-	boundary         interactionBoundary
+	restoreHead    runs.ExecutionTreeHead
+	toolMetadata   map[string]toolCallMetadata
+	mu             sync.Mutex
+	pendingInputs  map[scoperun.SignalID]runs.AppliedUserInput
+	process        *scoperun.Handle[scoperun.Payload]
+	observer       context.Context
+	phase          interactionPhase
+	workersStarted bool
+	boundary       interactionBoundary
 	// The two gates are released on different goroutines, so one cannot stand in for
 	// the other.
 	boundaryGate      chan struct{}
@@ -123,12 +127,12 @@ func (i *InteractionExecutor) newSession(
 		ref:             ref, lifetime: newInteractionLifetime(i.lifetime),
 		rootID: interactionStartID(start.SessionID, start.RunID).Root(),
 		state: interactionState{
-			inputAdjustments: make(map[scoperun.ProcessID]int64),
 			pendingInputs:    make(map[scoperun.SignalID]runs.AppliedUserInput),
 			delegateCalls:    make(map[delegateCallIdentity]*managedDelegateCall),
 			delegateChildren: make(map[scoperun.ProcessID]*managedDelegateCall),
 		},
 		modelFailures:   newInteractionModelFailures(),
+		chatResolver:    config.ChatResolver,
 		callComposition: config.CallComposition,
 		buildID:         i.buildID, start: start,
 	}

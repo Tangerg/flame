@@ -190,9 +190,14 @@ export const rowInset = stylex.defineConsts({
   inline: "var(--layout-row-inset, var(--layout-card-padding))",
 });
 
+const controlHeight =
+  "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))";
+
 // Resolve layout at the control so a panel can override its spacing locally.
 export const layout = stylex.defineConsts({
   readingWidth: "45rem",
+  controlHeight,
+  labeledFieldHeight: `calc(var(--fs-ui-sm) * var(--leading-body) + var(--layout-label-gap) + ${controlHeight})`,
   pageWidth: "var(--layout-page-width)",
   pageGutter: "var(--layout-page-gutter)",
   pageBlock: "var(--layout-page-block)",

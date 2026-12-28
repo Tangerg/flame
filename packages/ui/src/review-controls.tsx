@@ -1,19 +1,12 @@
-import { Columns, Fold, UnfoldVertical } from "@flame/icons/react";
-import * as stylex from "@stylexjs/stylex";
+import { Fold, UnfoldVertical } from "@flame/icons/react";
 import type { ComponentProps, ReactNode } from "react";
 import { CodeMenu } from "./code-menu";
 import { Dropdown } from "./dropdown";
-import { Icon } from "./font-scale";
+import { DiffLayoutButton } from "./diff-layout";
 import { MoreMenu } from "./more-menu";
 import { ReviewJump } from "./review-jump";
 import type { ReviewFile } from "./review";
 import type { ReviewView } from "./review-view";
-import { ToggleButton } from "./toggle-button";
-import { Tooltip } from "./tooltip";
-
-const styles = stylex.create({
-  narrow: { display: { default: null, ":not(:focus)": "none" } },
-});
 
 export interface ReviewControlsProps {
   files: readonly ReviewFile[];
@@ -54,21 +47,12 @@ export function ReviewControls({
               view.reader.current?.reveal(path);
             }}
           />
-          <Tooltip>
-            <ToggleButton
-              aria-label={labels.split}
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              aria-disabled={!view.canSplit || undefined}
-              pressed={view.split}
-              onPressedChange={view.canSplit ? view.setSplit : undefined}
-              {...stylex.props(!view.canSplit && styles.narrow)}
-            >
-              <Icon glyph={Columns} size="md" />
-            </ToggleButton>
-            <Tooltip.Content>{labels.split}</Tooltip.Content>
-          </Tooltip>
+          <DiffLayoutButton
+            label={labels.split}
+            canSplit={view.canSplit}
+            split={view.split}
+            onChange={view.setSplit}
+          />
         </>
       )}
       {actions}

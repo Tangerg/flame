@@ -33,11 +33,14 @@ plugin and is managed on the Plugins page.
   preserves the next entry. An unresolved write must settle before another
   change to that server. Reconcile with the original key. A failed refresh
   leaves the accepted write intact.
-- Commands on one server take turns, and each works on what the one before
-  left. An unanswered one holds back the others until its result is checked.
-  An answer never replaces what a later read has shown.
-- A refused edit goes on from what its server has become. What was entered
-  stays until the form is canceled or sent. Retiring the source clears it.
+- A server action targets the configuration the user saw. While a command
+  is running or its outcome is unknown, the server takes no further actions.
+  The directory always comes from a read, even after a successful command.
+- A directory refresh leaves an open edit on its original version. Review
+  applies the edits to the changed server in the form. Saving is a separate
+  action. Connection edits can carry over only for the same HTTP URL.
+  A saved process hides its arguments, so the form cannot verify its recipient.
+  Canceling the form or retiring the source clears the draft.
 
 ## Directory and recovery
 
@@ -57,7 +60,9 @@ original Connector restores its directory.
 ## Sign in and observe
 
 A server that can't be used says why in one place, with the one command that
-helps: sign in, continue in the browser or reconnect.
+helps: sign in, continue in the browser or reconnect. Only the directory’s
+current attempt can offer a sign-in link. Once it finishes, the server’s
+current connection problem determines the next action.
 
 An eligible OAuth challenge can offer interactive sign-in. If a configured
 Authorization header is rejected, correct the configuration. Resource denials

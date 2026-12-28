@@ -1,10 +1,86 @@
 import { useEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { AsyncContent, Checkbox, EmptyState, Notice } from "@flame/ui";
+import {
+  AsyncContent,
+  Button,
+  Checkbox,
+  EmptyState,
+  Form,
+  FormActions,
+  FormField,
+  Input,
+  Notice,
+  SkeletonForm,
+  SkeletonList,
+  SkeletonText,
+  Switch,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
+
+export function SkeletonFormExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const dialog = variant === views.dialog.id;
+  const [ready, setReady] = useState(false);
+  const [name, setName] = useState<string>(copy.title);
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <Switch
+        checked={ready}
+        onCheckedChange={(next) => {
+          setReady(next);
+          observe("ready", next);
+        }}
+      >
+        {copy.showForm}
+      </Switch>
+      {!ready ? (
+        <SkeletonForm label={copy.formLoading} variant={dialog ? "dialog" : "field"} />
+      ) : dialog ? (
+        <Form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = String(new FormData(event.currentTarget).get("name"));
+            setName(value);
+            observe("save", value);
+          }}
+        >
+          <FormField>
+            <Input aria-label={copy.name} name="name" defaultValue={name} />
+          </FormField>
+          <FormActions label={copy.formActions}>
+            <Button variant="tertiary" type="reset">
+              {copy.cancel}
+            </Button>
+            <Button variant="primary" type="submit">
+              {copy.save}
+            </Button>
+          </FormActions>
+        </Form>
+      ) : (
+        <FormField label={copy.name}>
+          <Input value={name} onChange={(event) => setName(event.target.value)} />
+        </FormField>
+      )}
+    </div>
+  );
+}
+
+export function SkeletonListExample({ locale, variant }: LabExampleProps) {
+  const layout =
+    variant === views.singleLine.id
+      ? "label"
+      : variant === views.compact.id
+        ? "compact"
+        : "stacked";
+  return <SkeletonList variant={layout} label={foundationMessages[locale].loadingFiles} />;
+}
+
+export function SkeletonTextExample({ locale }: LabExampleProps) {
+  return <SkeletonText label={foundationMessages[locale].findWaiting} />;
+}
 
 export function NoticeExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];

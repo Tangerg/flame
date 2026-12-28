@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef } from "react";
+import type { ComponentPropsWithRef, CSSProperties } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { skeleton } from "./skeleton.styles";
@@ -32,6 +32,37 @@ export function SkeletonGroup({
       <span className="sr-only">{label}</span>
       {children}
     </div>
+  );
+}
+
+export function SkeletonForm({
+  label,
+  variant = "field",
+  style,
+}: {
+  label: string;
+  variant?: "field" | "dialog";
+  style?: CSSProperties;
+}) {
+  const dialog = variant === "dialog";
+  return (
+    <SkeletonGroup
+      label={label}
+      style={style}
+      {...stylex.props(
+        skeleton.form,
+        dialog ? skeleton.dialog : skeleton.field,
+      )}
+    >
+      {!dialog && <Skeleton {...stylex.props(skeleton.fieldLabel)} />}
+      <Skeleton {...stylex.props(skeleton.control)} />
+      {dialog && (
+        <div {...stylex.props(skeleton.actions)}>
+          <Skeleton {...stylex.props(skeleton.button)} />
+          <Skeleton {...stylex.props(skeleton.button)} />
+        </div>
+      )}
+    </SkeletonGroup>
   );
 }
 

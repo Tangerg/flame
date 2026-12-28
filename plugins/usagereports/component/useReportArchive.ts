@@ -69,7 +69,9 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     setSaid(undefined);
     try {
       const result = await execute();
-      if (!context.signal.aborted) settle(result);
+      if (context.signal.aborted) return;
+      if (unconfirmed) reading.reload();
+      settle(result);
     } catch (error) {
       if (mutationSettlementIsUnknown(error)) {
         setProblem({ lookupError: error });
@@ -85,20 +87,13 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     }
   }
   const capture = (execute: () => Promise<Header>) =>
-    send("capture.failed", execute, (saved) => {
-      if (unconfirmed) reading.reload();
-      else
-        reading.adopt(
-          (reports) =>
-            reports && [saved, ...reports.filter(({ id }) => id !== saved.id)],
-        );
+    send("capture.failed", execute, () => {
       setSaid(t("said.saved"));
     });
   const remove = (execute: () => Promise<{ id: string }>) =>
     send("removal.failed", execute, (removed) => {
       const kept = (report?: Header) =>
         report?.id === removed.id ? undefined : report;
-      reading.adopt((reports) => reports?.filter(kept));
       setRemoving(kept);
       setOpened((current) => (kept(current?.report) ? current : undefined));
       setSaid(t("said.removed"));

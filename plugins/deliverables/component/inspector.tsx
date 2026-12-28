@@ -9,7 +9,7 @@ import {
   Metadata,
   RecordBody,
   RecordGroup,
-  RecordSummary,
+  RecordDisclosure,
   SearchField,
   Toolbar,
   ListRow,
@@ -61,16 +61,12 @@ function StructuredContent({
           const identity = `${item.kind} · ${item.id}`;
           return (
             <ListRow key={item.id}>
-              <Disclosure
-                summary={
-                  <RecordSummary
-                    title={preview || identity}
-                    description={preview ? identity : undefined}
-                  />
-                }
+              <RecordDisclosure
+                title={preview || identity}
+                description={preview ? identity : undefined}
               >
                 <RecordBody>{item.text}</RecordBody>
-              </Disclosure>
+              </RecordDisclosure>
             </ListRow>
           );
         })}

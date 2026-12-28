@@ -62,66 +62,35 @@ export async function readTools(
   });
 }
 
-type Change = Pick<OfferedTool, "enabled"> | Pick<OfferedTool, "rule">;
-
-/** An answer says nothing about a tool that was read again after the command was sent. */
-export const changeTool = (
-  tools: readonly OfferedTool[],
-  sent: OfferedTool,
-  change: Change,
-) =>
-  tools.map((tool) =>
-    tool.source === sent.source && tool.name === sent.name
-      ? { ...tool, ...change }
-      : tool,
-  );
-
-export interface ToolCommand {
-  readonly change: Promise<Change>;
-  /** Asks what became of it. */
-  check(signal: AbortSignal): ToolCommand;
-}
-
-const toolCommand = <Answer>(
-  answer: MutationPromise<Answer>,
-  change: (answer: Answer) => Change,
-): ToolCommand => ({
-  change: answer.then(change),
-  check: (signal) => toolCommand(answer.retry({ signal }), change),
-});
-
 interface ToolSwitch {
   isOn(tool: OfferedTool): boolean;
-  turn(runtime: Runtime, tool: OfferedTool, on: boolean): ToolCommand;
+  turn(
+    runtime: Runtime,
+    tool: OfferedTool,
+    on: boolean,
+  ): MutationPromise<unknown>;
 }
 
 const enabled: ToolSwitch = {
   isOn: (tool) => tool.enabled,
   turn: ({ tools }, { identity }, on) =>
-    toolCommand(
-      tools.setEnabled({ tool: identity, enabled: on }),
-      ({ enabled }) => ({ enabled }),
-    ),
+    tools.setEnabled({ tool: identity, enabled: on }),
 };
 
 const autoApprove: ToolSwitch = {
   isOn: ({ rule }) => rule?.decision === "allow",
   turn: ({ rules }, { identity, rule }, on) => {
     const current = rule && { ruleId: rule.id, version: rule.version };
-    if (!on)
-      return toolCommand(rules.remove(current!), () => ({ rule: undefined }));
-    return toolCommand(
-      rules.put({
-        replaces: current,
-        spec: {
-          tool: identity,
-          scope: "global",
-          subject: { kind: "all" },
-          decision: "allow",
-        },
-      }),
-      (rule) => ({ rule }),
-    );
+    if (!on) return rules.remove(current!);
+    return rules.put({
+      replaces: current,
+      spec: {
+        tool: identity,
+        scope: "global",
+        subject: { kind: "all" },
+        decision: "allow",
+      },
+    });
   },
 };
 

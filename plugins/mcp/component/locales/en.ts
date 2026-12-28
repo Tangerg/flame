@@ -20,6 +20,9 @@ export const en: Record<string, string> = {
   "mcp.signIn": "Sign in",
   "mcp.signIn.continue": "Complete the sign-in in your browser.",
   "mcp.signIn.open": "Open sign-in page",
+  "mcp.review": "Review changes",
+  "mcp.refused.connection":
+    "These connection edits can’t be applied to the new version. Cancel and reopen the server to edit its current connection.",
   "mcp.refused.changed":
     "This server changed in the meantime. Check the latest version and try again.",
   "mcp.form.name": "Name",

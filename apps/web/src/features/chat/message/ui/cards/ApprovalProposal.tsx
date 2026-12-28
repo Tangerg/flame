@@ -7,16 +7,16 @@ import { toolIconFor } from "@/features/agent/public/toolIcon";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import { isMessageKey, useT, type Translate } from "@/lib/i18n/index";
-import { Icon, Well } from "@/ui/index";
 import {
   InspectorSection,
   originalFileProposal,
   PatchSource,
   readReplacement,
-  Replacement,
+  changeLabels,
 } from "@/features/chat/public/tools/rendering";
+import { Icon } from "@/ui/index";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
-import { Disclosure, vocab } from "@flame/ui";
+import { Disclosure, LiteralBlock, LiteralChange, vocab } from "@flame/ui";
 import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { shellApprovalPreview } from "./shellApprovalPreview";
 import { messageStyles as ms } from "../messageStyles";
@@ -165,9 +165,10 @@ export function ApprovalProposal({
           </bdi>
         )}
         {replacement && step !== "json" && (
-          <Replacement
-            before={replacement.before}
-            after={step === "new_string" ? undefined : replacement.after}
+          <LiteralChange
+            labels={changeLabels(t)}
+            original={replacement.before}
+            revised={step === "new_string" ? undefined : replacement.after}
           />
         )}
         {children && <Activity mode={preview ? "hidden" : "visible"}>{children}</Activity>}
@@ -182,13 +183,13 @@ export function ApprovalProposal({
               </p>
             )}
             {command && previousCommand ? (
-              <Replacement before={previousCommand} after={command} />
+              <LiteralChange
+                labels={changeLabels(t)}
+                original={previousCommand}
+                revised={command}
+              />
             ) : (
-              command && (
-                <Well as="code" ink="strong" cap="md">
-                  {command}
-                </Well>
-              )
+              command && <LiteralBlock label={t("approval.args.command")} text={command} />
             )}
             {shell && shell.timing.length > 0 && (
               <div {...stylex.props(styles.timing, vocab.muted, typeStep.uiSm)}>
@@ -204,12 +205,10 @@ export function ApprovalProposal({
             {extra !== undefined &&
               (command || patch || replacement ? (
                 <Disclosure defaultOpen summary={t("approval.args.additional")}>
-                  <Well cap="sm">{prettyJSON(extra)}</Well>
+                  <LiteralBlock label={t("approval.args.additional")} text={prettyJSON(extra)} />
                 </Disclosure>
               ) : (
-                <Well cap="md" ink="strong">
-                  {prettyJSON(extra)}
-                </Well>
+                <LiteralBlock label={t("approval.args.label")} text={prettyJSON(extra)} />
               ))}
           </>
         )}

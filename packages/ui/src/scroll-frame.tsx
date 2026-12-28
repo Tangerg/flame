@@ -125,7 +125,7 @@ export function ScrollFrame({
 }: ComponentPropsWithRef<"div"> & {
   contentElement?: ReactElement;
   /** Replaces the viewport's own element. */
-  render?: ReactElement;
+  render?: ScrollArea.Viewport.Props["render"];
   /** Set for each edge whose content stays in view, which must not fade. */
   pinnedHeader?: boolean;
   pinnedStart?: boolean;

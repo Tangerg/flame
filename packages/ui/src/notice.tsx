@@ -120,7 +120,7 @@ export function Notice({
 }
 
 export const NoticeFocus = createContext<{
-  previous: RefObject<HTMLElement | null>;
+  previous?: RefObject<HTMLElement | null>;
   body: RefObject<HTMLElement | null>;
 } | null>(null);
 
@@ -146,7 +146,7 @@ function useFocusedAction(finalFocus: NoticeAction["finalFocus"]) {
           )
         )
           return;
-        if (handoffFocus(action, panel?.previous.current)) return;
+        if (handoffFocus(action, panel?.previous?.current)) return;
         if (handoffFocus(action, panel?.body.current)) return;
         handoffFocus(
           action,

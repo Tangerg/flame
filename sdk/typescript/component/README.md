@@ -66,8 +66,10 @@ Keep showing the last value when a later read fails. `SnapshotStatus` uses
 `AsyncContent` from `@flame/ui` to show a placeholder on first load. If a read
 fails, it explains the error, flags any stale results and offers a retry.
 Set `finalFocus` to the field that takes focus when the retry button disappears.
-After a command, `adopt` shows its reply before the read it causes. Pass no
-topics to read something that never changes.
+Only the read sets `value`. Subscribe to the topics that can change the data,
+including changes made in this view. A command's receipt can arrive after a
+later edit. Use it for confirmation, navigation or a draft, never to replace
+the observed data. Pass no topics to read something that never changes.
 
 ## Write the text
 
@@ -216,8 +218,10 @@ through `context.interaction`. Use `context.message` for the original message.
   reading and returns a disposer. If opening fails, it still requests a read.
   Both observers subscribe again after a lost connection and read once more;
   any other subscription error is reported separately. Use `watchRuntimeTopics`
-  when work requires a live subscription. If the initial callback throws, the
-  observer releases its subscription before propagating the error.
+  when work requires a live subscription. Reconnection keeps the original
+  topics. To change the scope, start a new subscription. If the initial
+  callback throws, the observer releases its subscription before propagating
+  the error.
 - `keepConnected(connect, signal, lost)` does the same for a stream of the
   plugin itself. `connect` calls `live` with what arrives. After a lost
   connection, `lost` says that what is shown may no longer hold, and `connect`

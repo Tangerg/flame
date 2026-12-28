@@ -1,18 +1,15 @@
 import { useRef, type Ref } from "react";
-import * as stylex from "@stylexjs/stylex";
 import { isErrorType } from "@flame/runtime-client";
 import {
   Button,
-  Disclosure,
   ListRow,
   MoreMenu,
   Notice,
   RecordExcerpt,
   RecordMeta,
-  RecordSummary,
+  RecordDisclosure,
   Switch,
 } from "@flame/ui";
-import { layout } from "@flame/ui/tokens.stylex";
 import type { BackendState } from "@flame/runtime-client/wire";
 import type { PluginError } from "@/extensions/errors";
 import type { PackageOperations } from "@/features/plugins/adapters/packages";
@@ -27,16 +24,6 @@ import { useT } from "@/lib/i18n/index";
 import { CommandNotice } from "./CommandNotice";
 import { PluginDetails } from "./PluginDetails";
 import { missingSettings, type ListedPlugin } from "./pluginPresentation";
-
-const styles = stylex.create({
-  // They take the next line together.
-  actions: {
-    display: "flex",
-    alignItems: "center",
-    gap: layout.controlGap,
-    marginInlineStart: "auto",
-  },
-});
 
 export type PluginTask = "configure" | "enable" | "update" | "replace" | "uninstall";
 
@@ -130,32 +117,30 @@ export function PluginRow({
   };
   return (
     <ListRow tabIndex={-1}>
-      <Disclosure open={isExpanded} onOpenChange={onExpandedChange}>
-        <Disclosure.Heading>
-          <Disclosure.Trigger ref={triggerRef}>
-            <RecordSummary
-              title={name}
-              status={
-                (isOwn || errors.length > 0) && (
-                  <>
-                    {isOwn && <RecordMeta>{selected.packageVersion}</RecordMeta>}
-                    {errors.length > 0 && (
-                      <RecordMeta tone="danger">
-                        {t("plugins.errors", { count: errors.length })}
-                      </RecordMeta>
-                    )}
-                  </>
-                )
-              }
-              description={
-                isExpanded
-                  ? description
-                  : description && <RecordExcerpt lines={1}>{description}</RecordExcerpt>
-              }
-            />
-            <Disclosure.Indicator />
-          </Disclosure.Trigger>
-          <div {...stylex.props(styles.actions)}>
+      <RecordDisclosure
+        open={isExpanded}
+        onOpenChange={onExpandedChange}
+        triggerRef={triggerRef}
+        title={name}
+        status={
+          (isOwn || errors.length > 0) && (
+            <>
+              {isOwn && <RecordMeta>{selected.packageVersion}</RecordMeta>}
+              {errors.length > 0 && (
+                <RecordMeta tone="danger">
+                  {t("plugins.errors", { count: errors.length })}
+                </RecordMeta>
+              )}
+            </>
+          )
+        }
+        description={
+          isExpanded
+            ? description
+            : description && <RecordExcerpt lines={1}>{description}</RecordExcerpt>
+        }
+        actions={
+          <>
             {update && (
               <Button
                 variant="tertiary"
@@ -209,33 +194,38 @@ export function PluginRow({
                 onAfterClose={(opener) => onTask("uninstall", opener)}
               />
             </MoreMenu>
-          </div>
-        </Disclosure.Heading>
-        {!isInDialog && (
-          <CommandNotice
-            command={command}
-            remedy={
-              command?.phase === "refused" && isErrorType(command.error, "config_invalid")
-                ? {
-                    label: t("plugins.configure"),
-                    onClick: () => onTask("configure", menu.current!),
-                  }
-                : undefined
-            }
-          />
-        )}
-        {isNew && !enabled && !command && (
-          <Notice action={{ label: t("plugins.enable"), onClick: () => void setEnabled(true) }}>
-            {t("plugins.installed.next")}
-          </Notice>
-        )}
-        <PluginProblem plugin={plugin} backend={backend} onRestart={held ? undefined : restart} />
-        <Disclosure.Content>
-          <Disclosure.Body>
-            <PluginDetails plugin={plugin} operations={operations} errors={errors} isHeld={held} />
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
+          </>
+        }
+        notice={
+          <>
+            {!isInDialog && (
+              <CommandNotice
+                command={command}
+                remedy={
+                  command?.phase === "refused" && isErrorType(command.error, "config_invalid")
+                    ? {
+                        label: t("plugins.configure"),
+                        onClick: () => onTask("configure", menu.current!),
+                      }
+                    : undefined
+                }
+              />
+            )}
+            {isNew && !enabled && !command && (
+              <Notice action={{ label: t("plugins.enable"), onClick: () => void setEnabled(true) }}>
+                {t("plugins.installed.next")}
+              </Notice>
+            )}
+            <PluginProblem
+              plugin={plugin}
+              backend={backend}
+              onRestart={held ? undefined : restart}
+            />
+          </>
+        }
+      >
+        <PluginDetails plugin={plugin} operations={operations} errors={errors} isHeld={held} />
+      </RecordDisclosure>
     </ListRow>
   );
 }

@@ -5,7 +5,7 @@ import { parseMcpImport } from "../../../../../plugins/mcp/component/import";
 import { directoryTarget } from "../../../../../plugins/mcp/component/model";
 import { ADD, IMPORT, MCPSettings, serverKey } from "../../../../../plugins/mcp/component/settings";
 import { MCPServerEdit } from "../../../../../plugins/mcp/component/draft";
-import { changeTool, readTools, SWITCHES } from "../../../../../plugins/tools/component/tools";
+import { readTools, SWITCHES } from "../../../../../plugins/tools/component/tools";
 import { createServer as createHttpServer, type IncomingMessage } from "node:http";
 import { describe, expect, it } from "vitest";
 import { RpcError, asSessionId, type FlameClient } from "@flame/runtime-client";
@@ -40,6 +40,29 @@ function settingsContext(runtime: FlameClient, signal: AbortSignal) {
       return operation(signal);
     },
   };
+}
+
+async function displayServer(
+  settings: MCPSettings,
+  context: ReturnType<typeof settingsContext>,
+  target: { name: string; version: string },
+) {
+  const displayed = Promise.withResolvers<void>();
+  const stop = settings.subscribe(() => {
+    const { servers } = settings.getSnapshot();
+    if (servers.phase === "failed") displayed.reject(servers.error);
+    if (
+      servers.phase === "ready" &&
+      servers.data.some(({ name, version }) => name === target.name && version === target.version)
+    )
+      displayed.resolve();
+  });
+  try {
+    settings.readServers(context);
+    await within(displayed.promise, "the server version in settings");
+  } finally {
+    stop();
+  }
 }
 
 /** An MCP server without tools. Each message is admitted before it is answered. */
@@ -94,7 +117,7 @@ async function serveMCP(admit: (request: IncomingMessage, method: string) => Pro
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
   const fixture = useRuntimeFixture("mcp", { packages: ["mcp", "providers"] });
 
-  it("keeps MCP edits and delete confirmations bound to the observed configuration", async () => {
+  it("keeps MCP edits and actions bound to the observed configuration", async () => {
     const name = "http-e2e-stale-configuration";
     const original = {
       name,
@@ -122,11 +145,14 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const edit = MCPServerEdit.of(selected).with({ description: savedDescription });
       settings.edit(context, key, edit);
 
-      await other.mcp.update({ ...target, handshakeMs: 30000 });
+      const current = () => settings.getSnapshot().drafts.get(key)!;
+      const edited = await other.mcp.update({ ...target, handshakeMs: 30000 });
+      await displayServer(settings, context, edited);
+      expect(current().original?.version).toBe(selected.version);
       await expect(client.mcp.update({ ...target, enabled: true })).rejects.toMatchObject({
         data: { code: "version_conflict" },
       });
-      await expect(settings.save(context, edit)).resolves.toBe(false);
+      await expect(settings.save(context, current())).resolves.toBe(false);
       expect(settings.getSnapshot().feedback.get(key)).toMatchObject({
         kind: "error",
         error: { data: { code: "version_conflict" } },
@@ -137,9 +163,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         handshakeMs: 30000,
       });
 
-      // The refused edit goes on from what the other client saved.
-      const current = () => settings.getSnapshot().drafts.get(key)!;
-      await expect.poll(() => current().original?.version).not.toBe(selected.version);
+      // Review does not send the form. Only Save submits it against the reviewed version.
+      settings.edit(context, key, current().onto(edited)!);
+      expect(current().original?.version).toBe(edited.version);
+      await expect(readServer()).resolves.toMatchObject({ description: original.description });
       await expect(settings.save(context, current())).resolves.toBe(true);
       await expect(readServer()).resolves.toMatchObject({
         description: savedDescription,
@@ -148,9 +175,19 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
 
       const confirmedDelete = await readMCPServerTarget(client, name);
       await other.mcp.delete(confirmedDelete);
-      await other.mcp.create({ ...original, description: savedDescription });
-      const replacement = await readMCPServerTarget(other, name);
+      const recreated = await other.mcp.create({ ...original, description: savedDescription });
+      const replacement = directoryTarget(recreated);
       expect(replacement.version).not.toBe(confirmedDelete.version);
+      await displayServer(settings, context, recreated);
+      await expect(settings.setEnabled(context, confirmedDelete, true)).resolves.toBe(false);
+      expect(settings.getSnapshot().feedback.get(key)).toMatchObject({
+        kind: "error",
+        error: { data: { code: "version_conflict" } },
+      });
+      await expect(readServer()).resolves.toMatchObject({
+        enabled: false,
+        version: replacement.version,
+      });
       await expect(settings.remove(context, confirmedDelete)).resolves.toBe(false);
       expect(settings.getSnapshot().feedback.get(key)).toMatchObject({
         kind: "error",
@@ -168,6 +205,48 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       }
     }
   }, 30_000);
+
+  it("never transfers an edit's credentials when another client changes the destination", async () => {
+    const client = fixture.client;
+    const other = fixture.createRuntimeClient();
+    const name = "http-e2e-recipient";
+    const lifetime = new AbortController();
+    const context = settingsContext(client, lifetime.signal);
+    const settings = new MCPSettings({ ...context, runtimeIdentity: client });
+    const key = serverKey(name);
+    const connection = { transport: "http", url: "https://example.invalid/one" } as const;
+    try {
+      const created = await client.mcp.create({
+        name,
+        enabled: false,
+        connection,
+        handshakeMs: 5000,
+      });
+      const edit = MCPServerEdit.of(created).with({
+        authorization: "Bearer local-fixture",
+        headers: [{ name: "X-Example", id: 0, value: "local-header" }],
+      });
+      settings.edit(context, key, edit);
+      const latest = await other.mcp.update({
+        ...directoryTarget(created),
+        connection: { ...connection, url: "https://example.invalid/two" },
+      });
+
+      await expect(settings.save(context, edit)).resolves.toBe(false);
+      await displayServer(settings, context, latest);
+      const kept = settings.getSnapshot().drafts.get(key)!;
+      expect(kept.fields.url).toBe(connection.url);
+      expect(kept.onto(latest)).toBeUndefined();
+      expect((await client.mcp.servers({ server: name })).items).toEqual([latest]);
+    } finally {
+      lifetime.abort();
+      try {
+        await deleteMCPServers(client, name);
+      } finally {
+        await other.close();
+      }
+    }
+  });
 
   it("binds MCP launch permissions and secrets to the exact destination", async () => {
     const { client } = fixture;
@@ -255,13 +334,13 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         ),
       });
       settings.edit(context, key, edit);
-      await client.mcp.update({
+      const latest = await client.mcp.update({
         ...directoryTarget(created),
         connection: { ...connection, headers: { "x-third": { op: "set", value: "3" } } },
       });
       await expect(settings.save(context, edit)).resolves.toBe(false);
       const current = () => settings.getSnapshot().drafts.get(key)!;
-      await expect.poll(() => current().original?.version).not.toBe(created.version);
+      settings.edit(context, key, current().onto(latest)!);
       await expect(settings.save(context, current())).resolves.toBe(true);
       await expect(sent()).resolves.toEqual({
         authorization: "Bearer stored",
@@ -333,6 +412,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const saved = await readServer();
       if (saved.connection.transport !== "stdio") throw new Error("lost stdio transport");
       expect(saved.connection).not.toHaveProperty("args");
+      expect(replacement.onto(saved)).toBeUndefined();
       expect(JSON.stringify(saved)).not.toContain("with spaces");
       expect(JSON.stringify(saved)).not.toContain("new value");
       expect(Object.keys(saved.connection.env ?? {}).sort()).toEqual([
@@ -863,18 +943,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     const ping = (tools: Awaited<ReturnType<typeof read>>) =>
       tools.find((tool) => tool.name === name)!;
     try {
-      const before = await read();
-      const sent = ping(before);
+      const sent = ping(await read());
       expect(sent).toMatchObject({ enabled: true, source: { kind: "server", title: server } });
-      const { change } = SWITCHES.enabled.turn(client, sent, false);
+      const change = SWITCHES.enabled.turn(client, sent, false);
       await within(committed.promise, "acknowledgement of the tool switch");
       expect(ping(await read())).toMatchObject({ enabled: false });
       await fixture.client.tools.setEnabled({ tool: sent.identity, enabled: true });
       const after = await read();
       release.resolve();
-      const answer = await change;
-      expect(ping(changeTool(before, sent, answer))).toMatchObject({ enabled: false });
-      expect(ping(changeTool(after, sent, answer))).toMatchObject({ enabled: true });
+      await expect(change).resolves.toMatchObject({ enabled: false });
+      expect(ping(after)).toMatchObject({ enabled: true });
+      await expect(change.retry({ signal: lifetime.signal })).resolves.toMatchObject({
+        enabled: false,
+      });
+      expect(ping(await read())).toMatchObject({ enabled: true });
     } finally {
       release.resolve();
       lifetime.abort();
@@ -984,7 +1066,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     try {
       const undecided = await read();
       expect(isOn(undecided)).toBe(false);
-      await turn(client, undecided, true).change;
+      await turn(client, undecided, true);
       const approved = await read();
       expect(isOn(approved)).toBe(true);
 
@@ -997,16 +1079,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
           decision: "deny",
         },
       });
-      await expect(turn(client, approved, false).change).rejects.toMatchObject({
+      await expect(turn(client, approved, false)).rejects.toMatchObject({
         data: { code: "version_conflict" },
       });
       const denied = await read();
       expect(denied.rule).toMatchObject({ id: approved.rule!.id, decision: "deny" });
 
-      await turn(client, denied, true).change;
+      await turn(client, denied, true);
       const approvedAgain = await read();
       expect(isOn(approvedAgain)).toBe(true);
-      await turn(client, approvedAgain, false).change;
+      await turn(client, approvedAgain, false);
       expect((await read()).rule).toBeUndefined();
     } finally {
       lifetime.abort();

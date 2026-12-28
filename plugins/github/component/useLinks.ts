@@ -1,4 +1,5 @@
 import {
+  contributionTopic,
   useRuntimeSnapshot,
   type WorkbenchContext,
 } from "@flame/component-sdk";
@@ -19,18 +20,17 @@ export function useLinks(
 ) {
   const reading = useRuntimeSnapshot<Links>(
     context,
-    [],
+    [contributionTopic(context)],
     (signal) => operations.query(METHODS.links, { projectId }, signal),
     projectId,
   );
-  const { value, adopt, reload } = reading;
+  const { value, reload } = reading;
   const command = useCommand(
     context,
     operations,
     METHODS.setLinks,
     `github-review-links/${projectId}`,
     {
-      settled: adopt,
       refused(error) {
         if (refusalCode(error) === "conflict") reload();
       },

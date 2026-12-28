@@ -19,6 +19,9 @@ export const ko: Record<string, string> = {
   "mcp.signIn": "로그인",
   "mcp.signIn.continue": "브라우저에서 로그인을 완료하세요.",
   "mcp.signIn.open": "로그인 페이지 열기",
+  "mcp.review": "변경 사항 검토",
+  "mcp.refused.connection":
+    "새 버전에 이 연결 설정을 적용할 수 없습니다. 취소한 다음 서버를 다시 열어 현재 연결을 수정하세요.",
   "mcp.refused.changed":
     "그사이 이 서버가 변경되었습니다. 최신 내용을 확인한 뒤 다시 시도하세요.",
   "mcp.form.name": "이름",

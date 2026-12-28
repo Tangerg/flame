@@ -7,7 +7,7 @@ import {
   pageRanges,
   Disclosure,
   ListRow,
-  RecordSummary,
+  RecordDisclosure,
   RecordMeta,
   formatMoment,
   Metadata,
@@ -203,28 +203,24 @@ function ReviewHistory({
           const { id, createdAt, review } = header;
           return (
             <ListRow key={id}>
-              <Disclosure
-                summary={
-                  <RecordSummary
-                    title={t(`review.${review.verdict}`)}
-                    status={
-                      <RecordMeta>
-                        {t(`origin.${review.reviewer.origin}`)}
-                      </RecordMeta>
-                    }
-                    time={
-                      <time
-                        dateTime={createdAt}
-                        title={formatTimestamp(createdAt, dateTime)}
-                      >
-                        {formatMoment(locale, createdAt)}
-                      </time>
-                    }
-                    description={t("review.range", {
-                      pages: pageRanges(review.pages.map(Number), locale),
-                    })}
-                  />
+              <RecordDisclosure
+                title={t(`review.${review.verdict}`)}
+                status={
+                  <RecordMeta>
+                    {t(`origin.${review.reviewer.origin}`)}
+                  </RecordMeta>
                 }
+                time={
+                  <time
+                    dateTime={createdAt}
+                    title={formatTimestamp(createdAt, dateTime)}
+                  >
+                    {formatMoment(locale, createdAt)}
+                  </time>
+                }
+                description={t("review.range", {
+                  pages: pageRanges(review.pages.map(Number), locale),
+                })}
               >
                 <ReviewRecord
                   state={state}
@@ -233,7 +229,7 @@ function ReviewHistory({
                   onOpen={onOpen}
                   t={t}
                 />
-              </Disclosure>
+              </RecordDisclosure>
             </ListRow>
           );
         })}

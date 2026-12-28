@@ -16,5 +16,3 @@ export { TextButton } from "@/ui/atoms/text-button";
 export { StatusDot } from "@/ui/atoms/status-dot";
 export { chevron } from "@/ui/atoms/chevron";
 export { Surface } from "@/ui/atoms/surface";
-
-export { Well } from "@/ui/atoms/well";

@@ -1018,6 +1018,50 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     });
   });
 
+  it("keeps a component on the project it subscribed to across a lost connection", async () => {
+    const project = await fixture.client.projects.create({ name: "Watched project" });
+    const other = await fixture.client.projects.create({ name: "Another project" });
+    const topic = { name: "projects" as const, projectId: project.id };
+    let interrupt = true;
+    const client = fixture.createRuntimeClient(async (input, init) => {
+      const response = await fetch(input, init);
+      if (interrupt && new Headers(init?.headers).get(HTTP_HEADERS.method) === "runtime.watch") {
+        interrupt = false;
+        await response.body?.cancel();
+        throw new TypeError("lost the opening acknowledgement");
+      }
+      return response;
+    });
+    const controller = new AbortController();
+    const ready = Promise.withResolvers<void>();
+    const changed = Promise.withResolvers<string | undefined>();
+    const watch = watchRuntimeTopics(
+      client,
+      { topics: [topic] },
+      controller.signal,
+      (event) => {
+        if (!event) ready.resolve();
+        else if (event.invalidate) changed.resolve(event.invalidate.topic.projectId);
+      },
+      () => {
+        topic.projectId = other.id;
+      },
+    );
+    try {
+      await within(Promise.race([ready.promise, watch]), "component reconnected");
+      expect(topic.projectId).toBe(other.id);
+      for (const { id, version, name } of [other, project])
+        await fixture.client.projects.update({ projectId: id, version, name: name + " renamed" });
+      await expect(
+        within(Promise.race([changed.promise, watch]), "observed project"),
+      ).resolves.toBe(project.id);
+    } finally {
+      controller.abort();
+      await watch;
+      await client.close();
+    }
+  });
+
   it("releases a component subscription when the initial read throws", async () => {
     let openings = 0;
     const client = fixture.createRuntimeClient((input, init) => {

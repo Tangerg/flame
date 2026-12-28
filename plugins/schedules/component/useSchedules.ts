@@ -1,5 +1,4 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { compareJSONNumbers } from "@frame/sdk/json";
 import {
   contributionTopic,
   failureText,
@@ -137,35 +136,12 @@ export function useSchedules(
       setSent({ ...about, sessionId: output.sessionId, problem: undefined });
       return;
     }
-    const { id } = output;
-    const saved = "cron" in output ? output : undefined;
     if (unconfirmed) reading.reload();
-    else
-      reading.adopt((current) => {
-        if (!current) return;
-        const { items } = current;
-        if (!saved)
-          return { ...current, items: items.filter((item) => item.id !== id) };
-        const existing = items.find((item) => item.id === id);
-        if (!existing)
-          return about.method === METHODS.create
-            ? { ...current, items: [saved, ...items] }
-            : current;
-        if (compareJSONNumbers(existing.revision, saved.revision) >= 0)
-          return current;
-        const { latestRun, latestRefusal } = existing;
-        return {
-          ...current,
-          items: items.map((item) =>
-            item === existing ? { ...saved, latestRun, latestRefusal } : item,
-          ),
-        };
-      });
     // A row may have sent another one meanwhile.
     setSent((current) => (current === about ? undefined : current));
     if (!about.fromTask) return;
     setTask(undefined);
-    setSaid(t(saved ? "said.saved" : "said.deleted"));
+    setSaid(t("cron" in output ? "said.saved" : "said.deleted"));
   }
 
   async function follow(

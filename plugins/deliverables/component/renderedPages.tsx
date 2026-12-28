@@ -18,7 +18,7 @@ import {
   RecordBody,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
+  RecordDisclosure,
   SegmentedControl,
   Toolbar,
   imageSizeFromBytes,
@@ -377,18 +377,14 @@ export function RenderedPages({
       )}
       {hasRenderErrors && checks}
       {count > 0 && (
-        <Disclosure
+        <RecordDisclosure
           open={open}
           onOpenChange={setOpen}
           tabIndex={-1}
           aria-label={t("review.title")}
-          summary={
-            <RecordSummary
-              title={t("review.title")}
-              status={draft && <RecordMeta>{t("draft.title")}</RecordMeta>}
-              time={t("review.progress", { done: reviewed.size, total: count })}
-            />
-          }
+          title={t("review.title")}
+          status={draft && <RecordMeta>{t("draft.title")}</RecordMeta>}
+          time={t("review.progress", { done: reviewed.size, total: count })}
         >
           <ReviewForm
             value={value}
@@ -414,7 +410,7 @@ export function RenderedPages({
             }
             t={t}
           />
-        </Disclosure>
+        </RecordDisclosure>
       )}
       <Disclosure summary={t("preview.details")}>
         {!hasRenderErrors && checks}

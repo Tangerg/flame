@@ -18,10 +18,10 @@ func presentProvider(info modelapp.ProviderSummary) protocol.Provider {
 			CredentialRequired: profile.Authentication == modelprovider.KeyRequired, EmbeddingCapable: profile.Embedding != nil,
 		}
 		if profile.Embedding != nil && profile.Embedding.DefaultModel != "" {
-			out.Profile.DefaultEmbeddingModel = &profile.Embedding.DefaultModel
+			out.Profile.DefaultEmbeddingModel = new(profile.Embedding.DefaultModel)
 		}
 		if profile.Endpoint.Example != "" {
-			out.Profile.EndpointPolicy = &profile.Endpoint
+			out.Profile.EndpointPolicy = new(profile.Endpoint)
 			out.Profile.Endpoint = protocol.EndpointConfigurable
 		}
 		if profile.EndpointRequired {

@@ -20,8 +20,6 @@ type processProgress struct {
 	Member          bool            `json:"member"`
 	Status          scoperun.Status `json:"status"`
 	PreparedEffects uint64          `json:"preparedEffects"`
-	// The previous call calibrates this process. Its usage stays on the model call.
-	InputAdjustment int64 `json:"inputAdjustment,omitzero"`
 }
 
 type interactionInputTarget struct {

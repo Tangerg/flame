@@ -86,6 +86,7 @@ promise settles.
 | Switch between open views in a narrow space    | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Find an item                                   | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details             | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
+| Navigate matches straight from a search field  | `InlineAutocomplete`                                                                                  | Matching entries, the current destination and opening a result                          |
 | Filter visible choices                         | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
 | Show a path in order                           | `FilePath`                                                                                            | The exact path and where it appears                                                     |
 | Browse matching filenames and lines            | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
@@ -116,13 +117,13 @@ promise settles.
 | Ask before taking something away               | `ConfirmDialog`                                                                                       | Which record goes, what that leads to and the command                                   |
 | Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
 | Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
-| Hold the place of what is being read           | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one              |
+| Hold the place of what is being read           | `SkeletonForm`, `SkeletonList`, `SkeletonText`, `TranscriptLoading`, or shapes in one `SkeletonGroup` | The words read aloud, and showing the last value instead once there is one              |
 | Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
 | Navigate to a record                           | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
-| Read a record in place                         | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger                                     | Expanded content and any retained editor state                                          |
+| Read a record in place                         | `ListRow` with a `RecordDisclosure`                                                                   | Expanded content and any retained editor state                                          |
 | Show how things stand without leaving the page | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end            | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
-| Look back on what happened                     | `DaySections` with `RecordEntry` or `Disclosure`                                                      | The records in their order and how earlier ones are reached                             |
+| Look back on what happened                     | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
 | Edit numbers by row and column                 | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
@@ -138,11 +139,13 @@ promise settles.
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Compare edits across several fields            | `EditList`                                                                                            | Targets, before and after values, optional selection and localized descriptions         |
+| Read an exact command or replacement           | `LiteralBlock` or `LiteralChange`                                                                     | Literal text, translated labels and whether long lines may wrap                         |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
 | Read an open discussion                        | `CommentList`                                                                                         | Ordered messages with their authors, times and actions                                  |
 | Discuss a document or a selection              | `CommentThread` in a record list with a `CommentForm` for replies                                     | The subject, quote, messages, actions and reply draft                                   |
 | Write a comment or a review                    | `CommentForm`                                                                                         | The draft, length limit, context and submission                                         |
+| Read one file from a set of changes            | `DiffFileList`, `DiffFileHeader` and `PatchReader`                                                    | File summaries, patch data and the preferred layout                                     |
 | Preview a few changed files together           | `PatchPreview`                                                                                        | Paths, patches, counts and rename information                                           |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
@@ -276,6 +279,14 @@ the notice shows the reason and a retry action. Its `staleTitle` tells readers
 when they are looking at earlier results. Omit the child function when the
 results live elsewhere in the same view.
 
+Use `SkeletonForm` for a labeled control or `variant="dialog"` for a single
+input followed by two actions. These follow control density, target size and
+type scale. When fields in a row arrive at different times, use
+`layout.labeledFieldHeight` to reserve the same minimum height for the row.
+`TranscriptLoading` uses the conversation column by default. Pass
+`columnClassName` when the reader sets its own width and gutters. Each group
+announces one loading label and keeps its shapes out of the tab order.
+
 ## Dialogs
 
 Use `ContentDialog` when the content owns its controls, including a form
@@ -375,6 +386,16 @@ a short list of actions, or `picker` when choosing needs its own dialog.
 With no alternatives, only the main action appears. For paged searches,
 place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
 receive focus after changing pages.
+
+Use `InlineAutocomplete` to open a result with the arrow keys and Enter
+while keeping the query in focus. Provide the field's `search` as in
+`FilterBar`, and the results in the order they should appear. Pass
+`undefined` to show the original content and an empty array to show `empty`.
+Give each result an ID, a label and optional context. Adjacent results
+with the same context share a heading. `currentId` marks the open destination.
+Use `compact` above a file tree
+and `menu` within a popover. The selection handler receives both the
+original item and the field to come back to.
 
 Use `FileResult` for file suggestions in a `SearchOverlay`, `FileFilter` or
 composer. The filename comes first, the folder moves below it in a narrow
@@ -536,7 +557,7 @@ focus when more appear, even across day headings. Omit `step` to show
 everything on the first press.
 
 In a history, `DaySections` lists the records under the days they happened on.
-The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordSummary`
+The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordDisclosure`
 to show the clock at the end of the title line. The day and clock both come
 from `at`. Set `precision="second"` for events close together. Elsewhere
 `formatMoment` includes the date unless that is today. Write how long it took
@@ -544,11 +565,18 @@ with `formatDuration`. When a row with an `icon` opens in place, wrap
 what it opens in `<RecordGroup underTitle>`. The icons then mark where each
 record starts.
 
+For a record that opens in place, use `RecordDisclosure`. It takes the
+same title, description, time and status as `RecordEntry`. Put switches
+and menus in `actions` and place feedback in `notice` so both remain
+available while the body is closed. A focused notice action that leaves
+hands focus back to the record unless it has a destination of its own.
+
 Give a `Disclosure` its `summary` and put what it opens in its children.
+The optional `actions` sit beside the heading and wrap together.
 Use `keepMounted` to retain an editor or a reading position while it is closed.
 Use `triggerRef` to bring the heading into focus from a link or action.
-Compose the parts when the heading also holds actions or the trigger needs its
-own props. In that case, pass `keepMounted` to `Disclosure.Content`.
+Compose the parts for a custom trigger. In that case, pass `keepMounted`
+to `Disclosure.Content`.
 A `Disclosure` among the content of another, or below the text of a record,
 reads as a detail of it, so what is rarely needed can wait there.
 
@@ -741,6 +769,17 @@ can open the revised content through `onOpen`. Keep removed items without
 a destination. Use `page` for a long review. Supply `selection` when the
 reader can accept some of the edits. All options stay visible while choosing.
 
+Use `LiteralBlock` for exact text without a code toolbar. Supply `copy` to
+offer the full text, including spaces and line breaks. Use `wrap={false}`
+when columns need to stay aligned. Only an overflowing block joins the tab
+order. Its label names the scrollable region.
+
+Use `LiteralChange` for a proposed command or exact replacement. Give it
+the complete original and revised values. Omitting `revised` keeps only the
+original visible while an editor supplies the replacement. An empty string
+means deletion. Each value scrolls independently so the proposed text
+remains visible below a long original.
+
 `TextDiff` computes a word comparison in the reader's locale. When most
 words on both sides change, it shows the two versions on separate lines. For code it
 uses the Host's diff and source renderers. The changes view copies the
@@ -759,6 +798,19 @@ find and line actions run after the menu closes. The range describes the
 lines on screen. The reader can fetch a different part for any positive
 line number and takes focus when the picker closes. Put additional commands
 in a `Dropdown.Section` of `MoreMenu.Item`s.
+
+Use `DiffFileList` to pick one file by its full path. The list shortens
+directories only as far as the filenames allow. Its record ID is the path,
+so a `RecordPanel` can return directly to that row. For a nested list,
+`recordRow(list, path)` finds the same button.
+
+`PatchReader` renders one file. Pass its ordered patches, including
+both parts of a file type change. Use `single` for added and deleted
+files, `comparison` for edits to an existing file. Both can wrap lines.
+Only comparisons offer side-by-side reading. Pass `binary` or `metadata`
+without source text. Keep the preferred `layout` in the caller. Columns merge while the reader is too narrow to split.
+Inside a `RecordPanel`, use a compact `DiffFileHeader` in the opened
+heading and set `inRecord` to place the actions beside it.
 
 Use `PatchPreview` for a short list of changes. Each patch can fold
 independently. A rename without changed lines shows both names and no toggle.
@@ -809,6 +861,20 @@ its focused trigger and as much of its content as fits in view. A focused
 invalid field stays visible with its feedback when both fit.
 `maintainScrollAtEndThreshold` is a fraction of viewport height.
 Zero follows only at the edge.
+When the list itself has focus, Home and End jump to the ends of the list.
+Editors inside it keep their own keys.
+
+`useReadingState()` returns a reader and a callback for `onFollowChange`.
+Pass the reader to `LatestButton`. The button appears once the reader has
+moved away from the end. A short jump glides only when the last row is
+measured and the reader allows motion. Use `isInstant` for fast output
+that can outpace a glide. Place the button over the list in a positioned
+container or pass `inline` in a footer. Supply `preserveFocus` for a pointer
+jump from an active editor. An `action` with a visible label can open a
+pending item and receives the button to restore focus to on close.
+Use `readingViewport(list)` to reach the scroller from outside the list.
+It returns null while a reader is unbound.
+
 Use `data-reading-focus="passage"` for text that grows in place. A reader
 who can still see the passage keeps their place as more lines appear.
 Use `data-reading-focus="group"` for an inline form whose controls need to

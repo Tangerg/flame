@@ -9,7 +9,7 @@ import {
   overlayPlacement,
   type OverlayState,
 } from "./overlay.styles";
-import { color, type } from "./tokens.stylex";
+import { color, layout, type } from "./tokens.stylex";
 
 // A list keeps its text and marks on the edges of its trigger.
 const TEXT_START = "calc(0.75rem - var(--option-popup-inset))";
@@ -31,8 +31,7 @@ const styles = stylex.create({
       alignItems: "center",
       minWidth: 0,
       gap: "0.5rem",
-      minHeight:
-        "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
+      minHeight: layout.controlHeight,
       borderRadius: "var(--field-radius)",
       borderStyle: "solid",
       borderWidth: "var(--field-border-width, var(--border-width))",

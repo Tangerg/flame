@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -71,6 +71,34 @@ console.log(renderToStaticMarkup(h(MarkdownLabelsProvider, {labels: {callout: {n
 console.log(renderToStaticMarkup(h(ProgressBar, {label: 'Review coverage', value: 3, max: 4, locale: 'en'})));
 console.log(renderToStaticMarkup(h(Popover, null, h(Popover.Trigger, null, 'Open details'), h(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
 console.log(renderToStaticMarkup(h(Alert, {status: 'warning'}, h(Alert.Indicator), h(Alert.Content, null, h(Alert.Title, null, 'Reload required')), h(Button, {size: 'sm', isPending: true}, 'Reload window'))));
+for (const [variant, count] of [['field', 2], ['dialog', 3]]) {
+  const pending = renderToStaticMarkup(h(SkeletonForm, {variant, label: 'Loading form'}));
+  assert.equal(pending.match(/role="status"/g)?.length, 1);
+  assert.equal(pending.match(/Loading form/g)?.length, 1);
+  assert.equal(pending.match(/aria-hidden="true"/g)?.length, count);
+  assert.doesNotMatch(pending, /<button|<input|tabindex/i);
+}
+const literal = renderToStaticMarkup(h(LiteralBlock, {
+  label: 'Command', text: 'ls  <path>', copy: {label:'Copy command', copiedLabel:'Copied'}
+}));
+assert.match(literal, /ls  &lt;path&gt;/);
+assert.match(literal, /aria-label="Copy command"/);
+const replacement = revised => renderToStaticMarkup(h(LiteralChange, {
+  original: ' a  b ', revised,
+  labels: {original:'Before',revised:'Replace with',empty:'Empty text'}
+}));
+assert.match(replacement(''), /Before.* a  b .*Replace with.*Empty text/);
+assert.doesNotMatch(replacement(undefined), /Replace with|Empty text/);
+assert.ok(replacement('   ').includes('>   </code>'));
+function NewReader() {
+  const [reader] = useReadingState();
+  return h(LatestButton, {reader, label: 'Back to latest'});
+}
+const jump = renderToStaticMarkup(h(NewReader));
+assert.match(jump, /aria-label="Back to latest"/);
+assert.match(jump, / inert=""/);
+assert.equal(readingViewport(null), null);
+assert.equal(readingViewport({getNativeScrollRef: () => null}), null);
 const failure = {title: 'Missing files', staleTitle: 'Earlier files', message: 'Offline', retry: {label: 'Retry read', onClick() {}}};
 const filesView = (value, failure) => renderToStaticMarkup(h(AsyncContent,
   {value, failure, loading: {label: 'Reading files'}},
@@ -93,6 +121,16 @@ const times = [new Date(2026, 4, 6, 19, 5, 37), new Date(2026, 4, 6, 8, 55, 11),
 const history = precision => renderToStaticMarkup(h(DaySections,
   { records: times, at: instant => instant, locale: 'en-GB', precision },
   (instant, time) => h(RecordEntry, { key: instant, recordId: instant, title: 'Reading', time, onOpen() {} })));
+const expandable = open => renderToStaticMarkup(h(RecordDisclosure, {
+  title: 'River', time: '05:45', defaultOpen: open,
+  actions: h('button', {type:'button'}, 'Watch'),
+  notice: h('p', null, 'Offline')
+}, 'Recorded text'));
+const closed = expandable(false);
+assert.ok(closed.includes('data-record-disclosure=""'));
+assert.match(closed, /aria-expanded="false".*River.*05:45.*<[/]button>.*<[/]h3>.*Watch.*Offline/);
+assert.doesNotMatch(closed, /Recorded text/);
+assert.match(expandable(true), /aria-expanded="true".*Offline.*Recorded text/);
 const minutes = history();
 assert.equal(minutes.split('data-slot="record-list"').length - 1, 2);
 assert.equal(minutes.split('data-record-id=').length - 1, times.length);
@@ -451,6 +489,26 @@ const files = [
   {path: 'docs/later.md', status: 'Renamed', added: 0, removed: 0, previous: {path: 'docs/earlier.md', label: 'Renamed from'}},
 ];
 console.log(renderToStaticMarkup(h(DiffFileList, {files, label: 'Changed files', onSelect() {}})));
+const readPatch = (file, patches) => renderToStaticMarkup(h(PatchReader, {
+  file: {...file, patches}, layout: 'unified', onLayoutChange() {},
+  labels: {wrap: 'Wrap line', unwrap: 'Unwrap line', split: 'Compare columns', binary: 'Binary file', noTextChanges: 'No lines'}
+}));
+const withoutText = {kind:'metadata'};
+const renamedPatch = readPatch(files[2], [withoutText]);
+assert.match(renamedPatch, /later.md.*Renamed from.*earlier.md/);
+assert.doesNotMatch(renamedPatch, /No lines|Compare columns|Wrap line/);
+const binaryPatch = readPatch({path:'image.png', binary:true}, [{kind:'binary'}]);
+assert.match(binaryPatch, /Binary file/);
+assert.doesNotMatch(binaryPatch, /Wrap line|Compare columns|diff-stat/);
+const modeOnly = readPatch({path:'run', added:0, removed:0}, [withoutText]);
+assert.match(modeOnly, /No lines/);
+assert.doesNotMatch(modeOnly, /diff-stat|Compare columns/);
+const replacedPatch = readPatch(files[0], ['deleted text','added text'].map(source=>({source,kind:'single'})));
+assert.match(replacedPatch, /Wrap line.*deleted text.*added text/);
+assert.doesNotMatch(replacedPatch, /Compare columns/);
+assert.equal(replacedPatch.match(/aria-label="Wrap line"/g)?.length, 1);
+const comparedPatch = readPatch(files[0], [{kind:'comparison',source:'both sides'}]);
+assert.match(comparedPatch, /Compare columns.*Wrap line.*both sides/);
 const report = renderToStaticMarkup(h(ScrollFrame, {contentElement: h('table')},
   h('tbody', null, h('tr', null, h('td', null, 'Cycle distance')))));
 assert.match(report, /<table\\b[^>]*>/);
@@ -481,9 +539,9 @@ console.log(renderToStaticMarkup(h(FontScaleProvider, {fontSize: 18},
     assert.match(html, /宿主说明/);
     assert.match(html, /Written with <strong>emphasis<\/strong>/);
     assert.match(html, /Open details/);
-    assert.match(html, /data-diff-file="work\/production\/current\/index\.ts"/);
-    assert.match(html, />production\/current<\/span>/);
-    assert.match(html, />docs<\/span>/);
+    assert.match(html, /data-record-id="work\/production\/current\/index\.ts"/);
+    assert.match(html, />production\/current<\/bdi>/);
+    assert.match(html, />docs<\/bdi>/);
     assert.match(html, /<bdi dir="ltr">docs\/earlier\.md<\/bdi>/);
     assert.match(html, /Review coverage/);
     assert.match(html, /aria-valuenow="3"/);

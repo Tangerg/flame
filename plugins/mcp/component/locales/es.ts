@@ -21,6 +21,9 @@ export const es: Record<string, string> = {
   "mcp.signIn": "Iniciar sesión",
   "mcp.signIn.continue": "Completa el inicio de sesión en el navegador.",
   "mcp.signIn.open": "Abrir página de acceso",
+  "mcp.review": "Revisar cambios",
+  "mcp.refused.connection":
+    "No se pueden aplicar estos cambios de conexión a la nueva versión. Cancela y vuelve a abrir el servidor para editar la conexión actual.",
   "mcp.refused.changed":
     "Este servidor cambió entretanto. Revisa la versión más reciente e inténtalo de nuevo.",
   "mcp.form.name": "Nombre",

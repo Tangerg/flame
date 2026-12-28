@@ -114,8 +114,17 @@ export class MCPServerEdit {
     return new MCPServerEdit({ ...this.fields, ...change }, this.original);
   }
 
-  /** The same changes, made to what the server has become meanwhile. */
-  onto(server: MCPServer): MCPServerEdit {
+  /** Connection edits belong to the recipient the user saw. A saved launch hides its arguments. */
+  onto(server: MCPServer): MCPServerEdit | undefined {
+    const from = this.original?.connection;
+    const to = server.connection;
+    if (
+      this.#connectionChanged &&
+      (from?.transport !== "http" ||
+        to.transport !== "http" ||
+        from.url !== to.url)
+    )
+      return undefined;
     const latest = MCPServerEdit.of(server);
     const changed = this.#changed.map((field) => [
       field,

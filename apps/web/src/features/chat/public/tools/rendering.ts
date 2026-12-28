@@ -2,7 +2,7 @@ export {
   originalFileProposal,
   PatchSource,
   readReplacement,
-  Replacement,
+  changeLabels,
 } from "@/features/chat/tools/ui/FileProposal";
 export { InspectorSection } from "@/features/chat/tools/ui/ToolInspector";
 export { ToolCard } from "@/features/chat/tools/ui/ToolCard";

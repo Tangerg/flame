@@ -115,6 +115,7 @@ export {
 } from "./progress-bar";
 export {
   Skeleton,
+  SkeletonForm,
   SkeletonGroup,
   SkeletonList,
   SkeletonText,
@@ -174,7 +175,11 @@ export {
   type RevisionSide,
 } from "./choice-list";
 export { searchWithWordSegmentation } from "./search-words";
-export { InlineAutocomplete } from "./inline-autocomplete";
+export {
+  InlineAutocomplete,
+  type InlineResult,
+  type InlineAutocompleteProps,
+} from "./inline-autocomplete";
 export { GlyphSwap } from "./glyph-swap";
 export {
   type EmptyStateAlign,
@@ -237,6 +242,10 @@ export {
   type RequestCardHandle,
 } from "./request-card";
 export { DaySections } from "./day-sections";
+export {
+  RecordDisclosure,
+  type RecordDisclosureProps,
+} from "./record-disclosure";
 export { RecordEntry, type RecordEntryProps } from "./record-entry";
 export {
   FormRow,
@@ -304,6 +313,12 @@ export {
 } from "./edit-list";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
 export {
+  LiteralBlock,
+  LiteralChange,
+  type LiteralBlockProps,
+  type LiteralChangeProps,
+} from "./literal-block";
+export {
   FileChanges,
   type ChangedFile,
   type FileChangesProps,
@@ -328,7 +343,7 @@ export {
   type StatSwitchItemProps,
   type StatSwitchProps,
 } from "./stat-switch";
-export { LatestButton } from "./latest-button";
+export { LatestButton, type LatestButtonProps } from "./latest-button";
 export {
   Glance,
   GlanceRow,
@@ -357,11 +372,16 @@ export {
 } from "./number-matrix";
 export { useFieldVisibility } from "./field-visibility";
 export {
+  PatchReader,
+  type PatchPart,
+  type PatchReaderFile,
+  type PatchReaderProps,
+} from "./patch-reader";
+export {
   type DiffFileSummary,
   DiffFileTooltip,
   DiffFileList,
   DiffFileHeader,
-  diffFileRow,
 } from "./diff-files";
 export {
   CodeActions,
@@ -475,6 +495,7 @@ export {
   caretToEnd,
   handoffFocus,
   isConcealed,
+  recordRow,
   reveal,
   useFocusReturn,
 } from "./focus";
@@ -483,8 +504,11 @@ export {
   ReadingList,
   readingPlace,
   readingRow,
+  readingViewport,
+  useReadingState,
   type ReadingListHandle,
   type ReadingPlace,
+  type ReadingState,
 } from "./reading-list";
 
 export { codeSyntaxColors } from "./code-syntax";

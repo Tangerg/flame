@@ -18,7 +18,8 @@ import {
   RecordExcerpt,
   RecordGroup,
   RecordSummary,
-  type ReadingListHandle,
+  readingViewport,
+  useReadingState,
 } from "@flame/ui";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import {
@@ -300,10 +301,7 @@ function SubagentPage({
   const visible = useContentVisible();
   const { run, messages, call, facts } = subagent;
   const { id: childRunId, sessionId } = run;
-  const [reader, setReader] = useState<{
-    list: ReadingListHandle;
-    atEnd: boolean | undefined;
-  } | null>(null);
+  const [reader, follow] = useReadingState();
   const expandedIds = useExpandedWorkspaceToolIds();
   const onExpandedChange = useSetWorkspaceToolExpanded();
   const prompt = useMemo(() => subagentPrompt(run, call), [run, call]);
@@ -356,10 +354,9 @@ function SubagentPage({
 
   // The keyboard scrolls the list, not the page around it. Until its first placement the list
   // would take the focus for the wish to stay where it is.
-  const readOn = () => list?.getScrollableNode()?.focus({ preventScroll: true });
+  const readOn = () => readingViewport(list)?.focus({ preventScroll: true });
   useLayoutEffect(() => {
-    if (list && place.current?.ownerDocument.activeElement === place.current)
-      list.getScrollableNode()?.focus({ preventScroll: true });
+    if (list && place.current?.ownerDocument.activeElement === place.current) readOn();
   }, [list]);
   return (
     <TranscriptReadingSurface
@@ -386,7 +383,7 @@ function SubagentPage({
         className="transcript-edges"
         initialEndLayoutReady
         maintainScrollAtEndThreshold={0}
-        onFollowChange={(list, atEnd) => setReader({ list, atEnd })}
+        onFollowChange={follow}
         header={<div aria-hidden="true" {...stylex.props(styles.edge)} />}
         footer={<div aria-hidden="true" {...stylex.props(styles.edge)} />}
         rows={rows}

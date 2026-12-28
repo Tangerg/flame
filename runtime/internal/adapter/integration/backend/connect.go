@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime/debug"
+	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -30,6 +31,7 @@ type instance struct {
 	distributed bool
 	actor       operation.Actor
 	tools       []Tool
+	profiles    sync.Map // profileKey -> modelprovider.Profile
 	answers     []invalidation.Resource
 	// lifetime ends with the process.
 	lifetime frame.Lifetime

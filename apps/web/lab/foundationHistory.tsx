@@ -4,7 +4,9 @@ import { Trash } from "@flame/icons/react";
 import {
   Button,
   DaySections,
-  Disclosure,
+  formatClock,
+  ListRow,
+  Notice,
   MoreMenu,
   PanelHeader,
   ReaderDialog,
@@ -13,7 +15,8 @@ import {
   RecordEntry,
   RecordGroup,
   RecordPanel,
-  RecordSummary,
+  RecordDisclosure,
+  Switch,
   useMoreRows,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
@@ -65,14 +68,15 @@ export function DaySectionsExample({ locale, variant, observe }: LabExampleProps
         precision={variant === views.seconds.id ? "second" : "minute"}
       >
         {(note, time) => (
-          <Disclosure
+          <RecordDisclosure
             key={note.id}
             triggerRef={refFor(note)}
-            summary={<RecordSummary title={note.title} time={time} />}
+            title={note.title}
+            time={time}
             onOpenChange={(open) => observe(open ? "open" : "close", note.id)}
           >
             <RecordBody>{note.body}</RecordBody>
-          </Disclosure>
+          </RecordDisclosure>
         )}
       </DaySections>
       {more}
@@ -113,6 +117,64 @@ function useNotes({ locale, variant, observe }: LabExampleProps) {
     </Button>
   );
   return { copy, notes, note, row: selected?.row, open, close, remove, reset };
+}
+
+export function RecordDisclosureExample(props: LabExampleProps) {
+  const { copy, notes, remove, reset } = useNotes(props);
+  const [failed, setFailed] = useState(props.variant === views.retry.id);
+  const withActions = props.variant === views.menu.id;
+  return (
+    <>
+      <RecordGroup variant="list">
+        {notes.map(({ id, title, body, at }) => (
+          <ListRow key={id}>
+            <RecordDisclosure
+              title={title}
+              time={!withActions && <time dateTime={at}>{formatClock(props.locale, at)}</time>}
+              onOpenChange={(open) => props.observe(open ? "open" : "close", id)}
+              actions={
+                withActions && (
+                  <>
+                    <Switch
+                      aria-label={copy.enableNotifications + " · " + title}
+                      onCheckedChange={(enabled) => props.observe("notifications." + id, enabled)}
+                    />
+                    <MoreMenu label={copy.more + " · " + title}>
+                      <MoreMenu.Item
+                        icon={Trash}
+                        label={copy.removeItem}
+                        onClick={() => remove(id)}
+                      />
+                    </MoreMenu>
+                  </>
+                )
+              }
+              notice={
+                failed &&
+                id === "pier" && (
+                  <Notice
+                    status="warning"
+                    action={{
+                      label: copy.retryRead,
+                      onClick: () => {
+                        setFailed(false);
+                        props.observe("retry", id);
+                      },
+                    }}
+                  >
+                    {copy.readerFailure}
+                  </Notice>
+                )
+              }
+            >
+              <RecordBody>{body}</RecordBody>
+            </RecordDisclosure>
+          </ListRow>
+        ))}
+      </RecordGroup>
+      {reset}
+    </>
+  );
 }
 
 export function RecordEntryExample(props: LabExampleProps) {

@@ -518,6 +518,57 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationAsync").then((module) => ({ default: module.AsyncContentExample })),
   },
   {
+    id: "skeleton-form",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SkeletonForm", "zh-CN": "表单占位 SkeletonForm" },
+    summary: {
+      en: "Switch between a loading form and its fields at the current text size.",
+      "zh-CN": "切换加载与完成状态，对照当前字号下的表单高度。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/skeleton.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.field, views.dialog],
+    load: () =>
+      import("./foundationAsync").then((module) => ({ default: module.SkeletonFormExample })),
+  },
+  {
+    id: "skeleton-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SkeletonList", "zh-CN": "列表占位 SkeletonList" },
+    summary: {
+      en: "Reserve space for rows with a second line, an icon or a single label.",
+      "zh-CN": "预留双行、图标加文字或单行列表的空间。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/skeleton.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.stacked, views.compact, views.singleLine],
+    load: () =>
+      import("./foundationAsync").then((module) => ({ default: module.SkeletonListExample })),
+  },
+  {
+    id: "skeleton-text",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SkeletonText", "zh-CN": "段落占位 SkeletonText" },
+    summary: {
+      en: "Hold a paragraph in place with a single loading announcement.",
+      "zh-CN": "预留一段文字的空间，只播报一次加载状态。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/skeleton.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.loading],
+    load: () =>
+      import("./foundationAsync").then((module) => ({ default: module.SkeletonTextExample })),
+  },
+  {
     id: "steps",
     kind: "component",
     panel: "foundation",
@@ -777,14 +828,14 @@ export const foundationStories: readonly LabStory[] = [
     panel: "foundation",
     title: { en: "Disclosure", "zh-CN": "折叠内容 Disclosure" },
     summary: {
-      en: "Compare plain and row disclosure; the retained variant preserves the nested draft.",
-      "zh-CN": "对照普通与列表行样式；保留模式在折叠后保存内层草稿。",
+      en: "Read details in place, retain a draft or copy a value while collapsed.",
+      "zh-CN": "就地展开详情，保留草稿，或在收起时复制内容。",
     },
     group: groups.overlays,
     source: "packages/ui/src/disclosure.tsx",
     width: CONTROL_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.plain, views.row, views.retained],
+    variants: [views.plain, views.row, views.retained, views.copy],
     load: () =>
       import("./foundationOverlays").then((module) => ({ default: module.DisclosureExample })),
   },
@@ -944,6 +995,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationLists").then((module) => ({ default: module.FilterMenuExample })),
   },
   {
+    id: "inline-autocomplete",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "InlineAutocomplete", "zh-CN": "行内搜索 InlineAutocomplete" },
+    summary: {
+      en: "Navigate results from the search field and clear it to return to the original list.",
+      "zh-CN": "在搜索框中用方向键选中结果，清空后返回原列表。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/inline-autocomplete.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.scrolling, views.filtered, views.compact, views.noMatches],
+    load: () =>
+      import("./foundationLists").then((module) => ({ default: module.InlineAutocompleteExample })),
+  },
+  {
     id: "search-list",
     kind: "component",
     panel: "foundation",
@@ -959,6 +1027,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.scrolling, views.noMatches],
     load: () =>
       import("./foundationLists").then((module) => ({ default: module.SearchListExample })),
+  },
+  {
+    id: "record-disclosure",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RecordDisclosure", "zh-CN": "可展开的记录 RecordDisclosure" },
+    summary: {
+      en: "Read an entry in place. Use its actions or retry without opening it.",
+      "zh-CN": "就地展开正文，收起时仍可使用行尾操作或重试。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/record-disclosure.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.row, views.menu, views.retry],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.RecordDisclosureExample })),
   },
   {
     id: "record-entry",
@@ -1130,6 +1215,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationConversation").then((module) => ({
         default: module.ConversationExample,
       })),
+  },
+  {
+    id: "reading-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ReadingList", "zh-CN": "连续阅读 ReadingList" },
+    summary: {
+      en: "Add entries above or below the current passage and check what stays in view.",
+      "zh-CN": "在阅读位置的前后增加记录，观察视口是否跟随。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/reading-list.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.arrivals, views.earlier],
+    load: () =>
+      import("./foundationReadingList").then((module) => ({ default: module.ReadingListExample })),
+  },
+  {
+    id: "latest-button",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "LatestButton", "zh-CN": "回到最新 LatestButton" },
+    summary: {
+      en: "Jump to the end, keep a draft focused or open the latest entry in place.",
+      "zh-CN": "跳到末尾，保留输入焦点，或就地打开最新一条。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/latest-button.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.floating, views.inline, views.latestAction],
+    load: () =>
+      import("./foundationReadingList").then((module) => ({ default: module.LatestButtonExample })),
   },
   {
     id: "transcript",
@@ -1545,6 +1664,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationPlayback").then((module) => ({ default: module.DiagramExample })),
   },
   {
+    id: "literal-block",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "LiteralBlock", "zh-CN": "原文片段 LiteralBlock" },
+    summary: {
+      en: "Inspect a command or diagnostic as written and copy its exact text.",
+      "zh-CN": "按原样查看命令或诊断信息，复制时保留空白。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/literal-block.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.short, views.unwrapped, views.wrapped, views.retry],
+    load: () =>
+      import("./foundationLiterals").then((module) => ({ default: module.LiteralBlockExample })),
+  },
+  {
+    id: "literal-change",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "LiteralChange", "zh-CN": "原文替换 LiteralChange" },
+    summary: {
+      en: "Compare exact values, including replacement with empty text.",
+      "zh-CN": "逐项查看替换前后的原文，区分删除和待编辑。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/literal-block.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.replacement, views.cleared, views.originalOnly, views.long],
+    load: () =>
+      import("./foundationLiterals").then((module) => ({ default: module.LiteralChangeExample })),
+  },
+  {
     id: "code-block",
     kind: "component",
     panel: "foundation",
@@ -1641,6 +1794,64 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.plain, views.replacement, views.unchanged],
     load: () =>
       import("./foundationEdits").then((module) => ({ default: module.InlineDiffExample })),
+  },
+  {
+    id: "diff-file-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "DiffFileList", "zh-CN": "改动文件列表 DiffFileList" },
+    summary: {
+      en: "Open files with matching names and return to the same path.",
+      "zh-CN": "按目录区分同名文件，阅读完回到原来的行。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/diff-files.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.direct],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.DiffFileListExample })),
+  },
+  {
+    id: "diff-file-header",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "DiffFileHeader", "zh-CN": "改动文件标题 DiffFileHeader" },
+    summary: {
+      en: "Inspect a previous name or focus a shortened path.",
+      "zh-CN": "查看旧文件名，聚焦查看完整的长路径。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/diff-files.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.renamed, views.compact],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.DiffFileHeaderExample })),
+  },
+  {
+    id: "patch-reader",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "PatchReader", "zh-CN": "单文件对比 PatchReader" },
+    summary: {
+      en: "Read one file, switch columns, wrap long lines or inspect a file type change.",
+      "zh-CN": "阅读单个文件的补丁，切换并排对比与自动换行，查看文件类型变化。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/patch-reader.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [
+      views.unified,
+      views.split,
+      views.typeChange,
+      views.renamed,
+      views.binary,
+      views.unchanged,
+    ],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.PatchReaderExample })),
   },
   {
     id: "patch-preview",

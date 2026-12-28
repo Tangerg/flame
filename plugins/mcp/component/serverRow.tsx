@@ -3,7 +3,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  useTransition,
   type RefObject,
   type MouseEvent,
 } from "react";
@@ -37,9 +36,7 @@ interface ServerProps {
   t: Translate;
 }
 
-const UNSUCCESSFUL = ["denied", "expired", "failed"];
-
-const isWebAddress = (url: string | undefined) =>
+const isWebAddress = (url: string | undefined): url is string =>
   url !== undefined && /^https?:\/\//iu.test(url);
 
 /** What keeps an enabled server from being used, and the way on. */
@@ -56,7 +53,6 @@ function ConnectionNotice({
   isSigningIn: boolean;
   trigger: RefObject<HTMLElement | null>;
 }) {
-  const [isSending, send] = useTransition();
   // While it connects again, the reason it asked for stays until there is an answer.
   const [lastProblem, setLastProblem] = useState(server.problem);
   const isConnecting = server.state === "connecting";
@@ -71,17 +67,15 @@ function ConnectionNotice({
     label: t(label),
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       trigger.current = event.currentTarget;
-      send(async () => {
-        await run();
-      });
+      void run();
     },
-    isPending: isSending || isPending,
+    isPending: isPending || settings.busy(serverKey(server.name)),
   });
 
-  const { attempt, authorizationUrl } = signIn?.read.data ?? {};
+  const authorizationUrl = signIn?.read.data?.authorizationUrl;
   if (isSigningIn && isWebAddress(authorizationUrl))
     return (
-      <Notice action={{ label: t("mcp.signIn.open"), href: authorizationUrl! }}>
+      <Notice action={{ label: t("mcp.signIn.open"), href: authorizationUrl }}>
         {t("mcp.signIn.continue")}
       </Notice>
     );
@@ -90,43 +84,33 @@ function ConnectionNotice({
       <ReadFailure
         read={signIn.read}
         t={t}
-        retry={() => settings.retryAuthorization(context, server.name)}
+        retry={() =>
+          settings.readAuthorization(context, server.name, signIn.attemptId)
+        }
       />
     );
   if (settings.unanswered(server.name) || (!isSigningIn && !problem))
     return null;
 
   const target = directoryTarget(server);
-  const code = problem?.code;
-  const endedWithout =
-    code === "mcp_authorization_failed" ||
-    (signIn?.isWatched && UNSUCCESSFUL.includes(attempt?.state ?? ""));
-  if (isSigningIn || endedWithout || code === "mcp_authorization_required") {
-    const reason =
-      !isSigningIn && endedWithout
-        ? "mcp_authorization_failed"
-        : "mcp_authorization_required";
-    return (
-      <Notice
-        status={reason === "mcp_authorization_failed" ? "danger" : "warning"}
-        action={command(
-          "mcp.signIn",
-          () => settings.authorize(context, target),
-          isSigningIn,
-        )}
-      >
-        {t(`mcpStatus.${reason}`)}
-      </Notice>
-    );
-  }
+  const authorize = isSigningIn || problem?.recovery === "reauthorize";
+  const code = isSigningIn ? "mcp_authorization_required" : problem?.code;
   return (
     <Notice
-      status="danger"
-      action={command(
-        "mcp.reconnect",
-        () => settings.reconnect(context, target),
-        isConnecting,
-      )}
+      status={code === "mcp_authorization_required" ? "warning" : "danger"}
+      action={
+        authorize
+          ? command(
+              "mcp.signIn",
+              () => settings.authorize(context, target),
+              isSigningIn,
+            )
+          : command(
+              "mcp.reconnect",
+              () => settings.reconnect(context, target),
+              isConnecting,
+            )
+      }
     >
       {t(`mcpStatus.${code}`)}
     </Notice>
@@ -150,9 +134,11 @@ export function ServerRow({
     settings.getSnapshot,
   );
   const { name, state, enabled, toolCount } = server;
-  const isHeld = settings.unanswered(name);
+  const isHeld = settings.busy(serverKey(name));
   const more = t("mcp.actions", { server: name });
-  const signIn = authorizations.get(name);
+  const observed = authorizations.get(name);
+  const signIn =
+    observed?.attemptId === server.currentAttemptId ? observed : undefined;
   const isSigningIn =
     signIn !== undefined && shouldObserveAuthorization(signIn);
   const standing =
@@ -227,6 +213,7 @@ export function ServerRow({
         />
       )}
       <ConnectionNotice
+        key={server.version}
         {...props}
         trigger={trigger}
         signIn={signIn}

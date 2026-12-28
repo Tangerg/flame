@@ -41,9 +41,8 @@ export function useBackground(context: WorkbenchContext, projectId: string) {
     then: (() => void) | undefined,
   ) {
     try {
-      const policy = await reply;
+      await reply;
       if (signal.aborted) return;
-      reading.adopt((current) => current && { ...current, policy });
       setSent(undefined);
       then?.();
     } catch (error) {

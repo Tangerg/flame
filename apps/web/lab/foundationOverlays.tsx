@@ -1,9 +1,13 @@
 import { useRef, useState } from "react";
+import { createTranslator } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
   ChoiceMenu,
+  CopyButton,
   Disclosure,
+  LiteralBlock,
+  RecordGroup,
   Dropdown,
   FormField,
   Notice,
@@ -269,29 +273,45 @@ function DisclosureDraft({ locale, observe }: Pick<LabExampleProps, "locale" | "
 
 export function DisclosureExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  const [open, setOpen] = useState(false);
+  if (variant === views.row.id) {
+    return (
+      <RecordGroup variant="list">
+        <Disclosure summary={copy.bankBirds} onOpenChange={(open) => observe("birds", open)}>
+          {copy.birdsNote}
+        </Disclosure>
+        <Disclosure summary={copy.bankPier} onOpenChange={(open) => observe("pier", open)}>
+          {copy.pierNote}
+        </Disclosure>
+      </RecordGroup>
+    );
+  }
+  if (variant === views.copy.id) {
+    const t = createTranslator({}, locale);
+    const text = "ENOENT  notes/estuary.md";
+    return (
+      <Disclosure
+        summary={copy.diagnostics}
+        onOpenChange={(next) => observe("openChange", next)}
+        actions={
+          <CopyButton
+            showLabel
+            material={text}
+            label={copy.copyDiagnostics}
+            copiedLabel={t("common.copied")}
+          />
+        }
+      >
+        <LiteralBlock label={copy.diagnostics} text={text} />
+      </Disclosure>
+    );
+  }
   return (
     <Disclosure
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        observe("openChange", next);
-      }}
+      summary={copy.disclosure}
+      keepMounted={variant === views.retained.id}
+      onOpenChange={(next) => observe("openChange", next)}
     >
-      <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {copy.disclosure}
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content keepMounted={variant === views.retained.id}>
-        <Disclosure.Body>
-          <div {...stylex.props(styles.stack)}>
-            <p>{copy.disclosureBody}</p>
-            <DisclosureDraft locale={locale} observe={observe} />
-          </div>
-        </Disclosure.Body>
-      </Disclosure.Content>
+      <DisclosureDraft locale={locale} observe={observe} />
     </Disclosure>
   );
 }

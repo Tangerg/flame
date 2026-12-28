@@ -237,7 +237,7 @@ function McpServersPane({
         {task?.kind === "edit" && (
           <ServerDialog
             {...dialog}
-            server={latest ?? task.server}
+            editing={{ server: task.server, latest }}
             onDone={() => finish(t("mcp.said.saved"))}
           />
         )}

@@ -9,20 +9,12 @@ import {
   type PropsWithChildren,
   type SetStateAction,
 } from "react";
-import type { ReadingListHandle } from "@flame/ui";
+import type { ReadingState } from "@flame/ui";
 import { type TranscriptSource } from "./transcript-source";
 
-export interface TranscriptReader {
+export interface TranscriptReader extends ReadingState {
   readonly sessionId: string;
   readonly historyId: string;
-  readonly list: ReadingListHandle;
-  readonly atEnd: boolean | undefined;
-}
-
-// A replacement list unbinds the scroller before its reader is published.
-// Legend's getScrollableNode dereferences that scroller even during the handoff.
-export function transcriptViewport(list: ReadingListHandle | null | undefined): HTMLElement | null {
-  return list?.getNativeScrollRef() ? list.getScrollableNode() : null;
 }
 
 type TranscriptReveal = { sessionId: string } & (

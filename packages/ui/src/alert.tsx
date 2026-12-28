@@ -71,10 +71,10 @@ function AlertTitle({ className, ...props }: ComponentPropsWithRef<"p">) {
 function AlertDescription({
   className,
   ...props
-}: ComponentPropsWithRef<"span">) {
+}: ComponentPropsWithRef<"div">) {
   const { slots } = use(AlertContext);
   return (
-    <span
+    <div
       data-slot="alert-description"
       {...props}
       className={clsx(slots.description(), className)}

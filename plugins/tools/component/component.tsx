@@ -12,6 +12,7 @@ import {
   useRuntimeSnapshot,
   useTranslator,
 } from "@flame/component-sdk";
+import type { MutationPromise } from "@flame/runtime-client";
 import type { Topic } from "@flame/runtime-client/wire";
 import { Wrench } from "@flame/icons/react";
 import {
@@ -36,12 +37,10 @@ import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 import {
-  changeTool,
   type OfferedTool,
   readTools,
   SWITCHES,
   type SwitchName,
-  type ToolCommand,
 } from "./tools";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
@@ -88,7 +87,7 @@ interface Change {
   readonly name: SwitchName;
   readonly on: boolean;
   readonly tool: OfferedTool;
-  readonly command: ToolCommand;
+  readonly command: MutationPromise<unknown>;
 }
 
 type Unsettled = Change &
@@ -128,11 +127,9 @@ export function Tools({ context, locale }: PluginComponentProps) {
       return all;
     });
   async function settle(key: string, pending: Unsettled) {
-    const { tool, command } = pending;
     note(key, pending);
     try {
-      const change = await context.track(() => command.change);
-      catalog.adopt((tools) => tools && changeTool(tools, tool, change));
+      await context.track(() => pending.command);
       note(key);
     } catch (error) {
       const isUnanswered = mutationSettlementIsUnknown(error);
@@ -194,7 +191,7 @@ export function Tools({ context, locale }: PluginComponentProps) {
           void settle(key, {
             ...pending,
             phase: "checking",
-            command: pending.command.check(context.signal),
+            command: pending.command.retry({ signal: context.signal }),
           })
         }
       />
