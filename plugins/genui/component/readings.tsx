@@ -32,11 +32,11 @@ export function readingText(value: unknown, locale: string, signed = false) {
 }
 
 export function MissingValue() {
-  const { t, preview } = useDisplay();
+  const { t, bindings } = useDisplay();
   return (
     <>
-      <span aria-hidden="true">{preview ? "…" : "—"}</span>
-      {!preview && <span className="sr-only">{t("data.missing")}</span>}
+      <span aria-hidden="true">{bindings?.closed ? "—" : "…"}</span>
+      {bindings?.closed && <span className="sr-only">{t("data.missing")}</span>}
     </>
   );
 }
@@ -83,7 +83,7 @@ function BoundedReading({
   max: unknown;
   progress?: boolean;
 }) {
-  const { t, locale, preview } = useDisplay();
+  const { t, locale, bindings } = useDisplay();
   const amount = numeric(value);
   const total = numeric(max);
   if (
@@ -93,7 +93,7 @@ function BoundedReading({
     amount < 0 ||
     amount > total
   ) {
-    if (preview) return <Skeleton style={{ height: "2rem" }} />;
+    if (!bindings?.closed) return <Skeleton style={{ height: "2rem" }} />;
     const issue =
       total === 0 && amount === 0
         ? "data.noTotal"

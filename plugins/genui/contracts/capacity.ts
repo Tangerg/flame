@@ -24,10 +24,6 @@ export class ExpressSource {
   #bytes = 0;
   #spacing = 0;
 
-  get text() {
-    return this.#text;
-  }
-
   extend(text: string) {
     const previous = this.#text;
     this.#text = text;

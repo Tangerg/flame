@@ -9,6 +9,7 @@ import type { ComponentApi, ComponentContext } from "@a2ui/web_core";
 import type { imageReader } from "./imageReader";
 import type { Translate } from "@flame/component-sdk";
 import type { trustedComponentApis } from "../contracts/catalog";
+import type { SurfaceBindings } from "../contracts/policy";
 import type { InteractionController } from "./interactionController";
 
 type Preferences = {
@@ -30,11 +31,11 @@ export const CatalogDisplay = createContext<{
   controller?: InteractionController;
   activeButton?: string;
   setActiveButton: React.Dispatch<React.SetStateAction<string | undefined>>;
-  preview: boolean;
+  bindings?: SurfaceBindings;
+  edit: (context: ComponentContext) => boolean;
   preferences: ViewPreferences;
   playback?: ActivePlayback;
   setPlayback: React.Dispatch<React.SetStateAction<ActivePlayback | undefined>>;
-  keyedLists?: ReadonlySet<string>;
   t: Translate;
   locale: string;
   images: "loading" | "unavailable" | ReturnType<typeof imageReader>;
@@ -43,6 +44,16 @@ export function useDisplay() {
   const value = useContext(CatalogDisplay);
   if (!value) throw new Error("genui: missing captured interface");
   return value;
+}
+
+export function useChange<T>(
+  context: ComponentContext,
+  change: (value: T) => void,
+) {
+  const { edit } = useDisplay();
+  return (value: T) => {
+    if (edit(context)) change(value);
+  };
 }
 
 // A template path identifies a position, not a stable record. Keep those

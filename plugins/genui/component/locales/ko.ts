@@ -1,5 +1,6 @@
 export const ko: Record<string, string> = {
   "block.preview": "인터랙티브 화면을 생성하는 중…",
+  "block.unsent": "전송하지 않은 변경 사항 보기",
   "block.stopped":
     "응답이 중단되었습니다. 이 화면에서 로컬 작업을 계속할 수 있습니다.",
   "block.wait": "지금 편집할 수 있습니다. 답변이 완료되면 제출할 수 있습니다.",

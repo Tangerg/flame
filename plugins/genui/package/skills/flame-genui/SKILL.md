@@ -12,7 +12,9 @@ digits, signs and units. Never invent a currency.
 Lead with one short fact or the starting condition. Put changing
 conclusions inside the view. Show each result once. Standard controls
 already show their values and actions. Omit usage instructions.
-Put inputs first, group related results and close the fence early.
+Let the reader start adjusting while the rest arrives. Write the first
+input and its live result before long data, drawings or actions. Group
+related results and close the fence early.
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.
 
@@ -23,6 +25,8 @@ for local views. For source alone use plain `a2ui`.
 Use one top-level `a2ui render` fence per view. On the first line assign
 a component call directly to `root`, before any data. Never alias root
 to another name. For a single slider start with `root = Slider(...)`.
+Initialize each draft field once, next to the control. Never replace its
+parent later. Reference large children by name and define them last.
 
 ```a2ui render
 root = Column([packsInput, amounts])

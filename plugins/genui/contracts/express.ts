@@ -4,17 +4,24 @@ import {
   A2uiDataError,
   A2uiError,
   DEFAULT_EXPRESS_PROGRESSIVE_KEYS,
+  ExpressCompiler,
+  ExpressParseError,
   ExpressParser,
   ParseError,
-  RendererState,
+  type ResponseStream,
   type CatalogApi,
 } from "@a2ui/agent";
-import { MessageProcessor, STRICT_VALIDATION } from "@a2ui/web_core";
-import { A2UI_VERSION, fieldNames, type catalog } from "./catalog.ts";
+import type { ComponentModel, SurfaceModel } from "@a2ui/web_core";
+import { fieldValueSchemas, catalog } from "./catalog.ts";
 import { ExpressSource, InterfaceLimit, InvalidInterface } from "./capacity.ts";
-import { admitSurface, InvalidBinding } from "./policy.ts";
+import {
+  admitSurface,
+  inspectSurface,
+  InvalidBinding,
+  type SurfaceBindings,
+} from "./policy.ts";
 
-export function expressParser(catalog: CatalogApi) {
+function expressParser(catalog: CatalogApi) {
   return new ExpressParser(catalog, undefined, undefined, {
     progressiveKeys: [
       ...DEFAULT_EXPRESS_PROGRESSIVE_KEYS,
@@ -38,7 +45,9 @@ export function diagnostic(error: unknown) {
   }
   if (!(error instanceof A2uiError)) throw error;
   const kind =
-    error instanceof A2uiCompilationParseError || error instanceof ParseError
+    error instanceof ExpressParseError ||
+    error instanceof A2uiCompilationParseError ||
+    error instanceof ParseError
       ? "syntax"
       : error instanceof A2uiDataError
         ? "binding"
@@ -56,42 +65,131 @@ export function diagnostic(error: unknown) {
   };
 }
 
-// Authoring and offline capture review use the same strict, single-block
-// admission as the renderer, without installing UI or action handlers.
+const parser = expressParser(catalog);
+const compiler = new ExpressCompiler(catalog);
+
+// A later declaration can turn a previously resolved expression into a
+// component ID. The compiled graph no longer records the overwritten name.
+function recordNames(source: string, names: Set<string>) {
+  const statements = compiler.parseStatements(source, true, false);
+  for (const [kind, name] of statements) {
+    if (kind !== "ASSIGN" || name.startsWith("$")) continue;
+    if (names.has(name))
+      throw new InvalidBinding(
+        "components and expressions must have distinct names",
+      );
+    names.add(name);
+  }
+}
+
+export type Presentation = (
+  surface: SurfaceModel,
+  bindings?: SurfaceBindings,
+) => void;
+
+// feed() combines complete statements and automatically healed strings.
+// Only a strict parse of the actual bytes can authorize new interactions.
+export class ExpressBlock {
+  readonly #stream: ResponseStream;
+  readonly #source = new ExpressSource();
+  readonly #names = new Set<string>();
+  #lineStart = 0;
+
+  constructor(allowed = catalog) {
+    const reader = allowed === catalog ? parser : expressParser(allowed);
+    this.#stream = reader.openStream({ wrapped: false });
+  }
+
+  update(
+    text: string,
+    closed: boolean,
+    present: Presentation,
+    isEdited?: (path: string) => boolean,
+  ) {
+    const suffix = this.#source.extend(text);
+    const stream = this.#stream;
+    if (closed) {
+      if (suffix) stream.feed(suffix);
+      stream.close();
+      recordNames(text, new Set());
+      const surface = inspectSurface(stream.state, true)!;
+      present(surface, admitSurface(surface, true));
+      return;
+    }
+    if (!suffix) return;
+    const start = text.length - suffix.length;
+    const end = this.#checkpoint(text, suffix, start);
+    if (end > start) {
+      stream.feed(text.slice(start, end));
+      const surface = inspectSurface(stream.state, false);
+      if (surface) present(surface, admitSurface(surface, false, isEdited));
+    }
+    if (end < text.length && stream.feed(text.slice(end)).length) {
+      const surface = inspectSurface(stream.state, false);
+      if (surface) present(surface);
+    }
+  }
+
+  #checkpoint(text: string, suffix: string, start: number) {
+    const lineEnd = start + suffix.lastIndexOf("\n") + 1;
+    if (lineEnd > start && !this.#confirm(text, lineEnd)) {
+      // A chunk can finish a field and start a multiline drawing. Keep
+      // complete lines before the first unfinished statement interactive.
+      let end = start;
+      while (end < lineEnd) {
+        end = text.indexOf("\n", end) + 1;
+        if (end === lineEnd || !this.#confirm(text, end)) break;
+      }
+    }
+    const through = Math.max(start, this.#lineStart);
+    const end =
+      start + Math.max(suffix.lastIndexOf(";"), suffix.lastIndexOf(")")) + 1;
+    return end > through && this.#confirm(text, end) ? end : through;
+  }
+
+  #confirm(text: string, end: number) {
+    // A ')' or ';' can occur in a line comment. Only a newline lets
+    // the next parse start with a fresh lexical context.
+    const newline = text[end - 1] === "\n";
+    try {
+      recordNames(
+        text.slice(this.#lineStart, end),
+        newline ? this.#names : new Set(this.#names),
+      );
+      if (newline) this.#lineStart = end;
+      return true;
+    } catch (error) {
+      if (error instanceof ExpressParseError) return false;
+      throw error;
+    }
+  }
+}
+
+export function declaresEdit({ type, properties }: ComponentModel): boolean {
+  return (
+    properties.visible !== false &&
+    properties.disabled !== true &&
+    (fieldValueSchemas.has(type) ||
+      !!properties.selection ||
+      !!properties.action?.functionCall)
+  );
+}
+
+// Authoring and offline capture review use the renderer's admission path,
+// without installing views, action handlers or retaining answer data.
 export function validateBlock(source: string, allowed: typeof catalog) {
-  new ExpressSource().extend(source);
-  const processor = new MessageProcessor([allowed], undefined, {
-    version: A2UI_VERSION,
-    validationConfig: STRICT_VALIDATION,
-  });
-  try {
-    const stream = expressParser(allowed).openStream({
-      wrapped: false,
-      state: RendererState.of(processor),
-    });
-    stream.feed(source);
-    stream.close();
-    const surfaces = processor.model.surfacesMap;
-    admitSurface(surfaces, source);
-    // Keep review data structural. Never retain a model, field value or label.
-    const surface = surfaces.values().next().value!;
-    const components: string[] = [];
-    const capabilities = new Set<string>();
-    for (const { type, properties } of surface.componentsModel.values) {
+  const components: string[] = [];
+  const capabilities = new Set<string>();
+  new ExpressBlock(allowed).update(source, true, (surface) => {
+    for (const component of surface.componentsModel.values) {
+      const { type, properties } = component;
       components.push(type);
       if (properties.visible === false || properties.disabled === true)
         continue;
-      if (
-        fieldNames.has(type) ||
-        properties.selection ||
-        properties.action?.functionCall
-      )
-        capabilities.add("edit");
+      if (declaresEdit(component)) capabilities.add("edit");
       if (properties.playback) capabilities.add("playback");
       if (properties.handle) capabilities.add("drag");
     }
-    return { components, capabilities };
-  } finally {
-    processor.dispose();
-  }
+  });
+  return { components, capabilities };
 }

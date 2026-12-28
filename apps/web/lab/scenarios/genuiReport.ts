@@ -248,6 +248,23 @@ table = DataTable("Reported measurements", [
 chart = Plot("Measured distance (m)", "label", [{kind:"bar",field:"measurement/value",label:"Distance (m)"}], $/data/sources)
 `;
 
+export const streamingEdits = `root = Column([seats, cost, note, annual, reset, send, explanation])
+$/draft/seats = 3
+seats = NumberField("Seats",$/draft/seats,0,20)
+cost = Metric("Monthly",multiply($/draft/seats,12),"USD")
+$/draft/note = "Initial"
+note = TextField("Note",$/draft/note, _, "shortText", ?required($/draft/note,"Add a note."))
+$/draft/annual = true
+annual = Switch("Annual billing",$/draft/annual)
+send = Button(submitLabel,"primary",Event("followup",{message:"Review",payload:{note:$/draft/note,seats:$/draft/seats,annual:$/draft/annual}}),?areComponentsValid(["note","seats"],"Check both fields."))
+submitLabel = Text("Review")
+reset = Button(resetLabel,_,Event("resetDraft"))
+resetLabel = Text("Reset")
+$/draft = {seats:4,annual:true}
+explanation = Text("Reset restores the final defaults.")
+$/draft = {seats:5,note:"Final",annual:true}
+`;
+
 export const local = `root = Column([headline, settings, totals, actions, notice, details, submit])
 $/draft/seats = 3
 $/draft/annual = false
@@ -402,8 +419,8 @@ turn = Slider("Input rotation (degrees)",0,360,$/draft/angle,steps=360,playback=
 output = multiply(-1.5,$/draft/angle)
 a = sequence(0,330,30)
 b = sequence(22.5,337.5,45)
-pair = Diagram("12 teeth drive 8 in the opposite direction",270,150,[{kind:"group",translateX:99.5,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[{kind:"circle",x:0,y:0,r:47},{kind:"repeat",rows:a,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-57,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-34,stroke:"strong"},{kind:"point",x:0,y:0}]},{kind:"group",translateX:187.5,translateY:75,rotate:output,shapes:[{kind:"circle",x:0,y:0,r:30},{kind:"repeat",rows:b,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-40,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-22,stroke:"strong"},{kind:"point",x:0,y:0}]}])
 readings = Facts([{label:"Input",value:$/draft/angle,unit:"°"},{label:"Output",value:output,unit:"°"},{label:"Ratio",value:"−1.5×"}])
+pair = Diagram("12 teeth drive 8 in the opposite direction",270,150,[{kind:"group",translateX:99.5,translateY:75,rotate:$/draft/angle,tone:"accent",shapes:[{kind:"circle",x:0,y:0,r:47},{kind:"repeat",rows:a,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-57,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-34,stroke:"strong"},{kind:"point",x:0,y:0}]},{kind:"group",translateX:187.5,translateY:75,rotate:output,shapes:[{kind:"circle",x:0,y:0,r:30},{kind:"repeat",rows:b,rotateField:"value",shapes:[{kind:"rect",x:-6,y:-40,width:12,height:10,fill:"solid",stroke:"none"}]},{kind:"arrow",x:0,y:0,x2:0,y2:-22,stroke:"strong"},{kind:"point",x:0,y:0}]}])
 `;
 
 export const stations = `root = Column([map, details])

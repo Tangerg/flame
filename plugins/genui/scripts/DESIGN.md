@@ -7,7 +7,9 @@ digits, signs and units. Never invent a currency.
 Lead with one short fact or the starting condition. Put changing
 conclusions inside the view. Show each result once. Standard controls
 already show their values and actions. Omit usage instructions.
-Put inputs first, group related results and close the fence early.
+Let the reader start adjusting while the rest arrives. Write the first
+input and its live result before long data, drawings or actions. Group
+related results and close the fence early.
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.
 
