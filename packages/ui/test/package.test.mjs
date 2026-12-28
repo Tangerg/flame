@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -232,6 +232,17 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+const coordinate = renderToStaticMarkup(h(CommitField, {
+  label: "Position", type: "number", value: "0", step: 0.01, onCommit() {}
+}));
+assert.match(coordinate, /Position.*<input[^>]*type="number"/);
+assert.match(coordinate, /inputMode="decimal"/i);
+assert.match(coordinate, /step="0.01"/);
+assert.match(coordinate, /value="0"/);
+const lines = renderToStaticMarkup(h(CommitField, {
+  label: "Notes", type: "multiline", value: "First line", readOnly: true, onCommit() {}
+}));
+assert.match(lines, /Notes.*<textarea[^>]*readonly[^>]*>First line<[/]textarea>/i);
 function Adjustment({continuous}) {
   const field = useRangeField({
     value: 0, locale: 'en', continuous, onValueChange() {},

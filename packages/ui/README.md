@@ -90,6 +90,7 @@ promise settles.
 | Find a file by its name                        | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Find text on a page                            | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
 | Go somewhere or run something by its name      | `SearchOverlay`                                                                                       | Results for a query, what each does and what stands in for them                         |
+| Keep a change when the reader leaves a field   | `CommitField`                                                                                         | The last committed text, validation and applying the change                             |
 | Adjust a quantity                              | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds        | Bounds, precision and names for the step buttons                                        |
 | Enter a number a form must accept exactly      | `QuantityField` with a label and `invalidMessage`                                                     | Bounds, allowed decimal places and what to do with an incomplete entry                  |
 | Adjust a value with a slider and exact input   | `RangeField` with `useRangeField`                                                                     | The scale, locale, labels and last accepted value                                       |
@@ -207,6 +208,15 @@ It includes its own `FormField`. It accepts whole numbers by default. For
 fractions give it `decimalPlaces` and `locale`. Keep the value it reports,
 including `null` for a blank, incomplete or invalid entry. Do not submit while
 it is null. Escape restores the value from before the edit.
+
+Use `CommitField` for one value in a live editor. Pass the accepted text as
+`value` and update it in `onCommit`. Enter or leaving the field commits a change.
+In a `multiline` field, Enter inserts a line break. Escape restores a draft
+to its accepted text. A second Escape can leave the surrounding editor.
+Return a localized message from `validate` to leave the entry ready to fix,
+including when the reader moves to a different field. For a `number` field,
+`step` controls the arrows. Validate and convert the text in the units of the
+record. Keep shared drafts such as a cell and its formula bar with their owner.
 
 Give `RangeField` a `field` from `useRangeField`, the slider label and an
 `exactLabel` for the number input. The scale supplies `min`, `max`, `step`,

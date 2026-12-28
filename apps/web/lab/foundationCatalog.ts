@@ -93,6 +93,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.TextAreaExample })),
   },
   {
+    id: "commit-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CommitField", "zh-CN": "完成编辑后写入 CommitField" },
+    summary: {
+      en: "Press Enter or leave the field to apply a change. Escape restores the last accepted value.",
+      "zh-CN": "回车或移出焦点后写入，按 Escape 恢复上一次确认的值。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/commit-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.singleLine, views.multiline, views.numeric, views.readOnly],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.CommitFieldExample })),
+  },
+  {
     id: "search-field",
     kind: "component",
     panel: "foundation",

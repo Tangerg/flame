@@ -3,6 +3,7 @@ import type { Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
+  CommitField,
   FormActions,
   Metadata,
   RecordGroup,
@@ -19,7 +20,7 @@ import { type ElementView, type SlideView } from "../contracts/layouts";
 import { label, slideName } from "./slides-presentation";
 import type { ReferenceSource } from "./live";
 import { ChartFields } from "./slides-chart";
-import { FrameFields, RunField } from "./slides-fields";
+import { FrameFields } from "./slides-fields";
 
 export function selectionReference(
   slide: SlideView,
@@ -100,14 +101,15 @@ export function ElementInspector({
         const saved =
           original?.text.find((entry) => entry.id === run.id)?.text ?? run.text;
         return (
-          <RunField
+          <CommitField
+            type="multiline"
             key={run.id}
             label={t(
               element.kind === "chart" ? "slides.chart.titleRun" : "slides.run",
               { number: index + 1 },
             )}
-            text={run.text}
-            editable={editable}
+            value={run.text}
+            readOnly={!editable}
             onCommit={(text) => onText(run.id, saved, text)}
           />
         );
@@ -182,11 +184,12 @@ export function SlideInspector({
         const savedText =
           saved?.notes.find((entry) => entry.id === run.id)?.text ?? run.text;
         return (
-          <RunField
+          <CommitField
+            type="multiline"
             key={run.id}
             label={t("slides.notes", { number: index + 1 })}
-            text={run.text}
-            editable={editable}
+            value={run.text}
+            readOnly={!editable}
             onCommit={(text) => onText(run.id, savedText, text)}
           />
         );

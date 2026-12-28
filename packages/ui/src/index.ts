@@ -23,6 +23,7 @@ export { ContentDialog, type ContentDialogProps } from "./content-dialog";
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
 export { FieldList, type FieldListProps } from "./field-list";
+export { CommitField, type CommitFieldProps } from "./commit-field";
 export { ReaderDialog, type ReaderDialogProps } from "./reader-dialog";
 export {
   TextEditorDialog,
