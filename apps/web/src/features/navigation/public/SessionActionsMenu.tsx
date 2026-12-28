@@ -4,6 +4,7 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
+  useCallback,
   useContext,
   useRef,
   useState,
@@ -269,21 +270,26 @@ export function SessionDialogHost({
   const [dialog, setDialog] = useState<DialogRequest>();
   if ((!visible || covered) && dialog) setDialog(undefined);
 
-  const dismiss = () => setDialog((current) => (current === dialog ? undefined : current));
+  const dismiss = useCallback(
+    () => setDialog((current) => (current === dialog ? undefined : current)),
+    [dialog],
+  );
   const finalFocus = () =>
     dialog ? (returnFocus?.(dialog.origin, dialog.session.id) ?? dialog.origin) : false;
 
   return (
     <DialogOwner value={setDialog}>
       {children}
-      {dialog?.kind === "contributed" && (
-        <SessionActionDialog
-          action={dialog.action}
-          session={dialog.session}
-          finalFocus={finalFocus}
-          close={dismiss}
-        />
-      )}
+      <DialogPresence>
+        {dialog?.kind === "contributed" && (
+          <SessionActionDialog
+            action={dialog.action}
+            session={dialog.session}
+            finalFocus={finalFocus}
+            close={dismiss}
+          />
+        )}
+      </DialogPresence>
       {dialog?.kind === "fork" && (
         <SessionForkDialog session={dialog.session} finalFocus={finalFocus} close={dismiss} />
       )}

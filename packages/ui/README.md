@@ -103,6 +103,8 @@ promise settles.
 | Play a path or sweep through a range           | `Playback` with one or more `Playback.Controls`                                                       | The current stop, the number of stops and a way to change the value                     |
 | Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
+| Open a control that owns its actions           | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |
+| Enlarge a chart or document                    | `LightboxDialog`                                                                                      | The chart and controls, or a document and its name                                      |
 | Read a selection or inspect a result           | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
 | Edit a record in place                         | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
 | Add and remove sets of fields                  | `FieldList` with a `FormRow` for related inputs                                                       | The rows, their fields, a new row and translated action names                           |
@@ -249,6 +251,18 @@ results live elsewhere in the same view.
 
 ## Dialogs
 
+Use `ContentDialog` when the content owns its controls, including a form
+supplied by an extension. Pass a `trigger` for a button in place, or `open`
+and `onClose` for a command elsewhere. Keyboard focus starts at the first
+editable field. A touch on the trigger focuses the dialog itself. Name the
+close button with `closeLabel`. Allow a press outside with `isDismissable`
+only if closing that way keeps user input.
+
+Use `LightboxDialog` for a larger view of the same content. A figure supplies
+its own controls and way to close. For a document, give the scrolling region
+a `contentLabel` and the close button a `closeLabel`. The region receives
+focus and handles vertical arrow keys.
+
 `ReaderDialog` opens on the reading area. A string preserves line breaks.
 Pass children for structured results and `source` for a file or page address.
 If a reader can act on the content, supply one `action`. Its `failure` stays
@@ -299,7 +313,7 @@ control that opened it. When a menu item opened it, or the command takes the
 record away, `useFocusReturn` names the control and falls back to the next
 record. A record that moved out of sight meanwhile is scrolled back into it.
 A dialog that gives way to the next one reports its close too, so `onClose`
-drops only the task it was opened for. Compose a `Modal` for something to read.
+drops only the task it was opened for.
 
 ## Lists of records
 

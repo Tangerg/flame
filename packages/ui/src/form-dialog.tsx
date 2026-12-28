@@ -14,7 +14,7 @@ import {
   useDialogButtonFocus,
 } from "./focus";
 import {
-  FIELD_CONTROL,
+  FORM_FIELD_CONTROL,
   refusedControl,
   submitFromAnywhere,
 } from "./form-attempt";
@@ -28,8 +28,6 @@ const styles = stylex.create({
   body: { marginBlockStart: space.s4, color: color.foreground },
   secondary: { "--ghost-hang": 1, marginInlineEnd: "auto" },
 });
-
-const FIRST_FIELD = `[data-slot="form-field"] ${FIELD_CONTROL}`;
 
 export interface FormDialogProps {
   open: boolean;
@@ -143,7 +141,7 @@ export function FormDialog({
       body.current?.contains(last)
     )
       return last;
-    const field = body.current?.querySelector<HTMLElement>(FIRST_FIELD);
+    const field = body.current?.querySelector<HTMLElement>(FORM_FIELD_CONTROL);
     if (field instanceof HTMLInputElement) field.select();
     if (field instanceof HTMLTextAreaElement) {
       // Start a long document in the same place as its preview.

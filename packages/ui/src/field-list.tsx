@@ -2,9 +2,8 @@ import { Plus, X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, type Key, type ReactNode } from "react";
 import { Button } from "./button";
-import { availableFocusTarget } from "./focus";
 import { Icon } from "./font-scale";
-import { FIELD_CONTROL } from "./form-attempt";
+import { firstEditableControl } from "./form-attempt";
 import { layout } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
@@ -88,10 +87,7 @@ export function FieldList<Row>({
     const row = list.current?.querySelector<HTMLLIElement>(
       `:scope > li:nth-child(${Math.min(position, rows.length)})`,
     );
-    const controls = row?.firstElementChild?.querySelectorAll<HTMLElement>(
-      `${FIELD_CONTROL}:not([readonly], [aria-disabled="true"], [type="hidden"])`,
-    );
-    const field = controls && Array.from(controls).find(availableFocusTarget);
+    const field = firstEditableControl(row?.firstElementChild);
     (field ?? row ?? add.current)?.focus();
   }, [rows]);
 
