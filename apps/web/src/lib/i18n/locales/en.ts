@@ -277,6 +277,7 @@ export const en = {
   "common.remove": "Remove",
   "common.loading": "Loading…",
   "common.more": "More",
+  "common.outOfDate": "Couldn’t refresh, so this may be out of date.",
   "common.retry": "Retry",
   "common.failed": "The operation could not be completed.",
   "common.commandUnknown": "The result of the last command is unknown. Check it to continue.",

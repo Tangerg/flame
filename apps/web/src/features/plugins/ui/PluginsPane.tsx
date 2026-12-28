@@ -1,6 +1,7 @@
 import { use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Announcement,
+  AsyncContent,
   Button,
   ConfirmDialog,
   DialogPresence,
@@ -275,20 +276,25 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
         {linked && installed.isSuccess && !isLinkedListed && (
           <Notice status="warning">{t("plugins.gone")}</Notice>
         )}
-        {installed.isPending && <SkeletonList label={t("common.loading")} />}
-        {installed.error && (
-          <Notice
-            status="danger"
-            title={t("plugins.unread")}
-            action={{
-              label: t("common.retry"),
-              onClick: settlement?.failure?.retry ?? (() => void installed.refetch()),
-              isPending: installed.isFetching,
-            }}
-          >
-            {failureText(installed.error, t("common.failed"))}
-          </Notice>
-        )}
+        <AsyncContent
+          value={installed.data}
+          loading={{ label: t("common.loading") }}
+          failure={
+            installed.error
+              ? {
+                  title: t("plugins.unread"),
+                  staleTitle: t("common.outOfDate"),
+                  message: failureText(installed.error, t("common.failed")),
+                  retry: {
+                    label: t("common.retry"),
+                    onClick: settlement?.failure?.retry ?? (() => void installed.refetch()),
+                    isPending: installed.isFetching,
+                    finalFocus: installButton,
+                  },
+                }
+              : undefined
+          }
+        />
         {backends.error && !installed.error && (
           <Notice
             status="warning"

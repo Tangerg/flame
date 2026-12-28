@@ -1,5 +1,4 @@
 export { DataError } from "@/ui/atoms/data-error";
-export { DataView } from "@/ui/atoms/data-view";
 export { FailureDetails } from "@/ui/atoms/failure-details";
 export { FilePath } from "@/ui/atoms/file-path";
 export { TranscriptMark } from "@/ui/atoms/transcript-mark";

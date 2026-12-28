@@ -237,6 +237,7 @@
   "common.remove": "Entfernen",
   "common.loading": "Wird geladen…",
   "common.more": "Mehr",
+  "common.outOfDate": "Aktualisierung fehlgeschlagen. Die Angaben sind möglicherweise veraltet.",
   "common.retry": "Erneut versuchen",
   "common.failed": "Der Vorgang konnte nicht abgeschlossen werden.",
   "common.commandUnknown": "Das Ergebnis des letzten Befehls ist unbekannt. Prüfe es, um fortzufahren.",

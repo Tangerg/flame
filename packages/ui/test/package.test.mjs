@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, Button, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, Popover, ProgressBar, ScrollFrame, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -71,6 +71,18 @@ console.log(renderToStaticMarkup(h(MarkdownLabelsProvider, {labels: {callout: {n
 console.log(renderToStaticMarkup(h(ProgressBar, {label: 'Review coverage', value: 3, max: 4, locale: 'en'})));
 console.log(renderToStaticMarkup(h(Popover, null, h(Popover.Trigger, null, 'Open details'), h(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
 console.log(renderToStaticMarkup(h(Alert, {status: 'warning'}, h(Alert.Indicator), h(Alert.Content, null, h(Alert.Title, null, 'Reload required')), h(Button, {size: 'sm', isPending: true}, 'Reload window'))));
+const failure = {title: 'Missing files', staleTitle: 'Earlier files', message: 'Offline', retry: {label: 'Retry read', onClick() {}}};
+const filesView = (value, failure) => renderToStaticMarkup(h(AsyncContent,
+  {value, failure, loading: {label: 'Reading files'}},
+  names => names.length ? names.join(', ') : 'No files'));
+assert.match(filesView(undefined), /Reading files/);
+assert.equal(filesView([]), 'No files');
+const unavailable = filesView(undefined, failure);
+assert.match(unavailable, /Missing files.*Offline.*Retry read/);
+assert.doesNotMatch(unavailable, /Reading files|Earlier files|No files/);
+const stale = filesView(['notes.md'], failure);
+assert.match(stale, /Earlier files.*Retry read.*notes.md/);
+assert.doesNotMatch(stale, /Reading files|Missing files/);
 const currentFile = 'work/production/current/index.ts';
 const files = [
   {path: currentFile, added: 2, removed: 1},

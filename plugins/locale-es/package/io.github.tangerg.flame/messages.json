@@ -238,6 +238,7 @@
   "common.remove": "Eliminar",
   "common.loading": "Cargando…",
   "common.more": "Más",
+  "common.outOfDate": "No se pudo actualizar. Lo que ves puede estar desactualizado.",
   "common.retry": "Reintentar",
   "common.failed": "No se pudo completar la operación.",
   "common.commandUnknown": "Se desconoce el resultado del último comando. Compruébalo para continuar.",

@@ -62,12 +62,12 @@ const reports = useRuntimeSnapshot(
 );
 ```
 
-Keep showing the last value when a later read fails. `SnapshotStatus` fills in
-for the first value, says that the last one may be out of date, and gives the
-reason a read failed with a way to try again. Set `finalFocus` to the field
-that should take over when the focused retry button disappears. After a command, `adopt` shows its
-reply before the read it causes. Pass no topics to read something that never
-changes.
+Keep showing the last value when a later read fails. `SnapshotStatus` uses
+`AsyncContent` from `@flame/ui` to show a placeholder on first load. If a read
+fails, it explains the error, flags any stale results and offers a retry.
+Set `finalFocus` to the field that takes focus when the retry button disappears.
+After a command, `adopt` shows its reply before the read it causes. Pass no
+topics to read something that never changes.
 
 ## Write the text
 

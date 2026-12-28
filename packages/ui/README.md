@@ -102,6 +102,7 @@ promise settles.
 | Edit a record in place                         | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
 | Ask before taking something away               | `ConfirmDialog`                                                                                       | Which record goes, what that leads to and the command                                   |
 | Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
+| Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
 | Hold the place of what is being read           | `SkeletonList` for rows, `SkeletonText` for the rest, or a `SkeletonGroup` in the shape of what comes | The words read aloud, and showing the last value instead once there is one              |
 | Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
 | Navigate to a record                           | `RecordSummary` inside the navigation control                                                         | Destination, history and sibling actions                                                |
@@ -198,6 +199,13 @@ already shows needs no notice. Read it out with an `Announcement`.
 Set the action's `finalFocus` to return to an editor when the notice goes
 away. Use a function if the target can change, as when filtering out the
 row that held it. This only moves focus if it is still on the action.
+
+Pass `AsyncContent` an `undefined` value until the first read completes. An
+empty list is a result. Render its empty state in the child function. Keep
+the last value during refresh so rows stay mounted and usable. On failure
+the notice shows the reason and a retry action. Its `staleTitle` tells readers
+when they are looking at earlier results. Omit the child function when the
+results live elsewhere in the same view.
 
 ## Dialogs
 
