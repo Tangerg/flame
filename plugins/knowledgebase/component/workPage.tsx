@@ -71,7 +71,7 @@ export function WorkPage({
       isEarlier
         ? operations.ask("work", { project, id, revision }, signal)
         : undefined,
-    String(isEarlier && revision),
+    { subject: String(isEarlier && revision) },
   );
   const work = isEarlier ? reading.value : listed;
   if (isEarlier ? refusalCode(reading.error) === "not_found" : !listed)

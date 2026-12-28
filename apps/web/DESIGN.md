@@ -146,12 +146,13 @@ width for columns before asking the reader to scroll. Leave the type at the
 user's chosen size. Let the header set the reading direction of both views.
 Keep numbers aligned with their headings and respect explicit cell alignment.
 
-Keep short row labels in view when the table overflows and every other
-column can fit beside them. Leave tables with links free to scroll to the
-focused cell. In the conversation, fit whole columns of regular data between
-the edges. Let the scrollbar track the pointer and settle between columns on
-release. Keep mixed widths free to scroll. Preserve the first or last column
-through a resize when the reader is at that edge.
+Keep short row labels in view when the table overflows and each other
+column can fit beside them. A thin rule separates the label from the values.
+Leave tables with links free to scroll to the focused cell. Fit whole
+columns of regular data between the edges. Give evenly spaced numbers the
+remaining width after the row label. Let the scrollbar track the pointer and
+settle between columns on release. Keep mixed widths free to scroll.
+Preserve the first or last column through a resize at that edge.
 
 When a reply's table separator is off by one cell, use the matching header
 and data widths to recover the grid. Preserve the original Markdown for

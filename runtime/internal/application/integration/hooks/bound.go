@@ -6,12 +6,13 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 )
 
 // Evaluate returns advice admitted by the provider boundary.
-type Evaluate func(context.Context, hookprovider.Evaluation) (hookprovider.Advice, error)
+type Evaluate func(context.Context, session.Workspace, hookprovider.Evaluation) (hookprovider.Advice, error)
 
 type Bound struct {
 	rules    []hookdata.Hook
@@ -30,10 +31,11 @@ func NewBound(rules []hookdata.Hook, evaluate Evaluate, report func(context.Cont
 // never branch on its absence.
 func Unbound() *Bound { return &Bound{} }
 
-func (b *Bound) Run(ctx context.Context, in hookdata.Input) (hookdata.CommandDecision, error) {
+func (b *Bound) Run(ctx context.Context, directory session.Workspace, in hookdata.Input) (hookdata.CommandDecision, error) {
 	if len(b.rules) == 0 {
 		return hookdata.CommandDecision{Verdict: hookdata.CommandAllow}, nil
 	}
+	in.CWD = directory.Path()
 	projected, err := in.CommandProjection()
 	request := hookprovider.Evaluation{Rules: b.rules, Input: projected}
 	if err != nil {
@@ -44,7 +46,7 @@ func (b *Bound) Run(ctx context.Context, in hookdata.Input) (hookdata.CommandDec
 		}
 		b.report(ctx, "lifecycle event", err)
 	}
-	advice, err := b.evaluate(ctx, request)
+	advice, err := b.evaluate(ctx, directory, request)
 	if err != nil {
 		return hookdata.CommandDecision{}, fmt.Errorf("hooks: evaluate %s: %w", in.Event, err)
 	}

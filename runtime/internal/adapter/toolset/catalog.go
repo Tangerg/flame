@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -15,7 +16,7 @@ import (
 
 // Catalog lists what a new root Run in the workspace is offered, and the Tools
 // that the user keeps from it.
-func (r *Resolver) Catalog(ctx context.Context, sessionID identity.SessionID, root string) (_ []tool.Tool, err error) {
+func (r *Resolver) Catalog(ctx context.Context, sessionID identity.SessionID, root session.Workspace) (_ []tool.Tool, err error) {
 	current, err := r.resolve(executionctx.WithSessionScope(ctx, sessionID, root), tool.GroupRoot, nil, nil)
 	if err != nil {
 		return nil, err
@@ -57,7 +58,7 @@ func describeCatalog(tools []toolcontract.Tool) ([]tool.Tool, error) {
 	return described, nil
 }
 
-func (r *Resolver) InvokeDiagnostic(ctx context.Context, root string, ref tool.Ref, arguments tool.Arguments) (_ tool.Result, err error) {
+func (r *Resolver) InvokeDiagnostic(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (_ tool.Result, err error) {
 	name, _ := ref.BuiltIn()
 	direct, release, err := r.openDiagnostic(root, name)
 	if err != nil {
@@ -72,7 +73,7 @@ func (r *Resolver) InvokeDiagnostic(ctx context.Context, root string, ref tool.R
 	if err != nil {
 		return tool.Result{}, fmt.Errorf("%w: direct tool %q: %w", tool.ErrInvalidArguments, name, err)
 	}
-	normalized, err := normalizeDirectArguments(root, name, proposed)
+	normalized, err := normalizeDirectArguments(root.Path(), name, proposed)
 	if err != nil {
 		return tool.Result{}, err
 	}

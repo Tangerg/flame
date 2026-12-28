@@ -23,7 +23,7 @@ type CodeIntelligenceUse interface {
 	Close() error
 }
 
-func withCodeIntelligence(inner toolcontract.Tool, intelligence CodeIntelligence, root *filesystemRoot, executor *fs.LocalExecutor) toolcontract.Tool {
+func withCodeIntelligence(inner toolcontract.Tool, intelligence CodeIntelligence, root *os.Root, executor *fs.LocalExecutor) toolcontract.Tool {
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (out toolcontract.Result, err error) {
 		paths, err := mutationPaths(inner, invocation)
 		if err != nil {
@@ -72,7 +72,7 @@ func appendCodeIntelligenceNotices(output toolcontract.Output, notices []string)
 
 type codeReview struct {
 	use      CodeIntelligenceUse
-	root     *filesystemRoot
+	root     *os.Root
 	executor *fs.LocalExecutor
 	notices  []string
 }
@@ -135,7 +135,7 @@ func (r *codeReview) inspectChanges(ctx context.Context, paths []string, baselin
 	}
 }
 
-func captureCodeDocument(ctx context.Context, root *filesystemRoot, executor *fs.LocalExecutor, path string) (codeintel.Document, autoFormatSource, bool, error) {
+func captureCodeDocument(ctx context.Context, root *os.Root, executor *fs.LocalExecutor, path string) (codeintel.Document, autoFormatSource, bool, error) {
 	path, err := rootRelative(root.Name(), path)
 	if err != nil {
 		return codeintel.Document{}, autoFormatSource{}, false, err
@@ -161,7 +161,7 @@ func captureCodeDocument(ctx context.Context, root *filesystemRoot, executor *fs
 	return document, source, err == nil, err
 }
 
-func formatPath(ctx context.Context, use CodeIntelligenceUse, root *filesystemRoot, executor *fs.LocalExecutor, path string) error {
+func formatPath(ctx context.Context, use CodeIntelligenceUse, root *os.Root, executor *fs.LocalExecutor, path string) error {
 	document, source, found, err := captureCodeDocument(ctx, root, executor, path)
 	if err != nil || !found {
 		return err
@@ -182,7 +182,7 @@ func formatPath(ctx context.Context, use CodeIntelligenceUse, root *filesystemRo
 	return applyFormattedFile(ctx, root, executor, document.Path, []byte(*transformation.Content), source)
 }
 
-func verifyCodeSource(root *filesystemRoot, path string, source autoFormatSource) error {
+func verifyCodeSource(root *os.Root, path string, source autoFormatSource) error {
 	if err := verifyWorkspacePath(root); err != nil {
 		return err
 	}

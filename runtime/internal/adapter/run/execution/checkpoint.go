@@ -63,7 +63,7 @@ type interactionCheckpointState struct {
 func (i interactionCheckpointState) restoredStart(continuation runs.ExecutionContinuation) runs.RootExecutionStart {
 	return runs.RootExecutionStart{
 		ExecutionScope: runs.ExecutionScope{
-			SessionID: continuation.Session.ID(), CWD: continuation.Session.Workspace().Path(), WorkspaceCWD: continuation.Session.Workspace().Path(),
+			SessionID: continuation.Session.ID(), Workspace: continuation.Session.Workspace(),
 			Project: continuation.Session.Project(), GoalIncarnationID: continuation.GoalIncarnationID,
 		},
 		RunID:                    continuation.RootRunID,

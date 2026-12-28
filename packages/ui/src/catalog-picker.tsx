@@ -72,15 +72,13 @@ const styles = stylex.create({
     "--layout-menu-inset": space.s1_5,
     "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
     display: "flex",
-    width: "300px",
+    width: "max(300px, 22em)",
     maxWidth: "var(--available-width)",
+    maxHeight:
+      "min(max(320px, 23em) + var(--control-target-min), var(--available-height))",
     flexDirection: "column",
     overflow: "hidden",
     borderRadius: radius.floatingPanel,
-  },
-  rankedPopup: {
-    maxHeight:
-      "min(320px + var(--control-target-min), var(--available-height))",
   },
   rankedBody: {
     display: { default: "flex", ":is([hidden])": "none" },
@@ -556,11 +554,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
             ? { height: `min(${heldHeight}px, var(--available-height))` }
             : undefined
         }
-        {...stylex.props(
-          MENU_SURFACE.content,
-          styles.popup,
-          styles.rankedPopup,
-        )}
+        {...stylex.props(MENU_SURFACE.content, styles.popup, type.uiMd)}
       >
         <motion.div
           hidden={showingDetails}

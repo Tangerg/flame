@@ -56,7 +56,7 @@ func (n *SessionNamer) NameSession(ctx context.Context, opened runs.Opened) {
 	if opened.UserText == "" {
 		return
 	}
-	ctx = executionctx.WithSessionScope(ctx, opened.SessionID, opened.WorkspaceCWD)
+	ctx = executionctx.WithSessionScope(ctx, opened.SessionID, opened.Workspace)
 	claim, err := n.titles.PrepareGeneratedTitle(ctx, opened.SessionID, opened.RunID)
 	if err != nil {
 		n.report(ctx, opened, func(context.Context) error {

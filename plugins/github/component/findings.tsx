@@ -16,7 +16,6 @@ import {
   PanelSection,
   RecordGroup,
   RecordMeta,
-  type Fact,
 } from "@flame/ui";
 import { layout } from "@flame/ui/tokens.stylex";
 import type { Decision, Finding, Rechecked, Version, Work } from "./operations";
@@ -179,10 +178,6 @@ function FindingRow({
   const place = `${path}:${line}`;
   const words = (made: Decision | undefined, isRecheck: boolean) =>
     made && `${t(decisionWord(made, isRecheck))} · ${made.reason}`;
-  const facts: Fact[] = [
-    [t("fact.before"), words(before, false)],
-    [t("fact.decision"), words(decision, isRecheck)],
-  ];
   return (
     <QuotableRow
       head={
@@ -217,9 +212,13 @@ function FindingRow({
           </Button>
         )}
       </div>
-      {facts.some(([, value]) => value) && (
-        <Facts layout="rows" values={facts} />
-      )}
+      <Facts
+        layout="rows"
+        values={[
+          [t("fact.before"), words(before, false)],
+          [t("fact.decision"), words(decision, isRecheck)],
+        ]}
+      />
       {since?.patch && (
         <Disclosure summary={t(`since.${since.status}`)}>
           <CodeBlock

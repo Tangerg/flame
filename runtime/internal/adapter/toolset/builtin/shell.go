@@ -124,18 +124,18 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	if err := validateShellArguments(a); err != nil {
 		return "", err
 	}
-	cwd, attached := executionctx.CWD(ctx)
-	if !attached {
+	scope := executionctx.Scope(ctx)
+	if scope.Directory().Empty() {
 		return "", fmt.Errorf("%s: no attached Run workspace", builtincontract.Shell)
 	}
 	runID, item := executionctx.RunID(ctx), executionctx.ToolItem(ctx)
 	if runID.IsZero() || item.IsZero() {
 		return "", errors.New("shell: launch requires a committed tool item")
 	}
-	origin := session.ShellOrigin{SessionID: executionctx.SessionID(ctx).String(), RunID: runID.String(), ItemID: item.String(), Title: a.Description}
-	sh, err := c.shells.Launch(ctx, origin, cwd, a.Command, a.TimeoutMillis.Duration(), executionctx.Isolated(ctx))
+	origin := session.ShellOrigin{SessionID: scope.SessionID.String(), RunID: runID.String(), ItemID: item.String(), Title: a.Description}
+	sh, err := c.shells.Launch(ctx, origin, scope.Directory(), a.Command, a.TimeoutMillis.Duration(), !scope.IsolatedCopy.Empty())
 	if err != nil {
-		return "", err
+		return "", toolcontract.FailureFromCause(toolcontract.FailureKindRejected, err)
 	}
 	if a.RunInBackground {
 		return shellPage(c.shells.Retain(sh))

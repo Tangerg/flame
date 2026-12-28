@@ -24,7 +24,7 @@ func (o *observedInteractionTool) authorizationRequest(callID string, arguments 
 		SessionID: o.start.SessionID, CallID: callID,
 		Tool: o.identity, Name: definition.Name, Title: definition.Title,
 		InputSchema: string(definition.InputSchema.JSON()), Arguments: arguments,
-		FileMutation: fileMutationScope(o.inner, arguments, o.start.CWD),
+		FileMutation: fileMutationScope(o.inner, arguments, o.start.Directory().Path()),
 	}
 }
 

@@ -9,7 +9,6 @@ import {
   type RefObject,
 } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 import { FailureDetails } from "@/ui/index";
 import { Waiting } from "@/ui/deferred";
 import {
@@ -18,6 +17,7 @@ import {
   handoffFocus,
   useContentVisible,
   useFieldVisibility,
+  useScrollReach,
   SkeletonList,
 } from "@flame/ui";
 import { type MessageKey, useT } from "@/lib/i18n/index";

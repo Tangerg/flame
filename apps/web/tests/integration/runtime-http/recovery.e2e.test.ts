@@ -57,6 +57,7 @@ import {
   awaitSession,
   currentPlan,
   nextSingleSessionChange,
+  processStartupMilliseconds,
   watchGoal,
   watchCatalog,
   within,
@@ -89,6 +90,31 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
   const fixture = useRuntimeFixture("recovery", {
     packages: ["goals", "memory", "plans", "providers", "schedules", "skills"],
   });
+
+  it(
+    "restores Memory and Schedules tools from the same bundled installations after a crash",
+    async () => {
+      const offeredBy = async (name: string, tool: string, readyBefore: number) => {
+        const installation = await fixture.packageNamed(name);
+        expect(installation.enabled).toBe(true);
+        await fixture.awaitTool({ installationId: installation.id }, tool, readyBefore);
+        return installation.id;
+      };
+      const sources = async (readyBefore: number) => [
+        await offeredBy("flame.memory", "memory_search", readyBefore),
+        await offeredBy("flame.schedules", "schedules_list", readyBefore),
+      ];
+
+      const original = await sources(Date.now() + processStartupMilliseconds);
+      await fixture.client.close();
+      await fixture.killRuntimeProcess();
+      const readyBefore = Date.now() + processStartupMilliseconds;
+      await fixture.startRuntimeProcess({ readyBefore });
+      expect(await sources(readyBefore)).toEqual(original);
+    },
+    2 * processStartupMilliseconds,
+  );
+
   async function expectOneCompletedTurn(sessionId: SessionId) {
     const finished = await awaitSession(
       fixture.client,

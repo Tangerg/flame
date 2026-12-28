@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Bell } from "@flame/icons/react";
 import {
   Button,
+  CapacityButton,
   EmptyState,
   FormField,
   Meter,
@@ -11,10 +12,13 @@ import {
   RecordMeta,
   SegmentedControl,
   Slider,
+  StepSummary,
   Steps,
+  type StepItem,
   Chip,
   ToggleButtonGroup,
   ToggleButton,
+  vocab,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
@@ -25,6 +29,7 @@ const INITIAL_PROGRESS = 40;
 const STEPPED_INCREMENT = 10;
 const BAR_SIZES = ["sm", "md"] as const;
 const SHARES = [0, 1, 2] as const;
+const CAPACITY_GB = 64;
 const SIGNALS = ["trace", "metrics", "logs"] as const;
 
 export function SegmentedControlExample({ variant, locale, observe }: LabExampleProps) {
@@ -161,6 +166,34 @@ export function ProgressExample({ locale, observe }: LabExampleProps) {
   );
 }
 
+export function CapacityButtonExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [used, setUsed] = useState(
+    variant === views.zeroCapacity.id ? 0 : variant === views.fullCapacity.id ? CAPACITY_GB : 40,
+  );
+  return (
+    <div {...stylex.props(styles.row)}>
+      <Slider
+        {...stylex.props(vocab.fill)}
+        aria-label={copy.storage}
+        max={CAPACITY_GB}
+        value={used}
+        onValueChange={(next) => {
+          setUsed(next);
+          observe("valueChange", next);
+        }}
+      />
+      <CapacityButton
+        label={copy.storage}
+        value={used}
+        max={CAPACITY_GB}
+        locale={locale}
+        formatDetail={(value, max) => `${value} / ${max} GB`}
+      />
+    </div>
+  );
+}
+
 export function MeterExample({ locale }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.stack)}>
@@ -183,39 +216,74 @@ export function MeterExample({ locale }: LabExampleProps) {
   );
 }
 
-export function StepsExample({ locale, observe }: LabExampleProps) {
+function ReportSteps({
+  locale,
+  variant,
+  observe,
+  summary,
+}: LabExampleProps & { summary?: boolean }) {
   const copy = foundationMessages[locale];
-  const [current, setCurrent] = useState(1);
-  const steps = [copy.stepRead, copy.stepFix, copy.stepProve];
+  const long = variant === views.scrolling.id;
+  const descriptions = [copy.stepRead, copy.stepFix, copy.stepProve];
+  const [current, setCurrent] = useState(
+    long ? 25 : variant === views.stepFinished.id ? descriptions.length : 1,
+  );
+  const month = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
+  const items: StepItem[] = Array.from({ length: long ? 36 : descriptions.length }, (_, i) => {
+    const description = descriptions[i % descriptions.length]!;
+    const active = i === current && !(variant === views.upcoming.id && current === 1);
+    return {
+      id: String(i),
+      description: long
+        ? month.format(Date.UTC(2026, Math.floor(i / descriptions.length), 1)) + " · " + description
+        : description,
+      status: i < current ? "completed" : active ? "in_progress" : "pending",
+    };
+  });
+  const labels = {
+    completed: copy.stepDone,
+    in_progress: copy.stepCurrent,
+    pending: copy.stepPending,
+  };
+  const statusLabel = (status: StepItem["status"]) => labels[status];
   return (
     <div {...stylex.props(styles.stack)}>
-      <Steps>
-        {steps.map((step, index) => {
-          const [status, label] =
-            index < current
-              ? (["completed", copy.stepDone] as const)
-              : index > current
-                ? (["pending", copy.stepPending] as const)
-                : (["in_progress", copy.stepCurrent] as const);
-          return (
-            <Steps.Item key={step} status={status} label={label}>
-              {step}
-            </Steps.Item>
-          );
-        })}
-      </Steps>
+      {summary ? (
+        <StepSummary
+          items={items}
+          labels={{
+            title: copy.stepList,
+            status: statusLabel,
+            progress: (n, total) =>
+              copy.stepPosition.replace("{n}", String(n)).replace("{total}", String(total)),
+            complete: (done, total) =>
+              copy.stepComplete.replace("{done}", String(done)).replace("{total}", String(total)),
+          }}
+          onOpenChange={(open) => observe("openChange", open)}
+        />
+      ) : (
+        <Steps items={items} statusLabel={statusLabel} />
+      )}
       <Button
         variant="outline"
         onClick={() => {
-          const next = (current + 1) % (steps.length + 1);
+          const next = (current + 1) % (items.length + 1);
           setCurrent(next);
           observe("change", next);
         }}
       >
-        {copy.nextStep}
+        {current === items.length ? copy.stepRestart : copy.nextStep}
       </Button>
     </div>
   );
+}
+
+export function StepSummaryExample(props: LabExampleProps) {
+  return <ReportSteps {...props} summary />;
+}
+
+export function StepsExample(props: LabExampleProps) {
+  return <ReportSteps {...props} />;
 }
 
 export function EmptyStateExample({ variant, locale, observe }: LabExampleProps) {

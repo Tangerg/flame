@@ -113,6 +113,7 @@ export {
   type ProgressBarProps,
   type MeterProps,
 } from "./progress-bar";
+export { CapacityButton, type CapacityButtonProps } from "./capacity-button";
 export {
   Skeleton,
   SkeletonForm,
@@ -272,7 +273,8 @@ export {
   type ImageSource,
   type ImageViewportLabels,
 } from "./image-viewport";
-export { ImageGallery, ImagePreview } from "./image-preview";
+export { ImageGallery, ImagePreview, type GalleryImage } from "./image-preview";
+export { ImageGrid, type ImageGridProps } from "./image-grid";
 export { EvidenceImage, type EvidenceImageLabels } from "./evidence-image";
 export {
   type Fact,
@@ -289,6 +291,7 @@ export {
   Facts,
   Stats,
   TileGrid,
+  type TileGridProps,
   Tile,
 } from "./records";
 export {
@@ -296,7 +299,10 @@ export {
   scrollWithHorizontalArrow,
   trackHorizontalScroll,
 } from "./scroll-region";
+export { useScrollReach } from "./scroll-reach";
+export { ReadingBlock, type ReadingBlockProps } from "./reading-block";
 export { ScrollFrame } from "./scroll-frame";
+export { JumpRail, type JumpMark, type JumpRailProps } from "./jump-rail";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
 export { Flow, type FlowProps } from "./flow";
 export {
@@ -313,8 +319,10 @@ export {
 } from "./edit-list";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
 export {
+  InlineLiteral,
   LiteralBlock,
   LiteralChange,
+  type InlineLiteralProps,
   type LiteralBlockProps,
   type LiteralChangeProps,
 } from "./literal-block";
@@ -354,16 +362,18 @@ export {
 } from "./glance";
 export {
   Steps,
-  type StepProps,
+  type StepItem,
   type StepStatus,
   type StepsProps,
 } from "./steps";
+export { StepSummary, type StepSummaryProps } from "./step-summary";
 export {
   Table,
   useTableSort,
   type SortDirection,
   type TableProps,
 } from "./table";
+export { TableReader, type TableReaderProps } from "./table-reader";
 export {
   NumberMatrix,
   useNumberMatrix,

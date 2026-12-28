@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/sdk/go/sandbox"
@@ -28,7 +30,8 @@ type Isolator struct {
 
 type ownedWorkspace struct {
 	workspace *sandbox.Workspace
-	source    string
+	source    session.Workspace
+	directory session.Workspace
 	retiring  bool
 }
 
@@ -63,19 +66,13 @@ func NewIsolator(userHome, baseDir string, readOnlyPaths []string) (*Isolator, e
 	}, nil
 }
 
-func (i *Isolator) Workspace(ctx context.Context, sessionID identity.SessionID, repositoryRoot string) (string, error) {
-	owned, closed := i.lookup(sessionID)
-	if closed {
-		return "", sandbox.ErrShutdown
+func (i *Isolator) Isolate(ctx context.Context, sessionID identity.SessionID, source session.Workspace) (session.Workspace, error) {
+	existing, err := i.lookup(sessionID, source)
+	if err != nil {
+		return session.Workspace{}, err
 	}
-	if owned != nil {
-		if owned.retiring {
-			return "", errWorkspaceRetiring
-		}
-		if owned.source != repositoryRoot {
-			return "", errWorkspaceChanged
-		}
-		return owned.workspace.Path()
+	if !existing.Empty() {
+		return existing, directoryid.Verify(existing)
 	}
 	// The tar copy runs outside the lock so slow I/O cannot block another session; Run
 	// admission serializes a session's openings, so no second copy for it can appear.
@@ -83,28 +80,48 @@ func (i *Isolator) Workspace(ctx context.Context, sessionID identity.SessionID, 
 		UserHome:      i.userHome,
 		BaseDir:       i.sessionDir(sessionID),
 		ReadOnlyPaths: i.readOnlyPaths,
-	}, repositoryRoot)
+	}, source.Path())
 	if err != nil {
-		return "", err
+		return session.Workspace{}, err
+	}
+	path, err := fresh.Path()
+	if err != nil {
+		return session.Workspace{}, errors.Join(err, fresh.Shutdown())
+	}
+	directory, err := directoryid.Bind(path)
+	if err != nil {
+		return session.Workspace{}, errors.Join(err, fresh.Shutdown())
 	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.closed {
-		return "", errors.Join(sandbox.ErrShutdown, fresh.Shutdown())
+		return session.Workspace{}, errors.Join(sandbox.ErrShutdown, fresh.Shutdown())
 	}
 	if i.workspaces[sessionID] != nil {
-		return "", errors.Join(errConcurrentWorkspace, fresh.Shutdown())
+		return session.Workspace{}, errors.Join(errConcurrentWorkspace, fresh.Shutdown())
 	}
-	i.workspaces[sessionID] = &ownedWorkspace{workspace: fresh, source: repositoryRoot}
-	return fresh.Path()
+	i.workspaces[sessionID] = &ownedWorkspace{workspace: fresh, source: source, directory: directory}
+	return directory, nil
 }
 
 var errConcurrentWorkspace = errors.New("isolation: concurrent workspace materialization")
 
-func (i *Isolator) lookup(sessionID identity.SessionID) (*ownedWorkspace, bool) {
+func (i *Isolator) lookup(sessionID identity.SessionID, source session.Workspace) (session.Workspace, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	return i.workspaces[sessionID], i.closed
+	owned := i.workspaces[sessionID]
+	switch {
+	case i.closed:
+		return session.Workspace{}, sandbox.ErrShutdown
+	case owned == nil:
+		return session.Workspace{}, nil
+	case owned.retiring:
+		return session.Workspace{}, errWorkspaceRetiring
+	case owned.source != source:
+		return session.Workspace{}, errWorkspaceChanged
+	default:
+		return owned.directory, nil
+	}
 }
 
 func (i *Isolator) Discard(sessionID identity.SessionID) error {
@@ -155,8 +172,8 @@ func (i *Isolator) Close() error {
 
 type NoIsolation struct{}
 
-func (NoIsolation) Workspace(context.Context, identity.SessionID, string) (string, error) {
-	return "", errors.New("isolation: no sandbox directory is configured")
+func (NoIsolation) Isolate(context.Context, identity.SessionID, session.Workspace) (session.Workspace, error) {
+	return session.Workspace{}, errors.New("isolation: no sandbox directory is configured")
 }
 
 func (NoIsolation) Discard(identity.SessionID) error { return nil }

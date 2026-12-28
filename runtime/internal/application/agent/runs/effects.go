@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
@@ -36,10 +37,10 @@ type SessionNamer interface {
 }
 
 type Opened struct {
-	SessionID    identity.SessionID
-	RunID        identity.RunID
-	WorkspaceCWD string
-	UserText     string
+	SessionID identity.SessionID
+	RunID     identity.RunID
+	Workspace session.Workspace
+	UserText  string
 }
 
 type SegmentFinalizer interface {
@@ -47,10 +48,10 @@ type SegmentFinalizer interface {
 }
 
 type Finish struct {
-	SessionID    identity.SessionID
-	RunID        identity.RunID
-	WorkspaceCWD string
-	ending       run.Ending
+	SessionID identity.SessionID
+	RunID     identity.RunID
+	Workspace session.Workspace
+	ending    run.Ending
 }
 
 func (f Finish) Parked() bool { return f.ending == nil }

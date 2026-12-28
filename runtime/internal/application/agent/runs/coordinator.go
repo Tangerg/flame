@@ -191,7 +191,7 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 	}
 	if root, opened := spec.Opening.(rootOpening); opened {
 		s.segments.namer.NameSession(s.taskContext, Opened{
-			SessionID: spec.SessionID, RunID: spec.RunID, WorkspaceCWD: spec.WorkspaceCWD, UserText: root.OpeningUserText,
+			SessionID: spec.SessionID, RunID: spec.RunID, Workspace: spec.Workspace, UserText: root.OpeningUserText,
 		})
 	}
 	// Activation can wait for a fact receipt from the pump.

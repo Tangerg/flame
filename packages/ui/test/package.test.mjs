@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -65,9 +65,31 @@ assert.equal(providerDisplayName('openai-compatible'), 'OpenAI-compatible');
 assert.equal(providerDisplayName('local-gateway'), 'Local-gateway');
 function Visibility() { return h('output', null, useContentVisible() ? 'content-visible' : 'content-hidden'); }
 const imageLabels = {fit: 'Fit image', actualSize: 'Center at actual size', view: 'View image', close: 'Close image preview', description: 'Image description', zoomIn: 'Zoom in image', zoomOut: 'Zoom out image'};
+const pictures = {label:'Coast', labels:{...imageLabels, preview:name=>'Inspect '+name, previous:'Previous',next:'Next'}};
+assert.equal(renderToStaticMarkup(h(ImageGrid, {...pictures, images:[]})), '');
+const photos = [{id:'pier', src:'pier.png', alt:'Pier'}, {id:'bay', src:'bay.png', alt:'Bay'}];
+const grid = renderToStaticMarkup(h(ImageGrid, {...pictures, images:photos, download:{
+  format:'PNG', label:name=>'Save '+name, save:()=>assert.fail(), retryLabel:'Retry', failure:()=>assert.fail()
+}}));
+assert.match(grid, /aria-label="Coast"/);
+assert.match(grid, /Inspect Pier.*Save Pier.*Inspect Bay.*Save Bay/);
+assert.equal(grid.match(/aria-haspopup="dialog"/g)?.length, 2);
+assert.equal(grid.match(/alt=""/g)?.length, 2);
+assert.doesNotMatch(grid, /role="dialog"/);
 console.log(renderToStaticMarkup(h(EvidenceImage, {src: 'captured-page.png', alt: 'Captured page', labels: imageLabels})));
 console.log(renderToStaticMarkup(h(ImageViewport, {image: {src: 'captured-page.png', alt: 'Captured page'}, label: 'Expanded captured page', labels: imageLabels})));
 console.log(renderToStaticMarkup(h(MarkdownLabelsProvider, {labels: {callout: {note: '宿主说明'}}}, h(MarkdownDocument, null, '> [!NOTE]\\n> Written with **emphasis**'))));
+const capacity = (value, max = 64) => renderToStaticMarkup(h(CapacityButton, {
+  label:'Storage used', value, max, locale:'en', formatDetail:(used, total) => used + ' of ' + total + ' GB'
+}));
+const gauge = capacity(40);
+assert.match(gauge, /aria-label="Storage used 63%"/);
+assert.match(gauge, /<svg[^>]*aria-hidden="true"/);
+assert.doesNotMatch(gauge, /role="img"|role="dialog"/);
+assert.match(capacity(-1), /Storage used 0%/);
+assert.match(capacity(85), /Storage used 100%/);
+assert.equal(capacity(1, 0), '');
+assert.equal(capacity(NaN), '');
 console.log(renderToStaticMarkup(h(ProgressBar, {label: 'Review coverage', value: 3, max: 4, locale: 'en'})));
 console.log(renderToStaticMarkup(h(Popover, null, h(Popover.Trigger, null, 'Open details'), h(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
 console.log(renderToStaticMarkup(h(Alert, {status: 'warning'}, h(Alert.Indicator), h(Alert.Content, null, h(Alert.Title, null, 'Reload required')), h(Button, {size: 'sm', isPending: true}, 'Reload window'))));
@@ -78,6 +100,22 @@ for (const [variant, count] of [['field', 2], ['dialog', 3]]) {
   assert.equal(pending.match(/aria-hidden="true"/g)?.length, count);
   assert.doesNotMatch(pending, /<button|<input|tabindex/i);
 }
+const unused = [['Hidden', false], ['Absent', null], ['Empty', ''], ['Unset', undefined]];
+for (const List of [Facts, Stats]) {
+  assert.equal(renderToStaticMarkup(h(List, {values:unused})), '');
+  const readings = renderToStaticMarkup(h(List, {
+    values:[...unused, ['Bikes', 0], ['Luggage', h(MissingValue, {label:'Not recorded'})]]
+  }));
+  assert.equal(readings.match(/<dt /g)?.length, 2);
+  assert.match(readings, />Bikes<.*<bdi>0<\\/bdi>/);
+  assert.match(readings, />Luggage<.*>Not recorded</);
+}
+const identifier = renderToStaticMarkup(h(InlineLiteral, null, 'logs/  activity'));
+assert.match(identifier, /<code dir="ltr"[^>]*>logs\\/  activity</);
+assert.doesNotMatch(identifier, /<button/);
+const colorValue = renderToStaticMarkup(h(InlineLiteral, {copy:{label:'Copy color', copiedLabel:'Copied'}}, '#678'));
+assert.match(colorValue, /aria-label="Copy color"/);
+assert.match(colorValue, />#678</);
 const literal = renderToStaticMarkup(h(LiteralBlock, {
   label: 'Command', text: 'ls  <path>', copy: {label:'Copy command', copiedLabel:'Copied'}
 }));
@@ -509,6 +547,56 @@ assert.doesNotMatch(replacedPatch, /Compare columns/);
 assert.equal(replacedPatch.match(/aria-label="Wrap line"/g)?.length, 1);
 const comparedPatch = readPatch(files[0], [{kind:'comparison',source:'both sides'}]);
 assert.match(comparedPatch, /Compare columns.*Wrap line.*both sides/);
+const stepWords = {
+  title:'Report checks', status: status => 'State ' + status,
+  progress: (position, total) => 'Step '+position+' of '+total,
+  complete: (done, total) => 'Done '+done+' of '+total
+};
+const summarize = items => renderToStaticMarkup(h(StepSummary, { items, labels:stepWords }));
+const phases = [{ description:'Read',status:'pending' },{ description:'Check',status:'in_progress' },{ description:'Save',status:'completed' }];
+assert.equal(summarize([]), '');
+assert.match(summarize(phases), /aria-label="Check — Step 2 of 3"/);
+assert.match(summarize([phases[2],phases[0]]), /aria-label="Read — Step 2 of 2"/);
+assert.match(summarize([phases[2]]), /aria-label="Done 1 of 1"/);
+const historySteps = renderToStaticMarkup(h(Steps, {items:phases, statusLabel:stepWords.status, resting:true}));
+assert.match(historySteps, /<ol role="list"/);
+assert.equal(historySteps.match(/aria-current="step"/g)?.length,1);
+assert.match(historySteps, /State pending.*Read.*State in_progress.*Check.*State completed.*Save/);
+const makeRail = (items,current) => renderToStaticMarkup(h(JumpRail, {
+  label:'Journal', items, current, itemLabel: index => 'Entry '+index, onJump() {}
+}));
+const marks = [{ id:'dawn',title:'Mist' },{ id:'noon' },{ id:'dusk',description:'The beacon' }];
+assert.equal(makeRail(marks.slice(0,1),'dawn'), '');
+const rail = makeRail(marks, 'noon');
+assert.match(rail, /role="toolbar"/);
+assert.match(rail, /aria-label="Entry 1 · Mist"/);
+assert.match(rail, /aria-label="Entry 2"[^>]*aria-current="location"/);
+assert.equal(rail.match(/tab[Ii]ndex="0"/g)?.length, 1);
+const unknownLocation = makeRail(marks, 'gone');
+assert.equal(unknownLocation.match(/tab[Ii]ndex="0"/g)?.length, 1);
+assert.doesNotMatch(unknownLocation, /aria-current=/);
+const reading = renderToStaticMarkup(h(TableReader, {
+  labels: { content: 'Departures', expand: 'Expand departures', viewFull: 'View all departures', preview: 'Timetable', close: 'Close', rows: String },
+  copy: { label: 'Copy departures', copiedLabel: 'Copied', material: 'Authored source' },
+}, h('thead', null, h('tr', null, h('th', {scope:'col'}, 'Destination'))),
+h('tbody', null, h('tr', null, h('td', null, 'East pier')))));
+assert.match(reading, /aria-label="Expand departures"/);
+assert.match(reading, /aria-label="Copy departures"/);
+assert.equal(reading.match(/<table\\b/g)?.length, 1);
+assert.match(reading, /<thead>.*Destination.*<tbody>.*East pier/);
+assert.doesNotMatch(reading, /Authored source|View all departures/);
+const note = renderToStaticMarkup(h(ReadingBlock, { label: 'Journal' }, 'Met at the ferry'));
+assert.match(note, /<p data-copyable=""[^>]*>Met at the ferry<\\/p>/);
+assert.doesNotMatch(note, /role="region"|aria-label="Journal"|tab[Ii]ndex="0"/);
+const result = renderToStaticMarkup(h(ReadingBlock, { label: 'Result', focusMode: 'always' }, h('strong', null, 'On time')));
+assert.match(result, /role="region"/);
+assert.match(result, /aria-label="Result"/);
+assert.match(result, /tab[Ii]ndex="0"/);
+assert.match(result, /<strong>On time<\\/strong>/);
+assert.doesNotMatch(result, /<p /);
+const inline = renderToStaticMarkup(h(ScrollRegion, { as:'span', label: 'Timetable', focusMode: 'overflow' }, '12:40'));
+assert.match(inline, /^<span /);
+assert.doesNotMatch(inline, /role="region"|aria-label|tab[Ii]ndex/);
 const report = renderToStaticMarkup(h(ScrollFrame, {contentElement: h('table')},
   h('tbody', null, h('tr', null, h('td', null, 'Cycle distance')))));
 assert.match(report, /<table\\b[^>]*>/);

@@ -43,22 +43,25 @@ and unresolved dependencies fail the build.
 
 ## Follow what the view shows
 
-`useRuntimeSnapshot(context, topics, read, subject)` reads once the topics are
+`useRuntimeSnapshot(context, topics, read, options)` reads once the topics are
 watched and again after each change, whoever caused it. It returns the last
 `value`, whether it is `loading`, the `error` of the last read or lost
 subscription, and `reload`. A view that follows its topics needs no refresh
-button. `read` receives an abort signal and the previous value. `subject`
-says what is read, such as the chosen period. `lastReadSubject` names the
-last read that settled, even if it failed. Use it to keep a read error
-with its subject. A retained value can come from an earlier successful
-read, so check its identity before offering actions. While the view is hidden it
-holds no subscription; it catches up when it is shown again.
+button. While hidden it holds no subscription and catches up when shown again.
+
+`read` receives an abort signal and the previous value for the same subject.
+The last argument is optional. Set `subject` to the identity of what the view
+can show, such as an account or period. Changing it clears the value and error
+immediately and the new read starts without a previous value. Set `refreshOn`
+when another input calls for a fresh read of that same subject, such as a
+change in sort order. A refresh keeps the previous value until the read succeeds.
 
 ```tsx
 const reports = useRuntimeSnapshot(
   context,
   [contributionTopic(context)],
-  async (signal) => (await operations.query(METHODS.list, {}, signal)).reports,
+  async (signal) => (await operations.query(METHODS.list, { period }, signal)).reports,
+  { subject: period },
 );
 ```
 

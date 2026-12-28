@@ -165,12 +165,12 @@ func (c *Coordinator) openResumedSegment(
 		input = prepared.input.Input()
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
-		RunID:        cmd.RunID,
-		SegmentID:    prepared.segmentID,
-		SessionID:    sessionID,
-		WorkspaceCWD: sess.Workspace().Path(),
-		Isolated:     sess.Isolated(),
-		ExecutorID:   ref.ExecutorID,
+		RunID:      cmd.RunID,
+		SegmentID:  prepared.segmentID,
+		SessionID:  sessionID,
+		Workspace:  sess.Workspace(),
+		Isolated:   sess.Isolated(),
+		ExecutorID: ref.ExecutorID,
 		Opening: treeResumption{
 			Continuation:          prepared.continuation,
 			Input:                 input,

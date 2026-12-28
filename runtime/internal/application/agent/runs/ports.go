@@ -220,5 +220,5 @@ type ExecutionContinuation struct {
 }
 
 type isolationProvider interface {
-	Workspace(ctx context.Context, sessionID identity.SessionID, repositoryRoot string) (string, error)
+	Isolate(ctx context.Context, sessionID identity.SessionID, source session.Workspace) (session.Workspace, error)
 }

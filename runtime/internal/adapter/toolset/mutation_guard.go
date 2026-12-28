@@ -18,7 +18,7 @@ import (
 type trackedReader struct {
 	next    fs.Reader
 	tracker *readTracker
-	root    *filesystemRoot
+	root    *os.Root
 }
 
 func (r trackedReader) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOutput, error) {
@@ -35,7 +35,7 @@ func (r trackedReader) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOut
 		return fs.ReadOutput{}, err
 	}
 	session := executionctx.SessionID(ctx)
-	target := filepath.Join(r.root.identity, path)
+	target := filepath.Join(r.root.Name(), path)
 	after, exists, err := observeFile(ctx, r.root, path)
 	if err != nil {
 		r.tracker.forget(session, target)
@@ -54,7 +54,7 @@ func (r trackedReader) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOut
 	return result, nil
 }
 
-func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *filesystemRoot) toolcontract.Tool {
+func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *os.Root) toolcontract.Tool {
 	if tr == nil {
 		return inner
 	}
@@ -91,7 +91,7 @@ type admittedMutation struct {
 
 // A change that failed or rewrote nothing leaves the bytes the session read,
 // so that read still describes the file.
-func restoreUnchangedReads(ctx context.Context, tr *readTracker, root *filesystemRoot, sessionID identity.SessionID, admitted []admittedMutation) {
+func restoreUnchangedReads(ctx context.Context, tr *readTracker, root *os.Root, sessionID identity.SessionID, admitted []admittedMutation) {
 	for _, path := range admitted {
 		if path.read == nil {
 			continue
@@ -107,14 +107,14 @@ func rejected(reason string) error {
 	return toolcontract.FailureFromCause(toolcontract.FailureKindRejected, errors.New(reason))
 }
 
-func admitMutationPaths(ctx context.Context, tr *readTracker, root *filesystemRoot, sessionID identity.SessionID, paths []string) ([]admittedMutation, string, error) {
+func admitMutationPaths(ctx context.Context, tr *readTracker, root *os.Root, sessionID identity.SessionID, paths []string) ([]admittedMutation, string, error) {
 	admitted := make([]admittedMutation, 0, len(paths))
 	for _, path := range paths {
 		relative, err := resolveRootPath(root, path)
 		if err != nil {
 			return nil, "", fmt.Errorf("resolve mutation path: %w", err)
 		}
-		target := filepath.Join(root.identity, relative)
+		target := filepath.Join(root.Name(), relative)
 		observation, exists, err := observeFile(ctx, root, relative)
 		if errors.Is(err, filesystem.ErrFileTooLarge) {
 			return nil, unreadableMutationMessage(path), nil
@@ -155,8 +155,8 @@ type fingerprintObservation struct {
 	info        os.FileInfo
 }
 
-func observeFile(ctx context.Context, root *filesystemRoot, path string) (_ fingerprintObservation, exists bool, err error) {
-	file, err := filesystem.In(root.Root, path).Open(maxRuntimeReadFileBytes)
+func observeFile(ctx context.Context, root *os.Root, path string) (_ fingerprintObservation, exists bool, err error) {
+	file, err := filesystem.In(root, path).Open(maxRuntimeReadFileBytes)
 	if errors.Is(err, os.ErrNotExist) {
 		return fingerprintObservation{}, false, nil
 	}

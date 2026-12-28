@@ -20,7 +20,7 @@ type segmentSpec struct {
 	RunID             identity.RunID
 	SegmentID         identity.SegmentID
 	SessionID         identity.SessionID
-	WorkspaceCWD      string
+	Workspace         session.Workspace
 	Isolated          bool
 	ExecutorID        string
 	Opening           segmentOpening

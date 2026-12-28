@@ -3,8 +3,10 @@ package toolset
 import (
 	"errors"
 	"fmt"
+	"os"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
@@ -17,7 +19,7 @@ type cwdTools struct {
 	close      func() error
 }
 
-func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, tracker *readTracker, locker *keylock.Set) (_ cwdTools, err error) {
+func openCWDTools(cwd session.Workspace, files workspace.FileBrowser, ci CodeIntelligence, tracker *readTracker, locker *keylock.Set) (_ cwdTools, err error) {
 	root, fsExec, release, err := openFilesystem(cwd)
 	if err != nil {
 		return cwdTools{}, fmt.Errorf("toolset: construct filesystem executor: %w", err)
@@ -27,10 +29,7 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 			err = errors.Join(err, release())
 		}
 	}()
-	searchTools, err := newRuntimeSearchTools(cwd, files)
-	if err != nil {
-		return cwdTools{}, err
-	}
+	searchTools := newRuntimeSearchTools(cwd, files)
 	var reader fs.Reader = fsExec
 	if tracker != nil {
 		reader = trackedReader{next: fsExec, tracker: tracker, root: root}
@@ -76,7 +75,7 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 	return families, nil
 }
 
-func guardedMutation(tool toolcontract.Tool, ci CodeIntelligence, tracker *readTracker, locker *keylock.Set, root *filesystemRoot, executor *fs.LocalExecutor) toolcontract.Tool {
+func guardedMutation(tool toolcontract.Tool, ci CodeIntelligence, tracker *readTracker, locker *keylock.Set, root *os.Root, executor *fs.LocalExecutor) toolcontract.Tool {
 	paths := func(invocation toolcontract.Invocation) ([]string, error) { return mutationPaths(tool, invocation) }
 	return withPathGuard(
 		withPathLock(

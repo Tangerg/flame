@@ -12,17 +12,13 @@ import (
 )
 
 func (s *handler) ListHooks(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Hooks, error) {
-
 	location, err := s.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
 	if err != nil {
 		return nil, workspaceTargetError(err, protocol.ErrWorkspaceUnavailable)
 	}
-	inspection, err := s.Hooks.Inspect(ctx, location.Path())
+	inspection, err := s.Hooks.Inspect(ctx, location)
 	if err != nil {
 		return nil, hookError(err, protocol.ErrWorkspaceUnavailable)
-	}
-	if inspection.WorkspaceID != in.WorkspaceID {
-		return nil, protocol.ErrWorkspaceUnavailable
 	}
 	return presentHooks(inspection)
 }
@@ -83,7 +79,6 @@ func presentHookScope(scope hookdata.Scope) (protocol.HookScope, bool) {
 }
 
 func (s *handler) commitHookTrust(ctx context.Context, in protocol.SetHookTrustRequest, outcome atomicOutcome) error {
-
 	location, err := s.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
 	if err != nil {
 		return workspaceTargetError(err, protocol.ErrWorkspaceChanged)
@@ -95,7 +90,7 @@ func (s *handler) commitHookTrust(ctx context.Context, in protocol.SetHookTrustR
 		}
 		return encodeAtomicResult(outcome.method, result)
 	})
-	err = s.Hooks.SetRepositoryTrust(ctx, location.Path(), in.WorkspaceID, in.Version, in.Trusted, complete)
+	err = s.Hooks.SetRepositoryTrust(ctx, location, in.Version, in.Trusted, complete)
 	return hookError(err, protocol.ErrWorkspaceChanged)
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -246,7 +247,11 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 func stageSkillReview(t *testing.T, r *poMCPRuntime, cfg assemblyConfig, key, instructions string) protocol.SkillProposal {
 	t.Helper()
 	ctx := operation.Start(t.Context(), extension.Model, "test-skill-review", key)
-	ref, err := r.application.delivery.WorkspaceSkills.SubmitProposal(ctx, cfg.defaultWorkspacePath, skills.Proposal{
+	location, err := directoryid.Bind(cfg.defaultWorkspacePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := r.application.delivery.WorkspaceSkills.SubmitProposal(ctx, location, skills.Proposal{
 		Scope: skills.ScopeUser, Name: skillReviewFixtureName, Description: "Keep an exact Skill review outcome.",
 		Instructions: instructions, Origin: skills.ProposalOriginRequested,
 	})

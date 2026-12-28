@@ -248,13 +248,12 @@ function Overview({ session }: { session: AgentSessionSummary }) {
       )}
       {steps.length > 0 && (
         <GlanceSection title={t("taskOverview.plan")}>
-          <Steps resting={root.status !== "running"} {...stylex.props(styles.steps, typeStep.uiMd)}>
-            {steps.map(({ id, status, description }) => (
-              <Steps.Item key={id} status={status} label={t(`taskOverview.step.${status}`)}>
-                {description}
-              </Steps.Item>
-            ))}
-          </Steps>
+          <Steps
+            items={steps}
+            resting={root.status !== "running"}
+            statusLabel={(status) => t(`taskOverview.step.${status}`)}
+            {...stylex.props(styles.steps, typeStep.uiMd)}
+          />
         </GlanceSection>
       )}
       {(shells.length > 0 || evidence.running.length > 0) && (

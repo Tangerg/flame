@@ -94,15 +94,9 @@ export function CorrectDialog({
     [],
     async (signal) =>
       subject ? reading.readLatest(material.id, page, signal) : undefined,
-    subject,
+    { subject },
   );
-  const snapshot = visible
-    ? reading
-    : {
-        ...read,
-        value: read.lastReadSubject === subject ? read.value : undefined,
-        error: read.lastReadSubject === subject ? read.error : undefined,
-      };
+  const snapshot = visible ? reading : read;
   const result =
     checking && snapshot.error === undefined ? snapshot.value : undefined;
   function invalidation() {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
@@ -35,7 +36,7 @@ type SkillCurator interface {
 }
 
 type SkillProposals interface {
-	SubmitProposal(ctx context.Context, repositoryRoot string, proposal skills.Proposal) (skills.ProposalRef, error)
+	SubmitProposal(ctx context.Context, location session.Workspace, proposal skills.Proposal) (skills.ProposalRef, error)
 	// Reviews selects one status unless it is empty.
 	Reviews(ctx context.Context, repositoryRoot string, status skill.ReviewStatus) ([]SkillReview, error)
 	Review(ctx context.Context, repositoryRoot string, author plugin.BindingChoice, revision string) (SkillReview, error)
@@ -191,15 +192,11 @@ func (s *Skills) RecoverPendingMove(ctx context.Context) error {
 	return s.curator.RecoverPendingMove(ctx)
 }
 
-func (s *Skills) SubmitProposal(ctx context.Context, cwd string, proposal skills.Proposal) (skills.ProposalRef, error) {
+func (s *Skills) SubmitProposal(ctx context.Context, location session.Workspace, proposal skills.Proposal) (skills.ProposalRef, error) {
 	if err := proposal.Validate(); err != nil {
 		return skills.ProposalRef{}, err
 	}
-	root, err := s.scope.ResolveRoot(cwd)
-	if err != nil {
-		return skills.ProposalRef{}, err
-	}
-	return s.proposals.SubmitProposal(ctx, root, proposal)
+	return s.proposals.SubmitProposal(ctx, location, proposal)
 }
 
 func (s *Skills) Reviews(ctx context.Context, cwd string, status skill.ReviewStatus) ([]SkillReview, error) {

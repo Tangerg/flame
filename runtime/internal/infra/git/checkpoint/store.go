@@ -2,8 +2,6 @@ package checkpoint
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -42,22 +41,27 @@ func Open(ctx context.Context, dir string, backend git.Workspace) (*Store, error
 	return &Store{root: dir, backend: backend, treeLocks: keylock.NewSet(), repoLocks: keylock.NewSet()}, nil
 }
 
-func (s *Store) acquireWorkspace(ctx context.Context, sessionID, cwd string) (func(), error) {
-	tree, err := s.treeLocks.Acquire(ctx, cwd)
+func (s *Store) acquireWorkspace(ctx context.Context, sessionID string, root session.Workspace) (string, func(), error) {
+	tree, err := s.treeLocks.Acquire(ctx, root.Path())
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	repo, err := s.repoLocks.Acquire(ctx, sessionID)
 	if err != nil {
 		tree()
-		return nil, err
+		return "", nil, err
 	}
 	release := func() { repo(); tree() }
-	if err := removeStaleLocks(s.gitDir(sessionID, cwd)); err != nil {
+	if err := s.checkStorageBoundary(ctx, root); err != nil {
 		release()
-		return nil, err
+		return "", nil, err
 	}
-	return release, nil
+	gitDir := filepath.Join(s.sessionDir(sessionID), "workspace-"+root.ID())
+	if err := removeStaleLocks(gitDir); err != nil {
+		release()
+		return "", nil, err
+	}
+	return gitDir, release, nil
 }
 
 // This Runtime serializes every command on the repository, so a lock file that
@@ -91,8 +95,3 @@ func (s *Store) DropSession(ctx context.Context, sessionID string) error {
 }
 
 func (s *Store) sessionDir(sessionID string) string { return filepath.Join(s.root, sessionID) }
-
-func (s *Store) gitDir(sessionID, cwd string) string {
-	digest := sha256.Sum256([]byte(cwd))
-	return filepath.Join(s.sessionDir(sessionID), "workspace-"+hex.EncodeToString(digest[:]))
-}

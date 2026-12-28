@@ -25,7 +25,7 @@ func TestShellKillReclaimsDescendants(t *testing.T) {
 	sh, err := shells.Launch(
 		t.Context(),
 		session.ShellOrigin{SessionID: ""},
-		"",
+		shellWorkspace(t),
 		`sleep 30 &
 echo $! > "$SCOPE_EXEC_DESCENDANT_PID_FILE.tmp"
 mv "$SCOPE_EXEC_DESCENDANT_PID_FILE.tmp" "$SCOPE_EXEC_DESCENDANT_PID_FILE"

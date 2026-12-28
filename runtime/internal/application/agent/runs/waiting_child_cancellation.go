@@ -133,13 +133,13 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 		return false, err
 	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
-		RunID:        plan.root.ID(),
-		SegmentID:    c.segments.newSegmentID(),
-		SessionID:    plan.root.SessionID(),
-		WorkspaceCWD: sess.Workspace().Path(),
-		Isolated:     sess.Isolated(),
-		ExecutorID:   plan.pending.ExecutorID,
-		admission:    runAdmission,
+		RunID:      plan.root.ID(),
+		SegmentID:  c.segments.newSegmentID(),
+		SessionID:  plan.root.SessionID(),
+		Workspace:  sess.Workspace(),
+		Isolated:   sess.Isolated(),
+		ExecutorID: plan.pending.ExecutorID,
+		admission:  runAdmission,
 		Opening: treeResumption{Continuation: continuation, CommitOpening: func(commitCtx context.Context, opening OpeningCommit) error {
 			resume, ok := opening.Resume()
 			if !ok {

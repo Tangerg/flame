@@ -7,7 +7,14 @@ import { RendererFallback, useRendererChoice } from "@/features/plugins/public/r
 import type { BlockStatus, AssistantTextSource } from "@/features/agent/public/contentBlock";
 import type { renderFences } from "./streamMarkdown";
 import { type Components, type ExtraProps } from "react-markdown";
-import { Callout, TaskListItem, taskListContent, visibleText, type CalloutKind } from "@flame/ui";
+import {
+  Callout,
+  TableReader,
+  TaskListItem,
+  taskListContent,
+  visibleText,
+  type CalloutKind,
+} from "@flame/ui";
 import {
   Children,
   cloneElement,
@@ -20,21 +27,22 @@ import {
 } from "react";
 import { TextLink } from "@/ui/index";
 import { CodeArtifact } from "@/ui/index";
-import { clsx } from "clsx";
-import { FileRefLink } from "@/features/workspace/public/FileRefLink";
+import { useT } from "@/lib/i18n/index";
+import { copyRichText } from "@/lib/clipboard";
+import {
+  FileRefLink,
+  FileReferencePresentationContext,
+} from "@/features/workspace/public/FileRefLink";
 import { parseWorkspaceFileHref } from "@/features/agent/public/fileRefs";
 import { MarkdownImage } from "@/features/chat/message/ui/markdown/MarkdownImage";
 import { MarkdownMath } from "@/features/chat/message/ui/markdown/MarkdownMath";
 import { MermaidBlock } from "@/features/chat/message/ui/markdown/MermaidBlock";
-import { MarkdownTable } from "@/features/chat/message/ui/markdown/MarkdownTable";
 import { SvgArtifact } from "@/features/chat/message/ui/markdown/SvgArtifact";
 import { StreamText } from "@/ui/atoms/stream-text";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 const WHITESPACE_ONLY = /^\s*$/;
 
 const NUMERIC_CELL = /^[+-]?\d[\d,\u202f\u00a0]*(?:\.\d+)?\s*(?:%|[a-zA-Z]{1,3})?$/;
-
-const NUMERIC_CLASS = "md-table-cell-numeric";
 
 type MarkdownImageElementProps = ComponentProps<typeof MarkdownImage> & {
   node?: { tagName?: string };
@@ -101,6 +109,7 @@ export const MarkdownStream = createContext<{
 } | null>(null);
 
 function MarkdownTableAdapter({ children, node }: ComponentProps<"table"> & ExtraProps) {
+  const t = useT();
   const markdownSource = use(MarkdownStream)?.view.text;
   if (markdownSource === undefined)
     throw new Error("markdown: table source requires its reading owner");
@@ -110,16 +119,30 @@ function MarkdownTableAdapter({ children, node }: ComponentProps<"table"> & Extr
     typeof start === "number" && typeof end === "number"
       ? markdownSource.slice(start, end)
       : markdownSource;
-  const bodyRowCount = (node?.children ?? []).reduce((count, child) => {
-    if (child.type !== "element" || child.tagName !== "tbody") return count;
-    return (
-      count + child.children.filter((row) => row.type === "element" && row.tagName === "tr").length
-    );
-  }, 0);
   return (
-    <MarkdownTable markdownSource={tableSource} bodyRowCount={bodyRowCount}>
+    <TableReader
+      labels={{
+        content: t("message.table.content"),
+        expand: t("message.table.expand"),
+        viewFull: t("message.table.viewFull"),
+        rows: (count) => t("message.table.rows", { count }),
+        preview: t("message.table.preview"),
+        close: t("message.table.closePreview"),
+      }}
+      copy={{
+        label: t("message.table.copy"),
+        copiedLabel: t("common.copied"),
+        material: tableSource,
+        write: copyRichText,
+      }}
+      renderPreview={(table, navigation) => (
+        <FileReferencePresentationContext value={navigation}>
+          {table}
+        </FileReferencePresentationContext>
+      )}
+    >
       {children}
-    </MarkdownTable>
+    </TableReader>
   );
 }
 
@@ -305,10 +328,8 @@ export const markdownComponents: Components = {
   td({ children, className, align, colSpan, rowSpan, style }) {
     return (
       <td
-        className={clsx(
-          className,
-          NUMERIC_CELL.test(visibleText(children).trim()) && NUMERIC_CLASS,
-        )}
+        className={className}
+        data-numeric={NUMERIC_CELL.test(visibleText(children).trim()) ? "" : undefined}
         align={align}
         colSpan={colSpan}
         rowSpan={rowSpan}

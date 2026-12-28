@@ -21,20 +21,17 @@ export function useMaterial(
           page: opened.page ?? 1,
         }
       : undefined;
-  const subject = JSON.stringify(wanted);
   const reading = useRuntimeSnapshot<MaterialPage | undefined>(
     context,
     [],
     async (signal) =>
       wanted && operations.ask("material", { project, ...wanted }, signal),
-    subject,
+    {
+      subject: wanted && JSON.stringify([project, wanted.id, wanted.revision]),
+      refreshOn: wanted?.page,
+    },
   );
-  const { value } = reading;
-  const sameVersion =
-    wanted &&
-    value?.document.id === wanted.id &&
-    value.document.revision === wanted.revision;
-  const error = reading.lastReadSubject === subject ? reading.error : undefined;
+  const { value, error } = reading;
   return {
     follows(id: string, page: number) {
       return wanted?.id === id && wanted.page === page && !opened?.revision;
@@ -56,12 +53,10 @@ export function useMaterial(
     error,
     loading: reading.loading,
     reload: reading.reload,
-    pages: sameVersion ? value.pages : undefined,
-    document: sameVersion ? value.document : undefined,
+    pages: value?.pages,
+    document: value?.document,
     value:
-      sameVersion && value.page === wanted.page && error === undefined
-        ? value
-        : undefined,
+      value?.page === wanted?.page && error === undefined ? value : undefined,
   };
 }
 

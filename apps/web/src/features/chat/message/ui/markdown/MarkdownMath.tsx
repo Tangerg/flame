@@ -1,30 +1,23 @@
-import { type ComponentPropsWithoutRef, type KeyboardEvent } from "react";
-import { scrollWithHorizontalArrow } from "@flame/ui";
+import type { ComponentPropsWithoutRef } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { ScrollRegion } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
-export function MarkdownMath({ children, onKeyDown, ...props }: ComponentPropsWithoutRef<"span">) {
+
+const styles = stylex.create({
+  expression: { paddingBlock: "calc(var(--prose-space) * 2)" },
+});
+
+export function MarkdownMath(props: ComponentPropsWithoutRef<"span">) {
   const t = useT();
-  const scroll = useScrollReach().props;
-  const reachable = scroll.tabIndex === 0;
-  const interaction = reachable
-    ? {
-        role: "region" as const,
-        onKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
-          onKeyDown?.(event);
-          scrollWithHorizontalArrow(event);
-        },
-      }
-    : { role: undefined, onKeyDown };
   return (
-    <span
+    <ScrollRegion
       {...props}
-      {...scroll}
-      {...interaction}
+      as="span"
       dir="ltr"
-      aria-label={reachable ? t("message.math.expression") : undefined}
-      data-focus-inset={reachable ? "" : undefined}
-    >
-      {children}
-    </span>
+      label={t("message.math.expression")}
+      focusMode="overflow"
+      data-focus-inset=""
+      styles={styles.expression}
+    />
   );
 }

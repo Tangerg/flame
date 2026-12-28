@@ -1,13 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Fragment, useRef, type ComponentProps } from "react";
 import { CopyButton } from "./copy-button";
-import {
-  copyReaderSelection,
-  scrollReaderWithForeignSelection,
-  selectAllInReader,
-} from "./reader-selection";
-import { ScrollFrame } from "./scroll-frame";
-import { scrollWithHorizontalArrow } from "./scroll-region";
+import { ReadingBlock } from "./reading-block";
 import { color, face, leading, space, surface, type } from "./tokens.stylex";
 import { WELL_SURFACE } from "./well-surface";
 
@@ -15,6 +9,24 @@ const IN_DESCRIPTION =
   ":is([data-slot='alert-description'] > [data-slot='literal-block'] *)";
 
 const styles = stylex.create({
+  inline: {
+    minWidth: 0,
+    overflowWrap: "anywhere",
+    whiteSpace: "pre-wrap",
+    fontSize: "inherit",
+  },
+  pair: {
+    display: "inline-flex",
+    alignItems: "flex-start",
+    minWidth: 0,
+    maxWidth: "100%",
+    gap: space.s2,
+  },
+  whole: {
+    userSelect: "all",
+    paddingBlock:
+      "max(0px, (max(var(--control-height-sm), var(--control-target-min)) - 1lh) / 2)",
+  },
   block: {
     display: "flex",
     alignItems: "flex-start",
@@ -60,7 +72,6 @@ const styles = stylex.create({
   deletions: { backgroundColor: surface.dangerSoft },
   viewport: {
     maxHeight: "min(15rem, var(--literal-max-height, 50dvh))",
-    overscrollBehaviorX: "contain",
   },
   changes: {
     // Share a bounded review without forcing a short value to scroll or
@@ -169,27 +180,10 @@ function LiteralPane({
   const content = useRef<HTMLElement>(null);
   const change = empty !== undefined;
   return (
-    <ScrollFrame
-      {...stylex.props(styles.viewport, change && styles.half)}
-      render={(props, state) => {
-        const scroll = state.hasOverflowX || state.hasOverflowY;
-        return (
-          <div
-            {...props}
-            role={scroll ? "region" : undefined}
-            aria-label={scroll ? label : undefined}
-          />
-        );
-      }}
-      onCopy={(event) => {
-        if (text && content.current)
-          copyReaderSelection(event, text, content.current);
-      }}
-      onKeyDown={(event) => {
-        if (text && content.current) selectAllInReader(event, content.current);
-        scrollWithHorizontalArrow(event);
-        scrollReaderWithForeignSelection(event, "both");
-      }}
+    <ReadingBlock
+      label={label}
+      source={text ? { content, text } : undefined}
+      styles={[styles.viewport, change && styles.half]}
     >
       <code
         ref={content}
@@ -214,7 +208,35 @@ function LiteralPane({
           ))
         )}
       </code>
-    </ScrollFrame>
+    </ReadingBlock>
+  );
+}
+
+type LiteralCopy = Pick<
+  ComponentProps<typeof CopyButton>,
+  "label" | "copiedLabel"
+>;
+
+export interface InlineLiteralProps {
+  children: string;
+  copy?: LiteralCopy;
+}
+
+export function InlineLiteral({ children, copy }: InlineLiteralProps) {
+  const text = (
+    <code
+      dir="ltr"
+      {...stylex.props(face.mono, styles.inline, copy && styles.whole)}
+    >
+      {children}
+    </code>
+  );
+  if (!copy) return text;
+  return (
+    <span {...stylex.props(styles.pair)}>
+      {text}
+      <CopyButton {...copy} material={children} />
+    </span>
   );
 }
 
@@ -224,7 +246,7 @@ export interface LiteralBlockProps {
   wrap?: boolean;
   /** Color unified diff hunks in place, retaining headers, context and invalid lines. */
   diff?: boolean;
-  copy?: Pick<ComponentProps<typeof CopyButton>, "label" | "copiedLabel">;
+  copy?: LiteralCopy;
 }
 
 export function LiteralBlock({ copy, ...props }: LiteralBlockProps) {

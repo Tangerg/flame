@@ -86,7 +86,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     context,
     place ? [] : [contributionTopic(context)],
     (signal) => operations.query(METHODS.registered, {}, signal),
-    place ?? "list",
+    { refreshOn: place },
   );
   const sessions = listed.value?.sessions;
   const agents = catalog.value?.agents ?? [];

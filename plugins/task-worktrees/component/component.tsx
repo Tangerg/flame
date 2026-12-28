@@ -187,7 +187,7 @@ function TaskWorktreePane({
       );
       return { scope, result, home: current ? result.current : previous?.home };
     },
-    scope,
+    { refreshOn: scope },
   );
   const [view, setView] = useState<View>(
     bookmark

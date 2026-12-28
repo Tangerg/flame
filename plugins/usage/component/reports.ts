@@ -88,7 +88,7 @@ export async function readDays(
       const day = new Date(at).toISOString().slice(0, 10);
       days.push({ day, bucket: recorded.get(day) });
     }
-  return { period, totals: report.totals, days };
+  return { totals: report.totals, days };
 }
 export type Days = Awaited<ReturnType<typeof readDays>>;
 
@@ -132,6 +132,6 @@ export async function readSources(
     ),
     readNames(context, group, signal),
   ]);
-  return { group, day, report, names };
+  return { report, names };
 }
 export type Sources = Awaited<ReturnType<typeof readSources>>;

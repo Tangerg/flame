@@ -437,6 +437,67 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 	}
 }
 
+func TestRunKeepsItsWorkspaceWhenTheDirectoryIsReplaced(t *testing.T) {
+	for _, name := range []string{"shell", "installed tool", "lifecycle hook", "open file root"} {
+		t.Run(name, func(t *testing.T) {
+			f := openCallingRuntime(t, approval.ModeYolo, shellCall("printf ran > effect", false))
+			root, original, replacement := f.workspace(), filepath.Join(t.TempDir(), "original"), t.TempDir()
+			var invoked atomic.Bool
+			switch name {
+			case "installed tool":
+				f.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(context.Context, valueInput) (string, error) {
+					invoked.Store(true)
+					return "ran", nil
+				})), nil)
+			case "lifecycle hook":
+				writeHookSource(t, f.cfg.userHome, `{"hooks":[{"event":"PreToolUse","matcher":"shell","command":"printf hook > effect"}]}`)
+				activateHookProvider(t, f.api)
+			case "open file root":
+				for directory, content := range map[string]string{root: "first directory", replacement: "other directory"} {
+					if err := os.WriteFile(filepath.Join(directory, "note"), []byte(content), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				f.calls = []chat.ToolCall{{Name: string(builtin.Read), Arguments: `{"path":"note"}`}}
+			}
+			f.beforeCall = func() error {
+				if err := os.Rename(root, original); err != nil {
+					return err
+				}
+				return os.Rename(replacement, root)
+			}
+			run := f.start()
+			if result := run.end(); result.Kind != runoutcome.Completed {
+				t.Fatalf("Run = %s", generatedJSON(t, result))
+			}
+			call := run.lastCall()
+			if name == "open file root" {
+				if got := generatedJSON(t, call.Body).String(); !strings.Contains(got, "first directory") || strings.Contains(got, "other directory") {
+					t.Fatalf("read no longer uses its open root: %s", got)
+				}
+				return
+			}
+			if invoked.Load() || call.State != protocol.ItemFailed || call.Body.Problem == nil || call.Body.Problem.Code != protocol.ProblemToolRejected {
+				t.Fatalf("call in a replaced workspace = %s", generatedJSON(t, call))
+			}
+			for _, directory := range []string{root, original} {
+				if _, err := os.Stat(filepath.Join(directory, "effect")); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("unexpected effect in %q: %v", directory, err)
+				}
+			}
+			if err := os.Rename(root, replacement); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(original, root); err != nil {
+				t.Fatal(err)
+			}
+			if result := f.start().end(); result.Kind != runoutcome.Completed {
+				t.Fatalf("next Run after restoring the directory = %s", generatedJSON(t, result))
+			}
+		})
+	}
+}
+
 var fixtureTool = pluginsdk.ToolConfig{Name: "record", Title: "Record", Description: "Record a review."}
 
 func shellCall(command string, background bool) chat.ToolCall {

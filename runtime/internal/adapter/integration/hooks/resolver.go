@@ -8,7 +8,9 @@ import (
 	"slices"
 
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
+	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/hook"
@@ -43,8 +45,8 @@ func NewResolver(home string, trust apphooks.TrustStore, source Source, onError 
 	return &Resolver{home: home, trust: trust, source: source, onError: onError}, nil
 }
 
-func (r *Resolver) For(ctx context.Context, cwd string) (*apphooks.Bound, error) {
-	if cwd == "" {
+func (r *Resolver) For(ctx context.Context, location session.Workspace) (*apphooks.Bound, error) {
+	if location.Empty() {
 		return apphooks.Unbound(), nil
 	}
 	provider, found, err := r.source.HookProvider(ctx)
@@ -54,19 +56,20 @@ func (r *Resolver) For(ctx context.Context, cwd string) (*apphooks.Bound, error)
 	if !found {
 		return apphooks.Unbound(), nil
 	}
-	inspection, err := r.discover(ctx, cwd, provider, false)
+	inspection, err := r.discover(ctx, location, provider, false)
 	if err != nil {
 		return nil, err
 	}
-	evaluate := provider.Evaluate
 	repositoryRule := func(rule hook.Hook) bool { return rule.Scope == hook.ScopeRepository }
 	if !inspection.Trusted() {
 		inspection.Hooks = slices.DeleteFunc(slices.Clone(inspection.Hooks), repositoryRule)
-	} else if slices.ContainsFunc(inspection.Hooks, repositoryRule) {
+	}
+	checkGrant := slices.ContainsFunc(inspection.Hooks, repositoryRule)
+	evaluate := func(ctx context.Context, directory session.Workspace, event hookprovider.Evaluation) (hookprovider.Advice, error) {
 		// A running turn may keep its original global rules, but cannot acquire
 		// replacement repository commands or outlive their reviewed grant.
-		evaluate = func(ctx context.Context, event hookprovider.Evaluation) (hookprovider.Advice, error) {
-			current, err := r.discover(ctx, cwd, provider, false)
+		if checkGrant {
+			current, err := r.discover(ctx, location, provider, false)
 			if err != nil {
 				return hookprovider.Advice{}, err
 			}
@@ -76,14 +79,17 @@ func (r *Resolver) For(ctx context.Context, cwd string) (*apphooks.Bound, error)
 			if len(event.Rules) == 0 {
 				return hookprovider.Advice{Decision: hook.CommandDecision{Verdict: hook.CommandAllow}}, nil
 			}
-			return provider.Evaluate(ctx, event)
 		}
+		if err := directoryid.Verify(directory); err != nil {
+			return hookprovider.Advice{}, err
+		}
+		return provider.Evaluate(ctx, event)
 	}
 	return apphooks.NewBound(inspection.Hooks, evaluate, r.onError)
 }
 
-func (r *Resolver) Inspect(ctx context.Context, cwd string) (apphooks.Inspection, error) {
-	if cwd == "" {
+func (r *Resolver) Inspect(ctx context.Context, location session.Workspace) (apphooks.Inspection, error) {
+	if location.Empty() {
 		return apphooks.Inspection{}, nil
 	}
 	provider, found, err := r.source.HookProvider(ctx)
@@ -91,15 +97,18 @@ func (r *Resolver) Inspect(ctx context.Context, cwd string) (apphooks.Inspection
 		return apphooks.Inspection{}, err
 	}
 	if !found {
-		return r.repository(ctx, cwd)
+		return r.repository(ctx, location)
 	}
-	return r.discover(ctx, cwd, provider, true)
+	return r.discover(ctx, location, provider, true)
 }
 
 // repository is what an inspection knows before a provider finds any rules.
-func (r *Resolver) repository(ctx context.Context, cwd string) (apphooks.Inspection, error) {
+func (r *Resolver) repository(ctx context.Context, location session.Workspace) (apphooks.Inspection, error) {
 	var empty apphooks.Inspection
-	root, err := repository.Root(cwd)
+	if err := directoryid.Verify(location); err != nil {
+		return empty, fmt.Errorf("%w: %w", workspaceapp.ErrCWDUnavailable, err)
+	}
+	root, err := repository.Root(location.Path())
 	if err != nil {
 		return empty, fmt.Errorf("hooks: locate repository root: %w", err)
 	}
@@ -107,31 +116,27 @@ func (r *Resolver) repository(ctx context.Context, cwd string) (apphooks.Inspect
 	if err != nil {
 		return empty, err
 	}
-	id, err := directoryid.Of(cwd)
-	if err != nil {
-		return empty, err
-	}
 	grant, err := r.trust.Read(ctx, rootID)
 	if err != nil {
 		return empty, err
 	}
-	return apphooks.Inspection{RepositoryRoot: root, RepositoryID: rootID, WorkspaceID: id, Grant: grant}, nil
+	return apphooks.Inspection{RepositoryRoot: root, RepositoryID: rootID, WorkspaceID: location.ID(), Grant: grant}, nil
 }
 
-func (r *Resolver) discover(ctx context.Context, cwd string, provider Provider, review bool) (apphooks.Inspection, error) {
+func (r *Resolver) discover(ctx context.Context, location session.Workspace, provider Provider, review bool) (apphooks.Inspection, error) {
 	var empty apphooks.Inspection
-	inspection, err := r.repository(ctx, cwd)
+	inspection, err := r.repository(ctx, location)
 	if err != nil {
 		return empty, err
 	}
 	root := inspection.RepositoryRoot
 	// Never load an untrusted project's configuration during normal execution.
-	query := hookprovider.Discovery{CWD: cwd, RepositoryRoot: root, Home: r.home, IncludeRepository: review || inspection.Grant.Configuration != ""}
+	query := hookprovider.Discovery{CWD: location.Path(), RepositoryRoot: root, Home: r.home, IncludeRepository: review || inspection.Grant.Configuration != ""}
 	inspection.Hooks, err = provider.Discover(ctx, query)
 	if err != nil {
 		return empty, fmt.Errorf("hooks: discover installed rules: %w", err)
 	}
-	if err := inspection.ValidateFor(cwd); err != nil {
+	if err := inspection.ValidateFor(location.Path()); err != nil {
 		return empty, err
 	}
 	var files []string

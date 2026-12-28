@@ -142,13 +142,18 @@ func TestInterruptedFileRollbackEndsAtTheNextStart(t *testing.T) {
 	reviewed := map[string]string{first: "edited first", second: "edited second"}
 	checkpoint := map[string]string{first: "first at the checkpoint", second: "second at the checkpoint"}
 	for _, test := range []struct {
-		name  string
-		found map[string]string
-		want  map[string]string
-		state protocol.MaintenanceState
-		cause error
+		name             string
+		replaceDirectory bool
+		found            map[string]string
+		want             map[string]string
+		state            protocol.MaintenanceState
+		cause            error
 	}{
 		{name: "after the checkout", want: checkpoint, state: protocol.MaintenanceCommitted},
+		{
+			name: "after directory replacement", replaceDirectory: true, found: reviewed, want: reviewed,
+			state: protocol.MaintenanceFailed, cause: protocol.ErrWorkspaceChanged,
+		},
 		{name: "within the checkout", found: map[string]string{second: reviewed[second]}, want: checkpoint, state: protocol.MaintenanceCommitted},
 		{
 			name: "after new work", found: map[string]string{second: "new work"},
@@ -212,6 +217,16 @@ func TestInterruptedFileRollbackEndsAtTheNextStart(t *testing.T) {
 			if err := stores.Close(); err != nil {
 				t.Fatal(err)
 			}
+			var original string
+			if test.replaceDirectory {
+				original = filepath.Join(t.TempDir(), "original")
+				if err := os.Rename(workspace, original); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.CopyFS(workspace, os.DirFS(original)); err != nil {
+					t.Fatal(err)
+				}
+			}
 			write(test.found)
 
 			host, api, _ = openProtocolRuntime(t, model)
@@ -227,6 +242,14 @@ func TestInterruptedFileRollbackEndsAtTheNextStart(t *testing.T) {
 			}
 			if _, err := callSessionRollback(ctx, host.Endpoint(), request, key); !errors.Is(err, test.cause) {
 				t.Fatalf("receipt after the start = %v, want %v", err, test.cause)
+			}
+			if test.replaceDirectory {
+				if err := os.Rename(workspace, filepath.Join(t.TempDir(), "replacement")); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Rename(original, workspace); err != nil {
+					t.Fatal(err)
+				}
 			}
 			resumed, events, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "after recovery"}}, nil)
 			if err != nil {

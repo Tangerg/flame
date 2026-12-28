@@ -236,10 +236,6 @@ func (r *Resolver) ForgetWorkspace(root string) {
 	r.readTracker.forgetWorkspace(root)
 }
 
-func (r *Resolver) toolsForCWD(cwd string) (cwdTools, error) {
-	return openCWDTools(cwd, r.files, r.codeIntel, r.readTracker, r.pathLocker)
-}
-
 func (r *Resolver) Manifest(ctx context.Context, group domaintool.Group, retained *Retained, restrictions *domaintool.Restrictions) (Manifest, error) {
 	if err := retained.validate(); err != nil {
 		return Manifest{}, err
@@ -299,8 +295,8 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	if !group.Valid() {
 		return manifestBuilder{}, fmt.Errorf("toolset: unsupported Tool group %q", group)
 	}
-	cwd, attached := executionctx.CWD(ctx)
-	if !attached {
+	cwd := executionctx.Scope(ctx).Directory()
+	if cwd.Empty() {
 		return manifestBuilder{}, errors.New("toolset: resolve Tools without an attached Run workspace")
 	}
 	var createGoal toolcontract.Tool
@@ -314,7 +310,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 			return manifestBuilder{}, err
 		}
 	}
-	localTools, err := r.toolsForCWD(cwd)
+	localTools, err := openCWDTools(cwd, r.files, r.codeIntel, r.readTracker, r.pathLocker)
 	if err != nil {
 		return manifestBuilder{}, err
 	}
@@ -350,7 +346,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 		}
 		return tools, tools.bindDiscovery()
 	}
-	if err := r.resolveSkillTools(ctx, cwd, retained, &tools); err != nil {
+	if err := r.resolveSkillTools(ctx, cwd.Path(), retained, &tools); err != nil {
 		return manifestBuilder{}, err
 	}
 	tools.direct(localTools.readSearch...)

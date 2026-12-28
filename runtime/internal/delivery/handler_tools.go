@@ -31,7 +31,7 @@ func (s *handler) ListTools(ctx context.Context, in protocol.ListToolsRequest) (
 	if err != nil {
 		return nil, workspaceTargetError(err, protocol.ErrNotFound)
 	}
-	catalog, err := s.Tools.List(ctx, id, bound.Path())
+	catalog, err := s.Tools.List(ctx, id, bound)
 	if err != nil {
 		return nil, workspaceTargetError(err, protocol.ErrNotFound)
 	}
@@ -86,7 +86,7 @@ func (s *handler) InspectTool(ctx context.Context, in protocol.InspectToolReques
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
-	result, err := s.Tools.Invoke(ctx, bound.Path(), offered.Ref, args)
+	result, err := s.Tools.Invoke(ctx, bound, offered.Ref, args)
 	switch {
 	case errors.Is(err, tools.ErrDiagnosticForbidden):
 		return nil, protocol.ErrDiagnosticForbidden

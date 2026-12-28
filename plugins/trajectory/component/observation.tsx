@@ -118,7 +118,7 @@ function OpenedObservation({
       ))}
       {unobserved(entry.row) && <Metadata>{t("note.unobserved")}</Metadata>}
       <RecordedContent row={entry.row} context={context} t={t} fmt={fmt} />
-      {facts.length > 0 && <Facts layout="rows" values={facts} />}
+      <Facts layout="rows" values={facts} />
       <RecordedEvidence entry={entry} records={records} t={t} />
     </RecordGroup>
   );

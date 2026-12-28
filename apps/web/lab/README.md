@@ -16,6 +16,14 @@ Vite opens `http://127.0.0.1:4174/lab/`. Select a story by search or use a
 captured link:
 
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
+- `/lab/?panel=foundation&story=table-reader&variant=wide&mode=inspect&font-size=18&locale=zh-CN&theme=dark`
+  Follow the dates across the table. At the far end, check that the first
+  visible hour keeps both digits. Expand the table and check the same date,
+  hour and last column. Press Escape and scroll back. Widen the preview
+  until all 13 hours fit, then narrow it slowly. The date column should
+  stay still and the scrollbar should disappear once. Compare
+  `variant=compact` and `variant=scrolling`. Only overflowing tables need
+  a scroll stop in the tab order.
 - `/lab/?panel=foundation&story=select&variant=styles&mode=inspect`
   Open the first list, press Escape, then immediately Tab and open the other.
   The second list must keep focus as the first fades. Repeat with Enter to
@@ -706,8 +714,9 @@ captured link:
   Align row 18 just below the header and narrow the
   window until the owner names wrap. Row 18 should still lead the visible
   range. Open the full table at that row and press Escape to return to the
-  same control. Quote `Observation 6`, scroll down inside the table and
-  activate the chip. The words should be visible below the pinned header.
+  same control. Quote `Observation 6` and scroll it just behind the pinned
+  header, still inside the table viewport. Activate the chip. The full row
+  should reappear directly below the header.
   Quote the full owner in row 5. Open the Dock. The chip should still
   identify the fourth occurrence after the name is shortened. Activate
   it with Enter. Check the selection in row 5 and the keyboard cue beside
@@ -897,6 +906,9 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Hold space during the first read                 | Foundation `skeleton-form`, `skeleton-list`, `skeleton-text`           | [Session actions](../src/features/navigation/ui/SessionActionDialog.tsx), [Generated fields](../../../plugins/genui/component/presentation.tsx)        |
 | Add or remove fields without losing focus        | Foundation `field-list`                                                | [Connection fields](../../../plugins/mcp/component/connectionFields.tsx), [Document sources](../../../plugins/deliverables/component/provenance.tsx)   |
 | Read or open a record                            | Foundation `records`, `record-entry`, `record-panel`                   | [Saved reports](../../../plugins/usagereports/component/views.tsx)                                                                                     |
+| Compare details, counts and missing readings     | Foundation `facts`, `stats`                                            | [Model details](../src/features/composer/ui/ModelPickerDetails.tsx), [Readings](../../../plugins/genui/component/readings.tsx)                         |
+| Arrange visuals or inspect and save a picture    | Foundation `tile-grid`, `image-grid`, `image-gallery`                  | [Icons](../../../plugins/icon-gallery/component/component.tsx), [Brand assets](../../../plugins/brand/component/component.tsx)                         |
+| Read or copy an exact value in a line            | Foundation `inline-literal`                                            | [Brand colors](../../../plugins/brand/component/component.tsx), [Connection addresses](../src/features/connection/settings/ui/ConnectionPane.tsx)      |
 | Expand a record beside its actions               | Foundation `record-disclosure`, `disclosure`                           | [Schedules](../../../plugins/schedules/component/list.tsx), [Plugins](../src/features/plugins/ui/PluginRow.tsx)                                        |
 | Group history by day                             | Foundation `day-sections`                                              | [Sessions](../../../plugins/acp/component/sessionList.tsx), [Document history](../../../plugins/deliverables/component/archive.tsx)                    |
 | Choose a search result with the arrow keys       | Foundation `inline-autocomplete`, `review-jump`                        | [Settings search](../src/features/settings/ui/SettingsNavigation.tsx), [Review files](../../../packages/ui/src/review-jump.tsx)                        |
@@ -916,12 +928,18 @@ release. Stop its workers and remove the disposable profile and app afterward.
 | Select and read an exact passage                 | Foundation `passage-reader`, `selection-bar`                           | [Research material](../../../plugins/knowledgebase/component/materialPage.tsx), [Skill instructions](../../../plugins/skills/component/component.tsx)  |
 | Play a path or move a graphic by hand            | Foundation `playback`, `flow`, `diagram`                               | [Generated controls](../../../plugins/genui/component/controls.tsx), [Drawing](../../../plugins/genui/component/diagram.tsx)                           |
 | Preview and select an observation                | Foundation `metric-trend`, `plot`, `stat-switch`                       | [Usage](../../../plugins/usage/component/overview.tsx), [Generated chart](../../../plugins/genui/component/plot.tsx)                                   |
+| Inspect a share and its exact amounts            | Foundation `capacity-button`, `meter`                                  | [Context window](../src/features/chat/context-usage/ContextUsageGauge.tsx)                                                                             |
 | Retry without losing previous results            | Foundation `notice` and `async-content`                                | [Provider selection](../src/features/plugins/ui/ProviderSelections.tsx), [Live plugin reads](../../../sdk/typescript/component/src/snapshotStatus.tsx) |
 | Browse grouped rows from a button                | Foundation `glance`                                                    | [Task overview](../src/features/shell/workbench/panel/TaskOverview.tsx)                                                                                |
 | Open content that has its own controls           | Foundation `content-dialog`                                            | [Session actions](../src/features/navigation/ui/SessionActionDialog.tsx), [GenUI](../../../plugins/genui/component/renderingCatalog.tsx)               |
-| Read a document or inspect a figure              | Foundation `lightbox-dialog`                                           | [Markdown table](../src/features/chat/message/ui/markdown/MarkdownTable.tsx), [Diagrams](../src/features/chat/message/ui/markdown/MermaidBlock.tsx)    |
+| Read a note and select just its contents         | Foundation `reading-block`                                             | [Tool replies](../src/features/chat/tools/ui/ToolReply.tsx), [Trajectory](../../../plugins/trajectory/component/content.tsx)                           |
+| Reach clipped content with the keyboard          | Foundation `scroll-region`, `scroll-frame`, `scroll-shadow`            | [Formulas](../src/features/chat/message/ui/markdown/MarkdownMath.tsx), [Tables](../../../packages/ui/src/table.tsx)                                    |
+| Expand a table at the current row and column     | Foundation `table-reader`                                              | [Conversation tables](../src/features/chat/message/ui/markdown/markdownComponents.tsx)                                                                 |
+| Read a document or inspect a figure              | Foundation `lightbox-dialog`                                           | [Table preview](../../../packages/ui/src/table-reader.tsx), [Diagrams](../src/features/chat/message/ui/markdown/MermaidBlock.tsx)                      |
 | Confirm changes and return focus                 | Foundation `form-dialog`, `confirm-dialog`                             | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx)        |
 | Answer or fold a question                        | Foundation `request-card`                                              | [Questions](../src/features/chat/message/ui/cards/Questions.tsx), [ACP permissions](../../../plugins/acp/component/permissionCard.tsx)                 |
+| Inspect current and pending steps                | Foundation `steps`, `step-summary`                                     | [Plan progress](../../../plugins/plans/component/component.tsx), [Plan review](../src/features/chat/message/ui/cards/PlanReview.tsx)                   |
+| Preview and jump through a reading               | Foundation `jump-rail`                                                 | [Conversation margin](../../../plugins/turn-navigation/component/component.tsx)                                                                        |
 | Follow new rows and return to the latest entry   | Foundation `reading-list`, `latest-button`                             | [Chat](../src/features/shell/workbench/panel/MessageStream.tsx), [Subagents](../src/features/chat/message/ui/SubagentsPanel.tsx)                       |
 | Read and reply while a request waits             | Foundation `conversation`, `transcript`, `message-field`               | [ACP](../../../plugins/acp/component/sessionPage.tsx)                                                                                                  |
 | Reveal long messages and inspect actions         | Foundation `sent-message`, `activity-line`                             | [Chat](../src/features/chat/message/ui/MessageBlock.tsx), [ACP](../../../plugins/acp/component/transcript.tsx)                                         |

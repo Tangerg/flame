@@ -1,11 +1,15 @@
 import { X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence, motion as animate, useIsPresent } from "motion/react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
-import { useFocusReturn } from "./focus";
 import { Icon } from "./font-scale";
-import { ImageGallery, type ImagePreviewLabels } from "./image-preview";
+import {
+  ImageGallery,
+  useImageSelection,
+  type GalleryImage,
+  type GalleryLabels,
+} from "./image-preview";
 import type { ImageSource } from "./image-viewport";
 import { selectionTransition } from "./selection-motion";
 import { Spinner } from "./spinner";
@@ -177,7 +181,6 @@ interface Picture extends Part {
   remove?: { label: string; onClick(): void };
 }
 export type AttachmentEntry = Slot | Picture;
-type GalleryLabels = ImagePreviewLabels & { previous: string; next: string };
 type TrayProps = { draft?: boolean; align?: "end" } & (
   | { items: readonly Slot[]; labels?: never }
   | { items: readonly AttachmentEntry[]; labels: GalleryLabels }
@@ -240,21 +243,17 @@ function PictureTile({
 }
 
 export function AttachmentTray({ items, labels, draft, align }: TrayProps) {
-  const focus = useFocusReturn();
-  const [selected, setSelected] = useState<string>();
   const pictures: AttachmentEntry[] = [];
   const files: Slot[] = [];
-  const ready: { id: string; image: ImageSource }[] = [];
+  const ready: GalleryImage[] = [];
   for (const item of items) {
     if ("image" in item) {
       pictures.push(item);
-      if (item.image) ready.push({ id: item.id, image: item.image });
+      if (item.image) ready.push({ ...item.image, id: item.id });
     } else if (item.picture) pictures.push(item);
     else files.push(item);
   }
-  const index = ready.findIndex((item) => item.id === selected);
-  const active = ready[index]?.image;
-  if (selected !== undefined && !active) setSelected(undefined);
+  const { show, gallery } = useImageSelection(ready, labels);
 
   function row(entries: AttachmentEntry[]) {
     const parts = entries.map((item) => {
@@ -264,10 +263,7 @@ export function AttachmentTray({ items, labels, draft, align }: TrayProps) {
         ) : (
           <PictureTile
             part={item}
-            onOpen={(trigger) => {
-              focus.openedFrom(trigger);
-              setSelected(item.id);
-            }}
+            onOpen={(trigger) => show(item.id, trigger)}
           />
         );
       return draft ? (
@@ -313,25 +309,7 @@ export function AttachmentTray({ items, labels, draft, align }: TrayProps) {
       ) : (
         body
       )}
-      {labels && (
-        <ImageGallery
-          open={!!active}
-          onOpenChange={(open) => {
-            if (!open) setSelected(undefined);
-          }}
-          finalFocus={focus.finalFocus}
-          image={active}
-          labels={labels}
-          label={active?.alt || active?.title || ""}
-          navigation={{
-            index,
-            count: ready.length,
-            previousLabel: labels.previous,
-            nextLabel: labels.next,
-            onIndexChange: (next) => setSelected(ready[next]?.id),
-          }}
-        />
-      )}
+      {labels && <ImageGallery labels={labels} {...gallery} />}
     </>
   );
 }

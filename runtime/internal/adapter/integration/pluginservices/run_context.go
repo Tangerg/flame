@@ -33,12 +33,11 @@ func (c *CommandCalls) ContributeRunContext(ctx context.Context, scope runs.Exec
 	if err != nil {
 		return nil, err
 	}
-	request := pluginsdk.RunContextRequest{Execution: backend.Execution(scope), Message: message}
 	contributed := make([]execution.PluginContext, len(contributors))
 	asking, asked := errgroup.WithContext(executionctx.WithRunScope(ctx, scope, run.Capabilities{}))
 	for index, contributor := range contributors {
 		asking.Go(func() error {
-			text, err := c.askContributor(asked, contributor, method, request)
+			text, err := c.askContributor(asked, contributor, method, message)
 			contributed[index] = text
 			if ended := frame.ContextError(asked); err != nil && ended != nil {
 				return ended
@@ -52,12 +51,17 @@ func (c *CommandCalls) ContributeRunContext(ctx context.Context, scope runs.Exec
 	return contributed, nil
 }
 
-func (c *CommandCalls) askContributor(ctx context.Context, contributor plugin.ContributionSource, method frame.TypedMethod[pluginsdk.RunContextRequest, pluginsdk.RunContext], request pluginsdk.RunContextRequest) (_ execution.PluginContext, returned error) {
+func (c *CommandCalls) askContributor(ctx context.Context, contributor plugin.ContributionSource, method frame.TypedMethod[pluginsdk.RunContextRequest, pluginsdk.RunContext], message string) (_ execution.PluginContext, returned error) {
 	contributor, lease, err := c.backends.BorrowContribution(ctx, contributor)
 	if err != nil {
 		return execution.PluginContext{}, err
 	}
 	defer func() { returned = errors.Join(returned, lease.Close()) }()
+	target, err := backend.Execution(executionctx.Scope(ctx))
+	if err != nil {
+		return execution.PluginContext{}, err
+	}
+	request := pluginsdk.RunContextRequest{Execution: target, Message: message}
 	text, err := query(ctx, contributor, lease, method, request)
 	if err != nil {
 		return execution.PluginContext{}, &runs.PluginContextError{Plugin: lease.Title(), Err: err}

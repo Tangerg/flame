@@ -259,10 +259,10 @@ func (c *Segments) finalizeChildOpening(
 		return fmt.Errorf("runs: admit child member %q: %w", prepared.member.MemberID, err)
 	}
 	child.reducer = newReducer(reducerConfig{
-		Opened:       opened,
-		WorkspaceCWD: spec.WorkspaceCWD,
-		Isolated:     spec.Isolated,
-		Now:          c.publications.nowUTC,
+		Opened:    opened,
+		Workspace: spec.Workspace,
+		Isolated:  spec.Isolated,
+		Now:       c.publications.nowUTC,
 	})
 	projected, err := child.reducer.open(spec.Opening)
 	if err != nil {

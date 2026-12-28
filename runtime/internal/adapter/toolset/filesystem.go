@@ -10,45 +10,19 @@ import (
 	"sync"
 	"syscall"
 
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
 
-type filesystemRoot struct {
-	*os.Root
-	identity string
-}
-
-func openFilesystemRoot(directory string) (*filesystemRoot, error) {
-	if !filepath.IsAbs(directory) {
-		return nil, errors.New("toolset: filesystem root must be absolute")
-	}
-	identity, err := filepath.EvalSymlinks(directory)
-	if err != nil {
-		return nil, err
-	}
-	root, err := os.OpenRoot(filepath.Clean(directory))
-	if err != nil {
-		return nil, err
-	}
-	opened, openedErr := root.Stat(".")
-	named, namedErr := os.Stat(identity)
-	if err := errors.Join(openedErr, namedErr); err != nil {
-		return nil, errors.Join(err, root.Close())
-	}
-	if !os.SameFile(opened, named) {
-		return nil, errors.Join(errors.New("workspace changed while acquiring filesystem authority"), root.Close())
-	}
-	return &filesystemRoot{Root: root, identity: identity}, nil
-}
-
-func openFilesystem(directory string) (*filesystemRoot, *fs.LocalExecutor, func() error, error) {
-	root, err := openFilesystemRoot(directory)
+func openFilesystem(directory session.Workspace) (*os.Root, *fs.LocalExecutor, func() error, error) {
+	root, err := workspaceadapter.OpenRoot(directory)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	executor, err := fs.NewLocalExecutor(root.Root)
+	executor, err := fs.NewLocalExecutor(root)
 	if err != nil {
 		return nil, nil, nil, errors.Join(err, root.Close())
 	}
@@ -73,7 +47,7 @@ func rootRelative(root string, path string) (string, error) {
 	return filepath.Clean(path), nil
 }
 
-func resolveRootPath(root *filesystemRoot, path string) (string, error) {
+func resolveRootPath(root *os.Root, path string) (string, error) {
 	path, err := rootRelative(root.Name(), path)
 	if err != nil {
 		return "", err
@@ -119,22 +93,15 @@ func resolveRootPath(root *filesystemRoot, path string) (string, error) {
 // Git-backed search and LSP address workspaces by pathname. They cannot use a
 // detached directory handle, so never publish their observations as if they
 // described this manifest's directory after its name is rebound.
-func verifyWorkspacePath(root *filesystemRoot) error {
+func verifyWorkspacePath(root *os.Root) error {
 	opened, err := root.Stat(".")
 	if err != nil {
 		return err
 	}
-	current, err := os.Stat(root.Name())
-	if err != nil {
-		return err
-	}
-	if !os.SameFile(opened, current) {
-		return errors.New("workspace path changed; resolve tools again before querying path-based services")
-	}
-	return nil
+	return filesystem.At(root.Name()).Expect(opened).Verify()
 }
 
-func withWorkspacePath(inner toolcontract.Tool, root *filesystemRoot) toolcontract.Tool {
+func withWorkspacePath(inner toolcontract.Tool, root *os.Root) toolcontract.Tool {
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 		if err := verifyWorkspacePath(root); err != nil {
 			return toolcontract.Result{}, err

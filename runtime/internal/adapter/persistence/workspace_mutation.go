@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
@@ -29,7 +30,7 @@ func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.Workspac
 			return err
 		}
 		for _, existing := range pending {
-			conflicts, err := workspaceMutationsOverlap(existing.SessionID, existing.CWD, m.SessionID, m.CWD)
+			conflicts, err := workspaceMutationsOverlap(existing.SessionID, existing.Workspace.Path(), m.SessionID, m.Workspace.Path())
 			if err != nil {
 				return err
 			}
@@ -49,10 +50,10 @@ func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.Workspac
 		if err := s.SaveOperation(tx, m.Operation); err != nil {
 			return err
 		}
-		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_workspace_mutations(session_id, cwd, to_run_id, restore_history, receipt_key,operation_id,principal,before_tree,target_tree)
-			 SELECT sessions.id, workspace_roots.path, runs.run_id, ?, ?, ?, ?, ?, ?
-			   FROM sessions JOIN workspace_roots ON workspace_roots.id=sessions.workspace_id JOIN runs ON runs.run_id = ? AND runs.session_id = sessions.id
-			  WHERE sessions.id = ? AND workspace_roots.path = ?`, m.RestoreHistory, m.Receipt.Key, m.Operation.ID, m.Receipt.Owner, m.Evidence.Before, m.Evidence.Target, m.ToRunID, m.SessionID, m.CWD)
+		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_workspace_mutations(session_id, workspace_id, to_run_id, restore_history, receipt_key,operation_id,principal,before_tree,target_tree)
+			 SELECT sessions.id, sessions.workspace_id, runs.run_id, ?, ?, ?, ?, ?, ?
+			   FROM sessions JOIN runs ON runs.run_id = ? AND runs.session_id = sessions.id
+			  WHERE sessions.id = ? AND sessions.workspace_id = ?`, m.RestoreHistory, m.Receipt.Key, m.Operation.ID, m.Receipt.Owner, m.Evidence.Before, m.Evidence.Target, m.ToRunID, m.SessionID, m.Workspace.ID())
 		if err != nil {
 			return err
 		}
@@ -77,11 +78,11 @@ func (s *WorkspaceMutationStore) Complete(ctx context.Context, m sessions.Worksp
 	}
 	err := s.db.independent(ctx, func(tx context.Context) error {
 		result, err := s.db.connection(tx).ExecContext(tx, `DELETE FROM pending_workspace_mutations
-		  WHERE session_id = ? AND cwd = ? AND to_run_id = ? AND restore_history = ?
+		  WHERE session_id = ? AND workspace_id = ? AND to_run_id = ? AND restore_history = ?
 		    AND receipt_key = ?
 		    AND EXISTS (
 		        SELECT 1 FROM idempotency_records WHERE key = receipt_key AND kind = ? AND fingerprint = ?
-		    )`, m.SessionID, m.CWD, m.ToRunID, m.RestoreHistory, m.Receipt.Key, idempotencyPendingResponse, m.Receipt.Fingerprint)
+		    )`, m.SessionID, m.Workspace.ID(), m.ToRunID, m.RestoreHistory, m.Receipt.Key, idempotencyPendingResponse, m.Receipt.Fingerprint)
 		if err != nil {
 			return err
 		}
@@ -121,9 +122,10 @@ func (s *WorkspaceMutationStore) SessionPending(ctx context.Context, sessionID i
 
 func (s *WorkspaceMutationStore) ListPending(ctx context.Context) ([]sessions.WorkspaceMutation, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]sessions.WorkspaceMutation, error) {
-		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT m.session_id, m.cwd, m.to_run_id, m.restore_history,
+		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT m.session_id, m.workspace_id, w.path, m.to_run_id, m.restore_history,
 			   m.receipt_key, r.fingerprint,m.principal,m.before_tree,m.target_tree,o.operation_id,o.prior_history,o.state,o.updated_at
-			  FROM pending_workspace_mutations m JOIN history_operations o ON o.operation_id=m.operation_id AND o.session_id=m.session_id
+			  FROM pending_workspace_mutations m JOIN workspace_roots w ON w.id=m.workspace_id
+			  JOIN history_operations o ON o.operation_id=m.operation_id AND o.session_id=m.session_id
 			  LEFT JOIN idempotency_records r ON r.key = m.receipt_key AND r.kind = ?
 			  ORDER BY m.session_id`, idempotencyPendingResponse)
 		if err != nil {
@@ -134,8 +136,13 @@ func (s *WorkspaceMutationStore) ListPending(ctx context.Context) ([]sessions.Wo
 		for rows.Next() {
 			var m sessions.WorkspaceMutation
 			var updated int64
-			if err := rows.Scan(&m.SessionID, &m.CWD, &m.ToRunID, &m.RestoreHistory, &m.Receipt.Key, &m.Receipt.Fingerprint, &m.Receipt.Owner, &m.Evidence.Before, &m.Evidence.Target, &m.Operation.ID, &m.Operation.PriorHistoryID, &m.Operation.State, &updated); err != nil {
+			var id, path string
+			if err := rows.Scan(&m.SessionID, &id, &path, &m.ToRunID, &m.RestoreHistory, &m.Receipt.Key, &m.Receipt.Fingerprint, &m.Receipt.Owner, &m.Evidence.Before, &m.Evidence.Target, &m.Operation.ID, &m.Operation.PriorHistoryID, &m.Operation.State, &updated); err != nil {
 				return nil, fmt.Errorf("sqlite: scan pending workspace mutation: %w", err)
+			}
+			m.Workspace, err = session.NewWorkspace(id, path)
+			if err != nil {
+				return nil, err
 			}
 			m.Operation.SessionID = m.SessionID
 			m.Operation.Files = true
@@ -144,7 +151,7 @@ func (s *WorkspaceMutationStore) ListPending(ctx context.Context) ([]sessions.Wo
 				return nil, err
 			}
 			for _, existing := range pending {
-				conflicts, err := workspaceMutationsOverlap(existing.SessionID, existing.CWD, m.SessionID, m.CWD)
+				conflicts, err := workspaceMutationsOverlap(existing.SessionID, existing.Workspace.Path(), m.SessionID, m.Workspace.Path())
 				if err != nil {
 					return nil, err
 				}
@@ -171,10 +178,7 @@ func validateWorkspaceMutation(m sessions.WorkspaceMutation) error {
 	if m.Operation.ID == "" || m.Operation.SessionID != m.SessionID || m.Evidence.Before == "" || m.Evidence.Target == "" || m.Receipt.Owner == "" {
 		return errors.New("sqlite: incomplete workspace mutation evidence")
 	}
-	if m.CWD == "" {
-		return errors.New("sqlite: workspace mutation has no working tree")
-	}
-	return nil
+	return m.Workspace.Validate()
 }
 
 func workspaceMutationsOverlap(leftSessionID identity.SessionID, leftPath string, rightSessionID identity.SessionID, rightPath string) (bool, error) {

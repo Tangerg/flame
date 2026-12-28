@@ -45,10 +45,6 @@ const styles = stylex.create({
         },
       },
       color: "var(--button-fg, currentColor)",
-      boxShadow: {
-        ":focus-visible":
-          "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
-      },
       willChange: {
         [active]: "transform",
       },
@@ -252,6 +248,7 @@ export function buttonClassName(
 ) {
   return stylex.props(
     styles.base,
+    controlStyles.buttonFocus,
     styles[size],
     isIconOnly ? styles.iconOnly : styles.wrapping,
     fullWidth && styles.fullWidth,

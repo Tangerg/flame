@@ -1438,6 +1438,67 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     }
   }, 30_000);
 
+  it("stops with a window that never said goodbye and settles what it owed", async () => {
+    const usage = await fixture.packageNamed("flame.usage");
+    const entry = usage.release.components.find(({ id }) => id === "usage")!;
+    const window = await openComponentRealm(
+      fixture,
+      {
+        installationId: usage.id,
+        release: usage.selected.digest,
+        componentId: entry.id,
+        path: entry.entry,
+      },
+      { scope: "installation", installationId: usage.id },
+    );
+    const owed = () =>
+      fixture.client.plugins.retention({ realmId: window.session.id }).autoPagingToArray();
+    await window.vanish();
+    expect(await owed()).not.toEqual([]);
+    await fixture.client.close();
+    await fixture.stopRuntimeProcess();
+    await fixture.startRuntimeProcess();
+    expect(await owed()).toEqual([]);
+  }, 30_000);
+
+  it("rejects host invalidation outside the backend grant before reserving a command key", async () => {
+    const send = async (
+      method: "host.invalidate" | "sessions.create",
+      params: object,
+      key?: string,
+    ) => {
+      const response = await fixture.postRPC(
+        method,
+        params,
+        key === undefined ? {} : { commandKey: key },
+      );
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+
+    const key = crypto.randomUUID();
+    const filewatch = await fixture.packageNamed("flame.filewatch");
+    const change = {
+      source: filewatch.release.contributions.find((row) => row.id === "filewatch-operations")!
+        .source,
+    };
+    const notice = await send("host.invalidate", change, key);
+    const title = "Session with an unclaimed key";
+    await expect(
+      send("sessions.create", { workspaceId: fixture.workspaceId, title }, key),
+    ).resolves.toMatchObject({
+      result: { state: "done", receipt: { key }, value: { card: { session: { title } } } },
+    });
+    expect(notice).toMatchObject({ error: { data: { code: "audience_forbidden" } } });
+    await expect(send("host.invalidate", change)).resolves.toMatchObject({
+      error: { data: { code: "invalid_params" } },
+    });
+  });
+});
+
+describe("Plugin installations with outstanding window executions", () => {
+  const fixture = useRuntimeFixture("window-retention", { packages: ["usage"] });
+
   it("retains a closed window across SIGKILL until each original execution delivers its own late proof", async () => {
     const bundled = await fixture.packageNamed("flame.usage");
     const entry = bundled.release.components.find(({ id }) => id === "usage")!;
@@ -1612,61 +1673,4 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       version: disabled.version,
     });
   }, 60_000);
-
-  it("stops with a window that never said goodbye and settles what it owed", async () => {
-    const usage = await fixture.packageNamed("flame.usage");
-    const entry = usage.release.components.find(({ id }) => id === "usage")!;
-    const window = await openComponentRealm(
-      fixture,
-      {
-        installationId: usage.id,
-        release: usage.selected.digest,
-        componentId: entry.id,
-        path: entry.entry,
-      },
-      { scope: "installation", installationId: usage.id },
-    );
-    const owed = () =>
-      fixture.client.plugins.retention({ realmId: window.session.id }).autoPagingToArray();
-    await window.vanish();
-    expect(await owed()).not.toEqual([]);
-    await fixture.client.close();
-    await fixture.stopRuntimeProcess();
-    await fixture.startRuntimeProcess();
-    expect(await owed()).toEqual([]);
-  }, 30_000);
-
-  it("rejects host invalidation outside the backend grant before reserving a command key", async () => {
-    const send = async (
-      method: "host.invalidate" | "sessions.create",
-      params: object,
-      key?: string,
-    ) => {
-      const response = await fixture.postRPC(
-        method,
-        params,
-        key === undefined ? {} : { commandKey: key },
-      );
-      expect(response.status).toBe(200);
-      return response.json();
-    };
-
-    const key = crypto.randomUUID();
-    const filewatch = await fixture.packageNamed("flame.filewatch");
-    const change = {
-      source: filewatch.release.contributions.find((row) => row.id === "filewatch-operations")!
-        .source,
-    };
-    const notice = await send("host.invalidate", change, key);
-    const title = "Session with an unclaimed key";
-    await expect(
-      send("sessions.create", { workspaceId: fixture.workspaceId, title }, key),
-    ).resolves.toMatchObject({
-      result: { state: "done", receipt: { key }, value: { card: { session: { title } } } },
-    });
-    expect(notice).toMatchObject({ error: { data: { code: "audience_forbidden" } } });
-    await expect(send("host.invalidate", change)).resolves.toMatchObject({
-      error: { data: { code: "invalid_params" } },
-    });
-  });
 });

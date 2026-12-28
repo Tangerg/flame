@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
-import type { AnswerDecision, PlanStep } from "@flame/runtime-client/wire";
+import type { AnswerDecision } from "@flame/runtime-client/wire";
 import { ChoiceList, RequestCard, Steps } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { type AnswerContent } from "@/features/agent/public/hitl";
@@ -44,6 +44,14 @@ export function PlanReview({
   const { pending, submit, ...controls } = useRequestAnswer(request);
   const [decision, setDecision] = useState<PlanDecision>();
   const [changes, setChanges] = useState("");
+  const steps = (
+    <Steps
+      resting
+      items={plan.steps}
+      statusLabel={(status) => t(`taskOverview.step.${status}`)}
+      {...stylex.props(typeStep.uiMd)}
+    />
+  );
   if (resolution)
     return (
       <SettledRequest
@@ -52,7 +60,7 @@ export function PlanReview({
           (resolution.decision && SETTLED[resolution.decision]) ?? "question.settled.dismissed",
         )}
       >
-        <PlanSteps steps={plan.steps} />
+        {steps}
         {resolution.reason && <SettledAnswer>{resolution.reason}</SettledAnswer>}
       </SettledRequest>
     );
@@ -74,9 +82,7 @@ export function PlanReview({
         </RequestCard.Action>
       }
     >
-      <div {...stylex.props(styles.reviewed)}>
-        <PlanSteps steps={plan.steps} />
-      </div>
+      <div {...stylex.props(styles.reviewed)}>{steps}</div>
       <ChoiceList
         numbered
         disabled={controls.disabled}
@@ -96,18 +102,5 @@ export function PlanReview({
         />
       )}
     </RequestCard>
-  );
-}
-
-function PlanSteps({ steps }: { steps: readonly PlanStep[] }) {
-  const t = useT();
-  return (
-    <Steps resting {...stylex.props(typeStep.uiMd)}>
-      {steps.map(({ id, status, description }) => (
-        <Steps.Item key={id} status={status} label={t(`taskOverview.step.${status}`)}>
-          {description}
-        </Steps.Item>
-      ))}
-    </Steps>
   );
 }

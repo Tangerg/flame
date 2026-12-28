@@ -5,7 +5,6 @@ export { TextLink } from "@/ui/atoms/text-link";
 export { reveal } from "@/ui/atoms/reveal";
 export { HiddenFileInput } from "@/ui/atoms/hidden-file-input";
 export { Loader } from "@/ui/atoms/loader";
-export { Gauge } from "@/ui/atoms/gauge";
 export { ScrollArea } from "@/ui/atoms/scroll-area";
 export { SectionLabel } from "@/ui/atoms/section-label";
 

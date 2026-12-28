@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
@@ -54,7 +55,7 @@ func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollb
 	if err != nil {
 		return err
 	}
-	mutation := WorkspaceMutation{WorkspaceRollbackSpec: spec, CWD: cwd, Operation: op}
+	mutation := WorkspaceMutation{WorkspaceRollbackSpec: spec, Workspace: current.Workspace(), Operation: op}
 	if err := c.mutations.Record(ctx, mutation); err != nil {
 		return err
 	}
@@ -94,11 +95,17 @@ func (c *Coordinator) finishRollback(ctx context.Context, m WorkspaceMutation, b
 }
 
 func (c *Coordinator) restoreWorkspace(ctx context.Context, m WorkspaceMutation, boundary resolvedRollbackBoundary) error {
-	if err := c.quiesceRollbackWorkspace(m.SessionID, m.CWD); err != nil {
+	if err := c.RequireWorkspace(m.Workspace); err != nil {
+		if errors.Is(err, workspaceapp.ErrCWDUnavailable) {
+			return fmt.Errorf("%w: %w", ErrWorkspaceChanged, err)
+		}
 		return err
 	}
-	err := c.checkpoints.Restore(ctx, m.SessionID, m.CWD, m.ToRunID, m.Evidence)
-	c.transientState.ForgetWorkspace(m.CWD)
+	if err := c.quiesceRollbackWorkspace(m.SessionID, m.Workspace.Path()); err != nil {
+		return err
+	}
+	err := c.checkpoints.Restore(ctx, m.SessionID, m.Workspace, m.ToRunID, m.Evidence)
+	c.transientState.ForgetWorkspace(m.Workspace.Path())
 	if err != nil || !boundary.keepsHistory() {
 		return err
 	}
@@ -146,7 +153,7 @@ func (c *Coordinator) recoverWorkspaceRollback(ctx context.Context, m WorkspaceM
 	if err != nil {
 		return err
 	}
-	if current.Workspace().Path() != m.CWD {
+	if current.Workspace() != m.Workspace {
 		return c.refuseWorkspaceRollback(ctx, m, ErrWorkspaceChanged)
 	}
 	boundary, err := c.resolveWorkspaceRollbackBoundary(ctx, m.WorkspaceRollbackSpec)

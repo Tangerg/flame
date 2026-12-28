@@ -64,13 +64,18 @@ export function FolderChanges({
   t: Translate;
 }) {
   const { workspaces } = context.runtime;
-  const folder = useRuntimeSnapshot(context, [], async (signal) => {
-    const { id } = await workspaces.resolve(
-      { kind: "hostPath", path: cwd },
-      signal,
-    );
-    return id;
-  });
+  const folder = useRuntimeSnapshot(
+    context,
+    [],
+    async (signal) => {
+      const { id } = await workspaces.resolve(
+        { kind: "hostPath", path: cwd },
+        signal,
+      );
+      return id;
+    },
+    { subject: cwd },
+  );
   const workspaceId = folder.value;
   const reading = useRuntimeSnapshot(
     context,
@@ -85,7 +90,7 @@ export function FolderChanges({
             { workspaceId, mode: "all", format: "unified" },
             signal,
           ),
-    revision,
+    { subject: workspaceId, refreshOn: revision },
   );
   const changed = reading.value?.files;
   const files = useMemo(

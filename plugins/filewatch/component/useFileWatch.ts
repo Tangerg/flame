@@ -224,27 +224,22 @@ export function useRuns(
   context: WorkbenchContext,
   observations: readonly Observation[],
 ) {
-  return useRuntimeSnapshot<ReadonlyMap<string, WatchedRun | null>>(
+  const targets = observations.flatMap(({ observedAt, destination }) =>
+    destination ? [{ ...destination, observedAt }] : [],
+  );
+  return useRuntimeSnapshot(
     context,
-    [{ name: "runs" }],
-    async (signal, known) => {
-      // A finished Run stays as it is, so only the others are read again.
-      const unsettled = observations.flatMap(({ observedAt, destination }) => {
-        if (!destination) return [];
-        const run = known?.get(destination.runId);
-        return run === null || run?.status === "finished"
-          ? []
-          : [{ ...destination, observedAt }];
-      });
-      const sessions = Map.groupBy(unsettled, ({ sessionId }) => sessionId);
+    targets.length ? [{ name: "runs" }] : [],
+    async (signal) => {
+      const sessions = Map.groupBy(targets, ({ sessionId }) => sessionId);
       const found = await Promise.all(
         [...sessions].map(([sessionId, wanted]) =>
           readRuns(context, sessionId, wanted, signal),
         ),
       );
-      return new Map([...(known ?? []), ...found.flat()]);
+      return new Map(found.flat());
     },
-    observations.map(({ id }) => id).join(" "),
+    { refreshOn: targets.map(({ runId }) => runId).join(" ") },
   );
 }
 

@@ -246,7 +246,7 @@ func (f *retirementFixture) seed(t *testing.T) sessions.Snapshot {
 	if err := os.WriteFile(filepath.Join(f.workspace, "material.txt"), []byte("boundary\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.resources.Snapshot(t.Context(), original.ID(), f.workspace, testsupport.MustRunID("run_boundary")); err != nil {
+	if err := f.resources.Snapshot(t.Context(), original.ID(), original.Workspace(), testsupport.MustRunID("run_boundary")); err != nil {
 		t.Fatal(err)
 	}
 	snapshot, err := f.db.SessionStores().ReadSnapshot(t.Context(), original.ID())
@@ -272,11 +272,11 @@ func (f *retirementFixture) assertOriginalBoundary(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.workspace, "material.txt"), []byte("changed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	evidence, err := f.resources.Review(t.Context(), current.ID(), f.workspace, testsupport.MustRunID("run_boundary"))
+	evidence, err := f.resources.Review(t.Context(), current.ID(), current.Workspace(), testsupport.MustRunID("run_boundary"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.resources.Restore(t.Context(), current.ID(), f.workspace, testsupport.MustRunID("run_boundary"), evidence); err != nil {
+	if err := f.resources.Restore(t.Context(), current.ID(), current.Workspace(), testsupport.MustRunID("run_boundary"), evidence); err != nil {
 		t.Fatalf("original file boundary lost: %v", err)
 	}
 	if body, err := os.ReadFile(filepath.Join(f.workspace, "material.txt")); err != nil || string(body) != "boundary\n" {
@@ -405,7 +405,7 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 				if _, found, err := f.db.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || found {
 					t.Fatalf("completed responsibility = %v, %v", found, err)
 				}
-				if _, err := f.resources.Review(t.Context(), testsupport.MustSessionID("ses_retirement"), f.workspace, testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
+				if _, err := f.resources.Review(t.Context(), portable.Session.ID(), portable.Session.Workspace(), testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
 					t.Fatalf("old checkpoint survived retirement: %v", err)
 				}
 			})
@@ -416,15 +416,15 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 func TestCommittedResourceRetirementCrashRecovery(t *testing.T) {
 	if cut := os.Getenv("FLAME_RETIREMENT_CRASH_CUT"); cut != "" {
 		f := openRetirementFixture(t, os.Getenv("FLAME_RETIREMENT_CRASH_ROOT"), cut)
-		f.seed(t)
-		scratch, err := f.resources.isolator.Workspace(t.Context(), testsupport.MustSessionID("ses_retirement"), f.workspace)
+		sess := f.seed(t).Session
+		scratch, err := f.resources.isolator.Isolate(t.Context(), sess.ID(), sess.Workspace())
 		if errors.Is(err, sandbox.ErrUnavailable) {
 			os.Exit(78)
 		}
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(f.root, "scratch-path"), []byte(scratch), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(f.root, "scratch-path"), []byte(scratch.Path()), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.deleteSession(t.Context(), "ses_retirement"); err != nil {
@@ -466,7 +466,7 @@ func TestCommittedResourceRetirementCrashRecovery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := checkpoints.Review(t.Context(), testsupport.MustSessionID("ses_retirement"), filepath.Join(root, "project"), testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
+			if _, err := checkpoints.Review(t.Context(), testsupport.MustSessionID("ses_retirement"), testsupport.Must((workspaceadapter.Resolver{}).Bind(filepath.Join(root, "project"))), testsupport.MustRunID("run_boundary")); !errors.Is(err, sessions.ErrCheckpointUnavailable) {
 				t.Fatalf("old checkpoint survived startup: %v", err)
 			}
 			scratch, err := os.ReadFile(filepath.Join(root, "scratch-path"))

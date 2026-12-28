@@ -7,9 +7,43 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"syscall"
 
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
+
+// Bind records both the canonical address and the directory that occupies it.
+func Bind(path string) (session.Workspace, error) {
+	resolved, err := filesystem.CanonicalDirectory(path)
+	if err != nil {
+		return session.Workspace{}, err
+	}
+	id, err := Of(resolved)
+	if err != nil {
+		return session.Workspace{}, err
+	}
+	return session.NewWorkspace(id, resolved)
+}
+
+var ErrChanged = errors.New("the workspace directory has changed")
+
+// Verify is for consumers that need to hand a path to another program.
+// For operations on an open root, check the handle itself with OfRoot.
+func Verify(bound session.Workspace) error {
+	current, err := Bind(bound.Path())
+	switch {
+	case errors.Is(err, os.ErrNotExist), errors.Is(err, syscall.ENOTDIR),
+		errors.Is(err, filesystem.ErrNotDirectory), errors.Is(err, filesystem.ErrChanged):
+		return fmt.Errorf("%w: %w", ErrChanged, err)
+	case err != nil:
+		return err
+	case current != bound:
+		return ErrChanged
+	default:
+		return nil
+	}
+}
 
 // Of names the directory at a canonical path. The path is part of the name: a
 // rename must never carry the authority of a directory to another path.

@@ -104,10 +104,11 @@ promise settles.
 | Take a file from the disk                      | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
 | Choose which figure to examine                 | `StatSwitch`, `MetricTrend`                                                                           | The figures, how they are written and what follows the choice                           |
 | Show a measured share                          | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
+| Inspect a limited resource from a toolbar      | `CapacityButton`                                                                                      | Visibility, label, value, limit, locale and wording for exact amounts                   |
 | Show task completion                           | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Choose a step on an ordered path               | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
 | Play a path or sweep through a range           | `Playback` with one or more `Playback.Controls`                                                       | The current stop, the number of stops and a way to change the value                     |
-| Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
+| Follow work through its steps                  | `Steps` or `StepSummary` when the list opens on demand                                                | Order, each step's status and that status in words                                      |
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Open a control that owns its actions           | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |
 | Enlarge a chart or document                    | `LightboxDialog`                                                                                      | The chart and controls, or a document and its name                                      |
@@ -118,20 +119,24 @@ promise settles.
 | Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
 | Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
 | Hold the place of what is being read           | `SkeletonForm`, `SkeletonList`, `SkeletonText`, `TranscriptLoading`, or shapes in one `SkeletonGroup` | The words read aloud, and showing the last value instead once there is one              |
-| Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
+| Arrange icons or custom visuals                | `TileGrid` with a `Tile` per item, `unframed` for artwork that stands on its own                      | Visual, caption and commands                                                            |
+| Browse thumbnails and save originals           | `ImageGrid`                                                                                           | Image IDs, alt text, preview labels and an optional download operation                  |
 | Navigate to a record                           | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
 | Read a record in place                         | `ListRow` with a `RecordDisclosure`                                                                   | Expanded content and any retained editor state                                          |
 | Show how things stand without leaving the page | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end            | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
 | Look back on what happened                     | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
 | Edit numbers by row and column                 | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
+| Expand a table while reading                   | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
+| Show a note or reply within a record           | `ReadingBlock`                                                                                        | A short accessible name and plain text or a rendered body                               |
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                   | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
 | Move through named items in order              | `ItemStepper` for adjacent items and a searchable list                                                | Stable keys in reading order, names, search terms and labels                            |
 | Find a page during review                      | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
 | Move to a spreadsheet cell or range            | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
+| Move through a long reading                    | `JumpRail` in the reading margin                                                                      | Stable marks, current location, preview text and jump                                   |
 | Jump to related locations                      | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
 | Jump to specific pages                         | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
 | Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
@@ -139,6 +144,7 @@ promise settles.
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Compare edits across several fields            | `EditList`                                                                                            | Targets, before and after values, optional selection and localized descriptions         |
+| Show a path, identifier or color in a line     | `InlineLiteral`                                                                                       | Exact text and optional copy labels                                                     |
 | Read an exact command or replacement           | `LiteralBlock` or `LiteralChange`                                                                     | Literal text, translated labels and whether long lines may wrap                         |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
@@ -515,9 +521,28 @@ menu. `onOpen` receives the selected ID and the trigger after the menu closes.
 Use `PageLinks` for numbered pages. It orders the pages, removes duplicates
 and summarizes ranges while keeping every page selectable.
 
+Give `Steps` and `StepSummary` the same ordered `items`. Supply the
+`description` and `status` of each step. Provide stable IDs for steps that can
+move. Use `resting` on a list that records a past or proposed state.
+`StepSummary` shows the step in progress, then the first pending step when
+nothing is in progress. When all are complete it shows a completion count.
+Opening reveals that step once. A reader can scroll through the list while
+the work advances. Both components omit empty lists.
+
+Place `JumpRail` beside a reading with several positions. Supply stable
+`id` values in reading order and an `itemLabel` for each one-based position.
+The rail hides itself below two items. Provide a short title and description
+for the preview when available. Pass the position in view as `current`.
+Hover and keyboard focus leave it alone. `onJump` reports `activate` for a
+click, Enter or Space, and `drag` for immediate movement through the reading.
+Keep the destination in charge of scrolling its own content.
+
 Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value
-can share the available width independently and wrap when needed.
+can share the available width independently and wrap when needed. Use `Stats`
+for a few prominent figures. Both omit null, undefined, booleans and empty
+strings, including the whole list when nothing remains. Zero stays visible.
+Pass `MissingValue` when an expected reading is absent and its label matters.
 
 Give `ReviewNoteEditor` the draft in `text` and the last saved note in
 `savedText` (empty for a new note). Escape closes only an unchanged editor,
@@ -769,6 +794,10 @@ can open the revised content through `onOpen`. Keep removed items without
 a destination. Use `page` for a long review. Supply `selection` when the
 reader can accept some of the edits. All options stay visible while choosing.
 
+Use `InlineLiteral` to keep a short value in reading order and preserve
+its spaces and left-to-right direction. Pass `copy` to offer a button for
+the whole value. Only offer it outside other interactive controls.
+
 Use `LiteralBlock` for exact text without a code toolbar. Supply `copy` to
 offer the full text, including spaces and line breaks. Use `wrap={false}`
 when columns need to stay aligned. For a unified patch, set `diff` to tint
@@ -895,6 +924,18 @@ full size. Its `onLoad` and `onError` describe the inline image. Use them to
 enable actions that require seeing the evidence or to offer a retry. Opening
 the zoom view leaves that state alone.
 
+Use `TileGrid` with `Tile` for an icon catalog or a collection of visuals.
+The grid normally reserves room for more items. To let available items fill
+each row, pass `fit` with a `minWidth`, an optional `maxColumns` and a `gap`.
+The grid drops columns as space narrows. The last column can shrink to fit.
+
+Use `ImageGrid` for a set of named pictures. Give each a stable `id` and
+brief `alt` for its caption. The image opens the set. An optional `download`
+is available both beside the caption and inside the preview. Its `save`
+receives the image. Resolve on completion or cancellation and reject on
+failure. Only one save runs at a time. The failure and retry stay with the
+original picture while the reader browses the rest.
+
 Use `ImageGallery` for a screenshot or a set of images that belongs together,
 such as the pictures in one reply. Supply the current image and, for a set,
 its zero-based position. Use a text `action` for a choice such as adding the
@@ -925,6 +966,32 @@ record. The author's titles take the level of their place. A remote image is a
 link to it, because loading it would tell its server who reads the text. A
 layout leaves out unused link definitions, and comments where `html` is set, so
 show the source where somebody has to approve all of a text.
+
+Use `TableReader` for an authored table that can open at a larger scale.
+Supply native table sections once. The table fills the reading width.
+The actions share the last heading when there is room on either side of its
+label. Mark numeric cells with `data-numeric` to keep the figure and its
+unit together. Mark matching numeric headings too for evenly spaced series,
+such as hours. A wide table can then show whole columns beside a short row
+label. Links and controls scroll freely. The reader measures the visible body
+rows and carries the first visible row and trailing column into the preview.
+Pass the original text to `copy.material`. A custom `copy.write` receives that
+text and the rendered table HTML. Wrap the preview with `renderPreview` when
+a link can move to another view. Pass its `origin` along and call `onOpen`
+when that view takes focus. Use `Table` for sorting and row controls.
+
+Use `ReadingBlock` to keep a long reply within reading height. A string keeps
+its line breaks and wraps to the reading measure. Supply children for an
+already formatted reply. Tab reaches the block when its contents overflow,
+and Select All on the block selects just its contents. Use `focusMode="always"`
+for a focus destination or a reply that should be selectable even when short.
+For formatted source, pass `source` with the content ref and its exact text.
+Select All then targets that element. Copy keeps the final newline even when
+the browser drops it from the visible selection.
+
+Use `ScrollRegion` to keep a wide formula or a row of controls within the
+page. Set `focusMode="overflow"` to skip it in the tab order while it fits.
+The region keeps a focused child in view as the window changes size.
 
 [Document styles](src/document.css) define shared prose, tables and code.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and

@@ -23,6 +23,8 @@ func run(ctx context.Context) (err error) {
 		if servers == nil {
 			return errors.New("code intelligence: LSP_SERVERS must be an array")
 		}
+	} else {
+		servers = lsp.DefaultServers()
 	}
 	var prettierWorkspaces []string
 	if raw, configured := os.LookupEnv("PRETTIER_WORKSPACES"); configured {

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
@@ -179,21 +180,14 @@ func exitStatus(cmd *exec.Cmd, err error) (string, int) {
 	return err.Error(), noExitStatus
 }
 
-func (s *Registry) Launch(ctx context.Context, origin session.ShellOrigin, cwd, command string, timeout time.Duration, isolated bool) (*Shell, error) {
+func (s *Registry) Launch(ctx context.Context, origin session.ShellOrigin, directory session.Workspace, command string, timeout time.Duration, isolated bool) (*Shell, error) {
 	if cause := context.Cause(ctx); cause != nil {
 		return nil, cause
 	}
 	if timeout < 0 {
 		return nil, errors.New("shell: negative execution timeout")
 	}
-	treeIdentity := ""
-	if cwd != "" {
-		resolved, resolveErr := filesystem.CanonicalPath(cwd)
-		if resolveErr != nil {
-			return nil, fmt.Errorf("shell: resolve working tree %q: %w", cwd, resolveErr)
-		}
-		treeIdentity = resolved
-	}
+	cwd := directory.Path()
 	name, args, env, err := s.command(cwd, command, isolated)
 	if err != nil {
 		return nil, err
@@ -202,8 +196,11 @@ func (s *Registry) Launch(ctx context.Context, origin session.ShellOrigin, cwd, 
 	defer s.lifecycle.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := directoryid.Verify(directory); err != nil {
+		return nil, fmt.Errorf("shell: working directory is unavailable: %w", err)
+	}
 	sh := &Shell{
-		origin: origin, cwd: treeIdentity,
+		origin: origin, cwd: cwd,
 		done: make(chan struct{}),
 	}
 	if err := s.admitShellLocked(ctx, sh); err != nil {
@@ -407,9 +404,6 @@ func (s *Registry) StopWorkspace(root string) error {
 		return fmt.Errorf("shell: resolve workspace root %q: %w", root, err)
 	}
 	return s.stopMatching("for workspace "+strconv.Quote(root), func(sh *Shell) (bool, error) {
-		if sh.cwd == "" {
-			return false, nil
-		}
 		inside, err := filesystem.PathsOverlap(physicalRoot, sh.cwd)
 		if err != nil {
 			return false, fmt.Errorf("shell: compare workspace of %q: %w", sh.id, err)

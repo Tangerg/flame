@@ -10,6 +10,7 @@ import {
 } from "react";
 import { ChevronLeft, ChevronRight, X } from "@flame/icons/react";
 import { Button } from "./button";
+import { useFocusReturn } from "./focus";
 import {
   ImageViewport,
   isImageCameraTarget,
@@ -28,6 +29,48 @@ import { Icon, type IconGlyph } from "./font-scale";
 export interface ImagePreviewLabels extends ImageViewportLabels {
   close: string;
   description: string;
+}
+
+export interface GalleryLabels extends ImagePreviewLabels {
+  previous: string;
+  next: string;
+}
+
+export interface GalleryImage extends ImageSource {
+  readonly id: string;
+}
+
+export function useImageSelection(
+  images: readonly GalleryImage[],
+  labels: GalleryLabels | undefined,
+) {
+  const focus = useFocusReturn();
+  const [selected, setSelected] = useState<string>();
+  const index = images.findIndex((image) => image.id === selected);
+  const image = images[index];
+  if (selected !== undefined && !image) setSelected(undefined);
+  return {
+    show(id: string, origin: HTMLElement) {
+      focus.openedFrom(origin);
+      setSelected(id);
+    },
+    gallery: {
+      image,
+      label: image?.alt || image?.title || "",
+      open: !!image,
+      onOpenChange(open: boolean) {
+        if (!open) setSelected(undefined);
+      },
+      finalFocus: focus.finalFocus,
+      navigation: labels && {
+        index,
+        count: images.length,
+        previousLabel: labels.previous,
+        nextLabel: labels.next,
+        onIndexChange: (next: number) => setSelected(images[next]?.id),
+      },
+    },
+  };
 }
 
 const styles = stylex.create({

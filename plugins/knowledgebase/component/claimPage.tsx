@@ -89,7 +89,7 @@ export function ClaimPage({
       );
       return { claim, quotes };
     },
-    String(revision),
+    { subject: String(revision) },
   );
   const { claim, quotes = [] } = reading.value ?? {};
   if (refusalCode(reading.error) === "not_found")

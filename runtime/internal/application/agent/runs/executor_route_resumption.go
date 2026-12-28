@@ -130,7 +130,7 @@ func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executo
 		return nil, fmt.Errorf("runs: bind tools for Run %q: %w", opened.ID(), err)
 	}
 	reducer := newReducer(reducerConfig{
-		Opened: opened, WorkspaceCWD: r.spec.WorkspaceCWD, Isolated: r.spec.Isolated, Now: r.now,
+		Opened: opened, Workspace: r.spec.Workspace, Isolated: r.spec.Isolated, Now: r.now,
 	})
 	reducer.resume = binding
 	if r.spec.restoresSegments() {

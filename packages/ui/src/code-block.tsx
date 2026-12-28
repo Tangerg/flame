@@ -15,16 +15,9 @@ import {
 } from "react";
 import { ARTIFACT_SURFACE } from "./artifact-surface";
 import { CopyButton } from "./copy-button";
-import { isImeKey } from "./keyboard";
 import { presentCodeContent } from "./reading-text";
-import {
-  scrollReaderWithForeignSelection,
-  selectAllInReader,
-} from "./reader-selection";
-import {
-  scrollWithHorizontalArrow,
-  trackHorizontalScroll,
-} from "./scroll-region";
+import { selectAllInReader } from "./reader-selection";
+import { trackHorizontalScroll } from "./scroll-region";
 import { ScrollFrame } from "./scroll-frame";
 import {
   literalSourceStyles,
@@ -324,9 +317,6 @@ export function CodeBody({
           event,
           selectionContentRef.current ?? event.currentTarget,
         );
-        if (event.cancelable && !isImeKey(event.nativeEvent))
-          scrollWithHorizontalArrow(event);
-        scrollReaderWithForeignSelection(event, "both", "nearest");
       }}
       {...stylex.props(
         styles.code,

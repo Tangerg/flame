@@ -29,7 +29,7 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root session.Workspace, 
 	if insideGitMetadata(scope.physical) {
 		return workspaceapp.DirectoryPage{}, workspaceapp.ErrPathOutsideRoot
 	}
-	handle, err := openBoundRoot(scope.root)
+	handle, err := OpenRoot(scope.root)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("open directory root: %w", err)
 	}

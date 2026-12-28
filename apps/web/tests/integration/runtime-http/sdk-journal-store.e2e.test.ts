@@ -54,8 +54,8 @@ describe("SDK mutation journal Runtime ownership", () => {
   const original = useRuntimeFixture("journal-original", { packages });
   const replacement = useRuntimeFixture("journal-replacement", { packages });
 
-  function memoryBinding(runtime: typeof original): PluginCommandBinding {
-    const installation = runtime.initialManagedInstallation("memory");
+  async function memoryBinding(runtime: typeof original): Promise<PluginCommandBinding> {
+    const installation = await runtime.packageNamed("flame.memory");
     const component = installation.release.components.find(({ id }) => id === "memory")!;
     const source = operationBinding(installation, component)!;
     return { source, target: { scope: "installation", reference: source.installationId } };
@@ -65,7 +65,7 @@ describe("SDK mutation journal Runtime ownership", () => {
     const content = "Delivered separately from Memory invocation";
     const command = original.client.plugins.invoke(
       {
-        ...memoryBinding(original),
+        ...(await memoryBinding(original)),
         operation: METHODS.add,
         input: { scope: "user", cwd: "", content },
       },
@@ -139,8 +139,8 @@ describe("SDK mutation journal Runtime ownership", () => {
       const replaced = open(replacement);
       const reattached = open(original);
       try {
-        const originalBinding = memoryBinding(original);
-        const replacementBinding = memoryBinding(replacement);
+        const originalBinding = await memoryBinding(original);
+        const replacementBinding = await memoryBinding(replacement);
         const content = `Independent Memory receipts for ${name}.`;
         const input = {
           scope: "user",
@@ -178,7 +178,7 @@ describe("SDK mutation journal Runtime ownership", () => {
 
   it("preserves caller-chosen keys for commands with identical input", async () => {
     const namespace = original.discovery.scope;
-    const binding = { ...memoryBinding(original), operation: METHODS.add };
+    const binding = { ...(await memoryBinding(original)), operation: METHODS.add };
     const request: CallPluginRequest = {
       ...binding,
       input: {
@@ -344,7 +344,7 @@ describe("SDK mutation journal Runtime ownership", () => {
         "memory-preparation",
         { operation: METHODS.add, input },
         async () => {
-          const binding = memoryBinding(original);
+          const binding = await memoryBinding(original);
           selected = replacement;
           return binding;
         },

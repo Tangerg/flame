@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/samber/lo"
@@ -23,9 +24,9 @@ var (
 )
 
 type source interface {
-	Catalog(ctx context.Context, sessionID identity.SessionID, root string) ([]tool.Tool, error)
+	Catalog(ctx context.Context, sessionID identity.SessionID, root session.Workspace) ([]tool.Tool, error)
 	Offers(offered tool.Identity) bool
-	InvokeDiagnostic(ctx context.Context, root string, ref tool.Ref, arguments tool.Arguments) (tool.Result, error)
+	InvokeDiagnostic(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (tool.Result, error)
 }
 
 type switches interface {
@@ -45,7 +46,7 @@ func New(source source, switches switches, publish invalidation.Publish) (*Catal
 	return &Catalog{source: source, switches: switches, publish: publish}, nil
 }
 
-func (c *Catalog) List(ctx context.Context, sessionID identity.SessionID, root string) ([]tool.Tool, error) {
+func (c *Catalog) List(ctx context.Context, sessionID identity.SessionID, root session.Workspace) ([]tool.Tool, error) {
 	catalog, err := c.source.Catalog(ctx, sessionID, root)
 	if err != nil {
 		return nil, err
@@ -76,7 +77,7 @@ func (c *Catalog) SetEnabled(ctx context.Context, offered tool.Identity, enabled
 	return nil
 }
 
-func (c *Catalog) Invoke(ctx context.Context, root string, ref tool.Ref, arguments tool.Arguments) (tool.Result, error) {
+func (c *Catalog) Invoke(ctx context.Context, root session.Workspace, ref tool.Ref, arguments tool.Arguments) (tool.Result, error) {
 	if !ref.Diagnostic() {
 		return tool.Result{}, ErrDiagnosticForbidden
 	}

@@ -8,6 +8,7 @@ import {
   FormActions,
   FormField,
   FormRow,
+  InlineLiteral,
   isConcealed,
   isImeKey,
   Notice,
@@ -37,10 +38,9 @@ import {
   useRuntimeServiceStatus,
   type RuntimeServicePhase,
 } from "@/features/connection/public/serviceStatus";
-import { face, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const cp = stylex.create({
   form: { display: "grid", gap: layout.fieldGap, minWidth: 0 },
-  value: { overflowWrap: "anywhere" },
   details: {
     minWidth: "min(16rem, var(--available-width))",
     maxWidth: "min(28rem, var(--available-width))",
@@ -88,14 +88,19 @@ function RuntimeServiceStatus({
   const status =
     refusal ??
     (failure?.reason === "timeout" ? "settings.connection.status.timeout" : STATUS_KEY[phase]);
-  const facts: Fact[] = [[t("settings.connection.status.address"), <Literal>{endpoint}</Literal>]];
+  const facts: Fact[] = [
+    [t("settings.connection.status.address"), <InlineLiteral>{endpoint}</InlineLiteral>],
+  ];
   if (observation)
     facts.push(
       [
         t("settings.connection.status.server"),
-        <Literal>{`${observation.server.name} ${observation.server.version}`}</Literal>,
+        <InlineLiteral>{`${observation.server.name} ${observation.server.version}`}</InlineLiteral>,
       ],
-      [t("settings.connection.status.protocol"), <Literal>{observation.revision}</Literal>],
+      [
+        t("settings.connection.status.protocol"),
+        <InlineLiteral>{observation.revision}</InlineLiteral>,
+      ],
     );
   if (failure?.reason === "failed")
     facts.push([t("settings.connection.status.diagnostic"), failure.detail]);
@@ -137,14 +142,6 @@ function RuntimeServiceStatus({
         </>
       }
     />
-  );
-}
-
-function Literal({ children }: { children: string }) {
-  return (
-    <bdi dir="ltr" {...stylex.props(cp.value, face.mono)}>
-      {children}
-    </bdi>
   );
 }
 
@@ -469,7 +466,7 @@ export function ConnectionPane() {
         <PanelSection title={t("settings.connection.savedTitle")}>
           <RecordHeading
             title={profile.name}
-            description={<Literal>{profile.endpoint}</Literal>}
+            description={<InlineLiteral>{profile.endpoint}</InlineLiteral>}
             actions={
               <>
                 <Button
@@ -503,7 +500,9 @@ export function ConnectionPane() {
           />
           <Facts
             layout="rows"
-            values={[[t("settings.connection.store"), <Literal>{profile.store}</Literal>]]}
+            values={[
+              [t("settings.connection.store"), <InlineLiteral>{profile.store}</InlineLiteral>],
+            ]}
           />
         </PanelSection>
       )}

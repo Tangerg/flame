@@ -96,11 +96,7 @@ type runtimeSearchTools struct {
 	grep toolcontract.Tool
 }
 
-func newRuntimeSearchTools(cwd string, files workspaceadapter.FileBrowser) (runtimeSearchTools, error) {
-	root, err := (workspaceadapter.Resolver{}).Bind(cwd)
-	if err != nil {
-		return runtimeSearchTools{}, err
-	}
+func newRuntimeSearchTools(root session.Workspace, files workspaceadapter.FileBrowser) runtimeSearchTools {
 	glob := mustRuntimeSearchFunc(
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.Glob), Effect: toolcontract.EffectSafe,
@@ -123,10 +119,7 @@ func newRuntimeSearchTools(cwd string, files workspaceadapter.FileBrowser) (runt
 			return runtimeGrep(ctx, files, root, request)
 		},
 	)
-	return runtimeSearchTools{
-		glob: glob,
-		grep: grep,
-	}, nil
+	return runtimeSearchTools{glob: glob, grep: grep}
 }
 
 func mustRuntimeSearchFunc[Input, Output any](

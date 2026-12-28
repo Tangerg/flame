@@ -2,7 +2,9 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -14,6 +16,62 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
+
+func TestInstalledCodeIntelligenceFollowsTheDirectoryAtTheWorkspacePath(t *testing.T) {
+	if _, err := exec.LookPath("gopls"); err != nil {
+		t.Skip("gopls is not installed")
+	}
+	call := chat.ToolCall{ID: "symbols", Name: "codeintel_lsp", Arguments: `{"operation":"document_symbols","path":"main.go"}`}
+	var observed atomic.Value
+	cfg := testRuntimeConfig(t)
+	cfg.approvalMode = approval.ModeYolo
+	cfg.modelProviders = scriptedProviders{model: chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if result := toolResultNamed(request, call.Name); result != nil {
+			text, _ := result.Output.Text()
+			if result.IsError {
+				return nil, errors.New(text)
+			}
+			observed.Store(text)
+			return completedTextResponse("listed"), nil
+		}
+		return toolCallResponse(deferredToolCall(request, "discover", call)), nil
+	})}
+	r := poMCPOpen(t, cfg)
+	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "codeintel"))
+	r.awaitTools(installed.ID, onlyTool(call.Name))
+
+	root := filepath.Join(cfg.defaultWorkspacePath, "project")
+	symbols := func(name string) string {
+		t.Helper()
+		if err := os.Mkdir(root, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/workspace\n\ngo 1.23\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n\nfunc "+name+"() {}\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+			WorkspaceID: testWorkspaceID(t, r.api, root), Title: name,
+		}}, fixtureCommandKey("session-"+name)).(*protocol.SessionInfo)
+
+		observed.Store("")
+		runID := r.runText(session.ID, "List the document symbols.", fixtureCommandKey("symbols-"+name))
+		text := observed.Load().(string)
+		if !strings.Contains(text, name) {
+			t.Fatalf("Run %s in %s returned symbols %q", runID, name, text)
+		}
+		return text
+	}
+	symbols("FirstProject")
+	if err := os.Rename(root, filepath.Join(cfg.defaultWorkspacePath, "original")); err != nil {
+		t.Fatal(err)
+	}
+	if text := symbols("SecondProject"); strings.Contains(text, "FirstProject") {
+		t.Fatalf("symbols leaked from the moved workspace: %q", text)
+	}
+}
 
 func TestInstalledCodeIntelligenceFormatsThroughTheRuntimeFileOwner(t *testing.T) {
 	var target, observed atomic.Value

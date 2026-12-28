@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
 type scopeKey struct{}
@@ -22,9 +23,9 @@ type executionScope struct {
 
 // A new scope carries caller provenance through the parent context, but its
 // work belongs to no Run, also when a Run requested it.
-func WithSessionScope(ctx context.Context, sessionID identity.SessionID, workspace string) context.Context {
+func WithSessionScope(ctx context.Context, sessionID identity.SessionID, workspace session.Workspace) context.Context {
 	return context.WithValue(ctx, scopeKey{}, executionScope{
-		target: runs.ExecutionScope{SessionID: sessionID, CWD: workspace, WorkspaceCWD: workspace},
+		target: runs.ExecutionScope{SessionID: sessionID, Workspace: workspace},
 	})
 }
 
@@ -65,20 +66,6 @@ func ToolOutput(ctx context.Context) func(string) bool {
 
 func RunCapabilities(ctx context.Context) run.Capabilities {
 	return currentScope(ctx).capabilities.Clone()
-}
-
-func CWD(ctx context.Context) (string, bool) {
-	cwd := currentScope(ctx).target.CWD
-	return cwd, cwd != ""
-}
-
-func WorkspaceCWD(ctx context.Context) (string, bool) {
-	cwd := currentScope(ctx).target.WorkspaceCWD
-	return cwd, cwd != ""
-}
-
-func Isolated(ctx context.Context) bool {
-	return currentScope(ctx).target.Isolated()
 }
 
 func GoalIncarnationID(ctx context.Context) (goalref.IncarnationID, bool) {

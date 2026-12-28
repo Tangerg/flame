@@ -1,34 +1,22 @@
-import { useCallback, useRef, useState } from "react";
-import { type RefCallback } from "react";
+import { useCallback, useState, type RefCallback } from "react";
+
 function allowsScrolling(overflow: string): boolean {
   return overflow === "auto" || overflow === "scroll";
 }
 
 export function useScrollReach(
-  trackViewport?: (node: HTMLElement) => { measure(): void; disconnect(): void },
+  trackViewport?: (node: HTMLElement) => {
+    measure(): void;
+    disconnect(): void;
+  },
 ): {
   props: { ref: RefCallback<HTMLElement>; tabIndex: 0 | undefined };
   vertical: boolean;
 } {
-  const nodeRef = useRef<HTMLElement | null>(null);
   const [reach, setReach] = useState({ horizontal: false, vertical: false });
-
-  const measure = useCallback(() => {
-    const node = nodeRef.current;
-    if (!node) return;
-    const style = getComputedStyle(node);
-    const horizontal = allowsScrolling(style.overflowX) && node.scrollWidth > node.clientWidth + 1;
-    const vertical = allowsScrolling(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
-    setReach((prev) =>
-      prev.horizontal === horizontal && prev.vertical === vertical
-        ? prev
-        : { horizontal, vertical },
-    );
-  }, []);
 
   const ref = useCallback(
     (node: HTMLElement | null) => {
-      nodeRef.current = node;
       if (!node) return;
       // Tracking starts by reading layout, so it waits for the first post-layout notification
       // instead of forcing one while a streamed table mounts.
@@ -36,7 +24,19 @@ export function useScrollReach(
       const update = () => {
         if (tracking) tracking.measure();
         else tracking = trackViewport?.(node);
-        measure();
+
+        const style = getComputedStyle(node);
+        const horizontal =
+          allowsScrolling(style.overflowX) &&
+          node.scrollWidth > node.clientWidth + 1;
+        const vertical =
+          allowsScrolling(style.overflowY) &&
+          node.scrollHeight > node.clientHeight + 1;
+        setReach((prev) =>
+          prev.horizontal === horizontal && prev.vertical === vertical
+            ? prev
+            : { horizontal, vertical },
+        );
       };
       const observer = new ResizeObserver(update);
       const observe = () => {
@@ -49,7 +49,8 @@ export function useScrollReach(
         // Retire it immediately, but start new observations in the next frame.
         for (const { target, removedNodes } of changes) {
           if (target !== node) continue;
-          for (const child of removedNodes) if (child instanceof Element) observer.unobserve(child);
+          for (const child of removedNodes)
+            if (child instanceof Element) observer.unobserve(child);
         }
         if (frame !== undefined) return;
         frame = requestAnimationFrame(() => {
@@ -70,14 +71,16 @@ export function useScrollReach(
         observer.disconnect();
         content.disconnect();
         tracking?.disconnect();
-        if (nodeRef.current === node) nodeRef.current = null;
       };
     },
-    [measure, trackViewport],
+    [trackViewport],
   );
 
   return {
-    props: { ref, tabIndex: reach.horizontal || reach.vertical ? 0 : undefined },
+    props: {
+      ref,
+      tabIndex: reach.horizontal || reach.vertical ? 0 : undefined,
+    },
     vertical: reach.vertical,
   };
 }

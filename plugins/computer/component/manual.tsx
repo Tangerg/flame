@@ -27,7 +27,7 @@ function EngineGuide({ worker, view }: { worker: string; view: View }) {
     context,
     [],
     (signal) => operations.query(METHODS.context, {}, signal),
-    worker,
+    { subject: worker },
   );
   return (
     <>

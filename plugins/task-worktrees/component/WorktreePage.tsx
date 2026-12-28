@@ -10,6 +10,7 @@ import {
   type PatchReaderFile,
   Facts,
   Icon,
+  InlineLiteral,
   bequeathFocus,
   Metadata,
   Notice,
@@ -378,7 +379,7 @@ function WorktreeDetails({
                 {worktree.source.root.hostPath ?? worktree.source.root.label}
               </bdi>,
             ],
-            [t("base"), <code dir="ltr">{task.baseCommit}</code>],
+            [t("base"), <InlineLiteral>{task.baseCommit}</InlineLiteral>],
           ]}
         />
       </PanelSection>
