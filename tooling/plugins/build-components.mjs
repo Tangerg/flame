@@ -1,7 +1,11 @@
-import { access, readdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { glob } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { buildDeclaredComponent } from "./build.mjs";
+import {
+  buildDeclaredComponent,
+  pluginManifestName,
+  readBuildPlan,
+} from "./build.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -12,28 +16,19 @@ const { values } = parseArgs({
 if (values.project || values.resources) {
   if (!values.project || !values.resources)
     throw new Error("--project and --resources are used together");
-  await buildDeclaredComponent({
-    project: resolve(values.project),
-    resources: resolve(values.resources),
-  });
+  const plan = await readBuildPlan(resolve(values.project));
+  await buildDeclaredComponent(plan, resolve(values.resources));
 } else {
   // The UI lab imports compiled components from their source packages.
   const repository = join(import.meta.dirname, "../..");
   for (const parent of ["plugins", "examples/plugins/composition"]) {
     const directory = join(repository, parent);
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const project = join(directory, entry.name);
-      try {
-        await access(join(project, "component/component.tsx"));
-      } catch (error) {
-        if (error.code === "ENOENT") continue;
-        throw error;
-      }
-      await buildDeclaredComponent({
-        project,
-        resources: join(project, "package"),
-      });
+    for await (const file of glob(`*/package/${pluginManifestName}`, {
+      cwd: directory,
+    })) {
+      const project = dirname(dirname(join(directory, file)));
+      const plan = await readBuildPlan(project);
+      await buildDeclaredComponent(plan, plan.resources);
     }
   }
 }

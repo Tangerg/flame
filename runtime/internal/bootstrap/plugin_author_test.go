@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"net"
 	"os"
@@ -73,11 +71,6 @@ func preparePluginFixtures(ctx context.Context, directory string) error {
 
 func copyProjectPackage(ctx context.Context, project, destination string) error {
 	if err := os.CopyFS(destination, os.DirFS(filepath.Join(project, "package"))); err != nil {
-		return err
-	}
-	if _, err := os.Stat(filepath.Join(project, "component", "component.tsx")); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	} else if err != nil {
 		return err
 	}
 	_, file, _, _ := goruntime.Caller(0)

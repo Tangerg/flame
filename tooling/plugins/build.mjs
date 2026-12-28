@@ -123,13 +123,18 @@ export async function readBuildPlan(source) {
   const declaration = declarationPath
     ? await readDeclaration(declarationPath)
     : {};
-  const { backend } = declaration;
+  const inputs = {};
+  const { backend, components } = declaration;
   if (backend !== undefined) {
-    const module = resourcePath(backend?.entry).endsWith(".mjs");
-    if (backend.runtime !== "native" && !(backend.runtime === "node" && module))
+    const entry = resourcePath(backend?.entry);
+    if (backend.runtime === "node" && entry.endsWith(".mjs"))
+      inputs.backend = join(source, entry.slice(0, -4) + ".ts");
+    else if (backend.runtime !== "native")
       throw new Error("a backend is a native executable or a Node module");
   }
-  return { resources, manifest, declaration };
+  if (components?.length)
+    inputs.component = join(source, "component/component.tsx");
+  return { resources, manifest, declaration, inputs };
 }
 
 export const isNative = ({ declaration }) =>
@@ -162,20 +167,17 @@ async function buildNativeBackend(entry, { source, output, os, arch }) {
   );
 }
 
-async function buildNodeBackend(entry, { source, output }) {
-  const { buildBackend } = await import("@flame/plugin-build/backend");
-  await buildBackend({
-    project: source,
-    input: entry.slice(0, -4) + ".ts",
-    directory: dirname(join(output, entry)),
-    entryFileName: basename(entry),
-  });
-}
-
-async function buildDeclaredBackend(declaration, options) {
+async function buildDeclaredBackend({ declaration, inputs }, options) {
   const { backend } = declaration;
-  if (backend.runtime === "node")
-    return buildNodeBackend(backend.entry, options);
+  if (inputs.backend) {
+    const { buildBackend } = await import("@flame/plugin-build/backend");
+    return buildBackend({
+      project: options.source,
+      input: inputs.backend,
+      directory: dirname(join(options.output, backend.entry)),
+      entryFileName: basename(backend.entry),
+    });
+  }
   if (options.os !== "windows")
     return buildNativeBackend(backend.entry, options);
   const entry = `${backend.entry}.exe`;
@@ -190,16 +192,19 @@ async function buildDeclaredBackend(declaration, options) {
 
 // Release builds compile the declared component from source; packages never
 // carry a prebuilt copy.
-export async function buildDeclaredComponent({ project, resources }) {
-  const plan = await readBuildPlan(project);
-  const components = plan.declaration.components ?? [];
+export async function buildDeclaredComponent(
+  { declaration, inputs },
+  resources,
+) {
+  if (!inputs.component) return;
+  const { components } = declaration;
   const entries = new Set(components.map(({ entry }) => entry));
   if (entries.size !== 1)
     throw new Error("component contributions must share one declared entry");
   const [entry] = entries;
   const { buildComponent } = await import("@flame/plugin-build/component");
   await buildComponent({
-    input: join(project, "component/component.tsx"),
+    input: inputs.component,
     output: await resolvePackageResource(resources, entry),
     expectedExports: components.map((component) => component.export),
   });
@@ -268,10 +273,8 @@ export async function buildPlugin(options) {
   await mkdir(output);
   try {
     await cp(join(source, "package"), output, { recursive: true });
-    if (plan.declaration.components?.length)
-      await buildDeclaredComponent({ project: source, resources: output });
-    if (plan.declaration.backend)
-      await buildDeclaredBackend(plan.declaration, options);
+    await buildDeclaredComponent(plan, output);
+    if (plan.declaration.backend) await buildDeclaredBackend(plan, options);
     if (archive) await mkdir(archives, { recursive: true });
     const { stdout } = await runPackageTool(packageTool, packageArgs, source);
     return stdout;

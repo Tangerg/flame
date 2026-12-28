@@ -32,7 +32,7 @@ async function exists(path) {
   }
 }
 
-async function contractSources(project, plan) {
+export async function contractSources(project, plan) {
   const { backend, components, contributions = [] } = plan.declaration;
   if (contributions.length && !backend)
     throw new Error("contract contributions require a declared backend");

@@ -51,6 +51,11 @@ to create a project in a new absolute directory. The
 | Go | The author's module, generator tools, vendor tree and SDK dependency at the commit's pseudo-version |
 | TypeScript | The compiler, SDK and UI packages as needed, a project lock and host binaries for `flame-sdk` and `pluginpack` |
 
+The release plan identifies the backend and component sources. Those sources
+and the declared TypeScript contracts remain production entry points even
+when tests import them. The exporter puts packages used only by tests and
+their helpers in `devDependencies`.
+
 Use a Go module path outside the Flame namespace. The exporter rewrites the
 author's imports and leaves public contract identities intact. The
 [module proxy](../../tooling/moduleproxy) packages `sdk/go` from the frozen
