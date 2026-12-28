@@ -116,7 +116,7 @@ func openrpcMethodFor(meta delivery.MethodMeta, set *schemaSet) openrpcMethod {
 		Capabilities:   capabilityRowsFor(meta),
 		RequestFrame:   set.requestFrame(requestFrame),
 	}
-	for _, field := range protocol.WireFields(meta.Params) {
+	for field := range protocol.WireFields(meta.Params) {
 		method.Params = append(method.Params, openrpcParam{
 			Name:     field.Name,
 			Required: !field.Optional,

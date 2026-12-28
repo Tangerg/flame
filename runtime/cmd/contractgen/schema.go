@@ -221,11 +221,11 @@ func (s *schemaSet) reserve(t reflect.Type, body *wiregen.Schema) {
 
 func (s *schemaSet) object(t reflect.Type, collections map[reflect.Type]bool) *wiregen.Schema {
 	out := &wiregen.Schema{Type: wiregen.SchemaTypeObject, Properties: make(map[string]any), UnevaluatedProps: new(false)}
-	for _, owner := range protocol.WireEmbeds(t) {
+	for owner := range protocol.WireEmbeds(t) {
 		s.defineEmbedded(owner)
 	}
 	constraints, rules := s.rulesFor(t)
-	for _, field := range protocol.WireFields(t) {
+	for field := range protocol.WireFields(t) {
 		node := s.walkAdmitted(field.Type, collections)
 		if node.Ref == "" {
 			for _, constraint := range constraints {
@@ -266,7 +266,7 @@ func (s *schemaSet) object(t reflect.Type, collections map[reflect.Type]bool) *w
 func (s *schemaSet) rulesFor(t reflect.Type) ([]dispatch.FieldConstraint, []dispatch.ConditionalRule) {
 	var fields []dispatch.FieldConstraint
 	var rules []dispatch.ConditionalRule
-	for _, owner := range append([]reflect.Type{t}, protocol.WireEmbeds(t)...) {
+	for _, owner := range slices.AppendSeq([]reflect.Type{t}, protocol.WireEmbeds(t)) {
 		fields = append(fields, s.values[owner]...)
 		rules = append(rules, s.constraints[owner]...)
 	}

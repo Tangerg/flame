@@ -7,6 +7,28 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func TestSessionCreationReplayAfterReusingTheRequestBuffer(t *testing.T) {
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	buffer := []byte(`{"title":"First","isolated":false}`)
+	var request protocol.CreateSessionRequest
+	members, err := protocol.DecodeRequest(buffer, &request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := fixtureCommandKey("create")
+	created := r.must(delivery.SessionsCreate, request, key).(*protocol.SessionInfo)
+	copy(buffer, `{"title":"Other","isolated":false}`)
+	original, err := members.CanonicalDocument()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := r.Endpoint().InvokeWire(t.Context(), delivery.SessionsCreate, original.Bytes(), protocol.CommandOptions{IdempotencyKey: key})
+	replayed, err := result.Response[*protocol.SessionInfo](string(delivery.SessionsCreate))
+	if err != nil || replayed.ID != created.ID || replayed.Title != "First" {
+		t.Fatalf("replay after buffer reuse: %+v, %v", replayed, err)
+	}
+}
+
 func TestSessionCatalogContinuesAfterFavoriteWithLiteralSearch(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	project := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Session catalog"}, fixtureCommandKey("catalog-project")).(*protocol.Project)

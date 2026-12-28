@@ -183,7 +183,7 @@ func (m MethodMeta) ProblemTypes() []string {
 	if m.Pagination != paginationNone {
 		problems = append(problems, protocol.ErrCursorInvalid.Code(), protocol.ErrCursorExpired.Code(), protocol.ErrAccessChanged.Code())
 	}
-	for _, field := range protocol.WireFields(m.Params) {
+	for field := range protocol.WireFields(m.Params) {
 		switch field.Name {
 		case "version":
 			// A query may select a historical version. Commands compare it.

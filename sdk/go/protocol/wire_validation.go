@@ -77,11 +77,10 @@ func validateWireValue(value reflect.Value, path jsontext.Pointer, members WireM
 
 	switch value.Kind() {
 	case reflect.Struct:
-		for _, field := range WireFields(value.Type()) {
-			if object.present(field.Name) {
-				child := field.value(value)
-				name := path.AppendToken(field.Name)
-				fields = append(fields, validateWireValue(child, name, members)...)
+		for _, field := range mustWireLayout(value.Type()).fields {
+			name := path.AppendToken(field.Name)
+			if members.Has(name) {
+				fields = append(fields, validateWireValue(field.value(value), name, members)...)
 			}
 		}
 	case reflect.Slice, reflect.Array:

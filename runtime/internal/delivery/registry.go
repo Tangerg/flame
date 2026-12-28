@@ -194,7 +194,7 @@ func paginationOf(params, result reflect.Type) (PaginationKind, error) {
 	if !page && hasCursor {
 		// A summary may contain one required page alongside totals. Its cursor
 		// belongs to that collection, not to the summary itself.
-		for _, field := range protocol.WireFields(result) {
+		for field := range protocol.WireFields(result) {
 			if field.Optional || field.Type.Kind() != reflect.Struct {
 				continue
 			}
