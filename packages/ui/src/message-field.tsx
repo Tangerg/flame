@@ -1,20 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
-import { ArrowUp, Stop } from "@flame/icons/react";
-import { useCallback, useRef, type Ref } from "react";
-import { handoffFocus } from "./focus";
-import { Icon } from "./font-scale";
+import { DraftActions } from "./draft-actions";
+import { useRef, type Ref } from "react";
 import { isImeKey } from "./keyboard";
 import { useSharedRef } from "./shared-ref";
-import {
-  color,
-  corner,
-  leading,
-  motion,
-  radius,
-  space,
-  type,
-} from "./tokens.stylex";
-import { Tooltip } from "./tooltip";
+import { color, leading, motion, radius, space, type } from "./tokens.stylex";
 
 const forcedColors = "@media (forced-colors: active)";
 
@@ -108,10 +97,6 @@ export function MessageField({
   const own = useRef<HTMLTextAreaElement>(null);
   const field = useSharedRef(own, ref);
   const isReady = !stop && !isHeld && !isPending && value.trim() !== "";
-  // Its button changes with what can be done; the one with the focus leaves it to the field.
-  const release = useCallback((slot: HTMLSpanElement | null) => {
-    if (slot) return () => void handoffFocus(slot, own.current);
-  }, []);
   return (
     <div
       data-slot="message-field"
@@ -143,24 +128,23 @@ export function MessageField({
         }}
         {...stylex.props(styles.field, type.uiMd)}
       />
-      {/* A press that starts on Stop must not end on Send. */}
-      <span key={stop ? "stop" : "send"} ref={release}>
-        <Tooltip.Button
-          aria-label={stop ? stop.label : sendLabel}
-          variant={
-            (stop ? !stop.isAside : isReady || isPending)
-              ? "primary"
-              : "tertiary"
+      <DraftActions
+        send={{
+          label: sendLabel,
+          disabled: !isReady,
+          isPending,
+          onClick: onSend,
+        }}
+        stop={
+          stop && {
+            label: stop.label,
+            isPending: stop.isPending,
+            isAside: stop.isAside,
+            onClick: stop.onStop,
           }
-          isIconOnly
-          disabled={!stop && !isReady}
-          isPending={stop ? stop.isPending : isPending}
-          onClick={stop ? stop.onStop : onSend}
-          {...stylex.props(corner.pill)}
-        >
-          <Icon glyph={stop ? Stop : ArrowUp} />
-        </Tooltip.Button>
-      </span>
+        }
+        onFocusExit={() => own.current?.focus({ preventScroll: true })}
+      />
     </div>
   );
 }

@@ -25,7 +25,9 @@ const styles = stylex.create({
     flexWrap: {
       default: "nowrap",
       [compactComposer]: { ":has([data-composer-goal])": "wrap" },
-      "@container composer (max-width: 540px)": { ":has([data-composer-steer])": "wrap" },
+      "@container composer (max-width: 540px)": {
+        ":has([data-slot=draft-actions][data-follow-up])": "wrap",
+      },
     },
     alignItems: "center",
     flexShrink: 0,

@@ -1385,6 +1385,30 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationConversation").then((module) => ({ default: module.SentMessageExample })),
   },
   {
+    id: "draft-actions",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "DraftActions", "zh-CN": "草稿操作 DraftActions" },
+    summary: {
+      en: "Send, add to work in progress or stop without losing the next draft.",
+      "zh-CN": "发送、补充内容或停止，保留下一条草稿。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/draft-actions.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [
+      views.plain,
+      views.running,
+      views.followUp,
+      views.pending,
+      views.disabled,
+      views.chooseTarget,
+    ],
+    load: () =>
+      import("./foundationDraft").then((module) => ({ default: module.DraftActionsExample })),
+  },
+  {
     id: "message-field",
     kind: "component",
     panel: "foundation",

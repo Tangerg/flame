@@ -161,6 +161,7 @@ promise settles.
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
 | Inspect a screenshot or browse images          | `ImageGallery`                                                                                        | Grouping, selection, captions, action and return focus                                  |
+| Send, add to a reply or stop work              | `DraftActions`                                                                                        | Commands, readiness, shortcuts and how to return to the draft                           |
 | Talk with an agent                             | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
 | Attach a file or a passage                     | `AttachmentChip`                                                                                      | Name, icon, preview, destination and removal                                            |
 | Group pictures and named attachments           | `AttachmentTray` with `AttachmentImage` and `AttachmentChip`                                          | Stable IDs, pictures, content, localized actions and announcements                      |
@@ -700,6 +701,15 @@ When the message already owns a gallery that includes inline images,
 pass its trigger as `content` with `picture: true`. Use `AttachmentImage`
 for a full image, a small preview or a square tile. Keep image validation,
 alternative text, read failures and download policy with the caller.
+
+A `MessageField` includes `DraftActions`. For a custom editor, pass
+`DraftActions` its `send` command and an `onFocusExit` callback that puts
+focus back in the editor. A `dialogIcon` means the next step is a choice
+in a dialog. Use `descriptionId` to point to a reason sending is blocked.
+While work is running, provide `stop`. Its optional `followUp` gives the
+send command a short visible label and a full name for adding to the current
+work. The stop button stays separate. Switching actions retires the old
+button so a press cannot carry over to the new one.
 
 The dock holds what waits for the reader over a `MessageField`. A `Notice`
 directly in the dock shares its background and keeps its action alongside

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, fontSize, leading, motion, space, surface, weight } from "@flame/ui/tokens.stylex";
+import { color, fontSize, leading, space, surface, weight } from "@flame/ui/tokens.stylex";
 
 export const composerStyles = stylex.create({
   surface: { maxHeight: "var(--composer-surface-limit, none)" },
@@ -22,25 +22,6 @@ export const composerStyles = stylex.create({
   editor: { minHeight: "1.5lh", maxHeight: "6lh" },
   cornerAction: {
     "--button-radius": "var(--shape-pill)",
-  },
-  runActions: { display: "flex", flexShrink: 0, alignItems: "center" },
-  steerSlot: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 0fr)",
-    opacity: 0,
-    transitionProperty: "grid-template-columns, opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
-  },
-  steerOpen: { gridTemplateColumns: "minmax(0, 1fr)", opacity: 1 },
-  steerClip: { display: "flex", overflow: "clip", overflowClipMargin: space.s1 },
-  steerAction: {
-    flexShrink: 0,
-    maxWidth: "none",
-    gap: space.s1,
-    paddingInline: space.s3,
-    marginInlineEnd: space.s2,
-    whiteSpace: "nowrap",
   },
   warning: {
     flexShrink: 0,

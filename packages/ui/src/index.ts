@@ -1,3 +1,8 @@
+export {
+  DraftActions,
+  type DraftActionsProps,
+  type DraftAction,
+} from "./draft-actions";
 export { ToolButton, type ToolButtonProps } from "./tool-button";
 export { ModeMenu, type ModeMenuProps, type ModeOption } from "./mode-menu";
 export { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";

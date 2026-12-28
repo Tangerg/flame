@@ -2,7 +2,6 @@ import { Alert } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import {
-  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -12,7 +11,7 @@ import {
 } from "react";
 import { Button } from "./button";
 import { useContentVisible } from "./content-visibility";
-import { handoffFocus } from "./focus";
+import { useFocusExit, handoffFocus } from "./focus";
 import { Icon, type IconGlyph } from "./font-scale";
 import { useNoticeActionFocus, type NoticeCommand } from "./notice";
 import { ScrollRegion } from "./scroll-region";
@@ -127,18 +126,10 @@ interface RowProps {
 function Fold({ children, onFocusExit }: Omit<RowProps, "shown">) {
   const present = useIsPresent();
   const still = useMotionDisabled();
-  const onExit = useRef(onFocusExit);
-  useLayoutEffect(() => {
-    onExit.current = onFocusExit;
-  }, [onFocusExit]);
-  const retainFocus = useCallback((row: HTMLDivElement | null) => {
-    if (!row) return;
-    return () => {
-      if (!row.contains(row.ownerDocument.activeElement)) return;
-      onExit.current?.();
-      handoffFocus(row, row.closest<HTMLElement>('[data-slot="notice-tray"]'));
-    };
-  }, []);
+  const retainFocus = useFocusExit((row) => {
+    onFocusExit?.();
+    handoffFocus(row, row.closest<HTMLElement>('[data-slot="notice-tray"]'));
+  });
 
   return (
     <motion.div

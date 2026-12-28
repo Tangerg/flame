@@ -1,4 +1,10 @@
-import { useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type MouseEvent,
+} from "react";
 
 // Hidden, inert and aria-hidden subtrees are not presented to every user, so
 // focus must never land in one.
@@ -30,6 +36,20 @@ export function handoffFocus(
     return false;
   target.focus({ preventScroll: true });
   return target.ownerDocument.activeElement === target;
+}
+
+export function useFocusExit(onExit: (from: HTMLElement) => void) {
+  const current = useRef(onExit);
+  useLayoutEffect(() => {
+    current.current = onExit;
+  }, [onExit]);
+  return useCallback((from: HTMLElement | null) => {
+    if (!from) return;
+    return () => {
+      if (from.contains(from.ownerDocument.activeElement))
+        current.current(from);
+    };
+  }, []);
 }
 
 export function useDialogButtonFocus(blocked: boolean) {
