@@ -85,7 +85,7 @@ func NewSegments(deps SegmentDependencies) (*Segments, error) {
 	}
 	return &Segments{
 		registry: registry{
-			runs:          make(map[identity.RunID]liveSegment),
+			owners:        make(map[identity.RunID]*runTreeOwner),
 			cancellations: make(map[identity.RunID]*runCancellation),
 		},
 		observations: deps.Observations,

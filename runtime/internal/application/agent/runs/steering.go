@@ -59,35 +59,56 @@ func (c *Coordinator) Steer(ctx context.Context, cmd SteerCommand) (identity.Ite
 	if err := cmd.Identity.Validate(); err != nil {
 		return identity.ItemID{}, err
 	}
-	live, _, err := c.segments.addressLiveSegment(ctx, cmd.RunID, cmd.ExpectedSegmentID)
+	executor, err := c.segments.steerTarget(ctx, cmd.RunID, cmd.ExpectedSegmentID)
 	if err != nil {
 		return identity.ItemID{}, err
-	}
-	if err := live.owner.awaitActivation(ctx); err != nil {
-		return identity.ItemID{}, err
-	}
-	live, durable, err := c.segments.addressLiveSegment(ctx, cmd.RunID, cmd.ExpectedSegmentID)
-	if err != nil {
-		return identity.ItemID{}, err
-	}
-	rec := live.record
-	if c.segments.ControlState(durable).Stopping {
-		return identity.ItemID{}, ErrRunStopping
 	}
 	binding := SteerCommandBinding{
-		CommandIdentity: cmd.Identity, SessionID: durable.SessionID(), RunID: durable.ID(), SegmentID: cmd.ExpectedSegmentID,
+		CommandIdentity: cmd.Identity, SessionID: executor.SessionID, RunID: cmd.RunID, SegmentID: cmd.ExpectedSegmentID,
 	}
 	prepared, err := binding.Prepare(cmd.Input)
 	if err != nil {
 		return identity.ItemID{}, err
 	}
-	itemID, err := c.steering.SubmitSteer(ctx, ExecutorRef{SessionID: durable.SessionID(), ExecutorID: rec.ExecutorID}, prepared)
+	itemID, err := c.steering.SubmitSteer(ctx, executor, prepared)
 	if err != nil {
 		if errors.Is(err, ErrExecutorNotLive) {
 			return identity.ItemID{}, fmt.Errorf("%w: %w", ErrRunFinished, err)
 		}
 		return identity.ItemID{}, err
 	}
-	c.segments.publications.publishView(durable.SessionID())
+	c.segments.publications.publishView(executor.SessionID)
 	return itemID, nil
+}
+
+func (c *Segments) steerTarget(ctx context.Context, runID identity.RunID, segmentID identity.SegmentID) (ExecutorRef, error) {
+	// Keep the addressed owner even if the pump retires it during the read.
+	// The Run may have parked or ended while activation was in progress.
+	owner := c.registry.owner(runID)
+	addressed := owner != nil && owner.segmentID == segmentID
+	var executor *ExecutorRef
+	if addressed {
+		var err error
+		executor, err = owner.activation.wait(ctx)
+		if err != nil {
+			return ExecutorRef{}, err
+		}
+	}
+	current, found, err := c.runs.Run(ctx, runID)
+	if err != nil {
+		return ExecutorRef{}, fmt.Errorf("runs: read run %q: %w", runID, err)
+	}
+	if !found {
+		return ExecutorRef{}, ErrRunNotFound
+	}
+	if err := RequireRunningSegment(current, segmentID); err != nil {
+		return ExecutorRef{}, err
+	}
+	if !addressed {
+		return ExecutorRef{}, fmt.Errorf("%w: %q", ErrSegmentRecovering, segmentID)
+	}
+	if executor == nil || c.ControlState(current).Stopping {
+		return ExecutorRef{}, ErrRunStopping
+	}
+	return *executor, nil
 }

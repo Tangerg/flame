@@ -18,7 +18,7 @@ func (c *Cancellations) ReviveAcceptedSubtreeCancellations(ctx context.Context) 
 		return err
 	}
 	for _, value := range accepted {
-		if _, live := c.segments.registry.Running(value.RootRunID()); live {
+		if c.segments.registry.owner(value.RootRunID()) != nil {
 			continue
 		}
 		err := c.reviveAcceptedSubtreeCancellation(ctx, value)

@@ -21,7 +21,7 @@ func (c *Coordinator) ReviveAcceptedContinuations(ctx context.Context) (bool, er
 	}
 	var pending bool
 	for _, value := range accepted {
-		if _, live := c.segments.registry.Running(value.RootRunID()); live {
+		if c.segments.registry.owner(value.RootRunID()) != nil {
 			continue
 		}
 		err := c.reviveAcceptedContinuation(ctx, value.SessionID, value.RootRunID())
