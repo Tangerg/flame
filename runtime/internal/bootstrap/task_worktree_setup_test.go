@@ -3,11 +3,9 @@ package bootstrap
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -27,11 +25,11 @@ type heldTaskSetup struct {
 	requests    sync.WaitGroup
 }
 
-func holdTaskSetup(t *testing.T, r *poMCPRuntime, request protocol.CreateTaskRequest, git func(...string) string, key string) *heldTaskSetup {
+func holdTaskSetup(t *testing.T, r *poMCPRuntime, request protocol.CreateTaskRequest, existing *protocol.TaskTree, key string) *heldTaskSetup {
 	t.Helper()
-	const readyFile = "setup-ready"
 	const releaseFile = "release-setup"
-	request.Setup = fmt.Sprintf("printf ready > %[1]s; while [ ! -f %[2]s ]; do sleep 0.05 || exit; done", readyFile, releaseFile)
+	parent := filepath.Dir(testWorkspace(t, r.api, existing.WorkspaceID).Root.HostPath)
+	request.Setup = "mkfifo " + releaseFile + " && read -r release < " + releaseFile
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	setup := &heldTaskSetup{request: request, key: key, ctx: ctx, cancel: cancel, result: make(chan protocol.OperationResult, 1)}
 	t.Cleanup(func() {
@@ -47,13 +45,18 @@ func holdTaskSetup(t *testing.T, r *poMCPRuntime, request protocol.CreateTaskReq
 	poll := time.NewTicker(10 * time.Millisecond)
 	defer poll.Stop()
 	for {
-		for field := range strings.SplitSeq(git("worktree", "list", "--porcelain", "-z"), "\x00") {
-			checkout, found := strings.CutPrefix(field, "worktree ")
-			if !found {
+		// Only setup creates this pipe. Listing Git worktrees can race a partial registration.
+		entries, err := os.ReadDir(parent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() {
 				continue
 			}
-			if _, err := os.Stat(filepath.Join(checkout, readyFile)); err == nil {
-				setup.releasePath = filepath.Join(checkout, releaseFile)
+			path := filepath.Join(parent, entry.Name(), releaseFile)
+			if _, err := os.Stat(path); err == nil {
+				setup.releasePath = path
 				return setup
 			} else if !errors.Is(err, os.ErrNotExist) {
 				t.Fatal(err)
@@ -82,7 +85,7 @@ func TestTaskWorktreeSetupKeepsOtherTasksAvailable(t *testing.T) {
 	request := taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", "")
 	existing := r.must(delivery.TaskWorktreesCreate, request, fixtureCommandKey("existing-task")).(*protocol.TaskTree)
 
-	setup := holdTaskSetup(t, r, request, git, fixtureCommandKey("task-with-held-setup"))
+	setup := holdTaskSetup(t, r, request, existing, fixtureCommandKey("task-with-held-setup"))
 
 	listCtx, cancelList := context.WithTimeout(setup.ctx, 5*time.Second)
 	defer cancelList()
@@ -116,7 +119,16 @@ func TestTaskWorktreeSetupKeepsOtherTasksAvailable(t *testing.T) {
 		t.Fatalf("task preparation changed the source checkout: %q", status)
 	}
 
-	if err := os.WriteFile(setup.releasePath, nil, 0o600); err != nil {
+	pipe, err := os.OpenFile(setup.releasePath, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := pipe.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := pipe.WriteString("continue\n"); err != nil {
 		t.Fatal(err)
 	}
 	result := <-setup.result
@@ -147,7 +159,7 @@ func TestTaskWorktreeCreateRecoversReceiptAfterSetupCancellation(t *testing.T) {
 
 	request := taskCreation(t, r, testWorkspaceID(t, r.api, source), "target", "")
 	existing := r.must(delivery.TaskWorktreesCreate, request, fixtureCommandKey("existing-task")).(*protocol.TaskTree)
-	setup := holdTaskSetup(t, r, request, git, "task-with-canceled-setup")
+	setup := holdTaskSetup(t, r, request, existing, "task-with-canceled-setup")
 	setup.cancel()
 	result := <-setup.result
 	if !errors.Is(result.Failure, protocol.ErrCommandProcessing) || result.Receipt == nil || result.Receipt.Key != setup.key {
