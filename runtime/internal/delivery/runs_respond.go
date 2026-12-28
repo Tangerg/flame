@@ -18,20 +18,10 @@ import (
 	"github.com/Tangerg/flame/sdk/go/question"
 )
 
-func (s *Handler) RespondRun(ctx context.Context, in protocol.RespondRunRequest) (*protocol.Responded, error) {
+func (s *Handler) admitResponse(ctx context.Context, in protocol.RespondRunRequest, intent runs.CommandIdentity) error {
 	if in.HistoryID == "" || in.Condition == "" {
-		return nil, protocol.ErrInvalidParams
+		return protocol.ErrInvalidParams
 	}
-	evidence, err := s.admitRunCommand(ctx, runs.CommandResumeOpening, func(command *runs.CommandIdentity) error {
-		return s.respond(ctx, in, command)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return responseAdmission(evidence)
-}
-
-func (s *Handler) respond(ctx context.Context, in protocol.RespondRunRequest, command *runs.CommandIdentity) error {
 	input, err := s.decodeRunInput(ctx, in.Input)
 	if err != nil {
 		return err
@@ -70,7 +60,7 @@ func (s *Handler) respond(ctx context.Context, in protocol.RespondRunRequest, co
 		responses = append(responses, response)
 	}
 	err = s.runs.Resume(ctx, runs.ResumeCommand{SessionID: set.Root.SessionID(), HistoryID: in.HistoryID, SetVersion: set.Root.RequestVersion,
-		RunID: set.Root.ID(), Responses: responses, Acceptance: command, Input: input, CallerCapabilities: caller})
+		RunID: set.Root.ID(), Responses: responses, Acceptance: &intent, Input: input, CallerCapabilities: caller})
 	return responseError(err)
 }
 
@@ -191,7 +181,7 @@ func responseAdmission(record operation.CommandEvidence) (*protocol.Responded, e
 		if err != nil {
 			return nil, err
 		}
-		result.Delivery = &input
+		result.Delivery = input
 	}
 	return result, nil
 }

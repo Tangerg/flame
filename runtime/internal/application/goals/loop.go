@@ -439,7 +439,7 @@ func (d *Driver) settleOwned(ctx context.Context, current *goal.Goal) (runSettle
 func (d *Driver) cancelRun(ctx context.Context, runID identity.RunID) error {
 	cancelCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), goalRunCleanupTimeout)
 	defer cancel()
-	_, err := d.cancellations.Cancel(cancelCtx, runID, "", goalRunCleanupTimeout)
+	err := d.cancellations.Cancel(cancelCtx, runID)
 	if errors.Is(err, runs.ErrRunNotFound) {
 		return nil
 	}

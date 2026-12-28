@@ -1,6 +1,9 @@
 package delivery
 
-import "github.com/Tangerg/flame/sdk/go/protocol"
+import (
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+)
 
 const (
 	RunsStart   Name = "runs.start"
@@ -22,7 +25,7 @@ func registerRuns(registry *Registry) {
 			protocol.ErrTriggerBlocked, protocol.ErrIdentityConflict, protocol.ErrHooksInvalid,
 			protocol.ErrPluginRefused,
 		},
-	}, (*Handler).StartRun)
+	}, runs.CommandStartOpening, immediate((*Handler).admitStart), startAdmission)
 
 	registry.runCommand(MethodMeta{
 		Name: RunsRespond, GoName: "RespondRun",
@@ -34,13 +37,13 @@ func registerRuns(registry *Registry) {
 			protocol.ErrAnswerInvalid, protocol.ErrRequestClosed, protocol.ErrProposalChanged,
 			protocol.ErrRuleConflict, protocol.ErrInputInvalid,
 		},
-	}, (*Handler).RespondRun)
+	}, runs.CommandResumeOpening, immediate((*Handler).admitResponse), responseAdmission)
 
 	registry.runCommand(MethodMeta{
 		Name: RunsCancel, GoName: "CancelRun",
 		Acknowledgement: []AcknowledgementMatch{{Request: "runId", Result: "runId", Compare: AcknowledgementEcho}},
 		Errors:          []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrCapabilityUnavailable},
-	}, (*Handler).CancelRun)
+	}, runs.CommandCancellation, (*Handler).acceptCancellation, cancelAdmission)
 
 	registry.runCommand(MethodMeta{
 		Name: RunsSteer, GoName: "SteerRun",
@@ -50,7 +53,7 @@ func registerRuns(registry *Registry) {
 			protocol.ErrCapabilityUnavailable, protocol.ErrRunWaiting, protocol.ErrRunFinished,
 			protocol.ErrRunStopping, protocol.ErrInputInvalid,
 		},
-	}, (*Handler).SteerRun)
+	}, runs.CommandSteerInput, immediate((*Handler).admitSteer), inputAdmission)
 
 	registry.query(MethodMeta{
 		Name: RunsGet, GoName: "GetRun",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -11,41 +12,40 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) CancelRun(ctx context.Context, in protocol.CancelRunRequest) (*protocol.Cancellation, error) {
-	evidence, err := s.admitRunCommand(ctx, runs.CommandCancellation, func(identity *runs.CommandIdentity) error {
-		return s.acceptCancellation(ctx, in, *identity)
-	})
+func (s *Handler) acceptCancellation(ctx context.Context, in protocol.CancelRunRequest, intent runs.CommandIdentity) (*runs.Cancellation, error) {
+	id, err := runParameter(in.RunID)
 	if err != nil {
 		return nil, err
 	}
-	call, _ := runCallFrom(ctx)
-	target, err := s.runCancellations.Cancel(ctx, evidence.CancelTarget.ID(), in.Reason, call.wait)
-	if err != nil {
-		return nil, protocol.WithRegistration(projectError(wireCancellationError(err)), true)
-	}
-	return presentCancellation(target), nil
-}
-
-func (s *Handler) acceptCancellation(ctx context.Context, in protocol.CancelRunRequest, command runs.CommandIdentity) error {
-	id, err := runParameter(in.RunID)
-	if err != nil {
-		return err
-	}
 	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if in.HistoryID == "" || in.Condition == "" {
-		return protocol.ErrInvalidParams
+		return nil, protocol.ErrInvalidParams
 	}
 	child := matchesCondition(s.views.cancelAction(ctx, in.SessionKey, in.RunID, true), in.Condition)
 	if !child && !matchesCondition(s.views.cancelAction(ctx, in.SessionKey, in.RunID, false), in.Condition) {
-		return protocol.ErrConditionStale
+		return nil, protocol.ErrConditionStale
 	}
-	return wireCancellationError(s.runCancellations.Accept(ctx, runs.CancelCommand{
-		Identity: command, RunID: id, Reason: in.Reason,
+	stop, err := s.runCancellations.Accept(ctx, runs.CancelCommand{
+		Identity: intent, RunID: id, Reason: in.Reason,
 		Address: runs.CancellationAddress{SessionID: sessionID, HistoryID: in.HistoryID, Child: child},
-	}))
+	})
+	return stop, wireCancellationError(err)
+}
+
+// The deadline ends observation, never the stop or its acknowledgement.
+func waitForStop(ctx context.Context, stop *runs.Cancellation, wait time.Duration) error {
+	if stop == nil || wait == 0 {
+		return nil
+	}
+	waiting, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	if err := stop.Wait(waiting); err != nil && !errors.Is(err, context.Cause(waiting)) {
+		return protocol.WithRegistration(projectError(wireCancellationError(err)), true)
+	}
+	return nil
 }
 
 func wireCancellationError(err error) error {
@@ -61,24 +61,10 @@ func wireCancellationError(err error) error {
 	}
 }
 
-func (s *Handler) SteerRun(ctx context.Context, in protocol.SteerRunRequest) (*protocol.Delivery, error) {
+func (s *Handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, intent runs.CommandIdentity) error {
 	if in.HistoryID == "" || in.Condition == "" {
-		return nil, protocol.ErrInvalidParams
+		return protocol.ErrInvalidParams
 	}
-	evidence, err := s.admitRunCommand(ctx, runs.CommandSteerInput, func(command *runs.CommandIdentity) error {
-		return s.admitSteer(ctx, in, *command)
-	})
-	if err != nil {
-		return nil, err
-	}
-	delivery, err := inputAdmission(evidence)
-	if err != nil {
-		return nil, err
-	}
-	return &delivery, nil
-}
-
-func (s *Handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, command runs.CommandIdentity) error {
 	runID, err := runParameter(in.RootRunID)
 	if err != nil {
 		return err
@@ -115,7 +101,7 @@ func (s *Handler) admitSteer(ctx context.Context, in protocol.SteerRunRequest, c
 	if err != nil {
 		return err
 	}
-	_, err = s.runs.Steer(ctx, runs.SteerCommand{RunID: runID, ExpectedSegmentID: segment, Input: input, Identity: command})
+	_, err = s.runs.Steer(ctx, runs.SteerCommand{RunID: runID, ExpectedSegmentID: segment, Input: input, Identity: intent})
 	return wireSteerError(err)
 }
 

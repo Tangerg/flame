@@ -56,6 +56,7 @@ type CommandEvidence struct {
 	External                                bool
 	Answered                                []transcript.Item
 	CancelTarget                            run.Run
+	CancelReason                            string
 	Expired                                 bool
 	Method, RequestID, Fingerprint          string
 	DecidedAt, LookupUntil                  time.Time

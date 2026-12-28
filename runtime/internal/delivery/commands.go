@@ -100,39 +100,6 @@ func (registry *Registry) getCommand(s *Handler, ctx context.Context, in protoco
 	}
 }
 
-// Endpoint serializes each key. Consult the run ledger before touching
-// consumable input, a changed condition, or an already answered request.
-func (s *Handler) admitRunCommand(ctx context.Context, op runs.CommandOperation, admit func(*runs.CommandIdentity) error) (operation.CommandEvidence, error) {
-	var empty operation.CommandEvidence
-	call, ok := runCallFrom(ctx)
-	if !ok {
-		return empty, protocol.ErrInvalidParams
-	}
-	record, err := s.runs.LookupCommandAcceptance(ctx, call.key)
-	if err != nil {
-		return empty, err
-	}
-	if record.Conflicts(op, call.fingerprint) {
-		return empty, protocol.ErrKeyConflict
-	}
-	if _, accepted := record.Accepted(); !accepted {
-		if err := admit(&runs.CommandIdentity{Key: call.key, Fingerprint: call.fingerprint, RequestID: operation.OriginatingCommand(ctx).RequestID}); err != nil {
-			return empty, err
-		}
-	}
-	evidence, found, err := s.commands.InspectCommand(ctx, call.key)
-	if err != nil {
-		return empty, err
-	}
-	if !found {
-		return empty, operation.ErrClaimLost
-	}
-	if evidence.Removed {
-		return empty, protocol.WithRegistration(protocol.ProjectError(protocol.ErrHistoryChanged), true)
-	}
-	return evidence, nil
-}
-
 func commandReceipt(scope, key string, record operation.CommandEvidence) *protocol.Receipt {
 	receipt := &protocol.Receipt{Key: key, Scope: scope, Method: record.Method, RequestID: record.RequestID, DecidedAt: record.DecidedAt,
 		LookupUntil: record.LookupUntil}
@@ -140,22 +107,6 @@ func commandReceipt(scope, key string, record operation.CommandEvidence) *protoc
 		command := record.Plugin.Snapshot()
 		receipt.Operation = command.Method
 		receipt.Source = new(presentBindingSource(command.Source))
-	}
-	if record.RunOperation != "" {
-		receipt.Refs = []protocol.Ref{{Type: "Session", ID: record.SessionID}, {Type: "Run", ID: record.RunID}}
-		if record.UserItemID != "" {
-			receipt.Refs = append(receipt.Refs, protocol.Ref{Type: "Item", ID: record.UserItemID})
-		}
-		switch runs.CommandOperation(record.RunOperation) {
-		case runs.CommandStartOpening:
-			receipt.Method = RunsStart.String()
-		case runs.CommandResumeOpening:
-			receipt.Method = RunsRespond.String()
-		case runs.CommandSteerInput:
-			receipt.Method = RunsSteer.String()
-		case runs.CommandCancellation:
-			receipt.Method = RunsCancel.String()
-		}
 	}
 	return receipt
 }
@@ -176,6 +127,9 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		lookup.State = protocol.LookupExpired
 		return nil
 	}
+	if record.RunOperation != "" {
+		return registry.presentRunCommand(lookup, record, scope, include)
+	}
 	receipt := commandReceipt(scope, lookup.Key, record)
 	lookup.Receipt = receipt
 	var outcome storedOutcome
@@ -185,43 +139,6 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		lookup.Outcome = protocol.DecisionPending
 		lookup.Body = &protocol.CommandBody{State: protocol.BodyPending, Refs: receipt.Refs}
 		return nil
-	case record.RunOperation != "":
-		if record.Removed {
-			lookup.State = protocol.LookupAccepted
-			lookup.Outcome = protocol.DecisionDone
-			lookup.Body = &protocol.CommandBody{State: protocol.BodyExpired, Refs: receipt.Refs}
-			return nil
-		}
-		var value any
-		switch runs.CommandOperation(record.RunOperation) {
-		case runs.CommandStartOpening:
-			reply, err := startAdmission(record)
-			if err != nil {
-				return err
-			}
-			value = reply
-		case runs.CommandResumeOpening:
-			reply, err := responseAdmission(record)
-			if err != nil {
-				return err
-			}
-			value = reply
-		case runs.CommandSteerInput:
-			accepted, err := inputAdmission(record)
-			if err != nil {
-				return err
-			}
-			value = accepted
-		case runs.CommandCancellation:
-			value = presentCancellation(record.CancelTarget)
-		default:
-			return protocol.ErrInvalidParams
-		}
-		data, err := json.Marshal(value)
-		if err != nil {
-			return err
-		}
-		outcome.Value = data
 	case record.Retired():
 		lookup.State = protocol.LookupRetired
 		lookup.Outcome = protocol.DecisionRetired

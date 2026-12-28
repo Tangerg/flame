@@ -91,11 +91,11 @@ func presentDelivery(input sessions.InputRecord) protocol.Delivery {
 
 // Admission is immutable. A later inputs.get may already report application,
 // but that must not change what the original command acknowledged.
-func inputAdmission(record operation.CommandEvidence) (protocol.Delivery, error) {
+func inputAdmission(record operation.CommandEvidence) (*protocol.Delivery, error) {
 	if record.UserItemID == "" || record.InputSequence < 1 || record.InputAcceptedAt.IsZero() {
-		return protocol.Delivery{}, operation.ErrOutcomeConflict
+		return nil, operation.ErrOutcomeConflict
 	}
-	d := protocol.Delivery{UserItemID: record.UserItemID, RootRunID: record.RunID, Sequence: strconv.FormatInt(record.InputSequence, 10), AcceptedAt: record.InputAcceptedAt}
+	d := &protocol.Delivery{UserItemID: record.UserItemID, RootRunID: record.RunID, Sequence: strconv.FormatInt(record.InputSequence, 10), AcceptedAt: record.InputAcceptedAt}
 	switch runs.CommandOperation(record.RunOperation) {
 	case runs.CommandSteerInput:
 		d.Origin = protocol.DeliverySteer
@@ -112,7 +112,7 @@ func inputAdmission(record operation.CommandEvidence) (protocol.Delivery, error)
 		d.Observation = protocol.ObservationPending
 		d.ResolvedAt = d.AcceptedAt
 	default:
-		return protocol.Delivery{}, operation.ErrOutcomeConflict
+		return nil, operation.ErrOutcomeConflict
 	}
 	return d, nil
 }

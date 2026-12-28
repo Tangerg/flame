@@ -7,12 +7,14 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type Registry struct {
 	byName map[Name]*Method
+	byRun  map[runs.CommandOperation]*Method
 	names  []Name
 }
 
@@ -20,6 +22,7 @@ type Method struct {
 	Meta        MethodMeta
 	invoke      func(*Handler, context.Context, any) rawResult
 	ownedReplay ownedReplay
+	run         *runAdmission
 	plugin      plugins.Call
 }
 
@@ -30,7 +33,10 @@ type rawResult struct {
 }
 
 func newRegistry() *Registry {
-	return &Registry{byName: make(map[Name]*Method)}
+	return &Registry{
+		byName: make(map[Name]*Method),
+		byRun:  make(map[runs.CommandOperation]*Method),
+	}
 }
 
 func (r *Registry) add(meta MethodMeta, mode handling, sig signature, invoke func(*Handler, context.Context, any) rawResult) *Method {
@@ -109,10 +115,6 @@ func (r *Registry) query[Params, Response any](meta MethodMeta, call func(*Handl
 
 func (r *Registry) nullableQuery[Params, Response any](meta MethodMeta, call func(*Handler, context.Context, Params) (*Response, error)) {
 	r.add(meta, queryMethod, nullable[Params, Response](), unaryCall(call))
-}
-
-func (r *Registry) runCommand[Params, Response any](meta MethodMeta, call func(*Handler, context.Context, Params) (Response, error)) {
-	r.add(meta, runCommand, unary[Params, Response](), unaryCall(call))
 }
 
 func (r *Registry) command[Response, Params any](meta MethodMeta, settle func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult) {

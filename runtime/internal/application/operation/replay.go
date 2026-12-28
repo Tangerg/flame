@@ -107,8 +107,9 @@ func NewReplay(store ReplayStore) (*Replay, error) {
 	return &Replay{store: store, inFlight: keylock.NewSet()}, nil
 }
 
-// Serialize holds the scoped command through the observation of its receipt.
-// The client's wait deadline must never govern the admitted transaction.
+// Serialize protects the handoff to the durable owner. The wait budget only
+// limits contention. The release function may be called early before observing
+// admitted work as well as on return.
 func (r *Replay) Serialize(ctx context.Context, key string, wait time.Duration) (func(), error) {
 	release, err := r.inFlight.AcquireFor(ctx, key, wait)
 	if errors.Is(err, keylock.ErrBusy) {
