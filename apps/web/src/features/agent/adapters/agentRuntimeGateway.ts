@@ -95,7 +95,7 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     const client = this.runtimeClient();
     const review = await client.history.preview(proposal, signal);
     if (!proposal.newTask) return { kind: "shared", review };
-    const destination = review.worktree?.plannedRoot?.hostPath;
+    const destination = review.worktree?.plannedRoot.hostPath;
     if (!destination || !review.worktree) throw new Error("missing checkout review");
     const patch = new TextDecoder("utf-8", { fatal: true }).decode(
       await client.content.read(review.worktree.patch, signal),

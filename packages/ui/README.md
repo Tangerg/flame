@@ -934,6 +934,9 @@ of a patch. Omit `before` for a new file. Large rewrites show the full new text.
 
 `ReviewControls` combines `ReviewJump`, layout, find, wrapping and bulk
 folding. Share one `useReviewView()` and the same files with `ReviewBody`.
+Identify each file with `path` and, for a rename, `previous`. Set `onlySide`
+to `before` for deletions or `after` for additions. Leave it out for edits
+and file type changes, even when Git emits a deletion followed by an addition.
 Keep the view above any switch that hides the reader. Each file supplies its
 default `collapsed` state. Call `view.fold(path, undefined)` to return to that
 default. For a narrow reader the view combines the columns and keeps the

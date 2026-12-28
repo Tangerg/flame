@@ -86,6 +86,10 @@ the shared code and image viewers. `modelOptions(models)` offers models in a
 `localizedText(text, translations, locale)` picks what an author published for
 the reader, such as the title of a plugin from `plugins.list`.
 
+For a `unified` comparison from `readDiff`, pass each file to
+`workspaceReviewFile(file, t)` for `ReviewBody`. The change record determines
+the name, sides, status and default fold. Keep the original patch for copying.
+
 Keep the error of a read or a command as it was thrown, and word it where it is
 shown. `failureText(error, t)` says why in the reader's language, or in the
 words of the plugin that refused. `problemText(problem, t)` does the same for a

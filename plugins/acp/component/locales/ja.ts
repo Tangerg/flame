@@ -128,13 +128,6 @@ export const ja = {
   "changes.none": "コミットしていない変更はありません",
   "changes.failed": "変更を読み込めませんでした",
   "changes.noGit": "このフォルダーでは Git を使っていません",
-  "file.added": "新規",
-  "file.deleted": "削除",
-  "file.binary": "バイナリ",
-  "file.conflict": "競合",
-  "file.unreadable": "表示できません",
-  "file.sameLines": "行の変更なし",
-  "file.renamed": "変更前の名前：",
   "file.rewritten": "全体を書き換え",
 
   "refused.agentFailed": "{{agent}} からのエラー：{{words}}",

@@ -127,13 +127,6 @@ export const en = {
   "changes.none": "No uncommitted changes",
   "changes.failed": "Couldn’t read the changes",
   "changes.noGit": "This folder isn’t using Git",
-  "file.added": "New",
-  "file.deleted": "Deleted",
-  "file.binary": "Binary",
-  "file.conflict": "Conflict",
-  "file.unreadable": "Can’t be shown",
-  "file.sameLines": "No line changes",
-  "file.renamed": "renamed from",
   "file.rewritten": "Rewritten",
 
   "refused.agentFailed": "{{agent}} says: {{words}}",

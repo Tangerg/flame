@@ -608,9 +608,10 @@ observed `historyId` and bind the source at preview time.
 `newTask` requests an isolated fork for a new task. The source is the Git
 checkout containing the Session directory. Review the whole checkout,
 including changes outside that directory. The parent Session stays in its
-original directory. The preview includes `plannedRoot` when a destination is
-known. Ordinary forks follow the reviewed destination. A planned location
-is never proof of creation.
+original directory. The worktree proposal names the `source` checkout, its
+`plannedRoot` and the Session-scoped `patch` content. Confirm the enclosing
+history preview. Only a committed fork creates the task. Ordinary forks
+follow the reviewed destination.
 `history.fork` remaps retained identities and returns the mapping as content.
 `history.rollback` accepts one of the reviewed scopes (`history`, `files`
 or `historyAndFiles`). A files-only change leaves the transcript intact.
@@ -769,9 +770,12 @@ folder, with the diff reason `repository`. Its files belong to that repository.
 A handoff of a task worktree still refuses it, because no patch can carry it.
 
 Task worktrees bind Git writes and receipts to the captured checkout and exact command key.
-Handoff requires a current preview of the original branch and commit. An
-operation that a crash interrupts is finished before the next start serves
-requests.
+Handoff requires a current preview of the original branch and commit.
+`tasks.previewHandoff` returns `files` in Git order. Each entry has its
+path, previous path on rename, kind, line counts and patch `fragments`.
+Concatenating the fragments in order yields the exact reviewed patch,
+including Git binary patches. The 512 KiB limit applies to that patch.
+An interrupted write settles before the next start serves requests.
 See [Task worktrees](../plugins/task-worktrees/README.md) and
 [workspace ownership](docs/ARCHITECTURE.md#composition-and-lifecycle).
 

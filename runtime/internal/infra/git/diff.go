@@ -189,7 +189,7 @@ func (v treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 	if len(data) > v.budget.Bytes {
 		return result, ErrResultTooLarge
 	}
-	summary, err := (worktreeComparisonOutput{data: data, untracked: trees.untracked}).summarize(v.budget.Files)
+	summary, err := splitComparison(data, trees.untracked).comparisonFiles(v.budget.Files)
 	if err != nil {
 		return result, err
 	}
@@ -197,7 +197,7 @@ func (v treeComparison) compare(mode diff.Mode, baseline diff.Baseline, head str
 	if err != nil {
 		return result, err
 	}
-	if err := v.attachDigests(result.Files, summary.files); err != nil {
+	if err := v.attachDigests(result.Files, summary); err != nil {
 		return result, err
 	}
 	seen := make(map[string]bool)

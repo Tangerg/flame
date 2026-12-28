@@ -118,13 +118,6 @@ export const zhTW = {
   "changes.none": "沒有未提交的變更",
   "changes.failed": "無法讀取變更",
   "changes.noGit": "這個資料夾沒有使用 Git",
-  "file.added": "新增",
-  "file.deleted": "已刪除",
-  "file.binary": "二進位檔案",
-  "file.conflict": "有衝突",
-  "file.unreadable": "無法顯示",
-  "file.sameLines": "內容沒有變更",
-  "file.renamed": "原名",
   "file.rewritten": "全文改寫",
 
   "refused.agentFailed": "{{agent}} 回報錯誤：{{words}}",

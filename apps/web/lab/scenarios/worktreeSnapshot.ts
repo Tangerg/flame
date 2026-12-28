@@ -3,6 +3,8 @@ import type {
   Content,
   CreateTaskRequest,
   Handoff,
+  HandoffFile,
+  ForkCheckout,
   HandoffRequest,
   HistoryPreview,
   HistoryProposal,
@@ -50,19 +52,31 @@ interface RecordedTree {
   setup?: TaskTree["setup"];
   // Minutes before the recorded moment that the tree last changed hands or saw work.
   changed: number;
-  patch?: string;
+  files?: HandoffFile[];
 }
 
 const setupOutput = (lines: readonly string[]) => [
   { kind: "text" as const, text: lines.join("\n") },
 ];
 
-const reviewPatch = (path?: string) =>
-  reviewDiff({ path })
-    .files.flatMap((file) => file.text ?? [])
-    .join("");
+function reviewFiles(path?: string): HandoffFile[] {
+  return reviewDiff({ path }).files.map(({ change, text }) => ({
+    path: change.path,
+    kind: change.kind,
+    addedLines: change.addedLines!,
+    deletedLines: change.deletedLines!,
+    fragments: [text!],
+  }));
+}
 
-const OTHER_CHANGES = `diff --git a/docs/retry-budget.md b/docs/retry-budget.md
+const OTHER_CHANGES: HandoffFile[] = [
+  {
+    path: "docs/retry-budget.md",
+    kind: "added",
+    addedLines: 3,
+    deletedLines: 0,
+    fragments: [
+      `diff --git a/docs/retry-budget.md b/docs/retry-budget.md
 new file mode 100644
 --- /dev/null
 +++ b/docs/retry-budget.md
@@ -70,11 +84,30 @@ new file mode 100644
 +# Retry budget
 +
 +Each upstream host has its own budget.
-diff --git a/docs/notes/retries.md b/docs/notes/budgets.md
+`,
+    ],
+  },
+  {
+    path: "docs/notes/budgets.md",
+    oldPath: "docs/notes/retries.md",
+    kind: "renamed",
+    addedLines: 0,
+    deletedLines: 0,
+    fragments: [
+      `diff --git a/docs/notes/retries.md b/docs/notes/budgets.md
 similarity index 100%
 rename from docs/notes/retries.md
 rename to docs/notes/budgets.md
-diff --git a/assets/budget.png b/assets/budget.png
+`,
+    ],
+  },
+  {
+    path: "assets/budget.png",
+    kind: "added",
+    addedLines: 0,
+    deletedLines: 0,
+    fragments: [
+      `diff --git a/assets/budget.png b/assets/budget.png
 new file mode 100644
 GIT binary patch
 literal 12
@@ -83,14 +116,20 @@ TcmZQzOe#%DPc2c%&r1aW6{!Q?
 literal 0
 HcmV?d00001
 
-`;
+`,
+    ],
+  },
+];
+
+const patchBytes = (files: HandoffFile[]) =>
+  new TextEncoder().encode(files.flatMap((file) => file.fragments).join(""));
 
 const RECORDED: readonly RecordedTree[] = [
   {
     id: "c41f09b27ad84e53b6f0d9127c3ae815",
     title: "Cap the retry budget per upstream host",
     changed: 6,
-    patch: reviewPatch() + OTHER_CHANGES,
+    files: [...reviewFiles(), ...OTHER_CHANGES],
     setup: {
       command: "npm ci --no-audit --no-fund",
       exitCode: 0,
@@ -101,7 +140,7 @@ const RECORDED: readonly RecordedTree[] = [
     id: "07d3c6a8e14b4f2fa9d50b83e6217cfa",
     title: "Move the export format behind the report provider",
     changed: 96,
-    patch: reviewPatch("sdk/go/protocol/session.go"),
+    files: reviewFiles("sdk/go/protocol/session.go"),
     setup: {
       command: "make generate && npm ci",
       exitCode: 1,
@@ -116,7 +155,7 @@ const RECORDED: readonly RecordedTree[] = [
       ]),
     },
   },
-  { id: "5be2910cd7f64a0b8c3e4d17f2a9b680", changed: 31, patch: "" },
+  { id: "5be2910cd7f64a0b8c3e4d17f2a9b680", changed: 31, files: [] },
   { id: "f0a94c1d62e84b7795bd3c08a1e7d246", changed: 1, state: "preparing", available: false },
   {
     id: "3d8b17e5f9c04a62be71d4a0c5968f3e",
@@ -144,12 +183,15 @@ interface VisualTree {
   location?: Workspace;
   sessions: SessionCard[];
   // The changes a review shows; absent where the source has moved on.
-  patch?: string;
+  files?: HandoffFile[];
 }
+
+const taskPath = (id: string) => TASK_ROOT + "/" + id;
+export const taskWorkspaceId = (id: string) => "visual_task_" + id.slice(0, 8);
 
 function visualTree(record: RecordedTree): VisualTree {
   const { id, title, sourceId = VISUAL_WORKSPACE_ID, state = "ready", available = true } = record;
-  const workspaceId = `visual_task_${id.slice(0, 8)}`;
+  const workspaceId = taskWorkspaceId(id);
   const at = minutesAgo(record.changed);
   return {
     task: {
@@ -168,7 +210,7 @@ function visualTree(record: RecordedTree): VisualTree {
         id: workspaceId,
         version: "visual_1",
         name: id,
-        root: { id: workspaceId, label: id, hostPath: `${TASK_ROOT}/${id}` },
+        root: { id: workspaceId, label: id, hostPath: taskPath(id) },
         kind: "task",
         state: "ready",
         repositoryId: sourceId,
@@ -178,7 +220,7 @@ function visualTree(record: RecordedTree): VisualTree {
       },
     }),
     sessions: title ? [recordedSession(id.slice(0, 8), workspaceId, title, at)] : [],
-    patch: record.patch,
+    files: record.files,
   };
 }
 
@@ -203,7 +245,7 @@ function recordedSession(id: string, workspaceId: string, title: string, at: str
   };
 }
 
-const PATCH_REF = "visual-handoff-";
+const PATCH_REF = "visual-fork-";
 
 // The recorded Runtime's worktrees, with the refusals its own rules give.
 export function visualCheckout(workspaceId: string): Checkout {
@@ -241,7 +283,7 @@ export class VisualWorktrees {
   ) {
     if (state === "sessions") {
       this.matchTitles("Compare carrier quotes");
-      const empty = visualTree({ id: "5be2910cd7f64a0b8c3e4d17f2a9b680", changed: 31, patch: "" });
+      const empty = visualTree({ id: "5be2910cd7f64a0b8c3e4d17f2a9b680", changed: 31, files: [] });
       this.#trees.push(empty);
       this.#unread = this.#trees[0]?.location?.id;
       this.#removed = this.#trees[1]?.sessions[0]?.session.id;
@@ -252,7 +294,7 @@ export class VisualWorktrees {
         id: "c41f09b27ad84e53b6f0d9127c3ae815",
         title: "Compare carrier quotes",
         changed: 2,
-        patch: reviewPatch(),
+        files: reviewFiles(),
       });
       const location = tree.location!;
       const pinned = recordedSession(
@@ -295,9 +337,9 @@ export class VisualWorktrees {
         id: "c41f09b27ad84e53b6f0d9127c3ae815",
         title,
         changed: 2,
-        patch: reviewPatch(),
+        files: reviewFiles(),
       }),
-      visualTree({ id: "c41f09b8e14b4f2fa9d50b83e6217cfa", title, changed: 3, patch: "" }),
+      visualTree({ id: "c41f09b8e14b4f2fa9d50b83e6217cfa", title, changed: 3, files: [] }),
     ];
   }
 
@@ -367,25 +409,31 @@ export class VisualWorktrees {
       retained,
     };
     if (proposal.newTask) {
-      const tree = this.#trees.find(({ patch }) => patch);
-      if (!tree) throw new VisualRefusal("workspace_changed", "No recorded checkout");
-      const planned = visualTree({ id, sourceId: tree.task.sourceId, changed: 0 });
+      const tree = this.#trees.find(({ files }) => files?.length);
+      if (!tree?.files) throw new VisualRefusal("workspace_changed", "No recorded checkout");
       review.worktree = {
-        ...this.preview({ taskId: tree.task.id, version: tree.task.version }),
-        task: planned.task,
-        plannedRoot: planned.location?.root,
+        source: visualCheckout(tree.task.sourceId),
+        plannedRoot: { id, label: id, hostPath: taskPath(id) },
+        patch: {
+          ref: PATCH_REF + tree.task.id,
+          bytes: String(patchBytes(tree.files).length),
+          mediaType: "text/x-diff",
+          purpose: "result",
+          name: "worktree.patch",
+          sha256: "0".repeat(64),
+        },
       };
     }
     return review;
   }
 
-  registerFork({ task, patch }: Handoff, session: SessionCard) {
+  registerFork({ source, plannedRoot, patch }: ForkCheckout, session: SessionCard) {
     const tree = visualTree({
-      id: task.id,
-      sourceId: task.sourceId,
+      id: plannedRoot.id,
+      sourceId: source.workspaceId,
       changed: 0,
       title: session.session.title,
-      patch: this.#patch(patch),
+      files: this.#files(patch.ref),
     });
     this.#trees.push({ ...tree, sessions: [session] });
   }
@@ -407,10 +455,9 @@ export class VisualWorktrees {
   }
 
   preview(key: TaskKey): Handoff {
-    const { task, patch } = this.#ready(key);
-    if (patch === undefined || this.#staged.has(task.sourceId))
+    const { task, files } = this.#ready(key);
+    if (!files || this.#staged.has(task.sourceId))
       throw new VisualRefusal("workspace_changed", "The workspace changed");
-    const bytes = new TextEncoder().encode(patch).length;
     return {
       preview: {
         id: task.version,
@@ -420,26 +467,18 @@ export class VisualWorktrees {
       task,
       target: visualCheckout(task.sourceId),
       digest: task.version.padEnd(64, "0"),
-      patch: {
-        ref: PATCH_REF + task.id,
-        bytes: String(bytes),
-        mediaType: "text/x-diff",
-        purpose: "result",
-        name: "handoff.patch",
-        sha256: "0".repeat(64),
-      },
+      files,
     };
   }
 
   patch({ ref }: Content): Uint8Array<ArrayBuffer> | undefined {
-    if (!ref.startsWith(PATCH_REF)) return;
-    return new TextEncoder().encode(this.#patch({ ref }));
+    if (ref.startsWith(PATCH_REF)) return patchBytes(this.#files(ref));
   }
 
-  #patch({ ref }: Pick<Content, "ref">) {
+  #files(ref: string) {
     const tree = this.#trees.find(({ task }) => PATCH_REF + task.id === ref);
-    if (tree?.patch === undefined) throw new Error(`Visual worktrees have no patch "${ref}"`);
-    return tree.patch;
+    if (!tree?.files) throw new Error("No recorded files for " + ref);
+    return tree.files;
   }
 
   handoff({ preview }: HandoffRequest): TaskTree {
@@ -458,7 +497,7 @@ export class VisualWorktrees {
       this.changed();
     }
     const tree = this.#ready(key);
-    if (tree.sessions.length || tree.patch)
+    if (tree.sessions.length || tree.files?.length)
       throw new VisualRefusal("task_in_use", "The task is in use", true);
     this.#trees = this.#trees.filter((candidate) => candidate !== tree);
     return this.#completed({ ...tree.task, state: "released", available: false });
@@ -473,7 +512,7 @@ export class VisualWorktrees {
       id: crypto.randomUUID().replaceAll("-", ""),
       sourceId,
       changed: 0,
-      patch: "",
+      files: [],
       setup: setup ? { command: setup, exitCode: 0 } : undefined,
     });
     this.#trees.push(tree);

@@ -99,14 +99,14 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 		return r.Endpoint().Invoke(t.Context(), "history.fork", protocol.Confirmation{Preview: review.Preview}, protocol.CommandOptions{IdempotencyKey: key})
 	}
 	stale := preview()
-	if stale.Worktree == nil || stale.Worktree.PlannedRoot == nil {
+	if stale.Worktree == nil || stale.Worktree.PlannedRoot.HostPath == "" {
 		t.Fatal("no proposed tree")
 	}
 	patch, err := r.Endpoint().ReadContent(t.Context(), stale.Worktree.Patch.Ref)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stale.Retained == 0 || len(stale.AffectedRoots) == 0 || stale.Worktree.Task.SourceID != parent.WorkspaceID || stale.Worktree.PlannedRoot.HostPath == source || stale.Worktree.Target.Head != git("rev-parse", "HEAD") || !strings.Contains(string(patch.Data), "carried addition") {
+	if stale.Retained == 0 || len(stale.AffectedRoots) == 0 || stale.Worktree.Source.WorkspaceID != parent.WorkspaceID || stale.Worktree.PlannedRoot.HostPath == source || stale.Worktree.Source.Head != git("rev-parse", "HEAD") || !strings.Contains(string(patch.Data), "carried addition") {
 		t.Fatalf("preview does not describe the original history and local changes: %+v", stale)
 	}
 	if _, err := os.Stat(stale.Worktree.PlannedRoot.HostPath); !errors.Is(err, os.ErrNotExist) {
@@ -182,7 +182,7 @@ func TestTaskForkUsesTheCheckoutContainingTheSessionDirectory(t *testing.T) {
 	}}, fixtureCommandKey("nested-parent")).(*protocol.SessionInfo)
 	repositoryID := testWorkspace(t, r.api, parent.WorkspaceID).RepositoryID
 	review := reviewFork(t, r.Endpoint(), parent.ID, "", "", true)
-	if tree := review.Worktree; tree == nil || tree.Task.SourceID != repositoryID || tree.Target.WorkspaceID != repositoryID {
+	if tree := review.Worktree; tree == nil || tree.Source.WorkspaceID != repositoryID {
 		t.Fatalf("preview did not target the containing checkout: %+v", tree)
 	}
 

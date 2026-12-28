@@ -1,4 +1,11 @@
 export const zh: Record<string, string> = {
+  "common.file.added": "新增",
+  "common.file.deleted": "已删除",
+  "common.file.binary": "二进制文件",
+  "common.file.conflict": "有冲突",
+  "common.file.unreadable": "无法显示",
+  "common.file.sameLines": "内容没有变化",
+  "common.file.renamed": "原名",
   "common.cancel": "取消",
   "common.close": "关闭",
   "common.save": "保存",

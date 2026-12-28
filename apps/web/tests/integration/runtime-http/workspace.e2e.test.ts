@@ -61,6 +61,7 @@ import { viewedPaths } from "../../../../../plugins/diff/component/diffRead";
 import { parseVisualDiff, readVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
 import { createHash } from "node:crypto";
 import {
+  chmod,
   link,
   mkdir,
   readFile,
@@ -313,6 +314,75 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
       send(create[0], await taskOpening(fixture, source), crypto.randomUUID()),
     ).resolves.toHaveProperty("result.value.workspaceId");
   }, 30_000);
+});
+
+describe("Git file identity in workspace and task reviews", () => {
+  const fixture = useRuntimeFixture("patch-review", { packages: [] });
+
+  it("reviews and stages the exact Git files across mode, name and type changes", async () => {
+    const source = join(fixture.root, "patch-files");
+    const script = "scripts b/start.sh";
+    const symlinkPath = "material.txt";
+    const renamed = "new b/name.txt";
+    await mkdir(join(source, "scripts b"), { recursive: true });
+    const git = gitIn(source);
+    await git("init", "--quiet", "--template=");
+    await git("config", "core.filemode", "true");
+    await git("config", "core.symlinks", "true");
+    await writeFile(join(source, script), "#!/bin/sh\n", { mode: 0o644 });
+    await writeFile(join(source, symlinkPath), "first\nsecond\n");
+    await writeFile(join(source, "old.txt"), "destination\n");
+    await git("add", ".");
+    await git("commit", "--quiet", "-m", "patch baseline");
+
+    const { tasks } = fixture.client;
+    const task = await tasks.create(await taskOpening(fixture, source));
+    const checkout = await fixture.workspacePath(task.workspaceId);
+    const work = gitIn(checkout);
+    await chmod(join(checkout, script), 0o755);
+    await mkdir(join(checkout, "new b"));
+    await work("mv", "old.txt", renamed);
+    await unlink(join(checkout, symlinkPath));
+    await symlink(renamed, join(checkout, symlinkPath));
+    const captured = await readVisualDiff(
+      fixture.client,
+      task.workspaceId!,
+      "all",
+      new AbortController().signal,
+    );
+    const visual = parseVisualDiff(captured);
+    expect(visual.patches.get(script)?.source).toContain("new mode 100755");
+    expect(visual.files.find(({ path }) => path === renamed)?.oldPath).toBe("old.txt");
+    expect(commentSubject(visual, symlinkPath, { side: "before", start: 2, end: 2 }).code).toEqual([
+      "second\n",
+    ]);
+    expect(commentSubject(visual, symlinkPath, { side: "after", start: 1, end: 1 }).code).toEqual([
+      renamed,
+    ]);
+    expect(visual.patch).toBe(captured.files.map(({ text }) => text).join(""));
+
+    const { files, preview, digest } = await tasks.previewHandoff(taskKey(task));
+    expect(files.map(({ path }) => path)).toEqual(visual.files.map(({ path }) => path));
+    expect(files.find(({ path }) => path === renamed)).toMatchObject({
+      oldPath: "old.txt",
+      kind: "renamed",
+    });
+    expect(files.find(({ path }) => path === symlinkPath)).toMatchObject({
+      kind: "modified",
+      addedLines: 1,
+      deletedLines: 2,
+      fragments: [
+        expect.stringContaining("deleted file mode"),
+        expect.stringContaining("new file mode"),
+      ],
+    });
+    const original = await work("diff", "--binary", "-M", "--relative", "HEAD");
+    expect(files.flatMap(({ fragments }) => fragments).join("")).toBe(original.stdout);
+    await tasks.handoff({ preview, digest });
+    expect((await git("ls-files", "--stage", "--", script)).stdout).toMatch(/^100755 /);
+    expect((await git("show", ":" + symlinkPath)).stdout).toBe(renamed);
+    expect((await git("show", ":" + renamed)).stdout).toBe("destination\n");
+  });
 });
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {

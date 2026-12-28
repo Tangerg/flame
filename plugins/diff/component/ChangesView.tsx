@@ -8,9 +8,10 @@ import {
   useSyncExternalStore,
 } from "react";
 import { isErrorType } from "@flame/runtime-client";
-import type { ComparisonMode, FileChange } from "@flame/runtime-client/wire";
+import type { ComparisonMode } from "@flame/runtime-client/wire";
 import {
   failureText,
+  workspaceReviewFile,
   type Translate,
   type WorkspaceComponentContext,
 } from "@flame/component-sdk";
@@ -71,16 +72,6 @@ export interface Bookmark extends ReviewBookmark {
 const NO_FILES: readonly ReviewFile[] = [];
 const NO_COMMENTS: readonly ReviewComment[] = [];
 const unobserved = () => () => undefined;
-
-function fileStatus(t: Translate, change: FileChange, readable: boolean) {
-  if (change.kind === "conflict") return t("file.conflict");
-  if (change.kind === "deleted") return t("file.deleted");
-  if (change.nonUtf8) return t("file.unreadable");
-  if (change.binary) return t("file.binary");
-  if (change.kind === "added" || change.kind === "untracked")
-    return t("file.added");
-  if (!readable && change.kind === "modified") return t("file.sameLines");
-}
 
 export function ChangesView({
   context,
@@ -180,22 +171,16 @@ export function ChangesView({
   const files = useMemo(
     () =>
       accepted?.files.map((change): ReviewFile => {
-        const { path, oldPath, kind, addedLines, deletedLines } = change;
-        const patch = accepted.patches.get(path);
-        const readable = patch !== undefined && patch.file.hunks.length > 0;
+        const { path } = change;
+        const file = workspaceReviewFile(
+          { change, text: accepted.patches.get(path)?.source },
+          t,
+        );
         const finished = done?.has(path) ?? false;
         return {
-          path,
-          patch: readable ? patch.source : undefined,
-          collapsed: finished || kind === "deleted",
+          ...file,
+          collapsed: finished || file.collapsed,
           notes: notes.get(path),
-          status: fileStatus(t, change, readable),
-          added: addedLines,
-          removed: deletedLines,
-          previous:
-            oldPath === undefined
-              ? undefined
-              : { path: oldPath, label: t("file.renamed") },
           done: finished,
         };
       }) ?? NO_FILES,

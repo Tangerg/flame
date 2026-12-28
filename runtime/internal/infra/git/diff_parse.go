@@ -1,7 +1,6 @@
 package git
 
 import (
-	"bytes"
 	"fmt"
 	"strconv"
 	"strings"
@@ -10,20 +9,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 )
 
-func parseUnifiedDiff(summary comparisonSummary, budget diff.Budget) ([]diff.File, error) {
-	if summary.truncated {
-		return nil, ErrResultTooLarge
-	}
-	files := make([]diff.File, 0, len(summary.files))
-	remaining := summary.patch
-	for _, change := range summary.files {
-		patch, rest, err := nextFilePatch(remaining, change.typeChanged)
-		if err != nil {
-			return nil, err
-		}
-		remaining = rest
+func parseUnifiedDiff(changes []comparisonFile, budget diff.Budget) ([]diff.File, error) {
+	files := make([]diff.File, 0, len(changes))
+	for _, change := range changes {
+		patch := strings.Join(change.Fragments, "")
 		file := diff.File{Change: change.Change}
-		if !utf8.Valid(patch) {
+		if !utf8.ValidString(patch) {
 			file.NonUTF8Patch = true
 		} else if !file.Binary {
 			parser := patchRowReader{limit: budget.Rows}
@@ -35,36 +26,12 @@ func parseUnifiedDiff(summary comparisonSummary, budget diff.Budget) ([]diff.Fil
 				return nil, ErrResultTooLarge
 			}
 			file.Rows = parser.rows
-			file.Patch = string(patch)
+			file.Patch = patch
 			budget.Rows -= parser.count
 		}
 		files = append(files, file)
 	}
-	if len(remaining) > 0 {
-		return nil, fmt.Errorf("git: patch contains an unreported file")
-	}
 	return files, nil
-}
-
-func nextFilePatch(patch []byte, typeChanged bool) (file, remaining []byte, err error) {
-	remaining = patch
-	fragments := 1
-	// Git emits a type change as a deletion followed by an addition.
-	if typeChanged {
-		fragments++
-	}
-	for range fragments {
-		if !bytes.HasPrefix(remaining, []byte(diffFileHeader)) {
-			return nil, nil, fmt.Errorf("git: patch omitted a reported file fragment")
-		}
-		separator := bytes.Index(remaining, []byte("\n"+diffFileHeader))
-		if separator < 0 {
-			remaining = nil
-		} else {
-			remaining = remaining[separator+1:]
-		}
-	}
-	return patch[:len(patch)-len(remaining)], remaining, nil
 }
 
 const (
@@ -88,8 +55,8 @@ type patchRowReader struct {
 	lastRow *diff.Row
 }
 
-func (parser *patchRowReader) read(patch []byte) (bool, error) {
-	for line := range bytes.SplitSeq(patch, []byte{'\n'}) {
+func (parser *patchRowReader) read(patch string) (bool, error) {
+	for line := range strings.SplitSeq(patch, "\n") {
 		stop, err := parser.consume(line)
 		if err != nil || stop {
 			return false, err
@@ -101,14 +68,13 @@ func (parser *patchRowReader) read(patch []byte) (bool, error) {
 	return true, nil
 }
 
-func (parser *patchRowReader) consume(encoded []byte) (bool, error) {
-	if string(encoded) == noNewlineMarker {
+func (parser *patchRowReader) consume(line string) (bool, error) {
+	if line == noNewlineMarker {
 		return false, parser.markNoNewline()
 	}
 	if parser.left.remaining > 0 || parser.right.remaining > 0 {
-		return parser.appendRow(encoded)
+		return parser.appendRow(line)
 	}
-	line := string(encoded)
 	if strings.HasPrefix(line, diffFileHeader) {
 		parser.lastRow = nil
 	}
@@ -145,7 +111,7 @@ func (parser *patchRowReader) appendHunk(line string) (bool, error) {
 	return false, nil
 }
 
-func (parser *patchRowReader) appendRow(line []byte) (bool, error) {
+func (parser *patchRowReader) appendRow(line string) (bool, error) {
 	if len(line) == 0 {
 		return false, fmt.Errorf("git: incomplete diff hunk")
 	}
@@ -157,7 +123,7 @@ func (parser *patchRowReader) appendRow(line []byte) (bool, error) {
 		return true, nil
 	}
 	row := diff.Row{Type: rowType}
-	row.Text = string(line[1:])
+	row.Text = line[1:]
 	if left {
 		row.LeftLine = parser.left.advance()
 	}

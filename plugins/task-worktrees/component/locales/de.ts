@@ -55,7 +55,6 @@ export const de: Record<string, string> = {
   previewRefresh: "Erneut prüfen",
   previewStale:
     "Der Worktree oder sein Repository hat sich seit dem Lesen geändert. Prüfe erneut, bevor du vormerkst.",
-  previewUnreadable: "Dieser Patch konnte nicht zur Prüfung gelesen werden.",
   destinationMoved:
     "{{repository}} kann diese Änderungen nur übernehmen, solange dort nichts Uncommittetes liegt und der Stand noch {{commit}} ist.",
   noChanges: "Noch keine Änderungen.",

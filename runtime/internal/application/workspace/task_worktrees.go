@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
@@ -76,7 +77,7 @@ type WorktreeHandoff struct {
 	Branch   *string
 	Head     string
 	Digest   string
-	Patch    string
+	Files    []diff.PatchFile
 }
 
 type taskWorktreeBackend interface {

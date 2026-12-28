@@ -43,6 +43,12 @@ type HistoryProposal struct {
 	NewTask       bool                `json:"newTask,omitzero"`
 	Scope         RollbackScope       `json:"scope,omitzero"`
 }
+type ForkCheckout struct {
+	Source      Checkout `json:"source"`
+	PlannedRoot Root     `json:"plannedRoot"`
+	Patch       Content  `json:"patch"`
+}
+
 type HistoryPreview struct {
 	Preview       Preview         `json:"preview"`
 	Proposal      HistoryProposal `json:"proposal"`
@@ -51,7 +57,7 @@ type HistoryPreview struct {
 	AffectedRoots []string        `json:"affectedRoots"`
 	Attachments   int             `json:"attachments"`
 	Files         *Comparison     `json:"files,omitzero"`
-	Worktree      *Handoff        `json:"worktree,omitzero"`
+	Worktree      *ForkCheckout   `json:"worktree,omitzero"`
 	OpeningItemID string          `json:"openingItemId,omitempty"`
 	Manifest      *Content        `json:"manifest,omitzero"`
 }

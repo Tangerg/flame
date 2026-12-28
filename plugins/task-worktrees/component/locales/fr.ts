@@ -54,7 +54,6 @@ export const fr: Record<string, string> = {
   previewRefresh: "Vérifier à nouveau",
   previewStale:
     "L’arbre de travail ou son dépôt a changé depuis votre lecture. Vérifiez à nouveau avant d’indexer.",
-  previewUnreadable: "Ce correctif n’a pas pu être lu pour relecture.",
   destinationMoved:
     "{{repository}} ne peut recevoir ces modifications que s’il n’a rien de non validé et se trouve toujours sur {{commit}}.",
   noChanges: "Aucune modification pour l’instant.",

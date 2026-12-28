@@ -37,12 +37,12 @@ func (b *TaskWorktrees) PreviewFork(ctx context.Context, source session.Workspac
 	if err != nil {
 		return work.WorktreeFork{}, err
 	}
-	patch, err := b.git.reviewablePatch(ctx, source.Path(), head)
+	patch, err := b.git.WorktreePatch(ctx, source.Path(), head, maxHandoffPatchBytes)
 	if err != nil {
-		return work.WorktreeFork{}, err
+		return work.WorktreeFork{}, vcsError(err)
 	}
 	return work.WorktreeFork{
-		ID: id, Source: source, Repository: common, Head: head, Path: b.checkoutPath(id), Patch: string(patch),
+		ID: id, Source: source, Repository: common, Head: head, Path: b.checkoutPath(id), Patch: string(patch.Bytes),
 	}, nil
 }
 

@@ -7,7 +7,6 @@ import {
 import { isErrorType } from "@flame/runtime-client";
 import type { Handoff } from "@flame/runtime-client/wire";
 import { useContentVisible } from "@flame/ui";
-import { type HandoffFile, readHandoffFiles } from "./handoffFiles";
 import { repositoryName, shortCommit, type Worktree } from "./worktrees";
 
 export interface HandoffReading {
@@ -21,9 +20,9 @@ export interface HandoffPosition {
   reading: HandoffReading;
 }
 
-export interface ReviewedHandoff extends HandoffPosition {
+interface ReviewedHandoff {
   handoff: Handoff;
-  files: HandoffFile[];
+  reading: HandoffReading;
 }
 
 type State =
@@ -67,31 +66,15 @@ export function useHandoff({
       remember(undefined);
       setState({ taskId, phase: "failed", message });
     };
-    void track(async () => {
-      const handoff = await runtime.tasks.previewHandoff(
-        { taskId, version },
-        reading,
-      );
-      return {
-        handoff,
-        patch: await runtime.content.read(handoff.patch, reading),
-      };
-    }).then(
-      ({ handoff, patch }) => {
+    void track(() =>
+      runtime.tasks.previewHandoff({ taskId, version }, reading),
+    ).then(
+      (handoff) => {
         if (reading.aborted) return;
         const { digest } = handoff;
         const { resume, accepted } = loading;
         if (resume && resume.digest !== digest) {
           refuse(t("previewStale"));
-          return;
-        }
-        let files;
-        try {
-          files = readHandoffFiles(
-            new TextDecoder("utf-8", { fatal: true }).decode(patch),
-          );
-        } catch {
-          refuse(t("previewUnreadable"));
           return;
         }
         const position: HandoffPosition = {
@@ -105,7 +88,7 @@ export function useHandoff({
         setState({
           taskId,
           phase: "ready",
-          accepted: { handoff, files, ...position },
+          accepted: { handoff, reading: position.reading },
         });
       },
       (error: unknown) =>
@@ -130,7 +113,7 @@ export function useHandoff({
     // Opening a file settles on the preview it belongs to, over a refresh.
     read(reading: HandoffReading) {
       if (signal.aborted || !accepted) return;
-      remember({ digest: accepted.digest, reading });
+      remember({ digest: accepted.handoff.digest, reading });
       const shown = accepted.reading;
       if (reading.path !== shown.path || reading.layout !== shown.layout)
         setState({

@@ -163,9 +163,6 @@ export const ja = {
   "changes.notAmong": "このプルリクエストは {{path}} を変更していません。",
   "changes.limit":
     "GitHub が一覧にするのは 3,000 ファイルまでです。このプルリクエストはそれより多く変更しています。",
-  "file.added": "新規",
-  "file.removed": "削除",
-  "file.renamed": "変更前の名前：",
   "file.large": "大きすぎて GitHub に表示されません",
   "file.noText": "テキストの変更なし",
   "jump.open": "ファイルへ移動",

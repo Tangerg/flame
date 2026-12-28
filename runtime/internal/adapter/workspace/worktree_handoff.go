@@ -9,11 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
+	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
@@ -24,22 +24,20 @@ func (t *taskCheckout) PreviewHandoff(ctx context.Context) (work.WorktreeHandoff
 	if err != nil {
 		return work.WorktreeHandoff{}, err
 	}
-	return review.preview(), nil
+	files, err := review.patch.Files()
+	if err != nil {
+		return work.WorktreeHandoff{}, vcsError(err)
+	}
+	return work.WorktreeHandoff{
+		Worktree: t.record.view(true), Branch: review.head.branch(), Head: review.head.Commit,
+		Digest: review.digest, Files: files,
+	}, nil
 }
 
 type reviewedHandoff struct {
-	worktree work.TaskWorktree
-	write    handoffWrite
-}
-
-func (r reviewedHandoff) preview() work.WorktreeHandoff {
-	w := r.write
-	digest := sha256.New()
-	fmt.Fprintf(digest, "%q\n%q\n%q\n%q\n", r.worktree.ID, w.Destination, w.Head.Reference, w.Head.Commit)
-	_, _ = digest.Write([]byte(w.Patch))
-	return work.WorktreeHandoff{
-		Worktree: r.worktree, Branch: w.Head.branch(), Head: w.Head.Commit, Digest: hex.EncodeToString(digest.Sum(nil)), Patch: w.Patch,
-	}
+	head   handoffHead
+	patch  git.Patch
+	digest string
 }
 
 func (t *taskCheckout) reviewHandoff(ctx context.Context) (reviewedHandoff, error) {
@@ -69,25 +67,14 @@ func (t *taskCheckout) reviewHandoff(ctx context.Context) (reviewedHandoff, erro
 	if len(status) > 0 {
 		return reviewedHandoff{}, fmt.Errorf("%w: destination has local changes", work.ErrTaskWorktreeChanged)
 	}
-	patch, err := t.git.reviewablePatch(ctx, t.path, t.record.Base)
+	patch, err := t.git.WorktreePatch(ctx, t.path, t.record.Base, maxHandoffPatchBytes)
 	if err != nil {
-		return reviewedHandoff{}, err
+		return reviewedHandoff{}, vcsError(err)
 	}
-	return reviewedHandoff{
-		worktree: t.record.view(true),
-		write:    handoffWrite{SourceID: sourceID, Destination: source, CommonDir: t.record.CommonDir, Head: head, Patch: string(patch)},
-	}, nil
-}
-
-func (g taskGit) reviewablePatch(ctx context.Context, checkout, base string) ([]byte, error) {
-	patch, err := g.WorktreePatch(ctx, checkout, base, maxHandoffPatchBytes)
-	if err != nil {
-		return nil, vcsError(err)
-	}
-	if !utf8.Valid(patch) {
-		return nil, work.ErrWorktreePatchEncoding
-	}
-	return patch, nil
+	digest := sha256.New()
+	fmt.Fprintf(digest, "%q\n%q\n%q\n%q\n", t.record.ID, source, head.Reference, head.Commit)
+	_, _ = digest.Write(patch.Bytes)
+	return reviewedHandoff{head: head, patch: patch, digest: hex.EncodeToString(digest.Sum(nil))}, nil
 }
 
 type handoffHead struct {
@@ -119,11 +106,14 @@ func (t *taskCheckout) PrepareHandoff(ctx context.Context, digest string) ([]byt
 	if err != nil {
 		return nil, err
 	}
-	if review.preview().Digest != digest {
+	if review.digest != digest {
 		return nil, work.ErrTaskWorktreeChanged
 	}
-	review.write.Change = t.change(work.HandingOff, work.Ready)
-	return encodeTaskPlan(writeHandoff, review.write)
+	return encodeTaskPlan(writeHandoff, handoffWrite{
+		Change:   t.change(work.HandingOff, work.Ready),
+		SourceID: t.record.SourceID, Destination: t.record.Source, CommonDir: t.record.CommonDir,
+		Head: review.head, Patch: string(review.patch.Bytes),
+	})
 }
 
 type handoffWrite struct {

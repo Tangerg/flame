@@ -1,4 +1,11 @@
 export const zhTW: Record<string, string> = {
+  "common.file.added": "新增",
+  "common.file.deleted": "已刪除",
+  "common.file.binary": "二進位檔案",
+  "common.file.conflict": "有衝突",
+  "common.file.unreadable": "無法顯示",
+  "common.file.sameLines": "內容沒有變更",
+  "common.file.renamed": "原名",
   "common.cancel": "取消",
   "common.close": "關閉",
   "common.save": "儲存",

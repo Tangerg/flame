@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.b6efe770efb2efe9d7c4698dff8547aaaba86ef5e2e5d3814c55e65d6d70f9b3",
+  "protocolVersion": "flame.rpc.a9465b576fabe88079fee2d4a7375b42b7744a37c78680b5ccfb9cdd108048f3",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -3776,6 +3776,26 @@
         "scanned"
       ]
     },
+    "ForkCheckout": {
+      "type": "object",
+      "properties": {
+        "patch": {
+          "$ref": "#/$defs/Content"
+        },
+        "plannedRoot": {
+          "$ref": "#/$defs/Root"
+        },
+        "source": {
+          "$ref": "#/$defs/Checkout"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "patch",
+        "plannedRoot",
+        "source"
+      ]
+    },
     "Forked": {
       "type": "object",
       "properties": {
@@ -4709,11 +4729,11 @@
         "digest": {
           "type": "string"
         },
-        "patch": {
-          "$ref": "#/$defs/Content"
-        },
-        "plannedRoot": {
-          "$ref": "#/$defs/Root"
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HandoffFile"
+          }
         },
         "preview": {
           "$ref": "#/$defs/Preview"
@@ -4728,10 +4748,44 @@
       "unevaluatedProperties": false,
       "required": [
         "digest",
-        "patch",
+        "files",
         "preview",
         "target",
         "task"
+      ]
+    },
+    "HandoffFile": {
+      "type": "object",
+      "properties": {
+        "addedLines": {
+          "type": "integer"
+        },
+        "deletedLines": {
+          "type": "integer"
+        },
+        "fragments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "$ref": "#/$defs/ChangeKind"
+        },
+        "oldPath": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "addedLines",
+        "deletedLines",
+        "fragments",
+        "kind",
+        "path"
       ]
     },
     "HandoffRequest": {
@@ -4810,7 +4864,7 @@
           "type": "integer"
         },
         "worktree": {
-          "$ref": "#/$defs/Handoff"
+          "$ref": "#/$defs/ForkCheckout"
         }
       },
       "unevaluatedProperties": false,

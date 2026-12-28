@@ -134,6 +134,7 @@ export type WireTypeName =
   | "FilePaths"
   | "FileRead"
   | "Files"
+  | "ForkCheckout"
   | "Forked"
   | "Gate"
   | "GateOperation"
@@ -164,6 +165,7 @@ export type WireTypeName =
   | "GoalUsage"
   | "HTTPProblem"
   | "Handoff"
+  | "HandoffFile"
   | "HandoffRequest"
   | "HistoryKind"
   | "HistoryOperationRequest"
@@ -1587,6 +1589,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     revision: allOf([text(), minLength(1)]),
     scanned: integer(),
   }, ["budgetExhausted", "directory", "excluded", "items", "revision", "scanned"]),
+  ForkCheckout: object({
+    patch: ref(() => CHECKS.Content),
+    plannedRoot: ref(() => CHECKS.Root),
+    source: ref(() => CHECKS.Checkout),
+  }, ["patch", "plannedRoot", "source"]),
   Forked: object({
     remap: ref(() => CHECKS.Content),
     session: ref(() => CHECKS.Session),
@@ -1844,12 +1851,19 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["failure", "requestId"]),
   Handoff: object({
     digest: text(),
-    patch: ref(() => CHECKS.Content),
-    plannedRoot: ref(() => CHECKS.Root),
+    files: array(ref(() => CHECKS.HandoffFile)),
     preview: ref(() => CHECKS.Preview),
     target: ref(() => CHECKS.Checkout),
     task: ref(() => CHECKS.TaskTree),
-  }, ["digest", "patch", "preview", "target", "task"]),
+  }, ["digest", "files", "preview", "target", "task"]),
+  HandoffFile: object({
+    addedLines: integer(),
+    deletedLines: integer(),
+    fragments: array(text()),
+    kind: ref(() => CHECKS.ChangeKind),
+    oldPath: text(),
+    path: text(),
+  }, ["addedLines", "deletedLines", "fragments", "kind", "path"]),
   HandoffRequest: object({
     digest: allOf([text(), minLength(1)]),
     preview: ref(() => CHECKS.Preview),
@@ -1869,7 +1883,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     proposal: ref(() => CHECKS.HistoryProposal),
     removed: integer(),
     retained: integer(),
-    worktree: ref(() => CHECKS.Handoff),
+    worktree: ref(() => CHECKS.ForkCheckout),
   }, ["affectedRoots", "attachments", "preview", "proposal", "removed", "retained"]),
   HistoryProposal: allOf([
     object({

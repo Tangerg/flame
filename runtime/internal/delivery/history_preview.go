@@ -96,13 +96,10 @@ func (s *handler) PreviewHistory(ctx context.Context, in protocol.HistoryProposa
 	if err != nil {
 		return nil, err
 	}
-	if out.Worktree != nil {
-		out.Worktree.Preview = out.Preview
-	}
 	return out, nil
 }
 
-func (s *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*protocol.Handoff, error) {
+func (s *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*protocol.ForkCheckout, error) {
 	source, err := s.WorkspaceDiscovery.ResolveRepository(ctx, intent.TargetID)
 	if err != nil {
 		return nil, historyError(wireWorkspaceError(err))
@@ -124,10 +121,10 @@ func (s *handler) previewForkTree(ctx context.Context, intent *historyIntent) (*
 	}
 	intent.Task = approval
 	intent.CheckoutRevision = checkout.Revision
-	return &protocol.Handoff{
-		Task:   protocol.TaskTree{ID: tree.ID, SourceID: tree.Source.ID(), Version: approval.Digest, State: protocol.TreePreparing, BaseCommit: tree.Head},
-		Target: *checkout, Digest: approval.Digest, Patch: patch,
-		PlannedRoot: &protocol.Root{ID: tree.ID, Label: tree.Path, HostPath: tree.Path},
+	return &protocol.ForkCheckout{
+		Source:      *checkout,
+		PlannedRoot: protocol.Root{ID: tree.ID, Label: tree.Path, HostPath: tree.Path},
+		Patch:       patch,
 	}, nil
 }
 

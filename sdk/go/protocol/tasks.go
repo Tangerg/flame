@@ -30,13 +30,22 @@ type Setup struct {
 	Output   []Block      `json:"output,omitzero"`
 	Problem  *FailureData `json:"problem,omitzero"`
 }
+type HandoffFile struct {
+	Path         string     `json:"path"`
+	OldPath      string     `json:"oldPath,omitempty"`
+	Kind         ChangeKind `json:"kind"`
+	AddedLines   int        `json:"addedLines"`
+	DeletedLines int        `json:"deletedLines"`
+	// Concatenate the fragments in file order to recover the reviewed Git patch.
+	Fragments []string `json:"fragments"`
+}
+
 type Handoff struct {
-	Preview     Preview  `json:"preview"`
-	Task        TaskTree `json:"task"`
-	Target      Checkout `json:"target"`
-	Digest      string   `json:"digest"`
-	Patch       Content  `json:"patch"`
-	PlannedRoot *Root    `json:"plannedRoot,omitzero"`
+	Preview Preview       `json:"preview"`
+	Task    TaskTree      `json:"task"`
+	Target  Checkout      `json:"target"`
+	Digest  string        `json:"digest"`
+	Files   []HandoffFile `json:"files"`
 }
 
 type ListTasksRequest struct {

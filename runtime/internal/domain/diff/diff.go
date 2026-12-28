@@ -33,6 +33,12 @@ type Change struct {
 	Removed    int
 }
 
+type PatchFile struct {
+	Change
+	// Git writes a type change as a deletion and an addition for one path.
+	Fragments []string
+}
+
 type RowType string
 
 const (

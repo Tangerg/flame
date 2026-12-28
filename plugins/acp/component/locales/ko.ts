@@ -126,13 +126,6 @@ export const ko = {
   "changes.none": "커밋하지 않은 변경 사항이 없습니다",
   "changes.failed": "변경 사항을 읽지 못했습니다",
   "changes.noGit": "이 폴더는 Git을 사용하지 않습니다",
-  "file.added": "새 파일",
-  "file.deleted": "삭제됨",
-  "file.binary": "바이너리",
-  "file.conflict": "충돌",
-  "file.unreadable": "표시할 수 없음",
-  "file.sameLines": "줄 변경 없음",
-  "file.renamed": "이전 이름:",
   "file.rewritten": "전체 다시 작성",
 
   "refused.agentFailed": "{{agent}} 오류: {{words}}",

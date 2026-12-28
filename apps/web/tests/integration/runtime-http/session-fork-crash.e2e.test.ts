@@ -95,7 +95,7 @@ describe.each(writerFates)("independent Session fork commit whose writer %s", (f
           fixture.client.sessions.list(),
         ]);
         expect(registrations.stdout).toContain(destination);
-        expect(head.stdout.trim()).toBe(tree.target.head);
+        expect(head.stdout.trim()).toBe(tree.source.head);
         expect(staged.stdout).toBe(approved);
         expect(contents).toBe(approved);
         expect(sessions.items.map(({ session: { id } }) => id)).toEqual([parent.id]);
@@ -186,7 +186,14 @@ describe("independent Session fork admission", () => {
           { commandKey, [HTTP_HEADERS.scope]: fixture.discovery.scope },
         )
       ).json();
-    return { source, git, parent: parent.card.session, target: checkout.target, destination, fork };
+    return {
+      source,
+      git,
+      parent: parent.card.session,
+      head: checkout.source.head,
+      destination,
+      fork,
+    };
   }
 
   const titled = async (title: string) =>
@@ -222,7 +229,7 @@ describe("independent Session fork admission", () => {
   });
 
   it("is carried out at the next start when Runtime exits before the writer begins", async () => {
-    const { source, git, parent, target, destination, fork } = await reviewFork("Resumed");
+    const { source, git, parent, head, destination, fork } = await reviewFork("Resumed");
     const key = crypto.randomUUID();
     const boundary = await holdTaskWriter(fixture);
     try {
@@ -246,7 +253,7 @@ describe("independent Session fork admission", () => {
       },
     });
     const checkout = gitIn(destination);
-    expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(target.head);
+    expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(head);
     expect((await checkout("show", ":" + file)).stdout).toBe(approved);
   });
 });

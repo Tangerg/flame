@@ -192,6 +192,20 @@ Remove the transform when the selected release handles that press itself.
 Verify in the packaged macOS app by recording Command+K, canceling its
 reassignment, and immediately pressing Command+K to open session search.
 
+## Pierre Diffs file headers
+
+In `@pierre/diffs` 1.7.3, `processFile` splits a mode-only header for
+`scripts b/start.sh` at the first space followed by `b/`. It reports
+`start.sh b/scripts b/start.sh` as the new name. When Git replaces a regular
+file with a symlink, it emits two file patches. Passing both to `processFile`
+preserves both sets of lines but gives the result the type `deleted`.
+The split view can then omit the addition side.
+
+Flame binds the [review](../../apps/web/src/lib/highlight/PierreReview.tsx)
+to the paths and sides of the comparison. Recheck the library with a chmod
+on the path above and a regular file replaced by a symlink when its parser
+accepts file identity separately from the patch.
+
 ## Oolong line breaks in Chinese prose
 
 Oolong UI v0.47.0 prefers spaces when wrapping a line, then falls back to

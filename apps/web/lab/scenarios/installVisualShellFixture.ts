@@ -63,7 +63,7 @@ import { visualComponentProps } from "./installedComponentProps";
 import { visualNavigationBootstrap, visualRuntimeStream } from "./visualRuntimePorts";
 import { VisualLostReply, VisualRefusal } from "./visualRefusal";
 import { VISUAL_CAPABILITIES, VISUAL_NOW, VISUAL_WORKSPACE_ID } from "./agentFixtureFacts";
-import type { VisualWorktrees } from "./worktreeSnapshot";
+import { taskWorkspaceId, type VisualWorktrees } from "./worktreeSnapshot";
 
 const ARCHIVE_TITLE = "Runtime protocol review · March";
 const ACTIVE_SESSION_ID = "visual-shell-active";
@@ -271,7 +271,7 @@ export class VisualShellSessions {
       target?.hostPath ?? row.workspace.path,
       "14:30",
     );
-    copy.workspace.id = worktree?.task.workspaceId ?? row.workspace.id;
+    copy.workspace.id = target ? taskWorkspaceId(target.id) : row.workspace.id;
     copy.workspace.kind = worktree ? "task" : row.workspace.kind;
     copy.workspace.repositoryId = row.workspace.repositoryId;
     copy.isolated = !!worktree || row.isolated;

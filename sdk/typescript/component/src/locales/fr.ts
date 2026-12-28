@@ -1,4 +1,11 @@
 export const fr: Record<string, string> = {
+  "common.file.added": "Nouveau",
+  "common.file.deleted": "Supprimé",
+  "common.file.binary": "Binaire",
+  "common.file.conflict": "Conflit",
+  "common.file.unreadable": "Ne peut pas être affiché",
+  "common.file.sameLines": "Aucune ligne modifiée",
+  "common.file.renamed": "auparavant",
   "common.cancel": "Annuler",
   "common.close": "Fermer",
   "common.save": "Enregistrer",

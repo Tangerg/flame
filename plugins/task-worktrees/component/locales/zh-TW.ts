@@ -49,7 +49,6 @@ export const zhTW: Record<string, string> = {
   destinationDetached: "將暫存到 {{repository}}，它目前沒有檢出分支。",
   previewRefresh: "重新檢查",
   previewStale: "你讀取之後，工作樹或原儲存庫發生了變化。暫存前請重新檢查。",
-  previewUnreadable: "無法讀取這份補丁以供審閱。",
   destinationMoved:
     "只有當 {{repository}} 沒有未提交的變更，並且仍停在 {{commit}} 時，才能接收這些變更。",
   noChanges: "還沒有變更。",

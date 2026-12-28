@@ -86,9 +86,11 @@ The open page, its file, layout and scroll position are kept for the Session
 and directory during the component's lifetime. Returning reads the preview
 again and restores that position only when its digest matches. A changed
 preview requires an explicit refresh before staging. `tasks.previewHandoff`
-binds a tree version and its destination. Read the patch from its verified
-content reference. `tasks.handoff` submits the exact preview and digest. A
-committed handoff returns the new ready version.
+binds a tree version and its destination. Read `files` from that response.
+The file record names both sides of a rename. A type change has two
+ordered `fragments` under one path. They preserve Git's original bytes.
+`tasks.handoff` submits the exact preview and digest. A committed handoff
+returns the new ready version.
 `tasks.release` requires the current version and rejects active references
 or unhandled local files. The confirmation keeps the version it opened on.
 Another version needs another confirmation. If the list drops the tree

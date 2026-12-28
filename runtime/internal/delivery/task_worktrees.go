@@ -169,15 +169,18 @@ func (s *handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (
 	if checkout == nil || checkout.Head != result.Head || checkout.Dirty || result.Branch == nil && !checkout.Detached || result.Branch != nil && checkout.Branch != *result.Branch {
 		return nil, protocol.ErrWorkspaceChanged
 	}
-	patch, err := s.publishContent(ctx, "result", "handoff.patch", "text/x-diff", []byte(result.Patch))
-	if err != nil {
-		return nil, err
+	files := make([]protocol.HandoffFile, len(result.Files))
+	for i, file := range result.Files {
+		files[i] = protocol.HandoffFile{
+			Path: file.Path, OldPath: file.PreviousPath, Kind: changeKinds.mustWire(file.Status),
+			AddedLines: file.Added, DeletedLines: file.Removed, Fragments: file.Fragments,
+		}
 	}
 	preview, err := s.issuePreview(ctx, TaskWorktreesApply, nil, handoffIntent{Key: in, Target: target, Revision: checkout.Revision, Digest: result.Digest})
 	if err != nil {
 		return nil, err
 	}
-	return &protocol.Handoff{Preview: preview, Task: presentTask(result.Worktree), Target: *checkout, Digest: result.Digest, Patch: patch}, nil
+	return &protocol.Handoff{Preview: preview, Task: presentTask(result.Worktree), Target: *checkout, Digest: result.Digest, Files: files}, nil
 }
 
 func (s *handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffRequest, commit operation.CommitPlan) error {
