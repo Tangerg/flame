@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { companion, mark, plush } from "@flame/brand-assets";
 import { codeLabels, createTranslator, imageLabels } from "@flame/component-sdk";
 import {
@@ -8,6 +8,7 @@ import {
   CodeBlock,
   EvidenceImage,
   ImageGallery,
+  ImageGrid,
   ImageViewport,
   Markdown,
   type CalloutKind,
@@ -165,17 +166,64 @@ export function ImageExample({ variant, locale }: LabExampleProps) {
   return <EvidenceImage src={companion} alt={copy.image} labels={labels} />;
 }
 
+function sampleImages(locale: LabExampleProps["locale"]) {
+  const copy = foundationMessages[locale];
+  return [
+    { id: "companion", src: companion, alt: copy.image },
+    { id: "plush", src: plush, alt: copy.plush },
+    { id: "mark", src: mark, alt: copy.mark },
+  ];
+}
+
+export function ImageGridExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const t = createTranslator({}, locale);
+  const images = sampleImages(locale);
+  const single = variant === views.single.id;
+  const refuse = useRef(variant === views.retry.id);
+  return (
+    <ImageGrid
+      label={copy.imageType}
+      images={single ? images.slice(0, 1) : images}
+      labels={{
+        ...imageLabels(t),
+        previous: copy.previousImage,
+        next: copy.nextImage,
+        preview: (name) => copy.imageOpen.replace("{name}", name),
+      }}
+      download={
+        single
+          ? undefined
+          : {
+              format: "PNG",
+              label: (name) => copy.imageDownload.replace("{name}", name),
+              retryLabel: t("common.retry"),
+              failure: (name) => ({
+                title: copy.imageSaveFailed.replace("{name}", name),
+                message: copy.imageReadOnly,
+              }),
+              async save({ id }) {
+                observe("download", id);
+                if (variant === views.pending.id)
+                  await new Promise((resolve) => setTimeout(resolve, 2000));
+                if (refuse.current) {
+                  refuse.current = false;
+                  throw new Error(copy.imageReadOnly);
+                }
+              },
+            }
+      }
+    />
+  );
+}
+
 export function ImageGalleryExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const labels = imageLabels(createTranslator({}, locale));
   const [open, setOpen] = useState(true);
   const [index, setIndex] = useState(0);
   const [refused, setRefused] = useState(false);
-  const images = [
-    { src: companion, alt: copy.image },
-    { src: plush, alt: copy.plush },
-    { src: mark, alt: copy.mark },
-  ];
+  const images = sampleImages(locale);
   const image = images[index]!;
   const gallery = variant === views.gallery.id;
   function change(next: boolean) {

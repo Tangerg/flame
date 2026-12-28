@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { StyleXArray, StyleXStyles } from "@stylexjs/stylex";
-import { type ComponentPropsWithRef, type ReactNode } from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { clsx } from "clsx";
 import {
   color,
@@ -270,9 +270,15 @@ const styles = stylex.create({
     containerType: "inline-size",
     containerName: "tiles",
     display: "grid",
+    minWidth: 0,
     gridTemplateColumns:
       "repeat(auto-fill,minmax(min(100%,calc(10em + 2 * var(--layout-card-padding))),1fr))",
     gap: layout.fieldGap,
+  },
+  fittedGrid: {
+    gridTemplateColumns:
+      "repeat(auto-fit,minmax(min(100%,var(--tile-width)),1fr))",
+    gap: "var(--tile-gap)",
   },
   tile: {
     display: "grid",
@@ -646,16 +652,37 @@ export function Stats({
     </dl>
   );
 }
+export interface TileGridProps extends ComponentPropsWithRef<"section"> {
+  fit?: { minWidth: string; maxColumns?: number; gap?: string };
+}
+
+function tileSizing({
+  minWidth,
+  maxColumns,
+  gap = layout.fieldGap,
+}: NonNullable<TileGridProps["fit"]>) {
+  return {
+    "--tile-gap": gap,
+    "--tile-width": maxColumns
+      ? `max(${minWidth}, calc((100% + var(--tile-gap)) / ${maxColumns} - var(--tile-gap)))`
+      : minWidth,
+  } as CSSProperties;
+}
+
 export function TileGrid({
   children,
   className,
+  fit,
+  style,
   ...props
-}: ComponentPropsWithRef<"section">) {
-  const styled = stylex.props(styles.grid, type.uiSm);
+}: TileGridProps) {
+  const styled = stylex.props(styles.grid, fit && styles.fittedGrid, type.uiSm);
   return (
     <section
+      data-slot="tile-grid"
       {...props}
       {...styled}
+      style={fit ? { ...style, ...tileSizing(fit) } : style}
       className={clsx(styled.className, className)}
     >
       {children}

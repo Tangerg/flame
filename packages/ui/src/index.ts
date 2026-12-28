@@ -273,7 +273,8 @@ export {
   type ImageSource,
   type ImageViewportLabels,
 } from "./image-viewport";
-export { ImageGallery, ImagePreview } from "./image-preview";
+export { ImageGallery, ImagePreview, type GalleryImage } from "./image-preview";
+export { ImageGrid, type ImageGridProps } from "./image-grid";
 export { EvidenceImage, type EvidenceImageLabels } from "./evidence-image";
 export {
   type Fact,
@@ -290,6 +291,7 @@ export {
   Facts,
   Stats,
   TileGrid,
+  type TileGridProps,
   Tile,
 } from "./records";
 export {

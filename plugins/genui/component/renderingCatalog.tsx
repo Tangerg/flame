@@ -203,23 +203,18 @@ export function displayCatalog(locale: string) {
 const components = createReactComponents(trustedComponentApis, {
   ...controls,
   ...readings,
-  grid: ({ props, buildChild }) => {
-    const gap = spacing[props.gap ?? "normal"];
-    return (
-      <TileGrid
-        style={{
-          minWidth: 0,
-          alignItems: "start",
-          gridTemplateColumns: props.columns
-            ? `repeat(auto-fit,minmax(min(100%,max(${tileInlineSize},calc((100% - ${props.columns - 1} * ${gap}) / ${props.columns}))),1fr))`
-            : `repeat(auto-fit,minmax(min(100%,${tileInlineSize}),1fr))`,
-          gap,
-        }}
-      >
-        {useChildren(props.children, buildChild)}
-      </TileGrid>
-    );
-  },
+  grid: ({ props, buildChild }) => (
+    <TileGrid
+      fit={{
+        minWidth: tileInlineSize,
+        maxColumns: props.columns,
+        gap: spacing[props.gap ?? "normal"],
+      }}
+      style={{ alignItems: "start" }}
+    >
+      {useChildren(props.children, buildChild)}
+    </TileGrid>
+  ),
   disclosure: ({ props, buildChild, context }) => {
     const [expanded, change] = usePreference(
       context,

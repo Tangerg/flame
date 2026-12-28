@@ -116,7 +116,8 @@ promise settles.
 | Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
 | Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
 | Hold the place of what is being read           | `SkeletonForm`, `SkeletonList`, `SkeletonText`, `TranscriptLoading`, or shapes in one `SkeletonGroup` | The words read aloud, and showing the last value instead once there is one              |
-| Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
+| Arrange icons or custom visuals                | `TileGrid` with a `Tile` per item, `unframed` for artwork that stands on its own                      | Visual, caption and commands                                                            |
+| Browse thumbnails and save originals           | `ImageGrid`                                                                                           | Image IDs, alt text, preview labels and an optional download operation                  |
 | Navigate to a record                           | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
 | Read a record in place                         | `ListRow` with a `RecordDisclosure`                                                                   | Expanded content and any retained editor state                                          |
 | Show how things stand without leaving the page | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
@@ -878,6 +879,18 @@ the status pauses following as usual.
 full size. Its `onLoad` and `onError` describe the inline image. Use them to
 enable actions that require seeing the evidence or to offer a retry. Opening
 the zoom view leaves that state alone.
+
+Use `TileGrid` with `Tile` for an icon catalog or a collection of visuals.
+The grid normally reserves room for more items. To let available items fill
+each row, pass `fit` with a `minWidth`, an optional `maxColumns` and a `gap`.
+The grid drops columns as space narrows. The last column can shrink to fit.
+
+Use `ImageGrid` for a set of named pictures. Give each a stable `id` and
+brief `alt` for its caption. The image opens the set. An optional `download`
+is available both beside the caption and inside the preview. Its `save`
+receives the image. Resolve on completion or cancellation and reject on
+failure. Only one save runs at a time. The failure and retry stay with the
+original picture while the reader browses the rest.
 
 Use `ImageGallery` for a screenshot or a set of images that belongs together,
 such as the pictures in one reply. Supply the current image and, for a set,

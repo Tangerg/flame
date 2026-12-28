@@ -1114,6 +1114,22 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationHistory").then((module) => ({ default: module.RecordPanelExample })),
   },
   {
+    id: "tile-grid",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "TileGrid", "zh-CN": "图文网格 TileGrid" },
+    summary: {
+      en: "Compare framed icons with open tiles that turn into rows in a narrow space.",
+      "zh-CN": "对照带底色的图标和无底色的图文，收窄后观察排列。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/records.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.cards, views.unframed, views.twoColumns],
+    load: () => import("./foundationLists").then((module) => ({ default: module.TileGridExample })),
+  },
+  {
     id: "records",
     kind: "component",
     panel: "foundation",
@@ -2121,6 +2137,23 @@ export const foundationStories: readonly LabStory[] = [
     height: 500,
     variants: [views.thumbnail, views.viewport],
     load: () => import("./foundationReading").then((module) => ({ default: module.ImageExample })),
+  },
+  {
+    id: "image-grid",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ImageGrid", "zh-CN": "图片网格 ImageGrid" },
+    summary: {
+      en: "Open a thumbnail, browse its neighbors and try saving from either view. Saves are simulated.",
+      "zh-CN": "打开缩略图后切换图片，在列表或大图中模拟保存。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/image-grid.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.gallery, views.single, views.pending, views.retry],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.ImageGridExample })),
   },
   {
     id: "image-gallery",

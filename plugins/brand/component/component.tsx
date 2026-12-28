@@ -1,5 +1,4 @@
 import * as token from "@flame/ui/tokens.stylex";
-import { useRef, useState } from "react";
 import { companion, FLAME_ORANGE, mark, plush } from "@flame/brand-assets";
 import {
   failureText,
@@ -7,20 +6,12 @@ import {
   type PluginComponentProps,
   useTranslator,
 } from "@flame/component-sdk";
-import { Download } from "@flame/icons/react";
 import {
-  Button,
-  ButtonPrimitive,
   Disclosure,
   DocumentBody,
-  Icon,
-  ImageGallery,
+  ImageGrid,
   InlineLiteral,
-  Notice,
   PanelSection,
-  Tile,
-  TileGrid,
-  useFocusReturn,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -53,140 +44,38 @@ function pngBytes(source: string): Uint8Array {
 
 export function Brand({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
-  const { openedFrom, finalFocus } = useFocusReturn();
-  const [preview, setPreview] = useState({ open: false, index: 0 });
-  const active = assets[preview.index];
-  const activeName = t(`${active.id}.title`);
-  const saving = useRef(false);
-  const retryTarget = useRef<HTMLButtonElement>(null);
-  const [savingID, setSavingID] = useState<string>();
-  const [failure, setFailure] = useState<{
-    asset: (typeof assets)[number];
-    error: unknown;
-  }>();
-
-  async function download(asset: (typeof assets)[number]) {
-    if (saving.current || context.signal.aborted) return;
-    saving.current = true;
-    setSavingID(asset.id);
-    setFailure(undefined);
-    try {
-      await context.saveFile({
-        filename: `flame-${asset.id}.png`,
-        mime: "image/png",
-        bytes: pngBytes(asset.source),
-      });
-    } catch (error) {
-      if (!context.signal.aborted) setFailure({ asset, error });
-    } finally {
-      saving.current = false;
-      if (!context.signal.aborted) setSavingID(undefined);
-    }
-  }
-
-  const failureNotice = failure && {
-    title: t("downloadFailed", { name: t(`${failure.asset.id}.title`) }),
-    message: failureText(failure.error, t),
-    action: {
-      label: t("common.retry"),
-      onClick: () => void download(failure.asset),
-    },
-  };
   return (
     <>
       <PanelSection title={t("assets")}>
-        {failureNotice && !preview.open && (
-          <Notice
-            status="danger"
-            title={failureNotice.title}
-            action={{ ...failureNotice.action, finalFocus: retryTarget }}
-          >
-            {failureNotice.message}
-          </Notice>
-        )}
-        <TileGrid
-          aria-label={t("assets")}
-          style={{
-            gridTemplateColumns: "repeat(3,minmax(0,1fr))",
-            maxWidth: "42rem",
+        <ImageGrid
+          label={t("assets")}
+          images={assets.map(({ id, source }) => ({
+            id,
+            src: source,
+            alt: t(`${id}.title`),
+          }))}
+          labels={{
+            ...imageLabels(t),
+            preview: (name) => t("preview", { name }),
+            previous: t("previous"),
+            next: t("next"),
           }}
-        >
-          {assets.map((asset, index) => {
-            const name = t(`${asset.id}.title`);
-            return (
-              <Tile
-                key={asset.id}
-                unframed
-                visual={
-                  <ButtonPrimitive
-                    aria-haspopup="dialog"
-                    onClick={(event) => {
-                      openedFrom(event.currentTarget);
-                      setPreview({ open: true, index });
-                    }}
-                    aria-label={t("preview", { name })}
-                    data-focus-outset=""
-                    style={{
-                      width: "100%",
-                      maxWidth: "11rem",
-                      cursor: "zoom-in",
-                      borderRadius: token.radius.lg,
-                    }}
-                  >
-                    <img
-                      src={asset.source}
-                      alt=""
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        aspectRatio: "1",
-                        objectFit: "contain",
-                      }}
-                    />
-                  </ButtonPrimitive>
-                }
-              >
-                <strong>{name}</strong>
-                <Button
-                  disabled={savingID !== undefined && savingID !== asset.id}
-                  aria-label={t("downloadPng", { name })}
-                  ref={failure?.asset === asset ? retryTarget : undefined}
-                  onClick={() => void download(asset)}
-                  variant="tertiary"
-                  size="sm"
-                  isPending={savingID === asset.id}
-                >
-                  <Icon glyph={Download} />
-                  PNG
-                </Button>
-              </Tile>
-            );
-          })}
-        </TileGrid>
-        <ImageGallery
-          open={preview.open}
-          onOpenChange={(open) =>
-            setPreview((current) => ({ ...current, open }))
-          }
-          finalFocus={finalFocus}
-          image={{ src: active.source, alt: activeName }}
-          label={activeName}
-          labels={imageLabels(t)}
-          navigation={{
-            index: preview.index,
-            count: assets.length,
-            previousLabel: t("previous"),
-            nextLabel: t("next"),
-            onIndexChange: (index) =>
-              setPreview((current) => ({ ...current, index })),
-          }}
-          action={{
-            icon: Download,
-            label: t("downloadPng", { name: activeName }),
-            isPending: savingID === active.id,
-            disabled: savingID !== undefined && savingID !== active.id,
-            onClick: () => void download(active),
-            failure: failureNotice,
+          download={{
+            format: "PNG",
+            label: (name) => t("downloadPng", { name }),
+            retryLabel: t("common.retry"),
+            failure: (name, error) => ({
+              title: t("downloadFailed", { name }),
+              message: failureText(error, t),
+            }),
+            async save({ id, src }) {
+              if (context.signal.aborted) return;
+              await context.saveFile({
+                filename: `flame-${id}.png`,
+                mime: "image/png",
+                bytes: pngBytes(src),
+              });
+            },
           }}
         />
       </PanelSection>

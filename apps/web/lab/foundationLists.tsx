@@ -1,16 +1,21 @@
-import { Search } from "@flame/icons/react";
+import { Bell, FileSpreadsheet, FileText, Search } from "@flame/icons/react";
 import {
   Button,
   FilterBar,
   ChoiceMenu,
   FilterMenu,
+  Icon,
   InlineAutocomplete,
+  InlineLiteral,
   ListRow,
+  Metadata,
   RecordGroup,
   RecordHeading,
   SearchList,
   SegmentedControl,
   Switch,
+  Tile,
+  TileGrid,
 } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
@@ -24,6 +29,37 @@ const styles = stylex.create({
   lookup: { display: "flex", flexDirection: "column", minWidth: 0, height: "min(20rem, 80dvh)" },
   viewport: { paddingBlockEnd: space.s2, paddingInline: space.s3 },
 });
+
+export function TileGridExample({ locale, variant }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const paired = variant === views.twoColumns.id;
+  const icons = [
+    { name: "FileText", label: copy.note, glyph: FileText },
+    { name: "Bell", label: copy.notifications, glyph: Bell },
+    { name: "Search", label: copy.search, glyph: Search },
+  ];
+  if (paired) icons.push({ name: "FileSpreadsheet", label: copy.file, glyph: FileSpreadsheet });
+  return (
+    <TileGrid
+      aria-label={copy.iconSamples}
+      fit={paired ? { minWidth: "12em", maxColumns: 2 } : undefined}
+    >
+      {icons.map(({ name, label, glyph }) => (
+        <Tile
+          key={name}
+          visual={<Icon glyph={glyph} size={24} />}
+          unframed={variant === views.unframed.id}
+        >
+          <strong>{label}</strong>
+          <Metadata>
+            <InlineLiteral>{name}</InlineLiteral>
+          </Metadata>
+        </Tile>
+      ))}
+    </TileGrid>
+  );
+}
+
 const formats = [
   ...["DOCX", "EPUB", "HTML", "Markdown", "ODT", "PDF", "TXT"].map((name) => ({
     name,
