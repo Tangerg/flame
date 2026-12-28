@@ -187,6 +187,7 @@ func (e *Endpoint) executePlugin(ctx context.Context, method *Method, in protoco
 		return invokeUnaryPlugin(opened, in.InvocationTarget)
 	}
 	start := &protocol.PluginStart{InvocationTarget: in.InvocationTarget}
+	var receipt *protocol.Receipt
 	if call.Kind() == frame.Command {
 		record, err := e.idempotency.CommittedEvidence(ctx, operation.OriginatingCommand(ctx).PluginKey)
 		if err != nil {
@@ -195,7 +196,8 @@ func (e *Endpoint) executePlugin(ctx context.Context, method *Method, in protoco
 		if record.Plugin == nil || record.Retired() {
 			return rawResult{err: operation.ErrOutcomeConflict}
 		}
-		start.Receipt = commandReceipt(e.Scope(ctx), publicKey, record)
+		receipt = commandReceipt(e.Scope(ctx), publicKey, record)
+		start.Receipt = new(receipt.Clone())
 	}
 	events := func(yield func(protocol.PluginStreamEvent, error) bool) {
 		var seq uint64
@@ -213,8 +215,8 @@ func (e *Endpoint) executePlugin(ctx context.Context, method *Method, in protoco
 		}
 		value, err := pluginResult(in.InvocationTarget, result, err)
 		reply := &protocol.PluginReply{Kind: string(call.Kind())}
-		if start.Receipt != nil {
-			reply.Decision, err = CommandDecision(*start.Receipt, value, err)
+		if receipt != nil {
+			reply.Decision, err = CommandDecision(*receipt, value, err)
 			if err != nil {
 				yield(protocol.PluginStreamEvent{}, err)
 				return

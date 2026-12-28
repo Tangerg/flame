@@ -69,7 +69,7 @@ func (s *Handler) WatchRuntime(ctx context.Context, request protocol.WatchRuntim
 			yield(protocol.CatalogEvent{}, wireWorkspaceError(fmt.Errorf("catalog observation ended: %w", errors.Join(err, release()))))
 		}
 	}
-	return &protocol.CatalogStart{Topics: request.Topics, ReadyAt: time.Now().UTC()}, sequence, nil
+	return &protocol.CatalogStart{Topics: protocol.CloneTopics(request.Topics), ReadyAt: time.Now().UTC()}, sequence, nil
 }
 
 func closeWatchers(watchers []io.Closer) error {

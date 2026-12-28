@@ -86,6 +86,8 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	})
 	remote := httptest.NewServer(server.Handler())
 	t.Cleanup(remote.Close)
+	backend := newBackendClient(t, host)
+	defer backend.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	connect := func() *runtimeclient.Client {
@@ -295,19 +297,29 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if got := read("repeat-log-read"); got != want {
 		t.Fatalf("reconnected client did not replay original log: %q", got)
 	}
-	_, replay, err := second.WatchShell(ctx, protocol.WatchShellRequest{ShellKey: ref, Offset: strconv.FormatInt(prefixLength, 10)})
-	if err != nil {
-		t.Fatal(err)
+	replayFrom := protocol.WatchShellRequest{ShellKey: ref, Offset: strconv.FormatInt(prefixLength, 10)}
+	checkReplay := func(start *protocol.ShellStart, replay iter.Seq2[protocol.ShellEvent, error], err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		start.Shell.ID = "released"
+		last, closeReplay := iter.Pull2(replay)
+		defer closeReplay()
+		page, err, ok := last()
+		if !ok || err != nil || page.Data == nil || page.Data.ShellID != ref.ShellID || string(page.Data.Bytes) != want[prefixLength:] || page.Data.Offset != strconv.FormatInt(prefixLength, 10) || page.Data.Next != strconv.Itoa(len(want)) || page.Data.HasMore {
+			t.Fatalf("original terminal log page: %+v %v", page, err)
+		}
+		next := page.Data.Next
+		page.Data.Next = "0"
+		if end, err, ok := last(); !ok || err != nil || end.Exit == nil || end.Exit.Signal == "" || end.Exit.Next != next {
+			t.Fatalf("original terminal log exit: %+v %v", end, err)
+		}
 	}
-	last, closeReplay := iter.Pull2(replay)
-	defer closeReplay()
-	page, err, ok = last()
-	if !ok || err != nil || page.Data == nil || page.Data.ShellID != ref.ShellID || string(page.Data.Bytes) != want[prefixLength:] || page.Data.Offset != strconv.FormatInt(prefixLength, 10) || page.Data.Next != strconv.Itoa(len(want)) || page.Data.HasMore {
-		t.Fatalf("original terminal log page: %+v %v", page, err)
-	}
-	if end, err, ok := last(); !ok || err != nil || end.Exit == nil || end.Exit.Signal == "" || end.Exit.Next != page.Data.Next {
-		t.Fatalf("original terminal log exit: %+v %v", end, err)
-	}
+	direct := host.Endpoint().Invoke(ctx, delivery.Name("shells.watch"), replayFrom, protocol.CommandOptions{})
+	checkReplay(direct.Stream[*protocol.ShellStart, protocol.ShellEvent]("shells.watch"))
+	checkReplay(second.WatchShell(ctx, replayFrom))
+	checkReplay(backend.WatchShell(ctx, replayFrom))
 	if _, err := second.ReleaseShell(ctx, stale, options("release-stale")); !errors.Is(err, protocol.ErrVersionConflict) {
 		t.Fatalf("stale release: %v", err)
 	}
@@ -410,26 +422,41 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if err := json.Unmarshal([]byte(execution), &finished); err != nil || !finished.Killed || finished.ExitCode == nil || *finished.ExitCode == 0 {
 		t.Fatalf("hard execution deadline did not terminate the process: %s, %v", execution, err)
 	}
+}
 
-	// Two remote readers hit a real spool failure. Neither reader may
-	// invent an exit while the original process is being reaped.
-	output = call(second, "overflow-shell", "shell", `{"command":"read -r line < advance; exec head -c 10000000 /dev/zero","description":"Exceed the retained log quota","run_in_background":true}`)
+func TestShellReadersDrainTheRetainedLogBeforeReportingOverflow(t *testing.T) {
+	const command = "read -r line < advance; exec head -c 10000000 /dev/zero"
+	f := openCallingRuntime(t, approval.ModeYolo, shellCall(command, true))
+	t.Cleanup(f.close)
+	first := connectRuntimeHTTP(t, f.Instance, f.api, 0)
+	second := connectRuntimeHTTP(t, f.Instance, f.api, 0)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if err := exec.CommandContext(ctx, "mkfifo", filepath.Join(f.workspace(), "advance")).Run(); err != nil {
+		t.Fatal(err)
+	}
+	if outcome := f.start().end(); outcome.Kind != runoutcome.Completed {
+		t.Fatalf("background launch failed: %+v", outcome)
+	}
+	launch := toolResultNamed(f.asked.Load(), "shell")
+	if launch == nil || launch.IsError {
+		t.Fatalf("background launch was not observed: %+v", launch)
+	}
+	output, _ := launch.Output.Text()
 	var overflowing struct {
 		ShellID string `json:"shell_id"`
 	}
 	if err := json.Unmarshal([]byte(output), &overflowing); err != nil || overflowing.ShellID == "" {
 		t.Fatalf("overflow launch: %s, %v", output, err)
 	}
-	key := protocol.ShellKey{SessionID: session.ID, ShellID: overflowing.ShellID}
-	observer := connect()
-	defer observer.Close()
+	key := protocol.ShellKey{SessionID: f.session.ID, ShellID: overflowing.ShellID}
 	type shellObservation struct {
 		exit  *protocol.ShellExit
 		err   error
 		count int
 	}
 	outcomes := make(chan shellObservation, 2)
-	for _, viewer := range []*runtimeclient.Client{second, observer} {
+	for _, viewer := range []*runtimeclient.Client{first, second} {
 		_, stream, err := viewer.WatchShell(ctx, protocol.WatchShellRequest{ShellKey: key})
 		if err != nil {
 			t.Fatal(err)
@@ -455,14 +482,14 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		}()
 	}
 	write := exec.CommandContext(ctx, "/bin/sh", "-c", "printf 'overflow\\n' > advance")
-	write.Dir = workspace
+	write.Dir = f.workspace()
 	if err := write.Run(); err != nil {
 		t.Fatal(err)
 	}
 	var owner *protocol.ShellExit
 	for range 2 {
 		seen := <-outcomes
-		if seen.err != nil || seen.exit == nil || seen.exit.Problem == nil || seen.exit.EndedAt.IsZero() || seen.count == 0 || seen.exit.Next != strconv.Itoa(seen.count) {
+		if seen.err != nil || seen.exit == nil || seen.exit.Problem == nil || seen.exit.EndedAt.IsZero() || seen.count != 8<<20 || seen.exit.Next != strconv.Itoa(seen.count) {
 			t.Fatalf("overflow did not drain before exit: %+v, %v (%d bytes)", seen.exit, seen.err, seen.count)
 		}
 		if owner != nil && !reflect.DeepEqual(owner, seen.exit) {
@@ -478,7 +505,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	if ended.EndedAt == nil || !ended.EndedAt.Equal(owner.EndedAt) || ended.State != owner.State || ended.Next != owner.Next || ended.Signal != owner.Signal || !reflect.DeepEqual(ended.ExitCode, owner.ExitCode) {
 		t.Fatalf("process result differs from observation: %+v vs %+v", ended, owner)
 	}
-	if _, err := second.ReleaseShell(ctx, protocol.ReleaseShellRequest{ShellKey: key, Version: ended.Version}, options("release-overflow")); err != nil {
+	if _, err := second.ReleaseShell(ctx, protocol.ReleaseShellRequest{ShellKey: key, Version: ended.Version}, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("release-overflow")}); err != nil {
 		t.Fatal(err)
 	}
 }

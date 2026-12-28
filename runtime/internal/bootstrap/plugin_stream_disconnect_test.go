@@ -3,10 +3,10 @@ package bootstrap
 import (
 	json "encoding/json/v2"
 	"errors"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
-	"reflect"
 	"sync/atomic"
 	"testing"
 
@@ -16,6 +16,14 @@ import (
 )
 
 func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalCommand(t *testing.T) {
+	for _, transport := range []string{"embedded", "http"} {
+		t.Run(transport, func(t *testing.T) {
+			checkInterruptedPluginStream(t, transport)
+		})
+	}
+}
+
+func checkInterruptedPluginStream(t *testing.T, transport string) {
 	binary := fixturePath("call-contributor")
 	output, err := exec.CommandContext(t.Context(), binary, "describe-stream-drop", "").CombinedOutput()
 	if err != nil {
@@ -54,24 +62,31 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 	if keyless.Events != nil || !errors.Is(keyless.Failure, protocol.ErrInvalidParams) || starts.Load() != 0 {
 		t.Fatalf("opened a command stream without its caller identity: %+v, starts=%d", keyless, starts.Load())
 	}
-	invoke := func() protocol.OperationResult {
-		return r.Endpoint().Invoke(t.Context(), delivery.PluginsStream, request, protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("original-stream")})
+	options := protocol.CommandOptions{IdempotencyKey: fixtureCommandKey("original-stream")}
+	var start *protocol.PluginStart
+	var events iter.Seq2[protocol.PluginStreamEvent, error]
+	if transport == "http" {
+		discovery := r.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
+		remote := connectRunObserver(t, r.Instance, discovery.ServerInfo)
+		start, events, err = remote.StreamPlugin(t.Context(), request, options)
+	} else {
+		first := r.Endpoint().Invoke(t.Context(), delivery.PluginsStream, request, options)
+		start, events, err = first.Stream[*protocol.PluginStart, protocol.PluginStreamEvent]("plugins.stream")
 	}
-	first := invoke()
-	if first.Failure != nil {
-		t.Fatalf("stream did not start: %v", first.Failure)
+	if err != nil {
+		t.Fatalf("stream did not start: %v", err)
 	}
-
-	start := first.Value.(*protocol.PluginStart)
-	if start.InvocationTarget != request.InvocationTarget || start.Receipt == nil || start.Receipt.Key != fixtureCommandKey("original-stream") {
+	if start.InvocationTarget != request.InvocationTarget || start.Receipt == nil || start.Receipt.Source == nil || start.Receipt.Key != options.IdempotencyKey {
 		t.Fatalf("stream admission: %+v", start)
 	}
+	receipt := start.Receipt.Clone()
+	start.Receipt.Source.Release = "edited"
+	start.Receipt.Key = fixtureCommandKey("different-command")
 	chunks, finals := 0, 0
-	for raw, err := range first.Events {
+	for event, err := range events {
 		if err != nil {
 			t.Fatal(err)
 		}
-		event := raw.(protocol.PluginStreamEvent)
 		switch {
 		case event.Chunk != nil:
 			chunks++
@@ -81,7 +96,7 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 		case event.Result != nil:
 			finals++
 			d := event.Result.Decision
-			if event.Result.Kind != "command" || d == nil || d.State != protocol.DecisionFailed || d.Failure == nil || d.Failure.Code != protocol.ErrOutcomeUnknown.Code() || d.Failure.Recovery != protocol.RecoverReview || len(d.Value) != 0 || !reflect.DeepEqual(start.Receipt, &d.Receipt) {
+			if event.Result.Kind != "command" || d == nil || d.State != protocol.DecisionFailed || d.Failure == nil || d.Failure.Code != protocol.ErrOutcomeUnknown.Code() || d.Failure.Recovery != protocol.RecoverReview || len(d.Value) != 0 || !receipt.Equal(d.Receipt) {
 				t.Fatalf("an interrupted command must keep its receipt and ask for a review: %+v", d)
 			}
 		}
@@ -91,8 +106,8 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 	}
 	r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable-interrupted"))
 	r.must(delivery.PluginsUninstall, r.retiredInstallation(installed.ID), fixtureCommandKey("remove-interrupted"))
-	evidence := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: start.Receipt.Key}, "").(*protocol.CommandLookup)
-	if evidence.State != "accepted" || evidence.Outcome != protocol.DecisionFailed || !reflect.DeepEqual(evidence.Receipt, start.Receipt) || starts.Load() != 1 || receipts.Load() == 0 {
+	evidence := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: receipt.Key}, "").(*protocol.CommandLookup)
+	if evidence.State != "accepted" || evidence.Outcome != protocol.DecisionFailed || evidence.Receipt == nil || !receipt.Equal(*evidence.Receipt) || starts.Load() != 1 || receipts.Load() == 0 {
 		t.Fatalf("the interrupted command changed its end: %+v, starts=%d receipts=%d", evidence, starts.Load(), receipts.Load())
 	}
 }

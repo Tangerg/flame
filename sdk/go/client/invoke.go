@@ -3,8 +3,10 @@ package client
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"iter"
 	"reflect"
+	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -22,15 +24,41 @@ type methodMeta struct {
 
 func lookupMethod(name string) (methodMeta, bool) { meta, ok := methodMetadata[name]; return meta, ok }
 
-func (m methodMeta) decodeResult(encoded []byte) (any, error) {
+func (m methodMeta) decodeResult(encoded []byte, parameters any) (any, error) {
 	if m.ResultNullable && bytes.Equal(bytes.TrimSpace(encoded), []byte("null")) {
 		return reflect.Zero(m.Result).Interface(), nil
 	}
 	target := reflect.New(m.Result)
 	if err := protocol.DecodeResponse(encoded, target.Interface()); err != nil {
-		return nil, err
+		return nil, invalidRemote("response violates the runtime contract")
 	}
-	return target.Elem().Interface(), nil
+	value := target.Elem().Interface()
+	switch request := parameters.(type) {
+	case protocol.WatchRuntimeRequest:
+		start := value.(*protocol.CatalogStart)
+		if start.ReadyAt.IsZero() || !slices.EqualFunc(start.Topics, request.Topics, protocol.Topic.Equal) {
+			return nil, invalidRemote("catalog acknowledgement differs from requested topics")
+		}
+	case protocol.WatchSessionRequest:
+		if value.(*protocol.SessionView).Info.ID != request.SessionID {
+			return nil, invalidRemote("session watch answered with another session")
+		}
+	case protocol.WatchShellRequest:
+		start := value.(*protocol.ShellStart)
+		from := request.Offset
+		if from == "" {
+			from = "0"
+		}
+		if start.Shell.SessionID != request.SessionID || start.Shell.ID != request.ShellID || start.From != from {
+			return nil, invalidRemote("shell watch acknowledged another process or position")
+		}
+	}
+	if check := m.AcknowledgementMismatch; check != nil {
+		if field := check(parameters, value); field != "" {
+			return nil, invalidRemote(fmt.Sprintf("%s acknowledgement field %q does not match its request", m.Name, field))
+		}
+	}
+	return value, nil
 }
 
 type methodKind uint8

@@ -7,7 +7,6 @@ import (
 	"iter"
 	"reflect"
 	"strconv"
-	"sync"
 	"sync/atomic"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -15,109 +14,135 @@ import (
 	"github.com/Tangerg/sse"
 )
 
-func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requestID string, eventType reflect.Type, operation operation, parameters, acknowledgement any) iter.Seq2[any, error] {
-	// A stream can be abandoned before iteration. Once the acknowledgement has
-	// transferred the body, cancellation must release it without an iterator.
-	release := sync.OnceFunc(func() { call.finish(body) })
+func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, requestID string, eventType reflect.Type) iter.Seq2[any, error] {
+	// Cancellation also owns the body when iteration never starts.
+	release := func() { call.finish(body) }
 	stopRelease := context.AfterFunc(call.ctx, release)
-	var consumed atomic.Bool
-	shell, _ := acknowledgement.(*protocol.ShellStart)
-	var at string
-	var received, more bool
-	var nextChunk uint64
-	if shell != nil {
-		at = shell.From
-	}
-	var catalog protocol.WatchRuntimeRequest
-	if requested, ok := parameters.(protocol.WatchRuntimeRequest); ok {
-		for _, topic := range requested.Topics {
-			catalog.Topics = append(catalog.Topics, topic.Clone())
-		}
-	}
-	var session protocol.SessionKey
-	if opened, ok := acknowledgement.(*protocol.SessionView); ok {
-		session = opened.Info.Key()
-	}
 	return func(yield func(any, error) bool) {
-		fail := func(err error) {
-			if eventType == reflect.TypeFor[protocol.PluginStreamEvent]() && operation == commandOperation {
-				err = fmt.Errorf("%w: %w", ErrAcknowledgementUnknown, err)
+		defer func() {
+			if stopRelease() {
+				release()
+			} else {
+				<-call.done
 			}
-			yield(nil, err)
+		}()
+		for frame, readErr := range reader.Messages() {
+			// The SSE reader can hold frames after the transport closes.
+			if err := call.readError(readErr); err != nil {
+				yield(nil, err)
+				return
+			}
+			event, err := decodeRemoteEvent(frame, requestID, eventType)
+			if !yield(event, err) || err != nil {
+				return
+			}
 		}
+		yield(nil, call.readError(io.ErrUnexpectedEOF))
+	}
+}
+
+// The acknowledgement and each delivered event belong to the caller.
+// Retain only the identity and position needed for the next event.
+func checkedEvents(acknowledgement any, events iter.Seq2[any, error]) iter.Seq2[any, error] {
+	var catalog protocol.WatchRuntimeRequest
+	var session protocol.SessionKey
+	var shell shellStream
+	var receipt *protocol.Receipt
+	switch start := acknowledgement.(type) {
+	case *protocol.CatalogStart:
+		catalog.Topics = protocol.CloneTopics(start.Topics)
+	case *protocol.SessionView:
+		session = start.Info.Key()
+	case *protocol.ShellStart:
+		shell = shellStream{id: start.Shell.ID, at: start.From}
+	case *protocol.PluginStart:
+		if start.Receipt != nil {
+			receipt = new(start.Receipt.Clone())
+		}
+	}
+
+	var consumed atomic.Bool
+	return func(yield func(any, error) bool) {
 		if !consumed.CompareAndSwap(false, true) {
 			yield(nil, ErrClosed)
 			return
 		}
-		defer release()
-		defer stopRelease()
-		for frame, readErr := range reader.Messages() {
-			// The SSE reader can hold frames after the transport closes.
-			if err := call.readError(readErr); err != nil {
-				fail(err)
-				return
-			}
-			event, err := decodeRemoteEvent(frame, requestID, eventType)
-			if err != nil {
-				fail(err)
-				return
-			}
+		var nextChunk uint64
+		for event, err := range events {
 			terminal := false
-			switch event := event.(type) {
-			case protocol.CatalogEvent:
-				if !catalog.Accepts(event) {
-					fail(invalidRemote("catalog event outside subscription"))
-					return
-				}
-			case protocol.SessionEvent:
-				terminal = event.Reset != nil
-				if event.Change != nil && event.Change.Info.Key() != session {
-					fail(invalidRemote("session change belongs to another session"))
-					return
-				}
-			case protocol.PluginStreamEvent:
-				terminal = event.Result != nil
-				if terminal {
-					start := acknowledgement.(*protocol.PluginStart)
-					result := event.Result
-					if operation == commandOperation && (result.Kind != "command" || result.Decision == nil || !reflect.DeepEqual(start.Receipt, &result.Decision.Receipt)) ||
-						operation == queryOperation && (result.Kind != "query" || (result.Value == nil) == (result.Failure == nil)) {
-						fail(invalidRemote("plugin result does not match its stream"))
-						return
+			if err == nil {
+				switch event := event.(type) {
+				case protocol.CatalogEvent:
+					if !catalog.Accepts(event) {
+						err = invalidRemote("catalog event outside subscription")
 					}
-				} else {
-					if event.Chunk == nil || event.Chunk.Seq != strconv.FormatUint(nextChunk, 10) {
-						fail(invalidRemote("out of order plugin chunk"))
-						return
+				case protocol.SessionEvent:
+					terminal = event.Reset != nil
+					if event.Change != nil && event.Change.Info.Key() != session {
+						err = invalidRemote("session change belongs to another session")
 					}
-					nextChunk++
+				case protocol.PluginStreamEvent:
+					terminal = event.Result != nil
+					if terminal {
+						err = checkPluginResult(receipt, *event.Result)
+					} else if event.Chunk == nil || event.Chunk.Seq != strconv.FormatUint(nextChunk, 10) {
+						err = invalidRemote("out of order plugin chunk")
+					} else {
+						nextChunk++
+					}
+				case protocol.ShellEvent:
+					terminal = event.Exit != nil
+					err = shell.accept(event)
 				}
-			case protocol.ShellEvent:
-				switch {
-				case event.Data != nil:
-					page := event.Data
-					base, err := strconv.ParseUint(at, 10, 64)
-					next := base + uint64(len(page.Bytes))
-					if err != nil || next < base || page.ShellID != shell.Shell.ID || page.Offset != at || page.Next != strconv.FormatUint(next, 10) || page.HasMore && len(page.Bytes) == 0 {
-						fail(invalidRemote("shell data does not continue the acknowledged byte stream"))
-						return
-					}
-					received, more, at = true, page.HasMore, page.Next
-				case event.Exit != nil:
-					if !received || more || event.Exit.ShellID != shell.Shell.ID || event.Exit.Next != at {
-						fail(invalidRemote("shell exit does not follow the last log page"))
-						return
-					}
-					terminal = true
+			}
+			if err != nil {
+				if receipt != nil {
+					err = fmt.Errorf("%w: %w", ErrAcknowledgementUnknown, err)
 				}
-
+				yield(nil, err)
+				return
 			}
 			if !yield(event, nil) || terminal {
 				return
 			}
 		}
-		fail(call.readError(io.ErrUnexpectedEOF))
 	}
+}
+
+func checkPluginResult(receipt *protocol.Receipt, result protocol.PluginReply) error {
+	if receipt != nil {
+		if result.Kind != "command" || result.Decision == nil || !receipt.Equal(result.Decision.Receipt) {
+			return invalidRemote("plugin result does not match its command")
+		}
+	} else if result.Kind != "query" || (result.Value == nil) == (result.Failure == nil) {
+		return invalidRemote("plugin result does not match its query")
+	}
+	return nil
+}
+
+type shellStream struct {
+	id, at string
+	atTail bool
+}
+
+func (s *shellStream) accept(event protocol.ShellEvent) error {
+	if exit := event.Exit; exit != nil {
+		if event.Data != nil || !s.atTail || exit.ShellID != s.id || exit.Next != s.at {
+			return invalidRemote("shell exit does not follow the last log page")
+		}
+		return nil
+	}
+	page := event.Data
+	if page == nil || page.ShellID != s.id || page.Offset != s.at || page.HasMore && len(page.Bytes) == 0 {
+		return invalidRemote("shell data does not continue the acknowledged byte stream")
+	}
+	base, err := strconv.ParseUint(s.at, 10, 64)
+	next := base + uint64(len(page.Bytes))
+	if err != nil || next < base || page.Next != strconv.FormatUint(next, 10) {
+		return invalidRemote("shell data has the wrong byte count")
+	}
+	s.at, s.atTail = page.Next, !page.HasMore
+	return nil
 }
 
 const rpcSSEEvent = "rpc"

@@ -748,7 +748,7 @@ Use `shells.watch` with the owning Session, shell ID and optional byte
 offset to observe one log. The first data page is sent even at a live
 tail. Decode `data.bytes` as base64 and keep a decoder per channel.
 Continue through `hasMore`, even after process exit. Resume from the last
-consumed `data.next`. Exit or a gap ends observation. Leaving a stream
+consumed `data.next` after an interruption. Exit completes the log. Leaving a stream
 has no effect on the process or other readers.
 
 Use independent command keys for `shells.stop` and `shells.release`.

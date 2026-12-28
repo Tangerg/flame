@@ -68,10 +68,10 @@ func presentShell(shell session.Shell) protocol.Shell {
 	}
 	if exit := shell.Exit; exit != nil {
 		out.State = protocol.ShellExited
-		out.EndedAt = &exit.EndedAt
+		out.EndedAt = new(exit.EndedAt)
 		switch {
 		case exit.Code >= 0:
-			out.ExitCode = &exit.Code
+			out.ExitCode = new(exit.Code)
 		case exit.Signal != "":
 			out.Signal = exit.Signal
 		default:
@@ -107,14 +107,15 @@ func (s *Handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 	return ack, func(yield func(protocol.ShellEvent, error) bool) {
 		current, page, changed := initial, first, ready
 		for firstPage := true; ctx.Err() == nil; firstPage = false {
-			data := protocol.ShellData{ShellID: page.ShellID, Offset: strconv.FormatInt(page.Offset, 10), Next: strconv.FormatInt(page.NextOffset, 10), Bytes: []byte(page.Text), HasMore: page.HasMore}
+			next := strconv.FormatInt(page.NextOffset, 10)
+			data := protocol.ShellData{ShellID: page.ShellID, Offset: strconv.FormatInt(page.Offset, 10), Next: next, Bytes: []byte(page.Text), HasMore: page.HasMore}
 			if (firstPage || len(data.Bytes) > 0) && !yield(protocol.ShellEvent{Data: &data}, nil) {
 				return
 			}
 			if !page.HasMore {
 				if page.Exit != nil {
 					final := presentShell(current)
-					exit := &protocol.ShellExit{ShellID: page.ShellID, Next: data.Next, State: final.State, ExitCode: final.ExitCode, Signal: final.Signal, EndedAt: page.Exit.EndedAt}
+					exit := &protocol.ShellExit{ShellID: page.ShellID, Next: next, State: final.State, ExitCode: final.ExitCode, Signal: final.Signal, EndedAt: page.Exit.EndedAt}
 					if page.Fault != nil {
 						exit.Problem = new(protocol.NewFailure(protocol.ErrOutcomeUnknown, "shell output or process cleanup could not be confirmed").Problem())
 					}
