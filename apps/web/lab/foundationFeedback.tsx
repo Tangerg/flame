@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Bell } from "@flame/icons/react";
 import {
   Button,
+  CapacityButton,
   EmptyState,
   FormField,
   Meter,
@@ -15,6 +16,7 @@ import {
   Chip,
   ToggleButtonGroup,
   ToggleButton,
+  vocab,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
@@ -25,6 +27,7 @@ const INITIAL_PROGRESS = 40;
 const STEPPED_INCREMENT = 10;
 const BAR_SIZES = ["sm", "md"] as const;
 const SHARES = [0, 1, 2] as const;
+const CAPACITY_GB = 64;
 const SIGNALS = ["trace", "metrics", "logs"] as const;
 
 export function SegmentedControlExample({ variant, locale, observe }: LabExampleProps) {
@@ -157,6 +160,34 @@ export function ProgressExample({ locale, observe }: LabExampleProps) {
           <ProgressBar label={copy.progress} size={size} value={value} locale={locale} />
         </div>
       ))}
+    </div>
+  );
+}
+
+export function CapacityButtonExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [used, setUsed] = useState(
+    variant === views.zeroCapacity.id ? 0 : variant === views.fullCapacity.id ? CAPACITY_GB : 40,
+  );
+  return (
+    <div {...stylex.props(styles.row)}>
+      <Slider
+        {...stylex.props(vocab.fill)}
+        aria-label={copy.storage}
+        max={CAPACITY_GB}
+        value={used}
+        onValueChange={(next) => {
+          setUsed(next);
+          observe("valueChange", next);
+        }}
+      />
+      <CapacityButton
+        label={copy.storage}
+        value={used}
+        max={CAPACITY_GB}
+        locale={locale}
+        formatDetail={(value, max) => `${value} / ${max} GB`}
+      />
     </div>
   );
 }

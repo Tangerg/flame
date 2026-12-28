@@ -435,6 +435,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationFeedback").then((module) => ({ default: module.ChipExample })),
   },
   {
+    id: "capacity-button",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CapacityButton", "zh-CN": "用量按钮 CapacityButton" },
+    summary: {
+      en: "Adjust the used space and open the dial to inspect the exact amount.",
+      "zh-CN": "拖动滑块改变用量，打开圆盘查看具体数值。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/capacity-button.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.partialCapacity, views.zeroCapacity, views.fullCapacity],
+    load: () =>
+      import("./foundationFeedback").then((module) => ({ default: module.CapacityButtonExample })),
+  },
+  {
     id: "meter",
     kind: "component",
     panel: "foundation",

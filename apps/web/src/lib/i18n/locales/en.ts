@@ -502,11 +502,8 @@ export const en = {
   "settings.appearance.colors": "Theme and color",
   "settings.appearance.typography": "Typography",
   "settings.appearance.interaction": "Interaction",
-  "context.usage.aria": "Context usage: {{percent}}%",
-  "context.usage.label": "Context window:",
-  "context.usage.statusFull": "{{percent}}% used",
-  "context.usage.statusLeft": "{{percent}}% used ({{remaining}}% left)",
-  "context.usage.tooltip": "{{used}} / {{window}} tokens used",
+  "context.usage.label": "Context usage",
+  "context.usage.tokens": "{{used}} / {{window}} tokens used",
   "approvals.mode": "Default approval mode",
   "approvals.mode.scope": "Applies to all sessions, including tasks in progress.",
   "approvals.mode.currentSession": "This session · {{mode}}",
@@ -1059,7 +1056,8 @@ export const en = {
     "The model service did not accept this request. Check your account balance and the model’s settings.",
   "rpcError.incomplete_output":
     "The model returned an empty or incomplete answer. Try asking for a shorter reply.",
-  "rpcError.model_input_too_large": "The input is too long for this model. Shorten your message or choose a model with a larger context window.",
+  "rpcError.model_input_too_large":
+    "The input is too long for this model. Shorten your message or choose a model with a larger context window.",
   "rpcError.model_call_limit": "This run reached its model call limit.",
   "rpcError.model_unavailable": "This model isn’t available. Choose another one.",
   "rpcError.agent_stuck":
