@@ -152,6 +152,16 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 					return modelTurn{content: "received bounded preview"}, true
 				}
 				return modelTurn{content: "unexpected provider payload"}, true
+			case message.Role == wireRoleTool && message.ToolCallID == "replay_source":
+				var result string
+				var page struct {
+					ShellID string `json:"shell_id"`
+				}
+				if json.Unmarshal(message.Content, &result) != nil || json.Unmarshal([]byte(result), &page) != nil || page.ShellID == "" {
+					return modelTurn{content: "missing background shell ID"}, true
+				}
+				args := fmt.Sprintf(`{"shell_id":%q,"offset":0,"wait":true}`, page.ShellID)
+				return modelTurn{calls: []modelCall{{"replay_page", "read_shell_output", args}}}, true
 			case message.Role == wireRoleTool:
 				if message.ToolCallID == "shell_branch" || message.ToolCallID == "question_branch" {
 					return modelTurn{content: "review completed"}, true
@@ -206,6 +216,8 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 				return modelTurn{calls: []modelCall{{"long_output", "shell", `{"command":"awk 'BEGIN {for (i=1; i<=4100; i++) printf \"stage %04d %052d\\n\", i, 0}'\nexit 7","description":"Collect build stages"}`}}}, true
 			case strings.Contains(content, "follow through handoff"):
 				return modelTurn{calls: []modelCall{{"handoff", "shell", `{"command":"printf 'builder %s\\n' ready; read -r line < split; printf 'phase \\344\\270'; read -r line < advance; printf '\\255文 builder %s\\n' linked; read -r line < finish; printf 'builder %s\\n' done","description":"Compile the workspace","auto_background_after_seconds":3}`}}}, true
+			case strings.Contains(content, "reread the build log"):
+				return modelTurn{calls: []modelCall{{"replay_source", "shell", `{"command":"printf 'row %s\\n' one stable; read -r line < advance; printf 'row %s\\n' stable; read -r line < finish; printf 'row %s\\n' done","description":"Watch staged output","auto_background_after_seconds":1}`}}}, true
 			case strings.Contains(content, "follow the build log"):
 				return modelTurn{calls: []modelCall{{"build_log", "shell", `{"command":"i=1; while [ $i -le 36 ]; do printf 'stage %02d\\n' $i; i=$((i+1)); done\nprintf 'compile %s\\nlink %s\\n\\033[2A\\r\\033[2Kcompile %s\\n\\033[2Klink %s\\n' queued pending running ready\nprintf 'obsolete progress\\r\\033[32m进度 %d%%\\033[0m\\033[K\\033]52;c;discarded\\007' 25 >&2\nread -r line < advance\nprintf '\\033[2A\\r\\033[2Kcompile %s\\n\\033[2Klink %s\\n' finished running\nprintf '\\r\\033[36m进度 %d%%\\033[0m\\r\\n' 75\nread -r line < finish\nprintf 'built %d targets\\n' 36","description":"Build the workspace"}`}}}, true
 			case strings.Contains(content, "inspect proposed rename"):

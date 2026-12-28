@@ -429,7 +429,11 @@ usage. When it pauses or is blocked, that row gives the reason and
 Shell calls show up to five recent lines while running and three after
 settlement. The preview combines stdout and stderr, keeps terminal colors
 and updates progress in place, including tools that move up to redraw
-multiple lines. A tool that succeeded shows no status. Running, waiting,
+multiple lines. If the next call rereads the same shell page, its folded
+preview starts at the first changed or new line. Expand the call or open
+the output reader to see the entire page.
+
+A tool that succeeded shows no status. Running, waiting,
 failed, denied and canceled tools show their status beside the command
 or on the next line. Nonzero exits and incomplete output appear there too.
 A command that you stop keeps its output and reads `stopped`, and the

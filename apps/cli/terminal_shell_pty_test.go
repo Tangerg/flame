@@ -375,6 +375,42 @@ func testLiveOutputDuringApprovalDelivery(t *testing.T, decision protocol.Answer
 	quitInteractiveSession(t, session)
 }
 
+func TestInteractiveShellRereadKeepsNewRowsAndTheCompleteLog(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	advance := shellGate(t, hosted.workspace, "advance")
+	finish := shellGate(t, hosted.workspace, "finish")
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 30}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "reread the build log\r")
+	waitForVisibleTerminalText(t, s, "Watch staged output", "1. Allow once")
+	writeTerminalInput(t, s, "\r")
+	waitForVisibleTerminalText(t, s, "row one", "background", "Read command output", "f9 live")
+	writeTerminalInput(t, s, "draft!\x1b[D\x1b[20~")
+	waitForVisibleTerminalText(t, s, "Read command output", "r details", "row one", "row stable")
+	advance()
+	waitForVisibleTerminalText(t, s, "3 lines", "row stable")
+	writeTerminalInput(t, s, "q")
+	check := func(screen *ptytest.Screen) {
+		t.Helper()
+		body := strings.Join(screen.Rows(), "\n")
+		if strings.Count(body, "row one") != 1 || strings.Count(body, "row stable") != 2 {
+			t.Fatalf("preview repeated old output or hid a new identical line:\n%s", body)
+		}
+	}
+	check(waitForVisibleTerminalText(t, s, "enter queue", "draft!", "Read command output"))
+	finish()
+	check(waitForVisibleTerminalText(t, s, "row done", "branch completed", "enter send"))
+	writeTerminalInput(t, s, "\t\x1b[Av")
+	details := waitForVisibleTerminalText(t, s, "Read command output", "r output", "row done")
+	clickTerminalLabel(t, s, details, "r output")
+	waitForVisibleTerminalText(t, s, "r details", "row one", "row done")
+	writeTerminalInput(t, s, "/row stable\r")
+	waitForVisibleTerminalText(t, s, "/ row stable  1/2", "row done")
+	writeTerminalInput(t, s, "q\t?")
+	waitForVisibleTerminalText(t, s, "draft?!", "enter send")
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	// Drop only the reader's first connection, leaving the Run and the
