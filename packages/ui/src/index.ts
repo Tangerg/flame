@@ -174,6 +174,7 @@ export {
   PanelHeader,
   Toolbar,
   FilterBar,
+  type FilterBarProps,
   Hang,
   PanelTitle,
   PanelSection,
@@ -190,7 +191,7 @@ export {
   type OpenedRecord,
   type RecordPanelProps,
 } from "./record-panel";
-export { PinnedList } from "./pinned-list";
+export { SearchList, type SearchListProps } from "./search-list";
 export { SelectionBar } from "./selection-bar";
 export { ItemStepper, PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";

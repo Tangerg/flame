@@ -53,6 +53,7 @@ export function ComponentLab({
   const main = useRef<HTMLElement>(null);
   const scenarioTrigger = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const currentStory = useRef<HTMLElement>(null);
   const galleryScroll = useRef<HTMLDivElement>(null);
   const handoff = useRef<Element | null>(null);
   const galleryReturn = useRef<{ context: string; top: number } | null>(null);
@@ -89,6 +90,10 @@ export function ComponentLab({
       .update({ theme, locale, motion, fontSize })
       .catch((error: unknown) => setNotice(String(error)));
   }, [environment, theme, locale, motion, fontSize]);
+
+  useLayoutEffect(() => {
+    if (inspecting && !query) currentStory.current?.scrollIntoView({ block: "nearest" });
+  }, [inspecting, query, story.id, selection.locale]);
 
   useLayoutEffect(() => {
     if (galleryReturn.current?.context !== galleryContext) galleryReturn.current = null;
@@ -264,6 +269,7 @@ export function ComponentLab({
                   </h3>
                 )}
                 <Button
+                  ref={story.id === entry.id ? currentStory : undefined}
                   aria-current={story.id === entry.id ? "true" : undefined}
                   onClick={() => choose(entry)}
                   variant="ghost"

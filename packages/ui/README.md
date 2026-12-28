@@ -81,7 +81,7 @@ promise settles.
 | Choose a value                                 | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more                         | Options, selection and validation                                                       |
 | Turn independent options on or off             | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
 | Switch between open views in a narrow space    | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
-| Find an item                                   | `SearchField` with a catalog or list                                                                  | Controlled query, filtering and empty state                                             |
+| Find an item                                   | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Filter visible choices                         | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
 | Find a file by its name                        | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Find text on a page                            | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
@@ -256,7 +256,9 @@ drops only the task it was opened for. Compose a `Modal` for something to read.
 ## Lists of records
 
 `FilterBar` opens the page. Its first line holds the search and the action that
-adds a record. A `SegmentedControl` that chooses among several lists comes
+adds a record. Pass the field label, clear label, value and change handler in
+`search`. The label doubles as the placeholder unless you supply a hint.
+A `SegmentedControl` that chooses among several lists comes
 before them, in `lists`. Choices that narrow the list are its children and take
 the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
 many apply.
@@ -279,7 +281,10 @@ worktrees or to tell records with identical titles apart. It extends
 matching prefixes until each is unique. Open the exact record on display
 using its full ID.
 
-In settings, `PinnedList` keeps the `FilterBar` visible as the rows scroll.
+In settings, `SearchList` keeps the search field and actions visible as the
+rows scroll. Pass the same `search` as for `FilterBar`. Supply `empty` with
+an icon and title only when a completed read has no visible rows. With an
+active search the list offers to clear it and returns focus to the field.
 When an unanswered action loses its row to a filter or a deletion, move its
 result check to `feedback`. Name the record there. Keep just one check per
 action across the row, any open dialog and the top of the list.

@@ -1,7 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
-import { layout, space, surface } from "./tokens.stylex";
 import { clsx } from "clsx";
 import { useRef, type ReactNode } from "react";
+import { Announcement } from "./announcement";
+import { Button } from "./button";
+import { EmptyState } from "./empty-state";
+import type { IconGlyph } from "./font-scale";
+import { FilterBar, type FilterBarProps } from "./panel";
+import { useSharedRef } from "./shared-ref";
+import { layout, space, surface } from "./tokens.stylex";
 
 const styles = stylex.create({
   list: {
@@ -38,18 +44,28 @@ const styles = stylex.create({
   },
 });
 
-export function PinnedList({
-  controls,
-  feedback,
-  children,
-  className,
-}: {
-  controls: ReactNode;
+export interface SearchListProps extends Pick<
+  FilterBarProps,
+  "label" | "search" | "actions"
+> {
   feedback?: ReactNode;
+  empty?: false | { icon: IconGlyph; title: string };
   children: ReactNode;
   className?: string;
-}) {
+}
+
+export function SearchList({
+  label,
+  search,
+  actions,
+  feedback,
+  empty,
+  children,
+  className,
+}: SearchListProps) {
   const pinned = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const ref = useSharedRef(field, search.ref);
   const listStyle = stylex.props(styles.list);
 
   return (
@@ -71,10 +87,37 @@ export function PinnedList({
       }}
     >
       <div ref={pinned} {...stylex.props(styles.controls)}>
-        {controls}
+        <FilterBar
+          label={label}
+          search={{ ...search, ref }}
+          actions={actions}
+        />
         {feedback && <div {...stylex.props(styles.feedback)}>{feedback}</div>}
       </div>
       {children}
+      <Announcement>{empty && empty.title}</Announcement>
+      {empty && (
+        <EmptyState
+          icon={empty.icon}
+          size="compact"
+          title={empty.title}
+          action={
+            !!search.value.trim() && (
+              <Button
+                variant="tertiary"
+                size="sm"
+                disabled={search.disabled}
+                onClick={() => {
+                  search.onValueChange("");
+                  field.current?.focus();
+                }}
+              >
+                {search.clearLabel}
+              </Button>
+            )
+          }
+        />
+      )}
     </div>
   );
 }

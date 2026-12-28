@@ -18,16 +18,12 @@ import { providerDisplayName } from "@flame/ui/provider-labels";
 import { Server } from "@flame/icons/react";
 import {
   Announcement,
-  Button,
   ConfirmDialog,
   DialogPresence,
-  EmptyState,
-  FilterBar,
   Notice,
   PanelSection,
-  PinnedList,
+  SearchList,
   RecordGroup,
-  SearchField,
   useFocusReturn,
 } from "@flame/ui";
 import { ConnectionDialog } from "./connectionDialog";
@@ -204,21 +200,24 @@ function ProvidersPane({
     );
 
   return (
-    <PinnedList
-      controls={
-        <FilterBar
-          label={t("title")}
-          search={
-            <SearchField
-              ref={field}
-              aria-label={t("providers.search")}
-              placeholder={t("providers.search")}
-              clearLabel={t("common.clearSearch")}
-              value={search}
-              onValueChange={setSearch}
-            />
-          }
-        />
+    <SearchList
+      label={t("title")}
+      search={{
+        ref: field,
+        label: t("providers.search"),
+        clearLabel: t("common.clearSearch"),
+        value: search,
+        onValueChange: setSearch,
+      }}
+      empty={
+        !!listed &&
+        !roles.length &&
+        !configured &&
+        !available &&
+        !unavailable && {
+          icon: Server,
+          title: t(query ? "providers.search.none" : "providers.none"),
+        }
       }
       feedback={[...commands].map(([resource, pending]) => {
         if (pending.phase === "running") return null;
@@ -264,27 +263,7 @@ function ProvidersPane({
         t={t}
       />
       {isReady && <Notice status="success">{t("providers.ready")}</Notice>}
-      {listed && !roles.length && !configured && !available && !unavailable && (
-        <EmptyState
-          icon={Server}
-          size="compact"
-          title={t(query ? "providers.search.none" : "providers.none")}
-          action={
-            query && (
-              <Button
-                variant="tertiary"
-                size="sm"
-                onClick={() => {
-                  setSearch("");
-                  field.current?.focus();
-                }}
-              >
-                {t("common.clearSearch")}
-              </Button>
-            )
-          }
-        />
-      )}
+
       {!query && group("configured", configured)}
       {roles.length > 0 && (
         <PanelSection title={t("providers.roles")}>
@@ -377,6 +356,6 @@ function ProvidersPane({
           />
         )}
       </DialogPresence>
-    </PinnedList>
+    </SearchList>
   );
 }

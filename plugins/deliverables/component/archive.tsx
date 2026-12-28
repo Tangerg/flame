@@ -29,7 +29,6 @@ import {
   RecordButton,
   RecordGroup,
   RecordSummary,
-  SearchField,
   Select,
   SkeletonText,
 } from "@flame/ui";
@@ -185,14 +184,12 @@ export function ArchiveList({
       <FilterBar
         label={t("list.filters")}
         actions={actions}
-        search={
-          <SearchField
-            aria-label={t("list.search")}
-            clearLabel={t("common.clearSearch")}
-            value={search}
-            onValueChange={setSearch}
-          />
-        }
+        search={{
+          label: t("list.search"),
+          clearLabel: t("common.clearSearch"),
+          value: search,
+          onValueChange: setSearch,
+        }}
       >
         <Select
           aria-label={t("list.format")}

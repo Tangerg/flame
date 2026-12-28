@@ -23,7 +23,6 @@ import {
   RecordSummary,
   RevisionChoice,
   type RevisionSide,
-  SearchField,
   TextArea,
   Chip,
   Input,
@@ -50,15 +49,13 @@ export function PanelExample({ variant, locale, observe }: LabExampleProps) {
       controls={
         <FilterBar
           label={copy.filters}
-          search={
-            <SearchField
-              aria-label={copy.search}
-              placeholder={copy.searchPlaceholder}
-              clearLabel={copy.clear}
-              value={search}
-              onValueChange={change}
-            />
-          }
+          search={{
+            label: copy.search,
+            placeholder: copy.searchPlaceholder,
+            clearLabel: copy.clear,
+            value: search,
+            onValueChange: change,
+          }}
         />
       }
     >

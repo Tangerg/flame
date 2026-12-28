@@ -5,17 +5,14 @@ import {
   ConfirmDialog,
   DialogPresence,
   Disclosure,
-  EmptyState,
-  FilterBar,
   Icon,
   isConcealed,
   Notice,
   PanelSection,
-  PinnedList,
+  SearchList,
   RecordGroup,
   RecordMeta,
   reveal,
-  SearchField,
   SkeletonList,
   useContentVisible,
   useFocusReturn,
@@ -116,7 +113,6 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [newest, setNewest] = useState<string>();
-  const field = useRef<HTMLInputElement>(null);
   const installButton = useRef<HTMLButtonElement>(null);
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   const landing = useRef<string>(undefined);
@@ -237,26 +233,25 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   return (
     <>
       <PendingCommands operations={operations} installations={installed.data} />
-      <PinnedList
-        controls={
-          <FilterBar
-            label={t("settings.pane.plugins")}
-            search={
-              <SearchField
-                ref={field}
-                aria-label={t("plugins.search")}
-                placeholder={t("plugins.search")}
-                clearLabel={t("common.clearSearch")}
-                value={search}
-                onValueChange={setSearch}
-              />
-            }
-            actions={
-              <Button ref={installButton} variant="primary" onClick={beginInstallation}>
-                <Icon glyph={iconGlyph("plus")} size="sm" /> {t("plugins.install")}
-              </Button>
-            }
-          />
+      <SearchList
+        label={t("settings.pane.plugins")}
+        search={{
+          label: t("plugins.search"),
+          clearLabel: t("common.clearSearch"),
+          value: search,
+          onValueChange: setSearch,
+        }}
+        actions={
+          <Button ref={installButton} variant="primary" onClick={beginInstallation}>
+            <Icon glyph={iconGlyph("plus")} size="sm" /> {t("plugins.install")}
+          </Button>
+        }
+        empty={
+          !!plugins &&
+          !groups.length && {
+            icon: iconGlyph("plug"),
+            title: t(plugins.length ? "plugins.search.none" : "plugins.empty"),
+          }
         }
       >
         <Announcement>{said}</Announcement>
@@ -307,27 +302,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             {failureText(backends.error, t("common.failed"))}
           </Notice>
         )}
-        {plugins && !groups.length && (
-          <EmptyState
-            icon={iconGlyph("plug")}
-            size="compact"
-            title={t(plugins.length ? "plugins.search.none" : "plugins.empty")}
-            action={
-              plugins.length > 0 && (
-                <Button
-                  variant="tertiary"
-                  size="sm"
-                  onClick={() => {
-                    setSearch("");
-                    field.current?.focus();
-                  }}
-                >
-                  {t("common.clearSearch")}
-                </Button>
-              )
-            }
-          />
-        )}
+
         {groups.map((group) => (
           <PanelSection
             key={String(group.isOwn)}
@@ -377,7 +352,7 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             </RecordGroup>
           </PanelSection>
         ))}
-      </PinnedList>
+      </SearchList>
       <Disclosure
         summary={
           <>

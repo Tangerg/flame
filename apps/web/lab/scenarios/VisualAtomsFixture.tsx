@@ -159,14 +159,13 @@ function AtomsGallery() {
           controls={
             <FilterBar
               label="Memory controls"
-              search={
-                <SearchField
-                  aria-label="Search memory"
-                  placeholder="Recorded text or ID"
-                  value={search}
-                  onValueChange={setSearch}
-                />
-              }
+              search={{
+                label: "Search memory",
+                placeholder: "Recorded text or ID",
+                value: search,
+                onValueChange: setSearch,
+                clearLabel: "Clear search",
+              }}
               actions={
                 <Toolbar label="Memory actions">
                   <Tooltip>

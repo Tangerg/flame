@@ -9,7 +9,6 @@ import {
   Select,
   Panel,
   PanelHeader,
-  SearchField,
   Tile,
   TileGrid,
   FilterBar,
@@ -55,15 +54,13 @@ export function Gallery({ locale }: PluginComponentProps) {
       controls={
         <FilterBar
           label={t("filters.label")}
-          search={
-            <SearchField
-              aria-label={t("filter.label")}
-              placeholder={t("filter.placeholder")}
-              clearLabel={t("common.clearFilters")}
-              value={filter}
-              onValueChange={setFilter}
-            />
-          }
+          search={{
+            label: t("filter.label"),
+            placeholder: t("filter.placeholder"),
+            clearLabel: t("common.clearFilters"),
+            value: filter,
+            onValueChange: setFilter,
+          }}
         >
           <Select
             aria-label={t("category.label")}

@@ -18,7 +18,6 @@ import {
   Notice,
   Panel,
   PanelHeader,
-  SearchField,
   SegmentedControl,
   Tooltip,
 } from "@flame/ui";
@@ -131,16 +130,14 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                 ))}
               </SegmentedControl>
             }
-            search={
-              <SearchField
-                ref={input}
-                aria-label={t("search.label")}
-                placeholder={t("search.placeholder")}
-                clearLabel={t("common.clearSearch")}
-                value={text}
-                onValueChange={setText}
-              />
-            }
+            search={{
+              ref: input,
+              label: t("search.label"),
+              placeholder: t("search.placeholder"),
+              clearLabel: t("common.clearSearch"),
+              value: text,
+              onValueChange: setText,
+            }}
             actions={
               <>
                 <Tooltip.Button
@@ -165,7 +162,7 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
                 </Tooltip.Button>
               </>
             }
-          ></FilterBar>
+          />
           {error && (
             <Notice
               status="danger"

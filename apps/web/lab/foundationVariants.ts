@@ -45,6 +45,8 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  filtered: { id: "filtered", title: { en: "Filtered", "zh-CN": "已筛选" } },
+  noMatches: { id: "no-matches", title: { en: "No matches", "zh-CN": "无匹配项" } },
   mixed: { id: "mixed", title: { en: "Mixed attachments", "zh-CN": "混合附件" } },
   sent: { id: "sent", title: { en: "Sent", "zh-CN": "已发送" } },
   tile: { id: "tile", title: { en: "Square thumbnail", "zh-CN": "方形缩略图" } },

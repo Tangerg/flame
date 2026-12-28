@@ -16,7 +16,6 @@ import {
   RecordActions,
   RecordMeta,
   RecordPanel,
-  SearchField,
   SegmentedControl,
   selectAllInReader,
 } from "@flame/ui";
@@ -99,18 +98,15 @@ export function Skills({ context, locale }: PluginComponentProps) {
               ))}
             </SegmentedControl>
           }
-          search={
-            <SearchField
-              ref={field}
-              aria-label={t("search")}
-              placeholder={t("search")}
-              clearLabel={t("common.clearSearch")}
-              disabled={lists?.off}
-              value={search}
-              onValueChange={setSearch}
-            />
-          }
-        ></FilterBar>
+          search={{
+            ref: field,
+            label: t("search"),
+            clearLabel: t("common.clearSearch"),
+            disabled: lists?.off,
+            value: search,
+            onValueChange: setSearch,
+          }}
+        />
       }
       opened={
         opened && {

@@ -18,7 +18,6 @@ import {
   Icon,
   PanelHeader,
   RecordPanel,
-  SearchField,
   SplitButton,
 } from "@flame/ui";
 import { FindSession } from "./findSession";
@@ -217,16 +216,13 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
         sessions.length > 0 && (
           <FilterBar
             label={t("title")}
-            search={
-              <SearchField
-                ref={field}
-                aria-label={t("search")}
-                placeholder={t("search")}
-                clearLabel={t("common.clearSearch")}
-                value={search}
-                onValueChange={setSearch}
-              />
-            }
+            search={{
+              ref: field,
+              label: t("search"),
+              clearLabel: t("common.clearSearch"),
+              value: search,
+              onValueChange: setSearch,
+            }}
             actions={startButton}
           />
         )

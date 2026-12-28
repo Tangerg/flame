@@ -15,19 +15,15 @@ import {
 import type { Topic } from "@flame/runtime-client/wire";
 import { Wrench } from "@flame/icons/react";
 import {
-  Button,
   Disclosure,
-  EmptyState,
-  FilterBar,
   ListRow,
   Notice,
   PanelSection,
-  PinnedList,
+  SearchList,
   RecordExcerpt,
   RecordGroup,
   RecordMeta,
   RecordSummary,
-  SearchField,
   Switch,
   Table,
 } from "@flame/ui";
@@ -209,48 +205,27 @@ export function Tools({ context, locale }: PluginComponentProps) {
   const query = search.trim().toLowerCase();
   const sources = tools && find(tools, query, locale);
   return (
-    <PinnedList
+    <SearchList
       feedback={Array.from(unsettled, ([key, pending]) =>
         feedback(pending, key),
       )}
-      controls={
-        <FilterBar
-          label={t("title")}
-          search={
-            <SearchField
-              ref={field}
-              aria-label={t("search")}
-              placeholder={t("search")}
-              clearLabel={t("common.clearSearch")}
-              value={search}
-              onValueChange={setSearch}
-            />
-          }
-        />
+      label={t("title")}
+      search={{
+        ref: field,
+        label: t("search"),
+        clearLabel: t("common.clearSearch"),
+        value: search,
+        onValueChange: setSearch,
+      }}
+      empty={
+        sources?.length === 0 && {
+          icon: Wrench,
+          title: t(tools?.length ? "common.noMatches" : "empty"),
+        }
       }
     >
       <SnapshotStatus snapshot={catalog} failed={t("read.failed")} t={t} />
-      {sources?.length === 0 && (
-        <EmptyState
-          icon={Wrench}
-          size="compact"
-          title={t(tools?.length ? "common.noMatches" : "empty")}
-          action={
-            Boolean(tools?.length) && (
-              <Button
-                variant="tertiary"
-                size="sm"
-                onClick={() => {
-                  setSearch("");
-                  field.current?.focus();
-                }}
-              >
-                {t("common.clearSearch")}
-              </Button>
-            )
-          }
-        />
-      )}
+
       {KINDS.map((kind) => {
         const members =
           sources?.filter(({ source }) => source.kind === kind) ?? [];
@@ -273,7 +248,7 @@ export function Tools({ context, locale }: PluginComponentProps) {
           )
         );
       })}
-    </PinnedList>
+    </SearchList>
   );
 }
 

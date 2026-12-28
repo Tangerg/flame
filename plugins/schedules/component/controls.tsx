@@ -6,7 +6,6 @@ import {
   FilterBar,
   FilterMenu,
   Icon,
-  SearchField,
   SplitButton,
   Toolbar,
 } from "@flame/ui";
@@ -28,16 +27,13 @@ export function Controls({
   return (
     <FilterBar
       label={t("controls.label")}
-      search={
-        <SearchField
-          ref={filters.field}
-          aria-label={t("search")}
-          placeholder={t("search")}
-          clearLabel={t("common.clearSearch")}
-          value={filters.search}
-          onValueChange={filters.setSearch}
-        />
-      }
+      search={{
+        ref: filters.field,
+        label: t("search"),
+        clearLabel: t("common.clearSearch"),
+        value: filters.search,
+        onValueChange: filters.setSearch,
+      }}
       actions={
         <Toolbar label={t("actions.label")}>
           <FilterMenu
