@@ -44,7 +44,7 @@ export const zh: Record<string, string> = {
   "mcp.form.secret.remove": "移除",
   "mcp.form.rows.name": "名称",
   "mcp.form.rows.value": "值",
-  "mcp.form.rows.remove": "删除此行",
+  "mcp.form.rows.remove": "删除第 {{position}} 行",
   "mcp.form.launch": "启动设置",
   "mcp.form.launch.hidden": "已保存的参数和变量不再显示，更改时需要重新填写。",
   "mcp.form.launch.replaced": "保存后由下面的设置取代。",

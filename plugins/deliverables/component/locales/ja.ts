@@ -50,7 +50,7 @@ export const ja = {
   "source.uri": "出典のアドレス",
   "source.note": "出典の補足",
   "source.add": "出典を追加",
-  "source.remove": "出典を削除",
+  "source.remove": "{{position}} 件目の出典を削除",
   "import.open": "読み込む",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "ファイル",

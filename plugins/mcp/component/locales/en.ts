@@ -48,7 +48,7 @@ export const en: Record<string, string> = {
   "mcp.form.secret.remove": "Remove",
   "mcp.form.rows.name": "Name",
   "mcp.form.rows.value": "Value",
-  "mcp.form.rows.remove": "Remove row",
+  "mcp.form.rows.remove": "Remove row {{position}}",
   "mcp.form.launch": "Launch settings",
   "mcp.form.launch.hidden":
     "Saved arguments and variables aren’t shown again. To change them, enter them anew.",
