@@ -165,7 +165,8 @@ async function buildNativeBackend(entry, { source, output, os, arch }) {
 async function buildNodeBackend(entry, { source, output }) {
   const { buildBackend } = await import("@flame/plugin-build/backend");
   await buildBackend({
-    input: join(source, entry.slice(0, -4) + ".ts"),
+    project: source,
+    input: entry.slice(0, -4) + ".ts",
     directory: dirname(join(output, entry)),
     entryFileName: basename(entry),
   });

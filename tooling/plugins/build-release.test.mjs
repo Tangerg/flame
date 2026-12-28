@@ -68,11 +68,15 @@ test("managed release bytes are independent of the checkout name", async () => {
   const root = await mkdtemp(join(tmpdir(), "flame-backend-release-"));
   async function build(name) {
     const project = join(root, name);
-    const input = join(project, "author.ts");
+    const input = "author.ts";
     const directory = join(project, "output");
-    await mkdir(project);
-    await writeFile(input, 'export default { name: "example" };\n');
+    await mkdir(project, { recursive: true });
+    await writeFile(
+      join(project, input),
+      'export default { name: "example" };\n',
+    );
     await buildBackend({
+      project,
       input,
       directory,
     });
@@ -83,7 +87,7 @@ test("managed release bytes are independent of the checkout name", async () => {
   }
   try {
     const first = await build("first");
-    const second = await build("second");
+    const second = await build("packages/second");
     assert.ok(first.has("start.mjs"));
     assert.deepEqual([...first.keys()].sort(), [...second.keys()].sort());
     for (const [file, bytes] of first)
@@ -91,6 +95,52 @@ test("managed release bytes are independent of the checkout name", async () => {
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("managed maps preserve the author root, linked SDK and nested package identities", async (t) => {
+  const project = await mkdtemp(join(tmpdir(), "flame-backend-maps-"));
+  t.after(() => rm(project, { recursive: true, force: true }));
+  for (const name of ["one", "two"]) {
+    const folder = join(project, "node_modules", name);
+    const nested = join(folder, "node_modules", "shared");
+    await mkdir(nested, { recursive: true });
+    await writeFile(
+      join(folder, "index.js"),
+      'export { value } from "shared";',
+    );
+    await writeFile(
+      join(nested, "index.js"),
+      `export const value = { name: "${name}" };`,
+    );
+  }
+  const directory = join(project, "output");
+  await writeFile(
+    join(project, "start.ts"),
+    'import {value as a} from "one"; import {value as b} from "two"; export default [a, b];',
+  );
+  await buildBackend({ project, input: "start.ts", directory });
+  const sources = new Map();
+  for (const file of await readdir(directory)) {
+    if (!file.endsWith(".map")) continue;
+    const map = JSON.parse(await readFile(join(directory, file), "utf8"));
+    const ignored = new Set(map.ignoreList);
+    map.sources.forEach((source, index) =>
+      sources.set(source, ignored.has(index)),
+    );
+  }
+  assert.equal(sources.get("author/start.ts"), false);
+  assert.equal(
+    sources.get("dependencies/@flame/backend-sdk/src/start.ts"),
+    true,
+  );
+  assert.equal(
+    sources.get("dependencies/one/node_modules/shared/index.js"),
+    true,
+  );
+  assert.equal(
+    sources.get("dependencies/two/node_modules/shared/index.js"),
+    true,
+  );
 });
 
 for (const [kind, content, problem] of [
@@ -119,11 +169,14 @@ for (const [kind, content, problem] of [
   test(`portable backend refuses ${kind} before publication`, async () => {
     const directory = await mkdtemp(join(tmpdir(), "flame-backend-closure-"));
     try {
-      const input = join(directory, "author.ts");
-      await writeFile(input, content + "\nexport default {};\n");
+      await writeFile(
+        join(directory, "author.ts"),
+        content + "\nexport default {};\n",
+      );
       await assert.rejects(
         buildBackend({
-          input,
+          project: directory,
+          input: "author.ts",
           directory: join(directory, "output"),
         }),
         problem,

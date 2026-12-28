@@ -8,8 +8,9 @@ its model Tools — the same unit the Go SDK serves. Portable method admission u
 `@frame/sdk/node`. Exact JSON uses `@frame/sdk/json`.
 
 The release builder omits checkout-specific module comments from chunks.
-Source maps retain portable source names. Moving a checkout must not change
-the release digest for otherwise identical inputs.
+The source map names authored files relative to `project` and dependencies
+by package. A linked SDK and its installed tarball map to the same names.
+Moving the project does not change its release digest.
 
 A Flame capability declares its composition and scope. Each method must also
 declare its own `target`, including when it matches the capability scope.
@@ -158,7 +159,8 @@ bootstrap and Node target.
 import { buildBackend } from "@flame/plugin-build/backend";
 
 await buildBackend({
-  input: absoluteSource,
+  project: absoluteProjectDirectory,
+  input: "backend/start.ts",
   directory: absoluteOutput,
 });
 ```

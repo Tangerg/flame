@@ -1,17 +1,21 @@
-import { isBuiltin } from "node:module";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import { realpath } from "node:fs/promises";
+import { findPackageJSON, isBuiltin } from "node:module";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import protocol from "@flame/backend-sdk/protocol" with { type: "json" };
 import { compile } from "./compile.mjs";
 
 export async function buildBackend({
+  project,
   input,
   directory,
   entryFileName = "start.mjs",
 }) {
   if (!/^[a-zA-Z0-9._-]+\.mjs$/.test(entryFileName))
     throw new TypeError("backend entry file must be an mjs filename");
-  const entry = resolve(input);
+  const root = await realpath(project);
+  const entry = resolve(root, input);
   const bootstrap = "\0flame:backend-bootstrap";
   const sdk = fileURLToPath(import.meta.resolve("@flame/backend-sdk/start"));
   const bundle = await compile({
@@ -48,23 +52,7 @@ export async function buildBackend({
       entryFileNames: entryFileName,
       chunkFileNames: "[name]-[hash].mjs",
       assetFileNames: "[name]-[hash][extname]",
-      sourcemap: true,
-      sourcemapPathTransform(source) {
-        if (source === bootstrap) return "flame-bootstrap.mjs";
-        const path = (
-          isAbsolute(source) ? source : resolve(directory, source)
-        ).replaceAll("\\", "/");
-        if (path.includes("/node_modules/"))
-          return "dependencies/" + path.split("/node_modules/").at(-1);
-        if (path.includes("/packages/"))
-          return "packages/" + path.split("/packages/").at(-1);
-        return (
-          "author/" +
-          relative(dirname(entry), path)
-            .replaceAll("\\", "/")
-            .replaceAll("../", "parent/")
-        );
-      },
+      ...sourceMap(root),
     });
     const files = new Set(result.output.map((output) => output.fileName));
     for (const output of result.output) {
@@ -81,4 +69,45 @@ export async function buildBackend({
   } finally {
     await bundle.close();
   }
+}
+
+function sourceMap(project) {
+  const packageNames = new Map();
+
+  function locate(source, map) {
+    const file = resolve(dirname(map), source);
+    const path = relative(project, file);
+    const parts = path.split(sep);
+    const dependency = parts.indexOf("node_modules");
+    if (dependency >= 0)
+      return {
+        name: "dependencies/" + parts.slice(dependency + 1).join("/"),
+        ignored: true,
+      };
+
+    if (!isAbsolute(path) && parts[0] !== "..")
+      return { name: "author/" + parts.join("/"), ignored: false };
+
+    // The compiler follows workspace links. Use the owning package name
+    // without changing module resolution or exposing the checkout path.
+    const manifest = findPackageJSON(pathToFileURL(file));
+    if (!manifest) throw new Error(`backend source has no package: ${file}`);
+    if (!packageNames.has(manifest)) {
+      const { name } = JSON.parse(readFileSync(manifest, "utf8"));
+      if (!name)
+        throw new Error(`backend source package has no name: ${manifest}`);
+      packageNames.set(manifest, name);
+    }
+    const tail = relative(dirname(manifest), file).split(sep).join("/");
+    return {
+      name: `dependencies/${packageNames.get(manifest)}/${tail}`,
+      ignored: true,
+    };
+  }
+
+  return {
+    sourcemap: true,
+    sourcemapPathTransform: (source, map) => locate(source, map).name,
+    sourcemapIgnoreList: (source, map) => locate(source, map).ignored,
+  };
 }
