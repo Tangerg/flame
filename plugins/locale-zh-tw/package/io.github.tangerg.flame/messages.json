@@ -644,6 +644,8 @@
   "approval.args.label": "參數",
   "approval.args.additional": "其他參數",
   "approval.args.original": "原始提議",
+  "approval.args.showOriginal": "查看原始提議",
+  "approval.args.revised": "修改後",
   "approval.shell.timeout": "逾時 {{duration}}",
   "approval.shell.background": "在背景啟動",
   "approval.shell.autoBackground": "執行 {{duration}}後移至背景",

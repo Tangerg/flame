@@ -630,6 +630,8 @@
   "approval.args.label": "인수",
   "approval.args.additional": "추가 인수",
   "approval.args.original": "원래 제안",
+  "approval.args.showOriginal": "원래 제안 보기",
+  "approval.args.revised": "수정된 제안",
   "approval.shell.timeout": "제한 시간 {{duration}}",
   "approval.shell.background": "백그라운드에서 시작",
   "approval.shell.autoBackground": "{{duration}} 후 백그라운드로 전환",

@@ -1,6 +1,5 @@
 export {
   originalFileProposal,
-  PatchSource,
   readReplacement,
   changeLabels,
 } from "@/features/chat/tools/ui/FileProposal";

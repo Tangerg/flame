@@ -646,6 +646,8 @@
   "approval.args.label": "Argumentos",
   "approval.args.additional": "Otros argumentos",
   "approval.args.original": "Propuesta original",
+  "approval.args.showOriginal": "Ver propuesta original",
+  "approval.args.revised": "Propuesta modificada",
   "approval.shell.timeout": "Tiempo límite de {{duration}}",
   "approval.shell.background": "Se inicia en segundo plano",
   "approval.shell.autoBackground": "Pasa a segundo plano tras {{duration}}",

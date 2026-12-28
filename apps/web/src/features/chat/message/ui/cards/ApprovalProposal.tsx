@@ -10,7 +10,6 @@ import { isMessageKey, useT, type Translate } from "@/lib/i18n/index";
 import {
   InspectorSection,
   originalFileProposal,
-  PatchSource,
   readReplacement,
   changeLabels,
 } from "@/features/chat/public/tools/rendering";
@@ -26,6 +25,8 @@ const styles = stylex.create({
   head: { flexWrap: "wrap", justifyContent: "space-between" },
   wrap: { flexWrap: "wrap", overflowWrap: "anywhere", rowGap: space.s1 },
   timing: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
+  comparison: { "--literal-max-height": "27dvh" },
+  revised: { marginBlockStart: space.s2_5 },
   editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
@@ -149,7 +150,7 @@ export function ApprovalProposal({
           </span>
         </div>
       </div>
-      <div ref={body} {...stylex.props(ms.cardBody)}>
+      <div ref={body} {...stylex.props(ms.cardBody, previous && styles.comparison)}>
         {origin && (
           <bdi dir="ltr" {...stylex.props(vocab.wrapText, typeStep.uiSm, vocab.muted)}>
             {origin}
@@ -163,6 +164,17 @@ export function ApprovalProposal({
           >
             {target}
           </bdi>
+        )}
+        {previous && (
+          <InspectorSection
+            label={t("approval.args.original")}
+            collapsedLabel={t("approval.args.showOriginal")}
+          >
+            {previous}
+            <div {...stylex.props(styles.revised, typeStep.uiSm, vocab.muted)}>
+              {t("approval.args.revised")}
+            </div>
+          </InspectorSection>
         )}
         {replacement && step !== "json" && (
           <LiteralChange
@@ -198,10 +210,7 @@ export function ApprovalProposal({
                 ))}
               </div>
             )}
-            {patch && <PatchSource patch={patch} label={t("approval.args.patch")} />}
-            {previous && (
-              <InspectorSection label={t("approval.args.original")}>{previous}</InspectorSection>
-            )}
+            {patch && <LiteralBlock diff text={patch} label={t("approval.args.patch")} />}
             {extra !== undefined &&
               (command || patch || replacement ? (
                 <Disclosure defaultOpen summary={t("approval.args.additional")}>

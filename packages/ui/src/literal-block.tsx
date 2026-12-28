@@ -1,10 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
-import type { ComponentProps } from "react";
+import { Fragment, useRef, type ComponentProps } from "react";
 import { CopyButton } from "./copy-button";
-import { scrollReaderWithForeignSelection } from "./reader-selection";
+import {
+  copyReaderSelection,
+  scrollReaderWithForeignSelection,
+  selectAllInReader,
+} from "./reader-selection";
 import { ScrollFrame } from "./scroll-frame";
 import { scrollWithHorizontalArrow } from "./scroll-region";
-import { color, face, space, surface, type } from "./tokens.stylex";
+import { color, face, leading, space, surface, type } from "./tokens.stylex";
 import { WELL_SURFACE } from "./well-surface";
 
 const IN_DESCRIPTION =
@@ -35,8 +39,39 @@ const styles = stylex.create({
     userSelect: "text",
   },
   raw: { whiteSpace: "pre", overflowWrap: "normal" },
-  viewport: { maxHeight: "min(15rem, 50dvh)", overscrollBehaviorX: "contain" },
+  source: {
+    paddingInline: 0,
+    paddingBlock: space.s2,
+    minWidth: "100%",
+    width: "100%",
+    lineHeight: leading.body,
+    fontFamily: "inherit",
+    letterSpacing: 0,
+  },
+  unwrapped: { width: "max-content" },
+  lines: {
+    display: "inline-block",
+    width: "100%",
+    verticalAlign: "top",
+    paddingInline: space.s3,
+  },
+  header: { color: color.muted },
+  insertions: { backgroundColor: surface.successSoft },
+  deletions: { backgroundColor: surface.dangerSoft },
+  viewport: {
+    maxHeight: "min(15rem, var(--literal-max-height, 50dvh))",
+    overscrollBehaviorX: "contain",
+  },
   changes: {
+    // Share a bounded review without forcing a short value to scroll or
+    // reserving space when both sides fit.
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gridAutoRows: "minmax(0, auto)",
+    alignContent: "start",
+    lineHeight: leading.body,
+    height: "var(--literal-max-height, auto)",
+    maxHeight: "fit-content",
     minWidth: 0,
     paddingInline: 0,
     paddingBlock: 0,
@@ -44,7 +79,11 @@ const styles = stylex.create({
     overflow: "clip",
     color: color.foreground,
   },
-  change: { display: "flex", minWidth: 0 },
+  change: {
+    display: "flex",
+    minWidth: 0,
+    minHeight: 0,
+  },
   sign: {
     flexShrink: 0,
     width: "2.25em",
@@ -61,22 +100,73 @@ const styles = stylex.create({
     color: color.successSoftForeground,
   },
   pane: { display: "flex", flex: 1, minWidth: 0, margin: 0 },
-  half: { maxHeight: `min(calc(8lh + 2 * ${space.s1_5}), 32dvh)` },
+  half: {
+    maxHeight: `min(calc(8lh + 2 * ${space.s1_5}), 32dvh)`,
+  },
   compact: { paddingBlock: space.s1_5 },
   empty: { color: color.muted },
 });
 
+function lineTone(line: string, inHunk: boolean) {
+  if (line.startsWith("@@") || line.startsWith("diff --git ")) return "header";
+  if (inHunk && line.startsWith("+")) return "added";
+  if (inHunk && line.startsWith("-")) return "removed";
+  return "plain";
+}
+
+// Keep the exact source, including metadata and malformed hunks. Group
+// adjacent lines so long patches don't need a DOM node for every line.
+function DiffText({ text: patch }: { text: string }) {
+  const runs: { tone: ReturnType<typeof lineTone>; text: string }[] = [];
+  // A literal change can itself start with --- or +++. Context counts on both sides.
+  let remaining = 0;
+  for (const line of patch.split(/(?<=\n)/)) {
+    const header = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+    const kind = lineTone(line, remaining > 0);
+    if (header) remaining = Number(header[1] ?? 1) + Number(header[2] ?? 1);
+    else if (remaining > 0) {
+      if (kind === "added" || kind === "removed") remaining--;
+      else if (line.startsWith(" ")) remaining -= 2;
+      else if (!line.startsWith("\\")) remaining = 0;
+    }
+    const last = runs.at(-1);
+    if (last?.tone === kind) last.text += line;
+    else runs.push({ tone: kind, text: line });
+  }
+  return runs.map(({ tone, text }, index) => {
+    const newline = text.endsWith("\n");
+    return (
+      <Fragment key={index}>
+        <span
+          {...stylex.props(
+            styles.lines,
+            tone === "header" && styles.header,
+            tone === "added" && styles.insertions,
+            tone === "removed" && styles.deletions,
+          )}
+        >
+          {newline ? text.slice(0, -1) : text}
+        </span>
+        {newline && "\n"}
+      </Fragment>
+    );
+  });
+}
+
 function LiteralPane({
   label,
   text,
-  wrap = true,
+  diff,
+  wrap = !diff,
   empty,
 }: {
   label: string;
   text: string;
   wrap?: boolean;
+  diff?: boolean;
   empty?: string;
 }) {
+  const content = useRef<HTMLElement>(null);
   const change = empty !== undefined;
   return (
     <ScrollFrame
@@ -91,26 +181,38 @@ function LiteralPane({
           />
         );
       }}
+      onCopy={(event) => {
+        if (text && content.current)
+          copyReaderSelection(event, text, content.current);
+      }}
       onKeyDown={(event) => {
+        if (text && content.current) selectAllInReader(event, content.current);
         scrollWithHorizontalArrow(event);
         scrollReaderWithForeignSelection(event, "both");
       }}
     >
       <code
+        ref={content}
         dir="ltr"
         data-copyable=""
         {...stylex.props(
           styles.content,
           !wrap && styles.raw,
+          diff && styles.source,
+          diff && !wrap && styles.unwrapped,
           change && styles.compact,
         )}
       >
-        {text ||
+        {diff ? (
+          <DiffText text={text} />
+        ) : (
+          text ||
           (empty && (
             <span {...stylex.props(styles.empty, face.text, type.uiSm)}>
               {empty}
             </span>
-          ))}
+          ))
+        )}
       </code>
     </ScrollFrame>
   );
@@ -120,6 +222,8 @@ export interface LiteralBlockProps {
   label: string;
   text: string;
   wrap?: boolean;
+  /** Color unified diff hunks in place, retaining headers, context and invalid lines. */
+  diff?: boolean;
   copy?: Pick<ComponentProps<typeof CopyButton>, "label" | "copiedLabel">;
 }
 

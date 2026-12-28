@@ -638,6 +638,8 @@
   "approval.args.label": "Argumente",
   "approval.args.additional": "Weitere Argumente",
   "approval.args.original": "Ursprünglicher Vorschlag",
+  "approval.args.showOriginal": "Ursprünglichen Vorschlag anzeigen",
+  "approval.args.revised": "Geänderter Vorschlag",
   "approval.shell.timeout": "Zeitlimit {{duration}}",
   "approval.shell.background": "Startet im Hintergrund",
   "approval.shell.autoBackground": "Wechselt nach {{duration}} in den Hintergrund",

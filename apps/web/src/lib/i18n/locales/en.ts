@@ -693,6 +693,8 @@ export const en = {
   "approval.args.label": "Arguments",
   "approval.args.additional": "Other arguments",
   "approval.args.original": "Original proposal",
+  "approval.args.showOriginal": "Show original proposal",
+  "approval.args.revised": "Revised proposal",
   "approval.shell.timeout": "Timeout {{duration}}",
   "approval.shell.background": "Starts in the background",
   "approval.shell.autoBackground": "Moves to the background after {{duration}}",

@@ -771,14 +771,19 @@ reader can accept some of the edits. All options stay visible while choosing.
 
 Use `LiteralBlock` for exact text without a code toolbar. Supply `copy` to
 offer the full text, including spaces and line breaks. Use `wrap={false}`
-when columns need to stay aligned. Only an overflowing block joins the tab
-order. Its label names the scrollable region.
+when columns need to stay aligned. For a unified patch, set `diff` to tint
+changed lines and keep file headers, context and line endings intact.
+Patches default to unwrapped lines. Only an overflowing block joins the
+tab order. Its label names the scrollable region. Inside a focused reader,
+Select All selects that value. Copying a whole value keeps its final newline.
 
 Use `LiteralChange` for a proposed command or exact replacement. Give it
 the complete original and revised values. Omitting `revised` keeps only the
 original visible while an editor supplies the replacement. An empty string
 means deletion. Each value scrolls independently so the proposed text
-remains visible below a long original.
+remains visible below a long original. In a bounded comparison, set
+`--literal-max-height` on the parent to limit each block or pair of values.
+Short values take only the space they need.
 
 `TextDiff` computes a word comparison in the reader's locale. When most
 words on both sides change, it shows the two versions on separate lines. For code it

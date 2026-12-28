@@ -630,6 +630,8 @@
   "approval.args.label": "引数",
   "approval.args.additional": "その他の引数",
   "approval.args.original": "元の提案",
+  "approval.args.showOriginal": "元の提案を表示",
+  "approval.args.revised": "修正後の提案",
   "approval.shell.timeout": "タイムアウト {{duration}}",
   "approval.shell.background": "バックグラウンドで開始",
   "approval.shell.autoBackground": "{{duration}}後にバックグラウンドへ移行",

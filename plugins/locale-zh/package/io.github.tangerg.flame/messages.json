@@ -676,6 +676,8 @@
   "approval.args.label": "参数",
   "approval.args.additional": "其他参数",
   "approval.args.original": "原始提议",
+  "approval.args.showOriginal": "查看原提议",
+  "approval.args.revised": "修改后",
   "approval.shell.timeout": "超时 {{duration}}",
   "approval.shell.background": "在后台启动",
   "approval.shell.autoBackground": "运行 {{duration}}后转入后台",

@@ -56,10 +56,12 @@ const ti = stylex.create({
 
 export function InspectorSection({
   label,
+  collapsedLabel,
   defaultOpen = false,
   children,
 }: {
   label: ReactNode;
+  collapsedLabel?: ReactNode;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -72,7 +74,7 @@ export function InspectorSection({
           type="button"
           className={stylex.props(ti.trigger, typeStep.uiSm).className}
         >
-          {label}
+          {open ? label : (collapsedLabel ?? label)}
           <span {...stylex.props(chevron.base, ti.indicator, !open && chevron.shut)}>
             <Icon name="chevron-down" size="xs" />
           </span>

@@ -37,10 +37,15 @@ captured link:
   option should have focus. Repeat by clicking the heading in `question-multi`
   with a checked answer and a note. The composer draft should survive submission.
 - `/lab/fixture.html?fixture=agent&state=waiting-patch&sidebar=open`
-  Edit a line, review the patch and open **Original proposal**. Compare
-  both versions, including the file headers. Press Escape to resume editing.
-  Try a long patch and check that the decision buttons stay within reach.
-  Repeat with a text replacement in `waiting-edit`.
+  Edit a line, review the patch and open **Show original proposal**. Compare
+  both versions, including file headers and change markers. The revised
+  patch should stay closest to the decision buttons. Tab into a long patch.
+  Scroll to the last line with End. Select All and copy just that version,
+  including its last newline. Copy part of a line. Press Escape to resume
+  editing with the selection intact.
+  In `waiting-edit`, compare one line with six, then two with sixty-four.
+  Check that short replacements fit and long ones scroll independently.
+  Try deleting the replacement and check its empty label.
 - `/lab/fixture.html?fixture=agent&state=file-review&sidebar=open`
   Open the first file below the reply. Step through the three edits and
   back. Only the second was revised at approval. The third adds a line

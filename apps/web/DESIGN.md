@@ -235,6 +235,9 @@ supplies a safe open action.
 
 Keep the approved edit in the conversation. Show the proposed lines during
 review and keep the original proposal available when the owner revises them.
+When comparing file edits, place the original above the revision. Give each
+the full reading width, with the edit to be approved closest to the decision.
+Keep file headers and line markers visible in a patch.
 If the activity folds into a group, let keyboard focus follow the decision
 to that group without interrupting a reply that is still arriving.
 
