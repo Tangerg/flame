@@ -216,7 +216,6 @@ const components = createReactComponents(trustedComponentApis, {
     );
   },
   disclosure: ({ props, buildChild, context }) => {
-    const { bindings } = useDisplay();
     const [expanded, change] = usePreference(
       context,
       "expanded",
@@ -226,10 +225,7 @@ const components = createReactComponents(trustedComponentApis, {
       <Disclosure
         summary={text(props.label)}
         open={expanded}
-        onOpenChange={(open) => {
-          if (!open || bindings?.closed || bindings?.ready.has(props.child))
-            change(open);
-        }}
+        onOpenChange={change}
       >
         {buildChild(props.child)}
       </Disclosure>
@@ -377,6 +373,9 @@ const components = createReactComponents(trustedComponentApis, {
   tabs: ({ props, context, buildChild }) => {
     const [value, setValue] = usePreference(context, "tab", 0);
     const { t, bindings } = useDisplay();
+    // buildChild takes React instance tokens. Each tab becomes available
+    // independently by the component ID declared in the model.
+    const declared = context.componentModel.properties.tabs;
     return (
       <Tabs
         style={{ flexGrow: props.weight, minWidth: 0, maxWidth: "100%" }}
@@ -389,7 +388,7 @@ const components = createReactComponents(trustedComponentApis, {
               <Tabs.Tab
                 key={index}
                 value={index}
-                disabled={!bindings?.closed && !bindings?.ready.has(tab.child)}
+                disabled={!bindings?.ready.has(declared[index].child)}
               >
                 {text(tab.title)}
                 <Tabs.Indicator />
@@ -417,14 +416,10 @@ const components = createReactComponents(trustedComponentApis, {
   },
   dialog: ({ props, buildChild }) => {
     const [open, setOpen] = useState(false);
-    const { t, bindings } = useDisplay();
+    const { t } = useDisplay();
     return (
       <>
-        <Button
-          disabled={!bindings?.closed && !bindings?.ready.has(props.child)}
-          onClick={() => setOpen(true)}
-          variant="ghost"
-        >
+        <Button onClick={() => setOpen(true)} variant="ghost">
           {text(props.label)}
         </Button>
         <Modal open={open} onOpenChange={setOpen}>

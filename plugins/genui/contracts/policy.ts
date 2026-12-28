@@ -221,10 +221,11 @@ function admitBindings(surface: SurfaceModel, waiting?: Set<string>) {
     // Until all template scopes and list operations are known, a position
     // cannot authorize a write to a particular record.
     if (
-      !inTemplate &&
-      !waiting?.has(id) &&
-      !list &&
-      !(props.action && waiting?.has(props.child))
+      !waiting ||
+      (!inTemplate &&
+        !waiting.has(id) &&
+        !list &&
+        (!props.child || (graph.has(props.child) && !waiting.has(props.child))))
     )
       ready.add(id);
     const template = props.children;

@@ -346,6 +346,11 @@ captured link:
   controls survive a rejected graph or an incompatible field type.
   Open `stream-conflict` directly. The invalid default must be rejected
   even without an edit.
+- In `scopes&stream`, wait for the Notes tab to become available, type
+  a note and close the block. Check the active tab, note and focus.
+  In `validation&stream` open the dialog and edit its note before closing
+  the block. In `stream`, toggle Checklist, then collapse and reopen
+  Before purchasing while the rest of the view arrives.
 - In `decimal&stream` close the block, copy the live sentence and verify
   that three uses cost exactly 0.3 credits. Both the change and remainder
   are zero. Compare two and four. Clear the input, reset and finish.

@@ -534,8 +534,7 @@ export const controls = {
     const { t, locale, bindings } = useDisplay();
     // React's resolved child token is for buildChild. Admission uses model IDs.
     const diagram = context.componentModel.properties.diagram;
-    const diagramReady =
-      !diagram || bindings?.closed || bindings?.ready.has(diagram);
+    const diagramReady = !diagram || bindings?.ready.has(diagram);
     const min = props.min ?? 0;
     const value = props.value ?? min;
     const range = sliderRange(min, props.max, props.steps);
