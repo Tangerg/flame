@@ -1240,6 +1240,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationReview").then((module) => ({ default: module.CodeMenuExample })),
   },
   {
+    id: "patch-preview",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "PatchPreview", "zh-CN": "改动预览 PatchPreview" },
+    summary: {
+      en: "Read a patch, collapse a file or inspect a rename.",
+      "zh-CN": "阅读补丁、折起单个文件，查看改名前后的路径。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/file-edit.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.oneFile, views.inline],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.PatchPreviewExample })),
+  },
+  {
+    id: "file-edit",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileEdit", "zh-CN": "编辑预览 FileEdit" },
+    summary: {
+      en: "Compare proposed text with an excerpt, a new file or unchanged text.",
+      "zh-CN": "对照一段文字的修改，或查看新建和内容未变的文件。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/file-edit.tsx",
+    width: READING_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.excerpt, views.newFile, views.unchanged],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.FileEditExample })),
+  },
+  {
     id: "review-controls",
     kind: "component",
     panel: "foundation",

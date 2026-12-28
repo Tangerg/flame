@@ -280,7 +280,13 @@ export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
 export { Flow, type FlowProps } from "./flow";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
-export { FileEdit, type FileEditProps } from "./file-edit";
+export {
+  FileEdit,
+  type FileEditProps,
+  PatchPreview,
+  type PatchFile,
+  type PatchPreviewProps,
+} from "./file-edit";
 export { MetricTrend, type MetricTrendProps } from "./metric-trend";
 export { Plot, type PlotProps } from "./plot";
 export type { PlotRow, PlotSeries, PlotValue } from "./plot-layout";

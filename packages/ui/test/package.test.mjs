@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FileEdit, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -166,6 +166,26 @@ const waiting = find({pending: 'Loading text'});
 assert.match(waiting, /aria-label="Loading text"/);
 assert.ok(!waiting.includes('1/2'));
 assert.match(waiting.match(/<button [^>]*>/)[0], /disabled/);
+const previewPatch = (files, omitSingleHeading = false) =>
+  renderToStaticMarkup(h(PatchPreview, {files, omitSingleHeading}));
+assert.equal(previewPatch([]), '');
+const move = {path: 'new.ts', previous: {label: 'Renamed from', path: 'old.ts'}};
+const moved = previewPatch([move], true);
+assert.match(moved, /new.ts.*Renamed from.*old.ts/);
+assert.doesNotMatch(moved, /<button |aria-expanded/);
+const patchFile = {path: 'speed.ts', patch: 'New calculation', added: 2, removed: 1};
+const patchList = previewPatch([move, patchFile], true);
+assert.equal(patchList.match(/aria-expanded="true"/g)?.length, 1);
+assert.match(patchList, /New calculation/);
+assert.doesNotMatch(previewPatch([patchFile], true), /aria-expanded|<button /);
+const editPreview = (before, after) => renderToStaticMarkup(h(FileEdit, {
+  path: 'time.ts', before, after, labels: {created: 'New file', rewritten: 'Whole replacement'}
+}));
+assert.doesNotMatch(editPreview('same', 'same'), /aria-expanded|New file|Whole replacement/);
+assert.match(editPreview(undefined, 'start'), /New file/);
+const rewrite = editPreview('old', 'line\\n'.repeat(1025) + 'last line');
+assert.match(rewrite, /Whole replacement/);
+assert.match(rewrite, /last line/);
 function ReviewPreview({folds}) {
   const view = useReviewView({initial: {folds}});
   const files = [

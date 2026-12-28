@@ -8,7 +8,6 @@ import {
   wordFinder,
   type MatchedLine,
 } from "@/features/chat/tools/application/searchMatches";
-import { resultFrame } from "@/features/chat/tools/ui/resultFrame";
 import { openWorkspaceFile } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
@@ -70,7 +69,7 @@ export function ToolMatches({
   };
 
   return (
-    <CodeFrame styles={resultFrame.size}>
+    <CodeFrame styles={vocab.previewHeight}>
       <ScrollFrame
         role="group"
         aria-label={label}

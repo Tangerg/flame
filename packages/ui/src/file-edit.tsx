@@ -1,17 +1,22 @@
 import * as stylex from "@stylexjs/stylex";
 import { formatPatch, structuredPatch } from "diff";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import { ButtonPrimitive } from "./button-primitive";
 import { CodeBody, CodeFrame, DiffBody } from "./code-block";
+import { DiffFileTooltip } from "./diff-files";
+import { Disclosure } from "./disclosure";
 import { FileIcon } from "./file-icon";
 import { splitPath } from "./file-name";
-import { ReviewCounts, ReviewPath } from "./review";
-import { font, space, surface, type } from "./tokens.stylex";
+import { ReviewCounts, ReviewPath, type ReviewFile } from "./review";
+import { font, motion, space, surface, type } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
   frame: { backgroundColor: surface.canvas },
   heading: {
     display: "flex",
+    width: "100%",
+    minWidth: 0,
     flexShrink: 0,
     alignItems: "center",
     gap: space.s2,
@@ -19,7 +24,111 @@ const styles = stylex.create({
     paddingBlock: space.s2,
     fontFamily: font.sans,
   },
+  toggle: {
+    textAlign: "start",
+    backgroundColor: { default: "transparent", ":hover": surface.hover },
+    transitionProperty: "background-color",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
+  },
+  diff: { display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0 },
 });
+
+export interface PatchFile extends Pick<
+  ReviewFile,
+  "path" | "previous" | "status" | "added" | "removed" | "patch"
+> {
+  excerpt?: boolean;
+}
+
+export interface PatchPreviewProps {
+  files: readonly PatchFile[];
+  omitSingleHeading?: boolean;
+}
+
+function PatchSection({
+  file,
+  children,
+}: {
+  file: PatchFile;
+  children?: ReactNode;
+}) {
+  const label = (
+    <>
+      <FileIcon
+        path={file.path}
+        size="md"
+        {...stylex.props(vocab.muted, vocab.hold)}
+      />
+      <ReviewPath {...file} />
+      <ReviewCounts {...file} />
+    </>
+  );
+  if (!children)
+    return (
+      <DiffFileTooltip file={file}>
+        <div
+          tabIndex={file.previous ? 0 : undefined}
+          data-focus-inset=""
+          {...stylex.props(styles.heading, type.uiMd)}
+        >
+          {label}
+        </div>
+      </DiffFileTooltip>
+    );
+  return (
+    <Disclosure defaultOpen className={stylex.props(vocab.min).className}>
+      <Disclosure.Heading>
+        <DiffFileTooltip file={file}>
+          <Disclosure.Trigger
+            render={<ButtonPrimitive />}
+            type="button"
+            data-focus-inset=""
+            className={
+              stylex.props(styles.heading, styles.toggle, type.uiMd).className
+            }
+          >
+            {label}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </DiffFileTooltip>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <div {...stylex.props(styles.diff, type.code, vocab.previewHeight)}>
+          {children}
+        </div>
+      </Disclosure.Content>
+    </Disclosure>
+  );
+}
+
+function patchBody({ patch, path, excerpt }: PatchFile) {
+  return (
+    patch && (
+      <DiffBody patch={patch} label={path} layout="unified" excerpt={excerpt} />
+    )
+  );
+}
+
+export function PatchPreview({ files, omitSingleHeading }: PatchPreviewProps) {
+  if (!files.length) return null;
+  if (omitSingleHeading && files.length === 1 && files[0]?.patch) {
+    return (
+      <CodeFrame bounded styles={vocab.previewHeight}>
+        {patchBody(files[0])}
+      </CodeFrame>
+    );
+  }
+  return (
+    <CodeFrame>
+      {files.map((file) => (
+        <PatchSection key={file.path} file={file}>
+          {patchBody(file)}
+        </PatchSection>
+      ))}
+    </CodeFrame>
+  );
+}
 
 // The search for an edit between unrelated texts is quadratic.
 const BUDGET = { maxEditLength: 1024 };
@@ -65,46 +174,31 @@ export function FileEdit({ path, before, after, labels }: FileEditProps) {
     () => linesChanged(path, before ?? "", after),
     [path, before, after],
   );
-  const { name } = splitPath(path);
+  const file: PatchFile = {
+    path,
+    status:
+      before === undefined
+        ? labels.created
+        : change
+          ? undefined
+          : labels.rewritten,
+    ...change,
+    excerpt: true,
+  };
   return (
     <CodeFrame styles={styles.frame}>
-      <div {...stylex.props(styles.heading, type.uiMd)}>
-        <FileIcon
-          path={path}
-          size="md"
-          {...stylex.props(vocab.muted, vocab.hold)}
-        />
-        <ReviewPath
-          path={path}
-          status={
-            before === undefined
-              ? labels.created
-              : change
-                ? undefined
-                : labels.rewritten
-          }
-        />
-        <ReviewCounts
-          path={path}
-          added={change?.added}
-          removed={change?.removed}
-        />
-      </div>
-      {change ? (
-        change.patch && (
-          // Whoever proposed the edit may know only a part of the file.
-          <DiffBody
-            patch={change.patch}
+      <PatchSection file={file}>
+        {change ? (
+          patchBody(file)
+        ) : (
+          <CodeBody
             label={path}
-            layout="unified"
-            excerpt
-          />
-        )
-      ) : (
-        <CodeBody label={path} language={name.split(".").at(-1)}>
-          {after}
-        </CodeBody>
-      )}
+            language={splitPath(path).name.split(".").at(-1)}
+          >
+            {after}
+          </CodeBody>
+        )}
+      </PatchSection>
     </CodeFrame>
   );
 }

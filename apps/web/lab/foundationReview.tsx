@@ -4,6 +4,8 @@ import {
   Button,
   CodeBody,
   CodeMenu,
+  FileEdit,
+  PatchPreview,
   ReviewBody,
   ReviewControls,
   ReviewJump,
@@ -118,7 +120,7 @@ const changes = [
     "return trips.map(speed);",
     "return trips.filter(trip => trip.minutes > 0).map(speed);",
   ),
-];
+] as const;
 
 function jumpLabels(locale: LabLocale) {
   const copy = foundationMessages[locale];
@@ -131,6 +133,41 @@ function jumpLabels(locale: LabLocale) {
 }
 
 const oneFile = changes.slice(0, 1);
+
+export function PatchPreviewExample({ locale, variant }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const files =
+    variant === views.list.id
+      ? [
+          changes[0],
+          {
+            path: "src/trips/nearest.ts",
+            previous: { path: "src/trips/closest.ts", label: copy.renamedFrom },
+          },
+          changes[1],
+        ]
+      : oneFile;
+  return <PatchPreview files={files} omitSingleHeading={variant === views.inline.id} />;
+}
+
+export function FileEditExample({ locale, variant }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const after = source.slice(2, 6).join("\n") + "\n";
+  const before =
+    variant === views.newFile.id
+      ? undefined
+      : variant === views.unchanged.id
+        ? after
+        : after.replace(" * 60", "");
+  return (
+    <FileEdit
+      path="src/trips/speed.ts"
+      before={before}
+      after={after}
+      labels={{ created: copy.fileCreated, rewritten: copy.fileRewritten }}
+    />
+  );
+}
 
 export function ReviewControlsExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];

@@ -2,12 +2,12 @@ import * as stylex from "@stylexjs/stylex";
 import {
   CodeFrame,
   ScrollFrame,
+  vocab,
   scrollReaderWithForeignSelection,
   selectAllInReader,
 } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMessage";
-import { resultFrame } from "@/features/chat/tools/ui/resultFrame";
 import { useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({
@@ -18,7 +18,7 @@ const styles = stylex.create({
 export function ToolReply({ text }: { text: string }) {
   const t = useT();
   return (
-    <CodeFrame styles={resultFrame.size}>
+    <CodeFrame styles={vocab.previewHeight}>
       <ScrollFrame
         role="region"
         aria-label={t("toolInspector.result")}

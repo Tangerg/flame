@@ -128,6 +128,7 @@ promise settles.
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
 | Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
+| Preview a few changed files together           | `PatchPreview`                                                                                        | Paths, patches, counts and rename information                                           |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
 | Inspect a screenshot or browse images          | `ImageGallery`                                                                                        | Grouping, selection, captions, action and return focus                                  |
@@ -598,6 +599,13 @@ find and line actions run after the menu closes. The range describes the
 lines on screen. The reader can fetch a different part for any positive
 line number and takes focus when the picker closes. Put additional commands
 in a `Dropdown.Section` of `MoreMenu.Item`s.
+
+Use `PatchPreview` for a short list of changes. Each patch can fold
+independently. A rename without changed lines shows both names and no toggle.
+Set `omitSingleHeading` if the surrounding view already names a single file.
+Mark partial patches as `excerpt` to avoid suggesting absolute line numbers.
+Use `FileEdit` when you have the proposed text and the previous text instead
+of a patch. Omit `before` for a new file. Large rewrites show the full new text.
 
 `ReviewControls` combines `ReviewJump`, layout, find, wrapping and bulk
 folding. Share one `useReviewView()` and the same files with `ReviewBody`.
