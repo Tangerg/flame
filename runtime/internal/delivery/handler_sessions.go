@@ -89,47 +89,55 @@ func (s *Handler) GetSession(ctx context.Context, in protocol.GetSessionRequest)
 }
 
 func (s *Handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSessionSnapshotRequest) (*protocol.SessionView, error) {
-	view, _, err := s.readView(ctx, in, nil)
-	return view, err
+	reader, err := s.viewReader(in)
+	if err != nil {
+		return nil, err
+	}
+	return reader.read(ctx)
 }
 
-func (s *Handler) readView(ctx context.Context, in protocol.GetSessionSnapshotRequest, since *sessions.ViewPosition) (*protocol.SessionView, sessions.ViewPosition, error) {
-	fail := func(err error) (*protocol.SessionView, sessions.ViewPosition, error) {
-		return nil, sessions.ViewPosition{}, err
-	}
+func (s *Handler) viewReader(in protocol.GetSessionSnapshotRequest) (*viewReader, error) {
 	id, err := sessionParameter(in.SessionID)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
-	page, err := s.itemWindow(in.ItemLimit, in.ItemBytes)
+	window, err := s.itemWindow(in.ItemLimit, in.ItemBytes)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
-	// What stands beside the page does not take its bytes away, and the other
-	// way round. An item keeps its form from one read to the next that way.
-	beside := *page
-	beside.items = nil
-	read, err := s.queries.View(ctx, id, includeChildren(in.IncludeChildren), since, page.limit, page.consume(ctx), func(row sessions.ItemRecord) error {
-		return beside.add(ctx, row)
+	return &viewReader{sessionID: id, children: includeChildren(in.IncludeChildren), window: window}, nil
+}
+
+func (r *viewReader) read(ctx context.Context) (*protocol.SessionView, error) {
+	s := r.window.handler
+	// Older mutable items and changes have their own byte budget. Only
+	// the opening page can stop at the first item that does not fit.
+	page, extra := r.window, r.window
+	read, err := s.queries.View(ctx, r.sessionID, r.children, r.position, page.limit, page.consume(ctx), func(row sessions.ItemRecord) error {
+		return extra.add(ctx, row)
 	})
 	if err != nil {
-		return fail(wireItemScopeError(wirePageError(err)))
+		return nil, wireItemScopeError(wirePageError(err))
 	}
-	shown := append(page.items, beside.items...)
+	shown := extra.items
+	if len(page.items) > 0 {
+		shown = append(page.items, shown...)
+	}
 	slices.SortFunc(shown, func(a, b protocol.Item) int { return protocol.CompareItems(b, a) })
 	info, err := s.presentInfo(ctx, read.Info)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	items, err := s.presentHistory(ctx, info.Key(), shown, read.HistoryPage)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	view := &protocol.SessionView{Info: *info, Items: *items, Requests: []protocol.Request{}}
 	if len(read.Requests.Requests) > 0 {
 		view.Requests, err = presentRequests(s.approvals, read.Requests, s.answerAction(ctx, read.Requests.Root))
 	}
-	return view, read.Position, err
+	r.position = new(read.Position)
+	return view, err
 }
 
 func (s *Handler) commitCreateSession(ctx context.Context, in protocol.CreateSessionRequest, outcome atomicOutcome) error {

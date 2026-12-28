@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -102,20 +103,20 @@ func presentPreview(preview runs.Preview) protocol.SessionEvent {
 
 type digests map[string][sha256.Size]byte
 
-// A viewReader knows what a client has of a session. It keeps digests because
-// a caller in this process may change a view once it has it.
+// Items have committed revisions. For the other records retain digests
+// because an in-process caller may change the view it receives.
 type viewReader struct {
-	handler             *Handler
-	window              protocol.GetSessionSnapshotRequest
-	position            *sessions.ViewPosition
-	rest                [sha256.Size]byte
-	items, runs, inputs digests
+	sessionID    identity.SessionID
+	children     bool
+	window       itemWindow
+	position     *sessions.ViewPosition
+	rest         [sha256.Size]byte
+	runs, inputs digests
 }
 
-// next reads the session and returns it as it is now, together with the change
-// since the last read if there is any.
+// next opens a session view on the first read, then follows its changes.
 func (r *viewReader) next(ctx context.Context) (*protocol.SessionView, *protocol.ViewChange, error) {
-	view, position, err := r.handler.readView(ctx, r.window, r.position)
+	view, err := r.read(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -124,11 +125,9 @@ func (r *viewReader) next(ctx context.Context) (*protocol.SessionView, *protocol
 	if err != nil {
 		return nil, nil, err
 	}
-	same := r.position != nil && rest == r.rest
-	r.position, r.rest = &position, rest
-	if change.Items, r.items, err = revised(r.items, view.Items.Data, func(item protocol.Item) string { return item.ID }); err != nil {
-		return nil, nil, err
-	}
+	same := rest == r.rest
+	r.rest = rest
+	change.Items = view.Items.Data
 	if change.Runs, r.runs, err = revised(r.runs, view.Items.Runs, func(run protocol.Run) string { return run.ID }); err != nil {
 		return nil, nil, err
 	}
@@ -164,8 +163,7 @@ func revised[T any](known digests, records []T, key func(T) string) ([]T, digest
 }
 
 func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessionRequest) (*protocol.SessionView, iter.Seq2[protocol.SessionEvent, error], error) {
-	reader := &viewReader{handler: s, window: request.GetSessionSnapshotRequest}
-	sessionID, err := sessionParameter(request.SessionID)
+	reader, err := s.viewReader(request.GetSessionSnapshotRequest)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -181,7 +179,7 @@ func (s *Handler) WatchSession(ctx context.Context, request protocol.WatchSessio
 	var previews *runs.PreviewReader
 	var stopPreviews func()
 	if request.Previews == nil || *request.Previews {
-		previews, stopPreviews = s.runStreams.ObservePreviews(ctx, sessionID, includeChildren(request.IncludeChildren))
+		previews, stopPreviews = s.runStreams.ObservePreviews(ctx, reader.sessionID, reader.children)
 	}
 	return first, func(yield func(protocol.SessionEvent, error) bool) {
 		defer remove()

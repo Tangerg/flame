@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
@@ -59,14 +60,12 @@ func (i Info) OpeningBasis() (runs.OpeningBasis, error) {
 // unlimited is the limit of a walk that ends with its filter.
 const unlimited = -1
 
-// A ViewPosition is how far a reader has followed a session.
+// A reader needs the last ordinal and only the revisions that can still
+// change. The previous active tree may have finished between two reads.
 type ViewPosition struct {
-	// Newest is the ordinal of the newest item that it has.
-	Newest int64
-	// Unsettled are the items it has that can still change.
-	Unsettled []identity.ItemID
-	// Active is the root Run that it knows as unfinished.
-	Active identity.RunID
+	newest    int64
+	unsettled map[identity.ItemID]int64
+	active    identity.RunID
 }
 
 type SessionView struct {
@@ -76,10 +75,9 @@ type SessionView struct {
 	Position ViewPosition
 }
 
-// View reads the newest page of a session with everything around it at one
-// point. Beside the page it includes what is older and can still change, and for
-// a reader that continues, whatever came after its position. Only the history
-// follows the child visibility option.
+// View reads a session at one point. The first read opens a page and
+// includes older items that can still change. Later reads include only
+// new and revised items, even when several commits arrived together.
 func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, children bool, since *ViewPosition, limit int, consume ItemConsumer, include func(ItemRecord) error) (SessionView, error) {
 	var view SessionView
 	err := c.readSnapshot(ctx, func(tx context.Context) error {
@@ -90,76 +88,78 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 		view.Info = info
 		var members []identity.RunID
 		if info.ActiveRoot != nil {
-			view.Position.Active = info.ActiveRoot.ID()
+			view.Position.active = info.ActiveRoot.ID()
 			members = append(members, info.ActiveRoot.ID())
 		}
 		if info.LastRoot != nil {
 			members = append(members, info.LastRoot.ID())
 		}
-		if since != nil && !since.Active.IsZero() {
-			members = append(members, since.Active)
+		if since != nil {
+			view.Position.newest = since.newest
+			if !since.active.IsZero() {
+				members = append(members, since.active)
+			}
 		}
-		shown := make(map[identity.ItemID]bool, limit)
-		oldest := int64(0)
+		view.Position.unsettled = make(map[identity.ItemID]int64)
 		show := func(row ItemRecord) {
-			shown[row.ID()] = true
 			members = append(members, row.RunID())
-			view.Position.Newest = max(view.Position.Newest, row.Position.Ordinal)
+			view.Position.newest = max(view.Position.newest, row.Position.Ordinal)
 			if !row.Final() {
-				view.Position.Unsettled = append(view.Position.Unsettled, row.ID())
+				view.Position.unsettled[row.ID()] = row.Revision
 			}
 		}
 		add := func(filter ItemFilter, before ItemPosition) error {
 			return c.transcript.WalkItems(tx, filter, before, unlimited, func(row ItemRecord) (bool, error) {
-				if shown[row.ID()] || filter.Active && row.Final() {
+				if filter.Active && row.Final() {
 					return true, nil
 				}
-				if err := include(row); err != nil {
-					return false, err
-				}
 				show(row)
-				return true, nil
+				if since != nil && since.unsettled[row.ID()] == row.Revision {
+					return true, nil
+				}
+				return true, include(row)
 			})
 		}
+		// Open requests and unresolved effects may already be in this window.
 		addKnown := func(ids []identity.ItemID) error {
-			ids = slices.DeleteFunc(ids, func(id identity.ItemID) bool { return shown[id] })
+			ids = slices.DeleteFunc(ids, func(id identity.ItemID) bool { return view.Position.unsettled[id] != 0 })
 			if len(ids) == 0 {
 				return nil
 			}
 			return add(ItemFilter{SessionID: id, HistoryID: info.HistoryID, ItemIDs: ids, IncludeChildren: true, Order: transcript.NewestFirst}, ItemPosition{})
 		}
 		history := ItemFilter{SessionID: id, HistoryID: info.HistoryID, IncludeChildren: children, Order: transcript.NewestFirst}
-		next, err := c.readItems(tx, history, "", limit, func(row ItemRecord) (bool, error) {
-			accepted, err := consume(row)
-			if accepted {
-				show(row)
-				oldest = row.Position.Ordinal
-			}
-			return accepted, err
-		})
-		if err != nil {
-			return err
-		}
-		switch {
-		case since != nil:
-			if next != "" && oldest > since.Newest {
-				missed := history
-				missed.Beyond = since.Newest
-				if err := add(missed, ItemPosition{Ordinal: oldest}); err != nil {
-					return err
-				}
-			}
-			if err := addKnown(slices.Clone(since.Unsettled)); err != nil {
+		var next string
+		if since != nil {
+			history.Beyond = since.newest
+			if err := add(history, ItemPosition{}); err != nil {
 				return err
 			}
-		case next != "":
-			if info.ActiveRoot != nil {
+			if err := addKnown(slices.Collect(maps.Keys(since.unsettled))); err != nil {
+				return err
+			}
+		} else {
+			var oldest ItemPosition
+			next, err = c.readItems(tx, history, "", limit, func(row ItemRecord) (bool, error) {
+				accepted, err := consume(row)
+				if accepted {
+					show(row)
+					oldest = row.Position
+				}
+				return accepted, err
+			})
+			if err != nil {
+				return err
+			}
+			if next != "" && info.ActiveRoot != nil {
 				open := history
 				open.Active = true
-				if err := add(open, ItemPosition{Ordinal: oldest}); err != nil {
+				if err := add(open, oldest); err != nil {
 					return err
 				}
 			}
+		}
+		if next != "" && len(info.Unresolved) > 0 {
 			unresolved := make([]identity.ItemID, len(info.Unresolved))
 			for i, call := range info.Unresolved {
 				unresolved[i] = call.ID()
