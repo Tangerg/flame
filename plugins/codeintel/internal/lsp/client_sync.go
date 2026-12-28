@@ -154,9 +154,6 @@ func documentEnd(text []byte) Position {
 }
 
 func readDocument(ctx context.Context, root *os.Root, path string) ([]byte, error) {
-	if root == nil {
-		return nil, errors.New("lsp: workspace root is closed")
-	}
 	name, err := filepath.Rel(root.Name(), path)
 	if err != nil {
 		return nil, err

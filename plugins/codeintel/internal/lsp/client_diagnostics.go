@@ -68,7 +68,7 @@ func (c *client) diagnosticsVersion(ctx context.Context, abs string, version int
 		}
 		select {
 		case <-c.conn.DisconnectNotify():
-			return nil, fmt.Errorf("lsp: diagnostics connection ended: %w", errors.Join(jsonrpc2.ErrClosed, c.close()))
+			return nil, fmt.Errorf("lsp: diagnostics connection ended: %w", errors.Join(jsonrpc2.ErrClosed, c.close().err()))
 		default:
 		}
 		c.mu.Lock()

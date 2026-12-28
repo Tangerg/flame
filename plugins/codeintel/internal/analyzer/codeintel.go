@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/plugins/codeintel/internal/lsp"
-	"github.com/samber/lo"
 )
 
 const noServerMsg = "No language server is available for that file type."
@@ -15,12 +14,6 @@ type Analyzer struct {
 }
 
 func New(lifetime context.Context, servers []lsp.ServerSpec) (*Analyzer, error) {
-	if lo.IsNil(lifetime) {
-		return nil, errors.New("codeintel: lifetime is required")
-	}
-	if servers == nil {
-		servers = lsp.DefaultServers()
-	}
 	set, err := lsp.NewServers(lifetime, servers)
 	if err != nil {
 		return nil, err

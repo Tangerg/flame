@@ -4,11 +4,14 @@ import (
 	"context"
 	"os"
 	"sync"
+
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type client struct {
 	spec       ServerSpec
 	workspace  *os.Root
+	directory  filesystem.Location
 	syncPolicy documentSynchronization
 
 	conn         *connection
@@ -17,9 +20,8 @@ type client struct {
 	stopProcess  func() error
 	shutdownBase context.Context
 
-	closeOnce  sync.Once
-	cleanupErr error
-	processErr error
+	closeOnce sync.Once
+	end       processEnd
 
 	mu      sync.Mutex
 	version int

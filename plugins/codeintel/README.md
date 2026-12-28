@@ -34,6 +34,9 @@ version-bound transformation. External formatters and
 language servers own process groups and retire descendants on cancellation or
 shutdown. Missing optional formatters are unsupported operations; other failures
 remain visible alongside a successful edit.
+A language server is bound to the directory opened at startup. Moving a project
+and putting a different directory at the same path retires its old connection
+before the next request opens documents in the new project.
 One startup slot owns process acquisition, initialization and rollback. Failed
 initialization permits another launch only after the original client confirms
 retirement; an uncertain cleanup keeps that slot fenced and remains visible at

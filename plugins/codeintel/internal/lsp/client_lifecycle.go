@@ -9,10 +9,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"sync"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/environment"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 	"github.com/sourcegraph/jsonrpc2"
 )
@@ -31,6 +33,11 @@ func startClient(ctx context.Context, spec ServerSpec, root string) (_ *client, 
 			err = errors.Join(err, workspace.Close())
 		}
 	}()
+
+	info, err := workspace.Stat(".")
+	if err != nil {
+		return nil, err
+	}
 
 	// The process belongs to the cached client, not this initialization call;
 	// CommandContext would kill a healthy server when the handshake ctx ends.
@@ -75,6 +82,7 @@ func startClient(ctx context.Context, spec ServerSpec, root string) (_ *client, 
 	connCtx, cancel := context.WithCancel(shutdownBase)
 	c := &client{
 		workspace:    workspace,
+		directory:    filesystem.At(root).Expect(info),
 		spec:         spec,
 		stopProcess:  stopProcess,
 		cancel:       cancel,
@@ -96,10 +104,29 @@ func startClient(ctx context.Context, spec ServerSpec, root string) (_ *client, 
 	if err := c.initialize(initCtx); err != nil {
 		return c, err
 	}
-	return c, nil
+	return c, c.directory.Verify()
 }
 
-func (c *client) initialize(ctx context.Context) error {
+func (c *client) reusable() (bool, error) {
+	select {
+	case <-c.conn.DisconnectNotify():
+		return false, nil
+	default:
+	}
+	err := c.directory.Verify()
+	if errors.Is(err, filesystem.ErrChanged) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (c *client) initialize(ctx context.Context) (err error) {
+	// Keep the client available for retirement even if the server handshake panics.
+	defer func() {
+		if failure := recover(); failure != nil {
+			err = fmt.Errorf("lsp: initialize %s panicked: %v\n%s", c.spec.Name, failure, debug.Stack())
+		}
+	}()
 	var res struct {
 		Capabilities struct {
 			TextDocumentSync jsontext.Value `json:"textDocumentSync"`
@@ -129,7 +156,7 @@ func (c *client) initialize(ctx context.Context) error {
 	return nil
 }
 
-func (c *client) close() error {
+func (c *client) close() processEnd {
 	c.closeOnce.Do(func() {
 		ctx, cancel := context.WithTimeout(c.shutdownBase, clientShutdownTimeout)
 		defer cancel()
@@ -157,7 +184,7 @@ func (c *client) close() error {
 		select {
 		case end := <-c.wait:
 			if end.exitErr != nil {
-				c.processErr = fmt.Errorf("lsp: %s process ended: %w", c.spec.Name, end.exitErr)
+				c.end.exitErr = fmt.Errorf("lsp: %s process ended: %w", c.spec.Name, end.exitErr)
 			}
 			if end.cleanupErr != nil {
 				errs = append(errs, end.cleanupErr)
@@ -173,35 +200,32 @@ func (c *client) close() error {
 				errs = append(errs, err)
 			}
 		}
-		if c.workspace != nil {
-			errs = append(errs, c.workspace.Close())
-		}
-		c.cleanupErr = errors.Join(errs...)
+		errs = append(errs, c.workspace.Close())
+		c.end.cleanupErr = errors.Join(errs...)
 	})
-	return errors.Join(c.processErr, c.cleanupErr)
+	return c.end
 }
 
-func (c *client) retire() error {
-	_ = c.close()
-	if c.processErr != nil {
-		if _, exited := errors.AsType[*exec.ExitError](c.processErr); !exited {
-			return errors.Join(c.processErr, c.cleanupErr)
+func (e processEnd) err() error {
+	return errors.Join(e.exitErr, e.cleanupErr)
+}
+
+// A nonzero exit confirms the server stopped. Other wait errors can leave
+// ownership unresolved and must prevent a replacement.
+func (e processEnd) retirementError() error {
+	if e.exitErr != nil {
+		if _, exited := errors.AsType[*exec.ExitError](e.exitErr); !exited {
+			return e.err()
 		}
 	}
-	return c.cleanupErr
+	return e.cleanupErr
 }
 
 func killAndJoinProcess(name string, stop func() error, wait <-chan processEnd) error {
 	if err := stop(); err != nil {
 		return fmt.Errorf("lsp: kill unresponsive %s: %w", name, err)
 	}
-	end := <-wait
-	if end.exitErr != nil {
-		if _, exited := errors.AsType[*exec.ExitError](end.exitErr); !exited {
-			return errors.Join(end.exitErr, end.cleanupErr)
-		}
-	}
-	return end.cleanupErr
+	return (<-wait).retirementError()
 }
 
 func (c *client) workspaceFolders() []workspaceFolder {
