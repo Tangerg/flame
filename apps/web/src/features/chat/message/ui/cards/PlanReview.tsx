@@ -6,8 +6,7 @@ import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { type AnswerContent } from "@/features/agent/public/hitl";
 import { useRequestAnswer } from "@/features/chat/message/application/questionRequest";
 import { useT, type MessageKey } from "@/lib/i18n/index";
-import type { QuestionProps } from "./QuestionCard";
-import { RequestText } from "./RequestControls";
+import { RequestText, type QuestionProps } from "./RequestControls";
 import { SettledAnswer, SettledRequest } from "./SettledRequest";
 
 const styles = stylex.create({ reviewed: { paddingBlockEnd: space.s4 } });

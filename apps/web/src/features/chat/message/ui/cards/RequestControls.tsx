@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
-import { TextArea } from "@flame/ui";
+import type { Request } from "@flame/runtime-client/wire";
+import { TextArea, type RequestCardProps } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
+import type { QuestionBody } from "@/features/agent/public/contentBlock";
 
 const styles = stylex.create({
   text: {
@@ -9,6 +11,12 @@ const styles = stylex.create({
   },
   textArea: { maxHeight: "min(8lh, 32dvh)", display: "block", resize: "none" },
 });
+
+export interface QuestionProps<Type extends QuestionBody["type"] = QuestionBody["type"]> {
+  body: Extract<QuestionBody, { type: Type }>;
+  request: Request | undefined;
+  disclosure?: RequestCardProps["disclosure"];
+}
 
 export interface RequestControlState {
   disabled: boolean;
