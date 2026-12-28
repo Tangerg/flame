@@ -85,7 +85,7 @@ wave = Plot("Sine", "value", [{kind:"line",field:"y",label:"Amplitude"}], curve,
 
 ## Additional signatures
 
-Search(label,value,placeholder?,weight?*,disabled?,visible?) ?checks
+Search(label,value,placeholder?,weight?*,disabled?,visible?) bind value ?checks
 DataTable(label,columns*,rows,selection?*,visible?)
 Plot(label,xField*,series*,rows,axis?*,selection?*,threshold?,band?*,visible?) axis="category"|"number"|"time"
 Sparkline(label,xField*,valueField*,rows,selection?*,threshold?,visible?)

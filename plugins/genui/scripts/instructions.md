@@ -20,8 +20,9 @@ duration = Metric("Class time",multiply($/draft/n,45),"min")
   go in child lists. Inline short labels like `Button(Text("Reset"),action=resetDraft())`.
   Use named controls for checks and keep large views out of the root line.
   Linked results share a fence. Independent fences start fresh with their own root.
-- Initialize literal data once. Bind editable values to `$/draft/key`, fixed
-  data to `$/data/key`. Use / between segments. Do not replace parent
+- Where marked `bind value`, pass an editable path like `$/draft/n`, never
+  a literal or calculation. Initialize it separately. Fixed data goes in
+  `$/data/key`. Use / between segments. Do not replace parent
   objects. Put single-use math directly in a result. Use double quotes
   for strings and exact IDs. Keep numbers unquoted, including 0.1.
 - Positional first, then named options like `Text("Tip",variant="caption")`.
@@ -34,10 +35,16 @@ duration = Metric("Class time",multiply($/draft/n,45),"min")
   several. Sentence(["Total ",total," kg."]) mixes text and numbers.
   Use select(compare(cost,budget,"gt"),"Over","Within") for decisions.
   formatString takes only literal templates with paths like "Day ${/draft/day}".
-- Flow uses a one-based step. Use steps like
-  `[{label:"Pack",detail:$/data/pack},{label:"Ship",detail:$/data/ship}]`.
-  Write details after the initial value. Use connector="line" for stops.
-  For revisions use Diff("Edit","Old.","New.") directly.
+- For revisions use Diff("Edit","Old.","New.") directly.
 - Local edits need no submit. Never request secrets or invent events.
   For a form with prices, checks or submission, collect covers the whole
   form. For installed actions read actions and use genui_operations.
+
+For a selectable path, bind Flow's one-based step before writing details.
+
+```a2ui render
+root = Flow("Route",[{label:"Pack",detail:$/data/pack},{label:"Ship",detail:$/data/ship}],$/draft/step,connector="line")
+$/draft/step = 1
+$/data/pack = "Wrap the item."
+$/data/ship = "Hand it to the carrier."
+```

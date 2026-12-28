@@ -65,8 +65,8 @@ byTeam = DataTable("Coverage", [{field:"key",label:"Team",kind:"rowHeader"},{fie
 
 ## Additional signatures
 
-ChoicePicker(label?,variant?*,options*,value,displayStyle?*,filterable?*,weight?*,disabled?,visible?) variant="multipleSelection"|"mutuallyExclusive" displayStyle="checkbox"|"chips" ?checks
-Search(label,value,placeholder?,weight?*,disabled?,visible?) ?checks
+ChoicePicker(label?,variant?*,options*,value,displayStyle?*,filterable?*,weight?*,disabled?,visible?) variant="multipleSelection"|"mutuallyExclusive" displayStyle="checkbox"|"chips" bind value ?checks
+Search(label,value,placeholder?,weight?*,disabled?,visible?) bind value ?checks
 DataTable(label,columns*,rows,selection?*,visible?)
 Plot(label,xField*,series*,rows,axis?*,selection?*,threshold?,band?*,visible?) axis="category"|"number"|"time"
 Evidence(title,location,excerpt,child?*,visible?)

@@ -68,7 +68,7 @@ Never represent a selection as an executed action.
 
 ## Additional signatures
 
-Search(label,value,placeholder?,weight?*,disabled?,visible?) ?checks
+Search(label,value,placeholder?,weight?*,disabled?,visible?) bind value ?checks
 OperationResult(actionId*,child,visible?)
 DataTable(label,columns*,rows,selection?*,visible?)
 areComponentsValid(componentIds)

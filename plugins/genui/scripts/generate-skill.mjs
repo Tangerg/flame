@@ -8,7 +8,7 @@ import {
 } from "@a2ui/agent";
 import { CatalogSchemaInspector } from "@a2ui/agent/experimental";
 import { validateBlock } from "../contracts/express.ts";
-import { catalog } from "../contracts/catalog.ts";
+import { catalog, fieldValueSchemas } from "../contracts/catalog.ts";
 
 const root = new URL("../package/skills/flame-genui/", import.meta.url);
 const common = [
@@ -251,6 +251,7 @@ function reference(entries) {
     });
     const children = inspector.allowedChildren(name);
     if (children.length) details.push("children=" + children.join("|"));
+    if (fieldValueSchemas.has(name)) details.push("bind value");
     if (inspector.isCheckable(name)) details.push("?checks");
     lines.push([`${name}(${args.join(",")})`, ...details].join(" "));
   }

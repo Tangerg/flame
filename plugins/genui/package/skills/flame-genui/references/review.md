@@ -39,7 +39,7 @@ photo = Image(select($/draft/after, "input:2", "input:1"), select($/draft/after,
 
 ## Additional signatures
 
-Switch(label,value,weight?*,disabled?,visible?) ?checks
+Switch(label,value,weight?*,disabled?,visible?) bind value ?checks
 Card(child,weight?*,visible?)
 Dialog(label,child,visible?)
 Disclosure(label,child,expanded?*,visible?)

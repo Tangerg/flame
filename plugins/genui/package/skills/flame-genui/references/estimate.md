@@ -62,7 +62,7 @@ end = Metric("End date", addDays($/draft/start, $/draft/length))
 
 ## Additional signatures
 
-DateTimeInput(value,enableDate*,enableTime*,min?,max?,label?,weight?*,disabled?,visible?) ?checks
+DateTimeInput(value,enableDate*,enableTime*,min?,max?,label?,weight?*,disabled?,visible?) bind value ?checks
 Banner(text,tone?*,title?,visible?) tone="default"|"accent"|"success"|"warning"|"danger"
 ButtonGroup(children,label,visible?) children=Button
 numeric(value,min?,max?)

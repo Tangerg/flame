@@ -63,9 +63,9 @@ reminder = Switch("Include reminder", $/draft/remind)
 
 ## Additional signatures
 
-Switch(label,value,weight?*,disabled?,visible?) ?checks
-ChoicePicker(label?,variant?*,options*,value,displayStyle?*,filterable?*,weight?*,disabled?,visible?) variant="multipleSelection"|"mutuallyExclusive" displayStyle="checkbox"|"chips" ?checks
-DateTimeInput(value,enableDate*,enableTime*,min?,max?,label?,weight?*,disabled?,visible?) ?checks
+Switch(label,value,weight?*,disabled?,visible?) bind value ?checks
+ChoicePicker(label?,variant?*,options*,value,displayStyle?*,filterable?*,weight?*,disabled?,visible?) variant="multipleSelection"|"mutuallyExclusive" displayStyle="checkbox"|"chips" bind value ?checks
+DateTimeInput(value,enableDate*,enableTime*,min?,max?,label?,weight?*,disabled?,visible?) bind value ?checks
 regex(value,pattern)
 length(value,min?,max?)
 numeric(value,min?,max?)
