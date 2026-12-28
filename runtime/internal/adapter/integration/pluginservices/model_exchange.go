@@ -35,7 +35,7 @@ func (o *CallComposition) exchange(ctx context.Context, selected modeladapter.Ch
 	if err != nil {
 		return nil, err
 	}
-	if err := selected.AdmitRequest(ctx, sent); err != nil {
+	if _, err := selected.AdmitRequest(ctx, sent); err != nil {
 		return nil, err
 	}
 	return chat.Collect(o.Bind(selected.Streamer(), held.observers).Stream(ctx, sent))

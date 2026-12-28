@@ -203,14 +203,14 @@ func (o *observedInteractionModel) complete(ctx context.Context, dispatch modelD
 	if err := o.session.flushDeltas(projectionCtx); err != nil {
 		return err
 	}
-	if metadata := response.Metadata; metadata != nil && metadata.Usage != nil {
-		if err := o.session.calibrations.observe(dispatch.source.effect.Process, dispatch.estimatedTokens, metadata.Usage.InputTokens); err != nil {
-			return err
-		}
-	}
 	fact := runs.ModelCallCompleted{CallID: dispatch.callID, Message: response.Message}
 	if err := o.session.commitFact(projectionCtx, dispatch.member, fact); err != nil {
 		return err
+	}
+	if metadata := response.Metadata; metadata != nil && metadata.Usage != nil && metadata.Usage.InputTokens > 0 {
+		o.session.state.mu.Lock()
+		o.session.state.inputAdjustments[dispatch.source.effect.Process] = metadata.Usage.InputTokens - int64(dispatch.estimatedTokens)
+		o.session.state.mu.Unlock()
 	}
 	if response.Message != nil {
 		return o.session.registerDelegateCalls(dispatch.source, response.Message)

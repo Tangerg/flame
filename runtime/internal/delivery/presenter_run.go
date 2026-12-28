@@ -79,6 +79,7 @@ var runFailureKinds = wireVocabulary[rundomain.FailureKind, string]{
 	{rundomain.FailureProviderRejected, protocol.ProblemProviderRejected},
 	{rundomain.FailureReplyInterrupted, protocol.ProblemReplyInterrupted},
 	{rundomain.FailureModelCallLimit, protocol.ProblemModelCallLimit},
+	{rundomain.FailureModelInputTooLarge, protocol.ProblemModelInputTooLarge},
 	{rundomain.FailureIncompleteOutput, protocol.ProblemIncompleteOutput},
 }
 

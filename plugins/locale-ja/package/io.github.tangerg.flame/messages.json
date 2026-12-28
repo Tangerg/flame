@@ -1003,6 +1003,7 @@
   "rpcError.reply_interrupted": "接続が切れたため、回答を最後まで受信できませんでした。",
   "rpcError.provider_rejected": "モデルサービスがこのリクエストを受け付けませんでした。アカウントの残高とモデルの設定を確認してください。",
   "rpcError.incomplete_output": "モデルの回答が空か、途中で終了しました。短い回答を求めてみてください。",
+  "rpcError.model_input_too_large": "このモデルには入力が長すぎます。メッセージを短くするか、コンテキストウィンドウが大きいモデルを選んでください。",
   "rpcError.model_call_limit": "この実行はモデル呼び出しの上限に達しました。",
   "rpcError.model_unavailable": "このモデルは利用できません。別のモデルを選んでください。",
   "rpcError.agent_stuck": "進展がないため停止しました。表現を変えるか、タスクを小さくしてください。",

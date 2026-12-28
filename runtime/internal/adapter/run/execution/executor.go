@@ -8,9 +8,9 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/compaction"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
@@ -59,10 +59,8 @@ type InteractionExecutorConfig struct {
 	DeltaBufferCapacity    *int
 	ToolResolver           interactionToolResolver
 	ToolAuthorizer         interactionToolAuthorizer
-	ToolHooks              interactionToolHooks
-	ModelContextCompactor  ModelContextCompactor
+	Compactor              *compaction.Compactor
 	WorkingContexts        *WorkingContextComposer
-	CompactionHook         compactionHook
 	ToolResultOffloadBytes *int
 }
 
@@ -91,10 +89,8 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 		{name: "original Tool results", value: config.OriginalToolResults},
 		{name: "Tool resolver", value: config.ToolResolver},
 		{name: "Tool authorizer", value: config.ToolAuthorizer},
-		{name: "Tool hooks", value: config.ToolHooks},
-		{name: "model-context compactor", value: config.ModelContextCompactor},
+		{name: "model-context compactor", value: config.Compactor},
 		{name: "working context composer", value: config.WorkingContexts},
-		{name: "pre-compaction hook", value: config.CompactionHook},
 	} {
 		if lo.IsNil(capability.value) {
 			return nil, fmt.Errorf("execution: Interaction %s is required", capability.name)
@@ -129,23 +125,6 @@ func interactionStartID(sessionID flameidentity.SessionID, runID flameidentity.R
 
 func newExecutorRef(sessionID flameidentity.SessionID) runs.ExecutorRef {
 	return runs.ExecutorRef{SessionID: sessionID, ExecutorID: "exec_" + uuid.NewString()}
-}
-
-func validateModelOutputReservation(
-	limits modelref.TokenLimits,
-	options *corechat.Options,
-) error {
-	if options == nil || options.MaxOutputTokens == nil {
-		return nil
-	}
-	reservation, err := modelref.NewOutputReservation(*options.MaxOutputTokens)
-	if err != nil {
-		return fmt.Errorf("%w: %w", runs.ErrInvalidRunOptions, err)
-	}
-	if _, _, err := limits.InputCeiling(reservation); err != nil {
-		return fmt.Errorf("%w: %w", runs.ErrInvalidRunOptions, err)
-	}
-	return nil
 }
 
 func (i *InteractionExecutor) BeginShutdown() {
@@ -298,14 +277,6 @@ func (i *InteractionExecutor) RequestRootCancellation(
 
 func (i *InteractionExecutor) session(ref runs.ExecutorRef) (*interactionSession, error) {
 	return i.sessions.require(ref)
-}
-
-func cloneChatMessages(messages []corechat.Message) []corechat.Message {
-	cloned := make([]corechat.Message, len(messages))
-	for index := range messages {
-		cloned[index] = messages[index].Clone()
-	}
-	return cloned
 }
 
 func clonedOptions(options *corechat.Options) corechat.Options {

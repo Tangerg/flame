@@ -19,20 +19,14 @@ import (
 )
 
 type interactionCheckpointPayloadWire struct {
-	RestrictedTools *[]builtin.Name                                    `json:"restrictedTools,omitzero"`
-	Composition     interactionComposition                             `json:"composition"`
-	ToolGroups      map[domaintool.Group]toolset.Capture               `json:"toolGroups"`
-	Options         *corechat.Options                                  `json:"options"`
-	ToolCalls       []recoverableToolCallWire                          `json:"toolCalls,omitempty"`
-	Handoff         *interactionHandoffWire                            `json:"handoff"`
-	Instructions    string                                             `json:"instructions"`
-	Contexts        map[scoperun.ProcessID]interactionModelContextWire `json:"contexts,omitempty"`
-	PendingInputs   []interactionPendingInputWire                      `json:"pendingInputs,omitempty"`
-}
-
-type interactionModelContextWire struct {
-	ReportedTokens  int64 `json:"reportedTokens"`
-	EstimatedTokens int   `json:"estimatedTokens"`
+	RestrictedTools *[]builtin.Name                      `json:"restrictedTools,omitzero"`
+	Composition     interactionComposition               `json:"composition"`
+	ToolGroups      map[domaintool.Group]toolset.Capture `json:"toolGroups"`
+	Options         *corechat.Options                    `json:"options"`
+	ToolCalls       []recoverableToolCallWire            `json:"toolCalls,omitempty"`
+	Handoff         *interactionHandoffWire              `json:"handoff"`
+	Instructions    string                               `json:"instructions"`
+	PendingInputs   []interactionPendingInputWire        `json:"pendingInputs,omitempty"`
 }
 
 // Pending inputs carry no order: Scope's mailbox owns it.
@@ -62,7 +56,6 @@ type interactionCheckpointState struct {
 	history          scoperun.Log
 	tree             *executionTree
 	handoff          interactionHandoff
-	contextByProcess map[scoperun.ProcessID]ModelContextTokenCalibration
 	instructions     string
 	pendingInputs    map[scoperun.SignalID]runs.AppliedUserInput
 }
@@ -93,26 +86,6 @@ func (wire interactionCheckpointPayloadWire) encode() ([]byte, error) {
 		return nil, fmt.Errorf("execution: encode Interaction checkpoint: %w", err)
 	}
 	return payload, nil
-}
-
-func encodeInteractionModelContexts(
-	contexts map[scoperun.ProcessID]ModelContextTokenCalibration,
-	processes handoffProgress,
-) (map[scoperun.ProcessID]interactionModelContextWire, error) {
-	values := make(map[scoperun.ProcessID]interactionModelContextWire, len(contexts))
-	for id, calibration := range contexts {
-		if _, found := processes[id]; !found || calibration == (ModelContextTokenCalibration{}) {
-			continue
-		}
-		if err := calibration.Validate(); err != nil {
-			return nil, err
-		}
-		values[id] = interactionModelContextWire{
-			ReportedTokens:  calibration.ReportedTokens(),
-			EstimatedTokens: calibration.EstimatedTokens(),
-		}
-	}
-	return values, nil
 }
 
 func encodeInteractionPendingInputs(
@@ -162,10 +135,6 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint handoff: %w", err)
 	}
-	contextByProcess, err := decodeInteractionModelContexts(wire.Contexts, handoff.progress)
-	if err != nil {
-		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint model contexts: %w", err)
-	}
 	pendingInputs, err := decodeInteractionPendingInputs(wire.PendingInputs)
 	if err != nil {
 		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint pending inputs: %w", err)
@@ -176,7 +145,7 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 	}
 	state := interactionCheckpointState{
 		composition: wire.Composition, toolGroups: wire.ToolGroups, handoff: handoff,
-		contextByProcess: contextByProcess, instructions: wire.Instructions, options: wire.Options.Clone(),
+		instructions: wire.Instructions, options: wire.Options.Clone(),
 		pendingInputs: pendingInputs, recoverableCalls: recoverableCalls,
 	}
 	if wire.RestrictedTools != nil {
@@ -187,27 +156,6 @@ func (wire interactionCheckpointPayloadWire) restore() (interactionCheckpointSta
 		state.restrictedTools = &restrictions
 	}
 	return state, nil
-}
-
-func decodeInteractionModelContexts(
-	values map[scoperun.ProcessID]interactionModelContextWire,
-	processes handoffProgress,
-) (map[scoperun.ProcessID]ModelContextTokenCalibration, error) {
-	contexts := make(map[scoperun.ProcessID]ModelContextTokenCalibration, len(values))
-	for processID, value := range values {
-		if _, found := processes[processID]; !found {
-			return nil, errors.New("model context names a foreign Process")
-		}
-		calibration, err := newModelContextTokenCalibration(
-			value.ReportedTokens,
-			value.EstimatedTokens,
-		)
-		if err != nil {
-			return nil, err
-		}
-		contexts[processID] = calibration
-	}
-	return contexts, nil
 }
 
 func decodeInteractionPendingInputs(

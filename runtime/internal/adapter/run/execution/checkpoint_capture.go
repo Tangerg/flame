@@ -1,7 +1,6 @@
 package execution
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -33,6 +32,14 @@ func (i *interactionSession) captureCheckpointPayload(
 ) ([]byte, error) {
 	i.state.mu.Lock()
 	pendingInputs := maps.Clone(i.state.pendingInputs)
+	progress := make(handoffProgress, len(inspection.Processes))
+	for _, snapshot := range inspection.Processes {
+		progress[snapshot.ID] = processProgress{
+			Member: !i.state.deployments.interactionChild(snapshot.Program),
+			Status: snapshot.Status, PreparedEffects: snapshot.Usage.PreparedEffects,
+			InputAdjustment: i.state.inputAdjustments[snapshot.ID],
+		}
+	}
 	var recoverable []recoverableToolCallWire
 	for _, call := range i.state.toolMetadata {
 		kept, found := call.recoverable()
@@ -49,24 +56,16 @@ func (i *interactionSession) captureCheckpointPayload(
 	if err != nil {
 		return nil, err
 	}
-	handoff, err := i.encodeInteractionHandoff(inspection)
-	if err != nil {
-		return nil, err
-	}
 	wire := interactionCheckpointPayloadWire{
 		Composition:  i.composition,
 		ToolGroups:   toolGroups,
 		ToolCalls:    recoverable,
 		Options:      new(executionOptions(i.start.ModelSelection, i.start.Options)),
-		Handoff:      handoff,
+		Handoff:      i.handoff(inspection, progress),
 		Instructions: i.start.Instructions,
 	}
 	if i.start.RestrictedTools != nil {
 		wire.RestrictedTools = new(i.start.RestrictedTools.Allowed())
-	}
-	wire.Contexts, err = encodeInteractionModelContexts(i.calibrations.checkpoint(), handoff.Processes)
-	if err != nil {
-		return nil, fmt.Errorf("execution: encode Interaction model contexts: %w", err)
 	}
 	wire.PendingInputs = encodeInteractionPendingInputs(pendingInputs)
 	return wire.encode()

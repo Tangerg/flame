@@ -22,6 +22,7 @@ const (
 	FailureProviderRejected    FailureKind = "provider_rejected"
 	FailureReplyInterrupted    FailureKind = "reply_interrupted"
 	FailureModelCallLimit      FailureKind = "model_call_limit"
+	FailureModelInputTooLarge  FailureKind = "model_input_too_large"
 	FailureIncompleteOutput    FailureKind = "incomplete_output"
 )
 
@@ -29,7 +30,7 @@ func (f FailureKind) Valid() bool {
 	switch f {
 	case FailureInternal, FailureAgentStuck, FailureRateLimited,
 		FailureInvalidCredentials, FailureInsufficientBalance, FailureTimeout, FailureModelUnavailable, FailureProviderUnavailable,
-		FailureProviderRejected, FailureReplyInterrupted, FailureModelCallLimit, FailureIncompleteOutput:
+		FailureProviderRejected, FailureReplyInterrupted, FailureModelCallLimit, FailureModelInputTooLarge, FailureIncompleteOutput:
 		return true
 	default:
 		return false

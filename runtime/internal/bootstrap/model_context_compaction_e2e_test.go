@@ -19,6 +19,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -198,6 +199,65 @@ func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
 	}
 }
 
+func TestRunUsesTheSelectedWindowBeforeAndAfterInputContributions(t *testing.T) {
+	const window = 32_768
+	var calls atomic.Int32
+	var firstTokens atomic.Int64
+	cfg := testRuntimeConfig(t)
+	cfg.modelProviders = scriptedProviders{
+		model: chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+			tokens, err := flamemodel.EstimateRequestTokens(request)
+			if err != nil {
+				return nil, err
+			}
+			if calls.Add(1) == 1 {
+				firstTokens.Store(int64(tokens))
+			}
+			return completedTextResponse("accepted"), nil
+		}),
+		facts: &catalog.Model{
+			ID: cfg.defaultSelection.Model(), ToolCall: true, Limits: catalog.Limits{ContextWindow: window},
+			Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
+		},
+	}
+	r := poMCPOpen(t, cfg)
+	session := func(key string) string {
+		t.Helper()
+		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+			SessionDestination: protocol.SessionDestination{Title: "Final request budget"},
+		}, fixtureCommandKey("session-"+key)).(*protocol.SessionInfo).ID
+	}
+	turn := func(sessionID, key, text string) *protocol.RunDetail {
+		t.Helper()
+		runID := r.runText(sessionID, text, fixtureCommandKey("start-"+key))
+		return r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail)
+	}
+	expectRefusal := func(detail *protocol.RunDetail) {
+		t.Helper()
+		outcome := detail.Run.Outcome
+		if outcome == nil || outcome.Kind != runoutcome.Failed || outcome.Problem == nil || outcome.Problem.Code != protocol.ProblemModelInputTooLarge {
+			t.Fatalf("oversized input outcome = %s", generatedJSON(t, outcome))
+		}
+		if detail.LocalCallsUsed != 0 || detail.Run.Usage.Calls != 0 || calls.Load() != 1 {
+			t.Fatalf("calls for refused input = %d, usage = %+v, total provider calls = %d", detail.LocalCallsUsed, detail.Run.Usage, calls.Load())
+		}
+	}
+	// With no earlier turns to summarize, the opening can use the whole window.
+	original := session("plain")
+	accepted := turn(original, "protected", strings.Repeat("界", 22_000)).Run.Outcome
+	if accepted == nil || accepted.Kind != runoutcome.Completed || firstTokens.Load() <= window*8/10 || firstTokens.Load() > window {
+		t.Fatalf("opening used %d tokens in a %d token window, outcome = %+v", firstTokens.Load(), window, accepted)
+	}
+	// The new message alone cannot fit, even without the existing history.
+	expectRefusal(turn(original, "oversized", strings.Repeat("界", 33_000)))
+
+	// This contributor expands each X to a longer label without reserving output.
+	contract := testsupport.Must(pluginsdk.ModelInputContract())
+	contributor := installCallContributor(t, r, fixturePath("call-contributor"), "model-input", "X", contract)
+	r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, contributor.source("contributor")), fixtureCommandKey("expand-input"))
+	expectRefusal(turn(session("contributed"), "expanded", strings.Repeat("X", 8192)))
+}
+
 func TestCompactionFitsTheSelectedUtilityModel(t *testing.T) {
 	ctx := t.Context()
 	const characters = 70_001
@@ -345,9 +405,7 @@ func activateContinuityCompaction(t *testing.T, host *Instance) {
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "trajectory"), "continuity-compaction", pluginsdk.CompactionReference, "continuity-compaction")
 }
 
-// The long-context fixtures declare their window so the 80% trigger fires once,
-// well inside one summary portion. The unknown-model default lands where the
-// transcript straddles the portion size.
+// This window triggers one compaction in the middle of the scripted tool rounds.
 func openLongContextRuntime(t *testing.T, model chat.Model) (*Instance, *protocolFixture, *persistence.Bundle) {
 	t.Helper()
 	stores := openProtocolStores(t)

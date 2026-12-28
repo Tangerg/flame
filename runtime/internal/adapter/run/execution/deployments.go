@@ -181,7 +181,7 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, err
 	}
 	contextPreparer := newInteractionModelContextReducer(
-		i.executor.config.ModelContextCompactor, i.executor.config.WorkingContexts,
+		i.executor.config.Compactor, i.executor.config.WorkingContexts,
 		i.session, i.instructions, bound.manifest,
 	)
 	config := interaction.Config{

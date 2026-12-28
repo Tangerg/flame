@@ -10,8 +10,8 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/compaction"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
-	"github.com/Tangerg/flame/runtime/internal/adapter/run/maintenance"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
@@ -229,11 +229,10 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build the maintenance of completed Runs: %w", err)
 	}
-	modelContextCompactor, err := maintenance.NewCompactor(
+	compactor, err := compaction.New(
 		conversation.messages,
 		modelServices.utilityModel,
 		toolRuntime.pluginCalls.CompactionInstructions,
-		maintenance.CompactionPolicyValues{},
 	)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build compactor: %w", err)
@@ -247,10 +246,8 @@ func buildExecutionComposition(
 		ChatResolver:           modelServices.chats,
 		CallComposition:        toolRuntime.callComposition,
 		ToolAuthorizer:         toolAuthorizer,
-		ToolHooks:              workingContexts,
-		ModelContextCompactor:  modelContextCompactor,
+		Compactor:              compactor,
 		WorkingContexts:        workingContexts,
-		CompactionHook:         workingContexts,
 		ToolResolver:           toolRuntime.tools.Resolver,
 		ToolResultOffloadBytes: cfg.toolResultOffloadThreshold,
 	}
