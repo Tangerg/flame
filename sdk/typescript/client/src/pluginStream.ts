@@ -15,7 +15,7 @@ import type {
   PluginCommandBinding,
 } from "./mutationJournal";
 import type { WireCallPath } from "./wireCallPath";
-import { lookupPluginCommand, pluginDecision, pluginError, pluginRefusal } from "./pluginResult";
+import { lookupPluginCommand, pluginDecision, pluginRefusal } from "./pluginResult";
 import {
   PLUGIN_CHUNK,
   PLUGIN_RESULT,
@@ -54,11 +54,11 @@ async function receiveStream(
   };
   const abort = () => done.reject(new RpcCancellationError(signal.reason));
   signal.addEventListener("abort", abort, { once: true });
-  const observe = (start: PluginStart): StreamObservation => {
+  const observe = (start: PluginStart, binding: CallPluginRequest): StreamObservation => {
     if (
-      start.operation !== request.operation ||
-      canonicalJSON(start.source) !== canonicalJSON(request.source) ||
-      canonicalJSON(start.target) !== canonicalJSON(request.target)
+      start.operation !== binding.operation ||
+      canonicalJSON(start.source) !== canonicalJSON(binding.source) ||
+      canonicalJSON(start.target) !== canonicalJSON(binding.target)
     )
       mismatch("invocation");
     const { receipt } = start;
@@ -69,7 +69,7 @@ async function receiveStream(
         "plugins.stream",
         reservation.idempotencyKey,
         reservation.lookup().namespace,
-        request,
+        binding,
       );
     } else if (receipt) mismatch("receipt");
     let next = 0n;
@@ -98,13 +98,13 @@ async function receiveStream(
               canonicalJSON(result.decision.receipt) !== canonicalJSON(receipt)
             )
               mismatch("decision");
-            done.resolve(pluginDecision(result.decision, request));
+            done.resolve(pluginDecision(result.decision, binding));
           } else {
             if (result.kind !== "query") mismatch("kind");
             const { failure, value } = result;
             if (failure)
               throw failure.plugin
-                ? pluginRefusal(failure.plugin, request)
+                ? pluginRefusal(failure.plugin, binding)
                 : new OperationFailure(failure.code, failureMessage(failure));
             if (!value) mismatch("value");
             done.resolve(value);
@@ -133,8 +133,6 @@ async function receiveStream(
     const result = await outcome;
     if ("error" in result) throw result.error;
     return result.value;
-  } catch (error) {
-    throw pluginError(error, request);
   } finally {
     signal.removeEventListener("abort", abort);
     controller.abort();

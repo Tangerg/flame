@@ -9,7 +9,7 @@ import type {
 } from "./mutationJournal";
 import type { CallPluginRequest, PluginOutput } from "@flame/runtime-client/wire";
 import type { WireCallPath } from "./wireCallPath";
-import { lookupPluginCommand, pluginError } from "./pluginResult";
+import { lookupPluginCommand } from "./pluginResult";
 
 export interface PluginCommandRecovery extends PluginCommandIdentity {
   readonly state: "recoverable";
@@ -57,11 +57,7 @@ export function pluginCommandRecovery(
           async (key, attempt) => {
             reservation.authorizeDispatch();
             try {
-              const retired = await wire.call(
-                "commands.retire",
-                { key },
-                { signal: attempt.signal },
-              );
+              const retired = await wire.call("commands.retire", { key }, attempt.signal);
               if (retired.key !== key)
                 throw new Error("retirement does not identify original command");
             } catch (error) {
@@ -93,11 +89,10 @@ export function invokePluginCommand(
     (prepared, reservation, signal) => {
       if (reservation.lookup().delivery !== "reserved")
         return lookupPluginCommand(wire, "plugins.call", prepared, reservation, signal);
-      return wire
-        .dispatchCommand("plugins.call", prepared, reservation, { signal, waitMs: options?.waitMs })
-        .catch((error: unknown) => {
-          throw pluginError(error, prepared);
-        });
+      return wire.dispatchCommand("plugins.call", prepared, reservation, {
+        signal,
+        waitMs: options?.waitMs,
+      });
     },
     original
       ? { signal: options?.signal, original: { reserve: () => original } }

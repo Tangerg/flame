@@ -1,4 +1,3 @@
-import { pluginError } from "./pluginResult";
 import {
   invokePluginCommand,
   type InvokePluginOptions,
@@ -244,7 +243,7 @@ import {
   type ReviewIntent,
 } from "./mutationJournalEntry";
 
-import { callOrDispose, type StreamingResult } from "./stream";
+import { openWatch, type StreamingResult } from "./stream";
 import { createRunCommands, type RunCommandRecovery } from "./runCommands";
 
 type WorktreeCommandRecovery = {
@@ -578,58 +577,40 @@ export function createMethods(
   return {
     commands: {
       subscribePending: (notify) => mutationJournal.subscribePending(notify),
-      get: (request, signal) => call("commands.get", request, { signal }),
-      retire: (request, signal) => call("commands.retire", request, { signal }),
+      get: (request, signal) => call("commands.get", request, signal),
+      retire: (request, signal) => call("commands.retire", request, signal),
     },
     runtime: {
-      describe: (signal) => call("runtime.describe", {}, { signal }),
-      watch: createCatalogFeed(async (params, signal) => {
-        const stream = streamCatalog(params, signal);
-        const result = await callOrDispose(stream, () =>
-          call(RUNTIME_WATCH_METHOD, params, { signal: stream.signal, observe: stream.observe }),
-        );
-        return { result, events: stream.events };
-      }),
+      describe: (signal) => call("runtime.describe", {}, signal),
+      watch: createCatalogFeed((params, signal) =>
+        openWatch(wire.callDirect, RUNTIME_WATCH_METHOD, params, streamCatalog(signal)),
+      ),
       pendingCommands: () => mutationJournal.pendingRuntimeCommands(),
       retryCommand: wire.retryCommand,
     },
     shells: {
-      list: (request, signal) => call("shells.list", request, { signal }),
-      watch: async (params, signal) => {
-        const stream = streamShellOutput(params, signal);
-        const result = await callOrDispose(stream, () =>
-          call("shells.watch", params, {
-            signal: stream.signal,
-            observe: stream.observe,
-          }),
-        );
-        return { result, events: stream.events };
-      },
-      stop: (params, signal) => call("shells.stop", params, { signal }),
-      release: (params, signal) => call("shells.release", params, { signal }),
+      list: (request, signal) => call("shells.list", request, signal),
+      watch: (params, signal) =>
+        openWatch(wire.callDirect, "shells.watch", params, streamShellOutput(signal)),
+      stop: (params, signal) => call("shells.stop", params, signal),
+      release: (params, signal) => call("shells.release", params, signal),
     },
     sessions: {
-      list: (query, signal) => call("sessions.list", query ?? {}, { signal }),
-      get: (sessionId, signal) => call("sessions.get", { sessionId }, { signal }),
-      snapshot: (params, signal) => call("sessions.snapshot", params, { signal }),
-      async watch(params, signal) {
-        const stream = streamSession(params, signal);
-        const result = await callOrDispose(stream, () =>
-          call("sessions.watch", params, { signal: stream.signal, observe: stream.observe }),
-        );
-        return { result, events: stream.events };
-      },
-      create: (params, signal) => call("sessions.create", params ?? {}, { signal }),
+      list: (query, signal) => call("sessions.list", query ?? {}, signal),
+      get: (sessionId, signal) => call("sessions.get", { sessionId }, signal),
+      snapshot: (params, signal) => call("sessions.snapshot", params, signal),
+      watch: (params, signal) =>
+        openWatch(wire.callDirect, "sessions.watch", params, streamSession(signal)),
+      create: (params, signal) => call("sessions.create", params ?? {}, signal),
       update: (params) => call("sessions.update", params),
-      setDefaults: (params, signal) => call("sessions.setDefaults", params, { signal }),
+      setDefaults: (params, signal) => call("sessions.setDefaults", params, signal),
       setFavorite: (params) => call("sessions.setFavorite", params),
-      acknowledgeEffects: (params, signal) =>
-        call("sessions.acknowledgeEffects", params, { signal }),
+      acknowledgeEffects: (params, signal) => call("sessions.acknowledgeEffects", params, signal),
       delete: (target) => call("sessions.delete", target),
     },
     history: {
-      preview: (input, signal) => call("history.preview", input, { signal }),
-      operation: (input, signal) => call("history.operation", input, { signal }),
+      preview: (input, signal) => call("history.preview", input, signal),
+      operation: (input, signal) => call("history.operation", input, signal),
       fork: (review, signal) =>
         wire.openMutation(
           "history.fork",
@@ -670,8 +651,8 @@ export function createMethods(
               ]
             : [],
         ),
-      export: (input, signal) => call("history.export", input, { signal }),
-      previewRestore: (input, signal) => call("history.previewRestore", input, { signal }),
+      export: (input, signal) => call("history.export", input, signal),
+      previewRestore: (input, signal) => call("history.previewRestore", input, signal),
       pendingRestores: ({ sessionId, workspaceId, sha256 }) =>
         mutationJournal.pendingReviews().flatMap((p) =>
           p.intent.kind === "restore" &&
@@ -697,67 +678,67 @@ export function createMethods(
         ),
     },
     projects: {
-      background: (params, signal) => call("projects.background", params, { signal }),
-      setBackground: (params, signal) => call("projects.setBackground", params, { signal }),
-      list: (query, signal) => call("projects.list", query ?? {}, { signal }),
-      get: (projectId, signal) => call("projects.get", { projectId }, { signal }),
+      background: (params, signal) => call("projects.background", params, signal),
+      setBackground: (params, signal) => call("projects.setBackground", params, signal),
+      list: (query, signal) => call("projects.list", query ?? {}, signal),
+      get: (projectId, signal) => call("projects.get", { projectId }, signal),
       create: (params) => call("projects.create", params),
       update: (params) => call("projects.update", params),
     },
-    trajectory: { list: (query, signal) => call("trajectory.list", query, { signal }) },
+    trajectory: { list: (query, signal) => call("trajectory.list", query, signal) },
     changes: {
-      list: (query, signal) => call("changes.list", query, { signal }),
-      diff: (query, signal) => call("changes.diff", query, { signal }),
+      list: (query, signal) => call("changes.list", query, signal),
+      diff: (query, signal) => call("changes.diff", query, signal),
     },
     modelCalls: {
-      get: (request, signal) => call("modelCalls.get", request, { signal }),
+      get: (request, signal) => call("modelCalls.get", request, signal),
     },
     runs: {
       pendingStarts: runCommands.pendingStarts,
       recoverCommands: runCommands.recover,
       start: (params, signal) => runCommands.execute("runs.start", params, signal),
       respond: (params, signal) => runCommands.execute("runs.respond", params, signal),
-      cancel: (request, signal) => call("runs.cancel", request, { signal }),
+      cancel: (request, signal) => call("runs.cancel", request, signal),
       steer: (params, signal) => runCommands.execute("runs.steer", params, signal),
-      get: (request, signal) => call("runs.get", request, { signal }),
-      list: (query, signal) => call("runs.list", query ?? {}, signal ? { signal } : undefined),
+      get: (request, signal) => call("runs.get", request, signal),
+      list: (query, signal) => call("runs.list", query ?? {}, signal),
     },
     requests: {
-      get: (params, signal) => call("requests.get", params, { signal }),
-      preview: (params, signal) => call("requests.preview", params, { signal }),
-      list: (query, signal) => call("requests.list", query ?? {}, signal ? { signal } : undefined),
+      get: (params, signal) => call("requests.get", params, signal),
+      preview: (params, signal) => call("requests.preview", params, signal),
+      list: (query, signal) => call("requests.list", query ?? {}, signal),
     },
     tools: {
-      list: (params, signal) => call("tools.list", params ?? {}, { signal }),
+      list: (params, signal) => call("tools.list", params ?? {}, signal),
       setEnabled: (params) => call("tools.setEnabled", params),
-      inspect: (params, signal) => call("tools.inspect", params, { signal }),
+      inspect: (params, signal) => call("tools.inspect", params, signal),
     },
     inputs: {
-      get: (params, signal) => call("inputs.get", params, { signal }),
+      get: (params, signal) => call("inputs.get", params, signal),
     },
     items: {
-      result: (params, signal) => call("items.result", params, { signal }),
-      results: (params, signal) => call("items.results", params, { signal }),
-      get: (params, signal) => call("items.get", params, { signal }),
-      list: (params, signal) => call("items.list", params, signal ? { signal } : undefined),
+      result: (params, signal) => call("items.result", params, signal),
+      results: (params, signal) => call("items.results", params, signal),
+      get: (params, signal) => call("items.get", params, signal),
+      list: (params, signal) => call("items.list", params, signal),
     },
     workspaces: {
-      checkout: (query, signal) => call("workspaces.checkout", query, { signal }),
-      resolve: (locator, signal) => call("workspaces.resolve", { locator }, { signal }),
-      list: (query, signal) => call("workspaces.list", query ?? {}, { signal }),
+      checkout: (query, signal) => call("workspaces.checkout", query, signal),
+      resolve: (locator, signal) => call("workspaces.resolve", { locator }, signal),
+      list: (query, signal) => call("workspaces.list", query ?? {}, signal),
     },
     files: {
-      list: (request, signal) => call("files.list", request, { signal }),
-      paths: (request, signal) => call("files.paths", request, { signal }),
-      search: (request, signal) => call("files.search", request, { signal }),
-      read: (request, signal) => call("files.read", request, { signal }),
+      list: (request, signal) => call("files.list", request, signal),
+      paths: (request, signal) => call("files.paths", request, signal),
+      search: (request, signal) => call("files.search", request, signal),
+      read: (request, signal) => call("files.read", request, signal),
     },
     tasks: {
-      list: (request, signal) => call("tasks.list", request, { signal }),
-      create: (request, signal) => call(CREATE_TASK_WORKTREE, request, { signal }),
-      previewHandoff: (request, signal) => call("tasks.previewHandoff", request, { signal }),
-      handoff: (request, signal) => call(APPLY_WORKTREE_HANDOFF, request, { signal }),
-      release: (request, signal) => call(RELEASE_TASK_WORKTREE, request, { signal }),
+      list: (request, signal) => call("tasks.list", request, signal),
+      create: (request, signal) => call(CREATE_TASK_WORKTREE, request, signal),
+      previewHandoff: (request, signal) => call("tasks.previewHandoff", request, signal),
+      handoff: (request, signal) => call(APPLY_WORKTREE_HANDOFF, request, signal),
+      release: (request, signal) => call(RELEASE_TASK_WORKTREE, request, signal),
       pendingCommands: () =>
         mutationJournal.pendingWorktreeCommands().map(({ request, ...identity }) => {
           switch (request.method) {
@@ -784,14 +765,14 @@ export function createMethods(
     },
 
     hooks: {
-      list: (request, signal) => call("hooks.list", request, { signal }),
+      list: (request, signal) => call("hooks.list", request, signal),
       setTrust: (request) => call("hooks.setTrust", request),
     },
     skills: {
-      discover: (q, signal) => call("skills.discover", q, { signal }),
-      get: (q, signal) => call("skills.get", q, { signal }),
-      library: (q, signal) => call("skills.library", q ?? {}, { signal }),
-      proposals: (q, signal) => call("skills.proposals", q, { signal }),
+      discover: (q, signal) => call("skills.discover", q, signal),
+      get: (q, signal) => call("skills.get", q, signal),
+      library: (q, signal) => call("skills.library", q ?? {}, signal),
+      proposals: (q, signal) => call("skills.proposals", q, signal),
       review: (request) => call("skills.review", request),
       setState: (request) => call("skills.setState", request),
     },
@@ -810,28 +791,28 @@ export function createMethods(
           realmCredential: credential,
           signal,
         }),
-      executables: (query, signal) => call("host.executables", query ?? {}, { signal }),
+      executables: (query, signal) => call("host.executables", query ?? {}, signal),
     },
     mcp: {
-      servers: (request, signal) => call("mcp.servers", request ?? {}, { signal }),
-      create: (request, signal) => call("mcp.create", request, { signal }),
-      update: (request, signal) => call("mcp.update", request, { signal }),
-      delete: (request, signal) => call("mcp.delete", request, { signal }),
-      test: (request, signal) => call("mcp.test", request, { signal }),
-      reconnect: (request, signal) => call("mcp.reconnect", request, { signal }),
-      authorize: (request, signal) => call("mcp.authorize", request, { signal }),
-      authorization: (request, signal) => call("mcp.authorization", request, { signal }),
+      servers: (request, signal) => call("mcp.servers", request ?? {}, signal),
+      create: (request, signal) => call("mcp.create", request, signal),
+      update: (request, signal) => call("mcp.update", request, signal),
+      delete: (request, signal) => call("mcp.delete", request, signal),
+      test: (request, signal) => call("mcp.test", request, signal),
+      reconnect: (request, signal) => call("mcp.reconnect", request, signal),
+      authorize: (request, signal) => call("mcp.authorize", request, signal),
+      authorization: (request, signal) => call("mcp.authorization", request, signal),
     },
     bindings: {
-      roles: (request, signal) => call("bindings.roles", request ?? {}, { signal }),
-      choose: (request, signal) => call("bindings.choose", request, { signal }),
-      compositions: (request, signal) => call("bindings.compositions", request ?? {}, { signal }),
-      compose: (request, signal) => call("bindings.compose", request, { signal }),
-      resolve: (request, signal) => call("bindings.resolve", request, { signal }),
-      point: (request, signal) => call("bindings.point", request, { signal }),
+      roles: (request, signal) => call("bindings.roles", request ?? {}, signal),
+      choose: (request, signal) => call("bindings.choose", request, signal),
+      compositions: (request, signal) => call("bindings.compositions", request ?? {}, signal),
+      compose: (request, signal) => call("bindings.compose", request, signal),
+      resolve: (request, signal) => call("bindings.resolve", request, signal),
+      point: (request, signal) => call("bindings.point", request, signal),
     },
     plugins: {
-      retention: (request, signal) => call("plugins.retention", request ?? {}, { signal }),
+      retention: (request, signal) => call("plugins.retention", request ?? {}, signal),
       commands: () =>
         mutationJournal
           .pluginCommands()
@@ -847,19 +828,15 @@ export function createMethods(
         callPluginStream(wire, intent, input, prepare, consume, decode, signal),
       command: (intent, input, prepare, decode, signal) =>
         callPluginCommand(wire, intent, input, prepare, decode, signal),
-      contract: (request, signal) => call("plugins.contract", request, { signal }),
-      release: (request, signal) => call("plugins.release", request, { signal }),
-      asset: (request, signal) => call("plugins.asset", request, { signal }),
-      readLocale: (request, signal) => call("plugins.locale", request, { signal }),
+      contract: (request, signal) => call("plugins.contract", request, signal),
+      release: (request, signal) => call("plugins.release", request, signal),
+      asset: (request, signal) => call("plugins.asset", request, signal),
+      readLocale: (request, signal) => call("plugins.locale", request, signal),
       call: (request, options) =>
-        wire
-          .callDirect("plugins.call", request, { signal: options?.signal })
-          .catch((error: unknown) => {
-            throw pluginError(error, request);
-          }),
+        wire.callDirect("plugins.call", request, { signal: options?.signal }),
       invoke: (request, options) => invokePluginCommand(wire, request, options),
-      catalog: (request, signal) => call("plugins.catalog", request ?? {}, { signal }),
-      list: (request, signal) => call("plugins.list", request ?? {}, { signal }),
+      catalog: (request, signal) => call("plugins.catalog", request ?? {}, signal),
+      list: (request, signal) => call("plugins.list", request ?? {}, signal),
       install: (params) => call("plugins.install", params),
       stage: (params) => call("plugins.stage", params),
       select: (params) => call("plugins.select", params),
@@ -870,35 +847,35 @@ export function createMethods(
       uninstall: (params) => call("plugins.uninstall", params),
     },
     backends: {
-      list: (query, signal) => call("backends.list", query ?? {}, { signal }),
+      list: (query, signal) => call("backends.list", query ?? {}, signal),
       restart: (params) => call("backends.restart", params),
     },
     providers: {
-      list: (query, signal) => call("providers.list", query ?? {}, { signal }),
+      list: (query, signal) => call("providers.list", query ?? {}, signal),
       update: (params) => call("providers.update", params),
-      test: (query, signal) => call("providers.test", query, { signal }),
+      test: (query, signal) => call("providers.test", query, signal),
     },
     models: {
-      list: (query, signal) => call("models.list", query, { signal }),
-      role: (params, signal) => call("models.role", params, { signal }),
+      list: (query, signal) => call("models.list", query, signal),
+      role: (params, signal) => call("models.role", params, signal),
       setRole: (params) => call("models.setRole", params),
     },
     usage: {
-      report: (params, signal) => call("usage.report", params ?? {}, { signal }),
+      report: (params, signal) => call("usage.report", params ?? {}, signal),
     },
     goals: {
-      get: (params, signal) => call("goals.get", params, { signal }),
+      get: (params, signal) => call("goals.get", params, signal),
       start: (params, signal) =>
         call(
           "goals.start",
           params.replace ? { ...params, replace: goalTarget(params.replace) } : params,
-          { signal },
+          signal,
         ),
       revise: (params, signal) =>
-        call("goals.revise", { ...goalTarget(params), objective: params.objective }, { signal }),
-      clear: (params, signal) => call("goals.clear", goalTarget(params), { signal }),
-      stop: (params, signal) => call("goals.stop", goalTarget(params), { signal }),
-      resume: (params, signal) => call("goals.resume", goalTarget(params), { signal }),
+        call("goals.revise", { ...goalTarget(params), objective: params.objective }, signal),
+      clear: (params, signal) => call("goals.clear", goalTarget(params), signal),
+      stop: (params, signal) => call("goals.stop", goalTarget(params), signal),
+      resume: (params, signal) => call("goals.resume", goalTarget(params), signal),
     },
     feedback: {
       record: (params) => call("feedback.record", params),
@@ -912,13 +889,13 @@ export function createMethods(
       },
     },
     approval: {
-      getMode: (signal) => call("policy.get", {}, { signal }),
-      getSessionMode: (sessionId, signal) => call("policy.effective", { sessionId }, { signal }),
+      getMode: (signal) => call("policy.get", {}, signal),
+      getSessionMode: (sessionId, signal) => call("policy.effective", { sessionId }, signal),
       setPlanMode: (request) => call("policy.setPlanMode", request),
       setMode: (request) => call("policy.setMode", request),
     },
     rules: {
-      list: (params, signal) => call("rules.list", params ?? {}, { signal }),
+      list: (params, signal) => call("rules.list", params ?? {}, signal),
       put: (params) => call("rules.put", params),
       remove: (params) => call("rules.remove", params),
     },

@@ -119,9 +119,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
       const order: unknown[] = [];
       const release = Promise.withResolvers<void>();
       const firstArrived = Promise.withResolvers<void>();
+      const dispatched = structuredClone(request);
       const outcome = reader.plugins
         .queryStream(
-          request,
+          dispatched,
           async (chunk) => {
             order.push(chunk);
             if (chunk === "first") {
@@ -138,6 +139,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugin streams", () => {
             return { error };
           },
         );
+      dispatched.target.reference = "released";
       try {
         await within(firstArrived.promise, "the installed plugin's first chunk");
         expect(order).toEqual(["first"]);

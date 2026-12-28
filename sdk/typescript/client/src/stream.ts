@@ -1,6 +1,11 @@
 import { canonicalJSON } from "@frame/sdk/json";
 import { createPushPullChannel, type PushPullChannel } from "./channel";
-import { observeNotifications } from "./client";
+import { observeNotifications, type RpcClient, type StreamObservation } from "./client";
+import type {
+  WireParams,
+  WireResult,
+  WireStreamingMethodName,
+} from "@flame/runtime-client/methods";
 import {
   type Invalidation,
   type CatalogResync,
@@ -94,7 +99,7 @@ function eventStream<T>(channel: PushPullChannel<T>, parent?: AbortSignal) {
 
 export type ShellEvent = { data: ShellData; exit?: never } | { exit: ShellExit; data?: never };
 
-export function streamShellOutput(request: WatchShellRequest, signal?: AbortSignal) {
+export function streamShellOutput(signal?: AbortSignal) {
   const channel = createPushPullChannel<ShellEvent>({ capacity: 0 });
   const stream = eventStream(channel, signal);
   const mismatch = () =>
@@ -103,7 +108,7 @@ export function streamShellOutput(request: WatchShellRequest, signal?: AbortSign
     ]);
   return {
     ...stream,
-    observe(start: ShellStart) {
+    observe(start: ShellStart, request: WatchShellRequest) {
       const { shellId } = request;
       if (
         start.shell.id !== shellId ||
@@ -168,12 +173,12 @@ export type SessionEvent =
   | { preview: PreviewDelta; previewEnd?: never; change?: never; reset?: never }
   | { previewEnd: PreviewEnd; preview?: never; change?: never; reset?: never };
 
-export function streamSession(request: WatchSessionRequest, signal?: AbortSignal) {
+export function streamSession(signal?: AbortSignal) {
   const channel = createPushPullChannel<SessionEvent>({ capacity: 0 });
   const stream = eventStream(channel, signal);
   return {
     ...stream,
-    observe(start: SessionView) {
+    observe(start: SessionView, request: WatchSessionRequest) {
       const { id, historyId } = start.info.card.session;
       if (id !== request.sessionId) {
         throw new RpcProtocolError("session watch", [
@@ -245,15 +250,15 @@ export const MAXIMUM_BUFFERED_CATALOG_EVENTS = 64;
 export type CatalogEvent =
   { invalidate: Invalidation; resync?: never } | { resync: CatalogResync; invalidate?: never };
 
-export function streamCatalog(request: WatchRuntimeRequest, signal?: AbortSignal) {
+export function streamCatalog(signal?: AbortSignal) {
   const channel = createPushPullChannel<CatalogEvent>({
     capacity: MAXIMUM_BUFFERED_CATALOG_EVENTS,
   });
   const stream = eventStream(channel, signal);
-  const topics = new Set(request.topics.map((t) => canonicalJSON(t)));
   return {
     ...stream,
-    observe(start: CatalogStart) {
+    observe(start: CatalogStart, request: WatchRuntimeRequest) {
+      const topics = new Set(request.topics.map((t) => canonicalJSON(t)));
       if (canonicalJSON(start.topics) !== canonicalJSON(request.topics)) {
         throw new RpcProtocolError("catalog start", [
           { path: "$.topics", detail: "does not match the requested scopes" },
@@ -305,14 +310,22 @@ export interface StreamingResult<R, E> {
   events: AsyncIterable<E>;
 }
 
-export async function callOrDispose<R>(
-  stream: { dispose: () => void },
-  call: () => Promise<R>,
-): Promise<R> {
+export async function openWatch<M extends WireStreamingMethodName, E>(
+  call: RpcClient["call"],
+  method: M,
+  params: WireParams<M>,
+  stream: {
+    signal: AbortSignal;
+    events: AsyncIterable<E>;
+    observe: (result: WireResult<M>, request: WireParams<M>) => StreamObservation;
+    dispose(): void;
+  },
+): Promise<StreamingResult<WireResult<M>, E>> {
   try {
-    return await call();
-  } catch (err) {
+    const result = await call(method, params, { signal: stream.signal, observe: stream.observe });
+    return { result, events: stream.events };
+  } catch (error) {
     stream.dispose();
-    throw err;
+    throw error;
   }
 }

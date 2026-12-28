@@ -134,13 +134,13 @@ export function observeNotifications<M extends WireNotificationName>(
   };
 }
 
-export interface RpcCallOptions<Result = unknown> {
+export interface RpcCallOptions<M extends WireMethodName = WireMethodName> {
   signal?: AbortSignal;
   idempotencyKey?: string;
   waitMs?: number;
   idempotencyNamespace?: string;
   realmCredential?: string;
-  observe?: (result: Result) => StreamObservation;
+  observe?: (result: WireResult<M>, request: WireParams<M>) => StreamObservation;
   // Durable command admission must finish before transport can observe the request.
   beforeDispatch?: () => void;
 }
@@ -149,7 +149,7 @@ export interface RpcClient {
   call<M extends WireMethodName>(
     method: M,
     params: WireParams<M>,
-    options?: RpcCallOptions<WireResult<M>>,
+    options?: RpcCallOptions<M>,
   ): Promise<WireResult<M>>;
   callJSON<M extends WireMethodName>(
     method: M,
@@ -159,7 +159,7 @@ export interface RpcClient {
   close(): Promise<void>;
 }
 
-export type ResultDelivery = "value" | "json";
+type ResultDelivery = "value" | "json";
 
 interface AwaitingResponse {
   state: "awaiting";
@@ -311,7 +311,7 @@ export function readMethodResult(
 
 function assertCallOptions<M extends WireMethodName>(
   method: M,
-  callOptions: RpcCallOptions<WireResult<M>>,
+  callOptions: RpcCallOptions<M>,
 ): void {
   const requiresIdempotency =
     wireMethodRequiresIdempotency(method) || isPluginDeliveryMethod(method);
@@ -465,7 +465,7 @@ export function createRpcClient(
   async function request<M extends WireMethodName>(
     method: M,
     params: WireParams<M>,
-    callOptions: RpcCallOptions<WireResult<M>> = {},
+    callOptions: RpcCallOptions<M> = {},
     delivery: ResultDelivery = "value",
   ): Promise<WireResult<M> | string> {
     requireOpen();
@@ -521,7 +521,7 @@ export function createRpcClient(
           if (observe && streamed) {
             let observation: StreamObservation;
             try {
-              observation = observe(value as WireResult<M>);
+              observation = observe(value as WireResult<M>, params);
             } catch (error) {
               rejectAwaiting(error);
               return;
@@ -567,7 +567,7 @@ export function createRpcClient(
   function call<M extends WireMethodName>(
     method: M,
     params: WireParams<M>,
-    options?: RpcCallOptions<WireResult<M>>,
+    options?: RpcCallOptions<M>,
   ): Promise<WireResult<M>> {
     return request(method, params, options) as Promise<WireResult<M>>;
   }
