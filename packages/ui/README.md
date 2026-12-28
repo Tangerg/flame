@@ -860,9 +860,12 @@ Use `ScrollFrame` for independently scrolling code and tables. Its ref and
 focus props address the native viewport. Supply a `contentElement` when the
 measured content must keep its semantics, such as a table with a sticky header.
 For a pinned header, set `--frame-header-height` to its measured height.
+Pass the reading direction as `dir` when it differs from the interface.
+This keeps the scroll thumb and viewport moving in the same direction.
 Use [`readingRangeLayout`](src/reading-range.ts) to reveal a selection or
 search hit inside nested readers. It respects scroll padding and returns the
 passage bounds to the owner of the outer scrollport for final positioning.
+Inside a table it leaves room for a sticky row label beside the match.
 `centerY` follows the words even if a neighboring table cell wraps.
 `reveal` moves the minimum distance by default. Pass `"center"` for an
 explicit search jump or the result of `visiblePosition` to retain a

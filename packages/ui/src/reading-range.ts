@@ -111,6 +111,27 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
   const inner = clips.find(
     (clip) => clip !== scrollport && clip.hasAttribute("data-reading-scroll"),
   );
+  const cell = source?.closest("td, th");
+  const label = cell?.parentElement?.firstElementChild;
+  // A pinned row label can appear or disappear as the reading pane resizes.
+  const readingClip = (element: Element, visible = false) => {
+    const clip = clipEdges(element, visible);
+    if (element !== inner || !label || label === cell) return clip;
+    const style = getComputedStyle(label);
+    if (style.position !== "sticky") return clip;
+    const bounds = label.getBoundingClientRect();
+    if (style.left !== "auto")
+      clip.left = Math.max(
+        clip.left,
+        bounds.right + parseFloat(style.paddingRight),
+      );
+    else if (style.right !== "auto")
+      clip.right = Math.min(
+        clip.right,
+        bounds.left - parseFloat(style.paddingLeft),
+      );
+    return clip;
+  };
   // A match in the first cell may be a line shorter than the rest of the row.
   // Keep the whole record in view when it fits, without scrolling to other columns.
   const passage = (clip: Edges) => {
@@ -130,7 +151,7 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
       const word = rangeEdges(range);
       if (!word) return;
       for (const element of clips) {
-        const clip = clipEdges(element, true);
+        const clip = readingClip(element, true);
         if (
           word.left < clip.left - 0.5 ||
           word.right > clip.right + 0.5 ||
@@ -157,7 +178,7 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
     frame() {
       return clips.flatMap((element) => {
         const box = element.getBoundingClientRect();
-        const clip = clipEdges(element);
+        const clip = readingClip(element);
         return [
           box.width,
           box.height,
@@ -177,7 +198,7 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
         if (element === scrollport) break;
         if (element instanceof HTMLElement && expandFold(element, range))
           continue;
-        const clip = clipEdges(element);
+        const clip = readingClip(element);
         const word = passage(clip);
         if (!word) return null;
         const left = edgeDelta(word.left, word.right, clip.left, clip.right);

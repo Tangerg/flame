@@ -661,8 +661,13 @@ captured link:
   With `&without=selection-quote`, copying should still work and the
   quote action should disappear from both places.
 - `/lab/fixture.html?fixture=agent&state=wide-tables&font-size=18`
-  shows three bus services and the stop records. Scroll the first table to
-  stop 16. Open the preview with Enter. The service names should stay beside
+  shows three bus services and the stop records. Focus the first table and
+  press Right twice and Left once. Move one stop each time. Drag to stop 16
+  and toggle the Dock. Check that the last time and the service name remain
+  visible. Find `午班` without losing the stop. Find `07:09:00` and check that
+  the whole time clears the service name. Quote `20:47:00`, scroll back to
+  stop 1 and follow the quote. Open the preview with Enter after focusing
+  the expand button. The service names should stay beside
   the times as you scroll sideways. Check the header, alternating rows and
   hover across that boundary. Escape should return to the same control and
   column. Hover and drag the horizontal thumb. All three rows should keep
@@ -670,6 +675,11 @@ captured link:
   and Tab to a file. The link must stay clear
   of the first column. Repeat at 14 px and check that a table that fits has
   no pinned column or horizontal scrollbar.
+- In a conversation, ask for a wide table with an Arabic header and times
+  including seconds. The row label should stay on the right as Left advances
+  to the next column. Check the thumb, Find, the expanded table and a table
+  with explicit center and end alignment. Try a second table with uneven
+  columns. A short horizontal scroll should stay where it stops.
 - `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
   shows 80 observations. Both tables should fill the reading column.
   Add `&stream-arrival` to compare a model's HTML table with its source.

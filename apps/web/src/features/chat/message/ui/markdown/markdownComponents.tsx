@@ -328,7 +328,6 @@ export const markdownComponents: Components = {
         colSpan={colSpan}
         rowSpan={rowSpan}
         style={style}
-        dir="auto"
       >
         {children}
       </th>

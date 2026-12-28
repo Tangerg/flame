@@ -114,6 +114,7 @@ export type LightboxDialogProps = LightboxBaseProps &
         kind: "document";
         closeLabel: string;
         contentLabel: string;
+        contentDirection?: "ltr" | "rtl";
         prepareDocument?: (viewport: HTMLDivElement | null) => void;
       }
   );
@@ -195,6 +196,7 @@ export function LightboxDialog(props: LightboxDialogProps) {
               </div>
               <ScrollRegion
                 ref={documentRef}
+                dir={props.contentDirection}
                 label={props.contentLabel}
                 data-chrome-focus=""
                 data-focus-inset=""

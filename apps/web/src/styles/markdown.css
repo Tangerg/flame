@@ -146,6 +146,7 @@
   pointer-events: auto;
 }
 .md-table-scroller {
+  container-type: inline-size;
   /* Reserve room for short labels and values as the reading pane narrows. */
   --table-column-limit: clamp(12em, 100cqi - 18em, 40ch);
   align-self: stretch;
@@ -173,7 +174,9 @@
 }
 @container conversation (width >= 480px) {
   .md-table-scroller > table > tbody > tr > td:not(.md-table-cell-numeric) {
+    /* Fit a whole number of regular columns at either end of a wide table. */
     min-inline-size: 7em;
+    min-inline-size: calc(100cqi / max(1, round(100cqi / 7em, 1)));
   }
 }
 .md-table-scroller > table > :is(thead, tbody, tfoot) > tr > :is(th, td) {
@@ -255,35 +258,70 @@
 .md-table-preview > table > :is(thead, tbody) > tr > :not(:first-child, :last-child) {
   padding-inline: 0.5em;
 }
-.md-table-preview > table[data-pinned-column] > :is(thead, tbody) > tr > :first-child {
+/* Keep the cell's reading direction while aligning it with its column. */
+:is(.md-table-scroller, .md-table-preview) > table:dir(ltr) > tbody > tr > td:dir(rtl) {
+  text-align: left;
+}
+:is(.md-table-scroller, .md-table-preview) > table:dir(rtl) > tbody > tr > td:dir(ltr) {
+  text-align: right;
+}
+.md-table-scroller[data-whole-columns] {
+  --frame-end: 0px;
+  scroll-snap-type: x proximity;
+}
+.md-table-scroller[data-whole-columns] > table > thead > tr > :not(:first-child) {
+  scroll-snap-align: none end;
+}
+.md-table-scroller[data-pinned-column] {
+  --frame-start: 0px;
+  --cell-inset: 0px;
+  --column-background: var(--color-canvas);
+}
+:is(.md-table-scroller, .md-table-preview)[data-pinned-column]
+  > table
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
   position: sticky;
   z-index: 1;
-  background-color: var(--overlay);
+  background-color: var(--column-background, var(--overlay));
   background-image: linear-gradient(
     var(--table-row-fill, transparent),
     var(--table-row-fill, transparent)
   );
 }
 /* Fade only through the next cell's padding so whole numbers stay legible. */
-.md-table-preview > table[data-pinned-column] > :is(thead, tbody) > tr > :first-child::after {
+:is(.md-table-scroller, .md-table-preview)[data-pinned-column]
+  > table
+  > :is(thead, tbody)
+  > tr
+  > :first-child::after {
   content: "";
   position: absolute;
   inset-block: 0;
   inset-inline-start: calc(100% + 1px);
-  width: 0.5em;
+  width: calc(0.5em - 1px);
   pointer-events: none;
   background: inherit;
   mask-image: linear-gradient(var(--column-edge), black, transparent);
   direction: var(--column-direction);
 }
 /* Cells follow their own text direction. The column follows the table. */
-.md-table-preview > table[data-pinned-column]:dir(ltr) > :is(thead, tbody) > tr > :first-child {
+:is(.md-table-scroller, .md-table-preview)[data-pinned-column]
+  > table:dir(ltr)
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
   --column-direction: ltr;
   --column-edge: to right;
   left: calc(-1 * var(--cell-inset));
   box-shadow: 1px 0 var(--border);
 }
-.md-table-preview > table[data-pinned-column]:dir(rtl) > :is(thead, tbody) > tr > :first-child {
+:is(.md-table-scroller, .md-table-preview)[data-pinned-column]
+  > table:dir(rtl)
+  > :is(thead, tbody)
+  > tr
+  > :first-child {
   --column-direction: rtl;
   --column-edge: to left;
   right: calc(-1 * var(--cell-inset));

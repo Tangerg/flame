@@ -138,10 +138,17 @@ cell. Keep line numbers and pinned headers clear of selected text. Highlight
 the focused reading surface outside its scroll mask.
 
 Give an expanded table at least one reading column when space permits.
-Align the first header with the dialog title. Use the extra width for
-columns before asking the reader to scroll. Leave the type at the user's
-chosen size. Keep a short first column in view only if each other column
-can fit beside it. Leave tables with links free to scroll to the focused cell.
+Align the first header with the leading edge of the document. Use the extra
+width for columns before asking the reader to scroll. Leave the type at the
+user's chosen size. Let the header set the reading direction of both views.
+Keep numbers aligned with their headings and respect explicit cell alignment.
+
+Keep short row labels in view when the table overflows and every other
+column can fit beside them. Leave tables with links free to scroll to the
+focused cell. In the conversation, fit whole columns of regular data between
+the edges. Let the scrollbar track the pointer and settle between columns on
+release. Keep mixed widths free to scroll. Preserve the first or last column
+through a resize when the reader is at that edge.
 
 When a reply's table separator is off by one cell, use the matching header
 and data widths to recover the grid. Preserve the original Markdown for

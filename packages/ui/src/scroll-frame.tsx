@@ -1,3 +1,4 @@
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
@@ -6,7 +7,7 @@ import { color, radius } from "./tokens.stylex";
 
 const inlineEdge = "20px";
 const blockEdge = "16px";
-const inlineFade = `linear-gradient(var(--frame-direction), transparent, #000 min(var(--frame-start), var(--scroll-area-overflow-x-start, 0px)), #000 calc(100% - min(${inlineEdge}, var(--scroll-area-overflow-x-end, 0px))), transparent)`;
+const inlineFade = `linear-gradient(var(--frame-direction), transparent, #000 min(var(--frame-start), var(--scroll-area-overflow-x-start, 0px)), #000 calc(100% - min(var(--frame-end), var(--scroll-area-overflow-x-end, 0px))), transparent)`;
 const blockFade = `linear-gradient(to bottom, transparent, #000 min(var(--frame-top), var(--scroll-area-overflow-y-start, 0px)), #000 calc(100% - min(${blockEdge}, var(--scroll-area-overflow-y-end, 0px))), transparent)`;
 
 const styles = stylex.create({
@@ -36,12 +37,15 @@ const styles = stylex.create({
     outline: { ":focus-visible": "none" },
     "--frame-direction": { default: "to right", ":dir(rtl)": "to left" },
     "--frame-start": inlineEdge,
+    "--frame-end": inlineEdge,
     "--frame-top": blockEdge,
     // Leave a revealed word clear of the fade and any pinned content.
     scrollPaddingInlineStart: {
       ":is([data-has-overflow-x])": "var(--frame-start)",
     },
-    scrollPaddingInlineEnd: { ":is([data-has-overflow-x])": inlineEdge },
+    scrollPaddingInlineEnd: {
+      ":is([data-has-overflow-x])": "var(--frame-end)",
+    },
     scrollPaddingBlockStart: {
       ":is([data-has-overflow-y])":
         "var(--frame-header-height, var(--frame-top))",
@@ -131,8 +135,12 @@ export function ScrollFrame({
     pinnedHeader && styles.pinnedHeader,
     pinnedStart && styles.pinnedStart,
   );
-  return (
-    <ScrollArea.Root data-slot="scroll-frame" {...stylex.props(styles.frame)}>
+  const frame = (
+    <ScrollArea.Root
+      data-slot="scroll-frame"
+      dir={viewport.dir}
+      {...stylex.props(styles.frame)}
+    >
       <ScrollArea.Viewport
         {...viewport}
         data-reading-scroll=""
@@ -156,5 +164,11 @@ export function ScrollFrame({
       ))}
       <ScrollArea.Corner />
     </ScrollArea.Root>
+  );
+  // The thumb computes its offset from Base UI's direction context.
+  return viewport.dir === "rtl" || viewport.dir === "ltr" ? (
+    <DirectionProvider direction={viewport.dir}>{frame}</DirectionProvider>
+  ) : (
+    frame
   );
 }

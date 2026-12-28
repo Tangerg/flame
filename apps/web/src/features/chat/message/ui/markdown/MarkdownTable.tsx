@@ -213,15 +213,18 @@ function revealedFocusTop(
   return min <= max ? Math.max(min, Math.min(max, plannedTop)) : plannedTop;
 }
 
-function trackTableScroll(viewport: HTMLElement, showRange: (range: string) => void) {
-  const direction = getComputedStyle(viewport).direction === "rtl" ? -1 : 1;
+function trackTableScroll(
+  viewport: HTMLElement,
+  showRange: (range: string) => void,
+  direction: 1 | -1,
+) {
   let clientWidth = viewport.clientWidth;
   let scrollWidth = viewport.scrollWidth;
   let clientHeight = viewport.clientHeight;
   let scrollHeight = viewport.scrollHeight;
   let observedLeft = viewport.scrollLeft;
   let observedTop = viewport.scrollTop;
-  let atEnd = false;
+  let edge: "start" | "end" | undefined;
   const readRows = (table: HTMLTableElement | null) => {
     const rows = visibleBodyRows(table);
     showRange(rows?.range ?? "");
@@ -239,7 +242,10 @@ function trackTableScroll(viewport: HTMLElement, showRange: (range: string) => v
     if (clientWidth <= 0 || !currentWidth()) return;
     const left = viewport.scrollLeft;
     if (scrollWidth > clientWidth + 1) {
-      atEnd = direction * left >= scrollWidth - clientWidth - 1;
+      const offset = direction * left;
+      if (offset <= 1) edge = "start";
+      else if (offset >= scrollWidth - clientWidth - 1) edge = "end";
+      else edge = undefined;
     }
     if (!currentHeight()) return;
     const top = viewport.scrollTop;
@@ -297,8 +303,13 @@ function trackTableScroll(viewport: HTMLElement, showRange: (range: string) => v
       clientHeight = nextClientHeight;
       scrollHeight = nextScrollHeight;
 
-      const edge = direction * Math.max(0, scrollWidth - clientWidth);
-      const left = widthChanged && atEnd && viewport.scrollLeft !== edge ? edge : undefined;
+      // A newly wider cell can move the browser's snap target even when
+      // the reader has never left the first column.
+      let left: number | undefined;
+      if (widthChanged && edge) {
+        const target = edge === "start" ? 0 : direction * Math.max(0, scrollWidth - clientWidth);
+        if (viewport.scrollLeft !== target) left = target;
+      }
       const table = inlineTable(viewport);
       const currentTop = viewport.scrollTop;
       const plannedTop = focusRevealingTop(
@@ -378,29 +389,41 @@ function previewColumnOffset(
   return (rtl ? -1 : 1) * Math.ceil(distance);
 }
 
-function TablePreview({
-  tableRef,
-  children,
-}: {
-  tableRef: RefObject<HTMLTableElement | null>;
-  children: ReactNode;
-}) {
+function useRowLabels(
+  tableRef: RefObject<HTMLTableElement | null>,
+  children: ReactNode,
+  enabled = true,
+) {
   useLayoutEffect(() => {
+    if (!enabled) return;
     const table = tableRef.current;
-    const port = table?.closest<HTMLElement>('[role="region"]');
+    const frame = table?.parentElement;
+    const port = frame?.closest<HTMLElement>('[role="region"]');
     const columns = Array.from(table?.tHead?.rows[0]?.cells ?? []);
     const first = columns[0];
-    if (!table || !port || !first || columns.length < 3) return;
+    if (!table || !frame || !port || !first || columns.length < 3) return;
     // Don't leave links or a whole column behind the row labels.
     if (table.querySelector("a, button, input, [tabindex]")) return;
+    const release = () => {
+      delete frame.dataset.pinnedColumn;
+      frame.removeAttribute("data-whole-columns");
+    };
     const measure = () => {
       const width = port.clientWidth;
       const label = first.offsetWidth;
-      table.toggleAttribute(
-        "data-pinned-column",
+      const fits =
         table.offsetWidth > width &&
-          label <= width / 3 &&
-          columns.every((cell) => cell.offsetWidth <= width - label),
+        label > 0 &&
+        label <= width / 3 &&
+        columns.every((cell) => cell.offsetWidth <= width - label);
+      if (!fits) return release();
+      frame.toggleAttribute("data-pinned-column", true);
+      // Snap only when both edges can land between columns. A mixed-width
+      // table must be free to reveal any part of a cell.
+      const step = width / Math.round(width / label);
+      frame.toggleAttribute(
+        "data-whole-columns",
+        frame === port && columns.every((cell) => Math.abs(cell.offsetWidth - step) < 1),
       );
     };
     measure();
@@ -409,10 +432,19 @@ function TablePreview({
     for (const cell of columns) resize.observe(cell);
     return () => {
       resize.disconnect();
-      table.removeAttribute("data-pinned-column");
+      release();
     };
-  }, [tableRef, children]);
+  }, [enabled, tableRef, children]);
+}
 
+function TablePreview({
+  tableRef,
+  children,
+}: {
+  tableRef: RefObject<HTMLTableElement | null>;
+  children: ReactNode;
+}) {
+  useRowLabels(tableRef, children);
   return (
     <div className="md md-table-preview" data-prose="">
       <table ref={tableRef} dir="auto" data-slot="prose-table">
@@ -426,7 +458,17 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
   const t = useT();
   const visible = useContentVisible();
   const [range, setRange] = useState("");
-  const track = useCallback((node: HTMLElement) => trackTableScroll(node, setRange), []);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [direction, setDirection] = useState<"ltr" | "rtl">("ltr");
+  // The table resolves the header's first strong character. Both viewports
+  // must start at that edge even in a message written the other way.
+  useLayoutEffect(() => {
+    setDirection(tableRef.current?.matches(":dir(rtl)") ? "rtl" : "ltr");
+  }, [children]);
+  const track = useCallback(
+    (node: HTMLElement) => trackTableScroll(node, setRange, direction === "rtl" ? -1 : 1),
+    [direction],
+  );
   const { props: scroll, vertical } = useScrollReach(visible ? track : undefined);
   const reachable = scroll.tabIndex === 0;
   const hasClippedRows = vertical && bodyRowCount > 0;
@@ -435,7 +477,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
   const [preview, setPreview] = useState<"closed" | "open" | "navigated">("closed");
   const previewOpen = preview === "open";
   const expandRef = useRef<HTMLButtonElement>(null);
-  const tableRef = useRef<HTMLTableElement>(null);
+  useRowLabels(tableRef, children, visible && reachable);
   const previewTableRef = useRef<HTMLTableElement>(null);
   const pendingPreview = useRef<{
     rowIndex: number | null;
@@ -571,6 +613,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
           kind="document"
           closeLabel={t("message.table.closePreview")}
           contentLabel={t("message.table.content")}
+          contentDirection={direction}
           renderEntry={(trigger) =>
             trigger && (
               <Tooltip disabled={reachable}>
@@ -615,6 +658,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       </div>
       <ScrollFrame
         {...scroll}
+        dir={direction}
         pinnedHeader
         contentElement={<table ref={tableRef} dir="auto" data-slot="prose-table" />}
         className="md-table-scroller"
