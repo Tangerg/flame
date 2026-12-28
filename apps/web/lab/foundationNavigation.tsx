@@ -4,19 +4,34 @@ import {
   Button,
   CellJump,
   ItemStepper,
+  JumpRail,
   LocationLinks,
   PageLinks,
   PageOverview,
   PageStepper,
   ViewSwitcher,
 } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { leading, space } from "@flame/ui/tokens.stylex";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps, LabLocale } from "./story";
 
 const styles = stylex.create({
+  journal: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s3,
+    height: "min(20rem,80dvh)",
+  },
+  entry: {
+    display: "grid",
+    minWidth: 0,
+    maxWidth: "32ch",
+    gap: space.s3,
+    lineHeight: leading.prose,
+    justifyItems: "start",
+  },
   cells: {
     display: "grid",
     gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
@@ -41,6 +56,52 @@ function usePages({ locale, observe }: LabExampleProps) {
       observe("page", next);
     },
   };
+}
+
+export function JumpRailExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [current, setCurrent] = useState("2");
+  const notes = copy.readerJournal.split("\n\n");
+  const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" });
+  const items = Array.from(
+    { length: notes.length * (variant === views.scrolling.id ? 10 : 1) },
+    (_, i) => {
+      const [time, description] = notes[i % notes.length]!.split("\n");
+      const date = day.format(Date.UTC(2026, 4, 1 + Math.floor(i / notes.length)));
+      return { id: String(i), title: date + " " + time, description };
+    },
+  );
+  const note = items[Number(current)]!;
+  const atEnd = note === items.at(-1);
+  return (
+    <div {...stylex.props(styles.journal)}>
+      <JumpRail
+        label={copy.readerTitle}
+        itemLabel={(position) => copy.jumpNote.replace("{n}", String(position))}
+        current={current}
+        items={items}
+        onJump={(id, gesture) => {
+          setCurrent(id);
+          observe(gesture, Number(id) + 1);
+        }}
+      />
+      <article {...stylex.props(styles.entry)}>
+        <strong>{note.title}</strong>
+        <p>{note.description}</p>
+        <Button
+          variant="tertiary"
+          size="sm"
+          onClick={() => {
+            const next = atEnd ? items[0]! : items.at(-1)!;
+            setCurrent(next.id);
+            observe("jump", Number(next.id) + 1);
+          }}
+        >
+          {atEnd ? copy.jumpFirst : copy.jumpLast}
+        </Button>
+      </article>
+    </div>
+  );
 }
 
 export function PageStepperExample(props: LabExampleProps) {

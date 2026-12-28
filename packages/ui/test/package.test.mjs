@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -547,6 +547,19 @@ assert.doesNotMatch(replacedPatch, /Compare columns/);
 assert.equal(replacedPatch.match(/aria-label="Wrap line"/g)?.length, 1);
 const comparedPatch = readPatch(files[0], [{kind:'comparison',source:'both sides'}]);
 assert.match(comparedPatch, /Compare columns.*Wrap line.*both sides/);
+const makeRail = (items,current) => renderToStaticMarkup(h(JumpRail, {
+  label:'Journal', items, current, itemLabel: index => 'Entry '+index, onJump() {}
+}));
+const marks = [{ id:'dawn',title:'Mist' },{ id:'noon' },{ id:'dusk',description:'The beacon' }];
+assert.equal(makeRail(marks.slice(0,1),'dawn'), '');
+const rail = makeRail(marks, 'noon');
+assert.match(rail, /role="toolbar"/);
+assert.match(rail, /aria-label="Entry 1 · Mist"/);
+assert.match(rail, /aria-label="Entry 2"[^>]*aria-current="location"/);
+assert.equal(rail.match(/tab[Ii]ndex="0"/g)?.length, 1);
+const unknownLocation = makeRail(marks, 'gone');
+assert.equal(unknownLocation.match(/tab[Ii]ndex="0"/g)?.length, 1);
+assert.doesNotMatch(unknownLocation, /aria-current=/);
 const reading = renderToStaticMarkup(h(TableReader, {
   labels: { content: 'Departures', expand: 'Expand departures', viewFull: 'View all departures', preview: 'Timetable', close: 'Close', rows: String },
   copy: { label: 'Copy departures', copiedLabel: 'Copied', material: 'Authored source' },

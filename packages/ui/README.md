@@ -132,6 +132,7 @@ promise settles.
 | Move through named items in order              | `ItemStepper` for adjacent items and a searchable list                                                | Stable keys in reading order, names, search terms and labels                            |
 | Find a page during review                      | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
 | Move to a spreadsheet cell or range            | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
+| Move through a long reading                    | `JumpRail` in the reading margin                                                                      | Stable marks, current location, preview text and jump                                   |
 | Jump to related locations                      | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
 | Jump to specific pages                         | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
 | Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
@@ -507,6 +508,14 @@ destinations directly. With more, the group label or a short summary opens a
 menu. `onOpen` receives the selected ID and the trigger after the menu closes.
 Use `PageLinks` for numbered pages. It orders the pages, removes duplicates
 and summarizes ranges while keeping every page selectable.
+
+Place `JumpRail` beside a reading with several positions. Supply stable
+`id` values in reading order and an `itemLabel` for each one-based position.
+The rail hides itself below two items. Provide a short title and description
+for the preview when available. Pass the position in view as `current`.
+Hover and keyboard focus leave it alone. `onJump` reports `activate` for a
+click, Enter or Space, and `drag` for immediate movement through the reading.
+Keep the destination in charge of scrolling its own content.
 
 Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value

@@ -1478,6 +1478,23 @@ export const foundationStories: readonly LabStory[] = [
       })),
   },
   {
+    id: "jump-rail",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "JumpRail", "zh-CN": "阅读定位条 JumpRail" },
+    summary: {
+      en: "Preview an entry with the arrow keys, press Enter to jump or drag through the marks.",
+      "zh-CN": "用方向键预览，按回车跳转，也可以沿着刻度拖动。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/jump-rail.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.compact, views.scrolling],
+    load: () =>
+      import("./foundationNavigation").then((module) => ({ default: module.JumpRailExample })),
+  },
+  {
     id: "page-stepper",
     kind: "component",
     panel: "foundation",

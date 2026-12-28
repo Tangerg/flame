@@ -301,6 +301,7 @@ export {
 } from "./scroll-region";
 export { useScrollReach } from "./scroll-reach";
 export { ScrollFrame } from "./scroll-frame";
+export { JumpRail, type JumpMark, type JumpRailProps } from "./jump-rail";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
 export { Flow, type FlowProps } from "./flow";
 export {
