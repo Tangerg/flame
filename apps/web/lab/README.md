@@ -16,6 +16,11 @@ Vite opens `http://127.0.0.1:4174/lab/`. Select a story by search or use a
 captured link:
 
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
+- `/lab/?panel=foundation&story=select&variant=styles&mode=inspect`
+  Open the first list, press Escape, then immediately Tab and open the other.
+  The second list must keep focus as the first fades. Repeat with Enter to
+  choose an option. In `variant=searched`, filter for a time zone and try
+  both keys again. Click outside and check that focus can follow the click.
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=agent&state=waiting&approval-arrival&sidebar=open`
   Choose **Deliver approval in 3 seconds**. Scroll into the long answer or
@@ -138,7 +143,8 @@ captured link:
   open the warning on the action row to read the comment again.
 - In `fixture=workspace&state=settings`, press Cmd+F or Ctrl+F and search for
   **Interface size**. Open the size menu and try Find. The menu should keep
-  focus. Close it and press Find again to select the entire query. Escape
+  focus. Press Escape then Find without waiting for the list to fade.
+  The entire query should be selected. Repeat using Enter to choose. Escape
   should clear the query and keep focus in search. Hold the key to check
   that it does not close settings too. Release and press Escape again.
   The conversation and open Dock should return together. Repeat with a

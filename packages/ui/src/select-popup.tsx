@@ -1,4 +1,5 @@
 import { Check } from "@flame/icons/react";
+import type { Combobox } from "@base-ui/react/combobox";
 import type { Select as BaseSelect } from "@base-ui/react/select";
 import {
   useId,
@@ -8,7 +9,10 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { useHiddenPopupRelease } from "./popup-visibility";
+import {
+  useHiddenPopupRelease,
+  useHiddenRootRetirement,
+} from "./popup-visibility";
 import { usePressFeedback } from "./press-feedback";
 import type { Searchable } from "./search-words";
 import { selectListClasses, type SelectVariants } from "./select.styles";
@@ -131,13 +135,31 @@ export function useOptionPopup(
   };
 }
 
-/** Gives the focus back to the trigger once the list is gone. */
-export function useSelectPopup(
-  trigger: RefObject<HTMLButtonElement | null>,
-  actions: RefObject<{ close: () => void } | null>,
-) {
-  const { visible, detached, portalRef, positioner } = useOptionPopup(actions);
+type SelectActions = BaseSelect.Root.Actions | Combobox.Root.Actions;
+type SelectOpenChange =
+  BaseSelect.Root.OpenChangeEventDetails | Combobox.Root.OpenChangeEventDetails;
+
+/** A choice or Escape ends keyboard interaction before the list finishes fading. */
+export function useSelectPopup() {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const root = useHiddenRootRetirement<SelectActions, SelectOpenChange>({
+    onOpenChange(open, { reason }) {
+      if (open || (reason !== "escape-key" && reason !== "item-press")) return;
+      const portal = portalRef.current;
+      if (
+        visible &&
+        !detached.current &&
+        portal?.contains(portal.ownerDocument.activeElement)
+      )
+        trigger.current?.focus({ preventScroll: true });
+    },
+  });
+  const { visible, detached, portalRef, positioner } = useOptionPopup(
+    root.actionsRef,
+  );
   return {
+    root,
+    trigger,
     portalRef,
     positioner,
     finalFocus() {
@@ -150,7 +172,7 @@ export function useSelectPopup(
         active &&
         active !== doc.body &&
         active !== element &&
-        !active.closest('[data-slot="select-popover"]')
+        !portalRef.current?.contains(active)
       )
         return false;
       if (!detached.current) return true;

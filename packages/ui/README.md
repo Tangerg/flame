@@ -62,6 +62,9 @@ projects, the wording of a `search`. Its trigger shows up to two lines and
 the open list shows the entire option name. A long list opens with a search field
 above it, which also finds an option by its `keywords`. An option that is known
 by its looks brings a `preview`, or the `fontFamily` its name is set in.
+Choosing an option or pressing Escape returns focus to the trigger as the
+list begins to close. The next shortcut works during the fade. Focus moved
+to another control, including another open list, stays there.
 
 A `SuggestField` offers texts that are already known, such as folders, and
 takes any other. A `TimeField` offers the half hours that way. It reads what is
