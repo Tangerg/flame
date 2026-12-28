@@ -288,6 +288,10 @@ export const zh = {
   "sheets.keyboard":
     "方向键移动，回车或直接输入开始编辑，Delete 清空，Esc 取消。",
   "sheets.actions": "选区操作",
+  "sheets.emptyRange": "选区内没有内容。",
+  "sheets.unlisted_one": "还有 {{count}} 个单元格未列出。",
+  "sheets.unlisted_other": "还有 {{count}} 个单元格未列出。",
+  "docs.runIds": "文字片段 ID（按上方引文顺序）",
   "docs.title": "文档编辑",
   "docs.body": "文档正文",
   "docs.paragraph": "第 {{number}} 段",

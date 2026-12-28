@@ -822,6 +822,8 @@
   "composer.textAttachment.chars_other": "{{count}} Zeichen",
   "composer.textAttachment.remove": "Textblock entfernen",
   "composer.reference.added": "{{name}} zur Nachricht hinzugefügt",
+  "composer.reference.details": "Details zum Verweis",
+  "composer.reference.keys": "Pfeil nach unten zeigt die Vorschau, die Eingabetaste öffnet die Quelle.",
   "composer.reference.remove": "Verweis entfernen",
   "file.quote.versionChanged": "Die Datei wurde nach dem Zitieren geändert. Die Zeilen können abweichen.",
   "reference.sourceUnavailable": "Die Quelle dieses Verweises wurde nicht gefunden.",

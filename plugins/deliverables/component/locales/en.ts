@@ -310,6 +310,10 @@ export const en = {
   "sheets.keyboard":
     "Arrow keys move, Enter or typing edits, Delete clears and Escape cancels.",
   "sheets.actions": "Selection actions",
+  "sheets.emptyRange": "The selected cells are empty.",
+  "sheets.unlisted_one": "{{count}} more cell is not shown.",
+  "sheets.unlisted_other": "{{count}} more cells are not shown.",
+  "docs.runIds": "Text run IDs in the order quoted above",
   "docs.title": "Document editor",
   "docs.body": "Document body",
   "docs.paragraph": "Paragraph {{number}}",

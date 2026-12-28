@@ -268,6 +268,18 @@ function documentLayout(doc: Document, revision: Revision, checks: boolean) {
   if (doc.format === "pdf") return;
   if (checks && doc.format === "xlsx") {
     const workbook: WorkbookLayout = structuredClone(layouts.xlsx);
+    const forecast = workbook.sheets.find((entry) => entry.id === "north-america")!;
+    for (let week = 1; week <= 101; week++) {
+      for (const column of week <= 100 ? ["A", "B"] : ["A"]) {
+        const input = { type: "number" as const, value: column === "A" ? week : 20 + week / 10 };
+        forecast.cells.push({
+          ref: column + week,
+          input,
+          expect: String(input.value),
+          shown: input,
+        });
+      }
+    }
     for (const { sheet, column, row, formula } of FORMULA_ERRORS) {
       const target = workbook.sheets.find((entry) => entry.id === sheet)!;
       const ref = column + row;

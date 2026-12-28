@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod/v4";
 import { ChevronDown } from "@flame/icons/react";
-import { type ComposerReference, type Translate } from "@flame/component-sdk";
+import type { Translate } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import {
   Button,
@@ -361,34 +361,27 @@ export type LiveEditor<T, Operation> = ReturnType<
   typeof useLiveEditor<T, Operation>
 >;
 
-// Every selection handed to the Composer opens with the same identity lines so
-// the model can address the exact document revision it was taken from.
-export function selectionPreamble(
-  document: DocumentRead,
-  revision = document.revision.id,
-): string[] {
-  return [
-    "Flame deliverable selection",
-    `Document: ${JSON.stringify(document.document.title)} (${document.document.id})`,
-    `Revision: ${revision}`,
-  ];
-}
-
-type ReferenceSource = {
-  reference: ComposerReference;
-  target: ViewTarget & { revision: string };
-  thread?: boolean;
+export type ReferenceSource = {
+  label: string;
+  excerpt: string;
+  details: string[];
+  object?: string;
+  threadRevision?: string;
 };
 
 type Handoff = "handed" | "stale" | "copied" | "failed";
 
 // Hosts without a Composer collaborator still let the user carry the
 // reference by hand.
-export function useHandoff(state: LiveState, t: Translate) {
+export function useHandoff(
+  state: LiveState,
+  document: DocumentRead,
+  t: Translate,
+) {
   const [handoff, setHandoff] = useState<Handoff>();
   const composer = state.context.composer;
   const attach = (
-    { reference, target, thread }: ReferenceSource,
+    { label, excerpt, details, object, threadRevision }: ReferenceSource,
     intent: "ask" | "suggest" | "change",
   ) => {
     const instructions = {
@@ -397,17 +390,30 @@ export function useHandoff(state: LiveState, t: Translate) {
         "Propose changes with deliverables_suggest for review. Do not edit the document directly.",
       change:
         "Edit only if the requested target still matches the captured revision and expected values." +
-        (thread
+        (threadRevision
           ? " Reply to the thread naming the revision that addresses it."
           : ""),
+    };
+    const target = {
+      document: document.document.id,
+      revision: threadRevision ?? document.revision.id,
+      object,
     };
     const href = state.context.views?.reference(
       DELIVERABLES_VIEW,
       encodeTarget(target),
     );
-    const text = [instructions[intent], reference.text].join("\n");
+    const text = [
+      ...excerpt.split(/\r\n?|\n/u).map((line) => "> " + line),
+      "",
+      instructions[intent],
+      "Flame deliverable selection",
+      `Document: ${JSON.stringify(document.document.title)} (${target.document})`,
+      `Revision: ${target.revision}`,
+      ...details,
+    ].join("\n");
     const captured = {
-      label: [t("comments." + intent), reference.label]
+      label: [t("comments." + intent), label, document.document.title]
         .join(" · ")
         .replace(/\s+/gu, " ")
         .trim(),

@@ -322,6 +322,10 @@ export const de = {
   "sheets.keyboard":
     "Pfeiltasten bewegen, Eingabe oder Tippen bearbeitet, Entf leert, Esc bricht ab.",
   "sheets.actions": "Aktionen für die Auswahl",
+  "sheets.emptyRange": "Die ausgewählten Zellen sind leer.",
+  "sheets.unlisted_one": "{{count}} weitere Zelle wird nicht angezeigt.",
+  "sheets.unlisted_other": "{{count}} weitere Zellen werden nicht angezeigt.",
+  "docs.runIds": "Textabschnitts-IDs in der Reihenfolge der Zitate",
   "docs.title": "Dokumenteditor",
   "docs.body": "Dokumenttext",
   "docs.paragraph": "Absatz {{number}}",

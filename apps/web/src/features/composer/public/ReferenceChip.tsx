@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { isImeKey } from "@flame/ui";
 import {
   readReferenceSource,
   readViewSource,
@@ -39,6 +40,7 @@ function readReference(text: string): { source?: ReferenceSource; body: string }
 
 interface Quote {
   text: string;
+  details?: string;
   origin?: string;
   code?: boolean;
 }
@@ -46,12 +48,16 @@ interface Quote {
 const FENCED = /^(?:`([^`\n]+)`\n)?(`{3,})\n([\s\S]*)\n\2$/u;
 
 /** A quote without the marks that tell a model what it is. */
-function readQuote(text: string): Quote {
+function readQuote(text: string, fromView: boolean): Quote {
   const fenced = FENCED.exec(text);
   if (fenced) return { origin: fenced[1], text: fenced[3]!, code: true };
-  const lines = text.split("\n");
+  const end = fromView ? text.indexOf("\n\n") : -1;
+  const lines = (end === -1 ? text : text.slice(0, end)).split("\n");
   if (lines.every((line) => line.startsWith(">")))
-    return { text: lines.map((line) => line.replace(/^> ?/u, "")).join("\n") };
+    return {
+      text: lines.map((line) => line.replace(/^> ?/u, "")).join("\n"),
+      details: end === -1 ? undefined : text.slice(end + 2),
+    };
   return { text };
 }
 
@@ -70,8 +76,9 @@ interface QuoteChipProps {
 }
 
 function QuoteChip({ label, quote, icon, onOpen, ...remove }: QuoteChipProps) {
+  const t = useT();
   // A card would only repeat a quote as short as its label.
-  if (quote.text.trim() === label)
+  if (!quote.details && quote.text.trim() === label)
     return (
       <Chip icon={icon} onClick={onOpen && ((event) => onOpen(event.currentTarget))} {...remove}>
         {label}
@@ -79,9 +86,32 @@ function QuoteChip({ label, quote, icon, onOpen, ...remove }: QuoteChipProps) {
     );
   return (
     <AttachedText label={label} {...quote} onPress={onOpen}>
-      <Chip icon={icon} hint={false} {...remove}>
-        {label}
-      </Chip>
+      {(preview) => (
+        <Chip
+          icon={icon}
+          hint={false}
+          {...remove}
+          aria-description={onOpen ? t("composer.reference.keys") : undefined}
+          aria-keyshortcuts={onOpen ? "ArrowDown" : undefined}
+          onKeyDown={(event) => {
+            if (
+              !onOpen ||
+              event.key !== "ArrowDown" ||
+              event.defaultPrevented ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey ||
+              isImeKey(event.nativeEvent)
+            )
+              return;
+            event.preventDefault();
+            preview();
+          }}
+        >
+          {label}
+        </Chip>
+      )}
     </AttachedText>
   );
 }
@@ -121,7 +151,7 @@ export function ReferenceChip({
       </Chip>
     );
   const { source, body } = readReference(text);
-  const chip = { label, quote: readQuote(body), ...remove };
+  const chip = { label, quote: readQuote(body, !!source && !("kind" in source)), ...remove };
   return source ? (
     <SourcedQuoteChip source={source} {...chip} />
   ) : (

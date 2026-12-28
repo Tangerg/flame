@@ -34,18 +34,21 @@ export function label(element: ElementView, t: Translate): string {
   return excerpt(element) || element.name || t(`slides.kind.${element.kind}`);
 }
 
+export type SlideTarget = { slide: string; element?: string };
+
 // An element identity names its slide part before "#element:".
-export function slideTarget(object: string): {
-  slide: string;
-  element?: string;
-} {
+export function slideTarget(object: string): SlideTarget {
   const separator = object.indexOf("#element:");
   return separator < 0
     ? { slide: object }
     : { slide: object.slice(0, separator), element: object };
 }
 
-function slideName(slide: SlideView, t: Translate, element?: ElementView) {
+export function slideName(
+  slide: SlideView,
+  t: Translate,
+  element?: ElementView,
+) {
   const name = t("slides.slide", { number: slide.number });
   const value = element && label(element, t);
   return [name, slide.name, value !== slide.name && value]

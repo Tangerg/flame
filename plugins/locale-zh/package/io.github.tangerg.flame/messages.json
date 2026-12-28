@@ -131,6 +131,8 @@
   "composer.textAttachment.chars_other": "{{count}} 字符",
   "composer.textAttachment.remove": "移除文本块",
   "composer.reference.added": "已将“{{name}}”添加到消息",
+  "composer.reference.details": "引用详情",
+  "composer.reference.keys": "按向下键预览，按回车键打开来源。",
   "composer.reference.remove": "移除引用",
   "file.quote.versionChanged": "引用之后文件改过了，行号可能对不上。",
   "reference.sourceUnavailable": "找不到这条引用的来源。",

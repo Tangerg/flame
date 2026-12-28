@@ -146,6 +146,8 @@ export const en = {
   "composer.textAttachment.chars_other": "{{count}} chars",
   "composer.textAttachment.remove": "Remove text block",
   "composer.reference.added": "Added {{name}} to the message",
+  "composer.reference.details": "Reference details",
+  "composer.reference.keys": "Press Down Arrow to preview or Enter to open the source.",
   "composer.reference.remove": "Remove reference",
   "file.quote.versionChanged": "The file changed after it was quoted, so these lines may differ.",
   "reference.sourceUnavailable": "Couldn’t find the source of this reference.",

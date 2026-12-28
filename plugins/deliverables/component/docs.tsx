@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import type { ComposerReference, Translate } from "@flame/component-sdk";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Translate } from "@flame/component-sdk";
 import { Button, isImeKey, Metadata, PanelSection } from "@flame/ui";
 import {
   documentLayoutSchema,
@@ -11,7 +11,7 @@ import type { DocumentRead } from "./types";
 import type { Draft, DraftUpdate } from "./live-draft";
 import {
   CopyLink,
-  selectionPreamble,
+  type ReferenceSource,
   useFocus,
   useHandoff,
   useLiveEditor,
@@ -36,28 +36,22 @@ import { DraftReview } from "./draft-review";
 import { Suggestions } from "./suggestions";
 import { editableTarget } from "./slides-inspector";
 
-function blockReference(
-  document: DocumentRead,
-  block: BlockView,
-): ComposerReference {
-  const excerpt = blockText(block).replace(/\s+/gu, " ").trim();
+function blockReference(block: BlockView, t: Translate): ReferenceSource {
+  const runs = block.kind === "paragraph" ? block.runs : undefined;
   return {
-    label: [document.document.title, excerpt.slice(0, 40) || block.kind]
-      .join(" · ")
-      .trim(),
-    text: [
-      ...selectionPreamble(document),
+    object: block.id,
+    label: blockLabel(block, t),
+    excerpt: runs
+      ? runs.map((run) => JSON.stringify(run.text)).join("\n") ||
+        t("docs.empty")
+      : JSON.stringify(blockText(block)),
+    details: [
       `Block ${block.id} (${block.kind}${block.kind === "paragraph" ? `, style ${JSON.stringify(styleOf(block.style))}` : ""}), expect ${block.expect}`,
-      ...(block.kind === "paragraph"
-        ? [
-            "Text runs:",
-            ...block.runs.map(
-              (run) => `${run.id}\t${JSON.stringify(run.text)}`,
-            ),
-          ]
-        : [`Text: ${JSON.stringify(blockText(block))}`]),
+      ...(runs?.length
+        ? [`${t("docs.runIds")} ${JSON.stringify(runs.map((run) => run.id))}`]
+        : []),
       "Read this exact revision with deliverables_read_blocks. Each run's text is its replaceText expect value.",
-    ].join("\n"),
+    ],
   };
 }
 
@@ -165,7 +159,7 @@ export function DocumentStudio({
     schema: documentLayoutSchema,
     holding: !!focus?.editing,
   });
-  const handoff = useHandoff(state, t);
+  const handoff = useHandoff(state, live.document, t);
   const body = useRef<HTMLDivElement>(null);
   const layout = live.read?.value;
   const current = focus?.revision === live.viewed ? focus : undefined;
@@ -184,18 +178,26 @@ export function DocumentStudio({
     select({ source: "inserted", index }, true);
   };
   const locate = (id: string) => {
+    body.current?.focus({ preventScroll: true });
     select({ source: "saved", id });
-    const list = body.current;
-    const block = list?.querySelector<HTMLElement>(
-      `[data-block="${CSS.escape(id)}"]`,
-    );
-    if (list && list.ownerDocument.activeElement === list)
-      block
-        ?.querySelector<HTMLElement>('[role="button"]')
-        ?.focus({ preventScroll: true });
-    block?.scrollIntoView({ block: "center" });
   };
   useFocus(link, layout && live.viewed, locate);
+  useLayoutEffect(() => {
+    const list = body.current;
+    if (
+      !list ||
+      list.ownerDocument.activeElement !== list ||
+      current?.target.source !== "saved"
+    )
+      return;
+    const block = list.querySelector<HTMLElement>(
+      `[data-block="${CSS.escape(current.target.id)}"]`,
+    );
+    block
+      ?.querySelector<HTMLElement>('[role="button"]')
+      ?.focus({ preventScroll: true });
+    block?.scrollIntoView({ block: "center" });
+  }, [current]);
   const isSelected = (item: DocItem) => {
     const target = current?.target;
     return item.source === "saved"
@@ -307,14 +309,7 @@ export function DocumentStudio({
                   onSelect={select}
                   onInsert={insertAfter}
                   reference={handoff.menu(
-                    () => ({
-                      reference: blockReference(live.document, item.saved),
-                      target: {
-                        document: live.document.document.id,
-                        revision: live.document.revision.id,
-                        object: item.saved.id,
-                      },
-                    }),
+                    () => blockReference(item.saved, t),
                     live.dirty,
                   )}
                   t={t}

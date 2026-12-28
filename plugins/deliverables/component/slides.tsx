@@ -33,6 +33,7 @@ import {
   label,
   slideComment,
   slideTarget,
+  type SlideTarget,
 } from "./slides-presentation";
 import { Comments } from "./comments";
 import { slideSuggestion, savedElement } from "./slides-revisions";
@@ -71,14 +72,7 @@ function SelectionActions({
     <>
       {saved &&
         handoff.menu(
-          () => ({
-            reference: selectionReference(live.document, saved, original, t),
-            target: {
-              document: live.document.document.id,
-              revision: live.document.revision.id,
-              object: original?.id ?? saved.id,
-            },
-          }),
+          () => selectionReference(saved, original, t),
           element !== undefined && !original,
         )}
       <CopyLink
@@ -122,9 +116,12 @@ export function SlideStudio({
     live;
   const change = (operation: SlideOperation, target?: ElementView) =>
     apply((current) => record(current, operation, target));
-  const [slideId, setSlideId] = useState<string>();
-  const [elementId, setElementId] = useState<string>();
-  const handoff = useHandoff(state, t);
+  const [selection, setSelection] = useState<SlideTarget>();
+  const handoff = useHandoff(state, live.document, t);
+  const select = (target: SlideTarget) => {
+    setSelection(target);
+    handoff.clear();
+  };
   const editor = useRef<HTMLDivElement>(null);
   const selectedControl = useRef<HTMLButtonElement>(null);
   const savedLayout = live.read?.value;
@@ -136,9 +133,12 @@ export function SlideStudio({
     [savedLayout, editedDraft],
   );
   const slide =
-    layout?.slides.find((entry) => entry.id === slideId) ?? layout?.slides[0];
-  const element = slide?.elements.find((entry) => entry.id === elementId);
-  const original = savedElement(savedLayout, elementId);
+    layout?.slides.find((entry) => entry.id === selection?.slide) ??
+    layout?.slides[0];
+  const element = slide?.elements.find(
+    (entry) => entry.id === selection?.element,
+  );
+  const original = savedElement(savedLayout, element?.id);
   const savedSlide = savedLayout?.slides.find(
     (entry) => entry.id === slide?.id,
   );
@@ -158,11 +158,10 @@ export function SlideStudio({
     change({ type: "replaceText", id, expect, text });
   const remove = (target: ElementView) => {
     change({ type: "deleteElement", id: target.id }, target);
-    setElementId(undefined);
+    if (slide) select({ slide: slide.id });
   };
   const insert = useInsertion(live, savedLayout, (slide, added) => {
-    setSlideId(slide);
-    setElementId(added);
+    select({ slide, element: added });
   });
   const additions = savedSlide && savedLayout && (
     <SlideAdditions
@@ -182,24 +181,23 @@ export function SlideStudio({
     [ids[index], ids[target]] = [ids[target]!, ids[index]!];
     restructure([{ type: "reorderSlides", ids }]);
   };
-  const locate = (object: string) => {
-    const target = slideTarget(object);
-    setSlideId(target.slide);
-    setElementId(target.element);
-    handoff.clear();
-    editor.current?.scrollIntoView({ block: "nearest" });
+  const locate = (target: SlideTarget) => {
+    editor.current?.focus({ preventScroll: true });
+    select(target);
   };
-  useFocus(link, savedLayout && live.viewed, locate);
+  useFocus(link, savedLayout && live.viewed, (object) =>
+    locate(slideTarget(object)),
+  );
   const selected = element?.id ?? slide?.id;
   useLayoutEffect(() => {
     const region = editor.current;
     if (
       region &&
       region.ownerDocument.activeElement === region &&
-      link?.object === selected
+      (selection?.element ?? selection?.slide) === selected
     )
       selectedControl.current?.focus();
-  }, [link, selected]);
+  }, [selection, selected]);
   const reference = (
     <SelectionActions
       state={state}
@@ -236,12 +234,7 @@ export function SlideStudio({
       />
       <RevisionChanges live={live} dateTime={dateTime} t={t}>
         {(before, after) => (
-          <SlideChanges
-            before={before}
-            after={after}
-            onOpen={(target) => locate(target.element ?? target.slide)}
-            t={t}
-          />
+          <SlideChanges before={before} after={after} onOpen={locate} t={t} />
         )}
       </RevisionChanges>
       {savedLayout && savedSlide && (
@@ -288,10 +281,7 @@ export function SlideStudio({
                   key={entry.id}
                   ref={entry.id === selected ? selectedControl : undefined}
                   aria-current={entry.id === slide.id ? "page" : undefined}
-                  onClick={() => {
-                    setSlideId(entry.id);
-                    setElementId(undefined);
-                  }}
+                  onClick={() => select({ slide: entry.id })}
                   variant={entry.id === slide.id ? "tertiary" : "ghost"}
                 >
                   {t("slides.slide", { number: entry.number })}
@@ -307,10 +297,7 @@ export function SlideStudio({
               slide={slide}
               selected={element?.id}
               editable={editable}
-              onSelect={(id) => {
-                setElementId(id);
-                handoff.clear();
-              }}
+              onSelect={(id) => select({ slide: slide.id, element: id })}
               onFrame={setFrame}
               onDelete={remove}
               t={t}
@@ -321,10 +308,7 @@ export function SlideStudio({
                   key={entry.id}
                   ref={entry.id === selected ? selectedControl : undefined}
                   aria-pressed={entry.id === element?.id}
-                  onClick={() => {
-                    setElementId(entry.id);
-                    handoff.clear();
-                  }}
+                  onClick={() => select({ slide: slide.id, element: entry.id })}
                   variant={entry.id === element?.id ? "tertiary" : "ghost"}
                 >
                   {t(`slides.kind.${entry.kind}`)} · {label(entry, t)}

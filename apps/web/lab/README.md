@@ -309,6 +309,16 @@ captured link:
   Forecast, then open the reference in the composer. All nine cells
   should be selected again on Revenue. Move to another cell and press
   the same reference a second time. It should restore the range again.
+  Hover over the reference. The values should come first, including the
+  error and its formula in C3. On North America's forecast compare
+  `A1:B100`, `A1:B101` and `A1:AA120`. Their references list up to
+  200 cells and say when one or two more are left out. Focus the reference
+  and press Down Arrow. Tab into the preview and press End. The last row
+  and **Reference details** should both be visible. Open the details and
+  check the request and revision. Escape returns to the reference.
+  Repeat with a paragraph in the hosting offer and the chart on slide 1
+  of the outage briefing. Enter should return to that paragraph or chart
+  even if you have selected something else.
   With `&documents=exports`, the hosting offer has two previews from the same
   second. Choose the earlier one (`666666667`) and check its ID in the PDF
   and ZIP export options. Retry the interrupted ZIP and cancel it halfway

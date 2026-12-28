@@ -290,6 +290,10 @@ export const zhTW = {
   "sheets.keyboard":
     "方向鍵移動，Enter 或直接輸入開始編輯，Delete 清除，Esc 取消。",
   "sheets.actions": "選取範圍操作",
+  "sheets.emptyRange": "選取範圍內沒有內容。",
+  "sheets.unlisted_one": "還有 {{count}} 個儲存格未列出。",
+  "sheets.unlisted_other": "還有 {{count}} 個儲存格未列出。",
+  "docs.runIds": "文字片段 ID（依上方引文順序）",
   "docs.title": "文件編輯",
   "docs.body": "文件內文",
   "docs.paragraph": "第 {{number}} 段",

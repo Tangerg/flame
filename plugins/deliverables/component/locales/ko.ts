@@ -308,6 +308,10 @@ export const ko = {
   "sheets.keyboard":
     "화살표 키로 이동하고, Enter나 입력으로 편집하고, Delete로 지우고, Esc로 취소합니다.",
   "sheets.actions": "선택 영역 작업",
+  "sheets.emptyRange": "선택한 범위가 비어 있습니다.",
+  "sheets.unlisted_one": "그 외 셀 {{count}}개는 표시되지 않습니다.",
+  "sheets.unlisted_other": "그 외 셀 {{count}}개는 표시되지 않습니다.",
+  "docs.runIds": "텍스트 구간 ID(위 인용 순서대로)",
   "docs.title": "문서 편집",
   "docs.body": "문서 본문",
   "docs.paragraph": "{{number}}번째 단락",

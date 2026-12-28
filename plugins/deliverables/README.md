@@ -47,6 +47,11 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
 - **Copy research reference** identifies the project document and its open
   revision. For a PDF, choose a preview first to include that rendering. In
   Project research, a page of the imported material leads to the same preview.
+- When you send a selection or a comment to the composer, hover over its
+  reference or press Down Arrow to read it. **Reference details** shows the
+  request and the exact revision. Press Escape to close the preview and
+  Enter on the reference to reopen the source. A spreadsheet reference shows
+  up to 200 cells in row order and links to the entire range.
 - Opening a document shows its latest preview. A link to an earlier preview
   takes you there directly. Select the pages covered by one verdict and enter your notes.
   Open **Page overview** to jump to a page. A check marks a page reviewed

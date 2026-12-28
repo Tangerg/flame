@@ -835,6 +835,8 @@
   "composer.textAttachment.chars_other": "{{count}} caractères",
   "composer.textAttachment.remove": "Supprimer le bloc de texte",
   "composer.reference.added": "{{name}} ajouté au message",
+  "composer.reference.details": "Détails de la référence",
+  "composer.reference.keys": "Flèche bas pour un aperçu, Entrée pour ouvrir la source.",
   "composer.reference.remove": "Supprimer la référence",
   "file.quote.versionChanged": "Le fichier a changé depuis la citation, ces lignes peuvent donc différer.",
   "reference.sourceUnavailable": "La source de cette référence est introuvable.",

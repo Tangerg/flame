@@ -311,6 +311,10 @@ export const ja = {
   "sheets.keyboard":
     "矢印キーで移動、Enter または入力で編集、Delete で消去、Esc で取り消し。",
   "sheets.actions": "選択範囲の操作",
+  "sheets.emptyRange": "選択範囲は空です。",
+  "sheets.unlisted_one": "ほか {{count}} セルは表示していません。",
+  "sheets.unlisted_other": "ほか {{count}} セルは表示していません。",
+  "docs.runIds": "テキストの ID（上の引用順）",
   "docs.title": "文書の編集",
   "docs.body": "文書の本文",
   "docs.paragraph": "段落 {{number}}",

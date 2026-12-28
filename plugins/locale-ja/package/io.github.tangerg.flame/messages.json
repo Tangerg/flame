@@ -809,6 +809,8 @@
   "composer.textAttachment.chars_other": "{{count}} 文字",
   "composer.textAttachment.remove": "テキストブロックを削除",
   "composer.reference.added": "「{{name}}」をメッセージに追加しました",
+  "composer.reference.details": "参照の詳細",
+  "composer.reference.keys": "下矢印キーでプレビューし、Enter キーで参照元を開きます。",
   "composer.reference.remove": "参照を削除",
   "file.quote.versionChanged": "引用後にファイルが変更されたため、行がずれている可能性があります。",
   "reference.sourceUnavailable": "この参照の元の内容が見つかりませんでした。",

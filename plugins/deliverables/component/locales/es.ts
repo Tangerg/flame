@@ -318,6 +318,11 @@ export const es = {
   "sheets.keyboard":
     "Las flechas mueven, Intro o escribir edita, Supr vacía y Esc cancela.",
   "sheets.actions": "Acciones de la selección",
+  "sheets.emptyRange": "Las celdas seleccionadas están vacías.",
+  "sheets.unlisted_one": "Hay {{count}} celda más sin mostrar.",
+  "sheets.unlisted_many": "Hay {{count}} celdas más sin mostrar.",
+  "sheets.unlisted_other": "Hay {{count}} celdas más sin mostrar.",
+  "docs.runIds": "ID de los fragmentos de texto en el orden de las citas",
   "docs.title": "Editor de documentos",
   "docs.body": "Cuerpo del documento",
   "docs.paragraph": "Párrafo {{number}}",
@@ -576,6 +581,9 @@ export const es = {
   "slides.frame.extent": "Indica un tamaño válido igual o superior a cero.",
   more: "Más",
 } satisfies Record<
-  keyof typeof en | "author.slideCount_many" | "checks.cells_many",
+  | keyof typeof en
+  | "author.slideCount_many"
+  | "checks.cells_many"
+  | "sheets.unlisted_many",
   string
 >;
