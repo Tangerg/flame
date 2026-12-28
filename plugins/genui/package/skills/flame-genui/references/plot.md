@@ -85,21 +85,21 @@ wave = Plot("Sine", "value", [{kind:"line",field:"y",label:"Amplitude"}], curve,
 
 ## Additional signatures
 
-• lookup(items, selection)
-• get(record, field)
-• DataTable(label, columns*, rows, selection?*, visible?)
-• Plot(label, xField*, series*, rows, axis?*, selection?*, threshold?, band?*, visible?)  axis="category"|"number"|"time"
-• Search(label, value, placeholder?, weight?*, disabled?, visible?, checks?*)
-• search(items, query)
-• groupBy(items, by, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
-• aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
-• sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
-• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
-• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
-• Sparkline(label, xField*, valueField*, rows, selection?*, threshold?, visible?)
-• sinDeg(value)
-• cosDeg(value)
-• atan2Deg(a, b)
-• sequence(start, end, step?)
-• power(a, b)
-• sqrt(value)
+Search(label,value,placeholder?,weight?*,disabled?,visible?) ?checks
+DataTable(label,columns*,rows,selection?*,visible?)
+Plot(label,xField*,series*,rows,axis?*,selection?*,threshold?,band?*,visible?) axis="category"|"number"|"time"
+Sparkline(label,xField*,valueField*,rows,selection?*,threshold?,visible?)
+power(a,b)
+atan2Deg(a,b)
+sqrt(value)
+sinDeg(value)
+cosDeg(value)
+derive(items,name,op,a,b?) op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
+groupBy(items,by,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
+search(items,query)
+filter(items,field,op,value) op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
+sort(items,field,direction,kind) direction="asc"|"desc" kind="text"|"quantity"
+aggregate(items,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
+sequence(start,end,step?)
+lookup(items,selection)
+get(record,field)

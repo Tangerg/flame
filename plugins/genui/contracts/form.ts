@@ -1,4 +1,5 @@
 import {
+  A2uiExpressionError,
   computed,
   createFunctionImplementation,
   extractRefFields,
@@ -11,6 +12,7 @@ import {
   type ComponentNode,
   type DataModel,
 } from "@a2ui/web_core";
+import { captureJSONInput, equalJSON } from "@frame/sdk/json";
 import { z } from "zod3";
 
 function fieldKey(id: string, scope: string) {
@@ -35,27 +37,42 @@ function indexNodes(root: ComponentNode | undefined) {
   return nodes;
 }
 
-function createValidation() {
-  const root = signal<ComponentNode | undefined>(undefined);
-  return {
-    root,
-    nodes: computed(() => indexNodes(getValue(root))),
-    invalidEdits: signal<readonly { field: string; scope: string }[]>([]),
-  };
+type RejectedEdit = { field: string; scope: string; discard(): void };
+
+class Form {
+  readonly root = signal<ComponentNode | undefined>(undefined);
+  readonly nodes = computed(() => indexNodes(getValue(this.root)));
+  readonly invalidEdits = signal<readonly RejectedEdit[]>([]);
+  defaults?: unknown;
 }
 
-const validation = new WeakMap<
-  DataModel,
-  ReturnType<typeof createValidation>
->();
+const forms = new WeakMap<DataModel, Form>();
 
 function form(model: DataModel) {
-  let state = validation.get(model);
+  let state = forms.get(model);
   if (!state) {
-    state = createValidation();
-    validation.set(model, state);
+    state = new Form();
+    forms.set(model, state);
   }
   return state;
+}
+
+// Only the closed source knows the defaults. The live draft may already
+// contain edits made while the answer was streaming.
+export function sealDraft(model: DataModel, defaults: unknown) {
+  form(model).defaults = captureJSONInput(defaults);
+}
+
+export function hasDraftEdits(model: DataModel) {
+  return !equalJSON(model.get("/draft") ?? {}, form(model).defaults);
+}
+
+export function restoreDraft(model: DataModel) {
+  const { defaults, invalidEdits } = form(model);
+  if (defaults === undefined)
+    throw new A2uiExpressionError("cannot reset an unfinished interface");
+  model.set("/draft", defaults);
+  for (const edit of peekValue(invalidEdits)) edit.discard();
 }
 
 export function bindFields(model: DataModel, node: ComponentNode) {
@@ -66,11 +83,15 @@ export function bindFields(model: DataModel, node: ComponentNode) {
 
 // A browser can hold unfinished input while the model still holds the last
 // accepted value. Each editor owns just its own pending rejection.
-export function rejectEdit({ dataContext, componentModel }: ComponentContext) {
+export function rejectEdit(
+  { dataContext, componentModel }: ComponentContext,
+  discard: () => void,
+) {
   const { invalidEdits } = form(dataContext.dataModel);
   const edit = {
     field: fieldKey(componentModel.id, dataContext.path),
     scope: dataContext.path,
+    discard,
   };
   setValue(invalidEdits, [...peekValue(invalidEdits), edit]);
   return () =>

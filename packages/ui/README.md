@@ -56,6 +56,10 @@ invalid, so the control repeats none of that. Outside a field, a `Checkbox` or
 
 `className` and `style` place the whole control. The `ref`, `id` and every
 other attribute belong to the element that takes focus.
+Use `useSharedRef` to keep an existing control ref when another owner
+also needs the same target. `errorRef` on a field points to its visible
+validation message. A choice or flow group exposes the group, while
+`RangeField` exposes its slider input.
 
 Give a `Select` whose options grow with what the user has, such as models or
 projects, the wording of a `search`. Its trigger shows up to two lines and

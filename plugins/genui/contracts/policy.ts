@@ -32,19 +32,9 @@ import {
   validateContentCapacity,
 } from "./capacity.ts";
 
-export const BUILTIN_ACTIONS = {
-  followup: "followup",
-  resetDraft: "resetDraft",
-} as const;
+export const FOLLOWUP = "followup";
 
 const writes = new Set(localActions.map((action) => action.name));
-
-export function externalAction(action: unknown) {
-  if (!isJSONObject(action) || !isJSONObject(action.event)) return;
-  const { name } = action.event;
-  if (typeof name === "string" && name !== BUILTIN_ACTIONS.resetDraft)
-    return name;
-}
 
 function admitExpressions(
   surface: SurfaceModel,
@@ -78,7 +68,7 @@ function admitExpressions(
     }
     if (!isJSONObject(value)) return;
     if (!optional) read(value["@path"]);
-    const call = value["@call"] ?? (value === write ? value.call : undefined);
+    const call = value["@call"];
     if (typeof call === "string") {
       if (!surface.defaultCatalog?.rendererFunctions.has(call))
         throw new InvalidInterface(
@@ -209,18 +199,15 @@ export function admitSurface(
       results.add(properties.actionId);
     if (properties.rows !== undefined) checkRows(properties.rows, id);
     if (type === trustedComponentApis.button.name) {
-      // Copying, selecting or editing a nested result must never activate
-      // the button's action. Only passive labels can name a command.
       const child = surface.componentsModel.get(properties.child);
       if (waiting && !child) waiting.add(id);
       else if (
-        child?.type !== trustedComponentApis.text.name &&
-        !(
-          child?.type === trustedComponentApis.icon.name &&
-          child.properties.label
-        )
+        child?.type === trustedComponentApis.icon.name &&
+        (!child.properties.label ||
+          (typeof child.properties.label === "string" &&
+            !child.properties.label.trim()))
       )
-        throw new InvalidInterface("buttons require text or a labeled icon");
+        throw new InvalidInterface("button icons require a label");
     }
     if (type === trustedComponentApis.slider.name) {
       const { handle, playback, steps } = properties;
@@ -233,12 +220,6 @@ export function admitSurface(
         throw new InvalidBinding("playback needs a discrete slider");
       const target =
         properties.diagram && surface.componentsModel.get(properties.diagram);
-      if (
-        properties.diagram &&
-        (target || closed) &&
-        target?.type !== trustedComponentApis.diagram.name
-      )
-        throw new InvalidBinding("slider diagram must reference a Diagram");
       if (handle && (target || closed || !properties.diagram)) {
         if (!target)
           throw new InvalidBinding("a slider handle requires a diagram");
@@ -328,12 +309,27 @@ export function admitSurface(
       const action = ActionSchema.safeParse(properties.action);
       if (!action.success)
         throw new InvalidInterface("invalid component action", action.error);
-      const id = externalAction(action.data);
-      if (id === BUILTIN_ACTIONS.followup) followup = true;
-      else if (id !== undefined) {
-        if (!actionPattern.test(id))
-          throw new InvalidInterface("unknown interface action");
-        operations.add(id);
+      if ("event" in action.data) {
+        const { name, userMessage, context } = action.data.event;
+        if (name === FOLLOWUP) {
+          if (
+            userMessage === undefined ||
+            (typeof userMessage === "string" && !userMessage.trim()) ||
+            !context ||
+            Object.keys(context).length !== 1 ||
+            !Object.hasOwn(context, "payload")
+          )
+            throw new InvalidInterface(
+              "followup requires userMessage and only payload in context",
+            );
+          followup = true;
+        } else {
+          if (!actionPattern.test(name) || userMessage !== undefined)
+            throw new InvalidInterface(
+              "expected an installed operation with input only",
+            );
+          operations.add(name);
+        }
       }
     }
     admitExpressions(surface, component, waiting, reads, isEdited);

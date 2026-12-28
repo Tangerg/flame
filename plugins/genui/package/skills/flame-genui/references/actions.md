@@ -52,7 +52,7 @@ rows = search($/data/operations/op_0123456789abcdef/data/reviews,$/draft/query)
 choice = {field:"id",value:$/draft/id}
 table = DataTable("Reviews",[{field:"title",label:"Title"},{field:"status",label:"Status"}],rows,selection=choice)
 record = lookup(rows,choice)
-send = Button(sendLabel,action=Event("followup",{message:"Discuss this review",payload:{id:get(record,"id"),revision:get(record,"revision")}}),?required(record,"Select a review."))
+send = Button(sendLabel,action=Event("followup", {payload:{id:get(record,"id"),revision:get(record,"revision")}}, userMessage="Discuss this review"),?required(record,"Select a review."))
 sendLabel = Text("Send ID and revision")
 ```
 
@@ -68,11 +68,11 @@ Never represent a selection as an executed action.
 
 ## Additional signatures
 
-• lookup(items, selection)
-• get(record, field)
-• DataTable(label, columns*, rows, selection?*, visible?)
-• OperationResult(actionId*, child (component ID), visible?)
-• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
-• search(items, query)
-• Search(label, value, placeholder?, weight?*, disabled?, visible?, checks?*)
-• areComponentsValid(componentIds)
+Search(label,value,placeholder?,weight?*,disabled?,visible?) ?checks
+OperationResult(actionId*,child,visible?)
+DataTable(label,columns*,rows,selection?*,visible?)
+areComponentsValid(componentIds)
+search(items,query)
+filter(items,field,op,value) op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
+lookup(items,selection)
+get(record,field)

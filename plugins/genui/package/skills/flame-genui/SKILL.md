@@ -1,6 +1,6 @@
 ---
 name: "flame-genui"
-description: "Load first to make an interactive reply, including a form with validation or a review button. Use A2UI Express directly in chat. No shell, scripts, search or workspace tools for local views. Give readers controls to adjust, vary, select, drag, play or try values even for simple calculations. Covers live totals and recommendations, sortable tables, plots, paths, diagrams, playback, checklists, switchable revisions and installed plugin buttons. Keep fixed answers in Markdown."
+description: "Load first for an interactive answer in A2UI Express. Let readers change inputs and see results, filter tables, check items, adjust diagrams, play steps, compare revisions or review a submission. Use Markdown for fixed answers. Local views need no shell, search or other tools."
 ---
 
 # Interactive replies
@@ -15,127 +15,104 @@ Markdown. Show each result once. Omit usage instructions.
 
 Let the reader change one value and see the correct answer immediately.
 Write that pair before extra fields, explanations, drawings and actions.
-Keep the control and result in place as the rest arrives. Close as soon
-as the view is complete. No padding.
+Keep the control and result in place as the rest arrives. A total needs
+all its inputs. If a discount comes later, label the earlier amount
+as a subtotal or wait. Close as soon as the view is complete.
 
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.
 
-For supplied data reply directly. Read at most one matching task page
-if needed. Do not use run_script, grep, shell, files, web or tool search
-to plan, calculate or check a local view. For source alone use plain `a2ui`.
+Start a top-level `a2ui render` fence. For source alone use plain `a2ui`.
+For supplied data answer directly. No script, shell, file, search or
+calculation tools. If needed read one task page with `read_skill_resource`
+using `name="flame-genui"` and the listed path.
 
-Start a top-level `a2ui render` fence. First line must assign a component
-call directly to `root`, before data. For a single slider use `root = Slider(...)`.
-Otherwise list only component IDs in display order. Each child name must
-match a component definition exactly. Initialize the first field once,
-write its control and shortest useful result, then define other children.
-Put a one-use calculation directly inside the result. Never replace the
-parent draft or alias root.
+Write one statement per line. First assign a component call to `root`.
+For a single control use it as root. Otherwise list child names in
+display order. Initialize one field, write its control and the shortest
+correct result, then fill in other children. For example
 
 ```a2ui render
-root = Column([lessonsInput, durationView])
-$/draft/lessons = 2
-lessonsInput = NumberField("Lessons",$/draft/lessons,0,10)
-durationView = Metric("Class time",multiply($/draft/lessons,45),"min")
+root = Column([lessons, duration])
+$/draft/n = 2
+lessons = NumberField("Lessons",$/draft/n,0,10)
+duration = Metric("Class time",multiply($/draft/n,45),"min")
 ```
 
-- One statement per line. Reach every component from root. Define each
-  name once. Keep shared values like `cost` out of child lists. List
-  their views like `costView`. Keep linked controls in the same fence.
-  For independent views close the first fence, write the connecting
-  Markdown, then start a new fence. Every fence has its own `root`,
-  `$/draft` and `$/data`. Reuse those exact names.
-- Positional arguments precede named options like `Text("Tip",variant="caption")`.
-  Only object fields take a colon. Append `?rule(...)` checks.
-- Put fixed numbers directly in calculations. For shared data use paths
-  like `$/data/rate`. Bind edits to paths like `$/draft/n`. Separate
-  every segment with `/` on both reads and writes. Initialize with
-  literals. Use unquoted numbers for Slider and NumberField bounds and
-  initial values, including `0.1`. Keep exact digits and IDs as strings.
-- NumberField edits whole counts. Slider includes exact entry. Put the
-  unit in its label. Use actual bounds and defaults. Steps count divisions.
-  Add `steps=10,playback="steps"` for slow steps or `playback="motion"`
-  for smooth changes. Both include pause, back, next and restart.
-- One Metric for a headline. Group related copyable results with
-  `Facts([{label:"Items",value:items},{label:"Weight",value:mass,unit:"kg"}])`.
-  For a change use `Metric("Power",watts,"W",baseline={label:"vs target",value:80})`.
-  For one copyable sentence mix text and live values with literal spaces
-  as in `Sentence(["Total ",cost," credits. ",verdict])`. For a simple
-  decision use `Text(select(compare(cost,budget,"gt"),"Over","Within"))`.
-  In `compare` the operator comes last. `select` chooses values, never components. For conditional
-  content use `Text("Over budget",visible=compare(cost,budget,"gt"))`.
-- For numeric labels use `formatNumber(amount,2)`. Only call `formatString`
-  on a literal template with paths, as in `formatString("Day ${/draft/day}")`.
-- For a selectable route or process use Flow. Give short literal labels
-  and a one-based initial step. Flow shows the selected detail. Use
-  `connector="line"` for stops. Keep descriptions out of the first line.
-  Bind them to data and write them below the initial step. Use
-  `playback="steps"` only for a walkthrough.
+- Define each name once. Reach every component from root. Only components
+  go in child lists. Inline short labels like `Button(Text("Reset"),action=resetDraft())`.
+  Use named controls for checks and keep large views out of the root line.
+  Linked results share a fence. Independent fences start fresh with their own root.
+- Initialize literal data once. Bind editable values to `$/draft/key`, fixed
+  data to `$/data/key`. Use / between segments. Do not replace parent
+  objects. Put single-use math directly in a result. Use double quotes
+  for strings and exact IDs. Keep numbers unquoted, including 0.1.
+- Positional first, then named options like `Text("Tip",variant="caption")`.
+  Only object fields use a colon. Where marked `?checks`, append rules
+  such as `?required($/draft/n,"Enter a count.")`. Do not type `?checks`.
+- NumberField edits whole counts. Slider includes exact entry. Label units.
+  Use real bounds. Steps count divisions. With steps add playback="steps"
+  for a walkthrough or playback="motion" for smooth changes.
+- Metric for one value, Facts([{label:"Total",value:total,unit:"kg"}]) for
+  several. Sentence(["Total ",total," kg."]) mixes text and numbers.
+  Use select(compare(cost,budget,"gt"),"Over","Within") for decisions.
+  formatString takes only literal templates with paths like "Day ${/draft/day}".
+- Flow uses a one-based step. Use steps like
+  `[{label:"Pack",detail:$/data/pack},{label:"Ship",detail:$/data/ship}]`.
+  Write details after the initial value. Use connector="line" for stops.
+  For revisions use Diff("Edit","Old.","New.") directly.
+- Local edits need no submit. Never request secrets or invent events.
+  For sending choices read collect. For installed actions read actions
+  and use genui_operations. Leave activation to the reader.
 
-```a2ui render
-root = Flow("Stage",[{label:"Read",detail:$/data/read},{label:"Check",detail:$/data/check}],$/draft/step)
-$/draft/step = 1
-$/data/read = "Load the recorded observations."
-$/data/check = "Verify totals against the original."
-```
+## Express arguments
 
-- `Meter("Used",used,total)` and ProgressIndicator include percentages.
-  Keep zero. Use `floor(divide(a,b))` for whole portions and `mod(a,b)`
-  for the remainder (positive b). Round last. Check start, ties and bounds.
-  Rows wrap, Grid collapses. Use `gap="tight"` inside a group.
-- `Tabs([{title:"Overview",child:summary},{title:"Details",child:table}])`
-  switches views. For supplied revisions `root = Diff("Edit","Old.","New.")`
-  already includes changes, originals and copy. Send it directly.
-- Local edits need no submit. Button takes a Text or labeled Icon ID.
-  For a reset use `caption = Text("Reset")` then
-  `reset = Button(caption,action=Event("resetDraft"))`. Only for a requested
-  installed query or command read `references/actions.md` first and prepare
-  a button with `genui_operations`. Leave activation to the reader.
-  Never request secrets or invent events.
+Keyword arguments (`param=value`) and positional arguments with `_` placeholders are supported. Use `_` (or keyword arguments on component/function calls) to skip optional positional arguments; never pass `null` as a placeholder.
+Variable names MUST start with a letter or underscore, and only contain letters, digits, and underscores.
+- Strings: Quoted with `"` or `"""`. Support for `\n`, `\t`, `\\`, and `\"` escapes.
 
 ## Common signatures
 
-`?` means optional, `*` literal structure. Omit both in calls.
-For a task page use `read_skill_resource` with `name="flame-genui"` and its path.
+`?` optional, `*` literal structure. Omit markers in calls.
 
-• Column(children, justify?*, align?*, weight?*, gap?*, visible?)  justify="start"|"center"|"end"|"spaceBetween"|"spaceAround"|"spaceEvenly"|"stretch"  align="center"|"end"|"start"|"stretch"  gap="none"|"tight"|"normal"|"loose"
-• Row(children, justify?*, align?*, weight?*, gap?*, visible?)  justify="center"|"end"|"spaceAround"|"spaceBetween"|"spaceEvenly"|"start"|"stretch"  align="start"|"center"|"end"|"stretch"  gap="none"|"tight"|"normal"|"loose"
-• Grid(children, columns?*, gap?*, visible?)  gap="none"|"tight"|"normal"|"loose"
-• Tabs(tabs*, weight?*, visible?)
-• Text(text, variant?*, weight?*, visible?)  variant="caption"|"body"
-• Button(child*, variant?*, action*, weight?*, disabled?, visible?, checks?*)  variant="default"|"primary"|"borderless"
-• Slider(label?, min?*, max*, value, steps?*, weight?*, playback?*, diagram? (component ID), handle?*, disabled?, visible?, checks?*)  playback="steps"|"motion"
-• NumberField(label, value, min*, max*, weight?*, disabled?, visible?, checks?*)
-• TextField(label, value, placeholder?, variant?*, weight?*, disabled?, visible?, checks?*)  variant="longText"|"number"|"shortText"
-• CheckBox(label, value, weight?*, disabled?, visible?, checks?*)
-• Metric(label, value, unit?, baseline?*, visible?)
-• Facts(entries*, layout?*, visible?)  layout="columns"|"rows"
-• Sentence(parts*, visible?)
-• Flow(label, steps*, value, connector?*, playback?*, weight?*, disabled?, visible?, checks?*)  connector="arrow"|"line"  playback="steps"
-• Meter(label, value, max, visible?)
-• ProgressIndicator(label, value, max?, visible?)
-• Diff(label, original, revised, language?*, visible?)
-• required(value)
-• add(a, b)
-• subtract(a, b)
-• multiply(a, b)
-• divide(a, b)
-• round(value, decimals?)
-• floor(value)
-• ceil(value)
-• mod(a, b)
-• min(a, b)
-• max(a, b)
-• abs(value)
-• clamp(value, min?, max?)
-• lerp(a, b, t)
-• compare(a, b, op)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"
-• equals(a, b)
-• select(condition, then, else)
-• formatString(value)
-• formatNumber(value, decimals?, grouping?)
-• formatCurrency(value, currency, decimals?, grouping?)
+Flow(label,steps*,value,connector?*,playback?*,weight?*,disabled?,visible?) connector="arrow"|"line" playback="steps" ?checks
+NumberField(label,value,min*,max*,weight?*,disabled?,visible?) ?checks
+TextField(label,value,placeholder?,variant?*,weight?*,disabled?,visible?) variant="longText"|"number"|"shortText" ?checks
+CheckBox(label,value,weight?*,disabled?,visible?) ?checks
+Slider(label?,min?*,max*,value,steps?*,weight?*,playback?*,diagram?,handle?*,disabled?,visible?) playback="steps"|"motion" children=Diagram ?checks
+Text(text,variant?*,weight?*,visible?) variant="caption"|"body"
+Row(children,justify?*,align?*,weight?*,gap?*,visible?) justify="center"|"end"|"spaceAround"|"spaceBetween"|"spaceEvenly"|"start"|"stretch" align="start"|"center"|"end"|"stretch" gap="none"|"tight"|"normal"|"loose"
+Column(children,justify?*,align?*,weight?*,gap?*,visible?) justify="start"|"center"|"end"|"spaceBetween"|"spaceAround"|"spaceEvenly"|"stretch" align="center"|"end"|"start"|"stretch" gap="none"|"tight"|"normal"|"loose"
+Button(child,variant?*,action,weight?*,disabled?,visible?) variant="default"|"primary"|"borderless" children=Text|Icon ?checks
+Tabs(tabs,weight?*,visible?)
+Diff(label,original,revised,language?*,visible?)
+Sentence(parts*,visible?)
+Facts(entries*,layout?*,visible?) layout="columns"|"rows"
+Grid(children,columns?*,gap?*,visible?) gap="none"|"tight"|"normal"|"loose"
+Metric(label,value,unit?,baseline?*,visible?)
+Meter(label,value,max,visible?)
+ProgressIndicator(label,value,max?,visible?)
+required(value)
+formatString(value)
+formatNumber(value,decimals?,grouping?)
+formatCurrency(value,currency,decimals?,grouping?)
+add(a,b)
+subtract(a,b)
+multiply(a,b)
+divide(a,b)
+min(a,b)
+max(a,b)
+mod(a,b)
+abs(value)
+floor(value)
+ceil(value)
+lerp(a,b,t)
+round(value,decimals?)
+clamp(value,min?,max?)
+compare(a,b,op) op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"
+equals(a,b)
+select(condition,then,else)
+resetDraft()
 
 ## Task references
 

@@ -4,12 +4,15 @@ import { markdownFences } from "../../apps/web/src/features/chat/message/ui/mark
 import { cases } from "./cases.mjs";
 import { compare, summarize } from "./report.mjs";
 
-const [mode, id] = process.argv.slice(2);
+const [mode, id, edits] = process.argv.slice(2);
 const task = cases.find(([key]) => key === id);
 if (mode === "--list") {
   for (const [key, expected, , , setup] of cases)
     console.log([key, expected, setup].filter(Boolean).join("\t"));
-} else if (mode === "--summary" || (mode === "--compare" && id)) {
+} else if (
+  mode === "--summary" ||
+  (["--compare", "--compare-history"].includes(mode) && id)
+) {
   async function reports(input) {
     const rows = [];
     for await (const line of createInterface({ input }))
@@ -18,10 +21,14 @@ if (mode === "--list") {
     return rows;
   }
   const current = await reports(process.stdin);
+  const compareRows =
+    mode === "--compare-history"
+      ? (await import("./history.mjs")).compareHistory
+      : compare;
   const output =
     mode === "--summary"
       ? summarize(current)
-      : compare(await reports(createReadStream(id)), current);
+      : compareRows(await reports(createReadStream(id)), current);
   for (const row of output) console.log(JSON.stringify(row));
 } else if (task && mode === "--prompt") {
   console.log(task[2]);
@@ -29,7 +36,7 @@ if (mode === "--list") {
   console.log(JSON.stringify(await score(task, mode === "--score")));
 } else {
   throw new Error(
-    "Use --list, --prompt ID, --score ID, --replay ID, --summary or --compare BASELINE",
+    "Use --list, --prompt ID, --score ID, --replay ID [EDITS], --summary, --compare BASELINE or --compare-history BASELINE",
   );
 }
 
@@ -37,6 +44,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
   const started = performance.now();
   const elapsed = () => Math.round(performance.now() - started);
   const arrivals = new Map();
+  let firstSkillReadyMs;
   let snapshot;
   let finishedMs;
   for await (const line of createInterface({ input: process.stdin })) {
@@ -46,6 +54,14 @@ async function score([id, expected, prompt, review, , suite], timed) {
         throw new Error("expected one CLI run per evaluation");
       snapshot = event;
       finishedMs = elapsed();
+      if (
+        firstSkillReadyMs === undefined &&
+        event.transcript?.some(
+          ({ runId, tool }) =>
+            runId === event.runId && skillTool(tool, "load_skill"),
+        )
+      )
+        firstSkillReadyMs = finishedMs;
     } else if (
       event.type === "session.preview" &&
       event.preview.channel === "text"
@@ -88,6 +104,9 @@ async function score([id, expected, prompt, review, , suite], timed) {
   const responses = records.filter(
     (block) => block.kind === "assistant" && block.text,
   );
+  const history = timed
+    ? undefined
+    : await (await import("./history.mjs")).history(responses, edits);
   const complete =
     status === "finished" &&
     outcome?.kind === "completed" &&
@@ -126,56 +145,60 @@ async function score([id, expected, prompt, review, , suite], timed) {
         blocks.push("incomplete");
         continue;
       }
+      let block;
       try {
-        const block = validateBlock(source, catalog);
-        for (const name of block.components)
-          components.set(name, (components.get(name) ?? 0) + 1);
-        lastClosedMs = parts.find(
-          (part) => part.through >= fence.close.end,
-        )?.ms;
-        if (!blocks.includes("accepted")) firstClosedMs = lastClosedMs;
-        const firstEdit =
-          block.capabilities.has("edit") &&
-          !capabilities.some((set) => set.has("edit"));
-        if (firstEdit) {
-          firstEditableOpenMs = parts.find(
-            (part) => part.through >= fence.body,
-          )?.ms;
-          firstEditableFenceMs = lastClosedMs;
-        }
-        capabilities.push(block.capabilities);
-        blocks.push("accepted");
-        if (!parts.length) continue;
-
-        // Replay the actual delivery boundaries only after timing collection.
-        // Eligibility says nothing about a painted, visible or enabled input.
-        const stream = new ExpressBlock();
-        try {
-          for (const { through, ms } of parts) {
-            if (through <= fence.body) continue;
-            if (through >= fence.close.end) break;
-            const prefix = source.slice(0, through - fence.body);
-            stream.update(prefix, false, (surface, _through, bindings) => {
-              if (!firstEdit || earlyEdit || !bindings) return;
-              for (const id of bindings.ready.keys()) {
-                const component = surface.componentsModel.get(id);
-                if (!component || !declaresEdit(component)) continue;
-                firstEligibleMs = ms;
-                earlyEdit = true;
-                break;
-              }
-            });
-          }
-          stream.update(source, true, () => {});
-          if (firstEdit) earlyEdit ??= false;
-        } catch (error) {
-          streamFailures.push({
-            block: blocks.length,
-            kind: diagnostic(error).kind,
-          });
-        }
+        block = validateBlock(source, catalog);
       } catch (cause) {
         blocks.push(diagnostic(cause).kind);
+        continue;
+      }
+      history?.capture(blocks.length + 1, block.surface);
+      for (const name of block.components)
+        components.set(name, (components.get(name) ?? 0) + 1);
+      lastClosedMs = parts.find((part) => part.through >= fence.close.end)?.ms;
+      if (!blocks.includes("accepted")) firstClosedMs = lastClosedMs;
+      const firstEdit =
+        block.capabilities.has("edit") &&
+        !capabilities.some((set) => set.has("edit"));
+      if (firstEdit) {
+        firstEditableOpenMs = parts.find(
+          (part) => part.through >= fence.body,
+        )?.ms;
+        firstEditableFenceMs = lastClosedMs;
+      }
+      capabilities.push(block.capabilities);
+      blocks.push("accepted");
+      if (!parts.length) continue;
+
+      // Replay the actual delivery boundaries only after timing collection.
+      // Eligibility says nothing about a painted, visible or enabled input.
+      const stream = new ExpressBlock();
+      try {
+        for (const { through, ms } of parts) {
+          if (through <= fence.body) continue;
+          if (through >= fence.close.end) break;
+          const prefix = source.slice(0, through - fence.body);
+          stream.update(prefix, false, (surface, _through, bindings) => {
+            if (!firstEdit || earlyEdit || !bindings) return;
+            for (const id of bindings.ready.keys()) {
+              const component = surface.componentsModel.get(id);
+              if (!component || !declaresEdit(component)) continue;
+              firstEligibleMs = ms;
+              earlyEdit = true;
+              break;
+            }
+          });
+        }
+        stream.update(source, true, (surface) => {
+          if (history && !history.matches(blocks.length, surface))
+            streamFailures.push({ block: blocks.length, kind: "semantics" });
+        });
+        if (firstEdit) earlyEdit ??= false;
+      } catch (error) {
+        streamFailures.push({
+          block: blocks.length,
+          kind: diagnostic(error).kind,
+        });
       }
     }
   }
@@ -194,13 +217,10 @@ async function score([id, expected, prompt, review, , suite], timed) {
           ].includes(first.name)
         ? first.name
         : "other";
-  const loaded = (name) =>
-    tools.filter(
-      (tool) =>
-        tool.name === name &&
-        tool.status === "ok" &&
-        tool.arguments?.name === "flame-genui",
-    ).length;
+  const loads = tools.filter((tool) => skillTool(tool, "load_skill"));
+  const resources = tools.filter((tool) =>
+    skillTool(tool, "read_skill_resource"),
+  );
   const accepted =
     complete &&
     blocks.length > 0 &&
@@ -230,6 +250,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
     expected,
     selectionCorrect: complete && (expected === "ui") === blocks.length > 0,
     blocks,
+    history: history?.result(blocks.length),
     ...(earlyEdit !== undefined && { earlyEdit }),
     ...(streamFailures.length && { streamFailures }),
     accepted,
@@ -242,8 +263,10 @@ async function score([id, expected, prompt, review, , suite], timed) {
     ).length,
     firstTool,
     firstToolCanceled: first?.status === "canceled",
-    skillLoads: loaded("load_skill"),
-    resourceReads: loaded("read_skill_resource"),
+    skillLoads: loads.length,
+    resourceReads: resources.length,
+    skillToolMs: toolDuration(loads),
+    resourceToolMs: toolDuration(resources),
     resourceErrors: tools.filter(
       (tool) => tool.name === "read_skill_resource" && tool.status !== "ok",
     ).length,
@@ -251,6 +274,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
     usage: snapshot.usage,
     activeMs: snapshot.activeMs,
     ...(timed && {
+      firstSkillReadyMs,
       firstTextMs,
       firstFenceMs,
       firstClosedMs,
@@ -262,4 +286,25 @@ async function score([id, expected, prompt, review, , suite], timed) {
     }),
     review,
   };
+}
+
+function skillTool(tool, name) {
+  return (
+    tool?.name === name &&
+    tool.status === "ok" &&
+    tool.arguments?.name === "flame-genui"
+  );
+}
+
+// Snapshot arrival includes transport and model time. Use only the
+// Runtime's own tool timestamps for the execution costs.
+function toolDuration(tools) {
+  if (!tools.length) return;
+  let total = 0;
+  for (const tool of tools) {
+    const ms = Date.parse(tool.finishedAt) - Date.parse(tool.startedAt);
+    if (!Number.isFinite(ms) || ms < 0) return;
+    total += ms;
+  }
+  return total;
 }

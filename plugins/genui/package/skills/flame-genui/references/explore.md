@@ -65,19 +65,19 @@ byTeam = DataTable("Coverage", [{field:"key",label:"Team",kind:"rowHeader"},{fie
 
 ## Additional signatures
 
-• lookup(items, selection)
-• get(record, field)
-• DataTable(label, columns*, rows, selection?*, visible?)
-• Plot(label, xField*, series*, rows, axis?*, selection?*, threshold?, band?*, visible?)  axis="category"|"number"|"time"
-• Search(label, value, placeholder?, weight?*, disabled?, visible?, checks?*)
-• search(items, query)
-• groupBy(items, by, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
-• aggregate(items, op, field?, weightField?)  op="count"|"sum"|"avg"|"min"|"max"
-• sort(items, field, direction, kind)  direction="asc"|"desc"  kind="text"|"quantity"
-• filter(items, field, op, value)  op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
-• derive(items, name, op, a, b?)  op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
-• Evidence(title, location, excerpt, child?*, visible?)
-• ChoicePicker(label?, variant?*, options*, value, displayStyle?*, filterable?*, weight?*, disabled?, visible?, checks?*)  variant="multipleSelection"|"mutuallyExclusive"  displayStyle="checkbox"|"chips"
-• slice(items, start, end?)
-• contains(items, value)
-• formatDate(value, format)
+ChoicePicker(label?,variant?*,options*,value,displayStyle?*,filterable?*,weight?*,disabled?,visible?) variant="multipleSelection"|"mutuallyExclusive" displayStyle="checkbox"|"chips" ?checks
+Search(label,value,placeholder?,weight?*,disabled?,visible?) ?checks
+DataTable(label,columns*,rows,selection?*,visible?)
+Plot(label,xField*,series*,rows,axis?*,selection?*,threshold?,band?*,visible?) axis="category"|"number"|"time"
+Evidence(title,location,excerpt,child?*,visible?)
+formatDate(value,format)
+derive(items,name,op,a,b?) op="add"|"subtract"|"multiply"|"divide"|"power"|"min"|"max"|"mod"|"atan2Deg"|"abs"|"floor"|"ceil"|"sqrt"|"sinDeg"|"cosDeg"
+groupBy(items,by,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
+search(items,query)
+filter(items,field,op,value) op="gt"|"gte"|"lt"|"lte"|"eq"|"neq"|"is"|"in"
+sort(items,field,direction,kind) direction="asc"|"desc" kind="text"|"quantity"
+slice(items,start,end?)
+aggregate(items,op,field?,weightField?) op="count"|"sum"|"avg"|"min"|"max"
+lookup(items,selection)
+get(record,field)
+contains(items,value)

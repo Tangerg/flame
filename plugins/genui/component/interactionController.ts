@@ -8,7 +8,7 @@ import { captureJSONInput, isJSONObject, stringifyJSON } from "@frame/sdk/json";
 import type { InvocationTarget } from "@flame/runtime-client/wire";
 import type { ActionPayload, SurfaceModel } from "@a2ui/web_core";
 import { operationResultPath } from "../contracts/surfaceData";
-import { BUILTIN_ACTIONS } from "../contracts/policy";
+import { FOLLOWUP } from "../contracts/policy";
 import { limits, validateContentCapacity } from "../contracts/capacity";
 import type { Operation } from "../contracts/operations";
 import { recordedOperations } from "./recordedOperations";
@@ -65,10 +65,9 @@ export class InteractionController {
     this.#context = context;
     this.#surface = surface;
     this.#signal = AbortSignal.any([this.#lifetime.signal, context.signal]);
-    const events = surface.onAction.subscribe((action) => {
-      if (action.name !== BUILTIN_ACTIONS.resetDraft)
-        return this.#execute(action);
-    });
+    const events = surface.onAction.subscribe((action) =>
+      this.#execute(action),
+    );
     this.#signal.addEventListener("abort", () => events.unsubscribe(), {
       once: true,
     });
@@ -205,13 +204,18 @@ export class InteractionController {
     });
   }
 
-  async #execute({ name, surfaceId, context }: ActionPayload): Promise<void> {
+  async #execute({
+    name,
+    surfaceId,
+    context,
+    userMessage: message,
+  }: ActionPayload): Promise<void> {
     if (this.blocked) return;
     await this.#guard(async () => {
       if (surfaceId !== this.#surface.id)
         throw new Error("genui: action belongs to another surface");
       validateContentCapacity(context);
-      if (name !== BUILTIN_ACTIONS.followup) {
+      if (name !== FOLLOWUP) {
         // Snapshot the input before confirmation without stripping Frame's exact numbers.
         const input = captureJSONInput(context);
         if (!isJSONObject(input))
@@ -222,7 +226,7 @@ export class InteractionController {
         throw new Error(
           "genui: original conversation interaction is unavailable",
         );
-      const { message, payload } = context;
+      const { payload } = context;
       if (
         typeof message !== "string" ||
         !message.trim() ||
@@ -238,9 +242,9 @@ export class InteractionController {
         limits.followupBytes
       )
         throw new Error("genui: followup exceeds model context capacity");
-      // A query response can contain fields the user never saw. Review the
-      // actual next-turn message before any installed data leaves this block.
-      if (this.#operations?.size) await this.#review({ message, input });
+      // The model's button label need not describe the actual message or
+      // its bound data. Submit exactly the snapshot the reader reviewed.
+      await this.#review({ message, input });
       return submissionOutcome(
         await this.#context.interaction.submit({
           action: message,

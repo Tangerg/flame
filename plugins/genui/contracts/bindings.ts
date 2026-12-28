@@ -2,7 +2,7 @@ import type { ComponentModel, SurfaceModel } from "@a2ui/web_core";
 import { isJSONObject } from "@frame/sdk/json";
 import { fieldValueSchemas } from "./catalog.ts";
 import { InvalidInterface, InterfaceLimit, limits } from "./capacity.ts";
-import { draftListPath, listActions } from "./functions.ts";
+import { draftListPath, listActions, resetDraft } from "./functions.ts";
 import { recordKeys } from "./records.ts";
 import { isDraftPath } from "./surfaceData.ts";
 
@@ -12,8 +12,7 @@ const listWrites = new Set(listActions.map((action) => action.name));
 
 export function listAction(action: unknown) {
   if (!isJSONObject(action) || !isJSONObject(action.functionCall)) return;
-  const fn = action.functionCall;
-  const name = fn["@call"] ?? fn.call;
+  const name = action.functionCall["@call"];
   if (typeof name === "string" && listWrites.has(name)) return name;
 }
 
@@ -100,6 +99,7 @@ export function admitBindings(
     const props = component.properties;
     const field = fieldValueSchemas.get(component.type);
     const list = listAction(props.action);
+    const reset = props.action?.functionCall?.["@call"] === resetDraft.name;
     const path = writePath(component);
     function validDefault(value: unknown) {
       // Only the literal arm of the catalog schema is a valid default.
@@ -113,7 +113,11 @@ export function admitBindings(
       }
       return true;
     }
-    if (field || props.selection || (props.action?.functionCall && !list)) {
+    if (
+      field ||
+      props.selection ||
+      (props.action?.functionCall && !list && !reset)
+    ) {
       if (typeof path !== "string" || !path || path === ".")
         throw new InvalidBinding("expected an editable field");
       if (path.startsWith("/")) {
@@ -151,6 +155,7 @@ export function admitBindings(
     const complete =
       !waiting?.has(id) &&
       !list &&
+      !reset &&
       (!props.child ||
         (graph.has(props.child) &&
           !waiting?.has(props.child) &&

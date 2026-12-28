@@ -409,6 +409,16 @@ captured link:
   In `validation&stream` open the dialog and edit its note before closing
   the block. In `stream`, toggle Checklist, then collapse and reopen
   Before purchasing while the rest of the view arrives.
+- In `registration&stream&lines`, change Workshop seats to 3 and check
+  that Materials shows 24 credits. Keep typing as the form closes.
+  Inspect the accessibility tree at Contact name. Its required error
+  should be described once, then disappear as the name becomes valid.
+  Tab past the note while it is hidden. Enable it and enter a note.
+  Review the resolved name, count and note. Cancel and change the name
+  before opening the review again. Start over restores two seats, clears
+  errors from unfinished input and hides the note. It sends nothing.
+  Check `invalid-button-group`, `invalid-drawing`, `invalid-followup`,
+  `invalid-payload` and `invalid-reset` show source without a live action.
 - In `decimal&stream` close the block, copy the live sentence and verify
   that three uses cost exactly 0.3 credits. Both the change and remainder
   are zero. Compare two and four. Clear the input, reset and finish.
@@ -504,7 +514,8 @@ captured link:
   Check that the captured payload includes both the train and the bike.
   Try `&locale=de&font-size=17` on a narrow screen. The standalone A2UI
   page accepts the same eight locale tags as the workspace fixture.
-- Add `&receipt=lost` to `choices` or `scopes`. Submit and press Tab to
+- Add `&receipt=lost` to `choices` or `scopes`. Confirm the reviewed
+  message and data, then press Tab to
   check the result. The first check leaves the same action to try again.
   Edit a field, then check again. The captured submission must still show
   the original values. In `scopes`, submit South and check that only that

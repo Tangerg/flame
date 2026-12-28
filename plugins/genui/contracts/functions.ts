@@ -12,7 +12,7 @@ import {
 import { equalJSON, isJSONObject } from "@frame/sdk/json";
 import { z } from "zod3";
 import { fieldPath, isDraftPath, jsonResult } from "./surfaceData.ts";
-import { groupValidation, hasUnfinishedEdit } from "./validation.ts";
+import { groupValidation, hasUnfinishedEdit, restoreDraft } from "./form.ts";
 import { validateContentCapacity } from "./capacity.ts";
 import { recordKeys } from "./records.ts";
 import {
@@ -174,7 +174,23 @@ export const listActions = [
   ),
 ];
 
+export const resetDraft = createFunctionImplementation(
+  {
+    ...action,
+    name: "resetDraft",
+    description:
+      "Restore this form's final default values and discard unfinished edits.",
+    schema: z.object({}).strict(),
+  },
+  (_, context) => {
+    if (!context.isActionExecution)
+      throw new A2uiExpressionError("reset requires a button action");
+    restoreDraft(context.dataModel);
+  },
+);
+
 export const localActions = [
+  resetDraft,
   ...listActions,
   createFunctionImplementation(
     {
