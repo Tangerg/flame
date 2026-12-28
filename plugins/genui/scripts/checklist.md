@@ -29,8 +29,8 @@ count = aggregate($/draft/tasks,"count")
 doneCount = aggregate($/draft/tasks,"count","done")
 progress = ProgressIndicator("Completed", doneCount, max=count)
 moves = ButtonGroup([up, down], "Move task")
-up = Button(Text("Move up"), "borderless", move("/draft/tasks", $id, "up"), disabled=equals(@index(),0))
-down = Button(Text("Move down"), "borderless", move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))
+up = Button(Text("Move up"), variant="borderless", action=move("/draft/tasks", $id, "up"), disabled=equals(@index(),0))
+down = Button(Text("Move down"), variant="borderless", action=move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))
 ```
 
 Use `append("/draft/tasks",{label:"New task",done:false})` or

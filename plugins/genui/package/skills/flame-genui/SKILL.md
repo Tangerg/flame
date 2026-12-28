@@ -41,7 +41,8 @@ duration = Metric("Class time",multiply($/draft/n,45),"min")
 ```
 
 - Define each name once. Reach every component from root. Only components
-  go in child lists. Inline short labels like `Button(Text("Reset"),action=resetDraft())`.
+  go in child lists. Always name the button action, as in
+  `Button(Text("Reset"),action=resetDraft())`. The second slot is the variant.
   Use named controls for checks and keep large views out of the root line.
   Linked results share a fence. Independent fences start fresh with their own root.
 - Where marked `bind value`, pass an editable path like `$/draft/n`, never
