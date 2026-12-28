@@ -1,29 +1,22 @@
-import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
-import { LiteralBlock, useCopy } from "@flame/ui";
+import { CopyButton, Disclosure, LiteralBlock } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { space } from "@flame/ui/tokens.stylex";
-import { TextButton } from "@/ui/atoms/text-button";
-const styles = stylex.create({
-  root: { display: "flex", minWidth: 0, flexDirection: "column", gap: space.s2 },
-  actions: { display: "flex", flexWrap: "wrap", gap: space.s3 },
-});
 
 export function FailureDetails({ diagnostics }: { diagnostics: string }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const copy = useCopy(diagnostics, t("startup.failed.copy"));
+  const label = t("plugins.renderFailed.details");
   return (
-    <div {...stylex.props(styles.root)}>
-      <div {...stylex.props(styles.actions)}>
-        <TextButton tone="muted" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-          {t("plugins.renderFailed.details")}
-        </TextButton>
-        <TextButton tone="muted" onClick={() => void copy()}>
-          {t("startup.failed.copy")}
-        </TextButton>
-      </div>
-      {open && <LiteralBlock label={t("plugins.renderFailed.details")} text={diagnostics} />}
-    </div>
+    <Disclosure
+      summary={label}
+      actions={
+        <CopyButton
+          showLabel
+          material={diagnostics}
+          label={t("startup.failed.copy")}
+          copiedLabel={t("common.copied")}
+        />
+      }
+    >
+      <LiteralBlock label={label} text={diagnostics} />
+    </Disclosure>
   );
 }

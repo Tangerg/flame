@@ -22,8 +22,6 @@ const slots = disclosureVariants();
 const DETAIL =
   ":is([data-slot='disclosure-body'] *, [data-slot='request'] *, [data-slot='record-list'] > * > :not(:first-child) > *)";
 
-// HeroUI leaves the heading and trigger unstyled for a Button to fill; its end-aligned indicator
-// implies the row these lay out, with any heading actions after the trigger.
 const styles = stylex.create({
   // What is said between the heading and the content stands clear of both.
   root: {
@@ -31,6 +29,22 @@ const styles = stylex.create({
       default: null,
       ":where(*) > [data-slot='notice']": space.s2,
     },
+  },
+  bar: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: layout.controlGap,
+  },
+  lead: { flex: "1 1 12rem" },
+  actions: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: layout.controlGap,
+    marginInlineStart: "auto",
+    minWidth: 0,
   },
   heading: {
     display: "flex",
@@ -46,8 +60,7 @@ const styles = stylex.create({
   },
   trigger: {
     display: "flex",
-    // Below this the actions move under the text instead of crushing it.
-    flex: "1 1 12rem",
+    flex: 1,
     alignItems: "center",
     gap: space.s2,
     minWidth: 0,
@@ -83,16 +96,26 @@ export type DisclosureProps = ComponentPropsWithRef<
   (
     | {
         summary: Exclude<ReactNode, undefined>;
+        actions?: ReactNode;
+        notice?: ReactNode;
         keepMounted?: boolean;
         triggerRef?: Ref<HTMLButtonElement>;
       }
-    | { summary?: never; keepMounted?: never; triggerRef?: never }
+    | {
+        summary?: never;
+        actions?: never;
+        notice?: never;
+        keepMounted?: never;
+        triggerRef?: never;
+      }
   );
 
 // HeroUI marks expansion on the parts it styles; Base UI's Root owns it, so the root mirrors
 // its state for the indicator and content.
 function DisclosureRoot({
   summary,
+  actions,
+  notice,
   triggerRef,
   keepMounted,
   children,
@@ -124,12 +147,18 @@ function DisclosureRoot({
           children
         ) : (
           <>
-            <DisclosureHeading>
-              <DisclosureTrigger ref={triggerRef}>
-                {summary}
-                <DisclosureIndicator />
-              </DisclosureTrigger>
-            </DisclosureHeading>
+            <div {...stylex.props(styles.bar)}>
+              <DisclosureHeading {...stylex.props(styles.lead)}>
+                <DisclosureTrigger ref={triggerRef}>
+                  {summary}
+                  <DisclosureIndicator />
+                </DisclosureTrigger>
+              </DisclosureHeading>
+              {actions && (
+                <div {...stylex.props(styles.actions)}>{actions}</div>
+              )}
+            </div>
+            {notice}
             <DisclosureContent keepMounted={keepMounted}>
               <DisclosureBody>{children}</DisclosureBody>
             </DisclosureContent>

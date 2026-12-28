@@ -117,10 +117,10 @@ promise settles.
 | Hold the place of what is being read           | `SkeletonForm`, `SkeletonList`, `SkeletonText`, `TranscriptLoading`, or shapes in one `SkeletonGroup` | The words read aloud, and showing the last value instead once there is one              |
 | Browse pictures                                | `TileGrid` with a `Tile` per picture, `unframed` for artwork that stands on its own                   | Preview trigger, caption and commands                                                   |
 | Navigate to a record                           | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
-| Read a record in place                         | `ListRow` and `Disclosure`, with a `RecordSummary` in the trigger                                     | Expanded content and any retained editor state                                          |
+| Read a record in place                         | `ListRow` with a `RecordDisclosure`                                                                   | Expanded content and any retained editor state                                          |
 | Show how things stand without leaving the page | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end            | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
-| Look back on what happened                     | `DaySections` with `RecordEntry` or `Disclosure`                                                      | The records in their order and how earlier ones are reached                             |
+| Look back on what happened                     | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
 | Edit numbers by row and column                 | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Compare records                                | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Read long content                              | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
@@ -545,7 +545,7 @@ focus when more appear, even across day headings. Omit `step` to show
 everything on the first press.
 
 In a history, `DaySections` lists the records under the days they happened on.
-The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordSummary`
+The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordDisclosure`
 to show the clock at the end of the title line. The day and clock both come
 from `at`. Set `precision="second"` for events close together. Elsewhere
 `formatMoment` includes the date unless that is today. Write how long it took
@@ -553,11 +553,18 @@ with `formatDuration`. When a row with an `icon` opens in place, wrap
 what it opens in `<RecordGroup underTitle>`. The icons then mark where each
 record starts.
 
+For a record that opens in place, use `RecordDisclosure`. It takes the
+same title, description, time and status as `RecordEntry`. Put switches
+and menus in `actions` and place feedback in `notice` so both remain
+available while the body is closed. A focused notice action that leaves
+hands focus back to the record unless it has a destination of its own.
+
 Give a `Disclosure` its `summary` and put what it opens in its children.
+The optional `actions` sit beside the heading and wrap together.
 Use `keepMounted` to retain an editor or a reading position while it is closed.
 Use `triggerRef` to bring the heading into focus from a link or action.
-Compose the parts when the heading also holds actions or the trigger needs its
-own props. In that case, pass `keepMounted` to `Disclosure.Content`.
+Compose the parts for a custom trigger. In that case, pass `keepMounted`
+to `Disclosure.Content`.
 A `Disclosure` among the content of another, or below the text of a record,
 reads as a detail of it, so what is rarely needed can wait there.
 

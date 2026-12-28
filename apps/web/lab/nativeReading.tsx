@@ -64,18 +64,8 @@ function Acceptance() {
             Record native command
           </Button>
           <p role="status">Recorded native commands: {commands}</p>
-          <Disclosure>
-            <Disclosure.Heading>
-              <Disclosure.Trigger>
-                Native disclosure
-                <Disclosure.Indicator />
-              </Disclosure.Trigger>
-            </Disclosure.Heading>
-            <Disclosure.Content>
-              <Disclosure.Body>
-                <Input aria-label="Disclosure note" defaultValue="Retained disclosure draft" />
-              </Disclosure.Body>
-            </Disclosure.Content>
+          <Disclosure summary="Native disclosure">
+            <Input aria-label="Disclosure note" defaultValue="Retained disclosure draft" />
           </Disclosure>
           <CodeBlock label="Native code reader" language="typescript" labels={labels}>
             {source}

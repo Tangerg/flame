@@ -828,14 +828,14 @@ export const foundationStories: readonly LabStory[] = [
     panel: "foundation",
     title: { en: "Disclosure", "zh-CN": "折叠内容 Disclosure" },
     summary: {
-      en: "Compare plain and row disclosure; the retained variant preserves the nested draft.",
-      "zh-CN": "对照普通与列表行样式；保留模式在折叠后保存内层草稿。",
+      en: "Read details in place, retain a draft or copy a value while collapsed.",
+      "zh-CN": "就地展开详情，保留草稿，或在收起时复制内容。",
     },
     group: groups.overlays,
     source: "packages/ui/src/disclosure.tsx",
     width: CONTROL_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.plain, views.row, views.retained],
+    variants: [views.plain, views.row, views.retained, views.copy],
     load: () =>
       import("./foundationOverlays").then((module) => ({ default: module.DisclosureExample })),
   },
@@ -1027,6 +1027,23 @@ export const foundationStories: readonly LabStory[] = [
     variants: [views.scrolling, views.noMatches],
     load: () =>
       import("./foundationLists").then((module) => ({ default: module.SearchListExample })),
+  },
+  {
+    id: "record-disclosure",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RecordDisclosure", "zh-CN": "可展开的记录 RecordDisclosure" },
+    summary: {
+      en: "Read an entry in place. Use its actions or retry without opening it.",
+      "zh-CN": "就地展开正文，收起时仍可使用行尾操作或重试。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/record-disclosure.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.row, views.menu, views.retry],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.RecordDisclosureExample })),
   },
   {
     id: "record-entry",

@@ -242,6 +242,10 @@ export {
   type RequestCardHandle,
 } from "./request-card";
 export { DaySections } from "./day-sections";
+export {
+  RecordDisclosure,
+  type RecordDisclosureProps,
+} from "./record-disclosure";
 export { RecordEntry, type RecordEntryProps } from "./record-entry";
 export {
   FormRow,

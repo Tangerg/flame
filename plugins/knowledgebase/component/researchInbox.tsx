@@ -7,18 +7,16 @@ import {
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
-  Disclosure,
   ListRow,
   Metadata,
   Notice,
   PageLinks,
   PanelSection,
-  RecordButton,
+  RecordDisclosure,
   RecordEntry,
   RecordExcerpt,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
 } from "@flame/ui";
 import { addressText, recordKey, RESEARCH_VIEW, type Opened } from "./address";
 import { useOperations } from "./operations";
@@ -205,53 +203,43 @@ function ProjectReviews({
       (sum, { pages }) => sum + (pages?.length ?? 1),
       0,
     );
-    const summary = (
-      <RecordSummary
-        title={<bdi>{name}</bdi>}
-        status={
-          <RecordMeta>
-            {notices.length > 0 && (
-              <RecordMeta tone="warning">
-                {t("inboxReview", { count })}
-              </RecordMeta>
-            )}
-            {paused && (
-              <RecordMeta tone="warning">{t("inboxPaused")}</RecordMeta>
-            )}
-            {review &&
-              !notices.length &&
-              !problems.length &&
-              paused === false &&
-              t("inboxClear")}
-          </RecordMeta>
-        }
-        description={
-          problems.length ? (
+    const summary = {
+      title: <bdi>{name}</bdi>,
+      status: (
+        <RecordMeta>
+          {notices.length > 0 && (
             <RecordMeta tone="warning">
-              {problems.map((problem) => (
-                <span key={problem}>{problem}</span>
-              ))}
+              {t("inboxReview", { count })}
             </RecordMeta>
-          ) : undefined
-        }
-      />
-    );
+          )}
+          {paused && <RecordMeta tone="warning">{t("inboxPaused")}</RecordMeta>}
+          {review &&
+            !notices.length &&
+            !problems.length &&
+            paused === false &&
+            t("inboxClear")}
+        </RecordMeta>
+      ),
+      description: problems.length ? (
+        <RecordMeta tone="warning">
+          {problems.map((problem) => (
+            <span key={problem}>{problem}</span>
+          ))}
+        </RecordMeta>
+      ) : undefined,
+    };
     if (!notices.length)
       return (
-        <RecordButton
+        <RecordEntry
           key={id}
-
+          {...summary}
           disabled={!context.views}
-          onClick={({ currentTarget }) =>
-            context.views?.open(RESEARCH_VIEW, id, currentTarget)
-          }
-        >
-          {summary}
-        </RecordButton>
+          onOpen={(row) => context.views?.open(RESEARCH_VIEW, id, row)}
+        />
       );
     return (
       <ListRow key={id}>
-        <Disclosure summary={summary}>
+        <RecordDisclosure {...summary}>
           <RecordGroup variant="list">
             {notices.map((item) => (
               <ReviewRow
@@ -264,7 +252,7 @@ function ProjectReviews({
               />
             ))}
           </RecordGroup>
-        </Disclosure>
+        </RecordDisclosure>
       </ListRow>
     );
   });

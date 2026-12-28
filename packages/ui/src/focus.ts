@@ -94,20 +94,22 @@ function firstPresented(places: readonly HTMLElement[]) {
       candidate.checkVisibility({ visibilityProperty: true }),
   );
   if (place?.matches(RECORD)) {
-    const button = place.querySelector<HTMLElement>(
-      ':scope > [data-slot="record-button"]',
-    );
+    const disclosure = place.matches("[data-record-disclosure]")
+      ? place
+      : place.querySelector(":scope > [data-record-disclosure]");
+    const button = disclosure
+      ? disclosure.querySelector<HTMLElement>(
+          '[data-slot="disclosure-trigger"]',
+        )
+      : place.querySelector<HTMLElement>(
+          ':scope > [data-slot="record-button"]',
+        );
     if (availableFocusTarget(button)) return button;
   }
   if (place && place.tabIndex < 0) place.tabIndex = -1;
   return place;
 }
 
-/**
- * The ref of a record. One that is taken away with the focus in it leaves the
- * focus to the next record, not to a control of it, so that the record is read
- * before anything is done with it.
- */
 export function bequeathFocus(record: HTMLElement | null) {
   if (!record) return;
   return () => {

@@ -11,7 +11,6 @@ import { ArrowUpRight } from "@flame/icons/react";
 import {
   DaySections,
   useMoreRows,
-  Disclosure,
   Facts,
   Icon,
   Metadata,
@@ -19,7 +18,7 @@ import {
   RecordBody,
   RecordGroup,
   RecordMeta,
-  RecordSummary,
+  RecordDisclosure,
   Tooltip,
   vocab,
   type Tone,
@@ -147,30 +146,27 @@ function ObservationRow({
     refusal ??
     (run?.outcome?.kind === "failed" ? run.outcome.problem : undefined);
   return (
-    <Disclosure>
-      <Disclosure.Heading>
-        <Disclosure.Trigger ref={triggerRef}>
-          <RecordSummary
-            title={
-              kind === "resync"
-                ? t("history.resync")
-                : others
-                  ? t("history.paths", { path: firstPath, count: others })
-                  : firstPath
-            }
-            status={
-              state &&
-              state !== "completed" && (
-                <RecordMeta tone={NEEDS_A_LOOK[state]}>
-                  {t(`run.${state}`)}
-                </RecordMeta>
-              )
-            }
-            time={time}
-          />
-          <Disclosure.Indicator />
-        </Disclosure.Trigger>
-        {open && leadsElsewhere && (
+    <RecordDisclosure
+      triggerRef={triggerRef}
+      title={
+        kind === "resync"
+          ? t("history.resync")
+          : others
+            ? t("history.paths", { path: firstPath, count: others })
+            : firstPath
+      }
+      status={
+        state &&
+        state !== "completed" && (
+          <RecordMeta tone={NEEDS_A_LOOK[state]}>
+            {t(`run.${state}`)}
+          </RecordMeta>
+        )
+      }
+      time={time}
+      actions={
+        open &&
+        leadsElsewhere && (
           <Tooltip.Button
             aria-label={t("common.openSession")}
             variant="ghost"
@@ -180,21 +176,18 @@ function ObservationRow({
           >
             <Icon glyph={ArrowUpRight} />
           </Tooltip.Button>
-        )}
-      </Disclosure.Heading>
-      {failure && <Notice status="warning">{failure.text}</Notice>}
-      <Disclosure.Content>
-        <Disclosure.Body>
-          <Capture
-            t={t}
-            operations={operations}
-            id={id}
-            title={title}
-            problem={problem && problemText(problem, t)}
-          />
-        </Disclosure.Body>
-      </Disclosure.Content>
-    </Disclosure>
+        )
+      }
+      notice={failure && <Notice status="warning">{failure.text}</Notice>}
+    >
+      <Capture
+        t={t}
+        operations={operations}
+        id={id}
+        title={title}
+        problem={problem && problemText(problem, t)}
+      />
+    </RecordDisclosure>
   );
 }
 

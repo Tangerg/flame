@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -121,6 +121,16 @@ const times = [new Date(2026, 4, 6, 19, 5, 37), new Date(2026, 4, 6, 8, 55, 11),
 const history = precision => renderToStaticMarkup(h(DaySections,
   { records: times, at: instant => instant, locale: 'en-GB', precision },
   (instant, time) => h(RecordEntry, { key: instant, recordId: instant, title: 'Reading', time, onOpen() {} })));
+const expandable = open => renderToStaticMarkup(h(RecordDisclosure, {
+  title: 'River', time: '05:45', defaultOpen: open,
+  actions: h('button', {type:'button'}, 'Watch'),
+  notice: h('p', null, 'Offline')
+}, 'Recorded text'));
+const closed = expandable(false);
+assert.ok(closed.includes('data-record-disclosure=""'));
+assert.match(closed, /aria-expanded="false".*River.*05:45.*<[/]button>.*<[/]h3>.*Watch.*Offline/);
+assert.doesNotMatch(closed, /Recorded text/);
+assert.match(expandable(true), /aria-expanded="true".*Offline.*Recorded text/);
 const minutes = history();
 assert.equal(minutes.split('data-slot="record-list"').length - 1, 2);
 assert.equal(minutes.split('data-record-id=').length - 1, times.length);
