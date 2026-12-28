@@ -16,6 +16,7 @@ import {
   createSidecarClient,
   mutationSettlementIsUnknown,
   type FlameClient,
+  type SessionId,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
@@ -54,6 +55,7 @@ import {
 } from "./fakeProvider";
 import {
   awaitRun,
+  awaitSession,
   currentPlan,
   nextSingleSessionChange,
   watchGoal,
@@ -82,6 +84,19 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
   const fixture = useRuntimeFixture("recovery", {
     packages: ["goals", "memory", "plans", "providers", "schedules", "skills"],
   });
+  async function expectOneCompletedTurn(sessionId: SessionId) {
+    const finished = await awaitSession(
+      fixture.client,
+      sessionId,
+      "the first turn to finish",
+      (view) => view.items.runs.find((run) => run.status === "finished"),
+    );
+    const { items } = await fixture.client.runs.list({ sessionId });
+    expect(items).toMatchObject([
+      { id: finished.id, status: "finished", outcome: { kind: "completed" } },
+    ]);
+  }
+
   const selectCompaction = async () => {
     const plans = await fixture.packageNamed("flame.plans");
     const role = "flame.compaction.v1";
@@ -506,11 +521,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       const next = asSessionId(await within(shown.promise, "the message sent from another folder"));
       sessions.push(next);
       stopPage();
-      await expect
-        .poll(async () =>
-          (await fixture.client.runs.list({ sessionId: next })).items.map(({ status }) => status),
-        )
-        .toEqual(["finished"]);
+      await expectOneCompletedTurn(next);
       expect((await fixture.client.sessions.get(next)).card.session).toMatchObject({
         projectId: project.id,
         workspaceId: fixture.workspaceId,
@@ -568,11 +579,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       sendWebInput(web, composer);
       const sessionId = asSessionId(await within(shown.promise, "the repeated first message"));
       stopPage();
-      await expect
-        .poll(async () =>
-          (await fixture.client.runs.list({ sessionId })).items.map(({ status }) => status),
-        )
-        .toEqual(["finished"]);
+      await expectOneCompletedTurn(sessionId);
       expect(composer.access.captureSubmission().draft.hasInput).toBe(false);
 
       const summaries = await readRuntimeSessionSummaries(client, undefined);
