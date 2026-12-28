@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,7 +15,9 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
+	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -114,6 +117,93 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		!strings.HasPrefix(history[0].Text(), "[Earlier conversation summary]") ||
 		history[len(history)-1].Text() != "long Run completed after compaction" {
 		t.Fatalf("durable history was not compacted in place: %#v", history)
+	}
+}
+
+func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
+	home := disttest.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	ctx := t.Context()
+	const summary = "The build completed."
+	launch := shellCall("printf built", true)
+	launch.ID = "build"
+	var last atomic.Pointer[chat.Request]
+	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
+		if isCompactionRequest(request) {
+			return completedTextResponse(summary), nil
+		}
+		last.Store(request)
+		if requestContainsText(request, summary) {
+			return completedTextResponse("Checked retained commands."), nil
+		}
+		if toolResultNamed(request, launch.Name) != nil {
+			return completedTextResponse(strings.Repeat(modelContextPressurePayload, 10)), nil
+		}
+		return toolCallResponse(deferredToolCall(request, "find-shell", launch)), nil
+	})
+	host, api, stores := openLongContextRuntime(t, model)
+	activateContinuityCompaction(t, host)
+	if err := stores.ApprovalModes.SetDefaultMode(ctx, approval.ModeYolo); err != nil {
+		t.Fatal(err)
+	}
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, api, home), Title: "Build log",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(input string) *chat.Request {
+		t.Helper()
+		started, changes, err := api.startObserved(ctx, session.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: input}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		info := awaitBoundary(t, changes, input).Info
+		if info.LastRootID != started.RunID || info.LastRootOutcome == nil || info.LastRootOutcome.Kind != runoutcome.Completed {
+			t.Fatalf("%s: %s", input, generatedJSON(t, info.LastRootOutcome))
+		}
+		return last.Load()
+	}
+	buildLog := func() protocol.Shell {
+		t.Helper()
+		page, err := api.query[*protocol.Page[protocol.Shell]](ctx, "shells.list", protocol.ListShellsRequest{SessionID: session.ID})
+		if err != nil || len(page.Data) != 1 {
+			t.Fatalf("retained build log = %+v, %v", page, err)
+		}
+		return page.Data[0]
+	}
+	marker := executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextRetainedShells)
+	first := run("Build and give a detailed report.")
+	log := buildLog()
+	if !requestContainsText(first, marker) {
+		t.Fatal("the build request did not see its retained output")
+	}
+	key := protocol.ShellKey{SessionID: session.ID, ShellID: log.ID}
+	stream := host.Endpoint().Invoke(ctx, "shells.watch", protocol.WatchShellRequest{ShellKey: key}, protocol.CommandOptions{})
+	_, events, err := stream.Stream[*protocol.ShellStart, protocol.ShellEvent]("shells.watch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, err := range events {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	compacted := run("Which build logs can I read?")
+	history, tail := splitRuntimeTail(compacted.Messages)
+	if !messagesContainText(history, summary) || messagesContainText(history, marker) {
+		t.Fatal("the compacted history must contain the summary without the live shell list")
+	}
+	if !messagesContainText(tail, marker) || !messagesContainText(tail, log.ID) || !messagesContainText(tail, log.Title) {
+		t.Fatalf("the request tail lost the retained build log %q", log.ID)
+	}
+	if _, err := api.command[*protocol.Removed](ctx, "shells.release", protocol.ReleaseShellRequest{
+		ShellKey: key, Version: buildLog().Version,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if current := run("Check the build logs again."); requestContainsText(current, marker) {
+		t.Fatalf("the request still advertises released output %q", log.ID)
 	}
 }
 

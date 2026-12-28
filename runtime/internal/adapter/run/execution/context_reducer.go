@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/sdk/go/model"
 
@@ -23,33 +22,27 @@ const rootOpeningMessageCount = 1
 
 type interactionModelContextReducer struct {
 	compactor    ModelContextCompactor
-	state        interactionModelContextState
+	composer     *WorkingContextComposer
 	session      *interactionSession
-	start        runs.RootExecutionStart
 	instructions corechat.Message
 	catalog      []corechat.Message
 	rebind       func([]corechat.Message) error
-	counter      modelContextInputTokenCounter
 }
 
 func newInteractionModelContextReducer(
 	compactor ModelContextCompactor,
-	state interactionModelContextState,
+	composer *WorkingContextComposer,
 	session *interactionSession,
-	start runs.RootExecutionStart,
 	instructions corechat.Message,
 	manifest toolset.Manifest,
-	counter modelContextInputTokenCounter,
 ) *interactionModelContextReducer {
 	return &interactionModelContextReducer{
 		compactor:    compactor,
-		state:        state,
+		composer:     composer,
 		session:      session,
-		start:        start,
 		instructions: instructions,
 		catalog:      deferredCatalogMessage(manifest),
 		rebind:       manifest.RebindDisclosures,
-		counter:      counter,
 	}
 }
 
@@ -120,7 +113,7 @@ func (i *interactionModelContextReducer) prepareContextView(ctx context.Context,
 // sends: the history followed by call-only context, after model input plugins.
 func (i *interactionModelContextReducer) compactContext(calling context.Context, preparation interaction.ContextInvocation, invocation modelCallSource, contextView modelRequestContext, candidate []corechat.Message) (interaction.PreparedContext, error) {
 	preCompact := func(ctx context.Context) (bool, error) {
-		return i.session.compactionHook.BeforeCompaction(ctx, i.start.SessionID, i.start.WorkspaceCWD)
+		return i.session.compactionHook.BeforeCompaction(ctx, i.session.start.SessionID, i.session.start.WorkspaceCWD)
 	}
 	calibration := i.session.calibrations.calibration(invocation.effect.Process)
 
@@ -129,13 +122,13 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 	prefix := *contextView.request
 	prefix.Messages = contextView.instructions
 	input := ModelContextCompactionInput{
-		SessionID:   i.start.SessionID,
+		SessionID:   i.session.start.SessionID,
 		Limits:      i.session.selectedChat.TokenLimits(),
 		Prefix:      &prefix,
 		Candidate:   candidate,
 		Trailer:     contextView.tail,
 		Calibration: calibration,
-		Counter:     i.counter,
+		Counter:     i.session.selectedChat.Counter(),
 		PreCompact:  preCompact,
 	}
 	if len(i.session.composition.Inputs) > 0 {
@@ -251,10 +244,9 @@ func invocationCompaction(invocation modelCallSource, input ModelContextCompacti
 	return newTransientModelContextCompaction(input)
 }
 
-// The tail is not adopted context, so a Plan or Goal change never rewrites an
-// earlier message of the cached prefix.
+// The tail belongs to this request. Changes to session state leave the cached prefix intact.
 func (i *interactionModelContextReducer) tail(ctx context.Context) ([]corechat.Message, error) {
-	state, err := i.state.CurrentSessionState(ctx, i.start.SessionID)
+	state, err := i.composer.currentSessionState(ctx, i.session.start.SessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +285,7 @@ func (i *interactionModelContextReducer) prepareInput(calling context.Context, r
 	if len(i.session.composition.Inputs) == 0 {
 		return request, i.session.selectedChat.AdmitInput(request)
 	}
-	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.composition.Inputs, i.start.ModelSelection, request)
+	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.composition.Inputs, i.session.start.ModelSelection, request)
 	if err != nil {
 		return nil, err
 	}

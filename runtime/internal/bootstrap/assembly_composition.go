@@ -208,6 +208,7 @@ func buildExecutionComposition(
 		Plan:                     cfg.stores.Plan,
 		ApprovalMode:             policy.approvals.Mode,
 		Goal:                     policy.goalReader,
+		Shells:                   toolRuntime.tools.Shells,
 		Hooks:                    hookResolver,
 	})
 	if err != nil {
@@ -231,7 +232,6 @@ func buildExecutionComposition(
 	modelContextCompactor, err := maintenance.NewCompactor(
 		conversation.messages,
 		modelServices.utilityModel,
-		maintenance.NewLiveStateSnapshotter(toolRuntime.tools.Shells),
 		toolRuntime.pluginCalls.CompactionInstructions,
 		maintenance.CompactionPolicyValues{},
 	)
@@ -250,7 +250,7 @@ func buildExecutionComposition(
 		ToolAuthorizer:         toolAuthorizer,
 		ToolHooks:              workingContexts,
 		ModelContextCompactor:  modelContextCompactor,
-		ModelContextState:      workingContexts,
+		WorkingContexts:        workingContexts,
 		CompactionHook:         workingContexts,
 		ToolResolver:           toolRuntime.tools.Resolver,
 		ToolResultOffloadBytes: cfg.toolResultOffloadThreshold,

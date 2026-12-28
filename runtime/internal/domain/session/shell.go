@@ -21,7 +21,6 @@ type ShellOrigin struct {
 type Shell struct {
 	ShellOrigin
 	ID       string
-	Command  string
 	Stopping bool
 	Next     int64
 	Exit     *ShellExit

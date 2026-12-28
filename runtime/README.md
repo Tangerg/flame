@@ -741,6 +741,9 @@ A command started in the background or transferred there after the foreground
 deadline returns its shell ID and the first available output page. A running
 foreground command stays private until Runtime returns a retained handle.
 The model can continue at `next_offset` with `read_shell_output`.
+Each model request lists the Session's retained shell IDs and titles alongside
+its current Goal and Plan. This list stays out of conversation history and
+compaction summaries. Releasing a log removes it from the next request.
 
 Subscribe to the `shells` topic of `runtime.watch` before calling
 `shells.list`. Refresh the affected catalog on invalidation or resync.

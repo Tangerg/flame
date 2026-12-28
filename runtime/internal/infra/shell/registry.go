@@ -123,7 +123,6 @@ type Shell struct {
 	started     time.Time
 	origin      session.ShellOrigin
 	cwd         string
-	command     string
 	done        chan struct{}
 	outputReady chan struct{}
 
@@ -204,7 +203,7 @@ func (s *Registry) Launch(ctx context.Context, origin session.ShellOrigin, cwd, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sh := &Shell{
-		origin: origin, cwd: treeIdentity, command: command,
+		origin: origin, cwd: treeIdentity,
 		done: make(chan struct{}),
 	}
 	if err := s.admitShellLocked(ctx, sh); err != nil {
@@ -334,7 +333,7 @@ func (s *Shell) snapshot() session.Shell {
 }
 
 func (s *Shell) snapshotLocked() session.Shell {
-	return session.Shell{ShellOrigin: s.origin, ID: s.id, Command: s.command, Next: s.logBytes, Stopping: s.stopping, Exit: s.observedExit()}
+	return session.Shell{ShellOrigin: s.origin, ID: s.id, Next: s.logBytes, Stopping: s.stopping, Exit: s.observedExit()}
 }
 
 func (s *Registry) Stop(sessionID, id string) (session.Shell, bool, error) {

@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/identity"
-
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
@@ -86,7 +84,6 @@ func (c *Compactor) CompactModelContext(
 
 	replacement, summary, cutoff, prefixAfter, err := c.materializeModelContextPlan(
 		ctx,
-		request.SessionID(),
 		plan, prefix.Discovery != nil,
 	)
 	if err != nil {
@@ -142,7 +139,6 @@ func newModelContextCounter(request executionadapter.ModelContextCompaction) mod
 
 func (c *Compactor) materializeModelContextPlan(
 	ctx context.Context,
-	sessionID identity.SessionID,
 	plan compactionPlan,
 	nativeDiscovery bool,
 ) (
@@ -162,11 +158,8 @@ func (c *Compactor) materializeModelContextPlan(
 		if err != nil {
 			return nil, "", 0, 0, fmt.Errorf("maintenance: summarize model context: %w", err)
 		}
-		replacement = make([]chat.Message, 0, 2+len(retained)+len(plan.recent))
+		replacement = make([]chat.Message, 0, 1+len(retained)+len(plan.recent))
 		replacement = append(replacement, chat.NewSystemMessage(compactionModelPrefix+summary))
-		if reminder, ok := liveStateReminder(c.liveState(ctx, sessionID)); ok {
-			replacement = append(replacement, reminder)
-		}
 		replacement = append(replacement, retained...)
 		replacement = append(replacement, plan.recent...)
 		return replacement, summary, plan.cutoff, len(replacement) - len(plan.recent), nil

@@ -19,7 +19,6 @@ type Compactor struct {
 	instructions func(context.Context) (string, error)
 	store        compactionStore
 	writer       *modeladapter.UtilityWriter
-	liveState    LiveStateSnapshotter
 	policy       compactionPolicy
 }
 
@@ -41,22 +40,21 @@ type compactionPlan struct {
 func NewCompactor(
 	store compactionStore,
 	writer *modeladapter.UtilityWriter,
-	liveState LiveStateSnapshotter,
 	instructions func(context.Context) (string, error),
 	values CompactionPolicyValues,
 ) (*Compactor, error) {
 	if lo.IsNil(store) {
 		return nil, errors.New("compactor: conversation store is required")
 	}
-	if writer == nil || liveState == nil || instructions == nil {
-		return nil, errors.New("compactor: utility model, live-state snapshotter and instructions provider are required")
+	if writer == nil || instructions == nil {
+		return nil, errors.New("compactor: utility model and instructions provider are required")
 	}
 	policy, err := newCompactionPolicy(values)
 	if err != nil {
 		return nil, err
 	}
 	return &Compactor{
-		store: store, writer: writer, liveState: liveState,
+		store: store, writer: writer,
 		policy: policy, instructions: instructions,
 	}, nil
 }

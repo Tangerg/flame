@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/planpresentation"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	corechat "github.com/Tangerg/scope/core/chat"
@@ -40,49 +39,42 @@ func environmentPrompt(cwd string, now time.Time) string {
 		"Platform: " + goruntime.GOOS + "/" + goruntime.GOARCH + "\n" +
 		"Today's date: " + now.Format(time.DateOnly) + "\n\n" +
 		"Text inside <flame-context> blocks is added by Flame, not written by the user. " +
-		"These blocks carry the deferred-tools directory and available skill descriptions, reference text from installed plugins, the session's goal and plan, and shells that are still running."
+		"These blocks carry the deferred-tools directory and available skill descriptions, reference text from installed plugins, the session's goal and plan, and shells with retained output."
 }
 
-func (w *WorkingContextComposer) CurrentSessionState(
-	ctx context.Context,
-	sessionID identity.SessionID,
-) ([]corechat.Message, error) {
-	messages := make([]corechat.Message, 0, 2)
-	if !sessionID.IsZero() {
-		current, found, err := w.config.Goal.Current(ctx, sessionID)
-		if err != nil {
-			return nil, fmt.Errorf("execution: load current Session Goal: %w", err)
-		}
-		if found {
-
-			body := "## Autonomous goal\n\nStatus: " + string(current.Status()) + "\nObjective:\n" + current.Objective()
-			message := runtimeContextMessage(RuntimeContextSessionGoal, body)
-			messages = append(messages, message)
-		}
+func (w *WorkingContextComposer) currentSessionState(ctx context.Context, sessionID identity.SessionID) ([]corechat.Message, error) {
+	var messages []corechat.Message
+	current, found, err := w.config.Goal.Current(ctx, sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("execution: load current Session Goal: %w", err)
 	}
-	currentPlan, found, err := w.currentSessionPlan(ctx, sessionID)
+	if found {
+		body := "## Autonomous goal\n\nStatus: " + string(current.Status()) + "\nObjective:\n" + current.Objective()
+		messages = append(messages, runtimeContextMessage(RuntimeContextSessionGoal, body))
+	}
+	plan, found, err := w.currentSessionPlan(ctx, sessionID)
 	if err != nil {
 		return nil, err
 	}
 	if found {
-		messages = append(messages, currentPlan)
+		messages = append(messages, plan)
+	}
+	if shells := w.config.Shells.RetainedForSession(sessionID.String()); len(shells) > 0 {
+		var logs strings.Builder
+		logs.WriteString("These commands still have output available:")
+		for _, sh := range shells {
+			fmt.Fprintf(&logs, "\n- %s: %s", sh.ID, sh.Title)
+		}
+		logs.WriteString("\n\nUse read_shell_output to read a log, stop_shell to stop a running command, and release_shell to release a finished one.")
+		messages = append(messages, runtimeContextMessage(RuntimeContextRetainedShells, logs.String()))
 	}
 	return messages, nil
 }
 
-func (w *WorkingContextComposer) currentSessionPlan(
-	ctx context.Context,
-	sessionID identity.SessionID,
-) (corechat.Message, bool, error) {
-	if sessionID.IsZero() {
-		return corechat.Message{}, false, nil
-	}
+func (w *WorkingContextComposer) currentSessionPlan(ctx context.Context, sessionID identity.SessionID) (corechat.Message, bool, error) {
 	steps, listErr := w.config.Plan.List(ctx, sessionID)
 	if listErr != nil {
 		return corechat.Message{}, false, fmt.Errorf("execution: load current Session Plan: %w", listErr)
-	}
-	if validationErr := plandomain.ValidateSteps(steps); validationErr != nil {
-		return corechat.Message{}, false, fmt.Errorf("execution: current Session Plan is invalid: %w", validationErr)
 	}
 	mode, err := w.config.ApprovalMode(ctx, sessionID)
 	if err != nil {

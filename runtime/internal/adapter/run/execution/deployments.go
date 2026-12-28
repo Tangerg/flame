@@ -79,13 +79,11 @@ func (i *interactionDeploymentSet) delegateTarget(
 func (i *InteractionExecutor) buildInteractionDeployments(
 	ctx context.Context,
 	session *interactionSession,
-	start runs.RootExecutionStart,
 	model *observedInteractionModel,
-	counter modelContextInputTokenCounter,
 	checkpoint *interactionCheckpointState,
 ) (*interactionDeploymentSet, error) {
 	builder, err := i.newInteractionDeploymentBuilder(
-		ctx, session, start, model, counter, checkpoint,
+		ctx, session, model, checkpoint,
 	)
 	if err != nil {
 		return nil, err
@@ -100,9 +98,7 @@ func (i *InteractionExecutor) buildInteractionDeployments(
 type interactionDeploymentBuilder struct {
 	executor     *InteractionExecutor
 	session      *interactionSession
-	start        runs.RootExecutionStart
 	model        *observedInteractionModel
-	counter      modelContextInputTokenCounter
 	maxDepth     uint32
 	instructions corechat.Message
 	deployments  *interactionDeploymentSet
@@ -111,13 +107,12 @@ type interactionDeploymentBuilder struct {
 func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 	ctx context.Context,
 	session *interactionSession,
-	start runs.RootExecutionStart,
 	model *observedInteractionModel,
-	counter modelContextInputTokenCounter,
 	checkpoint *interactionCheckpointState,
 ) (_ *interactionDeploymentBuilder, err error) {
+	start := session.start
 	builder := &interactionDeploymentBuilder{
-		executor: i, session: session, start: start, model: model, counter: counter,
+		executor: i, session: session, model: model,
 		instructions: start.SystemMessage(),
 		deployments: &interactionDeploymentSet{
 			toolGroups:          make(map[domaintool.Group]interactionToolGroup),
@@ -186,8 +181,8 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, err
 	}
 	contextPreparer := newInteractionModelContextReducer(
-		i.executor.config.ModelContextCompactor, i.executor.config.ModelContextState,
-		i.session, i.start, i.instructions, bound.manifest, i.counter,
+		i.executor.config.ModelContextCompactor, i.executor.config.WorkingContexts,
+		i.session, i.instructions, bound.manifest,
 	)
 	config := interaction.Config{
 		Name: definitionName, Description: definitionDescription,
