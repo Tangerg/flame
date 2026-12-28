@@ -751,6 +751,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
   it("opens a JSON import after reconnect and refreshes an existing view on reimport", async () => {
     const title = "Conversation imported before its view mounts";
+    const destination = await fixture.resolveWorkspaceId(
+      await mkdtemp(join(fixture.root, "import-destination-")),
+    );
+    const destinationPath = await fixture.workspacePath(destination);
     const source = await fixture.client.sessions.create({
       title,
       workspaceId: fixture.workspaceId,
@@ -792,7 +796,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     );
     const importOwner = new AbortController();
     const { signal } = importOwner;
-    const importer = createSessionImport(async ({ existingTitle, originals, review }) => {
+    const importer = createSessionImport(async ({ existingTitle, originals, review, folder }) => {
+      expect(folder).toBe(destinationPath);
+      expect(review.workspaceId).toBe(destination);
       expect(existingTitle).toBe(review.existing ? title : undefined);
       return originals.length ? { original: originals[0]!.id } : "new";
     });
@@ -803,12 +809,18 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       openSession: (sessionId: string, options?: { refreshHistory?: boolean }) =>
         access.openExistingAgentSession(sessionId, signal, options),
     };
-    const importSession = () =>
-      importer(
+    const importSession = () => {
+      const sessionId = access.getActiveSessionId();
+      return importer(
         importContext,
-        { signal, pickTextFile: async () => JSON.stringify(artifact) },
+        {
+          signal,
+          ...(sessionId ? { sessionId } : { draftWorkspaceId: destination }),
+          pickTextFile: async () => JSON.stringify(artifact),
+        },
         (key) => key,
       );
+    };
     const kernel = await startKernel([
       definePlugin({
         name: "flame.test.session-summary-query",
@@ -834,6 +846,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       const generation = web.connection.stream.connectionGeneration();
       if (!generation) throw new Error("the Runtime had no initial connection");
       const importing = importSession();
+      void importing.catch(committed.reject);
       await expect(within(committed.promise, "the import receipt")).resolves.toBe(200);
       web.connection.stream.reportConnectionLoss(generation);
       expect(web.connection.stream.connectionGeneration()).toBeNull();
@@ -849,7 +862,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await expect(fetchAgentSessionSummary(sourceId)).resolves.toMatchObject({
         id: sourceId,
         title,
-        workspace: { path: await fixture.workspacePath(source.card.session.workspaceId) },
+        workspace: { path: destinationPath },
       });
       expect(web.agent.dependencies.view.getSession(sourceId)).toBeUndefined();
       await expect(

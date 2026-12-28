@@ -388,7 +388,7 @@ class ComponentInstance {
     ]);
     const track: HostContext["track"] = (operation) =>
       this.sources.lifetime.track(() => operation(signal));
-    const { captureFocusReturn, captureSessionId, openSession, openRequest } = this.sources;
+    const { agent, captureFocusReturn, openRequest } = this.sources;
     const component = Object.freeze({ ...this.sources.component });
     const runtime = this.sources.runtime;
     const workspace = this.sources.workspace && capturedWorkspace(this.sources.workspace);
@@ -460,9 +460,9 @@ class ComponentInstance {
         const request = options?.request && { ...options.request, sessionId };
         if (request && !openRequest) return Promise.resolve("superseded");
         return track(async (reading) => {
-          const outcome = await openSession(sessionId, reading, options);
+          const outcome = await agent.openExistingAgentSession(sessionId, reading, options);
           if (outcome !== "opened" || !request) return outcome;
-          if (captureSessionId() !== sessionId) return "superseded";
+          if (agent.getActiveSessionId() !== sessionId) return "superseded";
           openRequest?.(request);
           return outcome;
         });
@@ -534,7 +534,7 @@ class ComponentInstance {
         this.sources.lifetime,
         signal,
         component,
-        this.sources.captureSessionId,
+        this.sources.agent,
         this.sources.notificationAccess.messages,
       );
     if (placement !== "clientEffect" && placement !== "sharedClientEffect")
@@ -576,7 +576,7 @@ class ComponentInstance {
         this.sources.lifetime,
         signal,
         component,
-        this.sources.subscribeRootRunSettlements,
+        this.sources.agent.subscribeRootRunSettlements,
       ),
     };
   }
@@ -643,25 +643,19 @@ export function RenderingComponent(
   props: InstalledComponentProps &
     Omit<
       ComponentSources,
-      | "openSession"
+      | "agent"
       | "openRequest"
       | "views"
       | "workspaceAccess"
-      | "captureSessionId"
       | "captureAddReference"
       | "captureFocusReturn"
       | "notificationAccess"
-      | "subscribeRootRunSettlements"
     >,
 ) {
   const locale = useLocale();
   const t = useT();
   const runtimeAccess = useRuntime();
-  const {
-    openExistingAgentSession: openSession,
-    getActiveSessionId: captureSessionId,
-    subscribeRootRunSettlements,
-  } = useAgent();
+  const agent = useAgent();
   const openRequest = useOpenRequest();
   const notificationAccess = useNotifications();
   const workspaceAccess = useOptionalWorkspace();
@@ -717,16 +711,14 @@ export function RenderingComponent(
         component,
         compose,
         saveFile,
-        openSession,
+        agent,
         openRequest,
         views,
         workspaceAccess,
-        captureSessionId,
         captureAddReference,
         captureFocusReturn,
         placement,
         notificationAccess,
-        subscribeRootRunSettlements,
       }),
     [
       views,
@@ -751,14 +743,12 @@ export function RenderingComponent(
       component,
       compose,
       saveFile,
-      openSession,
+      agent,
       openRequest,
-      captureSessionId,
       captureAddReference,
       captureFocusReturn,
       placement,
       notificationAccess,
-      subscribeRootRunSettlements,
     ],
   );
   // What failed for want of a connection gets another try on the next one.
@@ -827,14 +817,18 @@ type ComponentSources = Pick<
   submitInput?: SubmitCapturedAgentInput;
   composer?: ComposerAccess;
   sessionTarget?: CapturedSession;
-  openSession: AgentAccess["openExistingAgentSession"];
+  agent: Pick<
+    AgentAccess,
+    | "getActiveSessionId"
+    | "getDraftPlace"
+    | "openExistingAgentSession"
+    | "subscribeRootRunSettlements"
+  >;
   openRequest: ReturnType<typeof useOpenRequest>;
   views?: ViewNavigation;
-  captureSessionId: () => string | undefined;
   captureAddReference?: ComposerAccess["captureAddReference"];
   captureFocusReturn?: ComposerAccess["captureEditorFocusReturn"];
   notificationAccess: NotificationAccess;
-  subscribeRootRunSettlements: AgentAccess["subscribeRootRunSettlements"];
 };
 
 function WorkspaceComponent(props: InstalledComponentProps) {

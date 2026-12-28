@@ -362,6 +362,8 @@ export interface ClientCommandInput {
 
 export interface ClientCommandInvocation {
   readonly sessionId?: string;
+  /** The folder selected on the new Session page, captured before opening a picker. */
+  readonly draftWorkspaceId?: string;
   readonly signal: AbortSignal;
   readonly initialInput?: ClientCommandInput;
   pickTextFile(accept: string): Promise<string | null>;
@@ -548,7 +550,7 @@ export type WorkbenchContext = Presentation & {
   readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
   // Client effects and transcript searches register commands. IDs belong to
   // the installed component. Dispatch captures the current
-  // Session before asynchronous work; withdrawal refuses new dispatches.
+  // Session or draft folder before asynchronous work; withdrawal refuses new dispatches.
   registerCommand(command: ClientCommand): () => void;
   registerComposerSlashHint(hint: ComposerSlashHint): () => void;
   registerTextSelectionAction(action: TextSelectionAction): () => void;

@@ -50,8 +50,11 @@ renderer leaves portable JSON available.
 
 Use the installed commands in the graphical client or type
 `/export <markdown|archive|trajectory> [filename]` and `/import <path>` in the terminal.
-The client owns local file access and confirmation. Before replacing a
-session the graphical client shows its current title and the incoming title
+The client owns local file access and confirmation. The graphical client
+imports into the active session's folder or the folder selected for a new
+session when the command began. With no folder selected it shows the Runtime's
+default folder for confirmation. Before replacing a session the graphical
+client shows its current title and the incoming title
 if it differs. To check a lost import reply after a component reload, select
 the same archive and workspace against the same store. Checking the earlier
 import preserves later changes.

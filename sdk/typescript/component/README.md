@@ -329,7 +329,10 @@ refusal can invalidate the confirmation before the updated list arrives.
   submit or recover. Never submit a second input for an unknown receipt.
 - Client effects register commands, composer hints, text-selection actions
   and Session reviews through the context. Return the unregister functions
-  on cleanup. `subscribeRootRunSettlements` observes settled Runs.
+  on cleanup. Commands receive the Session ID at dispatch or, on the new
+  Session page, the selected `draftWorkspaceId` if there is one. Use that
+  target even if the user navigates while choosing a file.
+  `subscribeRootRunSettlements` observes settled Runs.
   `notifications` owns system authorization and delivery.
 
 ## Compose installed components
