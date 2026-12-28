@@ -223,6 +223,8 @@ own credentials. A text message holds one line of JSON:
 - The Runtime answers with `response`, which carries the `status` and
   `headers`, and with `end`. The body arrives between them in binary messages,
   each after its four-byte stream number.
+- On graceful shutdown the Runtime ends each open stream before closing
+  the socket with status `1001` (going away).
 
 Every durable command requires a caller-retained key. Generate one key
 per intent with at least 128 random bits (for example, `crypto/rand.Text()`

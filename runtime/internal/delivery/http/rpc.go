@@ -213,7 +213,7 @@ func writeProblem(w http.ResponseWriter, kind error, detail string) {
 	w.Header().Set(headerCacheControl, cacheNoStore)
 	w.Header().Set(headerRevision, protocol.Version)
 	w.WriteHeader(status)
-	if err := json.MarshalWrite(w, problem); err != nil {
+	if err := json.MarshalWrite(w, problem); err != nil && !errors.Is(err, context.Canceled) {
 		slog.Error("write HTTP failure", telemetry.Error(err))
 	}
 }
