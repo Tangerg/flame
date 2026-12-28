@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FileEdit, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EvidenceImage, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -233,6 +233,26 @@ for(const multiple of [false, true]) {
   assert.match(rows[1], /aria-label="ZIP"/);
   assert.ok(html.includes('<strong>Archive</strong>'));
 }
+const changedFiles = Array.from({ length: 7 }, (_, i) => ({path: 'file' + i + '.ts', onOpen() {}}));
+const summaryFiles = files => renderToStaticMarkup(h(FileChanges, {
+  title: 'Changed files', files, moreLabel: count => 'Show ' + count + ' files', review: { label: 'View changes', onOpen() {} }
+}));
+assert.equal(summaryFiles([]), '');
+assert.match(summaryFiles(changedFiles), /View changes.*file3.ts.*Show 3 files/);
+assert.doesNotMatch(summaryFiles(changedFiles), /file4.ts/);
+const fiveFiles = summaryFiles(changedFiles.slice(0,5));
+assert.match(fiveFiles, /file4.ts/);
+assert.equal(fiveFiles.match(/<button [^>]*tabindex="0"/gi)?.length, 6);
+assert.doesNotMatch(summaryFiles([{path: 'gone.ts', status: 'Deleted'}]), /View changes|<button /);
+const fileHits = renderToStaticMarkup(h(FileMatches, {
+  label: 'Results', onOpen() {}, highlight: {words: ['a.b+', ''], ignoreCase: true},
+  hits: [{path: 'speed.ts', line: 5, text: 'code A.b+'}, {path: 'time.ts'}, {path: 'speed.ts', line: 29, text: 'Axbb'}],
+  more: 'More matches'
+}));
+assert.equal(fileHits.match(/<button /g)?.length, 4);
+assert.equal(fileHits.match(/<button [^>]*tabindex="0"/gi)?.length, 1);
+assert.equal(fileHits.match(/<mark /g)?.length, 1);
+assert.match(fileHits, /<mark [^>]*>A[.]b[+]<.mark>.*Axbb.*time.ts.*More matches/);
 const suggestion = renderToStaticMarkup(h(FileResult, {path: 'docs/notes.md'}));
 assert.match(suggestion, /class="sr-only">docs\\/notes.md</);
 const currentFile = 'work/production/current/index.ts';

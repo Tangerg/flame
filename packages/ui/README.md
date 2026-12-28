@@ -84,6 +84,8 @@ promise settles.
 | Find an item                                   | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Filter visible choices                         | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
 | Show a path in order                           | `FilePath`                                                                                            | The exact path and where it appears                                                     |
+| Browse matching filenames and lines            | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
+| Summarize a set of changed files               | `FileChanges`                                                                                         | Counts, available file destinations and review action                                   |
 | Name a file in search results                  | `FileResult`                                                                                          | Path and kind                                                                           |
 | Find a file by its name                        | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Find text on a page                            | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
@@ -305,6 +307,16 @@ list, and the accessible name gives the full path. Use `FileName` when the
 row already has an icon. Pass `FileFilter` an undefined `paths` while idle
 and an empty list for a completed search without matches. A failed search
 offers a retry that returns focus to the query.
+
+Use `FileMatches` to group search hits by path. Supply literal words to
+highlight, even when the search itself accepts expressions. Arrow keys,
+Home and End move between the files and lines in one tab stop. Opening a
+file goes to its first match. Return to the supplied button on close.
+
+Use `FileChanges` to summarize a finished change. Leave `totals` out when
+the counts are incomplete and omit a file's `onOpen` when there is no
+destination. The list reveals the first four files if at least two more
+would remain. For a full directory-aware picker use `DiffFileList`.
 
 `FilePath` keeps the original order. Its compact form gives the filename
 the most room. Use `inspect` in a toolbar to make a clipped path focusable

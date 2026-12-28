@@ -824,6 +824,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationFiles").then((module) => ({ default: module.FileResultExample })),
   },
   {
+    id: "file-matches",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileMatches", "zh-CN": "文件命中行 FileMatches" },
+    summary: {
+      en: "Move through matching files and lines with the arrow keys.",
+      "zh-CN": "用方向键在文件和命中行之间移动，打开对应位置。",
+    },
+    group: groups.files,
+    source: "packages/ui/src/file-matches.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.grouped, views.list, views.scrolling],
+    load: () =>
+      import("./foundationFiles").then((module) => ({ default: module.FileMatchesExample })),
+  },
+  {
+    id: "file-changes",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FileChanges", "zh-CN": "改动摘要 FileChanges" },
+    summary: {
+      en: "Open a changed file, read the totals or reveal the remaining files.",
+      "zh-CN": "查看改动统计，打开单个文件或展开其余文件。",
+    },
+    group: groups.files,
+    source: "packages/ui/src/file-changes.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.oneFile, views.compact],
+    load: () =>
+      import("./foundationReview").then((module) => ({ default: module.FileChangesExample })),
+  },
+  {
     id: "file-filter",
     kind: "component",
     panel: "foundation",

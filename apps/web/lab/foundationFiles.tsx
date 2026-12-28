@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
   EmptyState,
   FileFilter,
+  type FileMatch,
+  FileMatches,
   FilePath,
   FileResult,
   FormField,
   Input,
   ListRow,
+  ReaderDialog,
   RecordButton,
   RecordGroup,
   SearchOverlay,
@@ -121,6 +124,62 @@ export function FileResultExample({ locale, variant, observe }: LabExampleProps)
         </>
       )}
     </div>
+  );
+}
+
+const hits: FileMatch[] = [
+  { path: paths[0]!, line: 9, text: 'export { Selection } from "./selection";' },
+  { path: paths[1]!, line: 35, text: 'expect(current.selection.text).toBe("river");' },
+  {
+    path: paths[0]!,
+    line: 139,
+    text: "return document.getElementById(reader.activeSection)?.ownerDocument.getSelection();",
+  },
+  { path: longPath, line: 21, text: "const range = selection.getRangeAt(0);" },
+];
+
+export function FileMatchesExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [opened, setOpened] = useState<FileMatch>();
+  const origin = useRef<HTMLButtonElement>(null);
+  const scrolling = variant === views.scrolling.id;
+  const results: FileMatch[] =
+    variant === views.list.id
+      ? paths.slice(0, 5).map((path) => ({ path }))
+      : scrolling
+        ? paths
+            .filter((path) => path.endsWith(".ts"))
+            .concat(longPath)
+            .map((path, index) => ({
+              path,
+              line: index + 1,
+              text: "const selection = reader.selection;",
+            }))
+        : hits;
+  return (
+    <>
+      <FileMatches
+        label={copy.fileResults}
+        hits={results}
+        highlight={{ words: ["selection"], ignoreCase: true }}
+        more={scrolling ? copy.filesFirst.replace("{count}", String(results.length)) : undefined}
+        onOpen={(path, line, button) => {
+          origin.current = button;
+          setOpened(results.find((hit) => hit.path === path && hit.line === line));
+          observe("open", line === undefined ? path : `${path}:${line}`);
+        }}
+      />
+      <ReaderDialog
+        open={!!opened}
+        title={opened?.path ?? copy.fileResults}
+        source={opened?.line ? copy.lineNumber.replace("{first}", String(opened.line)) : undefined}
+        finalFocus={origin}
+        onClose={() => setOpened(undefined)}
+        closeLabel={copy.close}
+      >
+        {opened?.text ?? opened?.path}
+      </ReaderDialog>
+    </>
   );
 }
 

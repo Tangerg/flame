@@ -281,6 +281,16 @@ export { Flow, type FlowProps } from "./flow";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
 export {
+  FileChanges,
+  type ChangedFile,
+  type FileChangesProps,
+} from "./file-changes";
+export {
+  FileMatches,
+  type FileMatch,
+  type FileMatchesProps,
+} from "./file-matches";
+export {
   FileEdit,
   type FileEditProps,
   PatchPreview,

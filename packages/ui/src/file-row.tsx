@@ -1,14 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ComponentPropsWithoutRef, type ReactNode } from "react";
-import {
-  ButtonPrimitive,
-  DiffFileTooltip,
-  FileIcon,
-  ReviewPath,
-  vocab,
-  type ReviewFile,
-} from "@flame/ui";
-import { color, motion, radius, space, surface } from "@flame/ui/tokens.stylex";
+import { ButtonPrimitive } from "./button-primitive";
+import { DiffFileTooltip } from "./diff-files";
+import { FileIcon } from "./file-icon";
+import { ReviewCounts, ReviewPath, type ReviewFile } from "./review";
+import { color, motion, radius, space, surface } from "./tokens.stylex";
+import { vocab } from "./vocabulary";
 
 export const fileRow = stylex.create({
   row: {
@@ -36,36 +32,51 @@ export const fileRow = stylex.create({
   },
 });
 
-/** A file on a line of its own, which a press opens when it can. */
-export function AgentFileRow({
-  file,
-  onOpen,
-  children,
-  ...props
-}: Omit<ComponentPropsWithoutRef<"button">, "className" | "style" | "title" | "onClick"> & {
-  file: Pick<ReviewFile, "path" | "previous" | "status">;
-  onOpen?: (origin: HTMLElement) => void;
-  children?: ReactNode;
-}) {
-  const content = (
+export type FileSummary = Pick<
+  ReviewFile,
+  "path" | "previous" | "status" | "added" | "removed"
+>;
+
+export function FileLabel({ file }: { file: FileSummary }) {
+  return (
     <>
-      <FileIcon path={file.path} size="md" {...stylex.props(vocab.muted, vocab.hold)} />
+      <FileIcon
+        path={file.path}
+        size="md"
+        {...stylex.props(vocab.muted, vocab.hold)}
+      />
       <ReviewPath {...file} />
-      {children}
+      <ReviewCounts {...file} />
     </>
   );
+}
+
+export function FileRow({
+  file,
+  onOpen,
+  tabIndex = 0,
+}: {
+  file: FileSummary;
+  onOpen?(origin: HTMLButtonElement): void;
+  tabIndex?: number;
+}) {
   return (
     <DiffFileTooltip file={file}>
       {onOpen ? (
         <ButtonPrimitive
-          {...props}
+          tabIndex={tabIndex}
           onClick={({ currentTarget }) => onOpen(currentTarget)}
           {...stylex.props(fileRow.row, fileRow.action)}
         >
-          {content}
+          <FileLabel file={file} />
         </ButtonPrimitive>
       ) : (
-        <div {...stylex.props(fileRow.row)}>{content}</div>
+        <div
+          tabIndex={file.previous ? 0 : undefined}
+          {...stylex.props(fileRow.row)}
+        >
+          <FileLabel file={file} />
+        </div>
       )}
     </DiffFileTooltip>
   );
