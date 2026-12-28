@@ -25,6 +25,5 @@ export const fr: Record<string, string> = {
   "notify.unconfirmed.title": "{{product}} a terminé l’exécution",
   "notify.unconfirmed.body":
     "Le tour s’est terminé avec un résultat non confirmé.",
-  "settings.failed":
-    "Impossible de mettre à jour les paramètres de notification.",
+  "settings.failed": "Impossible d’enregistrer ce réglage.",
 };

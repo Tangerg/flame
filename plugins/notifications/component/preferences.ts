@@ -44,6 +44,19 @@ export function readPreferences(): Preferences {
   };
 }
 
+export function subscribePreferences(refresh: () => void) {
+  function changed(event: StorageEvent) {
+    if (
+      (event.key === null ||
+        Object.values(records).some(({ key }) => key === event.key)) &&
+      event.storageArea === localStorage
+    )
+      refresh();
+  }
+  window.addEventListener("storage", changed);
+  return () => window.removeEventListener("storage", changed);
+}
+
 export function writePreference(name: keyof Preferences, value: boolean): void {
   if (typeof value !== "boolean")
     throw new Error("Notification preferences require boolean values.");

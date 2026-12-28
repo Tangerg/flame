@@ -1,6 +1,7 @@
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -24,6 +25,7 @@ import { playCompletionChime } from "./chime";
 import { announceSettlement } from "./policy";
 import {
   readPreferences,
+  subscribePreferences,
   writePreference,
   type Preferences,
 } from "./preferences";
@@ -51,6 +53,8 @@ function loadPreferences() {
   }
 }
 
+type Operation = keyof Preferences | "permission" | "preview";
+
 export function NotificationSettings({
   context,
   locale,
@@ -61,23 +65,54 @@ export function NotificationSettings({
     channel.subscribe,
     channel.authorization,
   );
-  const [preferences, setPreferences] = useState(loadPreferences);
-  const [error, setError] = useState<{
-    source: "permission" | "save" | "preview";
-    cause: unknown;
-  }>();
+  const [preferences, setPreferences] =
+    useState<ReturnType<typeof loadPreferences>>();
+  const [failures, setFailures] = useState<
+    Partial<Record<Operation, { cause: unknown }>>
+  >({});
   const [playing, setPlaying] = useState(false);
   const signal = context.signal;
+
+  function report(operation: Operation, failure?: { cause: unknown }) {
+    if (signal.aborted) return;
+    setFailures((current) =>
+      current[operation] === failure
+        ? current
+        : { ...current, [operation]: failure },
+    );
+  }
+
+  function errors(...operations: Operation[]) {
+    return operations
+      .flatMap((operation) => {
+        const failure = failures[operation];
+        if (!failure) return [];
+        const title = t(
+          operation === "preview"
+            ? "settings.previewFailed"
+            : operation === "permission"
+              ? "settings.permissionFailed"
+              : "settings.failed",
+        );
+        return [title, failureText(failure.cause, t, "")];
+      })
+      .filter(Boolean)
+      .join(" ");
+  }
+
+  useLayoutEffect(() => {
+    const refresh = () => setPreferences(loadPreferences());
+    refresh();
+    return subscribePreferences(refresh);
+  }, []);
+
   useEffect(() => {
     const refresh = async () => {
       try {
         await channel.refreshAuthorization();
-        if (!signal.aborted)
-          setError((current) =>
-            current?.source === "permission" ? undefined : current,
-          );
+        report("permission");
       } catch (cause) {
-        if (!signal.aborted) setError({ source: "permission", cause });
+        report("permission", { cause });
       }
     };
     void refresh();
@@ -89,24 +124,20 @@ export function NotificationSettings({
     if (signal.aborted) return;
     try {
       writePreference(name, value);
-      setPreferences((current) =>
-        current.value
-          ? { value: { ...current.value, [name]: value } }
-          : current,
-      );
-      setError((current) => (current?.source === "save" ? undefined : current));
+      setPreferences(loadPreferences());
+      report(name);
     } catch (cause) {
-      setError({ source: "save", cause });
+      report(name, { cause });
     }
   }
 
   async function updateSystemNotifications(value: boolean) {
     if (value && authorization !== "granted") {
-      setError(undefined);
+      report("permission");
       try {
         if ((await channel.requestAuthorization()) !== "granted") return;
       } catch (cause) {
-        if (!signal.aborted) setError({ source: "permission", cause });
+        report("permission", { cause });
         return;
       }
     }
@@ -116,18 +147,17 @@ export function NotificationSettings({
   async function preview() {
     if (playing || signal.aborted) return;
     setPlaying(true);
-    setError((current) =>
-      current?.source === "preview" ? undefined : current,
-    );
+    report("preview");
     try {
       await context.track(playCompletionChime);
     } catch (cause) {
-      if (!signal.aborted) setError({ source: "preview", cause });
+      report("preview", { cause });
     } finally {
       if (!signal.aborted) setPlaying(false);
     }
   }
 
+  if (!preferences) return null;
   if (!preferences.value)
     return (
       <Notice
@@ -145,22 +175,9 @@ export function NotificationSettings({
   const blocked = authorization === "denied" || authorization === "unsupported";
   return (
     <PanelSection title={t("settings.background")}>
-      {error && (
-        <Notice
-          status="danger"
-          title={t(
-            error.source === "preview"
-              ? "settings.previewFailed"
-              : error.source === "permission"
-                ? "settings.permissionFailed"
-                : "settings.failed",
-          )}
-        >
-          {failureText(error.cause, t)}
-        </Notice>
-      )}
       <SettingField
         label={t("settings.notifications")}
+        error={errors("systemNotifications", "permission")}
         description={
           authorization === "granted"
             ? undefined
@@ -175,7 +192,10 @@ export function NotificationSettings({
           onCheckedChange={updateSystemNotifications}
         />
       </SettingField>
-      <SettingGroup label={t("settings.completionSound")}>
+      <SettingGroup
+        label={t("settings.completionSound")}
+        error={errors("completionSound", "preview")}
+      >
         <Switch
           aria-label={t("settings.completionSound")}
           checked={preferences.value.completionSound}

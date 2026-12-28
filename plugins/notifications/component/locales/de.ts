@@ -25,6 +25,5 @@ export const de: Record<string, string> = {
   "notify.canceled.body": "Der Agentenlauf wurde abgebrochen.",
   "notify.unconfirmed.title": "{{product}} hat den Lauf beendet",
   "notify.unconfirmed.body": "Der Durchlauf endete mit unbestätigtem Ergebnis.",
-  "settings.failed":
-    "Die Benachrichtigungseinstellungen konnten nicht aktualisiert werden.",
+  "settings.failed": "Diese Einstellung wurde nicht gespeichert.",
 };

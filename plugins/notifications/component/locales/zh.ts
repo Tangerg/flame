@@ -20,5 +20,5 @@ export const zh: Record<string, string> = {
   "notify.canceled.body": "智能体运行已取消。",
   "notify.unconfirmed.title": "{{product}} 运行已结束",
   "notify.unconfirmed.body": "本轮已结束，结果未确认。",
-  "settings.failed": "无法更新通知设置。",
+  "settings.failed": "此项设置未保存。",
 };

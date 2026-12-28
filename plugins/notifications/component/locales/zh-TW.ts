@@ -20,5 +20,5 @@ export const zhTW: Record<string, string> = {
   "notify.canceled.body": "代理執行已取消。",
   "notify.unconfirmed.title": "{{product}} 執行已結束",
   "notify.unconfirmed.body": "本輪已結束，結果未確認。",
-  "settings.failed": "無法更新通知設定。",
+  "settings.failed": "這項設定未儲存。",
 };

@@ -90,7 +90,9 @@ captured link:
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open and
   close a picture with the keyboard. Use `pane=notifications` to check the
   current permission and preview the chime. Enabling system notifications
-  can request browser permission.
+  can request browser permission. Open a second tab on the same origin,
+  change Completion sound there and check the first tab without reloading.
+  Previewing the sound must leave both switches unchanged.
 - `/lab/fixture.html?fixture=workspace&state=dock-work-inbox` for a pending
   question, three failed or interrupted runs and project reviews. The copied
   report retains the original failure in its history only. Open a run and

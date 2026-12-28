@@ -22,5 +22,5 @@ export const ja: Record<string, string> = {
   "notify.canceled.body": "エージェントの実行はキャンセルされました。",
   "notify.unconfirmed.title": "{{product}} の実行が終了しました",
   "notify.unconfirmed.body": "ターンは終了しました。結果は未確認です。",
-  "settings.failed": "通知設定を更新できませんでした。",
+  "settings.failed": "この設定を保存できませんでした。",
 };

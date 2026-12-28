@@ -8,13 +8,15 @@ notification-click navigation. The package chooses focus policy, copy and sound.
 Both components use the package's one preference boundary. It retains the current
 `flame.completion-sound` and `flame.system-notifications` records, including their
 `{state: {<name>: boolean}, version: 0}` encoding. Sound defaults off and system
-notifications default on. Missing or malformed saved values retain the previous
-default-recovery policy; unexpected storage failures remain failures. Settings
-write only the chosen preference, and settlement handling reads the current
-records. No second in-memory preference store, synchronization or alternative
-storage decoder is installed.
+notifications default on. Missing or malformed records use those defaults.
+Unexpected storage failures remain failures. Settings write only the chosen
+preference. The pane rereads both records after a save, on activation and
+when another window changes either record or clears storage. Settlement
+handling reads those same records directly.
 
 The settings pane offers a retry when stored preferences cannot be read.
+Saving a preference, checking permission and previewing a sound report
+errors at the affected setting. Each operation clears only its own error.
 The system notification switch
 reflects both the saved preference and the current OS authorization. An explicit
 enable action requests authorization in context. Returning to the window
