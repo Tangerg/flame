@@ -72,11 +72,11 @@ func presentDelivery(input sessions.InputRecord) protocol.Delivery {
 	case protocol.InputApplied:
 		delivery.ResolvedAt = input.AppliedAt
 		switch {
-		case input.ResponseRecorded:
+		case input.Evidence == sessions.InputIncluded:
 			delivery.Observation = protocol.ObservationIncluded
-		case input.RootFinishedAt.IsZero():
+		case input.AwaitingResponse():
 			delivery.Observation = protocol.ObservationPending
-		case input.DispatchRecorded:
+		case input.Evidence == sessions.InputDispatched:
 			delivery.Observation = protocol.ObservationUnknown
 		default:
 			delivery.Observation = protocol.ObservationNotIncluded

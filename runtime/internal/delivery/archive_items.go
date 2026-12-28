@@ -287,8 +287,12 @@ func (b blobReader) input(value protocol.InputRecord, r run.Run) (sessions.Input
 	if d.Disposition == protocol.InputApplied {
 		rec.AppliedAt = d.ResolvedAt
 	}
-	rec.ResponseRecorded = d.Observation == protocol.ObservationIncluded
-	rec.DispatchRecorded = rec.ResponseRecorded || d.Observation == protocol.ObservationUnknown
+	switch d.Observation {
+	case protocol.ObservationIncluded:
+		rec.Evidence = sessions.InputIncluded
+	case protocol.ObservationUnknown:
+		rec.Evidence = sessions.InputDispatched
+	}
 	if !equivalentJSON(d, presentDelivery(rec)) {
 		return rec, errors.New("invalid input disposition")
 	}

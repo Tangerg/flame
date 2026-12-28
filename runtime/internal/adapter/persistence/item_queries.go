@@ -80,9 +80,10 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		query += " AND h.item_id IN (SELECT value FROM json_each(?))"
 		args = append(args, wanted)
 	}
-	if f.Open {
-		query += ` AND json_extract(h.payload,'$.status')=? AND h.run_id IN (SELECT run_id FROM runs WHERE session_id=? AND finished_at=0)`
-		args = append(args, transcript.ItemRunning, f.SessionID)
+	if f.Active {
+		query += ` AND h.run_id IN (SELECT run_id FROM runs WHERE session_id=? AND finished_at=0)
+            AND (i.item_id IS NOT NULL OR json_extract(h.payload,'$.status')=? OR json_extract(h.payload,'$.kind')=?)`
+		args = append(args, f.SessionID, transcript.ItemRunning, transcript.QuestionItem)
 	}
 	if !f.RunID.IsZero() {
 		if f.IncludeChildren {
@@ -152,7 +153,7 @@ func readItemRecord(row scanRow) (sessions.ItemRecord, error) {
 	var children string
 	values := []any{&out.Position.Ordinal, &out.Revision, &out.HistoryID, &out.Position.SettledAt}
 	values = append(values, stored.fields()...)
-	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &finished, &input.Outcome, &input.DispatchRecorded, &input.ResponseRecorded, &children, &out.ThroughItemID)
+	values = append(values, &stored.displayBody, &input.Sequence, &accepted, &finished, &input.Outcome, &input.Evidence, &children, &out.ThroughItemID)
 	if err := row.Scan(values...); err != nil {
 		return out, fmt.Errorf("sqlite: scan item record %q: %w", stored.ItemID, err)
 	}

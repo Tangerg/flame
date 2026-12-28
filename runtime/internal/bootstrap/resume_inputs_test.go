@@ -104,6 +104,27 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		}
 		if index == questions-1 {
 			waitForSignal(t, dispatched, "the resumed root to call its model")
+			watching, cancel := context.WithCancel(ctx)
+			defer cancel()
+			view, changes, err := api.subscribe[*protocol.SessionView, protocol.SessionEvent](watching, delivery.SessionsWatch, protocol.WatchSessionRequest{
+				GetSessionSnapshotRequest: protocol.GetSessionSnapshotRequest{SessionID: session.ID, ItemLimit: new(1)},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkAnswers := func(view *protocol.SessionView, want protocol.InputObservation) {
+				t.Helper()
+				var count int
+				for _, item := range view.Items.Data {
+					if d := item.Body.Delivery; d != nil && d.Origin == protocol.DeliveryResponse && d.Observation == want {
+						count++
+					}
+				}
+				if count != len(inputs) {
+					t.Errorf("watch shows %d earlier answer messages as %s, want %d", count, want, len(inputs))
+				}
+			}
+			checkAnswers(view, protocol.ObservationPending)
 			late := steerRequest(t, ctx, api, session.Key(), started.RunID, []protocol.InputBlock{{Kind: protocol.InputText, Text: lateSteer}})
 			stale := late
 			stale.Condition = steerCommand.Condition
@@ -114,6 +135,8 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 				t.Fatal(failure)
 			}
 			close(releaseDispatch)
+			watch := &sessionObservation{view: view, changes: changes, cancel: cancel, rootID: started.RunID}
+			checkAnswers(awaitBoundary(t, watch, "observation of earlier inputs"), protocol.ObservationIncluded)
 		}
 		awaitBoundary(t, resumed, "answered question")
 	}

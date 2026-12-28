@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -383,7 +384,7 @@ func currentSchema() []string {
             accepted_at INTEGER NOT NULL,
             command_key TEXT,
             ` + archivedInput.Definition() + `,
-            archived_observation TEXT CHECK (archived_observation IN ('sent','included')),
+            archived_observation TEXT CHECK (` + oneOf("archived_observation", sessions.InputDispatched, sessions.InputIncluded) + `),
             applied_call_id TEXT,
             CHECK (archived_body IS NULL OR command_key IS NULL),
             CHECK (archived_observation IS NULL OR applied_call_id IS NULL),
