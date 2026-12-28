@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
-import * as stylex from "@stylexjs/stylex";
-import { TextArea } from "@flame/ui";
+import { DraftBox } from "@flame/ui";
 import type {
   ComposerAttachment,
   ComposerDraftReference,
@@ -11,8 +10,6 @@ import {
   COMPUTER_IMAGE_SAMPLES,
   createComputerFixtureImage,
 } from "./scenarios/computerFixtureImages";
-import { composerStyles } from "@/features/composer/ui/composerStyles";
-import { AgentComposerSurface } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import { businessMessages as messages } from "./businessMessages";
 import { attachmentVariants, businessVariant } from "./businessVariants";
@@ -73,8 +70,8 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
     observe("composer.draft.length", next.length);
   };
   return (
-    <AgentComposerSurface>
-      <div {...stylex.props(composerStyles.editorInset)}>
+    <DraftBox
+      before={
         <ComposerAttachments
           parts={parts}
           onRemove={(id) => {
@@ -87,16 +84,14 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
           editor={editor}
           composerInput={input}
         />
-        <TextArea
-          data-chrome-focus=""
-          ref={input}
-          aria-label={t("composer.input.label")}
-          value={value}
-          onChange={(event) => changeValue(event.target.value)}
-          rows={1}
-          {...stylex.props(composerStyles.editor)}
-        />
-      </div>
-    </AgentComposerSurface>
+      }
+    >
+      <DraftBox.Input
+        ref={input}
+        label={t("composer.input.label")}
+        value={value}
+        onValueChange={changeValue}
+      />
+    </DraftBox>
   );
 }

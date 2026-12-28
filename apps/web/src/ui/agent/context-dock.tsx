@@ -46,7 +46,7 @@ import {
   DockTabStrip,
   revealActiveDockTab,
 } from "@/ui/agent/dock-tab-strip";
-import { retainDraftFocus } from "@/ui/agent/composer-surface";
+import { retainDraftFocus } from "@/ui/agent/draft-focus";
 import { useAppearanceProjection, useMotionScale } from "@/lib/appearance";
 
 const dockSortSensors = [

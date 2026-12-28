@@ -302,7 +302,11 @@ export function AttachmentTray({ items, labels, draft, align }: TrayProps) {
                 ),
             )}
           </span>
-          <div {...stylex.props(styles.fold, items.length > 0 && styles.open)}>
+          <div
+            data-slot="draft-attachments"
+            data-occupied={items.length ? "" : undefined}
+            {...stylex.props(styles.fold, items.length > 0 && styles.open)}
+          >
             <div {...stylex.props(styles.clip)}>{body}</div>
           </div>
         </>

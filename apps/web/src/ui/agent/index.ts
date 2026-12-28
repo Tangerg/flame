@@ -3,11 +3,7 @@ export {
   useAgentNotificationLayer,
   useAgentShellElement,
 } from "@/ui/agent/app-shell";
-export {
-  AgentComposerFooter,
-  AgentComposerSurface,
-  retainDraftFocus,
-} from "@/ui/agent/composer-surface";
+export { retainDraftFocus } from "@/ui/agent/draft-focus";
 export { AgentContentCard } from "@/ui/agent/content-card";
 export { activeDockTab, revealActiveDockTab, type AgentDockTab } from "@/ui/agent/dock-tab-strip";
 export {

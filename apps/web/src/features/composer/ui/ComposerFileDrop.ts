@@ -7,11 +7,7 @@ import { getFiles } from "@atlaskit/pragmatic-drag-and-drop/utils/get-files";
 import { preventUnhandled } from "@atlaskit/pragmatic-drag-and-drop/utils/prevent-unhandled";
 import { type ComposerImageIntake } from "@/features/composer/application/state";
 import { useComposer } from "@/features/composer/public/composer";
-import { useContentVisible, Icon } from "@/ui/index";
-import * as stylex from "@stylexjs/stylex";
-import { type as typeStep } from "@flame/ui/tokens.stylex";
-import { composerStyles } from "@/features/composer/ui/composerStyles";
-import { useT } from "@/lib/i18n/index";
+import { useContentVisible } from "@flame/ui";
 
 export function useComposerFileDrop(
   acceptsImages: boolean,
@@ -83,20 +79,4 @@ export function useComposerFileDrop(
     };
   }, [element, visible, intake, acceptsImages]);
   return { ref: bindTarget, dragging };
-}
-
-export function ComposerFileDropCue({ acceptsImages }: { acceptsImages: boolean }) {
-  const t = useT();
-  return (
-    <div
-      data-slot="composer-drop-cue"
-      aria-live="polite"
-      {...stylex.props(composerStyles.dropCue, !acceptsImages && composerStyles.dropCueRefused)}
-    >
-      <Icon name={acceptsImages ? "image" : "alert"} size="lg" />
-      <span {...stylex.props(composerStyles.dropLabel, typeStep.uiMd)}>
-        {acceptsImages ? t("composer.drop.files") : t("composer.attachImage.unsupported")}
-      </span>
-    </div>
-  );
 }

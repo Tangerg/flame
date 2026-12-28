@@ -1,3 +1,5 @@
+export { DraftBox, type DraftBoxProps } from "./draft-box";
+export type { DraftInputProps } from "./draft-input";
 export {
   DraftActions,
   type DraftActionsProps,

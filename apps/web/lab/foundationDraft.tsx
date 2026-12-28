@@ -1,7 +1,20 @@
-import { BookOpen } from "@flame/icons/react";
+import { BookOpen, FileText, Plus } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, useState } from "react";
-import { Button, ContentDialog, DialogPresence, DraftActions, Input, vocab } from "@flame/ui";
+import {
+  AttachmentChip,
+  AttachmentTray,
+  Button,
+  ChoiceMenu,
+  ContentDialog,
+  DialogPresence,
+  DraftActions,
+  DraftBox,
+  Icon,
+  Input,
+  Tooltip,
+  vocab,
+} from "@flame/ui";
 import { space, type } from "@flame/ui/tokens.stylex";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
@@ -19,6 +32,146 @@ const styles = stylex.create({
   },
   text: { flex: "1 1 12rem", minWidth: 0 },
 });
+
+export function DraftBoxExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const busy = variant === views.loading.id;
+  const held = variant === views.warning.id;
+  const [dropping, setDropping] = useState(variant === views.dropCue.id);
+  const [attached, setAttached] = useState(variant === views.oneFile.id);
+  const [running, setRunning] = useState(variant === views.followUp.id);
+  const [mode, setMode] = useState<"read" | "note">("read");
+  const [draft, setDraft] = useState<string>(
+    variant === views.scrolling.id
+      ? copy.readerJournal
+      : running
+        ? copy.draftHint
+        : held || attached
+          ? copy.beaconQuestion
+          : "",
+  );
+  const field = useRef<HTMLTextAreaElement>(null);
+  const reason = useId();
+  const hasDraft = !!draft.trim() || attached;
+  const disabled = busy || held || !hasDraft;
+  const focus = () => field.current?.focus({ preventScroll: true });
+  function attach(value: boolean) {
+    observe("attach", value);
+    setAttached(value);
+    focus();
+  }
+  function send() {
+    if (disabled) return;
+    observe(running ? "add" : "send", draft.length);
+    setRunning(true);
+    setDraft("");
+    setAttached(false);
+  }
+  return (
+    <div {...stylex.props(foundationStyles.stack)}>
+      <DraftBox
+        loadingLabel={busy ? copy.boxLoading : undefined}
+        drop={dropping ? { label: copy.boxDropping, icon: FileText } : undefined}
+        status={held ? { id: reason, message: copy.offlineNotes } : undefined}
+        before={
+          <AttachmentTray
+            draft
+            items={
+              attached
+                ? [
+                    {
+                      id: "notes",
+                      announcement: copy.notesFile,
+                      content: (
+                        <AttachmentChip
+                          icon={FileText}
+                          remove={{ label: copy.removeFile, onClick: () => attach(false) }}
+                        >
+                          {copy.notesFile}
+                        </AttachmentChip>
+                      ),
+                    },
+                  ]
+                : []
+            }
+          />
+        }
+        controls={
+          <>
+            <Tooltip.Button
+              aria-label={copy.boxAttach}
+              variant="ghost"
+              isIconOnly
+              disabled={busy || attached}
+              onClick={() => attach(true)}
+            >
+              <Icon glyph={Plus} />
+            </Tooltip.Button>
+            <ChoiceMenu
+              label={copy.modeSwitch}
+              value={mode}
+              options={[
+                { value: "read", label: copy.modeReading },
+                { value: "note", label: copy.modeNotes },
+              ]}
+              onValueChange={(next) => {
+                setMode(next);
+                observe("mode", next);
+              }}
+            />
+          </>
+        }
+        actions={
+          <DraftActions
+            onFocusExit={focus}
+            send={{
+              label: copy.sendText,
+              disabled,
+              descriptionId: held ? reason : undefined,
+              onClick: send,
+            }}
+            stop={
+              running
+                ? {
+                    label: copy.stopText,
+                    followUp: hasDraft
+                      ? { label: copy.draftAddFull, shortLabel: copy.draftAdd }
+                      : undefined,
+                    onClick: () => {
+                      observe("stop");
+                      setRunning(false);
+                    },
+                  }
+                : undefined
+            }
+          />
+        }
+      >
+        <DraftBox.Input
+          ref={field}
+          label={copy.composeText}
+          placeholder={copy.messagePrompt}
+          value={draft}
+          onValueChange={setDraft}
+          aria-describedby={held ? reason : undefined}
+          onSend={send}
+        />
+      </DraftBox>
+      {variant === views.dropCue.id && (
+        <div>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={dropping}
+            onClick={() => setDropping(!dropping)}
+          >
+            {views.dropCue.title[locale]}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function DraftActionsExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];

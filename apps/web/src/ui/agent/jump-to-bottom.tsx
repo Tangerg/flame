@@ -4,7 +4,7 @@ import { Button, LatestButton, type ReadingState } from "@flame/ui";
 import { corner, layout, space, surface } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/icons/index";
-import { focusedDraft } from "./composer-surface";
+import { focusedDraft } from "./draft-focus";
 
 type JumpDockPlacement = "above-composer" | "reader-footer";
 

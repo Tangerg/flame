@@ -2,23 +2,22 @@ import { useComposer } from "@/features/composer/public/composer";
 import { ComposerEditor } from "./ComposerEditor";
 import type { DraftEditorHandle } from "./DraftEditor";
 import { useNotifications } from "@/features/notifications/public/notifier";
-import { AgentComposerFooter, AgentComposerSurface } from "@/ui/agent/index";
-import { composerStyles } from "@/features/composer/ui/composerStyles";
+import { iconGlyph } from "@/ui/icons/index";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { isImageFile } from "@/features/composer/adapters/imageFiles";
 import { type ComposerImageIntake } from "@/features/composer/application/state";
 import { Slot } from "@/extensions/host/Slot";
 import { ComposerAttachments } from "@/features/composer/ui/ComposerAttachments";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
-import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
+import { useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { useAgentInputAvailability } from "@/features/agent/public/input";
 import { HeldSend, useSendReadiness } from "@/features/composer/ui/sendReadiness";
 import { describeFailureCode } from "@/lib/rpcErrors";
 import { useId, useMemo, useRef, type Ref } from "react";
-import * as stylex from "@stylexjs/stylex";
-import { SkeletonText } from "@flame/ui";
+import { DraftBox } from "@flame/ui";
+
 export function Composer({
   initial,
   footerRef,
@@ -85,71 +84,58 @@ export function Composer({
   };
   const { ref: bindDrop, dragging: dropping } = useComposerFileDrop(acceptsImages, handleDrop);
   return (
-    <AgentComposerSurface
-      ref={bindDrop}
-      data-slot="composer-root"
-      data-surface-pending={draftLoading ? "" : undefined}
-      className={stylex.props(composerStyles.surface).className}
+    <ComposerCapabilities
+      value={{
+        input: inputRef,
+        offerStarters: initial && !draftLoading,
+        readiness,
+        waiting: reason === "run_waiting",
+        acceptsImages,
+        rejectsImages: Boolean(rejectingModel),
+        warningId: warning ? warningId : undefined,
+      }}
     >
-      <ComposerCapabilities
-        value={{
-          input: inputRef,
-          offerStarters: initial && !draftLoading,
-          readiness,
-          waiting: reason === "run_waiting",
-          acceptsImages,
-          rejectsImages: Boolean(rejectingModel),
-          warningId: warning ? warningId : undefined,
-        }}
-      >
-        <HeldSend />
-        {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
-        <div
-          {...stylex.props(
-            composerStyles.editorInset,
-            attachments.length > 0 && composerStyles.editorBelowTray,
-          )}
-          onMouseDown={(event) => {
-            if (event.target !== event.currentTarget || event.button !== 0 || draftLoading) return;
-            event.preventDefault();
-            composer.focus();
-          }}
-        >
-          <ComposerPersistenceNotice />
-          <ComposerAttachments
-            parts={attachments}
-            composerInput={inputRef}
-            onRemove={onRemove}
-            editor={editor}
-          />
-          {draftLoading ? (
-            <SkeletonText label={t("common.loading")} />
-          ) : (
-            <ComposerEditor
-              key={draftKey}
-              ref={editor}
-              draftKey={draftKey}
-              inputRef={inputRef}
-              onAddImages={onAddImages}
-              acceptsImages={acceptsImages}
+      <HeldSend />
+      <DraftBox
+        ref={bindDrop}
+        footerRef={footerRef}
+        onFocusEditor={() => composer.focus()}
+        loadingLabel={draftLoading ? t("common.loading") : undefined}
+        drop={
+          dropping
+            ? {
+                label: t(
+                  acceptsImages ? "composer.drop.files" : "composer.attachImage.unsupported",
+                ),
+                icon: iconGlyph(acceptsImages ? "image" : "alert"),
+                refused: !acceptsImages,
+              }
+            : undefined
+        }
+        before={
+          <>
+            <ComposerPersistenceNotice />
+            <ComposerAttachments
+              parts={attachments}
+              composerInput={inputRef}
+              onRemove={onRemove}
+              editor={editor}
             />
-          )}
-        </div>
-        <div
-          id={warningId}
-          role="status"
-          className={
-            explained && !imageWarning ? "sr-only" : stylex.props(composerStyles.warning).className
-          }
-        >
-          {warning}
-        </div>
-        <AgentComposerFooter
-          ref={footerRef}
-          controls={<Slot name="composer.toolbar.start" />}
-          actions={<Slot name="composer.toolbar.end" />}
+          </>
+        }
+        status={{ id: warningId, message: warning, visuallyHidden: explained && !imageWarning }}
+        controls={<Slot name="composer.toolbar.start" />}
+        actions={<Slot name="composer.toolbar.end" />}
+      >
+        <ComposerEditor
+          key={draftKey}
+          ref={editor}
+          draftKey={draftKey}
+          inputRef={inputRef}
+          onAddImages={onAddImages}
+          acceptsImages={acceptsImages}
         />
-      </ComposerCapabilities>
-    </AgentComposerSurface>
+      </DraftBox>
+    </ComposerCapabilities>
   );
 }

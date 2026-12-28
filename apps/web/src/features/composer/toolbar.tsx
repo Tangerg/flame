@@ -7,11 +7,10 @@ import { HiddenFileInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { vocab, Dropdown, ModeMenu, Tooltip, useChoiceFocus } from "@flame/ui";
 import { iconGlyph, type IconName } from "@/ui/icons/index";
-import { color, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, corner, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { StarterItems } from "@/features/composer/starters";
-import { composerStyles } from "@/features/composer/ui/composerStyles";
 import {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,
@@ -46,7 +45,7 @@ const addMenu = stylex.create({
 });
 
 const styles = stylex.create({
-  permission: { maxWidth: "min(32cqi, 16rem)" },
+  permission: { maxWidth: "min(50cqi, 16rem)" },
 });
 
 function AddToMessageMenu() {
@@ -90,7 +89,7 @@ function AddToMessageMenu() {
           aria-label={t("composer.add")}
           variant="ghost"
           isIconOnly
-          {...stylex.props(composerStyles.cornerAction, vocab.hold)}
+          {...stylex.props(corner.pill, vocab.hold)}
           size="md"
         >
           <Icon name="plus" size="lg" full />

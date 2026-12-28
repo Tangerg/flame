@@ -806,10 +806,6 @@ body,
   min-inline-size: var(--dock-content-width);
 }
 
-.agent-composer-footer {
-  --control-height-md: var(--composer-control-height);
-}
-
 .agent-dock-tab-strip:not([hidden]) {
   display: flex;
   min-width: 0;
@@ -1061,53 +1057,6 @@ body,
 
 [data-slot="approval-settled"]:focus-visible > [data-slot="activity"] {
   --activity-focus: 1;
-}
-
-.agent-composer-surface {
-  --composer-fill: color-mix(in oklab, var(--app-composer-surface) 25%, var(--field-background));
-  --composer-edge: color-mix(in oklab, var(--foreground) 12%, transparent);
-  --composer-depth: color-mix(in oklab, var(--shadow-cast) 20%, transparent);
-  background-color: var(--composer-fill);
-  box-shadow:
-    0 0 0 var(--hairline-width) var(--composer-edge),
-    0 3px 8px var(--composer-depth),
-    0 0 20px color-mix(in oklab, var(--shadow-cast) 22%, transparent);
-  caret-color: var(--focus);
-}
-
-:where(:root[data-layout="classic"]) .agent-composer-surface {
-  background-color: color-mix(in oklab, var(--composer-fill) 86%, transparent);
-  -webkit-backdrop-filter: var(--composer-backdrop);
-  backdrop-filter: var(--composer-backdrop);
-}
-
-@media (hover: hover) {
-  .agent-composer-surface:hover {
-    --composer-edge: color-mix(in oklab, var(--foreground) 16%, transparent);
-  }
-}
-
-.agent-composer-surface:has([data-slot="composer-input"]:focus, [aria-expanded="true"]) {
-  --composer-fill: var(--field-background);
-  --composer-depth: color-mix(in oklab, var(--shadow-cast) 30%, transparent);
-}
-
-.agent-composer-surface:has([data-slot="composer-controls"] [aria-expanded="true"]) {
-  --composer-placeholder-opacity: 0;
-  caret-color: transparent;
-}
-
-@media (forced-colors: active) {
-  .agent-composer-surface {
-    outline: 1px solid CanvasText;
-  }
-
-  .agent-composer-surface:has(
-    [data-slot="composer-input"]:focus-visible,
-    [data-slot="composer-drop-cue"]
-  ) {
-    outline: var(--focus-ring);
-  }
 }
 
 /* A wide diagram shrinks to the column only while its labels stay legible, then scrolls. */

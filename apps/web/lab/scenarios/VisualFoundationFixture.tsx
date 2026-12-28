@@ -1,10 +1,9 @@
 import { iconGlyph } from "@/ui/icons/index";
 import { AgentAppShell } from "@/ui/agent/index";
-import { AgentComposerSurface } from "@/ui/agent/index";
 import { AgentContentCard } from "@/ui/agent/index";
 import { AgentStatusPill } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
-import { NavRow, Button, Tooltip, Icon } from "@flame/ui";
+import { DraftBox, NavRow, Button, Tooltip, Icon } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
@@ -75,26 +74,28 @@ function WorkIndexFixture() {
 
 function ComposerFixture() {
   return (
-    <AgentComposerSurface data-testid="composer" {...stylex.props(fx.relative)}>
+    <DraftBox
+      data-testid="composer"
+      controls={
+        <>
+          <Button variant="ghost" size="sm">
+            Agent
+          </Button>
+          <Button variant="ghost" size="sm">
+            Auto
+          </Button>
+        </>
+      }
+      actions={
+        <Tooltip.Button aria-label="Send" variant="primary" isIconOnly size="md">
+          <Icon glyph={iconGlyph("arrow-up")} size="md" />
+        </Tooltip.Button>
+      }
+    >
       <div {...stylex.props(fx.editorBox, typeStep.uiMd)}>
         Ask Flame to inspect, change, or explain this workspace…
       </div>
-      <div {...stylex.props(fx.footerBox)}>
-        <Button variant="ghost" size="sm">
-          Agent
-        </Button>
-        <Button variant="ghost" size="sm">
-          Auto
-        </Button>
-        <span {...stylex.props(fx.minRail)} />
-        <Tooltip>
-          <Button aria-label="Send" variant="primary" isIconOnly size="md">
-            <Icon glyph={iconGlyph("arrow-up")} size="md" />
-          </Button>
-          <Tooltip.Content>Send</Tooltip.Content>
-        </Tooltip>
-      </div>
-    </AgentComposerSurface>
+    </DraftBox>
   );
 }
 

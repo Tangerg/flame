@@ -18,7 +18,6 @@ export const fx = stylex.create({
   columnTight: { display: "flex", flexDirection: "column", gap: space.s0_5 },
   line: { display: "flex", alignItems: "center" },
   contents: { display: "contents" },
-  relative: { position: "relative" },
   fill: { flex: 1 },
 
   listHead: {
@@ -124,19 +123,9 @@ export const fx = stylex.create({
   },
 
   editorBox: {
-    minHeight: "calc(var(--spacing) * 20)",
-    paddingInline: "var(--composer-editor-start)",
-    paddingTop: "var(--composer-editor-top)",
-    paddingBottom: "var(--composer-editor-bottom)",
+    minHeight: "4lh",
     lineHeight: leading.relaxed,
     color: color.foreground,
-  },
-  footerBox: {
-    display: "flex",
-    alignItems: "center",
-    gap: space.s1,
-    paddingInline: "var(--composer-footer)",
-    paddingBottom: "var(--composer-footer)",
   },
   minRail: { minWidth: space.s2, flex: 1 },
   minField: { minHeight: space.s8, flex: 1 },

@@ -35,7 +35,6 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
   return (
     <>
       <ToolButton
-        data-composer-goal=""
         type="button"
         label={t("goal.mode.label")}
         actionLabel={t("goal.mode.clear")}

@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { DraftActions } from "./draft-actions";
 import { useRef, type Ref } from "react";
-import { isImeKey } from "./keyboard";
+import { DraftInput } from "./draft-input";
 import { useSharedRef } from "./shared-ref";
-import { color, leading, motion, radius, space, type } from "./tokens.stylex";
+import { motion, radius, space } from "./tokens.stylex";
 
 const forcedColors = "@media (forced-colors: active)";
 
@@ -33,28 +33,6 @@ const styles = stylex.create({
         ":focus-within": "var(--focus-ring)",
       },
     },
-  },
-  field: {
-    "--message-block": `calc((max(var(--control-height-md), var(--control-target-min)) - 1lh) / 2)`,
-    flex: 1,
-    minWidth: 0,
-    boxSizing: "border-box",
-    fieldSizing: "content",
-    minHeight: "calc(1lh + 2 * var(--message-block))",
-    maxHeight: "calc(8lh + 2 * var(--message-block))",
-    margin: 0,
-    paddingBlock: "var(--message-block)",
-    paddingInline: `${space.s2_5} ${space.s2}`,
-    borderWidth: 0,
-    outline: "none",
-    resize: "none",
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    color: color.foreground,
-    backgroundColor: "transparent",
-    fontFamily: "inherit",
-    lineHeight: leading.body,
-    "::placeholder": { color: "var(--field-placeholder, var(--muted))" },
   },
 });
 
@@ -107,26 +85,16 @@ export function MessageField({
       }}
       {...stylex.props(styles.surface)}
     >
-      <textarea
+      <DraftInput
         ref={field}
-        rows={1}
-        dir="auto"
-        aria-label={label}
+        label={label}
         placeholder={placeholder}
         value={value}
         readOnly={isPending}
-        onChange={(event) => onValueChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (
-            event.key !== "Enter" ||
-            event.shiftKey ||
-            isImeKey(event.nativeEvent)
-          )
-            return;
-          event.preventDefault();
-          if (isReady && !event.repeat) onSend();
+        onValueChange={onValueChange}
+        onSend={() => {
+          if (isReady) onSend();
         }}
-        {...stylex.props(styles.field, type.uiMd)}
       />
       <DraftActions
         send={{

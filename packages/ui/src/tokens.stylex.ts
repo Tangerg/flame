@@ -81,7 +81,7 @@ export const radius = stylex.defineConsts({
   button: "var(--button-radius)",
   floatingPanel: "var(--floating-panel-radius)",
   floatingTip: "var(--floating-tip-radius)",
-  composer: "var(--shape-composer)",
+  composer: "var(--shape-composer, var(--radius-3xl))",
   xl: "var(--shape-xl)",
 });
 
