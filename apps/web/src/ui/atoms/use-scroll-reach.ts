@@ -51,12 +51,17 @@ export function useScrollReach(
         }
         observed = next;
       };
+      let frame: number | undefined;
       const content = new MutationObserver(() => {
-        observe();
-        // Re-observing defers the read until after the next layout; reading here would
-        // force a layout for every streamed delta.
-        observer.unobserve(node);
-        observer.observe(node);
+        // A descendant can change content during resize delivery. Re-arm the
+        // viewport before the next layout, outside that delivery cycle.
+        if (frame !== undefined) return;
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          observe();
+          observer.unobserve(node);
+          observer.observe(node);
+        });
       });
       content.observe(node, {
         childList: true,
@@ -66,6 +71,7 @@ export function useScrollReach(
       });
       observe();
       return () => {
+        if (frame !== undefined) cancelAnimationFrame(frame);
         observer.disconnect();
         content.disconnect();
         tracking?.disconnect();

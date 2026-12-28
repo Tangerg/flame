@@ -101,7 +101,7 @@ function visibleBodyRows(table: HTMLTableElement | null) {
   const previewRow = rowAt(top + edge);
   const first = previewRow - start + 1;
   const last = rowAt(bottom - edge) - start + 1;
-  const row = rows[rowAt(top)]!;
+  const row = rows[rowAt(top + SCROLL_EDGE_TOLERANCE)]!;
   return {
     previewRow,
     range: first === last ? String(first) : `${first}–${last}`,

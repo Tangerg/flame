@@ -540,10 +540,17 @@ captured link:
   While a reply is still streaming, focus a control in the open block.
   Continue typing or using the arrow keys after the reply completes.
   Verify focus and the edited value survive without a second click.
+- `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
+  shows 80 observations. Align row 18 just below the header and narrow the
+  window until the owner names wrap. Row 18 should still lead the visible
+  range. Open the full table at that row and press Escape to return to the
+  same control.
 - `/lab/fixture.html?fixture=agent&state=pasted-text&motion=full&sidebar=open`
   shows two timing reports, one sent and one in the draft. From the bottom,
   expand the sent report without scrolling first. Its first visible lines
   should stay in place. Collapse it with the keyboard and find `Trial 26`.
+  Try entering the whole phrase at once in a narrow window with motion off.
+  The first match should appear clear of the search bar without pressing Enter.
   Select a few words backwards in the draft and click the attachment.
   Check the first line, edit the last one and save. Type immediately to
   replace the selection. Undo that change and move the report into the message. Undo
