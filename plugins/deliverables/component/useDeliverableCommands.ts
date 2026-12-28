@@ -11,7 +11,7 @@ import {
   type MethodOutputs,
 } from "./methods.generated";
 import { METHODS } from "../contracts/methods";
-import type { CommandMethod } from "./types";
+import type { CommandMethod, CommandSubject } from "./types";
 import type { DeliverableOperations } from "./operations";
 
 const commandMethods = (
@@ -75,7 +75,7 @@ export function useDeliverableCommands({
   operations,
   signal,
   scoped,
-  documentTitle,
+  findDocument,
   settle,
   canceled,
   fail,
@@ -83,7 +83,7 @@ export function useDeliverableCommands({
   operations: DeliverableOperations;
   signal: AbortSignal;
   scoped: { project?: string };
-  documentTitle(id: string): string | undefined;
+  findDocument(id: string): CommandSubject | undefined;
   settle(
     method: CommandMethod,
     id: string,
@@ -91,7 +91,7 @@ export function useDeliverableCommands({
     followUp?: () => void,
   ): void;
   canceled(method: CommandMethod): void;
-  fail(error: unknown, method: CommandMethod): void;
+  fail(error: unknown, method: CommandMethod, subject?: CommandSubject): void;
 }) {
   const version = useSyncExternalStore(
     operations.subscribeCommands,
@@ -101,7 +101,7 @@ export function useDeliverableCommands({
     () => (signal.aborted ? [] : operations.commands(...commandMethods)),
     [operations, signal, version],
   );
-  const authored = useRef(new Map<string, string | undefined>());
+  const authored = useRef(new Map<string, CommandSubject | undefined>());
   const [errors, setErrors] = useState<
     ReadonlyMap<
       string,
@@ -122,30 +122,23 @@ export function useDeliverableCommands({
       .find((command) => command.idempotencyKey === id);
   }
 
-  function reportFailure(
-    id: string,
-    method: CommandMethod,
-    error: unknown,
-    action: "submit" | "recover" | "retire",
-  ) {
-    if (originalCommand(id, method)?.state === "recoverable") {
-      const cause = (error instanceof Error && error.cause) || error;
-      setErrors((previous) => new Map(previous).set(id, { action, cause }));
-    } else fail(error, method);
-  }
-
   async function observe<T>(
     id: string,
     method: CommandMethod,
     attempt: () => Promise<T>,
-    action: "submit" | "recover",
+    action: "submit" | "recover" | "retire",
     onConfirmed?: (result: T) => void,
   ): Promise<T | undefined> {
+    const subject = authored.current.get(id);
     let result: T;
     try {
       result = await attempt();
     } catch (error) {
-      if (!signal.aborted) reportFailure(id, method, error, action);
+      if (signal.aborted) return;
+      if (originalCommand(id, method)?.state === "recoverable") {
+        const cause = (error instanceof Error && error.cause) || error;
+        setErrors((previous) => new Map(previous).set(id, { action, cause }));
+      } else fail(error, method, subject);
       return;
     }
     if (signal.aborted) return;
@@ -184,13 +177,13 @@ export function useDeliverableCommands({
         },
         signal,
       );
-      const title =
+      const subject =
         "title" in input
-          ? input.title
+          ? { title: input.title }
           : "id" in input
-            ? documentTitle(input.id)
+            ? findDocument(input.id)
             : undefined;
-      authored.current.set(id, title);
+      authored.current.set(id, subject);
       onSubmitted?.(id);
       try {
         return await observe(
@@ -242,12 +235,13 @@ export function useDeliverableCommands({
     try {
       const original = originalCommand(id, method);
       if (original?.state !== "recoverable") return;
-      try {
-        await original.retire(signal);
-        if (!signal.aborted) canceled(method);
-      } catch (error) {
-        if (!signal.aborted) reportFailure(id, method, error, "retire");
-      }
+      await observe(
+        id,
+        method,
+        () => original.retire(signal),
+        "retire",
+        () => canceled(method),
+      );
     } catch (error) {
       if (!signal.aborted) fail(error, method);
     }
@@ -258,7 +252,7 @@ export function useDeliverableCommands({
       id,
       method,
       state,
-      title: authored.current.get(id),
+      title: authored.current.get(id)?.title,
       error: state === "recoverable" ? errors.get(id) : undefined,
     })),
     blocked: originals.length > 0,

@@ -19,10 +19,6 @@ func RuntimeContextOpening(kind RuntimeContextKind) string {
 	return `<flame-context kind="` + string(kind) + `">`
 }
 
-func FrameRuntimeContext(kind RuntimeContextKind, body string) string {
-	return frameContext(RuntimeContextOpening(kind), body)
-}
-
 func framePluginContext(plugin, body string) string {
 	return frameContext(`<flame-context source="`+plugin+`">`, body)
 }
@@ -38,5 +34,5 @@ func frameContext(opening, body string) string {
 // Per-call text follows the conversation so providers cannot hoist it into
 // the cached instruction prefix. Scope reserves metadata for replay state.
 func runtimeContextMessage(kind RuntimeContextKind, body string) corechat.Message {
-	return corechat.NewUserMessage(corechat.NewTextPart(FrameRuntimeContext(kind, body)))
+	return corechat.NewUserMessage(corechat.NewTextPart(frameContext(RuntimeContextOpening(kind), body)))
 }

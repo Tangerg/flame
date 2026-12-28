@@ -214,6 +214,10 @@ editor. If the user has already written a draft, keep the input in history.
   the history cursor retains the original editor for autosave and return.
   Each preview uses a separate editor. Editing or submitting the preview
   commits it without mixing undo histories.
+  While adjacent prompts are clickable, the composer measures the original
+  draft for its height. The preview editor owns its own scroll position
+  and scroll range. Both history and completion lists stop above the active
+  Run controls so opening a list leaves those controls available.
   Drafts and stashes store the selection anchor and caret
   as logical lines and UTF-8 byte offsets within each line, counting full
   inline file names. The composer translates both endpoints at save and
@@ -337,8 +341,9 @@ editor. If the user has already written a draft, keep the input in history.
   subagents and tool output default to a short tail. Other replies start
   expanded.
   The active status and live link use the same transcript entry. Runtime
-  snapshots supply the active duration and take precedence during recovery
-  and cancellation.
+  snapshots supply settled active time and take precedence during recovery
+  and cancellation. Only an observed transition can start a live clock.
+  Replacing the view within that segment preserves its original time base.
   The status link checks the displayed Run and live entry again
   before opening that entry independently of the transcript cursor.
   The transcript reports how many rows extend past the viewport or

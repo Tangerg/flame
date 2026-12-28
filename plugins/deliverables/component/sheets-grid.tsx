@@ -10,12 +10,15 @@ import {
 import type { Translate } from "@flame/component-sdk";
 import { caretToEnd, isImeKey } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
-import { cellAddressSchema, type CellValue } from "../contracts/content";
+import {
+  cellAddressSchema,
+  cellRangeSchema,
+  type CellValue,
+} from "../contracts/content";
 import {
   type SheetCellView,
   type SheetView,
   type ShownCell,
-  type WorkbookLayout,
 } from "../contracts/layouts";
 import { entryText, splitCellId } from "./sheets-draft";
 
@@ -64,6 +67,11 @@ export interface Point {
   column: number;
 }
 
+export interface CellRange {
+  start: Point;
+  end: Point;
+}
+
 // Typing starts in the cell or in the contents field; only the cell that owns
 // the entry renders an input, so the two never compete for focus.
 export interface Entry {
@@ -99,9 +107,12 @@ export function inGrid(point: Point) {
 }
 
 // External view targets name a revision, but their object strings are untrusted.
-export function resolveCell(layout: WorkbookLayout, id: string) {
+export function resolveCell<Sheet extends { id: string }>(
+  { sheets }: { sheets: readonly Sheet[] },
+  id: string,
+) {
   const { sheet: name, ref } = splitCellId(id);
-  const sheet = layout.sheets.find((entry) => entry.id === name);
+  const sheet = sheets.find((entry) => entry.id === name);
   if (!sheet || !cellAddressSchema.safeParse(ref).success) return;
   const point = pointOf(ref);
   if (inGrid(point)) return { sheet, ref, point };
@@ -112,7 +123,30 @@ function rangeOf(ref: string) {
   return { start: pointOf(start!), end: pointOf(end!) };
 }
 
-export function bounds(anchor: Point, focus: Point) {
+export function readRange(text: string) {
+  const ref = text
+    .trim()
+    .replace(
+      /(^|:)\$?([a-zA-Z]+)\$?(?=\d)/gu,
+      (_, separator: string, column: string) =>
+        separator + column.toUpperCase(),
+    );
+  if (
+    !cellAddressSchema.safeParse(ref).success &&
+    !cellRangeSchema.safeParse(ref).success
+  )
+    return;
+  const { start, end } = rangeOf(ref);
+  if (inGrid(start) && inGrid(end)) return bounds(start, end);
+}
+
+export function rangeText({ start, end }: CellRange) {
+  const first = refOf(start);
+  const last = refOf(end);
+  return first === last ? first : `${first}:${last}`;
+}
+
+export function bounds(anchor: Point, focus: Point): CellRange {
   return {
     start: {
       row: Math.min(anchor.row, focus.row),
@@ -125,10 +159,7 @@ export function bounds(anchor: Point, focus: Point) {
   };
 }
 
-export const within = (
-  range: { start: Point; end: Point },
-  point: Point,
-): boolean =>
+export const within = (range: CellRange, point: Point): boolean =>
   point.row >= range.start.row &&
   point.row <= range.end.row &&
   point.column >= range.start.column &&
@@ -249,12 +280,25 @@ export function Grid({
     () => new Map(sheet.cells.map((cell) => [cell.ref, cell])),
     [sheet.cells],
   );
-  const rows = Math.min(MAX_ROWS, Math.max(sheet.rows + 20, 40, focus.row + 1));
+  const used = useMemo(() => {
+    let row = sheet.rows;
+    let column = sheet.columns;
+    for (const ref of edits.keys()) {
+      const point = pointOf(ref);
+      row = Math.max(row, point.row);
+      column = Math.max(column, point.column);
+    }
+    return { row, column };
+  }, [sheet, edits]);
+  const range = bounds(anchor, focus);
+  const rows = Math.min(
+    MAX_ROWS,
+    Math.max(used.row + 20, 40, range.end.row + 1),
+  );
   const columns = Math.min(
     MAX_COLUMNS,
-    Math.max(sheet.columns + 3, 8, focus.column + 1),
+    Math.max(used.column + 3, 8, range.end.column + 1),
   );
-  const range = bounds(anchor, focus);
   const rowSlots = windowSlots(rows, viewportWindow.row, VIEW_ROWS, focus.row);
   const columnSlots = windowSlots(
     columns,
@@ -307,7 +351,7 @@ export function Grid({
       viewport.scrollLeft =
         left + COLUMN_WIDTH + ROW_HEADER_WIDTH - viewport.clientWidth;
     readWindow();
-  }, [focus.row, focus.column, sheet.id, readWindow]);
+  }, [focus, sheet.id, readWindow]);
   const writable = (point: Point) => editable && !lockOf(sheet, point);
 
   const boundedPoint = (point: Point): Point => ({
@@ -367,6 +411,7 @@ export function Grid({
   };
   const cellStyle = {
     height: ROW_HEIGHT,
+    lineHeight: token.leading.snug,
     boxSizing: "border-box" as const,
     borderRight: `1px solid ${token.surface.border}`,
     borderBottom: `1px solid ${token.surface.border}`,
@@ -383,11 +428,13 @@ export function Grid({
     position: "sticky" as const,
     background: token.surface.default,
     color: token.color.foregroundSoft,
+    fontSize: token.fontSize.uiXs,
     fontWeight: 500,
     textAlign: "center" as const,
   };
   const rowHeaderStyle = {
     ...headerStyle,
+    paddingInline: token.space.s1,
     width: ROW_HEADER_WIDTH,
     minWidth: ROW_HEADER_WIDTH,
     maxWidth: ROW_HEADER_WIDTH,
@@ -402,6 +449,7 @@ export function Grid({
       ref={grid}
       role="grid"
       aria-label={t("sheets.grid", { name: sheet.name })}
+      aria-description={t("sheets.keyboard")}
       aria-rowcount={rows + 1}
       aria-colcount={columns + 1}
       aria-activedescendant={cellId(focus)}
@@ -414,7 +462,11 @@ export function Grid({
         // Makes the grid the offset parent of its sticky headers, so their
         // offsets are positions in its scrolled content.
         position: "relative",
-        maxHeight: ROW_HEIGHT * (VIEW_ROWS + 1),
+        // Keep the scroll extent stable while WebKit replaces the virtual rows.
+        display: "grid",
+        gridTemplateRows: `${(rows + 1) * ROW_HEIGHT}px`,
+        maxHeight: `min(${ROW_HEIGHT * (VIEW_ROWS + 1)}px, 55dvh)`,
+        scrollMarginBlockStart: `calc(2 * (var(--control-height-md) + ${token.layout.controlGap}))`,
         overflow: "auto",
         border: `1px solid ${token.surface.border}`,
         borderRadius: token.radius.sm,

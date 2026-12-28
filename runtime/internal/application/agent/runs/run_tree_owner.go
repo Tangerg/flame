@@ -19,6 +19,7 @@ type runTreeOwner struct {
 	observation   sync.Mutex
 	registry      *registry
 	rootRunID     identity.RunID
+	segmentID     identity.SegmentID
 	cancel        context.CancelFunc
 	done          chan struct{}
 	completionErr error
@@ -34,19 +35,27 @@ type runEnding struct {
 	terminal  *run.Run
 }
 
-type activationPhase uint8
-
-const (
-	activationPending activationPhase = iota
-	activationStarted
-	activationResolved
-	activationSuppressed
-)
-
+// A stop accepted before activation leaves the Segment without an executor.
+// Readers wait on done before using either result.
 type segmentActivation struct {
-	done  chan struct{}
-	phase activationPhase
-	err   error
+	done     chan struct{}
+	executor *ExecutorRef
+	err      error
+}
+
+func (a *segmentActivation) resolve(executor *ExecutorRef, err error) {
+	a.executor, a.err = executor, err
+	close(a.done)
+}
+
+func (a *segmentActivation) wait(ctx context.Context) (*ExecutorRef, error) {
+	if err := completion.Wait(ctx, a.done); err != nil {
+		return nil, err
+	}
+	if a.err != nil {
+		return nil, fmt.Errorf("%w: segment activation failed: %w", ErrRunFinished, a.err)
+	}
+	return a.executor, nil
 }
 
 type interruptBoundary struct {
@@ -54,83 +63,32 @@ type interruptBoundary struct {
 	active chan struct{}
 }
 
-func newRunTreeOwner(registry *registry, rootRunID identity.RunID, cancel context.CancelFunc) *runTreeOwner {
-	return &runTreeOwner{
-		registry:   registry,
-		rootRunID:  rootRunID,
-		cancel:     cancel,
-		done:       make(chan struct{}),
-		endings:    make(map[identity.RunID]*runEnding),
-		activation: segmentActivation{done: make(chan struct{})},
-	}
-}
-
 func (r *runTreeOwner) canceling() bool {
 	_, canceling := r.registry.cancellation(r.rootRunID, r.rootRunID)
 	return canceling
 }
 
-func (r *runTreeOwner) beginExecution(
-	ctx context.Context,
-	begin func(context.Context) error,
-) (canceled bool, err error) {
-	r.mu.Lock()
-	if r.activation.phase != activationPending {
-		r.mu.Unlock()
-		return false, errors.New("runs: segment activation already resolved")
-	}
-	if r.canceling() {
-		r.activation.phase = activationSuppressed
-		close(r.activation.done)
-		r.mu.Unlock()
-		return true, nil
-	}
-	r.activation.phase = activationStarted
-	r.mu.Unlock()
-
-	if begin != nil {
-		err = begin(ctx)
-	}
-	r.mu.Lock()
-	r.activation.err = err
-	r.activation.phase = activationResolved
-	close(r.activation.done)
-	r.mu.Unlock()
-	return false, err
-}
-
-// A Run is durably Running before its executor activates, so steer waits here
-// instead of misreading the activation window as a finished Run.
-func (r *runTreeOwner) awaitActivation(ctx context.Context) error {
-	select {
-	case <-r.activation.done:
-	case <-ctx.Done():
-		return context.Cause(ctx)
-	}
-	r.mu.Lock()
-	activationErr := r.activation.err
-	r.mu.Unlock()
-	if activationErr != nil {
-		return fmt.Errorf("%w: segment activation failed: %w", ErrRunFinished, activationErr)
-	}
-	return nil
-}
-
-// executing waits for an activation or a waiting boundary in progress and
-// reports whether an executor is left that can still take a cancellation.
-func (r *runTreeOwner) executing(ctx context.Context) (bool, error) {
+// After a failed activation the pump still owns the terminal projection.
+// Only an active executor can take a cancellation.
+func (r *runTreeOwner) cancellationTarget(ctx context.Context) (*ExecutorRef, error) {
 	if err := completion.Wait(ctx, r.activation.done); err != nil {
-		return false, err
+		return nil, err
+	}
+	if r.activation.executor == nil {
+		return nil, nil
 	}
 	r.mu.Lock()
 	boundary := r.interrupt.active
 	r.mu.Unlock()
 	if err := completion.Wait(ctx, boundary); err != nil {
-		return false, err
+		return nil, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.activation.phase == activationResolved && r.activation.err == nil && r.interrupt.parked == nil, nil
+	if r.interrupt.parked != nil {
+		return nil, nil
+	}
+	return r.activation.executor, nil
 }
 
 func (r *runTreeOwner) commitInterrupt(ctx context.Context, commit func(context.Context) (*run.Run, error)) (committed bool, err error) {

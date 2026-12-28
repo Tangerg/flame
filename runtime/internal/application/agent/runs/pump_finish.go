@@ -99,7 +99,7 @@ func (s *segmentPump) tearDownExecutor() {
 func (s *segmentPump) finishBoundary() {
 	// Goal driving and cancellation wait for both retirement and admission release.
 	defer s.spec.admission.Finish()
-	defer s.segments.registry.RemoveSegment(s.spec.RunID, s.spec.SegmentID)
+	defer s.segments.registry.remove(s.owner)
 	s.settleMaintenanceFence()
 }
 

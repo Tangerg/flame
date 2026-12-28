@@ -118,6 +118,27 @@ missing. Keep it separate from `firstUsefulMs` measured in a client.
 Regenerate reports from captures with the same scorer before comparing
 capability counts across catalog changes.
 
+For a contiguous preview matching the stored message, the scorer also
+feeds the recorded chunks through the installed Express contract. The
+first editable block has `earlyEdit` when a reachable editor with its
+dependencies arrived in a chunk before closure. `firstEligibleMs` is that
+chunk's arrival time. `eligibleLeadMs` measures the remaining time to the
+same closing fence. A single-chunk block contributes a negative observation
+to early coverage and no lead sample. A missing preview contributes
+neither. `streamFailures` identifies blocks that passed whole-source
+admission but failed during delivery. Replays never report live timings.
+
+The `streaming` suite covers interaction during a drawing, a quote with
+checks, computed samples and a search with composed text. Observe the
+client independently. From the same Run request clock record
+`firstSurfaceMs`, `firstControlMs`, `firstInteractiveMs` (an enabled
+control that actually accepts an edit) and `clientClosedMs` for its block.
+`interactionLeadMs` is signed, positive for early access. Never substitute
+CLI eligibility or a closing fence arrival for an observed interaction.
+Record `editPreserved` and `focusPreserved` as booleans after appending
+content and closing. Count `unexpectedRemounts` during ordinary appends and
+`prematureExternalActions` before completion. Omit unobserved values.
+
 ## Review in the client
 
 Open the recorded Session with the matching installation. Use the report's

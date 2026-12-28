@@ -12,7 +12,10 @@ interface MemoryNavigator extends Navigator {
   entries(): AppLocation[];
 }
 
-export function createMemoryNavigator(initial: Partial<AppLocation> = {}): MemoryNavigator {
+export function createMemoryNavigator(
+  initial: Partial<AppLocation> = {},
+  base = "memory:/",
+): MemoryNavigator {
   let history: AppLocation[] = [applyPatch(EMPTY_LOCATION, initial)];
   let index = 0;
   const listeners = new Set<(location: AppLocation, previous: AppLocation) => void>();
@@ -63,7 +66,7 @@ export function createMemoryNavigator(initial: Partial<AppLocation> = {}): Memor
           typeof value === "string" && value ? [[key, value]] : [],
         ),
       );
-      return `memory:/?${params.toString()}`;
+      return new URL(`?${params}`, base).href;
     },
     back: () => step(-1),
     forward: () => step(1),

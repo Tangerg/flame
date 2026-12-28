@@ -47,7 +47,7 @@ import { WorkbookStudio } from "./sheets";
 import { useDeliverables, type DeliverablesState } from "./useDeliverables";
 import type { DocumentRead } from "./types";
 import { catalogs } from "./catalogs";
-import { Capabilities, inspectRevision, readCatalog } from "./capabilities";
+import { Capabilities, inspectRevision } from "./capabilities";
 import { Notices, PendingCommands } from "./notices";
 import { RevisionActivity } from "./activity";
 import { Comments } from "./comments";
@@ -73,7 +73,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
       }),
     [locale],
   );
-  const state = useDeliverables(context);
+  const state = useDeliverables(context, locale);
   const [origin, setOrigin] = useState<HTMLElement>();
   const { openedFrom, finalFocus } = useFocusReturn();
   const [dialog, setDialog] = useState<
@@ -99,10 +99,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
     setOrigin(origin);
     state.open(value);
   };
-  const catalog = useMemo(
-    () => readCatalog(state.catalog?.value),
-    [state.catalog?.value],
-  );
+  const { catalog, catalogError } = state;
   const document = state.shown;
   const [sheet, setSheet] = useState<{ documentId: string; id: string }>();
   if (sheet && sheet.documentId !== document?.document.id) setSheet(undefined);
@@ -132,7 +129,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
     () => inspectRevision(document),
     [document?.inspectionJSON, document?.revision.format],
   );
-  const catalogError = state.catalog?.error ?? catalog?.error;
   const renderTarget = focus?.render;
   const view = useRenderSelection(document, renderTarget);
   const preview = document && (
@@ -344,11 +340,8 @@ function Workspace({ context, locale }: PluginComponentProps) {
           state={state}
           document={document}
           inspection={inspection}
-          catalog={catalog?.formats}
-          catalogError={catalogError}
           dateTime={dateTime}
           preview={previewFirst ? undefined : preview}
-          locale={locale}
           t={t}
         />
       )}
@@ -363,7 +356,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
       feedback={
         <>
           {(!dialog || state.notice?.kind !== "error") && (
-            <Notices state={state} locale={locale} t={t} />
+            <Notices state={state} t={t} />
           )}
           <PendingCommands state={state} body={body} t={t} />
           <KeptStateNotice
@@ -446,7 +439,8 @@ function Workspace({ context, locale }: PluginComponentProps) {
       />
       <Capabilities
         catalog={catalog}
-        limits={state.catalog?.value?.limitsJSON}
+        limits={state.limits}
+        locale={locale}
         t={t}
       />
       <DialogPresence>
@@ -454,7 +448,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
           <CreateForm
             state={state}
             finalFocus={finalFocus}
-            catalog={catalog?.formats}
             onClose={closeDialog}
             t={t}
           />
@@ -463,7 +456,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
           <ImportForm
             state={state}
             finalFocus={finalFocus}
-            locale={locale}
             onClose={closeDialog}
             t={t}
           />

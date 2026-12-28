@@ -39,24 +39,24 @@ export function useScrollReach(
         measure();
       };
       const observer = new ResizeObserver(update);
-      observer.observe(node);
-      let observed = new Set<Element>();
       const observe = () => {
-        const next = new Set(node.children);
-        for (const child of observed) {
-          if (!next.has(child)) observer.unobserve(child);
-        }
-        for (const child of next) {
-          if (!observed.has(child)) observer.observe(child);
-        }
-        observed = next;
-      };
-      const content = new MutationObserver(() => {
-        observe();
-        // Re-observing defers the read until after the next layout; reading here would
-        // force a layout for every streamed delta.
-        observer.unobserve(node);
         observer.observe(node);
+        for (const child of node.children) observer.observe(child);
+      };
+      let frame: number | undefined;
+      const content = new MutationObserver((changes) => {
+        // A detached child reports zero size in the current resize cycle.
+        // Retire it immediately, but start new observations in the next frame.
+        for (const { target, removedNodes } of changes) {
+          if (target !== node) continue;
+          for (const child of removedNodes) if (child instanceof Element) observer.unobserve(child);
+        }
+        if (frame !== undefined) return;
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          observer.disconnect();
+          observe();
+        });
       });
       content.observe(node, {
         childList: true,
@@ -66,6 +66,7 @@ export function useScrollReach(
       });
       observe();
       return () => {
+        if (frame !== undefined) cancelAnimationFrame(frame);
         observer.disconnect();
         content.disconnect();
         tracking?.disconnect();

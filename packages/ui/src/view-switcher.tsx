@@ -4,15 +4,25 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Dropdown } from "./dropdown";
 import { Icon } from "./font-scale";
 import { Label } from "./menu-text";
+import { horizontalPlacement } from "./scroll-region";
 import { ScrollShadow } from "./scroll-shadow";
 import { ToggleButton, ToggleButtonGroup } from "./toggle-button";
 import { space } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 
 const styles = stylex.create({
-  root: { display: "flex", flex: 1, minWidth: 0, alignItems: "center" },
+  root: {
+    display: "flex",
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    containerType: "inline-size",
+  },
   viewport: { minWidth: 0, flex: 1, scrollPaddingInline: space.s4 },
   strip: { width: "max-content", padding: space.s1, display: "flex" },
+  tab: {
+    maxWidth: `calc(100cqi - var(--button-size) - 2 * ${space.s4})`,
+  },
   title: {
     minWidth: 0,
     maxWidth: "16ch",
@@ -61,7 +71,12 @@ export function ViewSwitcher({
       const focused = content.ownerDocument.activeElement;
       const target =
         focused && content.contains(focused) ? focused : selected.current;
-      target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (!target) return;
+      const padding = parseFloat(
+        getComputedStyle(scroller).scrollPaddingInlineStart,
+      );
+      const { displacement } = horizontalPlacement(scroller, target, padding);
+      if (displacement) scroller.scrollLeft += displacement;
     };
     const observer = new ResizeObserver(measure);
     observer.observe(container);
@@ -96,6 +111,7 @@ export function ViewSwitcher({
                 variant="ghost"
                 value={item.value}
                 title={item.label}
+                {...stylex.props(styles.tab)}
               >
                 <bdi {...stylex.props(styles.title)}>{item.label}</bdi>
                 {item.status}

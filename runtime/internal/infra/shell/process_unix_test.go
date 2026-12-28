@@ -47,7 +47,7 @@ wait`,
 		}
 	})
 
-	if _, requested, err := shells.Stop("", output.ShellID); err != nil || !requested {
+	if _, requested, err := shells.Stop("", output.Shell.ID); err != nil || !requested {
 		t.Fatalf("Stop = (requested=%v, err=%v), want stopped running shell", requested, err)
 	}
 	waitDone(t, sh)

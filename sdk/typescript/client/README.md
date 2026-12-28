@@ -90,8 +90,8 @@ and principal that returned it.
 - `shells.watch({sessionId, shellId, offset}, signal)` acknowledges the
   process and byte position. Decode each `data.bytes` as Base64 and use a
   streaming decoder per channel. A first data page is sent even at the
-  live tail. Resume at `data.next` after an interruption. Only `exit` or
-  `gap` completes the byte stream. Stop and release are separate commands.
+  live tail. Resume at `data.next` after an interruption. Only `exit`
+  completes the byte stream. Stop and release are separate commands.
   Release needs the version observed after exit.
 
 ## Send a command once

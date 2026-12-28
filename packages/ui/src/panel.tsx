@@ -171,10 +171,12 @@ const styles = stylex.create({
     maxHeight: "min(40%, 16rem)",
     overflowY: "auto",
     overscrollBehaviorY: "contain",
+    marginInline: `calc(-1 * ${space.s2})`,
+    paddingInline: space.s2,
     gap: space.s2,
     paddingBlock: space.s1,
   },
-  edgeFeedback: { paddingInline: layout.edgeGutter },
+  edgeFeedback: { marginInline: 0, paddingInline: layout.edgeGutter },
   actions: {
     display: "flex",
     flexWrap: "wrap",

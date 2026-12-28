@@ -64,27 +64,23 @@ func (r *runsListFlags) register(command *cobra.Command) {
 }
 
 func (r *runsListFlags) execute(cmd *cobra.Command, provider runtimeProvider) error {
-	statuses, err := parseRunStatuses(r.statusNames)
-	if err != nil {
-		return err
-	}
 	size, err := pageSize(r.limit)
 	if err != nil {
 		return err
 	}
-	query := conversation.RunQuery{
-		SessionID: r.sessionID, Statuses: statuses, IncludeDescendants: r.includeDescendants,
-		Cursor: r.cursor, PageSize: size,
+	query := protocol.ListRunsRequest{
+		SessionID: r.sessionID, IncludeChildren: r.includeDescendants,
+		PageQuery: protocol.PageQuery{Cursor: r.cursor, Limit: new(size.Rows())},
 	}
-	if err := query.Validate(); err != nil {
-		return err
+	for _, name := range r.statusNames {
+		query.Status = append(query.Status, protocol.RunStatus(strings.TrimSpace(name)))
+	}
+	if err := protocol.ValidateWireTree(query); err != nil {
+		return fmt.Errorf("run query: %w", err)
 	}
 	runtime, err := provider.Open(cmd)
 	if err != nil {
 		return err
-	}
-	if r.includeDescendants && !runtime.SupportsFeature(protocol.FeatureChildRuns) {
-		return fmt.Errorf("runtime capability %q was not negotiated", protocol.FeatureChildRuns)
 	}
 	page, err := runtime.ListRuns(cmd.Context(), query)
 	if err != nil {
@@ -237,25 +233,6 @@ func newRunsCancelCommand(provider runtimeProvider) *cobra.Command {
 	return command
 }
 
-func parseRunStatuses(names []string) ([]protocol.RunStatus, error) {
-	if len(names) == 0 {
-		return nil, nil
-	}
-	statuses := make([]protocol.RunStatus, 0, len(names))
-	for _, name := range names {
-		status := protocol.RunStatus(strings.TrimSpace(name))
-		if status == "" {
-			return nil, errors.New("run status is empty")
-		}
-		statuses = append(statuses, status)
-	}
-	query := conversation.RunQuery{Statuses: statuses}
-	if err := query.Validate(); err != nil {
-		return nil, err
-	}
-	return statuses, nil
-}
-
 func completeRunStatus(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	items := []string{
 		string(protocol.RunStatusRunning) + "\texecuting a segment",
@@ -274,8 +251,8 @@ func completeFirstRunArgument(provider runtimeProvider) cobra.CompletionFunc {
 		if err != nil {
 			return nil, cobra.ShellCompDirectiveError
 		}
-		page, err := runtime.ListRuns(cmd.Context(), conversation.RunQuery{
-			IncludeDescendants: runtime.SupportsFeature(protocol.FeatureChildRuns), PageSize: conversation.MaximumPageSize(),
+		page, err := runtime.ListRuns(cmd.Context(), protocol.ListRunsRequest{
+			IncludeChildren: runtime.SupportsFeature(protocol.FeatureChildRuns), PageQuery: protocol.PageQuery{Limit: new(conversation.MaximumPageRows)},
 		})
 		if err != nil {
 			return nil, cobra.ShellCompDirectiveError

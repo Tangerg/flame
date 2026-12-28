@@ -28,6 +28,19 @@ export type CommandMethod = {
   ]: (typeof DECLARATIONS)[K]["kind"] extends "command" ? K : never;
 }[keyof typeof DECLARATIONS];
 
+export interface CommandSubject {
+  title: string;
+  id?: string;
+  format?: Header["format"];
+}
+
+export interface CommandFailure {
+  kind: "error";
+  error: unknown;
+  method?: CommandMethod;
+  subject?: CommandSubject;
+}
+
 export type Notice =
   | {
       kind: "command";
@@ -36,7 +49,7 @@ export type Notice =
     }
   | { kind: "asset"; asset: Asset; filename: string; error?: unknown }
   | { kind: "canceled"; method: CommandMethod }
-  | { kind: "error"; error: unknown; method?: CommandMethod }
+  | CommandFailure
   | {
       kind: "save";
       result: FileSaveResult;

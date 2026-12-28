@@ -41,7 +41,7 @@ import {
 export function createVisualClient(runtimeClient: () => FlameClient, messages: NotificationFeed) {
   const host = createBrowserHost();
   const theme = createTheme(document, window);
-  const navigation = createMemoryNavigator();
+  const navigation = createMemoryNavigator({}, window.location.href);
   const projection = createRuntimeConnectionProjection();
   const connection = new RuntimeConnectionGeneration(VISUAL_RUNTIME_PROCESS);
   projection.store.setState({

@@ -103,12 +103,12 @@ func (l *sessionLifecycle) renderWithPreviews(view conversation.View, previews *
 
 // The stream already owns this observation. Keep it alive when replacing
 // the transcript so a later change cannot fall between two watches.
-func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews *transcriptView, ended string) error {
+func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews *transcriptView, ended string, observed time.Time) error {
 	transcript, err := l.renderWithPreviews(view, previews, ended, l.root.currentTranscript().readingHistory())
 	if err != nil {
 		return err
 	}
-	previous, running := l.state.runID(), l.state.running()
+	previous := l.state
 	l.prepareReplacement(view, transcript)
 	l.adopt(view)
 	l.runs.releaseObservedOpening()
@@ -119,15 +119,9 @@ func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews
 	case l.state.waiting():
 		r.awaitAnswers()
 	case l.state.running():
-		active, _ := view.ActiveRun()
-		duration, err := conversation.ActiveDuration(active)
+		active, err := r.observeSegment(&previous, observed)
 		if err != nil {
 			return err
-		}
-		// Runtime accrues active time at segment boundaries. Preview retirement
-		// within the same segment must not restart the clock.
-		if !running || previous != active.ID || r.execution.clock.carried != duration {
-			r.execution.clock.start(duration, time.Now())
 		}
 		r.showRunProgress(active)
 	default:
@@ -145,7 +139,7 @@ func (l *sessionLifecycle) restoreActivity(previous *sessionState) {
 		return
 	}
 	l.status.Reset()
-	l.runs.resumeRestored()
+	l.runs.resumeRestored(previous)
 }
 
 func (r *runs) settleCurrentRunStatus() {

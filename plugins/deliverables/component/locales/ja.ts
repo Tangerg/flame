@@ -105,10 +105,42 @@ export const ja = {
   "cell.boolean": "真偽値",
   "cell.formula": "数式",
   "cell.blank": "空のセル",
-  "checks.title": "構造化チェック",
-  "checks.none":
-    "このチェックでは問題は記録されていません。内容の正確性と見た目は別途確認が必要です。",
-  "severity.info": "情報",
+  "checks.title": "チェック結果",
+  "checks.none": "チェックの記録はありません。",
+  "checks.cells_one": "{{count}} 個のセル",
+  "checks.cells_other": "{{count}} 個のセル",
+  "checks.original": "元の結果を表示",
+  "checks.result.package_admitted": "ファイルの構造に問題はありません。",
+  "checks.result.pdf_admitted": "PDF の構造に問題はありません。",
+  "checks.result.layout_unverified":
+    "レイアウトは構造チェックの対象外です。この版のプレビューで確認してください。",
+  "checks.result.visual_review_required":
+    "各ページの内容とレイアウトを確認し、文字の欠けやフォントの置換、改ページに注意してください。",
+  "checks.result.rendered_pages": "ページのプレビューを作成しました。",
+  "checks.result.text_unavailable":
+    "pdftotext が未設定のため、テキストを抽出できませんでした。",
+  "checks.result.text_truncated":
+    "保存されたテキストは一部のみです。全文はページのプレビューで確認してください。",
+  "checks.result.text_empty":
+    "検索できるテキストがありません。画像だけのページや内容の欠落がないか確認してください。",
+  "checks.result.text_replacement_character":
+    "読み取れない文字があります。プレビューと照らし合わせてください。",
+  "checks.result.ocr_unavailable":
+    "埋め込みテキストがなく、文字認識も未設定です。",
+  "checks.result.ocr_text":
+    "認識されたテキストをページの画像と照らし合わせてください。",
+  "checks.result.ocr_empty":
+    "文字を認識できませんでした。ページの画像を確認してください。",
+  "checks.result.ocr_failed":
+    "文字認識に失敗しました。ページの画像と元の結果を確認してください。",
+  "checks.result.formula_error":
+    "セルにエラーがあります。数式と参照先の値を確認してください。",
+  "checks.result.formula_cache_missing":
+    "計算結果のない数式があります。共有する前にこの版を再計算してください。",
+  "checks.result.formula_cache_observed":
+    "保存されている数式の計算結果は最新でない可能性があります。",
+  "checks.result.native_decimal_text":
+    "精度を保つため、一部の数値は元の文字列で表示しています。",
   "severity.warning": "警告",
   "severity.error": "エラー",
   "content.title": "ネイティブ内容を確認",
@@ -123,6 +155,16 @@ export const ja = {
   "preview.actions": "レンダリングと計算",
   "preview.render": "プレビューを生成",
   "preview.recalculate": "再計算して新しい版を作成",
+  "preview.setupPdf":
+    "PDF をプレビューするには、「ツールとプラグイン」の「ドキュメント」で {{tools}} のフルパスを設定してください。",
+  "preview.setupCalculation":
+    "ブックを再計算するには、「ツールとプラグイン」の「ドキュメント」で LibreOffice のフルパスを設定してください。",
+  "preview.checkPaths":
+    "「ツールとプラグイン」の「ドキュメント」でプログラムのパスとインストール先を確認してください。",
+  "preview.unavailable":
+    "このシステムではドキュメント処理ツールを隔離環境で実行できません。",
+  "preview.busy": "別の処理が進行中です。完了してからもう一度お試しください。",
+  "preview.timeout": "ドキュメントの処理がタイムアウトしました。",
   "preview.notRendered": "この版にはまだプレビューがありません。",
   "preview.renderChoice": "プレビューの日時",
   "preview.pageLabel": "プレビューページ",
@@ -243,13 +285,20 @@ export const ja = {
     "復旧すると元の操作が完了する場合があります。送信していないことを確認できた場合のみキャンセルできます。",
   "command.openRevision": "このバージョンを開く",
   "capabilities.title": "対応形式とレンダリング設定",
-  "capabilities.configured": "レンダリングエンジン設定済み",
+  "capabilities.configured": "Office プレビュー設定済み",
   "capabilities.setup":
-    "Office 文書と PDF をレンダリングするには、このインストールの設定でエンジンを構成してください。",
+    "Office ファイルをプレビューするには、「ツールとプラグイン」の「ドキュメント」で {{tools}} のフルパスを設定してください。",
   "capabilities.engines": "設定済みエンジンのパス",
   "capabilities.limits": "インストール済み上限",
   "sheets.title": "ブック編集",
   "sheets.list": "シート",
+  "sheets.all": "すべてのシート",
+  "sheets.position": "{{address}} を選択中。セルまたは範囲に移動",
+  "sheets.address": "セルまたは範囲",
+  "sheets.go": "移動",
+  "sheets.invalidAddress":
+    "B63 や A2:C4 など、有効なアドレスを入力してください。",
+  "sheets.unknownSheet": "このブックにその名前のシートはありません。",
   "sheets.grid": "{{name}} のセル",
   "sheets.formula": "{{ref}} の内容",
   "sheets.locked.merge": "結合セルの一部です。先頭のセルを編集してください。",

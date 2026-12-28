@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"os"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 )
 
 func (i *InteractionExecutor) restoreContinuationTree(
@@ -71,7 +71,7 @@ func (i *InteractionExecutor) publishRestored(
 	subtree *subtreeCancellationRestore,
 ) error {
 	if subtree != nil {
-		subtree.retireProjection(session)
+		session.retireSubtree(subtree.control.Target)
 		return i.publishInteraction(ctx, session)
 	}
 	if boundary == interactionBoundaryAccepted {

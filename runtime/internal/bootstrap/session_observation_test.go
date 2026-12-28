@@ -256,7 +256,9 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 			return event.Change
 		}
 	}
-	first, second, delayed := watch(nil), watch(nil), watch(new(1))
+	limit := 1
+	first, second, delayed := watch(nil), watch(nil), watch(&limit)
+	limit = 0 // The caller no longer needs the opening request.
 	version := finished.Info.Version
 	for _, title := range []string{"First", "Latest"} {
 		updated, err := api.command[*protocol.Session](ctx, delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: created.ID, Version: version, Title: &title})
@@ -279,5 +281,14 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 	}
 	if slow := delayed(); slow == nil || slow.Info.Title != "Latest" || slow.Info.Version != version || len(slow.Items) != 0 {
 		t.Fatalf("delayed observer did not receive the latest state at once: %+v", slow)
+	}
+	_, next, err := api.startObserved(ctx, created.ID, []protocol.InputBlock{{Kind: protocol.InputText, Text: "Say goodbye"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := awaitBoundary(t, next, "new turn while the observer is away")
+	added := len(current.Items.Data) - len(finished.Items.Data)
+	if slow := delayed(); slow == nil || added < 2 || !reflect.DeepEqual(slow.Items, current.Items.Data[:added]) {
+		t.Fatal("one-item watch did not receive the entire new turn in one change")
 	}
 }

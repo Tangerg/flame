@@ -15,7 +15,6 @@ import {
   Form,
   FormActions,
   FormField,
-  ListRow,
   Metadata,
   RecordBody,
   RecordGroup,
@@ -32,10 +31,11 @@ import { METHODS } from "../contracts/methods";
 import { FIELD_LIMITS } from "../contracts/limits";
 import type { ReviewHeader } from "./assessments";
 import { reviewKey, type ReviewDraft } from "./annotationDrafts";
-import { type Check, type RenderReport } from "../contracts/evidence";
+import type { RenderReport } from "../contracts/evidence";
 import type { Asset, Assessment, DocumentRead } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
 import { downloadAsset } from "./transfer";
+import { Findings } from "./findings";
 import { Source } from "./provenance";
 
 export type EvidenceState = Pick<
@@ -48,32 +48,6 @@ export type EvidenceState = Pick<
   | "signal"
   | "reviews"
 >;
-
-export function Findings({ checks, t }: { checks: Check[]; t: Translate }) {
-  return (
-    <RecordGroup variant="list" aria-label={t("checks.title")}>
-      {!checks.length && <Metadata>{t("checks.none")}</Metadata>}
-      {checks.map((check, index) => (
-        <ListRow key={`${check.code}:${index}`}>
-          <RecordMeta
-            tone={
-              check.severity === "error"
-                ? "danger"
-                : check.severity === "warning"
-                  ? "warning"
-                  : "default"
-            }
-          >
-            {t(`severity.${check.severity}`)}
-            {check.location && <bdi>{check.location}</bdi>}
-            <bdi>{check.code}</bdi>
-          </RecordMeta>
-          <RecordBody>{check.message}</RecordBody>
-        </ListRow>
-      ))}
-    </RecordGroup>
-  );
-}
 
 type PageRead =
   | { kind: "image"; url: string; size?: PixelSize; ready: boolean }
@@ -346,6 +320,14 @@ export function RenderedPages({
     if (draft && !draft.pending) edit({ ...value, page: number });
     onPageChange(number);
   };
+  const reveal = (number: number) => {
+    turn(number);
+    controls.current?.focus();
+    controls.current?.scrollIntoView({ block: "start" });
+  };
+  const checks = (
+    <Findings render={report} locale={locale} onPageChange={reveal} t={t} />
+  );
   return (
     <RecordGroup>
       {requested !== undefined && requested > count && (
@@ -408,7 +390,7 @@ export function RenderedPages({
       ) : (
         selected && <Notice status="warning">{t("preview.invalid")}</Notice>
       )}
-      {hasRenderErrors && <Findings checks={report.checks} t={t} />}
+      {hasRenderErrors && checks}
       {count > 0 && (
         <Disclosure
           open={open}
@@ -428,11 +410,7 @@ export function RenderedPages({
             locale={locale}
             blocked={state.blocked}
             next={next?.number}
-            onNext={(number) => {
-              turn(number);
-              controls.current?.focus();
-              controls.current?.scrollIntoView({ block: "start" });
-            }}
+            onNext={reveal}
             onEdit={edit}
             onSave={(notes) =>
               void state.run(
@@ -454,8 +432,10 @@ export function RenderedPages({
         </Disclosure>
       )}
       <Disclosure summary={t("preview.details")}>
-        {!hasRenderErrors && <Findings checks={report.checks} t={t} />}
-        <Metadata>{t("preview.fonts")}</Metadata>
+        {!hasRenderErrors && checks}
+        {!report.checks.some(
+          ({ code }) => code === "visual_review_required",
+        ) && <Metadata>{t("preview.fonts")}</Metadata>}
         <Facts
           values={[
             [t("preview.renderId"), assessment.id],

@@ -283,10 +283,14 @@ func rowGap(rows int) int {
 
 // hintHeight is what the key hints take below the composer.
 func hintHeight(width, height int) int {
-	if densityForShell(width, height).usesMinimalPrompt() {
+	switch densityForShell(width, height) {
+	case shellDensityMinimal:
 		return 0
+	case shellDensityShort:
+		return 1
+	default:
+		return 2
 	}
-	return rowGap(height) + 1
 }
 
 // belowComposer is what the terminal keeps under the composer's frame.
@@ -355,9 +359,9 @@ func (s *shellView) prepare(space image.Point, finding bool, covered, drawer int
 		if !wide {
 			planRows = items[plan].Element.Measure(layout.Down, inner)
 		}
-		// Without room for gaps, a list would read as part of the conversation.
+		// Without room for gaps, a queue would read as part of the conversation.
 		if space.Y < tallShellRows {
-			queueRows, planRows = min(queueRows, 1), min(planRows, 1)
+			queueRows = min(queueRows, 1)
 		}
 	}
 	// The composer and the text get breathing room first; taller shells also
@@ -382,7 +386,7 @@ func (s *shellView) prepare(space image.Point, finding bool, covered, drawer int
 	// of output and one of input in the smallest windows.
 	stateRows := items[status].Element.Measure(layout.Down, inner)
 	stateRoom := max(min(2, space.Y-2), budget-max(promptPaneMinRows, drawer))
-	statusRows := max(1+gap, min(stateRows, stateRoom))
+	statusRows := max(1+textGap, min(stateRows, stateRoom))
 	budget -= statusRows
 	if finding || space.Y-covered < headerRows+gap+textGap+chatGap+conversationMinRows {
 		covered = 0
@@ -452,6 +456,12 @@ func (s *shellView) prepare(space image.Point, finding bool, covered, drawer int
 		areas[i].Min.X += margin
 		areas[i].Max.X -= margin
 	}
+	// Suggestions can cover the conversation, but the running command and
+	// its stop control must stay visible and clickable while browsing.
+	available := image.Rect(bounds.Min.X, 0, bounds.Max.X, areas[prompt].Min.Y)
+	if s.prompt.actions().active {
+		available.Max.Y = areas[status].Min.Y
+	}
 	// Let the final state row sit under a short reply. Its position is
 	// known only after the transcript wraps in this frame.
 	if !empty && queueRows == 0 && planRows == 0 && areas[status].Dy() == 1 && !areas[chat].Empty() {
@@ -469,7 +479,6 @@ func (s *shellView) prepare(space image.Point, finding bool, covered, drawer int
 		}
 		p.composer.reflowDraft(field.Size(), p.theme.Glyphs, prompts)
 	}
-	available := image.Rect(bounds.Min.X, 0, bounds.Max.X, areas[prompt].Min.Y)
 	areas[completion] = s.prompt.completion.area(available)
 	if s.prompt.Element().FocusedWithin() && s.prompt.composer.recall != nil {
 		_, total := s.prompt.composer.recall.Position()

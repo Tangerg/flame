@@ -2,43 +2,34 @@ package workspace
 
 import (
 	"errors"
-	"time"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 var ErrVersionControlUnavailable = errors.New("version control unavailable")
 
-type Workspace struct {
-	ID             string
-	Path           string
-	RepositoryRoot string
-	State          protocol.WorkspaceState
+// A binding identifies the location used by a session. Catalog activity
+// can change without moving a session or replacing its watchers.
+type Binding struct {
+	ID           string                  `json:"id"`
+	Path         string                  `json:"path"`
+	RepositoryID string                  `json:"repositoryId,omitzero"`
+	State        protocol.WorkspaceState `json:"availability"`
 }
 
-func (w Workspace) IsAvailable() bool { return w.State == protocol.WorkspaceReady }
-
-type Summary struct {
-	Workspace  Workspace
-	Name       string
-	Sessions   int
-	LastActive *time.Time
+func BindingOf(w protocol.Workspace) Binding {
+	return Binding{ID: w.ID, Path: w.Root.HostPath, RepositoryID: w.RepositoryID, State: w.State}
 }
 
-func (s Summary) Clone() Summary {
-	if s.LastActive != nil {
-		s.LastActive = new(*s.LastActive)
-	}
-	return s
-}
+func (b Binding) IsAvailable() bool { return b.State == protocol.WorkspaceReady }
 
 type TaskDirectory struct {
 	ID, BaseCommit string
-	Workspace      Workspace
+	Workspace      Binding
 }
 
 type TaskCatalog struct {
-	Source   Workspace
+	Source   Binding
 	Revision string
 	Tasks    []TaskDirectory
 }

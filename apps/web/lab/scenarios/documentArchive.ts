@@ -24,6 +24,7 @@ import {
   type DraftOperation,
 } from "../../../../plugins/deliverables/contracts/content";
 import { LIMITS } from "../../../../plugins/deliverables/contracts/limits";
+import { ENGINE_SETTINGS, type Check } from "../../../../plugins/deliverables/contracts/evidence";
 import { METHODS } from "../../../../plugins/deliverables/contracts/methods";
 import { MIME, ASSET_MIME } from "../../../../plugins/deliverables/contracts/media";
 import type {
@@ -236,14 +237,52 @@ const layouts = {
           return { ref: ["A1", "B1", "A2", "B2"][i]!, expect: value, shown, input: shown };
         }),
       },
+      {
+        id: "north-america",
+        name: "North America's forecast",
+        rows: 120,
+        columns: 27,
+        frozen: { rows: 0, columns: 0 },
+        locked: [],
+        cells: [
+          {
+            ref: "AA120",
+            expect: "31.8",
+            shown: { type: "number", value: 31.8 },
+            input: { type: "number", value: 31.8 },
+          },
+        ],
+      },
     ],
   } satisfies WorkbookLayout,
 };
 
 const earlierTitle = "Downtime costs";
 
-function documentLayout(doc: Document, revision: Revision) {
+const FORMULA_ERRORS = [
+  { sheet: "revenue", column: "C", row: 3, formula: "=B3/0" },
+  { sheet: "forecast", column: "B", row: 63, formula: "=Revenue!C3" },
+];
+
+function documentLayout(doc: Document, revision: Revision, checks: boolean) {
   if (doc.format === "pdf") return;
+  if (checks && doc.format === "xlsx") {
+    const workbook: WorkbookLayout = structuredClone(layouts.xlsx);
+    for (const { sheet, column, row, formula } of FORMULA_ERRORS) {
+      const target = workbook.sheets.find((entry) => entry.id === sheet)!;
+      const ref = column + row;
+      const input = { type: "formula" as const, value: formula };
+      target.rows = Math.max(target.rows, row);
+      target.cells = target.cells.filter((cell) => cell.ref !== ref);
+      target.cells.push({
+        ref,
+        input,
+        expect: JSON.stringify(input),
+        shown: { type: "error", value: "#DIV/0!" },
+      });
+    }
+    return workbook;
+  }
   if (doc === dispatch) {
     const last = "Send tracking details by email.";
     const i = dispatchVersions.indexOf(revision.id);
@@ -444,6 +483,8 @@ const DOCUMENT_STATES = [
   "drafts",
   "versions",
   "reviews",
+  "checks",
+  "setup",
   "page-failed",
   "linked",
 ] as const;
@@ -453,6 +494,44 @@ export const isVisualDocumentState = (value: string | null): value is VisualDocu
 
 type ReviewHeader = Extract<Result<"read">["assessments"][number], { kind: "review" }>;
 const RENDERS = ["c".repeat(64), "8".repeat(64)];
+const SCAN_CHECKS: Check[] = [
+  {
+    code: "rendered_pages",
+    severity: "info",
+    message: "Poppler produced 12 page previews from the actual rendered PDF.",
+  },
+  ...[2, 3, 4, 7, 8].map((page): Check => ({
+    code: "ocr_text",
+    location: "page:" + page,
+    severity: "info",
+    message: "OCR text requires verification against this page image.",
+  })),
+  {
+    code: "ocr_failed",
+    location: "page:10",
+    severity: "error",
+    message: "The recognition process could not read the image.",
+  },
+];
+function inspectionChecks(format: Document["format"]): Check[] {
+  if (format === "pdf")
+    return [
+      { code: "visual_review_required", severity: "warning", message: "Check the page layout." },
+    ];
+  const checks: Check[] = [
+    { code: "package_admitted", severity: "info", message: "File structure accepted." },
+    { code: "layout_unverified", severity: "warning", message: "Check the layout in a preview." },
+  ];
+  if (format === "xlsx")
+    for (const { sheet, column, row } of FORMULA_ERRORS)
+      checks.push({
+        code: "formula_error",
+        severity: "error",
+        location: sheet + "!" + column + row,
+        message: "Spreadsheet error: #DIV/0!",
+      });
+  return checks;
+}
 const OFFICE_PREVIEWS = ["6".repeat(64), "6".repeat(8) + "7".repeat(56)];
 const OFFER_TEXT = layouts.docx.blocks.map(({ runs }) => runs[0]!.text).join("\n");
 
@@ -587,8 +666,14 @@ export class VisualDocuments {
           }),
           enginesJSON: JSON.stringify({
             platform: "darwin",
-            configured: true,
-            configuration: {},
+            configured: this.state !== "setup" && this.state !== "checks",
+            configuration:
+              this.state === "checks"
+                ? {
+                    [ENGINE_SETTINGS.pdfinfo]: "/tools/pdfinfo",
+                    [ENGINE_SETTINGS.pdftoppm]: "/tools/pdftoppm",
+                  }
+                : {},
             limitations: [],
           }),
           limitsJSON: "{}",
@@ -669,6 +754,14 @@ export class VisualDocuments {
     const revisions = history(doc);
     const revision = revisions.find((entry) => entry.id === (version ?? doc.head));
     if (!revision) return refuse("not_found", "Revision not found.", operation);
+    if (
+      (this.state === "setup" || (this.state === "checks" && doc.format !== "pdf")) &&
+      (operation === METHODS.render || operation === METHODS.recalculate)
+    ) {
+      if (doc.format === "pdf") await new Promise((resolve) => setTimeout(resolve, 1500));
+      const tool = doc.format === "pdf" ? ENGINE_SETTINGS.pdfinfo : ENGINE_SETTINGS.office;
+      return refuse("engine_not_configured", `${tool} is required for this operation.`, operation);
+    }
     switch (operation) {
       case METHODS.history: {
         const { before, limit } = input as HistoryV1Input;
@@ -805,7 +898,7 @@ export class VisualDocuments {
             document: doc,
             revision: revision.id,
             sourceSha256: revision.sha256,
-            layoutJSON: JSON.stringify(documentLayout(doc, revision)),
+            layoutJSON: JSON.stringify(documentLayout(doc, revision, this.state === "checks")),
           } satisfies Result<"blocks">;
         break;
       case METHODS.review: {
@@ -844,17 +937,17 @@ export class VisualDocuments {
       case METHODS.read:
       case METHODS.assessment: {
         const offer = this.state === "exports" && doc === DOCUMENTS[1] && revision.id === doc.head;
-        const pages =
-          doc === report
-            ? await (this.#pages ??= Promise.all(
-                REPORT_PAGES.map((text, i) =>
-                  renderPage(text, i, this.state === "page-failed" && i === 2),
-                ),
-              ))
-            : offer
-              ? [await (this.#offerPage ??= renderPage(OFFER_TEXT, 0, false, false))]
-              : [];
-        const previews = doc === report ? RENDERS : offer ? OFFICE_PREVIEWS : [];
+        const reportPreview = doc === report && this.state !== "setup";
+        const pages = reportPreview
+          ? await (this.#pages ??= Promise.all(
+              REPORT_PAGES.map((text, i) =>
+                renderPage(text, i, this.state === "page-failed" && i === 2),
+              ),
+            ))
+          : offer
+            ? [await (this.#offerPage ??= renderPage(OFFER_TEXT, 0, false, false))]
+            : [];
+        const previews = reportPreview ? RENDERS : offer ? OFFICE_PREVIEWS : [];
         const assessments = await Promise.all(
           previews.map(async (id, i) => ({
             id,
@@ -885,7 +978,7 @@ export class VisualDocuments {
                   ? layouts.xlsx.sheets.map(({ id, name }) => ({ kind: "sheet", id, text: name }))
                   : [],
               facts: {},
-              checks: [],
+              checks: this.state === "checks" ? inspectionChecks(doc.format) : [],
               truncated: false,
             }),
           } satisfies Result<"read">;
@@ -907,16 +1000,18 @@ export class VisualDocuments {
             platform: "darwin",
             engines: [],
             checks:
-              this.state === "reviews" && assessment.id === RENDERS[1]
-                ? [
-                    {
-                      location: "Page 4",
-                      severity: "warning",
-                      code: "ocr_unavailable",
-                      message: "This page has no embedded text. OCR was unavailable.",
-                    },
-                  ]
-                : [],
+              this.state === "checks" && assessment.id === RENDERS[0]
+                ? SCAN_CHECKS
+                : this.state === "reviews" && assessment.id === RENDERS[1]
+                  ? [
+                      {
+                        location: "page:4",
+                        severity: "warning",
+                        code: "ocr_unavailable",
+                        message: "This page has no embedded text. OCR was unavailable.",
+                      },
+                    ]
+                  : [],
             fontStatus: "unverified",
             extractedText: offer ? OFFER_TEXT : REPORT,
             pages: pages.map(({ asset }, index) => ({

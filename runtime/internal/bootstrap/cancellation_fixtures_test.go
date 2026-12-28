@@ -159,6 +159,16 @@ func (canceledRunRefusal) drop(t *testing.T, home string) {
 // fires the trigger. Readers already see that commit.
 func holdCommitReply(t *testing.T, home, trigger string) (*persistence.Bundle, <-chan struct{}, func()) {
 	t.Helper()
+	committed, release := make(chan struct{}), make(chan struct{})
+	stores := interceptCommit(t, home, trigger, func(context.Context) {
+		close(committed)
+		<-release
+	})
+	return stores, committed, sync.OnceFunc(func() { close(release) })
+}
+
+func interceptCommit(t *testing.T, home, trigger string, reply func(context.Context)) *persistence.Bundle {
+	t.Helper()
 	var written atomic.Bool
 	if err := modernsqlite.RegisterScalarFunction("test_note_held_write", 0,
 		func(*modernsqlite.FunctionContext, []driver.Value) (driver.Value, error) {
@@ -174,8 +184,7 @@ func holdCommitReply(t *testing.T, home, trigger string) (*persistence.Bundle, <
 		t.Fatal(err)
 	}
 	questionCrashDatabase(t, home, "CREATE TRIGGER note_held_write "+trigger+" BEGIN SELECT test_note_held_write(); END")
-	committed, release := make(chan struct{}), make(chan struct{})
-	hold := sync.OnceFunc(func() { close(committed); <-release })
+	var first sync.Once
 	transact := stores.Transactor
 	stores.Transactor = func(ctx context.Context, write func(context.Context) error) error {
 		var observed bool
@@ -185,11 +194,11 @@ func holdCommitReply(t *testing.T, home, trigger string) (*persistence.Bundle, <
 			return err
 		})
 		if observed && err == nil {
-			hold()
+			first.Do(func() { reply(ctx) })
 		}
 		return err
 	}
-	return stores, committed, sync.OnceFunc(func() { close(release) })
+	return stores
 }
 
 // runCancellationFixture runs the test in its own process, because the SQL

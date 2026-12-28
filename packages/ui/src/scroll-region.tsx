@@ -45,9 +45,11 @@ interface HorizontalFrame {
   targetWidth: number;
 }
 
-function horizontalPlacement(region: HTMLElement, target: Element) {
-  const left = region.getBoundingClientRect().left + region.clientLeft;
-  const right = left + region.clientWidth;
+export function horizontalPlacement(
+  region: HTMLElement,
+  target: Element,
+  padding = 0,
+) {
   const bounds = target.getBoundingClientRect();
   const frame: HorizontalFrame = {
     clientWidth: region.clientWidth,
@@ -60,6 +62,12 @@ function horizontalPlacement(region: HTMLElement, target: Element) {
     bounds.width > region.clientWidth + SUBPIXEL
   )
     return { frame, displacement: null };
+  const edge = Math.min(
+    padding,
+    Math.max(0, (region.clientWidth - bounds.width) / 2),
+  );
+  const left = region.getBoundingClientRect().left + region.clientLeft + edge;
+  const right = left + region.clientWidth - 2 * edge;
   // Whole pixels keep a truncated scroll offset from re-clipping a fractional edge.
   const displacement =
     bounds.left < left - SUBPIXEL

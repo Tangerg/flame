@@ -148,6 +148,12 @@ const styles = stylex.create({
     alignContent: "center",
     minHeight: "var(--control-height-md)",
   },
+  settingWithAction: {
+    gridTemplateColumns: "minmax(0,20rem) max-content",
+    alignItems: "center",
+    columnGap: layout.controlGap,
+    justifyContent: "start",
+  },
   settingControls: {
     display: "flex",
     flexWrap: "wrap",
@@ -416,8 +422,9 @@ export function SettingField({
   description,
   hint,
   error,
+  action,
   children,
-}: SettingProps) {
+}: SettingProps & { action?: ReactNode }) {
   return (
     <BaseField.Root
       data-slot="form-field"
@@ -442,7 +449,15 @@ export function SettingField({
       </div>
       <div {...stylex.props(styles.settingControl)}>
         <FieldBody hint={hint} error={error}>
-          <div {...stylex.props(styles.settingLine)}>{children}</div>
+          <div
+            {...stylex.props(
+              styles.settingLine,
+              !!action && styles.settingWithAction,
+            )}
+          >
+            {children}
+            {action}
+          </div>
         </FieldBody>
       </div>
     </BaseField.Root>

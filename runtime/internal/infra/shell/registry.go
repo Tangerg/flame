@@ -3,7 +3,6 @@ package shell
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"maps"
@@ -124,7 +123,6 @@ type Shell struct {
 	started     time.Time
 	origin      session.ShellOrigin
 	cwd         string
-	command     string
 	done        chan struct{}
 	outputReady chan struct{}
 
@@ -205,7 +203,7 @@ func (s *Registry) Launch(ctx context.Context, origin session.ShellOrigin, cwd, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sh := &Shell{
-		origin: origin, cwd: treeIdentity, command: command,
+		origin: origin, cwd: treeIdentity,
 		done: make(chan struct{}),
 	}
 	if err := s.admitShellLocked(ctx, sh); err != nil {
@@ -289,10 +287,10 @@ func (s *Registry) collect(sh *Shell, keep bool) (session.ShellOutput, error) {
 		return session.ShellOutput{}, session.ErrShellNotFound
 	}
 	output, err := sh.ReadOutput(0)
-	if err == nil && !keep && output.Exit != nil && !output.HasMore && sh.release() == nil {
+	if err == nil && !keep && output.Shell.Exit != nil && !output.HasMore() && sh.release("") == nil {
 		delete(s.shells, sh.id)
 		s.mu.Unlock()
-		output.ShellID = ""
+		output.Shell.ID = ""
 		return output, nil
 	}
 	sh.retained = true
@@ -335,9 +333,7 @@ func (s *Shell) snapshot() session.Shell {
 }
 
 func (s *Shell) snapshotLocked() session.Shell {
-	exit := s.observedExit()
-	version := fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s:%d:%t:%t", s.id, s.logBytes, s.stopping, exit != nil)))
-	return session.Shell{ShellOrigin: s.origin, ID: s.id, Version: version, Command: s.command, Next: s.logBytes, Stopping: s.stopping, Exit: exit}
+	return session.Shell{ShellOrigin: s.origin, ID: s.id, Next: s.logBytes, Stopping: s.stopping, Exit: s.observedExit()}
 }
 
 func (s *Registry) Stop(sessionID, id string) (session.Shell, bool, error) {
@@ -362,33 +358,27 @@ func (s *Registry) Read(sessionID, id string, offset int64) (session.ShellOutput
 	return sh.ReadOutput(offset)
 }
 
-func (s *Registry) ObserveOutput(sessionID, id string, offset int64) (session.Shell, session.ShellOutput, <-chan struct{}, error) {
+func (s *Registry) ObserveOutput(sessionID, id string, offset int64) (session.ShellOutput, <-chan struct{}, error) {
 	sh, err := s.Retained(sessionID, id)
 	if err != nil {
-		return session.Shell{}, session.ShellOutput{}, nil, err
+		return session.ShellOutput{}, nil, err
 	}
 	// Arm the wakeup at the same boundary as the read. Otherwise a write
 	// between reading the last page and waiting could be missed forever.
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 	page, err := sh.readOutputLocked(offset)
-	if err != nil {
-		return session.Shell{}, session.ShellOutput{}, nil, err
+	if err != nil || page.Shell.Exit != nil || page.HasMore() {
+		return page, nil, err
 	}
-	if page.Exit != nil || page.HasMore {
-		return sh.snapshotLocked(), page, nil, nil
-	}
-	return sh.snapshotLocked(), page, sh.outputChangedLocked(), nil
+	return page, sh.outputChangedLocked(), nil
 }
 
 func (s *Registry) Release(sessionID, id, version string) error {
 	s.mu.Lock()
 	sh, err := s.retainedLocked(sessionID, id)
-	if err == nil && sh.finished() && version != "" && sh.snapshot().Version != version {
-		err = session.ErrShellChanged
-	}
 	if err == nil {
-		err = sh.release()
+		err = sh.release(version)
 	}
 	if err != nil {
 		s.mu.Unlock()
@@ -497,7 +487,7 @@ func stopDetachedShells(shells map[string]*Shell, action string) ([]string, erro
 	for _, id := range stopped {
 		sh := shells[id]
 		<-sh.done
-		if err := sh.release(); err != nil {
+		if err := sh.release(""); err != nil {
 			errs = append(errs, fmt.Errorf("shell: release %q %s: %w", id, action, err))
 			continue
 		}
@@ -574,9 +564,12 @@ func (s *Shell) observedExit() *session.ShellExit {
 	return new(s.exit)
 }
 
-func (s *Shell) release() error {
+func (s *Shell) release(version string) error {
 	if !s.finished() {
 		return session.ErrShellRunning
+	}
+	if version != "" && s.snapshot().Version() != version {
+		return session.ErrShellChanged
 	}
 	if s.cleanup != nil {
 		return s.cleanup

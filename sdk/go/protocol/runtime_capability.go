@@ -15,8 +15,8 @@ import (
 // acknowledgement first, then each event. Ending the call never cancels
 // accepted work.
 type RuntimeStreamPart[A, E any] struct {
-	Acknowledgement *A `json:"acknowledgement,omitzero"`
-	Event           *E `json:"event,omitzero"`
+	Acknowledgement A `json:"acknowledgement,omitzero"`
+	Event           E `json:"event,omitzero"`
 }
 
 // runtimeNullable publishes a result that may be null; Frame derives schemas
@@ -37,7 +37,7 @@ func unaryRuntimeMethod[P, R any](name string, kind frame.MethodKind) func() (fr
 
 func streamingRuntimeMethod[P, A, E any](name string, kind frame.MethodKind) func() (frame.Method, error) {
 	return func() (frame.Method, error) {
-		return frame.NewStreamingMethod[P, RuntimeStreamPart[A, E], struct{}](frame.MethodConfig{Name: name, Kind: kind})
+		return frame.NewStreamingMethod[P, RuntimeStreamPart[*A, *E], struct{}](frame.MethodConfig{Name: name, Kind: kind})
 	}
 }
 

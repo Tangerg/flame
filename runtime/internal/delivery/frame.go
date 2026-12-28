@@ -40,14 +40,14 @@ func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation,
 	if emit == nil {
 		return framevalue.EncodeJSON(result.Value)
 	}
-	if err := emitPart(ctx, emit, protocol.RuntimeStreamPart[any, any]{Acknowledgement: &result.Value}); err != nil {
+	if err := emitPart(ctx, emit, protocol.RuntimeStreamPart[any, any]{Acknowledgement: result.Value}); err != nil {
 		return framevalue.JSON{}, err
 	}
 	for event, err := range result.Events {
 		if err != nil {
 			return framevalue.JSON{}, refusal(protocol.ProjectError(err))
 		}
-		if err := emitPart(ctx, emit, protocol.RuntimeStreamPart[any, any]{Event: &event}); err != nil {
+		if err := emitPart(ctx, emit, protocol.RuntimeStreamPart[any, any]{Event: event}); err != nil {
 			return framevalue.JSON{}, err
 		}
 	}

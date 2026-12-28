@@ -1,5 +1,6 @@
 export const de: Record<string, string> = {
   "block.preview": "Interaktive Ansicht wird erstellt…",
+  "block.unsent": "Nicht gesendete Änderungen anzeigen",
   "block.stopped":
     "Die Antwort wurde unterbrochen. Diese Ansicht kann lokal weiterverwendet werden.",
   "block.wait":

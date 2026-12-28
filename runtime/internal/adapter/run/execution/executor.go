@@ -63,7 +63,7 @@ type InteractionExecutorConfig struct {
 	ToolAuthorizer         interactionToolAuthorizer
 	ToolHooks              interactionToolHooks
 	ModelContextCompactor  ModelContextCompactor
-	ModelContextState      interactionModelContextState
+	WorkingContexts        *WorkingContextComposer
 	CompactionHook         compactionHook
 	ToolResultOffloadBytes *int
 }
@@ -96,7 +96,7 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 		{name: "Tool authorizer", value: config.ToolAuthorizer},
 		{name: "Tool hooks", value: config.ToolHooks},
 		{name: "model-context compactor", value: config.ModelContextCompactor},
-		{name: "model-context state", value: config.ModelContextState},
+		{name: "working context composer", value: config.WorkingContexts},
 		{name: "pre-compaction hook", value: config.CompactionHook},
 	} {
 		if lo.IsNil(capability.value) {

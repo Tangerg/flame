@@ -140,11 +140,11 @@ func (t *toolBlock) expandable() bool {
 
 func (t *toolBlock) showingDetails() bool { return t.expanded && t.expandable() }
 
-func (t *toolBlock) HeightForWidth(width int) int { return t.view().HeightForWidth(width) }
-func (t *toolBlock) Draw(view grid.View)          { t.view().Draw(view) }
-func (t *toolBlock) Rows(width int) []text.Row    { return t.view().Rows(width) }
+func (t *toolBlock) HeightForWidth(width int) int { return t.view(0).HeightForWidth(width) }
+func (t *toolBlock) Draw(view grid.View)          { t.view(0).Draw(view) }
+func (t *toolBlock) Rows(width int) []text.Row    { return t.view(0).Rows(width) }
 
-func (t *toolBlock) view() kit.Stack {
+func (t *toolBlock) view(replayed int) kit.Stack {
 	heading := t.heading()
 	if t.expandable() {
 		heading.Open = t.expanded
@@ -155,7 +155,7 @@ func (t *toolBlock) view() kit.Stack {
 	}
 	body := kit.Stack{heading}
 	if !t.expanded {
-		if preview := t.preview(); len(preview) > 0 {
+		if preview := t.preview(replayed); len(preview) > 0 {
 			body = append(body, kit.Indent{Body: preview, Left: toolContentInset})
 		}
 	}
@@ -187,10 +187,6 @@ func (t *toolBlock) heading() kit.Disclosure {
 	return kit.Disclosure{Theme: t.theme, Summary: t.summary(header, t.expanded)}
 }
 
-func (t *toolBlock) compact() bool {
-	return !t.showingDetails() && len(t.preview()) == 0
-}
-
 func (t *toolBlock) details() kit.Stack {
 	if len(t.rows) == 1 {
 		return t.rowDetails(&t.rows[0])
@@ -219,17 +215,55 @@ func (t *toolBlock) rowDetails(row *toolRow) kit.Stack {
 	return row.body
 }
 
-func (t *toolBlock) preview() kit.Stack {
+// An explicit reread can start at the same byte as the handoff. Compare
+// decoded rows from that origin so progress rewrites and new identical lines
+// survive. Details, search and the output reader still see the entire page.
+func (t *toolBlock) replayedRows(before *toolBlock) int {
+	if t.wrapPreview || !t.hasLog() || !before.hasLog() {
+		return 0
+	}
+	prev, current := &before.rows[0], &t.rows[0]
+	page := prev.call.OutputPage
+	if prev.call.Status != conversation.ToolOK || page == nil || page.ShellID == "" || page.Dropped ||
+		current.call.Builtin() != builtin.ReadShellOutput {
+		return 0
+	}
+	switch current.call.Status {
+	case conversation.ToolRunning:
+		var args struct {
+			ShellID string `json:"shell_id"`
+			Offset  int64  `json:"offset"`
+		}
+		if json.Unmarshal(current.call.ArgumentsJSON, &args) != nil || args.ShellID != page.ShellID || args.Offset != page.Offset {
+			return 0
+		}
+	case conversation.ToolOK:
+		next := current.call.OutputPage
+		if next == nil || next.Dropped || next.ShellID != page.ShellID || next.Offset != page.Offset {
+			return 0
+		}
+	default:
+		return 0
+	}
+	earlier, lines := prev.log.snapshot(), current.log.snapshot()
+	i := 0
+	for i < len(earlier) && i < len(lines) && slices.Equal(earlier[i], lines[i]) {
+		i++
+	}
+	return i
+}
+
+func (t *toolBlock) preview(replayed int) kit.Stack {
 	for i := range t.rows {
 		if len(t.rows) == 1 || t.rows[i].call.Status == conversation.ToolError {
-			return t.rowPreview(&t.rows[i])
+			return t.rowPreview(&t.rows[i], replayed)
 		}
 	}
 	return nil
 }
 
 // Only the status above the preview has the color of a failure.
-func (t *toolBlock) rowPreview(row *toolRow) kit.Stack {
+func (t *toolBlock) rowPreview(row *toolRow, replayed int) kit.Stack {
 	call := row.call
 	excerpt := func(line text.Line) kit.Stack {
 		return kit.Stack{t.previewLine(line, nil)}
@@ -256,7 +290,7 @@ func (t *toolBlock) rowPreview(row *toolRow) kit.Stack {
 	if call.Status == conversation.ToolOK && call.Builtin().Category() != builtin.CategoryShell {
 		return nil
 	}
-	lines := row.log.snapshot()
+	lines := row.log.snapshot()[replayed:]
 	if row.log == nil {
 		for line := range text.LogicalLines(strings.TrimRight(call.Output, "\r\n")) {
 			lines = append(lines, text.Of(text.Printable(line), t.theme.Muted))

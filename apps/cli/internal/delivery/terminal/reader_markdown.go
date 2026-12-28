@@ -108,7 +108,7 @@ func (p *markdownPage) layout(width int) {
 		if height >= 4 {
 			s.rows = s.tableRows(top)
 		}
-		if p.cjk && s.rows == nil && height > 1 {
+		if s.rows == nil && (width > proseColumns || p.cjk && height > 1) {
 			s.rows, s.margins = s.proseRows(top)
 		}
 		top = s.end
@@ -140,6 +140,16 @@ func (s *markdownSection) Draw(view grid.View) {
 		if margin.columns > 0 {
 			band := view.Sub(grid.Area(0, y, margin.columns, 1))
 			s.page.doc.Draw(band.Sub(grid.Area(0, -s.start-margin.source, width, s.end)))
+			// A paragraph that fit on one source row has no continuation
+			// margin to reuse. Repeat only the rails, never its list marker.
+			if y > 0 && margin.source == s.margins[y-1].source {
+				rail := strings.TrimSpace(s.page.rail.Text)
+				for x := range margin.columns {
+					if cell, ok := band.CellAt(x, 0); ok && cell.Content() != rail {
+						band.Fill(grid.Area(x, 0, 1, 1), grid.Style{})
+					}
+				}
+			}
 		}
 		if margin.columns < width {
 			row := s.rows[y]

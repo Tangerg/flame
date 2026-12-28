@@ -24,26 +24,23 @@ import {
   type Format,
 } from "../contracts/content";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
-import { DialogNotice } from "./notices";
+import { DialogNotice, type DialogNoticeState } from "./notices";
 import { METHODS } from "../contracts/methods";
 import { cleanProvenance, ProvenanceEditor } from "./provenance";
 import { boundedInteger, encodeChunk, sha256 } from "./transfer";
 import type { Upload } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
 
-// The part of the deliverables state this view reads.
-type ImportState = Pick<
-  DeliverablesState,
-  | "blocked"
-  | "commands"
-  | "notice"
-  | "refreshUploads"
-  | "run"
-  | "selectRevision"
-  | "selection"
-  | "signal"
-  | "uploads"
->;
+type ImportState = DialogNoticeState &
+  Pick<
+    DeliverablesState,
+    | "blocked"
+    | "refreshUploads"
+    | "run"
+    | "selectRevision"
+    | "signal"
+    | "uploads"
+  >;
 
 const ACCEPTED_FILES = FORMATS.map((format) => `.${format}`).join(",");
 
@@ -156,15 +153,14 @@ export function ImportForm({
   state,
   finalFocus,
   onClose,
-  locale,
   t,
 }: {
   state: ImportState;
   finalFocus: FormDialogProps["finalFocus"];
   onClose(): void;
-  locale: string;
   t: Translate;
 }) {
+  const { locale } = state;
   const [title, setTitle] = useState("");
   const [sent, setSent] = useState(false);
   const [format, setFormat] = useState<Format>("docx");

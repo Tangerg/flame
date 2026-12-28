@@ -106,10 +106,45 @@ export const fr = {
   "cell.boolean": "Booléen",
   "cell.formula": "Formule",
   "cell.blank": "Cellule vide",
-  "checks.title": "Contrôles structurés",
-  "checks.none":
-    "Aucun problème signalé par ce contrôle. Exactitude et qualité visuelle demandent une vérification distincte.",
-  "severity.info": "Information",
+  "checks.title": "Résultats des vérifications",
+  "checks.none": "Aucune vérification enregistrée.",
+  "checks.cells_one": "{{count}} cellule",
+  "checks.cells_many": "{{count}} cellules",
+  "checks.cells_other": "{{count}} cellules",
+  "checks.original": "Voir les résultats d’origine",
+  "checks.result.package_admitted":
+    "La structure du fichier a été vérifiée avec succès.",
+  "checks.result.pdf_admitted":
+    "La structure du PDF a été vérifiée avec succès.",
+  "checks.result.layout_unverified":
+    "Vérifiez la mise en page dans l’aperçu de cette version. Le contrôle de structure ne la couvre pas.",
+  "checks.result.visual_review_required":
+    "Vérifiez le contenu et la mise en page de chaque page, en particulier les textes coupés, les changements de police et les sauts de page.",
+  "checks.result.rendered_pages": "Les aperçus des pages sont prêts.",
+  "checks.result.text_unavailable":
+    "Le chemin de pdftotext manque. Le texte n’a pas été extrait.",
+  "checks.result.text_truncated":
+    "Seule une partie du texte a été conservée. Consultez les aperçus pour lire tout le contenu.",
+  "checks.result.text_empty":
+    "Aucun texte consultable. Vérifiez si les pages contiennent uniquement des images ou s’il manque du contenu.",
+  "checks.result.text_replacement_character":
+    "Certains caractères sont illisibles. Comparez le texte avec l’aperçu de la page.",
+  "checks.result.ocr_unavailable":
+    "Aucun texte intégré. La reconnaissance de texte n’est pas configurée.",
+  "checks.result.ocr_text":
+    "Comparez le texte reconnu avec l’image de la page.",
+  "checks.result.ocr_empty":
+    "Aucun texte lisible reconnu. Vérifiez l’image de la page.",
+  "checks.result.ocr_failed":
+    "La reconnaissance de texte a échoué. Vérifiez l’image et consultez les résultats d’origine pour en connaître la cause.",
+  "checks.result.formula_error":
+    "La cellule contient une erreur. Vérifiez la formule et les valeurs auxquelles elle fait référence.",
+  "checks.result.formula_cache_missing":
+    "Certaines formules n’ont pas de résultat. Recalculez cette version avant de la partager.",
+  "checks.result.formula_cache_observed":
+    "Les résultats enregistrés des formules sont peut-être obsolètes.",
+  "checks.result.native_decimal_text":
+    "Pour préserver leur précision, certains nombres s’affichent sous forme de texte.",
   "severity.warning": "Avertissement",
   "severity.error": "Erreur",
   "content.title": "Inspecter le contenu natif",
@@ -124,6 +159,17 @@ export const fr = {
   "preview.actions": "Rendu et calcul",
   "preview.render": "Générer l’aperçu",
   "preview.recalculate": "Recalculer dans une nouvelle révision",
+  "preview.setupPdf":
+    "Pour prévisualiser un PDF, indiquez le chemin complet de {{tools}} dans « Documents » sous « Outils et plugins ».",
+  "preview.setupCalculation":
+    "Pour recalculer le classeur, indiquez le chemin complet de LibreOffice dans « Documents » sous « Outils et plugins ».",
+  "preview.checkPaths":
+    "Dans « Outils et plugins », vérifiez les chemins et les dossiers d’installation des programmes de « Documents ».",
+  "preview.unavailable":
+    "Ce système ne peut pas exécuter les outils de traitement de documents dans un environnement isolé.",
+  "preview.busy":
+    "Une autre opération est en cours. Réessayez une fois celle-ci terminée.",
+  "preview.timeout": "Le traitement du document a dépassé le délai imparti.",
   "preview.notRendered": "Cette version n’a pas encore d’aperçu.",
   "preview.renderChoice": "Date de l’aperçu",
   "preview.pageLabel": "Page d’aperçu",
@@ -247,13 +293,20 @@ export const fr = {
     "La reprise peut terminer l’opération initiale. L’annulation n’est possible que si l’absence d’envoi est confirmée.",
   "command.openRevision": "Ouvrir cette version",
   "capabilities.title": "Formats pris en charge et configuration",
-  "capabilities.configured": "Moteurs configurés",
+  "capabilities.configured": "Aperçu Office configuré",
   "capabilities.setup":
-    "Configurez les moteurs dans les réglages de cette installation pour produire les rendus Office et PDF.",
+    "Pour prévisualiser les fichiers Office, indiquez le chemin complet de {{tools}} dans « Documents » sous « Outils et plugins ».",
   "capabilities.engines": "Chemins des moteurs",
   "capabilities.limits": "Limites installées",
   "sheets.title": "Éditeur de classeur",
   "sheets.list": "Feuilles",
+  "sheets.all": "Toutes les feuilles",
+  "sheets.position": "{{address}}. Atteindre une cellule ou une plage",
+  "sheets.address": "Cellule ou plage",
+  "sheets.go": "Aller",
+  "sheets.invalidAddress":
+    "Saisissez une adresse valide, par exemple B63 ou A2:C4.",
+  "sheets.unknownSheet": "Ce classeur ne contient aucune feuille de ce nom.",
   "sheets.grid": "Cellules de {{name}}",
   "sheets.formula": "Contenu de {{ref}}",
   "sheets.locked.merge":
@@ -530,4 +583,7 @@ export const fr = {
   "slides.frame.extent":
     "Saisissez une taille valide supérieure ou égale à zéro.",
   more: "Plus",
-} satisfies Record<keyof typeof en | "author.slideCount_many", string>;
+} satisfies Record<
+  keyof typeof en | "author.slideCount_many" | "checks.cells_many",
+  string
+>;

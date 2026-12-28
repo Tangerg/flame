@@ -38,6 +38,11 @@ function transcriptSearchNavigation(
       const row = readingRow(list, node);
       const item = row && list.getState().elementAtIndex(row.index);
       if (!row || !item) return;
+      const { top, width, height } = item.getBoundingClientRect();
+      // Explicit Find can expand a folded message before the list measures it.
+      if (center && Math.abs(list.getState().sizeAtIndex(row.index) - height) > 1) {
+        list.setItemSize(row.key, { width, height });
+      }
       const length = bounds.bottom - bounds.top;
       const style = getComputedStyle(scrollport);
       const start = parseFloat(style.scrollPaddingTop) || 0;
@@ -45,7 +50,7 @@ function transcriptSearchNavigation(
       const spare = center ? Math.max(0, (scrollport.clientHeight - start - end - length) / 2) : 0;
       void list.scrollIndexIntoView({
         index: row.index,
-        itemOffset: bounds.top - item.getBoundingClientRect().top,
+        itemOffset: bounds.top - top,
         itemLength: length,
         animated,
         viewportMargin: { start: start + spare, end: end + spare },

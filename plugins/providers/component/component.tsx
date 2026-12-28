@@ -13,7 +13,7 @@ import {
   type WorkbenchContext,
   useTranslator,
 } from "@flame/component-sdk";
-import type { Provider } from "@flame/runtime-client/wire";
+import type { Provider, RoleModel } from "@flame/runtime-client/wire";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { Server } from "@flame/icons/react";
 import {
@@ -31,6 +31,7 @@ import {
   useFocusReturn,
 } from "@flame/ui";
 import { ConnectionDialog } from "./connectionDialog";
+import { EmbeddingDialog } from "./embeddingDialog";
 import { CommandFeedback } from "./feedback";
 import {
   ProviderRow,
@@ -38,8 +39,8 @@ import {
   type ProviderTask,
   type Standing,
 } from "./providerRow";
-import { RoleRow } from "./roles";
-import { ProviderSettings, testOf } from "./settings";
+import { canEmbed, RoleRow } from "./roles";
+import { ProviderSettings, ROLES, testOf, type RoleKind } from "./settings";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -59,9 +60,6 @@ export const Providers = defineComponent((source) => {
     );
   };
 });
-
-const describes = ({ id }: Provider, query: string) =>
-  [id, providerDisplayName(id)].join("\n").toLowerCase().includes(query);
 
 /** What a removal takes away. */
 const removalOf = ({ connectionSource, credential }: Provider) => {
@@ -83,10 +81,10 @@ function ProvidersPane({
   const [attempt, setAttempt] = useState(0);
   const observe = useEffectEvent(() => settings.observe(context));
   useEffect(() => observe(), [settings, context.signal, attempt]);
-  const [task, setTask] = useState<{
-    kind: ProviderTask;
-    provider: Provider;
-  }>();
+  const [task, setTask] = useState<
+    | { kind: ProviderTask; provider: Provider }
+    | { kind: "embedding"; original: RoleModel; providers: Provider[] }
+  >();
   const [said, setSaid] = useState<string>();
   const [search, setSearch] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -105,23 +103,61 @@ function ProvidersPane({
     usable?.some((provider) => outcomes.get(testOf(provider)) === "reachable");
 
   const query = search.trim().toLowerCase();
+  const matches = (text: string) => text.toLowerCase().includes(query);
+  const matchesRole = (role: RoleKind) =>
+    matches(role) ||
+    matches(t(`providers.${role}`)) ||
+    matches(t("providers.roles"));
+  const selected = embedding.value?.model;
+  const matchingModel = ({ id, profile }: Provider) => {
+    if (!query || !profile?.embeddingCapable) return;
+    const available = profile.defaultEmbeddingModel;
+    const saved = selected?.provider === id ? selected.model : undefined;
+    if (matchesRole("embedding"))
+      return saved ?? available ?? t("providers.embedding.byName");
+    return [saved, available].find((name) => name && matches(name));
+  };
+  const hasRoles = usable?.length || utility.value?.model || selected;
+  const roles = ROLES.filter((role) => {
+    const saved = state[role].value?.model;
+    return (
+      (hasRoles && matchesRole(role)) ||
+      (saved && matches(saved.model)) ||
+      (role === "embedding" && listed?.some(matchingModel))
+    );
+  });
   const { configured, available, unavailable } = Object.groupBy(
-    (listed ?? []).filter((provider) => describes(provider, query)),
+    (listed ?? []).filter(
+      (provider) =>
+        matches(provider.id) ||
+        matches(providerDisplayName(provider.id)) ||
+        matchingModel(provider),
+    ),
     (provider) => standingOf(provider) ?? "absent",
   );
-  const hasRoles =
-    !query &&
-    (Boolean(usable?.length) ||
-      Boolean(utility.value?.model ?? embedding.value?.model));
 
-  const latest = task && listed?.find(({ id }) => id === task.provider.id);
-  const command = task && commands.get(task.provider.id);
+  const editing = task?.kind === "embedding";
+  const providerId = editing ? undefined : task?.provider.id;
+  const latest = listed?.find(({ id }) => id === providerId);
+  const command = providerId ? commands.get(providerId) : undefined;
   const reads = [providers, utility, embedding, models];
 
   const open = (provider: Provider) => (kind: ProviderTask) => {
     openedFrom(controls.current.get(provider.id)!);
     setSaid(undefined);
     setTask({ kind, provider });
+  };
+  const embedders = listed?.filter(canEmbed);
+  const customize = (button: HTMLButtonElement) => {
+    if (!embedding.value || !embedders?.length) return;
+    openedFrom(button, field.current ?? button);
+    settings.dismissRefusal("embedding");
+    setSaid(undefined);
+    setTask({
+      kind: "embedding",
+      original: embedding.value,
+      providers: embedders,
+    });
   };
   const close = () => setTask(undefined);
   const returnToProvider = (id: string) => {
@@ -152,7 +188,8 @@ function ProvidersPane({
                 context={context}
                 settings={settings}
                 provider={provider}
-                isOpen={task?.provider.id === id}
+                embedding={matchingModel(provider)}
+                isOpen={providerId === id}
                 open={open(provider)}
                 control={(control) => {
                   if (control) controls.current.set(id, control);
@@ -188,8 +225,9 @@ function ProvidersPane({
         const { subject } = pending;
         if (
           "role" in subject
-            ? hasRoles
-            : task?.provider.id === subject.provider ||
+            ? roles.includes(subject.role) ||
+              (editing && subject.role === "embedding")
+            : providerId === subject.provider ||
               [configured, available, unavailable].some((group) =>
                 group?.some(({ id }) => id === subject.provider),
               )
@@ -226,7 +264,7 @@ function ProvidersPane({
         t={t}
       />
       {isReady && <Notice status="success">{t("providers.ready")}</Notice>}
-      {listed && !configured && !available && !unavailable && (
+      {listed && !roles.length && !configured && !available && !unavailable && (
         <EmptyState
           icon={Server}
           size="compact"
@@ -247,16 +285,22 @@ function ProvidersPane({
           }
         />
       )}
-      {group("configured", configured)}
-      {hasRoles && (
+      {!query && group("configured", configured)}
+      {roles.length > 0 && (
         <PanelSection title={t("providers.roles")}>
           <RecordGroup variant="list">
-            {(["utility", "embedding"] as const).map((role) => (
+            {roles.map((role) => (
               <RoleRow
                 key={role}
                 role={role}
                 context={context}
                 settings={settings}
+                editing={editing && role === "embedding"}
+                onCustom={
+                  role === "embedding" && embedding.value && embedders?.length
+                    ? customize
+                    : undefined
+                }
                 onSaved={() => setSaid(t("providers.said.saved"))}
                 t={t}
               />
@@ -264,9 +308,22 @@ function ProvidersPane({
           </RecordGroup>
         </PanelSection>
       )}
+      {query && group("configured", configured)}
       {group("available", available)}
       {group("unavailable", unavailable)}
       <DialogPresence>
+        {editing && (
+          <EmbeddingDialog
+            context={context}
+            settings={settings}
+            original={task.original}
+            providers={task.providers}
+            finalFocus={() => finalFocus() || field.current}
+            t={t}
+            onDone={() => finish(t("providers.said.saved"))}
+            onClose={close}
+          />
+        )}
         {task?.kind === "connect" && (
           <ConnectionDialog
             context={context}

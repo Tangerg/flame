@@ -103,10 +103,41 @@ export const en = {
   "cell.boolean": "Boolean",
   "cell.formula": "Formula",
   "cell.blank": "Empty cell",
-  "checks.title": "Structured checks",
-  "checks.none":
-    "No findings were recorded by this check. Content accuracy and visual quality require separate review.",
-  "severity.info": "Information",
+  "checks.title": "Check results",
+  "checks.none": "No checks were recorded.",
+  "checks.cells_one": "{{count}} cell",
+  "checks.cells_other": "{{count}} cells",
+  "checks.original": "View original results",
+  "checks.result.package_admitted": "The file passed the structure checks.",
+  "checks.result.pdf_admitted": "The PDF passed the structure checks.",
+  "checks.result.layout_unverified":
+    "Check the layout in this version’s preview. The structure checks don’t cover it.",
+  "checks.result.visual_review_required":
+    "Review the content and layout on each page. Look for clipped text, font changes and misplaced page breaks.",
+  "checks.result.rendered_pages": "Page previews are ready.",
+  "checks.result.text_unavailable":
+    "Text extraction requires a path to pdftotext.",
+  "checks.result.text_truncated":
+    "Only part of the text was saved. Check the page previews for the full content.",
+  "checks.result.text_empty":
+    "No searchable text was found. Check whether the pages contain only images or have missing content.",
+  "checks.result.text_replacement_character":
+    "Some characters could not be read. Compare the text with the page preview.",
+  "checks.result.ocr_unavailable":
+    "No embedded text was found. Text recognition isn’t configured.",
+  "checks.result.ocr_text": "Check the recognized text against the page image.",
+  "checks.result.ocr_empty":
+    "No readable text was recognized. Check the page image.",
+  "checks.result.ocr_failed":
+    "Text recognition failed. Check the page image and see the original results for details.",
+  "checks.result.formula_error":
+    "The cell contains an error. Check its formula and the values it references.",
+  "checks.result.formula_cache_missing":
+    "Some formulas have no results. Recalculate this version before sharing it.",
+  "checks.result.formula_cache_observed":
+    "Saved formula results may be out of date.",
+  "checks.result.native_decimal_text":
+    "Some numbers appear as text to preserve their precision.",
   "severity.warning": "Warning",
   "severity.error": "Error",
   "content.title": "Inspect native content",
@@ -121,6 +152,18 @@ export const en = {
   "preview.actions": "Render and calculation actions",
   "preview.render": "Generate preview",
   "preview.recalculate": "Recalculate into a new revision",
+  "preview.setupPdf":
+    "For PDF previews, configure {{tools}} using full paths under Documents in Tools & plugins.",
+  "preview.setupCalculation":
+    "To recalculate, enter the full path to LibreOffice under Documents in Tools & plugins.",
+  "preview.checkPaths":
+    "Check the program paths and installation folders for Documents in Tools & plugins.",
+  "preview.unavailable":
+    "This system can’t run the document tools in isolation.",
+  "preview.busy":
+    "Another operation is in progress. Try again when it finishes.",
+  "preview.timeout":
+    "Document processing timed out. See the technical details for more information.",
   "preview.notRendered": "This version has no preview yet.",
   "preview.renderChoice": "Preview date",
   "preview.pageLabel": "Preview page",
@@ -242,13 +285,19 @@ export const en = {
     "Recovery may finish the original operation. You can cancel it only if it was never sent.",
   "command.openRevision": "Open this version",
   "capabilities.title": "Supported formats and rendering setup",
-  "capabilities.configured": "Rendering engines configured",
+  "capabilities.configured": "Office preview configured",
   "capabilities.setup":
-    "Configure the rendering engines in this installation’s settings to render Office documents and PDF pages.",
+    "For Office previews, configure {{tools}} using full paths under Documents in Tools & plugins.",
   "capabilities.engines": "Configured engine paths",
   "capabilities.limits": "Installed limits",
   "sheets.title": "Workbook editor",
   "sheets.list": "Sheets",
+  "sheets.all": "All sheets",
+  "sheets.position": "{{address}}. Go to a cell or range",
+  "sheets.address": "Cell or range",
+  "sheets.go": "Go",
+  "sheets.invalidAddress": "Enter a valid address such as B63 or A2:C4.",
+  "sheets.unknownSheet": "This workbook has no sheet with that name.",
   "sheets.grid": "Cells of {{name}}",
   "sheets.formula": "Contents of {{ref}}",
   "sheets.locked.merge": "Part of a merged range. Edit its first cell.",

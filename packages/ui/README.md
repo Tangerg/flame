@@ -58,7 +58,8 @@ invalid, so the control repeats none of that. Outside a field, a `Checkbox` or
 other attribute belong to the element that takes focus.
 
 Give a `Select` whose options grow with what the user has, such as models or
-projects, the wording of a `search`. A long list then opens with a search field
+projects, the wording of a `search`. Its trigger shows up to two lines and
+the open list shows the entire option name. A long list opens with a search field
 above it, which also finds an option by its `keywords`. An option that is known
 by its looks brings a `preview`, or the `fontFamily` its name is set in.
 
@@ -112,6 +113,8 @@ promise settles.
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                   | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
 | Find a page during review                      | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
+| Move to a spreadsheet cell or range            | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
+| Jump to related locations                      | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
 | Jump to specific pages                         | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
 | Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
 | Explore observations                           | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
@@ -165,7 +168,8 @@ In a `RangeField`, keep `value` at the last accepted number and supply
 `formatValue` for bounds and corrections.
 
 In a list of settings that apply at once, a `SettingField` puts the name and
-what the setting is for beside its control. A `SettingGroup` does so for
+what the setting is for beside its control. Use its `action` for a command
+on that value, such as entering a model name by hand. A `SettingGroup` does so for
 several controls that keep their own names. Both take the messages of a
 `FormField`.
 
@@ -311,9 +315,11 @@ in the list controls, pass its ref as `row`. Those controls mount again when
 the record closes.
 
 Put secondary controls in `RecordButton.actions` to keep them beside the
-button and give them their own keyboard stops. `PageLinks` shows up to three
-pages directly. Longer lists have a range summary and a menu that lets the
-reader choose any page, including pages inside a range.
+button and give them their own keyboard stops. `LocationLinks` shows up to three
+destinations directly. With more, the group label or a short summary opens a
+menu. `onOpen` receives the selected ID and the trigger after the menu closes.
+Use `PageLinks` for numbered pages. It orders the pages, removes duplicates
+and summarizes ranges while keeping every page selectable.
 
 Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value
@@ -386,6 +392,12 @@ name that identifies both its row and its action.
 sorted. Call it above any condition that hides the table, so the order survives
 a search without matches. In a `Panel` with its own body viewport the table
 scrolls under its headings. Elsewhere, set a `maxHeight`.
+
+`CellJump` shows the current selection. Keep the address being typed in its
+popover until the reader submits it. The workbook resolves sheet names and
+ranges in `onJump`. Return a field error for an unknown destination. On
+success, select the cells and focus the grid. Escape restores the previous
+selection's button.
 
 ## Interactive figures
 

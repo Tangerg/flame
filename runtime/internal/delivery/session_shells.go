@@ -21,7 +21,7 @@ const (
 
 type sessionShells interface {
 	RetainedForSession(string) []session.Shell
-	ObserveOutput(sessionID, shellID string, offset int64) (session.Shell, session.ShellOutput, <-chan struct{}, error)
+	ObserveOutput(sessionID, shellID string, offset int64) (session.ShellOutput, <-chan struct{}, error)
 	Stop(sessionID, id string) (session.Shell, bool, error)
 	Release(sessionID, id, version string) error
 }
@@ -62,16 +62,16 @@ func (s *Handler) ListShells(ctx context.Context, in protocol.ListShellsRequest)
 }
 
 func presentShell(shell session.Shell) protocol.Shell {
-	out := protocol.Shell{ID: shell.ID, Version: shell.Version, SessionID: shell.SessionID, RunID: shell.RunID, ItemID: shell.ItemID, Title: shell.Title, State: protocol.ShellRunning, Next: strconv.FormatInt(shell.Next, 10)}
+	out := protocol.Shell{ID: shell.ID, Version: shell.Version(), SessionID: shell.SessionID, RunID: shell.RunID, ItemID: shell.ItemID, Title: shell.Title, State: protocol.ShellRunning, Next: strconv.FormatInt(shell.Next, 10)}
 	if shell.Stopping {
 		out.State = protocol.ShellStopping
 	}
 	if exit := shell.Exit; exit != nil {
 		out.State = protocol.ShellExited
-		out.EndedAt = &exit.EndedAt
+		out.EndedAt = new(exit.EndedAt)
 		switch {
 		case exit.Code >= 0:
-			out.ExitCode = &exit.Code
+			out.ExitCode = new(exit.Code)
 		case exit.Signal != "":
 			out.Signal = exit.Signal
 		default:
@@ -93,28 +93,30 @@ func (s *Handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 			return nil, nil, protocol.ErrOffsetInvalid
 		}
 	}
-	read := func(at int64) (session.Shell, session.ShellOutput, <-chan struct{}, error) {
-		shell, page, changed, err := s.sessionShells.ObserveOutput(id.String(), in.ShellID, at)
-		return shell, page, changed, wireShellError(err, protocol.ErrUnavailable, "the shell output is unreadable")
+	read := func(at int64) (session.ShellOutput, <-chan struct{}, error) {
+		page, changed, err := s.sessionShells.ObserveOutput(id.String(), in.ShellID, at)
+		return page, changed, wireShellError(err, protocol.ErrUnavailable, "the shell output is unreadable")
 	}
-	initial, first, ready, err := read(offset)
+	first, ready, err := read(offset)
 	if err != nil {
 		return nil, nil, err
 	}
-	ack := &protocol.ShellStart{Shell: presentShell(initial), From: strconv.FormatInt(offset, 10)}
+	ack := &protocol.ShellStart{Shell: presentShell(first.Shell), From: strconv.FormatInt(offset, 10)}
 	// Each observer drains the original spool. A known exit never skips the
 	// remaining pages, and an empty first page acknowledges the current tail.
 	return ack, func(yield func(protocol.ShellEvent, error) bool) {
-		current, page, changed := initial, first, ready
+		page, changed := first, ready
 		for firstPage := true; ctx.Err() == nil; firstPage = false {
-			data := protocol.ShellData{ShellID: page.ShellID, Offset: strconv.FormatInt(page.Offset, 10), Next: strconv.FormatInt(page.NextOffset, 10), Bytes: []byte(page.Text), HasMore: page.HasMore}
+			at := page.NextOffset()
+			next := strconv.FormatInt(at, 10)
+			data := protocol.ShellData{ShellID: page.Shell.ID, Offset: strconv.FormatInt(page.Offset, 10), Next: next, Bytes: page.Bytes, HasMore: page.HasMore()}
 			if (firstPage || len(data.Bytes) > 0) && !yield(protocol.ShellEvent{Data: &data}, nil) {
 				return
 			}
-			if !page.HasMore {
-				if page.Exit != nil {
-					final := presentShell(current)
-					exit := &protocol.ShellExit{ShellID: page.ShellID, Next: data.Next, State: final.State, ExitCode: final.ExitCode, Signal: final.Signal, EndedAt: page.Exit.EndedAt}
+			if !page.HasMore() {
+				if page.Shell.Exit != nil {
+					final := presentShell(page.Shell)
+					exit := &protocol.ShellExit{ShellID: page.Shell.ID, Next: next, State: final.State, ExitCode: final.ExitCode, Signal: final.Signal, EndedAt: page.Shell.Exit.EndedAt}
 					if page.Fault != nil {
 						exit.Problem = new(protocol.NewFailure(protocol.ErrOutcomeUnknown, "shell output or process cleanup could not be confirmed").Problem())
 					}
@@ -128,7 +130,7 @@ func (s *Handler) WatchShell(ctx context.Context, in protocol.WatchShellRequest)
 				}
 			}
 			var err error
-			if current, page, changed, err = read(page.NextOffset); err != nil {
+			if page, changed, err = read(at); err != nil {
 				yield(protocol.ShellEvent{}, err)
 				return
 			}

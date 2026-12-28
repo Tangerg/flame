@@ -31,6 +31,11 @@ selection.
    gateways take a versioned API base. Azure uses the resource's `/openai/v1`
    base and a deployment name.
 
+Search for **Embedding model** to see providers that offer embeddings.
+Select a default or use **Custom…** to enter a model ID. For Azure OpenAI,
+enter the deployment name. Saving the selection records the name without
+checking whether the deployment exists.
+
 **Test connection** reports the status of the version it tested. If the
 configuration changes before a reply arrives, the row still lets you check
 the original command. Run a new test for the current configuration.

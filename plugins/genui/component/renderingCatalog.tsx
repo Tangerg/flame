@@ -41,10 +41,12 @@ import {
   Tabs,
   TileGrid,
   Separator,
+  Skeleton,
 } from "@flame/ui";
 import {
   catalogFunctions,
   createCatalog,
+  fieldValueSchemas,
   trustedComponentApis,
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/validation";
@@ -95,14 +97,15 @@ function useChildren(
   refs: readonly (string | ResolvedChildRef)[],
   build: (id: string, basePath?: string) => React.ReactNode,
 ) {
-  const { keyedLists } = useDisplay();
+  const { bindings } = useDisplay();
   return refs.map((ref) => {
     if (typeof ref === "string")
       return <Fragment key={ref}>{build(ref)}</Fragment>;
     const key = JSON.stringify([ref.id, ref.basePath]);
     const child = build(ref.id, ref.basePath);
     const path = ref.basePath;
-    return path && keyedLists?.has(path.slice(0, path.lastIndexOf("/"))) ? (
+    return path &&
+      bindings?.keyedLists.has(path.slice(0, path.lastIndexOf("/"))) ? (
       <DraftItem key={key} path={path}>
         {child}
       </DraftItem>
@@ -158,10 +161,29 @@ function createReactComponents<Components extends Record<string, ComponentApi>>(
       view(options) {
         const { node } = options;
         const surface = useA2uiSurface();
+        const { bindings } = useDisplay();
         useLayoutEffect(() => {
           if (surface && node.componentId === surface.rootId)
             return bindFields(surface.dataModel, node);
         }, [node, surface]);
+        if (
+          !bindings?.closed &&
+          (!bindings?.ready.has(node.componentId) || node.dataPath !== "/") &&
+          (fieldValueSchemas.has(node.type) ||
+            name === "dialog" ||
+            name === "diff" ||
+            name === "tabs" ||
+            name === "disclosure" ||
+            name === "diagram" ||
+            name === "metric" ||
+            name === "facts" ||
+            name === "sentence" ||
+            name === "dataTable" ||
+            name === "plot" ||
+            name === "sparkline")
+        ) {
+          return <Skeleton aria-busy="true" style={{ height: "2rem" }} />;
+        }
         return <View {...options} />;
       },
     });
@@ -350,7 +372,10 @@ const components = createReactComponents(trustedComponentApis, {
 
   tabs: ({ props, context, buildChild }) => {
     const [value, setValue] = usePreference(context, "tab", 0);
-    const { t } = useDisplay();
+    const { t, bindings } = useDisplay();
+    // buildChild takes React instance tokens. Each tab becomes available
+    // independently by the component ID declared in the model.
+    const declared = context.componentModel.properties.tabs;
     return (
       <Tabs
         style={{ flexGrow: props.weight, minWidth: 0, maxWidth: "100%" }}
@@ -360,7 +385,11 @@ const components = createReactComponents(trustedComponentApis, {
         <Tabs.ListContainer>
           <Tabs.List aria-label={t("tabs.label")}>
             {props.tabs.map((tab, index) => (
-              <Tabs.Tab key={index} value={index}>
+              <Tabs.Tab
+                key={index}
+                value={index}
+                disabled={!bindings?.ready.has(declared[index].child)}
+              >
                 {text(tab.title)}
                 <Tabs.Indicator />
               </Tabs.Tab>

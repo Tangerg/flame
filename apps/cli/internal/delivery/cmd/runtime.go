@@ -30,7 +30,7 @@ type Runtime interface {
 	RetireCommand(context.Context, protocol.RetireCommandRequest, mutation.CommandID) (*protocol.Retirement, error)
 	RuntimeProfile
 	pluginRuntime
-	Resolve(context.Context, string) (workspace.Workspace, error)
+	Resolve(context.Context, string) (workspace.Binding, error)
 	CaptureAttachments(context.Context, authoring.Message, retry.Mode) ([]protocol.InputBlock, error)
 	ReadSessionInfo(context.Context, string) (conversation.Session, error)
 	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
@@ -43,7 +43,7 @@ type Runtime interface {
 	DeleteSession(context.Context, conversation.DeleteSession) error
 	SettleDeletion(context.Context, string) (bool, error)
 	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
-	ListRuns(context.Context, conversation.RunQuery) (protocol.Page[protocol.Run], error)
+	ListRuns(context.Context, protocol.ListRunsRequest) (protocol.Page[protocol.Run], error)
 	ListRules(context.Context, string) ([]protocol.Rule, error)
 	RemoveRule(context.Context, protocol.RuleTarget) error
 	GetApprovalMode(context.Context) (protocol.Policy, error)

@@ -62,15 +62,22 @@ In an exported author kit, run
 ## Rendering and interaction
 
 The Runtime streams and stores the original text. Web and Desktop dispatch
-the fence to [GenUIBlock](component/component.tsx). The [Express stream](component/expressSurface.ts)
-feeds appended text into the SDK parser and shares the processor with React.
-Each mount owns one processor. The Host supplies an opaque identity scoped
+the fence to [GenUIBlock](component/component.tsx). [ExpressBlock](contracts/express.ts)
+feeds appended text to the SDK's Express stream. Its RendererState owns
+the declared components and defaults. [ExpressSurface](component/expressSurface.ts)
+projects changes to one mounted React processor. Only this live DataModel
+holds the reader's current values. The Host supplies an opaque identity scoped
 to the transcript, Session, history, Run, Item, text block and fence.
 The message-local ID still identifies actions on the wire.
 
 Unmounting releases the processor, event subscriptions and captured Runtime
 access. A weakly keyed snapshot retains edited draft values and completed
 operation results for an unchanged block while scrolling or resizing.
+For a growing block, restore only fields actually edited in the same
+source prefix. Check the component ID, type, draft path and value shape.
+A cleared field stays absent. Replacing the draft without an edited field
+keeps its control mounted. New defaults apply to untouched values, including
+siblings in a replacement object. Reset uses the final defaults.
 The same snapshot retains tab selection, expanded panels and table order
 outside templates. A position in a dynamic list cannot identify a record
 across edits. Template controls keep their choices locally. Dialogs, focus,
@@ -79,31 +86,46 @@ Switching Sessions or histories creates a new transcript. A new transcript
 or a replacement source starts fresh. The Runtime never persists these
 local edits. An unclosed or rejected block
 keeps its original source and available diagnostics in a closed disclosure.
+After a stop or rejection, another disclosure lets the reader recover
+unsent edits without enabling any actions.
 If the reply stops after a block closes, that block keeps its local controls
 and edits. Submission, installed actions and recorded images stay unavailable.
 The summary distinguishes syntax, unsupported options, invalid references,
-policy violations and display limits. Previews show a generation notice.
+policy violations and display limits. A placeholder marks pending content.
 Closed blocks with pending external actions explain when submission unlocks.
 The SDK streams partial text, labels and descriptions. A partial parse
 failure stays in the generation state until the fence closes or the reply
-stops. Capacity errors are reported immediately. Local edits wait for
-the complete graph because a later statement can still change the draft,
-its validation or the scope of a list. Finish a focused block early.
-Ordinary previews keep the mounted surface on close. Blocks containing
-checks rebind once to resolve forward references against the finished graph.
+stops. Capacity errors are reported immediately.
+
+The SDK can combine complete statements and synthesized string endings
+in a single response part. A strict SDK parse of the original statement
+prefix determines when to reconsider local interaction. Provisional
+updates never initialize an editable field or authorize a write.
+Declare the root, the initial field, its control and a short live result
+before longer data and drawings. Keep related results in the same fence.
+
+A reachable control can edit an initialized draft field once its local
+dependencies pass the [policy](contracts/policy.ts). Missing siblings
+can arrive later. Check declared field defaults against the catalog's
+literal value types before enabling the control. Range input works
+before its diagram. Direct dragging
+and associated playback wait for that drawing. Mount checks after their
+references resolve. Neither late checks nor closure replace the surface.
+Operations that need the whole draft or a stable template scope, including
+reset and list mutations, wait for closure.
 
 The [policy](contracts/policy.ts) admits one surface from a single catalog.
 Define each name once per block. Components and calculations share the
-same namespace. At close the policy checks the SDK's parsed assignments
-before enabling interaction. This keeps a reused name from changing a
+same namespace. Check the SDK's assignments as they arrive and again
+against the final source. This keeps a reused name from changing a
 calculated value into a component ID on replay. Data paths are separate.
 
-The preview is inert and has source and structural limits even when forward
-references remain unresolved. Before each parser update, the plugin checks
+Source and structural limits apply even when forward references remain
+unresolved. Before each parser update, the plugin checks
 the 512 KiB source limit and allows up to 1,024 consecutive spaces or tabs
 across chunks, including in string literals. Exceeding either limit shows
 the unmodified source. On close, the plugin checks the complete
-graph, records the initial draft and enables local interactions. Controls
+graph and captures the declared draft for reset. Controls
 write under `/draft`. Source data lives under `/data`. Local calculations,
 plots, diagrams and revisions never read Runtime state.
 Recorded images resolve only after completion. External actions connect only
@@ -123,7 +145,9 @@ command subscription. Rendering and replay never invoke actions.
 - [Group checks](contracts/validation.ts) use A2UI's resolved field validity
   and the browser's unfinished edits. Each group names only the inputs it
   needs in the same data scope. A hidden field's declared checks still apply.
-  Groups cannot recursively validate themselves. Reset clears unfinished edits.
+  Groups cannot recursively validate themselves. A partial native date, time
+  or number survives ordinary appends and closure. Escape or Reset discards
+  the private state of an incomplete editor and preserves focus if it held it.
 - Flow displays ordered choices and the selected explanation. A one-based
   step binds to a numeric draft field. A null step leaves the group unselected.
   Click, keyboard selection and optional step playback update the same field.

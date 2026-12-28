@@ -109,10 +109,9 @@ func (s *Shell) readOutputLocked(offset int64) (session.ShellOutput, error) {
 			return session.ShellOutput{}, fmt.Errorf("shell: read saved output: %w", err)
 		}
 	}
-	next := offset + int64(len(data))
 	return session.ShellOutput{
-		ShellID: s.id, Text: string(data), Dropped: s.outputErr != nil, Fault: errors.Join(s.outputErr, s.cleanup),
-		Offset: offset, NextOffset: next, HasMore: next < s.logBytes, Exit: s.observedExit(),
+		Shell: s.snapshotLocked(), Offset: offset, Bytes: data,
+		Dropped: s.outputErr != nil, Fault: errors.Join(s.outputErr, s.cleanup),
 	}, nil
 }
 

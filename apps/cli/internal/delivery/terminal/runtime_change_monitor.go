@@ -25,7 +25,7 @@ func (a *app) followRuntimeChanges() {
 	active := a.lifecycle.state.Workspace
 	a.followCatalog(runtimeCatalog, a.observedRuntimeTopics(), active)
 	var workspaceID string
-	if active.State == protocol.WorkspaceReady {
+	if active.IsAvailable() {
 		workspaceID = active.ID
 	}
 	authored := []protocol.Topic{{Name: protocol.TopicHooks, WorkspaceID: workspaceID}}
@@ -42,7 +42,7 @@ func (a *app) followRuntimeChanges() {
 }
 
 // Watchers pinned to a local directory can fail independently of the Host.
-func (a *app) followCatalog(name string, topics []protocol.Topic, active workspace.Workspace) {
+func (a *app) followCatalog(name string, topics []protocol.Topic, active workspace.Binding) {
 	a.operations.Go(runtimeChangesOperation.forTarget(name), func(ctx context.Context, lease *operationLease) {
 		deliver := func(apply func()) error {
 			return a.tasks.deliver(ctx, func() {
@@ -80,8 +80,8 @@ func (a *app) followCatalog(name string, topics []protocol.Topic, active workspa
 	})
 }
 
-func (a *app) refreshWorkspaceChanges(active workspace.Workspace) {
-	if !a.runtime.SupportsFeature(protocol.FeatureGit) || active.State != protocol.WorkspaceReady {
+func (a *app) refreshWorkspaceChanges(active workspace.Binding) {
+	if !a.runtime.SupportsFeature(protocol.FeatureGit) || !active.IsAvailable() {
 		return
 	}
 	a.tasks.application(gitReadOperation,

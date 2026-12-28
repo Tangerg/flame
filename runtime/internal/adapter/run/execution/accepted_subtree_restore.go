@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
@@ -36,22 +37,9 @@ func (s subtreeCancellationRestore) bindMembers(continuation runs.ExecutionConti
 	return runs.NewExecutionContinuation(continuation)
 }
 
-func (s subtreeCancellationRestore) retireProjection(session *interactionSession) {
-	session.state.mu.Lock()
-	defer session.state.mu.Unlock()
-	for process, managed := range session.state.delegateChildren {
-		if s.control.Target.Contains(process) {
-			managed.mu.Lock()
-			managed.segmentProjected = true
-			managed.mu.Unlock()
-		}
-	}
-}
-
 type stagedSubtreeCancellation struct {
-	session     *interactionSession
-	control     scoperun.Cancellation
-	disposition runs.WaitingSubtreeDisposition
+	session *interactionSession
+	subtreeCancellationRestore
 }
 
 func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
@@ -59,13 +47,7 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 	request runs.WaitingSubtreeCancellationRequest,
 	disposition runs.WaitingSubtreeDisposition,
 ) (runs.RecoveredSubtreeCancellation, error) {
-	if !disposition.Valid() {
-		return nil, fmt.Errorf("execution: invalid staged subtree cancellation disposition %q", disposition)
-	}
 	continuation := request.Continuation()
-	if err := continuation.Validate(); err != nil {
-		return nil, err
-	}
 	if !i.acceptsBuild(continuation.Checkpoint.BuildID) {
 		return nil, fmt.Errorf("%w: accepted subtree cancellation belongs to another build", runs.ErrExecutorStateLost)
 	}
@@ -76,7 +58,7 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 	if err != nil {
 		return nil, err
 	}
-	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
+	ref := request.ExecutorRef()
 	boundary := interactionBoundaryWaiting
 	if disposition == runs.WaitingSubtreeResumesRunning {
 		boundary = interactionBoundaryAccepted
@@ -86,7 +68,7 @@ func (i *InteractionExecutor) StageAcceptedSubtreeCancellation(
 	if err != nil {
 		return nil, err
 	}
-	return stagedSubtreeCancellation{session: session, control: control, disposition: disposition}, nil
+	return stagedSubtreeCancellation{session: session, subtreeCancellationRestore: restore}, nil
 }
 
 func (s stagedSubtreeCancellation) Settle(ctx context.Context) error {

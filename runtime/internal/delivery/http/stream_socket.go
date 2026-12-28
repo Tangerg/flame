@@ -57,15 +57,16 @@ func (s *Server) serveStreamSocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	conn.SetReadLimit(delivery.MaxRPCBodyBytes + http.DefaultMaxHeaderBytes)
-	ctx, cancel := context.WithCancel(r.Context())
-	socket := &streamSocket{ctx: ctx, conn: conn, upgrade: r, rpc: s.streamed, streams: make(map[uint32]*socketStream)}
-	defer func() {
-		cancel()
-		socket.running.Wait()
-		_ = conn.CloseNow()
-	}()
+	socket := &streamSocket{
+		ctx: s.socketCtx, conn: conn, upgrade: r, rpc: s.streamed,
+		streams: make(map[uint32]*socketStream),
+	}
+	drain := sync.OnceFunc(socket.drain)
+	stop := context.AfterFunc(r.Context(), drain)
+	defer stop()
+	defer drain()
 	for {
-		kind, message, err := conn.Read(ctx)
+		kind, message, err := conn.Read(socket.ctx)
 		if err != nil {
 			return
 		}
@@ -76,6 +77,20 @@ func (s *Server) serveStreamSocket(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// Canceling a socket read would tear down the connection before the last
+// writes. Close admission first, then let every stream send its end message.
+func (s *streamSocket) drain() {
+	s.mu.Lock()
+	streams := s.streams
+	s.streams = nil
+	s.mu.Unlock()
+	for _, stream := range streams {
+		stream.cancel()
+	}
+	s.running.Wait()
+	_ = s.conn.Close(websocket.StatusGoingAway, "")
+}
+
 func (s *streamSocket) receive(kind websocket.MessageType, message []byte) error {
 	head, body, _ := bytes.Cut(message, []byte{'\n'})
 	var control streamControl
@@ -84,6 +99,9 @@ func (s *streamSocket) receive(kind websocket.MessageType, message []byte) error
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.streams == nil {
+		return nil
+	}
 	stream := s.streams[control.Stream]
 	switch control.Type {
 	case "open":
@@ -106,7 +124,7 @@ func (s *streamSocket) receive(kind websocket.MessageType, message []byte) error
 }
 
 func (s *streamSocket) open(control streamControl, body []byte) {
-	ctx, cancel := context.WithCancel(s.ctx)
+	ctx, cancel := context.WithCancel(s.upgrade.Context())
 	stream := &socketStream{
 		socket: s, id: control.Stream, ctx: ctx, cancel: cancel,
 		header: make(http.Header), window: control.Window, granted: make(chan struct{}, 1),

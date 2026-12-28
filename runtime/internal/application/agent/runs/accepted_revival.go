@@ -21,7 +21,7 @@ func (c *Coordinator) ReviveAcceptedContinuations(ctx context.Context) (bool, er
 	}
 	var pending bool
 	for _, value := range accepted {
-		if _, live := c.segments.registry.Running(value.RootRunID()); live {
+		if c.segments.registry.owner(value.RootRunID()) != nil {
 			continue
 		}
 		err := c.reviveAcceptedContinuation(ctx, value.SessionID, value.RootRunID())
@@ -57,7 +57,7 @@ func (c *Coordinator) reviveAcceptedContinuation(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
-	root, found := parkedRoot(rootRunID, values)
+	root, found := runByID(values, rootRunID)
 	if !found {
 		return errors.New("runs: accepted continuation root is missing")
 	}

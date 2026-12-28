@@ -10,7 +10,6 @@ import (
 	"math"
 	"mime"
 	"net/http"
-	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/go-sdk/jsonrpc"
@@ -62,6 +61,9 @@ func (r *Client) invokeOperation(ctx context.Context, name string, parameters an
 		result, err = r.invokeFrame(ctx, meta, name, parameters, options, operation)
 	} else {
 		result, err = r.invokeHTTP(ctx, meta, name, parameters, options, operation)
+	}
+	if result.Events != nil {
+		result.Events = checkedEvents(result.Value, result.Events)
 	}
 	if discovery, ok := result.Value.(*protocol.DiscoverResponse); ok && err == nil {
 		scope := discovery.Scope
@@ -123,7 +125,7 @@ func (r *Client) invokeHTTP(ctx context.Context, meta methodMeta, name string, p
 	if err != nil {
 		return protocol.OperationResult{}, err
 	}
-	result, err = r.readAcknowledgement(call, response, id, meta, parameters, operation, options.IdempotencyKey)
+	result, err = r.readAcknowledgement(call, response, id, meta, parameters, options.IdempotencyKey)
 	if discovery, ok := result.Value.(*protocol.DiscoverResponse); ok {
 		if discovery.Scope != confirmed {
 			return protocol.OperationResult{}, invalidRemote("discovery disagrees with the HTTP connection")
@@ -192,7 +194,7 @@ func (r *Client) newRPCRequest(ctx context.Context, id jsonrpc.ID, meta methodMe
 	return request, nil
 }
 
-func (r *Client) readAcknowledgement(call *remoteCall, response *http.Response, id jsonrpc.ID, meta methodMeta, parameters any, operation operation, key string) (protocol.OperationResult, error) {
+func (r *Client) readAcknowledgement(call *remoteCall, response *http.Response, id jsonrpc.ID, meta methodMeta, parameters any, key string) (protocol.OperationResult, error) {
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get(headerContentType))
 	if err != nil {
 		return protocol.OperationResult{}, invalidRemote("response content type is invalid")
@@ -211,10 +213,10 @@ func (r *Client) readAcknowledgement(call *remoteCall, response *http.Response, 
 	if mediaType != protocol.RPCStreamMediaType || meta.Kind != streamMethod {
 		return protocol.OperationResult{}, invalidRemote("response content type does not match the operation")
 	}
-	return r.readStreamAcknowledgement(call, response, id, meta, parameters, operation, key)
+	return r.readStreamAcknowledgement(call, response, id, meta, parameters, key)
 }
 
-func (r *Client) readStreamAcknowledgement(call *remoteCall, response *http.Response, id jsonrpc.ID, meta methodMeta, parameters any, operation operation, key string) (protocol.OperationResult, error) {
+func (r *Client) readStreamAcknowledgement(call *remoteCall, response *http.Response, id jsonrpc.ID, meta methodMeta, parameters any, key string) (protocol.OperationResult, error) {
 	body := response.Body
 	// SSE's web-standard decoder repairs malformed UTF-8. Runtime JSON is exact,
 	// so reject those bytes before the SSE reader can replace their meaning.
@@ -235,13 +237,7 @@ func (r *Client) readStreamAcknowledgement(call *remoteCall, response *http.Resp
 		if err != nil || result.Failure != nil {
 			return result, err
 		}
-		if request, ok := parameters.(protocol.WatchRuntimeRequest); ok {
-			start, ok := result.Value.(*protocol.CatalogStart)
-			if !ok || start.ReadyAt.IsZero() || !slices.EqualFunc(start.Topics, request.Topics, protocol.Topic.Equal) {
-				return protocol.OperationResult{}, invalidRemote("catalog acknowledgement differs from requested topics")
-			}
-		}
-		result.Events = remoteEvents(call, body, reader, response.Header.Get(headerRequestID), meta.Event, operation, parameters, result.Value)
+		result.Events = remoteEvents(call, body, reader, response.Header.Get(headerRequestID), meta.Event)
 		return result, nil
 	}
 	return protocol.OperationResult{}, call.readError(io.ErrUnexpectedEOF)
@@ -311,33 +307,15 @@ func decodeRemoteResponse(encoded []byte, id jsonrpc.ID, method methodMeta, para
 		}
 		response.Result = value
 	}
-	value, err := method.decodeResult(response.Result)
+	value, err := method.decodeResult(response.Result, parameters)
 	if err != nil {
-		return protocol.OperationResult{}, invalidRemote("response violates the runtime contract")
+		return protocol.OperationResult{}, err
 	}
 	if start, ok := value.(*protocol.PluginStart); ok {
 		request := parameters.(protocol.CallPluginRequest)
 		ack := start.Receipt
 		if start.InvocationTarget != request.InvocationTarget || key == "" && ack != nil || key != "" && (ack == nil || !ack.Matches(scope, method.Name, key, &request.InvocationTarget)) {
 			return protocol.OperationResult{}, invalidRemote("plugin stream acknowledged another invocation")
-		}
-	}
-	if watch, ok := parameters.(protocol.WatchSessionRequest); ok && value.(*protocol.SessionView).Info.ID != watch.SessionID {
-		return protocol.OperationResult{}, invalidRemote("session watch answered with another session")
-	}
-	if start, ok := value.(*protocol.ShellStart); ok {
-		query := parameters.(protocol.WatchShellRequest)
-		from := query.Offset
-		if from == "" {
-			from = "0"
-		}
-		if start.Shell.SessionID != query.SessionID || start.Shell.ID != query.ShellID || start.From != from {
-			return protocol.OperationResult{}, invalidRemote("shell watch acknowledged another process or position")
-		}
-	}
-	if check := method.AcknowledgementMismatch; check != nil {
-		if field := check(parameters, value); field != "" {
-			return protocol.OperationResult{}, invalidRemote(fmt.Sprintf("%s acknowledgement field %q does not match its request", method.Name, field))
 		}
 	}
 	return protocol.OperationResult{Value: value, Receipt: receipt}, nil

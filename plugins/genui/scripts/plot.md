@@ -20,11 +20,11 @@ Use one of these literal shapes in the series array.
 
 ```a2ui render
 root = Column([target, trend])
+$/draft/budget = 150
+target = Slider("Budget (ms)", 50, 250, $/draft/budget, steps=200)
 $/data/builds = [{date:"2026-05-01",p50:110,p95:180},{date:"2026-05-02",p50:95,p95:152},{date:"2026-05-21",p50:90,p95:139}]
 $/draft/date = "2026-05-21"
-$/draft/budget = 150
 choice = {field:"date",value:$/draft/date}
-target = Slider("Budget (ms)", 50, 250, $/draft/budget, steps=200)
 trend = Plot("Request latency (ms)", "date", [{kind:"line",field:"p50",label:"Median"},{kind:"line",field:"p95",label:"P95"}], $/data/builds, axis="time", selection=choice, threshold=$/draft/budget, band={from:80,to:120,label:"Target range"})
 ```
 

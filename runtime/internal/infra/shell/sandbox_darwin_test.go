@@ -31,21 +31,21 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 		}
 		waitDone(t, sh)
 		output, readErr := shells.Collect(sh)
-		if readErr != nil || output.Exit == nil {
+		if readErr != nil || output.Shell.Exit == nil {
 			t.Fatalf("read finished shell: %+v (%v)", output, readErr)
 		}
 		return output
 	}
 
-	if output := run("test -n \"$ZSH_VERSION\" && printf inside > inside.txt"); output.Exit.Code != 0 {
-		t.Fatalf("inside write exited %d: %q", output.Exit.Code, output.Text)
+	if output := run("test -n \"$ZSH_VERSION\" && printf inside > inside.txt"); output.Shell.Exit.Code != 0 {
+		t.Fatalf("inside write exited %d: %q", output.Shell.Exit.Code, output.Bytes)
 	}
 	content, err := os.ReadFile(filepath.Join(workspace, "inside.txt"))
 	if err != nil || string(content) != "inside" {
 		t.Fatalf("inside write = (%q, %v)", content, err)
 	}
 
-	if output := run("printf outside > " + strconv.Quote(outside)); output.Exit.Code == 0 {
+	if output := run("printf outside > " + strconv.Quote(outside)); output.Shell.Exit.Code == 0 {
 		t.Fatal("write outside the workspace unexpectedly succeeded")
 	}
 	if _, err := os.Stat(outside); !os.IsNotExist(err) {

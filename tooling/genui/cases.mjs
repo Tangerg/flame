@@ -961,6 +961,36 @@ export const cases = [
       "Five states counting start. Initial point only, bottom, left, top, closed. Restart restores zero.",
     ],
   ]),
+  ...suite("streaming", "edit", [
+    [
+      "stream-gear",
+      "ui",
+      "做一个可调的齿轮传动演示。主动轮 10 齿，另一只 20 齿。输入角度从 0° 到 360°，初始 30°。先让我调角度和看输出，再画两轮的齿、中心和方向标记，支持播放。所有内容联动。",
+      "Move to 90 while the gears arrive. The first drawing and reading agree on −45. No jump on close. Play and pause after the drawing is ready.",
+      1,
+    ],
+    [
+      "stream-form",
+      "ui",
+      "I need a single editable quote. Start with 3 seats at USD 12 each per month, 0–20 seats. Let me add a required note, switch to annual billing (no discount), see the total and review my choices before explicitly sending them back here. Include reset.",
+      "Before close change 3 to 5 and type a note. Expect 60 then 720. Keep keyboard focus at close. Require a note and no automatic submission. Reset restores 3.",
+      1,
+    ],
+    [
+      "stream-curve",
+      "ui",
+      "Let me adjust a gain from 1 to 5 in whole steps starting at 2. Show the output at x=3, then plot y=gain*x² for x=0 through 10, with a table of the samples in the same interactive view.",
+      "Change gain to 4 while the samples are arriving. Expect 36 both in the initial reading and on the curve. Sort or inspect samples, finish, and verify the same gain.",
+      1,
+    ],
+    [
+      "stream-search",
+      "ui",
+      "在一个界面里让我输入关键词筛选城市和人数。北京 20 人，南京 10 人，上海 8 人。初始搜索为空。显示匹配人数之和、可排序表格和匹配的条形图。",
+      "Enter 京 with an IME during generation. Two cities and 30 people. Type 海 and verify one city and 8. Clear the search before closing and expect 38.",
+      1,
+    ],
+  ]),
   [
     "reviews-handoff",
     "ui",

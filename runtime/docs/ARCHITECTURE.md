@@ -172,8 +172,11 @@ the same open request and Item.
 
 - **Before dispatch** prepare the complete imminent request, including applicable
   instructions, Tool definitions and output allowance. Use the selected model's
-  capacity to decide whether to compact. Capture the provider, model, options
-  and source that will execute the operation.
+  capacity to decide whether to compact. A summary uses the utility model's
+  own input budget. When its admission check rejects an oversized portion,
+  split that portion before generation. Combine the summaries in order.
+  A failed or truncated generation leaves the conversation intact. Capture
+  the provider, model, options and source that will execute each operation.
 - **While waiting** retain the tree, its build identity, members, input requests,
   Items and approvals. One pause at the root holds the whole tree, and ending it
   releases every member. Resume and subtree cancellation address the captured

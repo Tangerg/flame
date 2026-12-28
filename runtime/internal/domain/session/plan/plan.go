@@ -61,20 +61,6 @@ func StepsOf(proposal planworkflow.Proposal) []Step {
 	return steps
 }
 
-func ValidateSteps(steps []Step) error {
-	seen := make(map[string]struct{}, len(steps))
-	for index, step := range ProposalOf(steps).Steps {
-		if _, ok := seen[step.ID]; ok {
-			return fmt.Errorf("%w: duplicate step identity at %d", ErrInvalid, index)
-		}
-		seen[step.ID] = struct{}{}
-		if err := step.Validate(); err != nil {
-			return fmt.Errorf("%w: step %d: %w", ErrInvalid, index, err)
-		}
-	}
-	return nil
-}
-
 // Document is what one author decided. A Session whose history holds no Plan
 // has the zero Document.
 type Document struct {
@@ -94,7 +80,17 @@ func (d Document) Validate() error {
 	if err := d.Author.Validate(); err != nil {
 		return fmt.Errorf("%w: author: %w", ErrInvalid, err)
 	}
-	return ValidateSteps(d.Steps)
+	seen := make(map[string]struct{}, len(d.Steps))
+	for index, step := range ProposalOf(d.Steps).Steps {
+		if _, ok := seen[step.ID]; ok {
+			return fmt.Errorf("%w: duplicate step identity at %d", ErrInvalid, index)
+		}
+		seen[step.ID] = struct{}{}
+		if err := step.Validate(); err != nil {
+			return fmt.Errorf("%w: step %d: %w", ErrInvalid, index, err)
+		}
+	}
+	return nil
 }
 
 func (d Document) Equal(other Document) bool {

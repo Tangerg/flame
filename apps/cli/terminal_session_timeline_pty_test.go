@@ -221,7 +221,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	writeTerminalInput(t, terminal, "\x1b[1;5F")
 	waitForVisibleTerminalText(t, terminal, "Continue after paging", "Beta")
 	writeTerminalInput(t, terminal, "/rollback\r")
-	waitForVisibleTerminalText(t, terminal, "Go back to before", middleRequest)
+	waitForVisibleTerminalText(t, terminal, "Go back to before", "search prompts", middleRequest)
 	writeTerminalInput(t, terminal, "long run")
 	waitForVisibleTerminalText(t, terminal, "❯ long run", "❯ "+middleRequest)
 	writeTerminalInput(t, terminal, "\r")

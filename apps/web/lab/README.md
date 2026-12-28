@@ -227,6 +227,12 @@ captured link:
   With either lost reply, remove a connection or delete a server, close
   the dialog and filter out the row. The result check should remain
   under the search field and name the affected provider or server.
+- On `state=settings&pane=providers&providers=none`, search for
+  **Embedding model**. Connect Azure OpenAI and use **Custom…** to save a
+  deployment name. Search for the name, reopen the dialog and press Escape.
+  Focus should return to **Custom…**. Try saving a different name with
+  `&providers=changed` to check a conflict and `&providers=lost` to recover
+  the saved name without resubmitting.
 - On `state=settings&pane=tools&tools=checking`, expand **linear** and
   turn off **Update issue**. Keep the switch in view as the result check
   appears. Check three times for a failed lookup, work in progress and
@@ -312,6 +318,23 @@ captured link:
   Open a past review and check that each preview keeps its own draft.
   With `&documents=page-failed`, retry page 2 after the first download fails.
   Page 3 has a damaged image. Only pages that load can be added to a review.
+  With `&documents=setup`, try to preview the report and recalculate the workbook.
+  Check the required programs for each action and expand the technical details
+  to see the original error. Leave the report while the preview is pending.
+  A late failure should name the report and clear on the next navigation.
+  The report can still be cited without a preview.
+  With `&documents=checks`, open the report. Jump to page 3 from the text
+  recognition results and page 10 from the error. The original results keep
+  a separate entry for each page. Open the workbook and follow the errors
+  to Revenue C3 and Forecast B63. Check the cell and its formula together
+  at the largest font size. Preview setup should ask only for LibreOffice.
+  Open the address beside the sheet names. Enter `XFE1` and check the
+  field error. Press Escape to keep the selection. Go to
+  `'North America''s forecast'!$AA$120` and check that 31.8 is visible.
+  Select `Revenue!A2:C4` and add the selection to a message. Move to
+  Forecast, then open the reference in the composer. All nine cells
+  should be selected again on Revenue. Move to another cell and press
+  the same reference a second time. It should restore the range again.
   With `&documents=exports`, the hosting offer has two previews from the same
   second. Choose the earlier one (`666666667`) and check its ID in the PDF
   and ZIP export options. Retry the interrupted ZIP and cancel it halfway
@@ -346,10 +369,27 @@ captured link:
   and check that typing resumes in the draft.
 - `/lab/fixture.html?fixture=agent&state=genui-report` for mixed Markdown and installed assistant blocks. Add `&stream-arrival` to stream a second answer or `&without=genui` to inspect the same source with the renderer disabled.
 - `/lab/a2ui.html?scenario=stream` for incremental rendering in the reading list.
-  Select **Show interface** and **Next chunk**. Before **Close block**, the
-  preview must stay inert. Close it, change seats and check a task. Only
-  **Finish** enables submission. Values must survive completion, scrolling,
-  and reflow. **Replay** restores the original source.
+  Select **Show interface** and **Next chunk** until Seats arrives. Change
+  seats before the estimate appears. Check the new count, toggle annual
+  billing and try the local buttons. Reset and list edits wait for
+  **Close block**. Only **Finish** enables submission. Values must survive
+  completion, scrolling and reflow. **Replay** starts a fresh source.
+- In `stream-edits&stream` set Seats to 0, clear Note and turn off Annual
+  billing before the final defaults. Leave the reading viewport and
+  return. Type a note and keep focus through the late check, the draft
+  replacement that omits Note and closure. The total stays zero and the
+  switch stays off. Reset restores 5, Final
+  and annual billing. Repeat with an empty seat count and with a composed
+  note. Stop before closure and inspect unsent edits. Try `stream-invalid`
+  and `stream-conflict` with streaming and a changed count. No active
+  controls survive a rejected graph or an incompatible field type.
+  Open `stream-conflict` directly. The invalid default must be rejected
+  even without an edit.
+- In `scopes&stream`, wait for the Notes tab to become available, type
+  a note and close the block. Check the active tab, note and focus.
+  In `validation&stream` open the dialog and edit its note before closing
+  the block. In `stream`, toggle Checklist, then collapse and reopen
+  Before purchasing while the rest of the view arrives.
 - In `decimal&stream` close the block, copy the live sentence and verify
   that three uses cost exactly 0.3 credits. Both the change and remainder
   are zero. Compare two and four. Clear the input, reset and finish.
@@ -389,7 +429,8 @@ captured link:
   check the location and path guidance without copying the example string.
   In `invalid-catalog` check that the repair request mentions the root
   call, argument order and the Skill without including the unknown widget.
-- In `signed&stream`, check the inert preview and close it. Drag across
+- In `signed&stream`, start changing the range before the drawing arrives.
+  Keep the same value through closure. Drag across
   zero or use the exact field, arrows and slow playback. The seven stops
   from −0.3 to 0.3 should agree, with no accumulated rounding. The vertical
   marker reads 20 at the top and −20 at the bottom. Check focus at each
@@ -405,8 +446,8 @@ captured link:
   to preview another point without changing the selection.
 - `invalid-track` and `invalid-button` retain the source with no active
   controls. `invalid-rows` reports malformed data without dropping a row.
-- In `shares&stream`, follow the two inputs through closure. The preview
-  stays inert and the inputs keep their DOM identity at closure. Clear one
+- In `shares&stream`, edit both inputs before closure. The inputs
+  keep their DOM identity at closure. Clear one
   field and check that the total and both shares become unavailable.
   The comparison between costs must disappear and return when the input
   is restored. Set both costs to zero before finishing. Expect a zero total,
@@ -428,10 +469,17 @@ captured link:
   tab's required note and edit each row independently.
 - In `pickup`, type just a minus sign in the empty weight field or clear
   the cutoff and fill only its hour. Review stays disabled until the edit
-  is complete, cleared with Escape or reset. Check error messages with
-  a different browser and app locale. Try the first and last allowed
-  times, then a pickup with seconds. Submit and check the captured local
-  time and decimal string.
+  is complete, cleared with Escape or reset. In WebKit, enter a weight,
+  Shift+Tab to the cutoff minutes and press Backspace, then Escape.
+  The cutoff should clear, the weight should stay and Review should work.
+  Repeat with the required pickup time and check that Review stays disabled.
+  In `pickup&stream`, start the same edit before the buttons arrive. Close
+  the block and finish the reply. Focus and the incomplete segment should
+  survive both updates. Escape clears only the active edit and keeps focus.
+  Reset during a partial edit should restore all three defaults.
+  Check error messages with a different browser and app locale. Try the
+  first and last allowed times, then a pickup with seconds. Submit and
+  check the captured local time and decimal string.
 - In `choices`, filter City by `montreal`, tab to Montréal and press Space.
   Search for `bike cargo` under Transport. Select the result and submit.
   Check that the captured payload includes both the train and the bike.
@@ -499,8 +547,8 @@ captured link:
   patch. Verify the exact text copied in each mode.
 - In `images` switch between a landscape and portrait image, open the small
   tool capture, zoom, then close it. Mislabeled, missing, later and external images
-  remain unavailable. Add `&stream` to any scenario to review an inert
-  preview, local edits after closing, then completion and replay. Images
+  remain unavailable. Add `&stream` to any scenario to review early
+  local edits, closure, completion and replay. Images
   should only load on completion. After **Close block**, choose **Stop reply**.
   Confirm that images show an unavailable notice. In a form the fields should
   remain editable, their existing values intact and submission disabled.
@@ -522,13 +570,20 @@ captured link:
 - In `genui-report&stream-arrival`, edit the first note before starting a
   second reply. Reset and submit one report. The other report must retain
   its own draft and receive no feedback from the first.
-  While a reply is still streaming, focus a control in a closed block.
+  While a reply is still streaming, focus a control in the open block.
   Continue typing or using the arrow keys after the reply completes.
   Verify focus and the edited value survive without a second click.
+- `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
+  shows 80 observations. Align row 18 just below the header and narrow the
+  window until the owner names wrap. Row 18 should still lead the visible
+  range. Open the full table at that row and press Escape to return to the
+  same control.
 - `/lab/fixture.html?fixture=agent&state=pasted-text&motion=full&sidebar=open`
   shows two timing reports, one sent and one in the draft. From the bottom,
   expand the sent report without scrolling first. Its first visible lines
   should stay in place. Collapse it with the keyboard and find `Trial 26`.
+  Try entering the whole phrase at once in a narrow window with motion off.
+  The first match should appear clear of the search bar without pressing Enter.
   Select a few words backwards in the draft and click the attachment.
   Check the first line, edit the last one and save. Type immediately to
   replace the selection. Undo that change and move the report into the message. Undo

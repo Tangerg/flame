@@ -45,13 +45,15 @@ type subagent struct {
 	caller string
 }
 
-// entryLead is what an entry shows above its content because of the one before
-// it. Space below would make every arrival replace the entry before it, and
+// entryLead describes how an entry follows its predecessor. Space below
+// would make every arrival replace the entry before it, and
 // with that drop a selection in progress there.
 type entryLead struct {
 	gap int
 	// headed shows the heading once for consecutive entries.
 	headed bool
+	// replayed counts output rows already covered by the preceding shell page.
+	replayed int
 }
 
 func (l entryLead) rows() int {
@@ -76,11 +78,17 @@ func leadAfter(previous, next *transcriptEntry) entryLead {
 			return entryLead{gap: 1, headed: nested}
 		}
 	}
-	// One-line rows read as a list, so only longer entries stand apart.
-	if previous.compact() && next.compact() {
-		return entryLead{}
+	var lead entryLead
+	before, _ := previous.content.(*toolBlock)
+	after, _ := next.content.(*toolBlock)
+	if before != nil && after != nil && previous.origin.run == next.origin.run {
+		lead.replayed = after.replayedRows(before)
 	}
-	return entryLead{gap: 1}
+	// One-line rows read as a list, so only longer entries stand apart.
+	if !previous.compact(previous.lead) || !next.compact(lead) {
+		lead.gap = 1
+	}
+	return lead
 }
 
 // showing is the entry as published: the same place with frozen content.
@@ -88,10 +96,10 @@ func (e *transcriptEntry) showing(content grid.Drawable) *transcriptEntry {
 	return &transcriptEntry{content: content, subagent: e.subagent, heading: e.heading, lead: e.lead}
 }
 
-func (e *transcriptEntry) compact() bool {
+func (e *transcriptEntry) compact(lead entryLead) bool {
 	switch block := e.content.(type) {
 	case *toolBlock:
-		return block.compact()
+		return !block.showingDetails() && len(block.preview(lead.replayed)) == 0
 	case *markdownBlock:
 		return block.details == disclosureCollapsed
 	}

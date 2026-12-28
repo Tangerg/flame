@@ -67,6 +67,14 @@ func (t Topic) Clone() Topic {
 	return t
 }
 
+func CloneTopics(topics []Topic) []Topic {
+	out := make([]Topic, len(topics))
+	for i, topic := range topics {
+		out[i] = topic.Clone()
+	}
+	return out
+}
+
 type WatchRuntimeRequest struct {
 	Topics []Topic `json:"topics"`
 }
@@ -110,10 +118,9 @@ func (event CatalogEvent) Affects(names ...TopicName) bool {
 }
 
 func (t Topic) Equal(other Topic) bool {
-	if (t.Source == nil) != (other.Source == nil) || (t.Source != nil && *t.Source != *other.Source) {
-		return false
-	}
-	return t.Name == other.Name && t.SessionID == other.SessionID && t.ProjectID == other.ProjectID && t.WorkspaceID == other.WorkspaceID && t.WatchID == other.WatchID && slices.Equal(t.Paths, other.Paths)
+	return t.Name == other.Name && t.SessionID == other.SessionID && t.ProjectID == other.ProjectID &&
+		t.WorkspaceID == other.WorkspaceID && t.WatchID == other.WatchID &&
+		sameSource(t.Source, other.Source) && slices.Equal(t.Paths, other.Paths)
 }
 
 func (req WatchRuntimeRequest) Contains(topic Topic) bool {

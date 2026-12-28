@@ -14,7 +14,7 @@ including distances on a drag track.
 
 A Slider can own a `diagram`. Add `handle` only to drag directly on it.
 Include only the Slider in the layout. Put the initial value in the
-draft. Slider takes min and max in the displayed units. Bind the value directly
+draft. Give the first live reading before defining the diagram. Slider takes min and max in the displayed units. Bind the value directly
 so the exact input agrees with the drawing. Map min and max to start and
 end in the diagram, even across zero. For an upward axis use
 `axis:"y", x:40, start:160, end:20`.
@@ -23,8 +23,8 @@ end in the diagram, even across zero. For an upward axis use
 root = Column([offset, distance])
 $/draft/x = -0.5
 offset = Slider("Position",-2.5,2.5,$/draft/x,steps=10,diagram=axis,handle={axis:"x",start:20,end:300,y:28})
-axis = Diagram("Position relative to zero",320,66,[{kind:"line",x:20,y:28,x2:300,y2:28},{kind:"label",x:160,y:52,text:"0"}])
 distance = Metric("Distance",abs($/draft/x))
+axis = Diagram("Position relative to zero",320,66,[{kind:"line",x:20,y:28,x2:300,y2:28},{kind:"label",x:160,y:52,text:"0"}])
 ```
 
 For a radius use the center x,y. The handle follows distance, drawn to
@@ -35,9 +35,9 @@ the right. For direct offsets use x,y plus value times positive scale
 root = Column([radius, area])
 $/draft/r = 40
 radius = Slider("Radius", 5, 70, $/draft/r, steps=65, diagram=drawing, handle={axis:"radius",x:100,y:80})
+area = Metric("Area", round(multiply(3.141593,multiply($/draft/r,$/draft/r)),2), "units²")
 edge = add(100, $/draft/r)
 drawing = Diagram("Radius from the center to the rim", 200, 160, [{kind:"circle",x:100,y:80,r:$/draft/r,tone:"accent"},{kind:"line",x:100,y:80,x2:edge,y2:80},{kind:"point",x:100,y:80},{kind:"label",x:100,y:64,text:"r"}])
-area = Metric("Area", round(multiply(3.141593,multiply($/draft/r,$/draft/r)),2), "units²")
 ```
 
 ## Draw with marks

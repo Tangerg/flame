@@ -1,7 +1,8 @@
 export const es: Record<string, string> = {
   title: "Proveedores de modelos",
-  "providers.search": "Buscar proveedores",
-  "providers.search.none": "Ningún proveedor coincide",
+  "providers.search": "Buscar proveedores o funciones de modelo",
+  "providers.search.none":
+    "No se encontraron proveedores ni funciones de modelo",
   "providers.none": "Ningún plugin activado ofrece proveedores de modelos",
   "providers.unread": "No se pudieron cargar los proveedores",
   "providers.ready":
@@ -77,8 +78,17 @@ export const es: Record<string, string> = {
   "providers.utility.unset": "Modelo predeterminado de Runtime",
   "providers.embedding": "Modelo de embeddings",
   "providers.embedding.use":
-    "Encuentra con más precisión los recuerdos relevantes.",
+    "Para añadir y buscar fuentes del proyecto y encontrar recuerdos relacionados.",
   "providers.embedding.unset": "Desactivado",
+  "providers.embedding.custom": "Personalizar…",
+  "providers.embedding.customTitle": "Personalizar modelo de embeddings",
+  "providers.embedding.provider": "Proveedor",
+  "providers.embedding.choose": "Elige un proveedor",
+  "providers.embedding.name": "ID del modelo o nombre de implementación",
+  "providers.embedding.invalid":
+    "Escribe un nombre de hasta {{limit}} caracteres sin espacios ni caracteres invisibles.",
+  "providers.embedding.byName": "Requiere un nombre de modelo",
+  "providers.embedding.unavailable": "Este proveedor ya no ofrece embeddings.",
   "providers.embedding.none":
-    "Conecta primero un proveedor con modelo de embeddings, como OpenAI.",
+    "Conecta o activa un proveedor que ofrezca embeddings.",
 };

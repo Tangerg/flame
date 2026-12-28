@@ -1,7 +1,7 @@
 export const de: Record<string, string> = {
   title: "Modellanbieter",
-  "providers.search": "Anbieter durchsuchen",
-  "providers.search.none": "Keine passenden Anbieter",
+  "providers.search": "Anbieter oder Modellrollen suchen",
+  "providers.search.none": "Keine passenden Anbieter oder Modellrollen",
   "providers.none": "Kein aktiviertes Plugin bietet Modellanbieter an",
   "providers.unread": "Anbieter konnten nicht geladen werden",
   "providers.ready":
@@ -78,8 +78,19 @@ export const de: Record<string, string> = {
   "providers.utility.use": "Für Zusammenfassungen, Titel und Faktenextraktion.",
   "providers.utility.unset": "Runtime-Standard",
   "providers.embedding": "Embedding-Modell",
-  "providers.embedding.use": "Findet passende Erinnerungen zuverlässiger.",
+  "providers.embedding.use":
+    "Hilft beim Hinzufügen und Durchsuchen von Projektquellen und findet passende Erinnerungen.",
   "providers.embedding.unset": "Aus",
+  "providers.embedding.custom": "Eigener Name…",
+  "providers.embedding.customTitle": "Eigener Name für das Embedding-Modell",
+  "providers.embedding.provider": "Anbieter",
+  "providers.embedding.choose": "Anbieter auswählen",
+  "providers.embedding.name": "Modell-ID oder Bereitstellungsname",
+  "providers.embedding.invalid":
+    "Gib einen Namen mit höchstens {{limit}} Zeichen ohne Leerzeichen oder unsichtbare Zeichen ein.",
+  "providers.embedding.byName": "Modellname erforderlich",
+  "providers.embedding.unavailable":
+    "Dieser Anbieter unterstützt keine Embeddings mehr.",
   "providers.embedding.none":
-    "Verbinde zuerst einen Anbieter mit Embedding-Modell, etwa OpenAI.",
+    "Verbinde oder aktiviere einen Anbieter mit Embedding-Modellen.",
 };

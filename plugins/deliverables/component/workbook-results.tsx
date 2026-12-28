@@ -12,11 +12,7 @@ import {
   Toolbar,
   ToggleButton,
 } from "@flame/ui";
-import {
-  cellAddressSchema,
-  cellRangeSchema,
-  contentLimits,
-} from "../contracts/content";
+import { contentLimits } from "../contracts/content";
 import {
   transferable,
   workbookLayoutSchema,
@@ -30,11 +26,10 @@ import type { DocumentRead, Header, Revision } from "./types";
 import type { LiveState } from "./live";
 import { cellId, entryText } from "./sheets-draft";
 import {
-  bounds,
   inGrid,
+  readRange,
   resolveCell,
   lockOf,
-  pointOf,
   refOf,
   shownText,
   type Point,
@@ -78,13 +73,8 @@ function rangeMapping(
   target: SheetView,
   start: Point,
 ) {
-  if (
-    !cellAddressSchema.safeParse(range).success &&
-    !cellRangeSchema.safeParse(range).success
-  )
-    return;
-  const [a, b = a] = range.split(":");
-  const area = bounds(pointOf(a!), pointOf(b!));
+  const area = readRange(range);
+  if (!area) return;
   const count =
     (1 + area.end.column - area.start.column) *
     (1 + area.end.row - area.start.row);
@@ -399,10 +389,7 @@ export function WorkbookResults({
           </Toolbar>
           {!repeat && (
             <FormField label={t("cells.range")}>
-              <Input
-                value={range}
-                onChange={(e) => setRange(e.target.value.toUpperCase().trim())}
-              />
+              <Input value={range} onChange={(e) => setRange(e.target.value)} />
             </FormField>
           )}
           {changes ? (

@@ -1,6 +1,7 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import {
+  startTransition,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -97,8 +98,12 @@ export function MermaidBlock({ code }: Props) {
   const acceptRender = useEffectEvent(
     (requested: string, typesetting: ReadingTypography, result: MermaidRenderResult) => {
       if (requested !== code || requested !== debouncedCode || typesetting !== typography) return;
-      setRendered(result);
-      if (result.status === "error") setZoomed(false);
+      // Replacing the placeholder changes the row height. Keep it out of
+      // the reader's synchronous resize measurements.
+      startTransition(() => {
+        setRendered(result);
+        if (result.status === "error") setZoomed(false);
+      });
     },
   );
   useEffect(() => {

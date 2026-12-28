@@ -129,6 +129,22 @@ func TestRootCancellationStopsTheRunItsAnswerIsResuming(t *testing.T) {
 	waitForSignal(t, resumed, "the committed answer before its Run continues")
 	reply, err := stopRun(fixture.ctx, host, request, acceptedStop(activeRootCancelKey))
 	requireStopRequested(t, reply, err, request.RunID)
+
+	var page *protocol.Page[protocol.Run]
+	var readErr error
+	listed := make(chan struct{})
+	go func() {
+		defer close(listed)
+		page, readErr = api.query[*protocol.Page[protocol.Run]](fixture.ctx, "runs.list", protocol.ListRunsRequest{SessionID: request.SessionID})
+	}()
+	waitForSignal(t, listed, "the committed Run while activation is pending")
+	if readErr != nil || len(page.Data) != 1 {
+		t.Fatalf("listing the resuming Run: %+v, %v", page, readErr)
+	}
+	if current := page.Data[0]; current.ID != request.RunID || current.Status != protocol.RunStatusRunning || !current.Stopping || current.Recovering {
+		t.Fatalf("resumed Run lost its owner or stop: %+v", current)
+	}
+
 	releaseResume()
 	if accepted := <-answers; accepted.err != nil || len(accepted.value.Resolutions) != 1 {
 		t.Fatalf("the stop took back the accepted answer: %+v, %v", accepted.value, accepted.err)

@@ -3,7 +3,7 @@ package protocol
 import (
 	"encoding/json/jsontext"
 	"errors"
-	"reflect"
+	"slices"
 	"time"
 )
 
@@ -36,6 +36,10 @@ type Source struct {
 	ContractDigest string `json:"contractDigest"`
 }
 
+func sameSource(a, b *Source) bool {
+	return a == b || a != nil && b != nil && *a == *b
+}
+
 type Receipt struct {
 	Source      *Source   `json:"source,omitzero"`
 	Operation   string    `json:"operation,omitempty"`
@@ -46,6 +50,21 @@ type Receipt struct {
 	DecidedAt   time.Time `json:"decidedAt"`
 	LookupUntil time.Time `json:"lookupUntil,omitzero"`
 	Refs        []Ref     `json:"refs"`
+}
+
+func (r Receipt) Clone() Receipt {
+	if r.Source != nil {
+		r.Source = new(*r.Source)
+	}
+	r.Refs = slices.Clone(r.Refs)
+	return r
+}
+
+func (r Receipt) Equal(other Receipt) bool {
+	return r.Key == other.Key && r.Scope == other.Scope && r.Method == other.Method &&
+		r.Operation == other.Operation && sameSource(r.Source, other.Source) &&
+		r.RequestID == other.RequestID && r.DecidedAt.Equal(other.DecidedAt) &&
+		r.LookupUntil.Equal(other.LookupUntil) && slices.Equal(r.Refs, other.Refs)
 }
 
 type ComponentRef struct {
@@ -359,7 +378,7 @@ func (lookup CommandLookup) verify(scope, method, key string, binding *Invocatio
 		if receipt == nil || lookup.Body == nil || lookup.Outcome == "" || (lookup.Body.State == BodyIncluded) != (lookup.Decision != nil) {
 			return ErrInvalidResponse
 		}
-		if decision := lookup.Decision; decision != nil && (lookup.Outcome != decision.State || !reflect.DeepEqual(*receipt, decision.Receipt)) {
+		if decision := lookup.Decision; decision != nil && (lookup.Outcome != decision.State || !receipt.Equal(decision.Receipt)) {
 			return ErrInvalidResponse
 		}
 		return nil

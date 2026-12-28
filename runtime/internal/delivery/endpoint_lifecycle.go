@@ -130,40 +130,23 @@ func ownStream(
 	events iter.Seq2[any, error],
 	release func(),
 ) iter.Seq2[any, error] {
-	var (
-		mu      sync.Mutex
-		claimed bool
-	)
 	run := func(yield func(any, error) bool) {
 		defer release()
 		events(yield)
 	}
 
-	stopAbandon := context.AfterFunc(ctx, func() {
-		mu.Lock()
-		if claimed {
-			mu.Unlock()
-			return
-		}
-		claimed = true
-		mu.Unlock()
+	// An unopened stream still has to enter its iterator to retire its resources.
+	claim := context.AfterFunc(ctx, func() {
 		run(func(any, error) bool { return false })
 	})
 
 	return func(yield func(any, error) bool) {
-		mu.Lock()
+		if claim() {
+			run(yield)
+			return
+		}
 		if err := streamCancellation(ctx, kind); err != nil {
-			mu.Unlock()
 			yield(nil, err)
-			return
 		}
-		if claimed {
-			mu.Unlock()
-			return
-		}
-		claimed = true
-		mu.Unlock()
-		stopAbandon()
-		run(yield)
 	}
 }

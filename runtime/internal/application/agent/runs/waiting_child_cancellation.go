@@ -49,43 +49,39 @@ func (c *Cancellations) settleWaitingChild(ctx context.Context, target Cancellat
 	if err != nil {
 		return false, err
 	}
-	member, _ := plan.pending.continuationForRun(target.Run.ID())
-	request, err := newWaitingSubtreeCancellationRequest(continuation, member.MemberID, reason)
+	request, err := continuation.cancelChild(plan.target.ID(), reason)
 	if err != nil {
-		return false, fmt.Errorf("runs: prepare waiting child cancellation request: %w", err)
+		return false, err
 	}
 	prepared, err := c.waitingSubtreeCancellationPreparer.PrepareWaitingSubtreeCancellation(ctx, request)
 	if err != nil {
 		return false, err
 	}
-	defer func() {
-		if err := prepared.Discard(); err != nil {
-			slog.ErrorContext(ctx, "runs: discard waiting subtree change failed", telemetry.RunID(target.Run.ID()), telemetry.Error(err))
-		}
-	}()
+	defer prepared.Change.Discard()
 
-	transformation, err := prepareWaitingCancellationTransformation(
-		plan,
-		reason,
-		c.segments.publications.nowUTC(),
-		prepared,
-	)
+	state, err := plan.cancellation(prepared, reason, c.segments.publications.nowUTC())
 	if err != nil {
 		return false, err
 	}
 	if plan.staysWaiting() {
-		committed, err = c.commitWaitingChildCancellation(ctx, plan, transformation, prepared)
+		state.CommitID = newRunCommitID()
+		if err := c.commitWaitingChildCancellation(ctx, state); err != nil {
+			return false, err
+		}
+		err = prepared.Change.Apply(ctx, WaitingSubtreeStaysWaiting)
 	} else {
-		committed, err = c.resumeAfterWaitingChildCancellation(ctx, sess, plan, transformation, prepared, runAdmission)
-	}
-	if !committed {
-		return false, err
+		committed, err = c.resumeAfterWaitingChildCancellation(ctx, sess, plan, state, prepared.Change, runAdmission)
+		if !committed {
+			return false, err
+		}
 	}
 	c.publishWaitingChildCancellation(plan)
 	if err != nil {
 		return true, err
 	}
-	return true, c.acceptedSubtreeCancellations.DeleteSubtreeCancellation(ctx, plan.root.ID(), plan.target.ID())
+	retireCtx, cancelRetirement := runCleanupContext(ctx)
+	defer cancelRetirement()
+	return true, c.acceptedSubtreeCancellations.DeleteSubtreeCancellation(retireCtx, plan.root.ID(), plan.target.ID())
 }
 
 func (c *Cancellations) waitingChildCancellationContinuation(
@@ -116,30 +112,26 @@ func (c *Cancellations) waitingChildCancellationContinuation(
 	return waitingContinuationFromPending(plan.pending, checkpoint, plan.parkedRuns, sess)
 }
 
-func (c *Cancellations) commitWaitingChildCancellation(
-	ctx context.Context,
-	plan waitingCancellationPlan,
-	transformation waitingCancellationTransformation,
-	change waitingSubtreeChange,
-) (committed bool, err error) {
-	durable, err := newWaitingSubtreeCancellationCommit(transformation.commitState(plan.waitingCancellationTree, newRunCommitID()))
+func (c *Cancellations) commitWaitingChildCancellation(ctx context.Context, state waitingSubtreeCancellationState) error {
+	commit, err := newWaitingSubtreeCancellationCommit(state)
 	if err != nil {
-		return false, err
+		return err
 	}
-	if err := c.waitingSubtreeCancellations.CommitWaitingSubtreeCancellation(ctx, durable); err != nil {
-		return false, err
-	}
-	return true, change.Apply(WaitingSubtreeStaysWaiting)
+	return c.waitingSubtreeCancellations.CommitWaitingSubtreeCancellation(ctx, commit)
 }
 
 func (c *Cancellations) resumeAfterWaitingChildCancellation(
 	ctx context.Context,
 	sess session.Session,
 	plan waitingCancellationPlan,
-	transformation waitingCancellationTransformation,
-	change waitingSubtreeChange,
+	state waitingSubtreeCancellationState,
+	change WaitingSubtreeChange,
 	runAdmission ownership.RunAdmission,
 ) (committed bool, err error) {
+	continuation, err := plan.treeContinuation()
+	if err != nil {
+		return false, err
+	}
 	_, err = c.segments.openSegment(ctx, segmentSpec{
 		RunID:        plan.root.ID(),
 		SegmentID:    c.segments.newSegmentID(),
@@ -148,38 +140,19 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 		Isolated:     sess.Isolated(),
 		ExecutorID:   plan.pending.ExecutorID,
 		admission:    runAdmission,
-		Opening: treeResumption{Continuation: transformation.continuation, CommitOpening: func(commitCtx context.Context, opening OpeningCommit) error {
-			_, admitting := opening.Admission()
-			resume, resuming := opening.Resume()
-			if admitting || !resuming {
-				return errors.New("runs: waiting child continuation produced an invalid opening disposition")
+		Opening: treeResumption{Continuation: continuation, CommitOpening: func(commitCtx context.Context, opening OpeningCommit) error {
+			resume, ok := opening.Resume()
+			if !ok {
+				return errors.New("runs: waiting child cancellation requires a resumed tree")
 			}
-			state := transformation.commitState(plan.waitingCancellationTree, opening.CommitID())
-			state.Resume, state.OpeningEvents = &resume, opening.Events()
-			durable, err := newWaitingSubtreeCancellationCommit(state)
-			if err != nil {
-				return err
-			}
-			err = c.waitingSubtreeCancellations.CommitWaitingSubtreeCancellation(commitCtx, durable)
+			state.CommitID, state.Resume, state.OpeningEvents = opening.CommitID(), &resume, opening.Events()
+			err := c.commitWaitingChildCancellation(commitCtx, state)
 			committed = err == nil
 			return err
 		}},
 		BeginExecution: func(beginCtx context.Context) error {
-			if err := change.Apply(WaitingSubtreeResumesRunning); err != nil {
-				return fmt.Errorf(
-					"runs: apply committed cancellation of waiting child Run %q in root Run %q: %w",
-					plan.target.ID(),
-					plan.root.ID(),
-					err,
-				)
-			}
-			if err := change.Continue(beginCtx); err != nil {
-				return fmt.Errorf(
-					"runs: continue root Run %q after canceling final waiting child Run %q: %w",
-					plan.root.ID(),
-					plan.target.ID(),
-					err,
-				)
+			if err := change.Apply(beginCtx, WaitingSubtreeResumesRunning); err != nil {
+				return fmt.Errorf("runs: resume root Run %q after canceling child Run %q: %w", plan.root.ID(), plan.target.ID(), err)
 			}
 			return nil
 		},

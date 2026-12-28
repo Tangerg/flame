@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/infra/shell"
 	hookdata "github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -32,6 +33,7 @@ type WorkingContextConfig struct {
 	Plan                     planReader
 	ApprovalMode             func(context.Context, identity.SessionID) (approval.Mode, error)
 	Goal                     goalReader
+	Shells                   *shell.Registry
 	Hooks                    workingContextHookResolver
 }
 
@@ -60,6 +62,7 @@ func NewWorkingContextComposer(config WorkingContextConfig) (*WorkingContextComp
 		{"plan reader", config.Plan},
 		{"approval mode", config.ApprovalMode},
 		{"goal reader", config.Goal},
+		{"shell registry", config.Shells},
 		{"hook resolver", config.Hooks},
 	} {
 		if lo.IsNil(required.value) {

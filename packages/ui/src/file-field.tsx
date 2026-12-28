@@ -117,7 +117,7 @@ export function FileField({
             ) : (
               <Icon glyph={Upload} size="sm" {...stylex.props(styles.glyph)} />
             )}
-            <span id={valueId} className={slots.value(!value)}>
+            <span id={valueId} className={slots.value(!value, "file")}>
               {value?.name ?? placeholder}
             </span>
             {value && (

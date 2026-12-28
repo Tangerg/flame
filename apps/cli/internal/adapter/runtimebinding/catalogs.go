@@ -15,30 +15,27 @@ import (
 func catalogItems[T any](load func(protocol.PageQuery) (*protocol.Page[T], error), id func(T) string) ([]T, error) {
 	var result []T
 	var pages pagination.Traversal
-	seen := make(map[string]bool)
 	for {
 		page, err := load(protocol.PageQuery{Cursor: pages.Cursor()})
 		if err != nil {
 			return nil, classifyError(err)
 		}
-		if page == nil || len(page.Data) == 0 && page.NextCursor != "" {
-			return nil, runtimeContractViolation("empty catalog page")
+		if page == nil {
+			return nil, runtimeContractViolation("missing catalog page")
 		}
-		for _, row := range page.Data {
-			key := id(row)
-			if key == "" || seen[key] {
-				return nil, runtimeContractViolation("invalid or repeated catalog identity %q", key)
-			}
-			seen[key] = true
-			result = append(result, row)
-		}
-		if page.NextCursor == "" {
-			return result, nil
-		}
+		result = append(result, page.Data...)
+		// A whole page can leave the catalog after its IDs were selected.
 		if err := pages.Advance(page.NextCursor); err != nil {
 			return nil, runtimeContractViolation("catalog page: %v", err)
 		}
+		if pages.Cursor() == "" {
+			break
+		}
 	}
+	if err := requireUniqueIdentities("catalog", result, id); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // ListModels returns what it could read, even if it could not ask every provider.

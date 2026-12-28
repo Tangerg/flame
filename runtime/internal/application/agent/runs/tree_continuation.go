@@ -31,9 +31,9 @@ func parkedRunsByID(parked []run.Run) map[identity.RunID]run.Run {
 	return byID
 }
 
-func parkedRoot(rootRunID identity.RunID, parked []run.Run) (run.Run, bool) {
-	for _, value := range parked {
-		if value.ID() == rootRunID {
+func runByID(values []run.Run, id identity.RunID) (run.Run, bool) {
+	for _, value := range values {
+		if value.ID() == id {
 			return value, true
 		}
 	}

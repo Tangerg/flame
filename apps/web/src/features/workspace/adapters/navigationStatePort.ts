@@ -81,6 +81,7 @@ export function createWorkspaceNavigation(
 ) {
   const useContextDockStore = dockStore.store;
   const useCompactDrawer = create(() => ({ open: false }));
+  const targetReaders = new Set<{ id: string; listener: (target: string) => void }>();
   let settingsFocus: { capture: (origin?: HTMLElement) => (() => void) | undefined } | undefined;
   let settingsVisit: SettingsVisit | undefined;
 
@@ -132,11 +133,24 @@ export function createWorkspaceNavigation(
     );
   }
 
+  function shownTarget(id: string, location: AppLocation) {
+    return (location.view ?? location.dock) === id ? location.target : null;
+  }
+
+  function revealTarget(id: string, target: string) {
+    for (const reader of targetReaders) {
+      if (reader.id === id && target === shownTarget(id, navigation.get())) reader.listener(target);
+    }
+  }
+
   const stopNavigation = navigation.subscribe((next, previous) => {
     if (next.session !== previous.session || next.view !== previous.view)
       setCompactSidebarOpen(false);
     // Session observers can replace the location while this notification is being delivered.
     if (sameLocation(next, navigation.get())) rememberWorkspaceLocation(next);
+    const id = next.view ?? next.dock;
+    if (id && next.target !== null && next.target !== shownTarget(id, previous))
+      revealTarget(id, next.target);
   });
 
   function bindSessions(
@@ -390,15 +404,17 @@ export function createWorkspaceNavigation(
     if (requested === "dock" && (dock || docked || id === WORKSPACE_DOCK_LAUNCHER)) {
       const inPlace = filling && placement === undefined;
       showDockView(id, inPlace ? "in-place" : "beside", opener, targetPatch);
-      return;
+    } else {
+      const fills = docked && folderVisitId(target ?? null) === undefined;
+      const remembered =
+        placement === "main" && shown !== "main" && fills && target === undefined
+          ? dockAddress(id)
+          : {};
+      inspectFrom(id, opener, { target });
+      navigation.go({ view: id, ...(fills ? { dock: id } : {}), ...remembered, ...targetPatch });
     }
-    const fills = docked && folderVisitId(target ?? null) === undefined;
-    const remembered =
-      placement === "main" && shown !== "main" && fills && target === undefined
-        ? dockAddress(id)
-        : {};
-    inspectFrom(id, opener, { target });
-    navigation.go({ view: id, ...(fills ? { dock: id } : {}), ...remembered, ...targetPatch });
+    // The reader may have moved since the last press on this same reference.
+    if (target != null && target === shownTarget(id, location)) revealTarget(id, target);
   }
 
   function closeDockView(id: string): void {
@@ -413,13 +429,11 @@ export function createWorkspaceNavigation(
     if (dock !== null) navigation.go({ view: fill ? dock : null, ...dockAddress(dock) });
   }
 
-  const shownTarget = (id: string, location: AppLocation) =>
-    (location.view ?? location.dock) === id ? location.target : null;
-
   return {
     bindSessions,
     dispose: () => {
       stopNavigation();
+      targetReaders.clear();
       retireSettingsVisit();
       settingsFocus = undefined;
     },
@@ -559,10 +573,9 @@ export function createWorkspaceNavigation(
     subscribeViewTarget: (id, listener) => {
       const current = shownTarget(id, navigation.get());
       if (current !== null) listener(current);
-      return navigation.subscribe((location, previous) => {
-        const target = shownTarget(id, location);
-        if (target !== null && target !== shownTarget(id, previous)) listener(target);
-      });
+      const reader = { id, listener };
+      targetReaders.add(reader);
+      return () => targetReaders.delete(reader);
     },
     viewHref: (id, target) =>
       navigation.href({ session: "", view: id, dock: null, target: target ?? null }),

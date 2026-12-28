@@ -92,11 +92,13 @@ export class DocumentNavigation {
   };
 
   async openLink(value: string) {
-    if (
-      this.signal.aborted ||
-      (!this.#view.link && value === selectionTarget(this.#view.selection))
-    )
+    if (this.signal.aborted) return;
+    const current = this.#view.selection;
+    if (!this.#view.link && value === selectionTarget(current)) {
+      if (current?.object || current?.render)
+        this.#publish({ selection: { ...current } });
       return;
+    }
     this.#retireLink();
     const target = parseTarget(value);
     if (!target) {

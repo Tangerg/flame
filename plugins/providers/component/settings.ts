@@ -31,7 +31,10 @@ export interface Read<T> {
 }
 
 export type RoleKind = RoleModel["role"];
-const ROLES = ["utility", "embedding"] as const satisfies readonly RoleKind[];
+export const ROLES = [
+  "utility",
+  "embedding",
+] as const satisfies readonly RoleKind[];
 
 interface Values {
   providers: Provider[];

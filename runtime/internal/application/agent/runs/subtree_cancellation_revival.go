@@ -18,7 +18,7 @@ func (c *Cancellations) ReviveAcceptedSubtreeCancellations(ctx context.Context) 
 		return err
 	}
 	for _, value := range accepted {
-		if _, live := c.segments.registry.Running(value.RootRunID()); live {
+		if c.segments.registry.owner(value.RootRunID()) != nil {
 			continue
 		}
 		err := c.reviveAcceptedSubtreeCancellation(ctx, value)
@@ -79,7 +79,7 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, a
 		return err
 	}
 
-	staged := ownStagedExecution(c.releases, revival.request.executorRef())
+	staged := ownStagedExecution(c.releases, revival.request.ExecutorRef())
 	defer func() { err = staged.abandon(ctx, err, "staged subtree cancellation") }()
 	if disposition == WaitingSubtreeStaysWaiting {
 		if err := c.reviveWaitingSubtreeCancellation(ctx, revival, recovered); err != nil {
@@ -109,7 +109,7 @@ func (c *Cancellations) acceptedSubtreeRevival(ctx context.Context, accepted Acc
 	if err != nil {
 		return acceptedSubtreeRevival{}, err
 	}
-	root, found := parkedRoot(accepted.RootRunID(), tree)
+	root, found := runByID(tree, accepted.RootRunID())
 	if !found {
 		return acceptedSubtreeRevival{}, errors.New("runs: accepted cancellation root is missing")
 	}
@@ -133,11 +133,11 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 	if err != nil {
 		return err
 	}
-	revival.request, err = newWaitingSubtreeCancellationRequest(continuation, accepted.targetMemberID(), canceled.Detail)
+	revival.request, err = continuation.cancelChild(accepted.TargetRunID, canceled.Detail)
 	if err != nil {
 		return err
 	}
-	if err := c.releases.Release(ctx, revival.request.executorRef()); err != nil && !errors.Is(err, ErrExecutorNotLive) {
+	if err := c.releases.Release(ctx, revival.request.ExecutorRef()); err != nil && !errors.Is(err, ErrExecutorNotLive) {
 		return fmt.Errorf("runs: retire original executor before accepted cancellation revival: %w", err)
 	}
 	return nil

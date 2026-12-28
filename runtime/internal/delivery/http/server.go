@@ -37,6 +37,8 @@ type Server struct {
 	handlerCtx   context.Context
 	stopHandlers context.CancelFunc
 	unstarted    unstartedConnections
+	socketCtx    context.Context
+	closeSockets context.CancelFunc
 	sockets      sync.WaitGroup
 }
 
@@ -92,7 +94,8 @@ func NewServer(cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("http: capture authorized workspace roots: %w", err)
 		}
 	}
-	handlerCtx, stopHandlers := context.WithCancel(context.Background())
+	socketCtx, closeSockets := context.WithCancel(context.Background())
+	handlerCtx, stopHandlers := context.WithCancel(socketCtx)
 	s := &Server{
 		localToken:    cfg.LocalToken,
 		grant:         grant,
@@ -103,6 +106,8 @@ func NewServer(cfg Config) (*Server, error) {
 		web:           cfg.WebApplication,
 		handlerCtx:    handlerCtx,
 		stopHandlers:  stopHandlers,
+		socketCtx:     socketCtx,
+		closeSockets:  closeSockets,
 		unstarted:     unstartedConnections{waiting: make(map[net.Conn]struct{})},
 		info:          protocol.RuntimeInfo{Product: "flame", Revision: protocol.Version, Build: cfg.ServerInfo.Build},
 	}
@@ -162,6 +167,11 @@ func (s *Server) withServerLifecycle(next http.Handler) http.Handler {
 		stop := context.AfterFunc(s.handlerCtx, func() {
 			defer close(interrupted)
 			cancel()
+			// Only a request body can hold up the handler here. An upgraded
+			// connection belongs to the socket until its streams have ended.
+			if r.ContentLength == 0 {
+				return
+			}
 			err := http.NewResponseController(w).SetReadDeadline(time.Now())
 			if err != nil && !errors.Is(err, http.ErrNotSupported) && !errors.Is(err, net.ErrClosed) {
 				recordError(ctx, "http.interrupt-read", err)
@@ -208,6 +218,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 func (s *Server) Close() error {
+	s.closeSockets()
 	s.stopTransport()
 	return s.httpServer.Close()
 }

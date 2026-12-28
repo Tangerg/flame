@@ -5,23 +5,47 @@ import {
   inspectionSchema,
   type Inspection,
 } from "../contracts/content";
-import { engineCatalogSchema } from "../contracts/evidence";
+import {
+  ENGINE_SETTINGS,
+  OFFICE_PREVIEW_TOOLS,
+  PDF_PREVIEW_TOOLS,
+  engineCatalogSchema,
+  type EngineCatalog,
+} from "../contracts/evidence";
+import type { METHODS } from "../contracts/methods";
+import type { MethodOutputs } from "./methods.generated";
 import { Source } from "./provenance";
-import { type DeliverablesState } from "./useDeliverables";
 import type { DocumentRead } from "./types";
 
-export function readCatalog(
-  value: NonNullable<DeliverablesState["catalog"]>["value"],
-) {
-  if (!value) return;
+export function readCatalog(value?: MethodOutputs[typeof METHODS.catalog]) {
+  if (!value) return {};
   try {
     return {
-      formats: formatCatalogSchema.parse(JSON.parse(value.formatsJSON)),
-      engines: engineCatalogSchema.parse(JSON.parse(value.enginesJSON)),
+      catalog: {
+        ...formatCatalogSchema.parse(JSON.parse(value.formatsJSON)),
+        engines: engineCatalogSchema.parse(JSON.parse(value.enginesJSON)),
+      },
     };
   } catch (error) {
     return { error };
   }
+}
+
+export function previewSetup(
+  engines: EngineCatalog | undefined,
+  pdf: boolean,
+  locale: string,
+  t: Translate,
+) {
+  const required = pdf ? PDF_PREVIEW_TOOLS : OFFICE_PREVIEW_TOOLS;
+  const missing = required.filter(
+    (name) => !engines?.configuration[ENGINE_SETTINGS[name]],
+  );
+  if (!missing.length) return t("preview.checkPaths");
+  const tools = new Intl.ListFormat(locale).format(
+    missing.map((name) => (name === "office" ? "LibreOffice" : name)),
+  );
+  return t(pdf ? "preview.setupPdf" : "capabilities.setup", { tools });
 }
 
 export function inspectRevision(document: DocumentRead | undefined): {
@@ -44,10 +68,12 @@ export function inspectRevision(document: DocumentRead | undefined): {
 export function Capabilities({
   catalog,
   limits,
+  locale,
   t,
 }: {
-  catalog: ReturnType<typeof readCatalog>;
+  catalog: ReturnType<typeof readCatalog>["catalog"];
   limits?: string;
+  locale: string;
   t: Translate;
 }) {
   return (
@@ -64,7 +90,9 @@ export function Capabilities({
             ]}
           />
           {!catalog.engines.configured && (
-            <Callout kind="note">{t("capabilities.setup")}</Callout>
+            <Callout kind="note">
+              {previewSetup(catalog.engines, false, locale, t)}
+            </Callout>
           )}
           <Source
             label={t("capabilities.engines")}
@@ -75,7 +103,7 @@ export function Capabilities({
           ))}
         </>
       )}
-      {catalog?.formats?.formats.map((entry) => (
+      {catalog?.formats.map((entry) => (
         <Disclosure key={entry.format} summary={t(`format.${entry.format}`)}>
           {entry.limitations.map((limitation) => (
             <Metadata key={limitation}>{limitation}</Metadata>

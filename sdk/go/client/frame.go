@@ -83,102 +83,85 @@ func (r *Client) invokeFrame(ctx context.Context, meta methodMeta, name string, 
 		if err != nil {
 			return protocol.OperationResult{}, frameFailure(err, operation)
 		}
-		value, err := meta.decodeResult(reply.Bytes())
+		value, err := meta.decodeResult(reply.Bytes(), parameters)
 		if err != nil {
-			return protocol.OperationResult{}, errors.Join(frame.ErrOutcomeUnknown, err)
+			if operation == commandOperation {
+				err = commandDeliveryError(err)
+			}
+			return protocol.OperationResult{}, err
 		}
 		return protocol.OperationResult{Value: value}, nil
 	}
-	return streamFrame(call, meta, binding.service, invocation, operation)
+	return streamFrame(call, meta, binding.service, invocation, parameters, operation)
 }
 
-type streamPart struct {
-	Acknowledgement jsontext.Value `json:"acknowledgement,omitzero"`
-	Event           jsontext.Value `json:"event,omitzero"`
-}
+func streamFrame(call *remoteCall, meta methodMeta, service frame.Service, invocation frame.Invocation, parameters any, operation operation) (protocol.OperationResult, error) {
+	parts := make(chan any)
+	var terminal error
 
-type framePart struct {
-	value any
-	err   error
-}
-
-func streamFrame(call *remoteCall, meta methodMeta, service frame.Service, invocation frame.Invocation, operation operation) (protocol.OperationResult, error) {
-	acknowledged := make(chan any, 1)
-	parts := make(chan framePart)
+	// The service owns completion even if the caller never reads an event.
+	// Closing parts publishes its final error without waiting for a receiver.
 	go func() {
 		defer close(parts)
-		var ack bool
+		defer call.finish(nil)
+		acknowledged := false
 		_, err := service.Stream(call.ctx, invocation, func(ctx context.Context, chunk framevalue.JSON) error {
-			var part streamPart
+			var part protocol.RuntimeStreamPart[jsontext.Value, jsontext.Value]
 			if err := chunk.Decode(&part); err != nil {
 				return err
 			}
-			if !ack {
-				if len(part.Acknowledgement) == 0 || len(part.Event) != 0 {
+			var value any
+			if !acknowledged {
+				if part.Acknowledgement == nil || part.Event != nil {
 					return invalidRemote("stream must begin with its acknowledgement")
 				}
-				value, err := meta.decodeResult(part.Acknowledgement)
+				ack, err := meta.decodeResult(part.Acknowledgement, parameters)
 				if err != nil {
 					return err
 				}
-				ack = true
-				acknowledged <- value
-				return nil
-			}
-			if len(part.Event) == 0 || len(part.Acknowledgement) != 0 {
-				return invalidRemote("stream acknowledgement must be followed by events")
-			}
-			event := reflect.New(meta.Event)
-			if err := protocol.DecodeResponse(part.Event, event.Interface()); err != nil {
-				return err
+				value = ack
+				acknowledged = true
+			} else {
+				if part.Event == nil || part.Acknowledgement != nil {
+					return invalidRemote("stream acknowledgement must be followed by events")
+				}
+				event := reflect.New(meta.Event)
+				if err := protocol.DecodeResponse(part.Event, event.Interface()); err != nil {
+					return err
+				}
+				value = event.Elem().Interface()
 			}
 			select {
-			case parts <- framePart{value: event.Elem().Interface()}:
+			case parts <- value:
 				return nil
 			case <-ctx.Done():
 				return frame.ContextError(ctx)
 			}
 		})
-		if err == nil && !ack {
-			err = invalidRemote("stream ended without its acknowledgement")
-		}
-		if err == nil {
-			return
-		}
-		failure := frameFailure(err, operation)
-		if !ack {
-			close(acknowledged)
-			select {
-			case parts <- framePart{err: failure}:
-			case <-call.ctx.Done():
-			}
-			return
-		}
-		select {
-		case parts <- framePart{err: failure}:
-		case <-call.ctx.Done():
+		if cause := call.contextError(); cause != nil {
+			terminal = cause
+		} else if err != nil {
+			terminal = frameFailure(err, operation)
+		} else if !acknowledged {
+			terminal = invalidRemote("stream ended without its acknowledgement")
 		}
 	}()
-	value, ok := <-acknowledged
+	ack, ok := <-parts
 	if !ok {
-		failure := <-parts
-		call.cancel(nil)
-		for range parts {
-		}
-		call.finish(nil)
-		return protocol.OperationResult{}, failure.err
+		return protocol.OperationResult{}, terminal
 	}
-	return protocol.OperationResult{Value: value, Events: func(yield func(any, error) bool) {
+	return protocol.OperationResult{Value: ack, Events: func(yield func(any, error) bool) {
 		defer func() {
 			call.cancel(nil)
-			for range parts {
-			}
-			call.finish(nil)
+			<-call.done
 		}()
-		for part := range parts {
-			if !yield(part.value, part.err) || part.err != nil {
+		for event := range parts {
+			if !yield(event, nil) {
 				return
 			}
+		}
+		if terminal != nil {
+			yield(nil, terminal)
 		}
 	}}, nil
 }

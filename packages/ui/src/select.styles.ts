@@ -29,6 +29,7 @@ const styles = stylex.create({
       isolation: "isolate",
       display: "flex",
       alignItems: "center",
+      minWidth: 0,
       gap: "0.5rem",
       minHeight:
         "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
@@ -86,10 +87,11 @@ const styles = stylex.create({
   value: {
     "@layer components": {
       flex: "1 1 0%",
+      minWidth: 0,
       textAlign: "start",
       fontSize: "var(--field-text-size, 0.875rem)",
       lineHeight: "var(--control-line-height-sm)",
-      overflowWrap: "break-word",
+      overflowWrap: "anywhere",
       color: "currentcolor",
     },
   },
@@ -188,7 +190,7 @@ const styles = stylex.create({
     minWidth: 0,
     overflowWrap: "anywhere",
   },
-  description: {
+  twoLines: {
     display: "-webkit-box",
     overflow: "hidden",
     WebkitBoxOrient: "vertical",
@@ -226,8 +228,12 @@ export function selectVariants({ variant = "primary" }: SelectVariants = {}) {
         disabled && controlStyles.disabled,
         controlStyles.reduceTransition,
       ).className,
-    value: (placeholder?: boolean) =>
-      stylex.props(styles.value, placeholder && styles.placeholder).className,
+    value: (placeholder?: boolean, kind: "choice" | "file" = "choice") =>
+      stylex.props(
+        styles.value,
+        kind === "choice" && styles.twoLines,
+        placeholder && styles.placeholder,
+      ).className,
     indicator: (open?: boolean) =>
       stylex.props(
         styles.indicator,
@@ -269,7 +275,7 @@ export const selectListClasses = {
   copy: stylex.props(styles.copy).className,
   description: [
     descriptionVariants(),
-    stylex.props(styles.description).className,
+    stylex.props(styles.twoLines).className,
   ].join(" "),
   detail: stylex.props(styles.detail, type.uiXs).className,
   mark: stylex.props(styles.mark).className,

@@ -25,19 +25,19 @@ type itemWindow struct {
 	items     []protocol.Item
 }
 
-func (s *Handler) itemWindow(count, bytes *int) (*itemWindow, error) {
+func (s *Handler) itemWindow(count, bytes *int) (itemWindow, error) {
 	limit, err := pagination.PageSize(count)
 	if err != nil {
-		return nil, wirePageError(err)
+		return itemWindow{}, wirePageError(err)
 	}
 	remaining := maxInlineWindowBytes
 	if bytes != nil {
 		if *bytes <= 0 {
-			return nil, protocol.ErrInvalidParams
+			return itemWindow{}, protocol.ErrInvalidParams
 		}
 		remaining = min(remaining, *bytes)
 	}
-	return &itemWindow{handler: s, limit: limit, remaining: remaining, items: make([]protocol.Item, 0, limit)}, nil
+	return itemWindow{handler: s, limit: limit, remaining: remaining}, nil
 }
 
 // Even a one-byte window must advance, so its first item always gets in.
@@ -46,6 +46,9 @@ func (w *itemWindow) consume(ctx context.Context) sessions.ItemConsumer {
 		item, size, err := w.present(ctx, row)
 		if err != nil || size > w.remaining && len(w.items) > 0 {
 			return false, err
+		}
+		if w.items == nil {
+			w.items = make([]protocol.Item, 0, w.limit)
 		}
 		return true, w.place(ctx, item, size)
 	}

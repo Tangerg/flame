@@ -235,8 +235,8 @@ func (c *Cancellations) cancel(ctx context.Context, runID identity.RunID, reason
 			if errors.Is(err, errRunMoved) {
 				err = completion.Wait(ctx, changed)
 			}
-		} else if live, found := c.segments.registry.Running(target.Root.ID()); found && live.record.SegmentID == target.Root.ActiveSegmentID() {
-			err = c.cancelLive(ctx, target, reason, live)
+		} else if owner := c.segments.registry.owner(target.Root.ID()); owner != nil && owner.segmentID == target.Root.ActiveSegmentID() {
+			err = c.cancelLive(ctx, target, reason, owner)
 		} else {
 			err = completion.Wait(ctx, changed)
 		}
@@ -271,14 +271,13 @@ func (c *Cancellations) cancelWaiting(ctx context.Context, target CancellationTa
 }
 
 // cancelLive returns once the Run has ended or its tree has lost this owner.
-func (c *Cancellations) cancelLive(ctx context.Context, target CancellationTarget, reason string, live liveSegment) error {
-	owner := live.owner
-	executing, err := owner.executing(ctx)
+func (c *Cancellations) cancelLive(ctx context.Context, target CancellationTarget, reason string, owner *runTreeOwner) error {
+	executor, err := owner.cancellationTarget(ctx)
 	if err != nil {
 		return err
 	}
-	if executing {
-		c.requestCancellation(ctx, ExecutorRef{SessionID: target.Root.SessionID(), ExecutorID: live.record.ExecutorID}, target, reason)
+	if executor != nil {
+		c.requestCancellation(ctx, *executor, target, reason)
 	}
 	ended := owner.ended(target.Run.ID())
 	if target.Run.Lineage().IsRoot() {

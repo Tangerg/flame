@@ -47,7 +47,6 @@ async function score([id, expected, prompt, review, , suite], timed) {
       snapshot = event;
       finishedMs = elapsed();
     } else if (
-      timed &&
       event.type === "session.preview" &&
       event.preview.channel === "text"
     ) {
@@ -79,7 +78,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
   if (!snapshot)
     throw new Error("expected flame run --output-format streaming-json");
   const { catalog } = await import("../../plugins/genui/contracts/catalog.ts");
-  const { diagnostic, validateBlock } =
+  const { declaresEdit, diagnostic, ExpressBlock, validateBlock } =
     await import("../../plugins/genui/contracts/express.ts");
   const { sessionId, runId, outcome, status, runs, transcript } = snapshot;
   const run = runs.find((run) => run.id === runId);
@@ -101,6 +100,9 @@ async function score([id, expected, prompt, review, , suite], timed) {
   let firstTextMs;
   let firstClosedMs;
   let firstEditableFenceMs;
+  let firstEligibleMs;
+  let earlyEdit;
+  const streamFailures = [];
   const capabilities = [];
   let firstFenceMs;
   for (const response of responses) {
@@ -131,13 +133,41 @@ async function score([id, expected, prompt, review, , suite], timed) {
           (part) => part.through >= fence.close.end,
         )?.ms;
         if (!blocks.includes("accepted")) firstClosedMs = lastClosedMs;
-        if (
+        const firstEdit =
           block.capabilities.has("edit") &&
-          !capabilities.some((set) => set.has("edit"))
-        )
-          firstEditableFenceMs = lastClosedMs;
+          !capabilities.some((set) => set.has("edit"));
+        if (firstEdit) firstEditableFenceMs = lastClosedMs;
         capabilities.push(block.capabilities);
         blocks.push("accepted");
+        if (!parts.length) continue;
+
+        // Replay the actual delivery boundaries only after timing collection.
+        // Eligibility says nothing about a painted, visible or enabled input.
+        const stream = new ExpressBlock();
+        try {
+          for (const { through, ms } of parts) {
+            if (through <= fence.body) continue;
+            if (through >= fence.close.end) break;
+            const prefix = source.slice(0, through - fence.body);
+            stream.update(prefix, false, (surface, bindings) => {
+              if (!firstEdit || earlyEdit || !bindings) return;
+              for (const id of bindings.ready) {
+                const component = surface.componentsModel.get(id);
+                if (!component || !declaresEdit(component)) continue;
+                firstEligibleMs = ms;
+                earlyEdit = true;
+                break;
+              }
+            });
+          }
+          stream.update(source, true, () => {});
+          if (firstEdit) earlyEdit ??= false;
+        } catch (error) {
+          streamFailures.push({
+            block: blocks.length,
+            kind: diagnostic(error).kind,
+          });
+        }
       } catch (cause) {
         blocks.push(diagnostic(cause).kind);
       }
@@ -188,6 +218,8 @@ async function score([id, expected, prompt, review, , suite], timed) {
     expected,
     selectionCorrect: complete && (expected === "ui") === blocks.length > 0,
     blocks,
+    ...(earlyEdit !== undefined && { earlyEdit }),
+    ...(streamFailures.length && { streamFailures }),
     accepted,
     toolCalls: tools.length,
     firstTool,
@@ -205,6 +237,7 @@ async function score([id, expected, prompt, review, , suite], timed) {
       firstFenceMs,
       firstClosedMs,
       firstEditableFenceMs,
+      firstEligibleMs,
       allClosedMs: accepted ? lastClosedMs : undefined,
       finishedMs,
     }),

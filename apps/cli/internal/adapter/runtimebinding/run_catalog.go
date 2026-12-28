@@ -24,80 +24,62 @@ func (r *Connection) GetRun(ctx context.Context, target protocol.GetRunRequest) 
 	return value, nil
 }
 
-func (r *Connection) ListRuns(ctx context.Context, query conversation.RunQuery) (protocol.Page[protocol.Run], error) {
-	pages := pagination.FromCursor(query.Cursor)
-	return r.listRuns(ctx, query, &pages)
-}
-
-func (r *Connection) listRuns(ctx context.Context, query conversation.RunQuery, pages *pagination.Traversal) (protocol.Page[protocol.Run], error) {
-	query.Cursor = pages.Cursor()
-	if err := query.Validate(); err != nil {
-		return protocol.Page[protocol.Run]{}, err
-	}
-	if query.IncludeDescendants {
+func (r *Connection) ListRuns(ctx context.Context, query protocol.ListRunsRequest) (protocol.Page[protocol.Run], error) {
+	if query.IncludeChildren {
 		if err := r.requireFeature(protocol.FeatureChildRuns); err != nil {
 			return protocol.Page[protocol.Run]{}, err
 		}
 	}
-	limit := query.PageSize.Rows()
-	statuses := slices.Clone(query.Statuses)
-	if len(statuses) == 0 {
-		statuses = nil
-	}
-	page, err := r.client.ListRuns(ctx, protocol.ListRunsRequest{
-		SessionID: query.SessionID, HistoryID: query.HistoryID, Status: statuses, IncludeChildren: query.IncludeDescendants,
-		PageQuery: protocol.PageQuery{Cursor: query.Cursor, Limit: &limit},
-	})
+	page, err := r.runPage(ctx, query)
 	if err != nil {
 		return protocol.Page[protocol.Run]{}, classifyError(err)
 	}
-	return checkedRunPage(page, query, limit, pages)
-}
-
-func (r *Connection) ReadSessionRuns(ctx context.Context, key protocol.SessionKey) ([]protocol.Run, error) {
-	query := conversation.RunQuery{
-		SessionID: key.SessionID, HistoryID: key.HistoryID,
-		IncludeDescendants: r.SupportsFeature(protocol.FeatureChildRuns),
-		PageSize:           conversation.MaximumPageSize(),
-	}
-	var result []protocol.Run
-	var pages pagination.Traversal
-	for {
-		page, err := r.listRuns(ctx, query, &pages)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, page.Data...)
-		if page.NextCursor == "" {
-			slices.Reverse(result)
-			return result, nil
-		}
-	}
-}
-
-func checkedRunPage(page *protocol.Page[protocol.Run], query conversation.RunQuery, limit int, pages *pagination.Traversal) (protocol.Page[protocol.Run], error) {
-	if page == nil {
-		return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs returned a nil page")
-	}
-	if len(page.Data) > limit {
-		return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs returned %d rows for limit %d", len(page.Data), limit)
-	}
+	pages := pagination.FromCursor(query.Cursor)
 	if err := pages.Advance(page.NextCursor); err != nil {
 		return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs: %v", err)
-	}
-	for _, run := range page.Data {
-		if query.SessionID != "" && run.SessionID != query.SessionID {
-			return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs for session %q returned run %q from %q", query.SessionID, run.ID, run.SessionID)
-		}
-		if len(query.Statuses) != 0 && !slices.Contains(query.Statuses, run.Status) {
-			return protocol.Page[protocol.Run]{}, runtimeContractViolation("list runs returned run %q with unrequested status %q", run.ID, run.Status)
-		}
-		if !query.IncludeDescendants && run.ParentRunID != "" {
-			return protocol.Page[protocol.Run]{}, runtimeContractViolation("list root runs returned child %q", run.ID)
-		}
 	}
 	if err := requireUniqueIdentities("list runs", page.Data, func(run protocol.Run) string { return run.ID }); err != nil {
 		return protocol.Page[protocol.Run]{}, err
 	}
 	return *page, nil
+}
+
+func (r *Connection) ReadSessionRuns(ctx context.Context, key protocol.SessionKey) ([]protocol.Run, error) {
+	children := r.SupportsFeature(protocol.FeatureChildRuns)
+	runs, err := catalogItems(func(q protocol.PageQuery) (*protocol.Page[protocol.Run], error) {
+		q.Limit = new(conversation.MaximumPageRows)
+		return r.runPage(ctx, protocol.ListRunsRequest{
+			SessionID: key.SessionID, HistoryID: key.HistoryID, IncludeChildren: children, PageQuery: q,
+		})
+	}, func(run protocol.Run) string { return run.ID })
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(runs)
+	return runs, nil
+}
+
+func (r *Connection) runPage(ctx context.Context, query protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
+	page, err := r.client.ListRuns(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	if page == nil {
+		return nil, runtimeContractViolation("list runs returned a nil page")
+	}
+	if query.Limit != nil && len(page.Data) > *query.Limit {
+		return nil, runtimeContractViolation("list runs returned %d rows for limit %d", len(page.Data), *query.Limit)
+	}
+	for _, run := range page.Data {
+		if query.SessionID != "" && run.SessionID != query.SessionID || query.HistoryID != "" && run.HistoryID != query.HistoryID {
+			return nil, runtimeContractViolation("list runs returned run %q from a different session history", run.ID)
+		}
+		if len(query.Status) != 0 && !slices.Contains(query.Status, run.Status) {
+			return nil, runtimeContractViolation("list runs returned run %q with unrequested status %q", run.ID, run.Status)
+		}
+		if !query.IncludeChildren && run.ParentRunID != "" {
+			return nil, runtimeContractViolation("list root runs returned child %q", run.ID)
+		}
+	}
+	return page, nil
 }

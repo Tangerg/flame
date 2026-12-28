@@ -30,7 +30,7 @@ reports current caller access and execution budgets.
 
 Use `WatchShell` with a `protocol.WatchShellRequest`. The acknowledgement
 identifies the original shell and starting byte position. Read the first
-`Data` page for a snapshot, or follow the stream until `Exit` or `Gap`.
+`Data` page for a snapshot, or follow the stream until `Exit`.
 The Go decoder returns raw bytes. Resume an interrupted observation at the
 `Next` of the last consumed page. Cancel the context if abandoning an
 unstarted iterator. Stop and release use separate command keys. Releasing
@@ -92,7 +92,11 @@ the Session view and then sends its changes. Apply each one with
 subscription opens and then each change on those topics, so a background worker
 reacts to committed Runtime changes instead of polling. It backs off and opens
 the subscription again after it was lost. It reports a failure only when Runtime
-did not ask to wait, and stops at a refusal. A `stream.error` ends any other
+did not ask to wait, and stops at a refusal or when the client closes.
+The caller owns each acknowledgement and event. An iterator can be
+consumed once. Cancel its context or close the client to release an
+unstarted stream, including one opened through a Frame import.
+A `stream.error` ends any other
 stream with a `*protocol.StreamError`. A plugin command on an interrupted stream
 still requires a receipt lookup.
 

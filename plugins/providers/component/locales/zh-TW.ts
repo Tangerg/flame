@@ -1,7 +1,7 @@
 export const zhTW: Record<string, string> = {
   title: "模型供應商",
-  "providers.search": "搜尋供應商",
-  "providers.search.none": "沒有相符的供應商",
+  "providers.search": "搜尋供應商或模型角色",
+  "providers.search.none": "沒有相符的供應商或模型角色",
   "providers.none": "沒有已啟用的外掛提供模型",
   "providers.unread": "無法載入供應商",
   "providers.ready": "供應商已就緒。關閉設定即可返回——你的草稿仍在。",
@@ -64,7 +64,17 @@ export const zhTW: Record<string, string> = {
   "providers.utility.use": "用於摘要、標題和事實擷取。",
   "providers.utility.unset": "Runtime 預設模型",
   "providers.embedding": "嵌入模型",
-  "providers.embedding.use": "讓代理更準確地找到相關記憶。",
+  "providers.embedding.use": "用於新增和搜尋專案資料，也能找出相關記憶。",
   "providers.embedding.unset": "關閉",
-  "providers.embedding.none": "請先連線帶有嵌入模型的供應商，例如 OpenAI。",
+  "providers.embedding.custom": "自訂…",
+  "providers.embedding.customTitle": "自訂嵌入模型",
+  "providers.embedding.provider": "供應商",
+  "providers.embedding.choose": "請選擇供應商",
+  "providers.embedding.name": "模型 ID 或部署名稱",
+  "providers.embedding.invalid":
+    "請輸入不超過 {{limit}} 個字元的名稱，不可包含空格或隱藏字元。",
+  "providers.embedding.byName": "需指定模型名稱",
+  "providers.embedding.unavailable": "這個供應商已不再支援嵌入模型。",
+  "providers.embedding.none":
+    "請先連線至支援嵌入模型的供應商，或啟用既有連線。",
 };

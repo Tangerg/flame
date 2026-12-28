@@ -1,5 +1,6 @@
 export const fr: Record<string, string> = {
   "block.preview": "Création de la vue interactive…",
+  "block.unsent": "Afficher les modifications non envoyées",
   "block.stopped":
     "La réponse a été interrompue. Vous pouvez continuer à utiliser cette vue localement.",
   "block.wait":

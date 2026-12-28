@@ -59,31 +59,33 @@ func (r *readerPane) handleGesture(gesture base.TranscriptGesture) {
 	}
 }
 
-func (r *readerPane) clickFooter(event scene.Event) scene.EventResult {
-	mouse, ok := event.Input().(input.Mouse)
-	if !ok || !mouse.Presses(input.ButtonLeft) {
-		return event.Result(false)
-	}
-	type readerTarget struct {
-		footerTarget
-		readerSelection
-	}
-	target, _ := event.Read(&r.footer, func(footer readerFooter) readerTarget {
-		target := readerTarget{footerTarget: footer.at(mouse.Pos)}
-		if target.action != "" && target.action != openReview {
-			target.readerSelection = footer.readerSelection
+func (r *readerPane) clickControls(shown *scene.Snapshot[readerControls]) func(scene.Event) scene.EventResult {
+	return func(event scene.Event) scene.EventResult {
+		mouse, ok := event.Input().(input.Mouse)
+		if !ok || !mouse.Presses(input.ButtonLeft) {
+			return event.Result(false)
 		}
-		return target
-	})
-	switch {
-	case target.action == "":
-		return event.Result(false)
-	case target.action == openReview:
-		r.prompts.resumeReview(target.review)
-	case target.readerSelection == r.selected() && target.current(r.search.Query()):
-		r.do(target.action)
+		type readerTarget struct {
+			footerTarget
+			readerSelection
+		}
+		target, _ := event.Read(shown, func(row readerControls) readerTarget {
+			target := readerTarget{footerTarget: row.at(mouse.Pos)}
+			if target.action != "" && target.action != openReview {
+				target.readerSelection = row.readerSelection
+			}
+			return target
+		})
+		switch {
+		case target.action == "":
+			return event.Result(false)
+		case target.action == openReview:
+			r.prompts.resumeReview(target.review)
+		case target.readerSelection == r.selected() && target.current(r.search.Query()):
+			r.do(target.action)
+		}
+		return event.Result(true)
 	}
-	return event.Result(true)
 }
 
 func (r *readerPane) do(action keymap.Action) bool {

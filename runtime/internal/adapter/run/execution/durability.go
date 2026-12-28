@@ -160,9 +160,7 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 	}
 	i.bindStartedChildren(change)
 	for _, child := range settled.terminalChildren {
-		child.mu.Lock()
-		child.segmentProjected = true
-		child.mu.Unlock()
+		child.markProjected()
 		i.modelFailures.forget(child.childProcessID)
 	}
 	i.retireToolCalls(change, settled.fact.Facts)

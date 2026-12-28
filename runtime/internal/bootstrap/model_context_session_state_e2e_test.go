@@ -455,6 +455,7 @@ func splitRuntimeTail(messages []chat.Message) (context, tail []chat.Message) {
 		text := messages[end-1].Text()
 		if !strings.HasPrefix(text, executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextSessionGoal)) &&
 			!strings.HasPrefix(text, executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextSessionPlan)) &&
+			!strings.HasPrefix(text, executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextRetainedShells)) &&
 			!strings.HasPrefix(text, executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextDeferredTools)) {
 			break
 		}

@@ -1,5 +1,6 @@
 export const zhTW: Record<string, string> = {
   "block.preview": "正在產生互動介面…",
+  "block.unsent": "查看未提交的變更",
   "block.stopped": "回覆已中斷，仍可在此介面進行本機操作。",
   "block.wait": "現在可以調整參數，回覆結束後即可提交。",
   "block.syntax": "介面語法有誤，可請助理重新產生這部分。",

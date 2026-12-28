@@ -97,12 +97,3 @@ func partitionWaitingCancellation(targetID identity.RunID, values []rundomain.Ru
 	}
 	return waitingCancellationPlan{waitingCancellationTree: partition}, nil
 }
-
-func runByID(values []rundomain.Run, runID identity.RunID) (rundomain.Run, bool) {
-	for _, value := range values {
-		if value.ID() == runID {
-			return value, true
-		}
-	}
-	return rundomain.Run{}, false
-}

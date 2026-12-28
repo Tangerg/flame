@@ -106,9 +106,9 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 	if err != nil {
 		return err
 	}
-	started := a.tasks.session(workspaceQueryOperation, func(ctx context.Context) (workspace.Workspace, error) {
+	started := a.tasks.session(workspaceQueryOperation, func(ctx context.Context) (workspace.Binding, error) {
 		return a.runtime.Resolve(ctx, location)
-	}, func(resolved workspace.Workspace, err error) {
+	}, func(resolved workspace.Binding, err error) {
 		if !a.sessions.dashboardOpen() || a.sessions.pane.dashboard != d {
 			return
 		}
@@ -141,7 +141,7 @@ func (l *sessionLifecycle) loadWorkspaceChoices() {
 	recentWorkspaces := l.workbench.Workspaces()
 	l.tasks.announcing(l.sessions, "loading the workspaces").session(workspaceQueryOperation,
 		func(ctx context.Context) ([]workspaceChoice, error) {
-			known, err := l.runtime.List(ctx)
+			known, err := l.runtime.ListWorkspaces(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -166,21 +166,22 @@ func (l *sessionLifecycle) loadWorkspaceChoices() {
 }
 
 func mergeWorkspaceChoices(
-	known []workspace.Summary,
+	known []protocol.Workspace,
 	recent []workbench.Workspace,
 	currentWorkspace string,
 ) []workspaceChoice {
 	byPath := make(map[string]workspaceChoice, len(known)+len(recent))
-	for _, summary := range known {
+	for _, entry := range known {
+		bound := workspace.BindingOf(entry)
 		lastOpened := time.Time{}
-		if summary.LastActive != nil {
-			lastOpened = *summary.LastActive
+		if entry.LastActiveAt != nil {
+			lastOpened = *entry.LastActiveAt
 		}
-		byPath[summary.Workspace.Path] = workspaceChoice{
-			workspace: workbench.Workspace{Path: summary.Workspace.Path, LastOpened: lastOpened},
-			current:   summary.Workspace.Path == currentWorkspace,
-			available: summary.Workspace.IsAvailable(),
-			sessions:  countedNoun(summary.Sessions, "session"),
+		byPath[bound.Path] = workspaceChoice{
+			workspace: workbench.Workspace{Path: bound.Path, LastOpened: lastOpened},
+			current:   bound.Path == currentWorkspace,
+			available: bound.IsAvailable(),
+			sessions:  countedNoun(entry.SessionCount, "session"),
 		}
 	}
 	for _, remembered := range recent {

@@ -223,6 +223,8 @@ own credentials. A text message holds one line of JSON:
 - The Runtime answers with `response`, which carries the `status` and
   `headers`, and with `end`. The body arrives between them in binary messages,
   each after its four-byte stream number.
+- On graceful shutdown the Runtime ends each open stream before closing
+  the socket with status `1001` (going away).
 
 Every durable command requires a caller-retained key. Generate one key
 per intent with at least 128 random bits (for example, `crypto/rand.Text()`
@@ -750,6 +752,9 @@ A command started in the background or transferred there after the foreground
 deadline returns its shell ID and the first available output page. A running
 foreground command stays private until Runtime returns a retained handle.
 The model can continue at `next_offset` with `read_shell_output`.
+Each model request lists the Session's retained shell IDs and titles alongside
+its current Goal and Plan. This list stays out of conversation history and
+compaction summaries. Releasing a log removes it from the next request.
 
 Subscribe to the `shells` topic of `runtime.watch` before calling
 `shells.list`. Refresh the affected catalog on invalidation or resync.
@@ -757,7 +762,7 @@ Use `shells.watch` with the owning Session, shell ID and optional byte
 offset to observe one log. The first data page is sent even at a live
 tail. Decode `data.bytes` as base64 and keep a decoder per channel.
 Continue through `hasMore`, even after process exit. Resume from the last
-consumed `data.next`. Exit or a gap ends observation. Leaving a stream
+consumed `data.next` after an interruption. Exit completes the log. Leaving a stream
 has no effect on the process or other readers.
 
 Use independent command keys for `shells.stop` and `shells.release`.

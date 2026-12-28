@@ -1,7 +1,7 @@
 export const zh: Record<string, string> = {
   title: "模型提供方",
-  "providers.search": "搜索提供方",
-  "providers.search.none": "没有匹配的提供方",
+  "providers.search": "搜索提供方或模型角色",
+  "providers.search.none": "没有匹配的提供方或模型角色",
   "providers.none": "没有已启用的插件提供模型",
   "providers.unread": "无法加载提供方",
   "providers.ready": "提供方已就绪。关闭设置即可返回——你的草稿仍在。",
@@ -64,7 +64,16 @@ export const zh: Record<string, string> = {
   "providers.utility.use": "用于摘要、标题和事实提取。",
   "providers.utility.unset": "Runtime 默认模型",
   "providers.embedding": "嵌入模型",
-  "providers.embedding.use": "让智能体更准确地找到相关记忆。",
+  "providers.embedding.use": "用于添加和搜索项目资料，也用于查找相关记忆。",
   "providers.embedding.unset": "关闭",
-  "providers.embedding.none": "请先连接带有嵌入模型的提供方，例如 OpenAI。",
+  "providers.embedding.custom": "自定义…",
+  "providers.embedding.customTitle": "自定义嵌入模型",
+  "providers.embedding.provider": "提供方",
+  "providers.embedding.choose": "请选择提供方",
+  "providers.embedding.name": "模型 ID 或部署名称",
+  "providers.embedding.invalid":
+    "请输入不超过 {{limit}} 个字符的名称，不能包含空格或隐藏字符。",
+  "providers.embedding.byName": "需指定模型名称",
+  "providers.embedding.unavailable": "这个提供方已不再支持嵌入模型。",
+  "providers.embedding.none": "请先连接或启用支持嵌入模型的提供方。",
 };

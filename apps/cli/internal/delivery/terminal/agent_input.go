@@ -148,6 +148,13 @@ func (s *sessionCenterPane) submitAgentInput(attach bool) {
 
 func (s *sessionCenterPane) handleDashboardAction(action keymap.Action) bool {
 	d := s.dashboard
+	if d.openingReview != nil {
+		d.openingReview = nil
+		s.group.Element().Invalidate()
+		if action == agentBack {
+			return true
+		}
+	}
 	editing := d.editor.Element().FocusedWithin()
 	switch {
 	case action == showDashboard:
@@ -310,10 +317,11 @@ func (s *sessionCenterPane) dashboardKey(key input.Key) bool {
 		return s.picker.List().Do(base.SelectPrev)
 	case 'i':
 		if key.Transition == input.Press {
-			if _, visible := s.picker.List().PresentedCurrent(); !visible {
+			session, visible := s.picker.List().PresentedCurrent()
+			if !visible {
 				return true
 			}
-			if s.preview != nil && len(s.preview.view.Interrupts) != 0 {
+			if session.Activity == protocol.SessionStatusWaiting {
 				d.review()
 			} else {
 				d.focusEditor()

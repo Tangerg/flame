@@ -43,6 +43,12 @@ type managedDelegateCall struct {
 	segmentProjected   bool
 }
 
+func (m *managedDelegateCall) markProjected() {
+	m.mu.Lock()
+	m.segmentProjected = true
+	m.mu.Unlock()
+}
+
 func (m *managedDelegateCall) projected() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -81,7 +87,7 @@ func (i *interactionSession) continuedDelegateTools() []runs.ExecutorEvent {
 	switch i.state.boundary {
 	case interactionBoundaryAccepted:
 	case interactionBoundarySubtreePrepared:
-		canceled = i.state.subtreeChange.control.Target
+		canceled = i.state.subtree.control.Target
 	default:
 		i.state.mu.Unlock()
 		return nil

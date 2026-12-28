@@ -49,11 +49,11 @@ func savedRunDocument(run protocol.Run, blocks []conversation.Block, presentatio
 		}
 		for _, content := range rendered {
 			details.Sections = append(details.Sections, savedRunDetails(content, width)...)
-			entry := &transcriptEntry{content: content}
+			entry := &transcriptEntry{content: content, origin: entryOrigin{run: block.RunID}}
 			if previous != nil {
 				entry.lead = leadAfter(previous, entry)
 			}
-			document.body = append(document.body, entry)
+			document.body = append(document.body, snapshotTranscriptEntry(entry))
 			previous = entry
 		}
 	}

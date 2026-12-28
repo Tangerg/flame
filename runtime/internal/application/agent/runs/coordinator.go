@@ -154,7 +154,6 @@ func (c *Segments) prepareSegmentStartup(
 			}
 		}
 	}
-	startup.treeOwner = newRunTreeOwner(&c.registry, spec.RunID, cancelRun)
 	startup.routes, err = c.openingRoutes(spec)
 	if err != nil {
 		return nil, startup.abort(err)
@@ -171,18 +170,18 @@ func (s *segmentStartup) abort(cause error) error {
 
 func (s *segmentStartup) activate(requestContext context.Context) error {
 	spec := s.spec
-	err := s.segments.registry.Open(Record{
-		ID: spec.RunID, SegmentID: spec.SegmentID, ExecutorID: spec.ExecutorID,
-	}, s.treeOwner, func() error {
-		if err := s.segments.commitOpening(requestContext, spec, s.routes); err != nil {
-			return err
-		}
-		spec.admission.Admit(spec.SessionID)
-		return nil
-	})
+	owner, err := s.segments.registry.reserve(spec.RunID, spec.SegmentID, s.cancelRun)
 	if err != nil {
 		return s.abort(err)
 	}
+	if err := s.segments.commitOpening(requestContext, spec, s.routes); err != nil {
+		s.segments.registry.remove(owner)
+		owner.activation.resolve(nil, err)
+		close(owner.done)
+		return s.abort(err)
+	}
+	s.treeOwner = owner
+	spec.admission.Admit(spec.SessionID)
 	if spec.staged != nil {
 		spec.staged.transfer()
 	}
@@ -204,7 +203,8 @@ func (s *segmentStartup) activate(requestContext context.Context) error {
 	if spec.DetachActivation {
 		return nil
 	}
-	return s.treeOwner.awaitActivation(context.WithoutCancel(requestContext))
+	_, err = owner.activation.wait(context.WithoutCancel(requestContext))
+	return err
 }
 
 func (s *segmentStartup) markSegmentsStarted() {
@@ -215,21 +215,23 @@ func (s *segmentStartup) markSegmentsStarted() {
 }
 
 func (s *segmentStartup) beginExecution() {
-	canceled, _ := s.treeOwner.beginExecution(s.taskContext, func(ctx context.Context) error {
-		err := s.activateExecutor(ctx)
-		if err != nil {
-			cause := fmt.Errorf("runs: activate execution: %w", err)
-			trace.SpanFromContext(s.taskContext).RecordError(cause)
-			s.treeOwner.observation.Lock()
-			s.routes.abortUnfinished(cause)
-			s.treeOwner.observation.Unlock()
-			s.cancelRun()
-		}
-		return err
-	})
-	if canceled {
+	owner := s.treeOwner
+	if owner.canceling() {
+		owner.activation.resolve(nil, nil)
 		s.cancelRun()
+		return
 	}
+	if err := s.activateExecutor(s.taskContext); err != nil {
+		cause := fmt.Errorf("runs: activate execution: %w", err)
+		trace.SpanFromContext(s.taskContext).RecordError(cause)
+		owner.observation.Lock()
+		s.routes.abortUnfinished(cause)
+		owner.observation.Unlock()
+		s.cancelRun()
+		owner.activation.resolve(nil, err)
+		return
+	}
+	owner.activation.resolve(new(s.spec.executorRef()), nil)
 }
 
 func (s *segmentStartup) activateExecutor(ctx context.Context) error {
@@ -341,38 +343,6 @@ func RequireRunningSegment(current rundomain.Run, segmentID identity.SegmentID) 
 		return fmt.Errorf("%w: run %q is executing %q", ErrStaleSegment, current.ID(), current.ActiveSegmentID())
 	}
 	return nil
-}
-
-func (c *Segments) addressLiveSegment(ctx context.Context, runID identity.RunID, segmentID identity.SegmentID) (liveSegment, rundomain.Run, error) {
-	// Capture the owner before reading its durable state. Retirement may remove
-	// the entry after the read. The captured owner remains valid.
-	// Exclude openings until both reads finish so a newly committed Segment
-	// cannot be paired with an absent or predecessor owner.
-	c.registry.opening.RLock()
-	defer c.registry.opening.RUnlock()
-	live, liveFound := c.registry.Get(runID)
-	run, ok, err := c.runs.Run(ctx, runID)
-	if err != nil {
-		return liveSegment{}, rundomain.Run{}, fmt.Errorf("runs: read run %q: %w", runID, err)
-	}
-	if !ok {
-		return liveSegment{}, rundomain.Run{}, ErrRunNotFound
-	}
-	if err := RequireRunningSegment(run, segmentID); err != nil {
-		return liveSegment{}, rundomain.Run{}, err
-	}
-	if !liveFound {
-		return liveSegment{}, run, fmt.Errorf("%w: %q", ErrSegmentRecovering, segmentID)
-	}
-	if live.record.SegmentID != segmentID {
-		return liveSegment{}, rundomain.Run{}, fmt.Errorf(
-			"runs: run %q is executing segment %q but its live owner names %q",
-			runID,
-			segmentID,
-			live.record.SegmentID,
-		)
-	}
-	return live, run, nil
 }
 
 func (c *Segments) BeginShutdown() { c.tasks.Cancel() }

@@ -15,8 +15,9 @@ const maxWatchRetry = 30 * time.Second
 // missed, and then every event on topics or resync. It opens the subscription
 // again after it was lost. A Runtime that asks to wait, as one that is shutting
 // down does, has not failed; every other failure is passed to failed, and a
-// refusal among them ends the observation.
+// refusal or a closed client ends the observation.
 func (r *Client) WatchRuntimeTopics(ctx context.Context, topics []protocol.Topic, changed func(protocol.CatalogEvent), failed func(error)) {
+	topics = protocol.CloneTopics(topics)
 	failures := 0
 	for {
 		opened, err := r.watchRuntimeTopics(ctx, topics, changed)
@@ -32,7 +33,7 @@ func (r *Client) WatchRuntimeTopics(ctx context.Context, topics []protocol.Topic
 			delay = max(delay, time.Duration(failure.Problem().RetryAfterMS)*time.Millisecond)
 		} else {
 			failed(err)
-			if answered {
+			if answered || errors.Is(err, ErrClosed) {
 				return
 			}
 		}

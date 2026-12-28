@@ -28,26 +28,24 @@ type workspaceScreens struct {
 func (w *workspaceScreens) ShowWorkspaces() {
 	w.runWorkspaceQuery("the workspaces",
 		func(ctx context.Context) (readerDocument, error) {
-			values, err := w.service.List(ctx)
+			values, err := w.service.ListWorkspaces(ctx)
 			if err != nil {
 				return readerDocument{}, err
 			}
 			if len(values) == 0 {
 				return paragraphDocument("Runtime workspaces", "", []string{"Runtime has not opened a workspace yet."}), nil
 			}
-			table := factTable{columns: []factColumn{{}, {title: "Path"}, {title: "Repository"}, {title: "Sessions", number: true}, {title: "Last active"}}}
+			table := factTable{columns: []factColumn{{}, {title: "Path"}, {title: "Sessions", number: true}, {title: "Last active"}}}
 			for _, value := range values {
-				path, repository, active := value.Workspace.Path, value.Workspace.RepositoryRoot, ""
-				if !value.Workspace.IsAvailable() {
+				bound := workspace.BindingOf(value)
+				path, active := bound.Path, ""
+				if !bound.IsAvailable() {
 					path += " (missing)"
 				}
-				if repository == value.Workspace.Path {
-					repository = ""
+				if value.LastActiveAt != nil {
+					active = value.LastActiveAt.Local().Format(factTimeLayout)
 				}
-				if value.LastActive != nil {
-					active = value.LastActive.Local().Format(factTimeLayout)
-				}
-				table.rows = append(table.rows, []string{value.Name, path, repository, strconv.Itoa(value.Sessions), active})
+				table.rows = append(table.rows, []string{value.Name, path, strconv.Itoa(value.SessionCount), active})
 			}
 			return readerDocument{Title: "Runtime workspaces", Sections: []toolSection{table.section("")}}, nil
 		})

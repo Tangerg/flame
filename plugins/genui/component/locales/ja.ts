@@ -1,5 +1,6 @@
 export const ja: Record<string, string> = {
   "block.preview": "操作画面を生成中…",
+  "block.unsent": "未送信の変更を表示",
   "block.stopped":
     "応答が中断されました。この画面では引き続きローカル操作ができます。",
   "block.wait": "入力できます。返信が完了すると送信できます。",

@@ -15,6 +15,16 @@ export const checkSchema = z.strictObject({
   message: z.string().min(1).max(4096),
   location: z.string().max(1024).optional(),
 });
+export const ENGINE_SETTINGS = {
+  office: "FLAME_DELIVERABLES_OFFICE",
+  pdfinfo: "FLAME_DELIVERABLES_PDFINFO",
+  pdftoppm: "FLAME_DELIVERABLES_PDFTOPPM",
+  pdftotext: "FLAME_DELIVERABLES_PDFTOTEXT",
+  tesseract: "FLAME_DELIVERABLES_TESSERACT",
+};
+export const PDF_PREVIEW_TOOLS = ["pdfinfo", "pdftoppm"] as const;
+export const OFFICE_PREVIEW_TOOLS = ["office", ...PDF_PREVIEW_TOOLS] as const;
+
 export const engineCatalogSchema = z.strictObject({
   platform: z.string(),
   configured: z.boolean(),

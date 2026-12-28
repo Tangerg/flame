@@ -1,5 +1,6 @@
 export const zh: Record<string, string> = {
   "block.preview": "正在生成交互界面…",
+  "block.unsent": "查看未提交的修改",
   "block.stopped": "回复已中断，仍可在此界面进行本地操作。",
   "block.wait": "现在可以调整参数，回复结束后即可提交。",
   "block.syntax": "界面语法有误，可让助手重新生成这部分。",

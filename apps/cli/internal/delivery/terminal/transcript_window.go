@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/grid"
 	"github.com/Tangerg/oolong/ui/kit"
 )
 
@@ -54,26 +53,22 @@ func (t *transcriptView) restoreReading(previous *transcriptView, source *transc
 }
 
 func snapshotTranscriptEntry(entry *transcriptEntry) *transcriptEntry {
-	return entry.showing(snapshotTranscriptBlock(entry.content))
-}
-
-func snapshotTranscriptBlock(block grid.Drawable) grid.Drawable {
+	block := entry.content
 	switch value := block.(type) {
 	case *toolBlock:
 		// Freeze the presentation before publication so drawing and search cannot
 		// observe a later change to a live tool call.
-		return value.view()
+		block = value.view(entry.lead.replayed)
 	case *userMessageBlock:
 		copied := *value
-		return &copied
+		block = &copied
 	case *markdownBlock:
 		copied := *value
-		return &copied
+		block = &copied
 	case *inlineImage:
-		return value.Image
-	default:
-		return block
+		block = value.Image
 	}
+	return entry.showing(block)
 }
 
 func (t *transcriptView) resetWindow() {

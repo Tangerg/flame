@@ -1,5 +1,6 @@
 export const en: Record<string, string> = {
   "block.preview": "Building the interactive view…",
+  "block.unsent": "View unsent changes",
   "block.stopped": "The reply stopped. You can still use this view locally.",
   "block.wait": "You can edit now. Actions unlock when the reply finishes.",
   "block.syntax":
