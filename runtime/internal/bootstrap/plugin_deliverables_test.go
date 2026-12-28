@@ -57,16 +57,11 @@ func bindDeliverables(r *poMCPRuntime, installed *installedFixture) deliverables
 	return deliverablesFixture{}
 }
 
-func (d deliverablesFixture) invoke(method string, input any, key string) *protocol.PluginOutput {
-	d.runtime.t.Helper()
-	request := d.request("flame.deliverables/"+method+".v1", input)
-	return d.runtime.must(delivery.PluginsCall, request, key).(*protocol.PluginOutput)
-}
-
 func (d deliverablesFixture) nativeCall(method string, input any, key string, out any) string {
 	t := d.runtime.t
 	t.Helper()
-	reply := d.invoke(method, input, key)
+	request := d.request("flame.deliverables/"+method+".v1", input)
+	reply := d.runtime.mustPluginOutput(request, key)
 	if out != nil {
 		if err := json.Unmarshal(reply.Output, out); err != nil {
 			t.Fatalf("%s output: %v", method, err)

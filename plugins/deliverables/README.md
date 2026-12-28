@@ -147,6 +147,11 @@ trained data are checked when a PDF page needs OCR. All configured read roots
 are checked on every operation because every child can read those directories.
 A deadline during execution identifies the stalled tool in the refusal.
 
+Poppler renders ranges of pages. Each range fits the remaining output budget
+even at the per-file limit. Rendering may outlive a single Runtime reply.
+Follow the admitted command with `commands.get` under its original key
+until it settles.
+
 Only admit specific read-only installation roots. Broad home, workspace and
 filesystem roots and overlaps with plugin data are refused. Provide fonts
 through the admitted installation. The private Office profile disables macros

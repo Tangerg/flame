@@ -35,17 +35,48 @@ func (r *poMCPRuntime) selectedRequest(role, method string, input any) protocol.
 	return protocol.CallPluginRequest{}
 }
 
+// A plugin can outlive a delivery budget. Take the receipt immediately and
+// observe the original command until it answers, including a refusal.
+func (r *poMCPRuntime) pluginResult(request protocol.CallPluginRequest, key string) (*protocol.PluginOutput, error) {
+	r.t.Helper()
+	ctx := r.t.Context()
+	endpoint := r.Endpoint()
+	options := protocol.CommandOptions{IdempotencyKey: key}
+	if key != "" {
+		options.WaitMs = new(0)
+	}
+	initial := endpoint.Invoke(ctx, delivery.PluginsCall, request, options)
+	if (initial.Receipt == nil) != (key == "") || initial.Value != nil && initial.Failure != nil {
+		r.t.Fatalf("%s: invalid plugin reply: %+v", request.Operation, initial)
+	}
+	method := delivery.PluginsCall.String()
+	reply, err := initial.Response[*protocol.PluginOutput](method)
+	for errors.Is(err, protocol.ErrCommandProcessing) {
+		lookup := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key, WaitMs: protocol.MaxCommandWaitMs}, "").(*protocol.CommandLookup)
+		reply, err = lookup.PluginOutput(endpoint.Scope(ctx), method, key, request.InvocationTarget)
+	}
+	return reply, err
+}
+
+func (r *poMCPRuntime) mustPluginOutput(request protocol.CallPluginRequest, key string) *protocol.PluginOutput {
+	r.t.Helper()
+	reply, err := r.pluginResult(request, key)
+	if err != nil {
+		r.t.Fatalf("%s: %v", request.Operation, err)
+	}
+	return reply
+}
+
 func (r *poMCPRuntime) mustPluginCall(request protocol.CallPluginRequest, key string) string {
 	r.t.Helper()
-	reply := r.must(delivery.PluginsCall, request, key).(*protocol.PluginOutput)
-	return string(reply.Output)
+	return string(r.mustPluginOutput(request, key).Output)
 }
 
 func pluginOutput[T any](r *poMCPRuntime, request protocol.CallPluginRequest, key string) *T {
 	r.t.Helper()
-	result := r.mustPluginCall(request, key)
+	result := r.mustPluginOutput(request, key)
 	var value T
-	if err := json.Unmarshal([]byte(result), &value, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal(result.Output, &value, json.RejectUnknownMembers(true)); err != nil {
 		r.t.Fatalf("%s: %v", request.Operation, err)
 	}
 	return &value
@@ -53,11 +84,12 @@ func pluginOutput[T any](r *poMCPRuntime, request protocol.CallPluginRequest, ke
 
 func (r *poMCPRuntime) pluginRefusal(request protocol.CallPluginRequest, key string) protocol.PluginFailure {
 	r.t.Helper()
-	result := r.invoke(delivery.PluginsCall, request, key)
-	if !errors.Is(result.Failure, protocol.ErrPluginRefused) || result.Value != nil || (result.Receipt == nil) != (key == "") {
-		r.t.Fatalf("%s: expected original refusal, got %+v", request.Operation, result)
+	reply, err := r.pluginResult(request, key)
+	failure, ok := errors.AsType[protocol.Failure](err)
+	if !ok || !errors.Is(err, protocol.ErrPluginRefused) || reply != nil {
+		r.t.Fatalf("%s: expected original refusal, got %+v, %v", request.Operation, reply, err)
 	}
-	refusal := result.Failure.Problem().Plugin
+	refusal := failure.Problem().Plugin
 	if refusal == nil || refusal.Source != request.Source || refusal.Operation != request.Operation || refusal.Message == "" {
 		r.t.Fatalf("%s: lost refusal provenance: %+v", request.Operation, refusal)
 	}

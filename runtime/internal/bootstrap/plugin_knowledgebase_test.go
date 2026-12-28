@@ -56,7 +56,7 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 		}
 	}
 	for _, project := range []string{"", "research"} {
-		result := r.must(delivery.PluginsCall, request(testsupport.KnowledgebaseListV1Method, map[string]string{"project": project}), "").(*protocol.PluginOutput)
+		result := r.mustPluginOutput(request(testsupport.KnowledgebaseListV1Method, map[string]string{"project": project}), "")
 		if string(result.Output) != "[]" {
 			t.Fatalf("could not list empty library for Project %q: %+v", project, result)
 		}
@@ -83,7 +83,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	request := knowledgebaseRequests(t, installed)
 	call := func(method string, input any, key string) *protocol.PluginOutput {
 		t.Helper()
-		return r.must(delivery.PluginsCall, request(method, input), key).(*protocol.PluginOutput)
+		return r.mustPluginOutput(request(method, input), key)
 	}
 	input := testsupport.KnowledgebaseImportV1Input{Content: &testsupport.KnowledgebaseContent{}, ExpectedRevision: generatedNumber(t, "0")}
 	input.Content.Id, input.Content.Title = "fruit", "Fruit guide"
