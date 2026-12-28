@@ -1647,6 +1647,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationPlayback").then((module) => ({ default: module.DiagramExample })),
   },
   {
+    id: "literal-block",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "LiteralBlock", "zh-CN": "原文片段 LiteralBlock" },
+    summary: {
+      en: "Inspect a command or diagnostic as written and copy its exact text.",
+      "zh-CN": "按原样查看命令或诊断信息，复制时保留空白。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/literal-block.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.short, views.unwrapped, views.wrapped, views.retry],
+    load: () =>
+      import("./foundationLiterals").then((module) => ({ default: module.LiteralBlockExample })),
+  },
+  {
+    id: "literal-change",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "LiteralChange", "zh-CN": "原文替换 LiteralChange" },
+    summary: {
+      en: "Compare exact values, including replacement with empty text.",
+      "zh-CN": "逐项查看替换前后的原文，区分删除和待编辑。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/literal-block.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.replacement, views.cleared, views.originalOnly, views.long],
+    load: () =>
+      import("./foundationLiterals").then((module) => ({ default: module.LiteralChangeExample })),
+  },
+  {
     id: "code-block",
     kind: "component",
     panel: "foundation",

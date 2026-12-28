@@ -3,7 +3,7 @@ import { Activity, Suspense, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { ChoiceList, FilePath, SkeletonList } from "@flame/ui";
+import { ChoiceList, FilePath, LiteralBlock, SkeletonList } from "@flame/ui";
 import { TranscriptMark } from "@/ui/index";
 import { Gauge } from "@/ui/index";
 import { Loader } from "@/ui/index";
@@ -21,7 +21,6 @@ import {
 } from "@flame/ui";
 import { StatusDot } from "@/ui/index";
 import { TextButton } from "@/ui/index";
-import { Well } from "@/ui/index";
 import {
   Panel,
   PanelHeader,
@@ -474,18 +473,20 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="well-path">
         <div {...stylex.props(styles.column)}>
-          <Well>go test ./...</Well>
+          <LiteralBlock text="go test ./..." label="Command" />
           <FilePath path="apps/web/src/ui/atoms/switch.tsx" />
           <Button size="sm" variant="ghost">
             Before long JSON
           </Button>
-          <Well cap="md" wrap="pre">
-            {JSON.stringify(
+          <LiteralBlock
+            wrap={false}
+            label="JSON"
+            text={JSON.stringify(
               { content: "A recorded tool result retains its original content. ".repeat(8) },
               null,
               2,
             )}
-          </Well>
+          />
         </div>
       </Specimen>
       <Specimen name="empty-skeleton">

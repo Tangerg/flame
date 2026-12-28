@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, LatestButton, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageViewport, InlineDiff, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, readingViewport, useReadingState, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -78,6 +78,18 @@ for (const [variant, count] of [['field', 2], ['dialog', 3]]) {
   assert.equal(pending.match(/aria-hidden="true"/g)?.length, count);
   assert.doesNotMatch(pending, /<button|<input|tabindex/i);
 }
+const literal = renderToStaticMarkup(h(LiteralBlock, {
+  label: 'Command', text: 'ls  <path>', copy: {label:'Copy command', copiedLabel:'Copied'}
+}));
+assert.match(literal, /ls  &lt;path&gt;/);
+assert.match(literal, /aria-label="Copy command"/);
+const replacement = revised => renderToStaticMarkup(h(LiteralChange, {
+  original: ' a  b ', revised,
+  labels: {original:'Before',revised:'Replace with',empty:'Empty text'}
+}));
+assert.match(replacement(''), /Before.* a  b .*Replace with.*Empty text/);
+assert.doesNotMatch(replacement(undefined), /Replace with|Empty text/);
+assert.ok(replacement('   ').includes('>   </code>'));
 function NewReader() {
   const [reader] = useReadingState();
   return h(LatestButton, {reader, label: 'Back to latest'});

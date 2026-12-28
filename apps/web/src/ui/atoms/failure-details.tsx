@@ -1,10 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
-import { useCopy } from "@flame/ui";
+import { LiteralBlock, useCopy } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { space } from "@flame/ui/tokens.stylex";
 import { TextButton } from "@/ui/atoms/text-button";
-import { Well } from "@/ui/atoms/well";
 const styles = stylex.create({
   root: { display: "flex", minWidth: 0, flexDirection: "column", gap: space.s2 },
   actions: { display: "flex", flexWrap: "wrap", gap: space.s3 },
@@ -24,11 +23,7 @@ export function FailureDetails({ diagnostics }: { diagnostics: string }) {
           {t("startup.failed.copy")}
         </TextButton>
       </div>
-      {open && (
-        <Well wrap="anywhere" cap="md">
-          {diagnostics}
-        </Well>
-      )}
+      {open && <LiteralBlock label={t("plugins.renderFailed.details")} text={diagnostics} />}
     </div>
   );
 }

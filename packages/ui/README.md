@@ -136,6 +136,7 @@ promise settles.
 | Explain a shape or process                     | `Diagram`                                                                                             | Logical geometry, translated description and optional target keys                       |
 | Find text or move to a line in a reader        | `CodeMenu` beside `CodeBody` or a file viewer                                                         | The displayed range, destinations and labels                                            |
 | Compare edits across several fields            | `EditList`                                                                                            | Targets, before and after values, optional selection and localized descriptions         |
+| Read an exact command or replacement           | `LiteralBlock` or `LiteralChange`                                                                     | Literal text, translated labels and whether long lines may wrap                         |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
 | Read an open discussion                        | `CommentList`                                                                                         | Ordered messages with their authors, times and actions                                  |
@@ -744,6 +745,17 @@ readers who cannot see insertions or deletions. An item with a `target`
 can open the revised content through `onOpen`. Keep removed items without
 a destination. Use `page` for a long review. Supply `selection` when the
 reader can accept some of the edits. All options stay visible while choosing.
+
+Use `LiteralBlock` for exact text without a code toolbar. Supply `copy` to
+offer the full text, including spaces and line breaks. Use `wrap={false}`
+when columns need to stay aligned. Only an overflowing block joins the tab
+order. Its label names the scrollable region.
+
+Use `LiteralChange` for a proposed command or exact replacement. Give it
+the complete original and revised values. Omitting `revised` keeps only the
+original visible while an editor supplies the replacement. An empty string
+means deletion. Each value scrolls independently so the proposed text
+remains visible below a long original.
 
 `TextDiff` computes a word comparison in the reader's locale. When most
 words on both sides change, it shows the two versions on separate lines. For code it

@@ -309,6 +309,12 @@ export {
 } from "./edit-list";
 export { InlineDiff, TextDiff, type TextDiffProps } from "./text-diff";
 export {
+  LiteralBlock,
+  LiteralChange,
+  type LiteralBlockProps,
+  type LiteralChangeProps,
+} from "./literal-block";
+export {
   FileChanges,
   type ChangedFile,
   type FileChangesProps,

@@ -7,11 +7,10 @@ import { toolIconFor } from "@/features/agent/public/toolIcon";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import { isMessageKey, useT, type Translate } from "@/lib/i18n/index";
-import { Icon, Well } from "@/ui/index";
-import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
+import { Icon } from "@/ui/index";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
-import { Disclosure, ScrollFrame, vocab } from "@flame/ui";
-import { color, face, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
+import { Disclosure, LiteralBlock, LiteralChange, vocab } from "@flame/ui";
+import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { shellApprovalPreview } from "./shellApprovalPreview";
 import { messageStyles as ms } from "../messageStyles";
 import type { ApprovalEditField } from "../../application/approvalArgsEditor";
@@ -20,66 +19,8 @@ const styles = stylex.create({
   head: { flexWrap: "wrap", justifyContent: "space-between" },
   wrap: { flexWrap: "wrap", overflowWrap: "anywhere", rowGap: space.s1 },
   timing: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
-  change: {
-    overflow: "clip",
-    borderRadius: radius.sm,
-    fontVariantLigatures: "none",
-    backgroundColor: surface.surfaceTertiary,
-    margin: 0,
-  },
-  line: { display: "flex" },
-  sign: { width: "2.5em", textAlign: "center", paddingBlockStart: space.s1_5 },
-  pane: {
-    display: "flex",
-    flex: 1,
-    minWidth: 0,
-    maxHeight: `calc(8lh + 2 * ${space.s1_5})`,
-    margin: 0,
-  },
-  value: { paddingInline: space.s3, paddingBlock: space.s1_5 },
-  removed: { backgroundColor: surface.dangerSoft, color: color.dangerSoftForeground },
-  added: { backgroundColor: surface.successSoft, color: color.successSoftForeground },
   editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
-
-function ChangeLine({ text, added = false }: { text: string; added?: boolean }) {
-  const t = useT();
-  const label = t(added ? "approval.edit.after" : "approval.edit.before");
-  const { props, vertical } = useScrollReach();
-  return (
-    <div {...stylex.props(styles.line)}>
-      <dt {...stylex.props(styles.sign, added ? styles.added : styles.removed)}>
-        <span className="sr-only">{label}</span>
-        <span aria-hidden="true">{added ? "+" : "−"}</span>
-      </dt>
-      <dd {...stylex.props(styles.pane)}>
-        <ScrollFrame
-          {...props}
-          role={vertical ? "region" : undefined}
-          aria-label={vertical ? label : undefined}
-        >
-          <div data-copyable="" {...stylex.props(styles.editText, styles.value, vocab.ink)}>
-            {text || (
-              <span {...stylex.props(face.text, typeStep.uiSm, vocab.muted)}>
-                {t("approval.edit.empty")}
-              </span>
-            )}
-          </div>
-        </ScrollFrame>
-      </dd>
-    </div>
-  );
-}
-
-function Replacement({ before, after }: { before: string; after?: string }) {
-  // A long original must never push the proposed command or edit below the fold.
-  return (
-    <dl dir="ltr" {...stylex.props(styles.change, face.mono, typeStep.code)}>
-      <ChangeLine text={before} />
-      {after !== undefined && <ChangeLine text={after} added />}
-    </dl>
-  );
-}
 
 function explainRisk({ reasons }: Risk, t: Translate) {
   return reasons
@@ -132,6 +73,11 @@ export function ApprovalProposal({
     preview && command && typeof submitted?.command === "string" && submitted.command !== command
       ? submitted.command
       : undefined;
+  const changeLabels = {
+    original: t("approval.edit.before"),
+    revised: t("approval.edit.after"),
+    empty: t("approval.edit.empty"),
+  };
   const oldPurpose = previousCommand && args.description === submitted?.description;
   const patch =
     builtin === "apply_patch" && typeof args.patch === "string" ? args.patch : undefined;
@@ -223,9 +169,10 @@ export function ApprovalProposal({
           </bdi>
         )}
         {replacement && step !== "json" && (
-          <Replacement
-            before={replacement.before}
-            after={step === "new_string" ? undefined : replacement.after}
+          <LiteralChange
+            labels={changeLabels}
+            original={replacement.before}
+            revised={step === "new_string" ? undefined : replacement.after}
           />
         )}
         {children && <Activity mode={preview ? "hidden" : "visible"}>{children}</Activity>}
@@ -240,13 +187,9 @@ export function ApprovalProposal({
               </p>
             )}
             {command && previousCommand ? (
-              <Replacement before={previousCommand} after={command} />
+              <LiteralChange labels={changeLabels} original={previousCommand} revised={command} />
             ) : (
-              command && (
-                <Well as="code" ink="strong" cap="md">
-                  {command}
-                </Well>
-              )
+              command && <LiteralBlock label={t("approval.args.command")} text={command} />
             )}
             {shell && shell.timing.length > 0 && (
               <div {...stylex.props(styles.timing, vocab.muted, typeStep.uiSm)}>
@@ -255,20 +198,14 @@ export function ApprovalProposal({
                 ))}
               </div>
             )}
-            {patch && (
-              <Well as="code" wrap="pre" cap="md">
-                {patch}
-              </Well>
-            )}
+            {patch && <LiteralBlock label={t("approval.args.patch")} text={patch} wrap={false} />}
             {extra !== undefined &&
               (command || patch || replacement ? (
                 <Disclosure defaultOpen summary={t("approval.args.additional")}>
-                  <Well cap="sm">{prettyJSON(extra)}</Well>
+                  <LiteralBlock label={t("approval.args.additional")} text={prettyJSON(extra)} />
                 </Disclosure>
               ) : (
-                <Well cap="md" ink="strong">
-                  {prettyJSON(extra)}
-                </Well>
+                <LiteralBlock label={t("approval.args.label")} text={prettyJSON(extra)} />
               ))}
           </>
         )}
