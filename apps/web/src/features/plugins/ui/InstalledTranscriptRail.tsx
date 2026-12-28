@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import type { TranscriptRailInput, TranscriptRailMessage } from "@flame/component-sdk";
-import type { ReadingListHandle } from "@flame/ui";
+import { readingViewport, type ReadingListHandle } from "@flame/ui";
 import { useActiveConversationMessages } from "@/features/agent/public/conversation";
 import { submittedInteraction } from "@/features/agent/public/interactionInput";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import { useMotionScale } from "@/lib/appearance";
-import { transcriptViewport, useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { tupleKey } from "@/lib/tupleKey";
 import { RenderingComponent, type InstalledComponentProps } from "./InstalledComponent";
 
@@ -30,7 +30,7 @@ function transcriptNavigation(
       };
     },
     subscribeLayout(listener) {
-      const scroller = transcriptViewport(list);
+      const scroller = readingViewport(list);
       const state = list.getState();
       scroller?.addEventListener("scroll", listener, { passive: true });
       const stopPositions = state.listen("lastPositionUpdate", listener);

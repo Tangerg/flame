@@ -5,7 +5,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
   type ReactNode,
   type RefObject,
@@ -23,9 +22,11 @@ import {
   markReaderSource,
   quoteSourceProps,
   readerLineProps,
+  readingViewport,
   selectAllInReader,
   trackHorizontalScroll,
   useCodeWrap,
+  useReadingState,
 } from "@flame/ui";
 import { codeLabels, type Translate } from "@flame/component-sdk";
 import { enterFind } from "./find";
@@ -160,10 +161,7 @@ export function OutputLines({
 }) {
   const wrapped = useCodeWrap();
   const field = useRef<HTMLInputElement>(null);
-  const [followed, setFollowed] = useState<{
-    list: ReadingListHandle;
-    atEnd: boolean;
-  }>();
+  const [followed, follow] = useReadingState();
   const rows = useMemo(() => lines.map((_line, index) => index), [lines]);
   const query = search?.query ?? "";
   const matches = useMemo(() => findMatches(lines, query), [lines, query]);
@@ -186,8 +184,7 @@ export function OutputLines({
         viewPosition: 0.5,
       })
       .then(() =>
-        list
-          .getScrollableNode()
+        readingViewport(list)
           ?.querySelector("mark[data-current]")
           ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
       );
@@ -197,9 +194,11 @@ export function OutputLines({
     if (finding) enterFind(field.current);
   }, [finding]);
   useLayoutEffect(() => {
-    const viewport = reader.current?.getScrollableNode();
-    if (viewport) return trackHorizontalScroll(viewport).disconnect;
-  }, [reader]);
+    const viewport = readingViewport(followed?.list);
+    if (!viewport) return;
+    markReaderSource(viewport);
+    return trackHorizontalScroll(viewport).disconnect;
+  }, [followed?.list]);
   const renderRow = useCallback(
     (index: number) => (
       <OutputLine
@@ -254,9 +253,7 @@ export function OutputLines({
             }}
             onClose={() => {
               onSearch(null);
-              reader.current
-                ?.getScrollableNode()
-                ?.focus({ preventScroll: true });
+              readingViewport(reader.current)?.focus({ preventScroll: true });
             }}
           />
         </div>
@@ -274,17 +271,12 @@ export function OutputLines({
         keyExtractor={String}
         label={t("output.region")}
         maintainScrollAtEndThreshold={0}
-        onFollowChange={(list, atEnd) => {
-          setFollowed({ list, atEnd: atEnd !== false });
-          const node = list.getScrollableNode();
-          if (node) markReaderSource(node);
-        }}
+        onFollowChange={follow}
         renderItem={renderRow}
       />
       <LatestButton
         label={t("output.jumpToLatest")}
-        list={followed?.list}
-        atEnd={followed?.atEnd !== false}
+        reader={followed}
         isInstant
       />
     </div>

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { isConcealed, TranscriptLoading, type RequestCardHandle } from "@flame/ui";
+import { isConcealed, readingViewport, TranscriptLoading, type RequestCardHandle } from "@flame/ui";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActiveTranscript, useEarlierHistoryCursor } from "@/features/agent/public/conversation";
 import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
@@ -31,11 +31,7 @@ import {
   transcriptInterruptMessageId,
   useRevealTranscriptSource,
 } from "@/features/chat/public/message/rendering";
-import {
-  transcriptViewport,
-  useTranscriptReveal,
-  useTranscriptReader,
-} from "@/ui/agent/transcript-reader";
+import { useTranscriptReveal, useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
@@ -238,7 +234,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
     const overlay = composerOverlayRef.current;
     if (!layout || !overlay) return;
     const jump = reader?.atEnd === false && !inlineRequest ? jumpRef.current : null;
-    const edges = transcriptViewport(reader?.list);
+    const edges = readingViewport(reader?.list);
 
     // Read the frame before setting any of its insets.
     const layoutRect = layout.getBoundingClientRect();

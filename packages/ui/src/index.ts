@@ -333,7 +333,7 @@ export {
   type StatSwitchItemProps,
   type StatSwitchProps,
 } from "./stat-switch";
-export { LatestButton } from "./latest-button";
+export { LatestButton, type LatestButtonProps } from "./latest-button";
 export {
   Glance,
   GlanceRow,
@@ -487,8 +487,11 @@ export {
   ReadingList,
   readingPlace,
   readingRow,
+  readingViewport,
+  useReadingState,
   type ReadingListHandle,
   type ReadingPlace,
+  type ReadingState,
 } from "./reading-list";
 
 export { codeSyntaxColors } from "./code-syntax";

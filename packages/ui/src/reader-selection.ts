@@ -105,6 +105,23 @@ export function nearestVerticalScrollport(
   return null;
 }
 
+export function isReaderKey(
+  event: KeyboardEvent<HTMLElement>,
+  viewport: HTMLElement,
+): boolean {
+  return (
+    event.cancelable &&
+    !event.defaultPrevented &&
+    event.target === viewport &&
+    viewport.ownerDocument.activeElement === viewport &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    !isImeKey(event.nativeEvent)
+  );
+}
+
 function readerArrowAxis(
   event: KeyboardEvent<HTMLElement>,
   viewport: HTMLElement,
@@ -113,15 +130,7 @@ function readerArrowAxis(
   const vertical = key === "ArrowUp" || key === "ArrowDown";
   if (
     (!vertical && key !== "ArrowLeft" && key !== "ArrowRight") ||
-    event.defaultPrevented ||
-    !event.cancelable ||
-    event.target !== viewport ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey ||
-    isImeKey(event.nativeEvent) ||
-    viewport.ownerDocument.activeElement !== viewport
+    !isReaderKey(event, viewport)
   )
     return null;
   return vertical ? "top" : "left";

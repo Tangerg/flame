@@ -1200,6 +1200,40 @@ export const foundationStories: readonly LabStory[] = [
       })),
   },
   {
+    id: "reading-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ReadingList", "zh-CN": "连续阅读 ReadingList" },
+    summary: {
+      en: "Add entries above or below the current passage and check what stays in view.",
+      "zh-CN": "在阅读位置的前后增加记录，观察视口是否跟随。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/reading-list.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.arrivals, views.earlier],
+    load: () =>
+      import("./foundationReadingList").then((module) => ({ default: module.ReadingListExample })),
+  },
+  {
+    id: "latest-button",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "LatestButton", "zh-CN": "回到最新 LatestButton" },
+    summary: {
+      en: "Jump to the end, keep a draft focused or open the latest entry in place.",
+      "zh-CN": "跳到末尾，保留输入焦点，或就地打开最新一条。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/latest-button.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.floating, views.inline, views.latestAction],
+    load: () =>
+      import("./foundationReadingList").then((module) => ({ default: module.LatestButtonExample })),
+  },
+  {
     id: "transcript",
     kind: "component",
     panel: "foundation",

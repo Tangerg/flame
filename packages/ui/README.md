@@ -808,6 +808,20 @@ its focused trigger and as much of its content as fits in view. A focused
 invalid field stays visible with its feedback when both fit.
 `maintainScrollAtEndThreshold` is a fraction of viewport height.
 Zero follows only at the edge.
+When the list itself has focus, Home and End jump to the ends of the list.
+Editors inside it keep their own keys.
+
+`useReadingState()` returns a reader and a callback for `onFollowChange`.
+Pass the reader to `LatestButton`. The button appears once the reader has
+moved away from the end. A short jump glides only when the last row is
+measured and the reader allows motion. Use `isInstant` for fast output
+that can outpace a glide. Place the button over the list in a positioned
+container or pass `inline` in a footer. Supply `preserveFocus` for a pointer
+jump from an active editor. An `action` with a visible label can open a
+pending item and receives the button to restore focus to on close.
+Use `readingViewport(list)` to reach the scroller from outside the list.
+It returns null while a reader is unbound.
+
 Use `data-reading-focus="passage"` for text that grows in place. A reader
 who can still see the passage keeps their place as more lines appear.
 Use `data-reading-focus="group"` for an inline form whose controls need to

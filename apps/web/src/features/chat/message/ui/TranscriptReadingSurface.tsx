@@ -1,6 +1,5 @@
 import { Component, type ComponentPropsWithoutRef, type Ref, type SyntheticEvent } from "react";
-import { readingRow, type ReadingListHandle } from "@flame/ui";
-import { transcriptViewport } from "@/ui/agent/transcript-reader";
+import { readingRow, readingViewport, type ReadingListHandle } from "@flame/ui";
 
 interface Props extends ComponentPropsWithoutRef<"div"> {
   reader: ReadingListHandle | null;
@@ -155,7 +154,7 @@ export class TranscriptReadingSurface extends Component<
     // Find can move the reading position from outside this surface. Keep the
     // original passage only through the split's own anchor corrections.
     if (!this.anchor || this.stopSettling) return;
-    if (event.target === transcriptViewport(this.props.reader)) this.retire();
+    if (event.target === readingViewport(this.props.reader)) this.retire();
   };
 
   override getSnapshotBeforeUpdate(previous: Props): PresentationSnapshot | null {
@@ -168,7 +167,7 @@ export class TranscriptReadingSurface extends Component<
       fullWidth === previous.fullWidth
     )
       return null;
-    const viewport = transcriptViewport(reader);
+    const viewport = readingViewport(reader);
     if (!viewport?.isConnected) return null;
 
     // A presentation can clamp to the physical end while the reader is still reading history.
@@ -196,7 +195,7 @@ export class TranscriptReadingSurface extends Component<
     this.anchor = snapshot?.anchor ?? null;
     if (!snapshot || !reader) return;
 
-    const viewport = transcriptViewport(reader);
+    const viewport = readingViewport(reader);
     if (!viewport?.isConnected) {
       this.retire();
       return;

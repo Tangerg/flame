@@ -18,12 +18,40 @@ import { useContentVisible } from "./content-visibility";
 import { handoffFocus } from "./focus";
 import { isImeKey } from "./keyboard";
 import {
+  isReaderKey,
   scrollReaderWithForeignSelection,
   scrollReaderWithLocalArrow,
 } from "./reader-selection";
 import { scrollWithHorizontalArrow } from "./scroll-region";
 
 export type ReadingListHandle = LegendListRef;
+
+export interface ReadingState {
+  readonly list: ReadingListHandle;
+  readonly atEnd: boolean | undefined;
+}
+
+export function useReadingState() {
+  const [reader, setReader] = useState<ReadingState | null>(null);
+  const follow = useCallback(
+    (list: ReadingListHandle, atEnd: boolean | undefined) => {
+      setReader((current) =>
+        current?.list === list && current.atEnd === atEnd
+          ? current
+          : { list, atEnd },
+      );
+    },
+    [],
+  );
+  return [reader, follow] as const;
+}
+
+// A retiring list can lose its scroller before its replacement reports in.
+export function readingViewport(
+  list: ReadingListHandle | null | undefined,
+): HTMLElement | null {
+  return list?.getNativeScrollRef() ? list.getScrollableNode() : null;
+}
 
 /**
  * How many rows lie below the one at the reader's eyes, and how far into it they
@@ -448,7 +476,21 @@ function readerKeyDown(
   event: KeyboardEvent<HTMLElement>,
   list: ReadingListHandle | null,
 ): void {
-  if (list?.getScrollableNode() !== event.currentTarget) return;
+  const viewport = event.currentTarget;
+  if (!list || readingViewport(list) !== viewport) return;
+  if (event.key === "Home" || event.key === "End") {
+    if (
+      !isReaderKey(event, viewport) ||
+      viewport.scrollHeight <= viewport.clientHeight ||
+      viewport.ownerDocument.getSelection()?.isCollapsed === false
+    )
+      return;
+    event.preventDefault();
+    if (event.key === "Home")
+      void list.scrollToOffset({ offset: 0, animated: false });
+    else void list.scrollToEnd({ animated: false });
+    return;
+  }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     if (event.cancelable && !isImeKey(event.nativeEvent))
       scrollWithHorizontalArrow(event);
@@ -888,7 +930,7 @@ export function ReadingList<T>({
       }}
       onPointerDownCapture={(event) => {
         releaseInitialEnd();
-        if (event.target === list?.getScrollableNode())
+        if (event.target === readingViewport(list))
           retainFocusVisibility.current = false;
       }}
     >

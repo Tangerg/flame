@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import { useCallback, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ContentVisibility } from "./content-visibility";
 import { LatestButton } from "./latest-button";
-import { ReadingList, type ReadingListHandle } from "./reading-list";
+import { ReadingList, useReadingState } from "./reading-list";
 import { selectionDurationMs } from "./selection-motion";
 import { Skeleton, SkeletonGroup } from "./skeleton";
 import {
@@ -147,16 +147,7 @@ export function Transcript<T>({
   footer,
   latestLabel,
 }: TranscriptProps<T>) {
-  const [reader, setReader] = useState<{
-    list: ReadingListHandle;
-    atEnd: boolean;
-  }>();
-  const follow = useCallback(
-    (list: ReadingListHandle, atEnd: boolean | undefined) =>
-      setReader({ list, atEnd: atEnd !== false }),
-    [],
-  );
-  const atEnd = reader?.atEnd !== false;
+  const [reader, follow] = useReadingState();
   const last = items.at(-1);
   return (
     <div {...stylex.props(styles.fill, styles.transcript)}>
@@ -204,7 +195,7 @@ export function Transcript<T>({
           </div>
         )}
       />
-      <LatestButton label={latestLabel} list={reader?.list} atEnd={atEnd} />
+      <LatestButton label={latestLabel} reader={reader} />
     </div>
   );
 }

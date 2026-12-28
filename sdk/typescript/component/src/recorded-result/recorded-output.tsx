@@ -14,6 +14,7 @@ import {
   Icon,
   isImeKey,
   readerSourceProps,
+  readingViewport,
   type ReadingListHandle,
   scrollReaderWithForeignSelection,
   scrollWithHorizontalArrow,
@@ -120,7 +121,7 @@ function RecordedLines({
     expansion.current = null;
     if (!expanded || !origin || origin.ownerDocument.activeElement !== origin)
       return;
-    reader.current?.getScrollableNode()?.focus({ preventScroll: true });
+    readingViewport(reader.current)?.focus({ preventScroll: true });
   }, [expanded]);
   const hidden = Math.max(0, lines.length - PREVIEW_LINES);
   return (
