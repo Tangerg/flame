@@ -383,7 +383,13 @@ export {
   type ReviewView,
   type ReviewBookmark,
 } from "./review-view";
-export { CommentThread, type CommentThreadProps } from "./comment-thread";
+export {
+  CommentList,
+  CommentThread,
+  type CommentListProps,
+  type CommentThreadProps,
+} from "./comment-thread";
+export { CommentForm, type CommentFormProps } from "./comment-form";
 export {
   copyText,
   useCopy,

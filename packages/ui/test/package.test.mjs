@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, ContentVisibility, DaySections, DiffFileList, DiffStat, EditList, EvidenceImage, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, ContentVisibility, DaySections, DiffFileList, DiffStat, EditList, EvidenceImage, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -232,6 +232,33 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+const comments = [
+  {id: 'first', author: 'Lee', time: '08:00', text: 'Meet outside?'},
+  {id: 'last', author: 'Maria', time: '10:00', text: 'See you there.'}
+];
+const thread = defaultOpen => renderToStaticMarkup(h(CommentThread, {
+  subject: 'Party', messages: comments, quote: 'At the south gate', defaultOpen
+}));
+const closedThread = thread(false);
+assert.match(closedThread, /10:00/);
+assert.match(closedThread, /Meet outside/);
+assert.doesNotMatch(closedThread, /See you there|08:00|At the south gate/);
+const discussion = thread(true);
+assert.match(discussion, /At the south gate.*<ol.*Lee.*08:00.*Meet outside.*Maria.*10:00.*See you there/);
+assert.equal(discussion.split('Meet outside').length, 2);
+assert.equal(renderToStaticMarkup(h(CommentList, {messages: []})), '');
+const rich = renderToStaticMarkup(h(CommentList, {messages: comments, renderText: text => h('b', null, text)}));
+assert.ok(rich.includes('<b>See you there.</b>'));
+const comment = (value, submitDisabled) => renderToStaticMarkup(h(CommentForm, {
+  labels: {field: 'Reply', actions: 'Reply actions', submit: 'Post'},
+  value, submitDisabled, onValueChange() {}, onSubmit() {}, limit: {max: 3, message: 'Too long'}
+}));
+assert.match(comment('    '), /<button[^>]*disabled/);
+assert.match(comment('yes', true), /<textarea[^>]*>yes.*<button[^>]*disabled/);
+assert.doesNotMatch(comment('yes', true), /<textarea[^>]*(disabled|readonly)/);
+assert.doesNotMatch(comment(' yes '), /Too long|<button[^>]*disabled/);
+assert.match(comment(' yes '), /> yes </);
+assert.match(comment('okay'), /Too long/);
 const saving = renderToStaticMarkup(h(ReviewNoteEditor, {
   text: 'local draft', savedText: 'last saved', isPending: true,
   labels: {field: 'Note', placeholder: 'Add note', save: 'Save', cancel: 'Cancel'},

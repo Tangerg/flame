@@ -130,7 +130,9 @@ promise settles.
 | Compare edits across several fields            | `EditList`                                                                                            | Targets, before and after values, optional selection and localized descriptions         |
 | Review two versions                            | `TextDiff`, or `InlineDiff` within a record or choice                                                 | Original and revised text, language extension for code, localized labels                |
 | Review many files on one page                  | `ReviewBody` with `ReviewControls`, `ReviewNote` and `ReviewNoteEditor`                               | Patches, default folds, note positions and text                                         |
-| Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
+| Read an open discussion                        | `CommentList`                                                                                         | Ordered messages with their authors, times and actions                                  |
+| Discuss a document or a selection              | `CommentThread` in a record list with a `CommentForm` for replies                                     | The subject, quote, messages, actions and reply draft                                   |
+| Write a comment or a review                    | `CommentForm`                                                                                         | The draft, length limit, context and submission                                         |
 | Preview a few changed files together           | `PatchPreview`                                                                                        | Paths, patches, counts and rename information                                           |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
@@ -411,10 +413,18 @@ is confirmed or the reader cancels. Call `view.focusNote(id)` before opening
 a note or editor, and pass `takesFocus={view.takesFocus(id)}` to both. That
 request applies once, even if a long file renders the note several times.
 
-Give `CommentThread` messages in reading order. The closed row shows an excerpt
-of the opening comment and the time of the last message. The open thread shows
-each message once, with its own author, time and actions. Put the reply form
-in its children. Hold drafts outside the thread so they survive filtering.
+Give `CommentList` messages in reading order. Each has an author, time, text
+and optional actions. Use `renderText` to read formatted comments such as
+Markdown under the author heading. For a discussion attached to a passage,
+use `CommentThread`. The closed row shows an excerpt of the opening comment
+and the time of the last message. Opening it reveals the quote, the list of
+plain text messages and any controls after them.
+
+Place a `CommentForm` in the thread for replies or on its own for a new
+comment. Hold the draft outside the form so it survives closing and filtering.
+The form preserves whitespace as you type and checks `limit` against the
+trimmed text it submits. Keep `submitDisabled` on while the reader can still
+edit but cannot post. Put other fields such as a review verdict in its children.
 
 A `FindBar` shows the current match and the total. For an engine that can only
 say whether it found anything, pass that message in `status` instead. Leave out
