@@ -487,10 +487,12 @@ click cannot apply its second click to the next question. Use `isPending` on the
 chosen answer or `pendingLabel` on the card for a shared progress indicator.
 
 Pass `disclosure` for a question that starts folded. Escape returns to its
-heading and keeps the draft. Its optional ref can `open()` the question from
-elsewhere. For several questions supply `progress` with a zero-based index and a
-different `questionId` per prompt. Use that ID to label the controls. Returning
-to a question focuses its choice or the first available field.
+heading and keeps the draft. Reopening the same question resumes editing at
+the caret or selection left in a text field. Its optional ref can `open()` the
+question from elsewhere. For several questions supply `progress` with a
+zero-based index and a different `questionId` per prompt. Use that ID to
+label the controls. Returning to a question focuses its choice or the
+first available field.
 
 ## Tables
 

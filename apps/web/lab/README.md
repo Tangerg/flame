@@ -25,6 +25,12 @@ captured link:
   confirm. Focus should move to the revised command as the form folds
   into one line, without pulling the transcript back up. Repeat with the
   Dock open, with reduced motion, and with a long multiline command.
+- `/lab/fixture.html?fixture=agent&state=plan-review&sidebar=open`
+  Leave a draft in the composer. Request changes, enter a note and select
+  a word backwards. Fold with Escape and reopen with Enter. Typing should
+  replace only that word. Switch to approval, fold and reopen. The selected
+  option should have focus. Repeat by clicking the heading in `question-multi`
+  with a checked answer and a note. The composer draft should survive submission.
 - `/lab/fixture.html?fixture=agent&state=waiting-patch&sidebar=open`
   Edit a line, review the patch and open **Original proposal**. Compare
   both versions, including the file headers. Press Escape to resume editing.
