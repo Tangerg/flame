@@ -82,6 +82,7 @@ promise settles.
 | Turn independent options on or off             | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
 | Switch between open views in a narrow space    | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Find an item                                   | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
+| Choose from a catalog with details             | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
 | Filter visible choices                         | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
 | Show a path in order                           | `FilePath`                                                                                            | The exact path and where it appears                                                     |
 | Browse matching filenames and lines            | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
@@ -353,6 +354,15 @@ Use `ChoiceMenu` in a toolbar to switch one current view or version. The trigger
 shows its name. A short `detail` such as a revision is visible in the menu only.
 Keep the current value while switching and set `isPending` until it settles.
 Use `Select` for a field in a form.
+
+Use `RankedCatalogPicker` when people need to check details before choosing.
+Pass a flat list of items with unique IDs, optional groups and search keywords.
+The picker takes the recent order when it opens. An item appears just once.
+A plain list puts recent items first without adding a heading. Grouped lists
+keep the group name with an item when it moves to recent or to search results.
+The details button opens in place. Back or Escape returns to that result.
+Enter in a search picks the first match. A pointer choice keeps adjacent
+`actions` open for another adjustment.
 
 A list follows its owner's changes, so it needs no refresh; a failed read
 offers the retry in its `Notice`.

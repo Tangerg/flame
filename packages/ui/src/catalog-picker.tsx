@@ -5,21 +5,24 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { Check, ChevronLeft, CircleInfo, Plus } from "@flame/icons/react";
+import { Check, ChevronLeft, CircleInfo } from "@flame/icons/react";
 import { Button } from "./button";
+import { ButtonPrimitive } from "./button-primitive";
+import { handoffFocus } from "./focus";
 import { floatingRow } from "./option-row";
 import { isImeKey } from "./keyboard";
 import { MENU_SURFACE } from "./control-surface";
 import { Popover } from "./popover";
 import { SearchField } from "./search-field";
 import type { Placement as OverlayPlacement } from "./overlay-placement";
-import { clsx } from "clsx";
 import { motion } from "motion/react";
 import { selectionTransition } from "./selection-motion";
 import {
@@ -53,7 +56,7 @@ const styles = stylex.create({
     "--search-field-inset": space.s2,
   },
 
-  rowText: { minWidth: 0 },
+  rowText: { minWidth: 0, overflowWrap: "anywhere" },
   rowLine: {
     display: "flex",
     minWidth: 0,
@@ -149,12 +152,12 @@ const styles = stylex.create({
     "--catalog-info-opacity": "1",
     "--catalog-info-events": "auto",
   },
-  modelChoice: {
+  choice: {
     fontFamily: "inherit",
     gap: space.s2,
     paddingInlineEnd: space.s1,
   },
-  modelDetailsAction: {
+  detailsAction: {
     color: color.muted,
     opacity: { default: "var(--catalog-info-opacity, 1)", ":focus-visible": 1 },
     pointerEvents: {
@@ -178,7 +181,6 @@ const styles = stylex.create({
     gap: space.s1,
     flexShrink: 0,
     minInlineSize: 0,
-    borderBlockStart: `1px solid ${surface.separator}`,
     paddingBlockStart: space.s1,
   },
   detail: {
@@ -215,19 +217,52 @@ const styles = stylex.create({
   },
 });
 
-interface CatalogPickerItem extends Searchable {
+export interface CatalogPickerItem extends Searchable {
   id: string;
+  group?: { id: string; label: string };
   leading?: ReactNode;
   active?: boolean;
-  caption?: string;
   warning?: string;
-  detailsLabel?: string;
 }
 
-export interface CatalogPickerGroup {
-  id: string;
-  label?: string;
-  items: CatalogPickerItem[];
+interface CatalogSection<Item> {
+  heading?: { id: string; label: string; recent?: boolean };
+  items: Item[];
+}
+
+function catalogSections<Item extends CatalogPickerItem>(
+  items: readonly Item[],
+  recentIds: readonly string[],
+  recentLabel?: string,
+): CatalogSection<Item>[] {
+  const rest = new Map(items.map((item) => [item.id, item]));
+  const recent: Item[] = [];
+  for (const id of recentIds) {
+    const item = rest.get(id);
+    if (!item) continue;
+    recent.push(item);
+    rest.delete(id);
+  }
+  if (!items.some((item) => item.group))
+    return [{ items: [...recent, ...rest.values()] }];
+
+  const sections: CatalogSection<Item>[] = [];
+  if (recent.length)
+    sections.push({
+      heading: recentLabel
+        ? { id: "recent", label: recentLabel, recent: true }
+        : undefined,
+      items: recent,
+    });
+  const groups = Map.groupBy(rest.values(), (item) => item.group?.id);
+  for (const options of groups.values()) {
+    const group = options[0]!.group;
+    sections.push({
+      heading: group && { id: `group:${group.id}`, label: group.label },
+      items: options,
+    });
+  }
+  return sections;
 }
 
 interface CatalogPickerDetails {
@@ -235,62 +270,37 @@ interface CatalogPickerDetails {
   body: ReactNode;
 }
 
-function useCatalogSearch(groups: CatalogPickerGroup[]) {
-  const [query, setQuery] = useState("");
-  const matcher = ComboboxPrimitive.useFilter();
-  const searching = query.trim().length > 0;
-  const items = searching
-    ? rankedMatches(
-        groups.flatMap((group) => group.items),
-        query,
-        matcher,
-      )
-    : groups;
-  return { query, setQuery, searching, items };
-}
-
-interface CatalogSurfaceProps {
+export interface RankedCatalogPickerProps<
+  Item extends CatalogPickerItem,
+> extends Pick<ComponentProps<typeof Popover.Content>, "finalFocus"> {
   label: string;
   placeholder: string;
   emptyLabel: ReactNode;
   clearLabel: string;
-  onSelect: (item: CatalogPickerItem) => void;
-  className?: string;
-  contentClassName?: string;
-  trigger?: ReactElement;
+  items: readonly Item[];
+  recent?: { label: string; ids: readonly string[] };
+  details?: {
+    label(item: Item): string;
+    title: string;
+    backLabel: string;
+    render(item: Item): CatalogPickerDetails;
+  };
+  onSelect(item: Item): void;
+  onOpenChange?(open: boolean): void;
+  popupRef?: RefObject<HTMLDivElement | null>;
+  feedback?: ReactNode;
+  actions?: ReactNode;
+  trigger: ReactElement;
   placement?: OverlayPlacement;
-}
-
-// A direct child of Popover, so the root makes it the trigger.
-function catalogTrigger(
-  trigger: ReactElement | undefined,
-  label: string,
-  className?: string,
-) {
-  return (
-    trigger ?? (
-      <Button
-        aria-label={label}
-        title={label}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-        className={className}
-      >
-        <Icon glyph={Plus} size="sm" />
-      </Button>
-    )
-  );
 }
 
 function CatalogChoiceContents({
   item,
-  groupLabel,
+  caption,
 }: {
   item: CatalogPickerItem;
-  groupLabel?: string;
+  caption?: string;
 }) {
-  const caption = item.caption === groupLabel ? undefined : item.caption;
   return (
     <>
       {item.leading}
@@ -326,14 +336,13 @@ function CatalogChoiceContents({
   );
 }
 
-export function RankedCatalogPicker({
-  popupRef,
+export function RankedCatalogPicker<Item extends CatalogPickerItem>({
+  popupRef: suppliedRef,
   onOpenChange,
   finalFocus,
-  groups,
-  renderDetails,
-  detailsText,
-  backLabel,
+  items,
+  recent,
+  details,
   feedback,
   actions,
   label,
@@ -341,53 +350,64 @@ export function RankedCatalogPicker({
   emptyLabel,
   clearLabel,
   onSelect,
-  className,
-  contentClassName,
   trigger,
   placement = "bottom end",
-}: CatalogSurfaceProps &
-  Pick<ComponentProps<typeof Popover.Content>, "finalFocus"> & {
-    popupRef: RefObject<HTMLDivElement | null>;
-    onOpenChange?: (open: boolean) => void;
-    groups: CatalogPickerGroup[];
-    renderDetails: (
-      item: CatalogPickerItem,
-    ) => CatalogPickerDetails | undefined;
-    detailsText: string;
-    backLabel: string;
-    feedback?: ReactNode;
-    actions?: ReactNode;
-  }) {
+}: RankedCatalogPickerProps<Item>) {
+  const ownRef = useRef<HTMLDivElement>(null);
+  const popupRef = suppliedRef ?? ownRef;
   const [open, setOpen] = useState(false);
-  const { query, setQuery, searching, items } = useCatalogSearch(groups);
+  const [recentIds, setRecentIds] = useState<readonly string[]>([]);
+  const [query, setQuery] = useState("");
+  const matcher = ComboboxPrimitive.useFilter();
+  const searching = query.trim().length > 0;
+  const sections = useMemo(
+    () => catalogSections(items, recentIds, recent?.label),
+    [items, recentIds, recent?.label],
+  );
+  const results = searching
+    ? rankedMatches(
+        sections.flatMap((section) => section.items),
+        query,
+        matcher,
+      )
+    : undefined;
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const releaseActions = useCallback((footer: HTMLDivElement | null) => {
+    if (footer) return () => void handoffFocus(footer, searchRef.current);
+  }, []);
   const detailBackRef = useRef<HTMLButtonElement>(null);
   const detailOrigin = useRef<HTMLButtonElement | null>(null);
   const wasShowingDetails = useRef(false);
   const [hoveredId, setHoveredId] = useState<string>();
   const [heldHeight, setHeldHeight] = useState<number>();
-  const [details, setDetails] = useState<CatalogPickerDetails>();
-  const showingDetails = details !== undefined;
+  const [detailId, setDetailId] = useState<string>();
+  const selected =
+    detailId === undefined
+      ? undefined
+      : items.find((item) => item.id === detailId);
+  const detail = selected && details?.render(selected);
+  const showingDetails = detail !== undefined;
 
   const changeOpen = (next: boolean) => {
     setOpen(next);
     setHoveredId(undefined);
     onOpenChange?.(next);
     if (!next) return;
+    setRecentIds(recent?.ids ?? []);
     setQuery("");
     setHeldHeight(undefined);
-    setDetails(undefined);
+    setDetailId(undefined);
   };
   const updateQuery = (value: string) => {
-    if (!searching && value.trim() && groups.length > 0) {
+    if (!searching && value.trim() && items.length > 0) {
       setHeldHeight(popupRef.current?.offsetHeight);
     }
     setHoveredId(undefined);
     setQuery(value);
   };
-  function confirmChoice(item: CatalogPickerItem) {
+  function confirmChoice(item: Item) {
     onSelect(item);
     changeOpen(false);
   }
@@ -417,9 +437,8 @@ export function RankedCatalogPicker({
     if (event.key === "Enter") {
       event.preventDefault();
       event.stopPropagation();
-      const first = items[0];
-      if (!event.repeat && searching && first && !("items" in first))
-        confirmChoice(first);
+      const first = results?.[0];
+      if (!event.repeat && first) confirmChoice(first);
     }
   };
   useLayoutEffect(() => {
@@ -441,9 +460,9 @@ export function RankedCatalogPicker({
         ?.scrollIntoView({ block: "nearest" }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [open, searching, groups]);
+  }, [open, searching, sections]);
 
-  const renderModelItem = (item: CatalogPickerItem, groupLabel?: string) => (
+  const renderItem = (item: Item, grouped = false) => (
     <GridListItem
       key={item.id}
       id={item.id}
@@ -463,45 +482,52 @@ export function RankedCatalogPicker({
         item.active && styles.rowCurrent,
       )}
     >
-      <button
-        type="button"
-        data-current={item.active ? "" : undefined}
-        data-focus-inset=""
-        title={item.label}
-        aria-current={item.active || undefined}
-        aria-description={item.warning}
-        onClick={(event) => {
-          // Pointer users can adjust the adjacent controls in the same visit.
-          // A keyboard or assistive activation finishes the choice.
-          if (event.detail === 0) confirmChoice(item);
-          else onSelect(item);
-        }}
-        {...stylex.props(
-          floatingRow(item.leading ? "pick" : "pickPlain", "md"),
-          styles.modelChoice,
-        )}
-      >
-        <CatalogChoiceContents item={item} groupLabel={groupLabel} />
-      </button>
-      {item.detailsLabel && (
-        <Button
-          aria-label={item.detailsLabel}
-          title={detailsText}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-          {...stylex.props(styles.modelDetailsAction, styles.insetFocus)}
-          onClick={(event) => {
-            const content = renderDetails(item);
-            if (!content) return;
-            detailOrigin.current = event.currentTarget;
-            setHoveredId(undefined);
-            setDetails(content);
-          }}
-        >
-          <Icon glyph={CircleInfo} size="sm" />
-        </Button>
-      )}
+      {({ state }) => {
+        const focusRow = () => state.selectionManager.setFocusedKey(item.id);
+        return (
+          <>
+            <ButtonPrimitive
+              onFocus={focusRow}
+              data-current={item.active ? "" : undefined}
+              data-focus-inset=""
+              title={item.label}
+              aria-current={item.active || undefined}
+              aria-description={item.warning}
+              onClick={(event) => {
+                if (!actions || event.detail === 0) confirmChoice(item);
+                else onSelect(item);
+              }}
+              {...stylex.props(
+                floatingRow(item.leading ? "pick" : "pickPlain", "md"),
+                styles.choice,
+              )}
+            >
+              <CatalogChoiceContents
+                item={item}
+                caption={grouped ? undefined : item.group?.label}
+              />
+            </ButtonPrimitive>
+            {details && (
+              <Button
+                onFocus={focusRow}
+                aria-label={details.label(item)}
+                title={details.title}
+                variant="ghost"
+                isIconOnly
+                size="sm"
+                {...stylex.props(styles.detailsAction, styles.insetFocus)}
+                onClick={(event) => {
+                  detailOrigin.current = event.currentTarget;
+                  setHoveredId(undefined);
+                  setDetailId(item.id);
+                }}
+              >
+                <Icon glyph={CircleInfo} size="sm" />
+              </Button>
+            )}
+          </>
+        );
+      }}
     </GridListItem>
   );
 
@@ -511,13 +537,13 @@ export function RankedCatalogPicker({
       onOpenChange={(nextOpen, event) => {
         if (!nextOpen && event.reason === "escape-key" && showingDetails) {
           event.cancel();
-          setDetails(undefined);
+          setDetailId(undefined);
           return;
         }
         changeOpen(nextOpen);
       }}
     >
-      {catalogTrigger(trigger, label, className)}
+      {trigger}
 
       <Popover.Content
         ref={popupRef}
@@ -530,10 +556,10 @@ export function RankedCatalogPicker({
             ? { height: `min(${heldHeight}px, var(--available-height))` }
             : undefined
         }
-        className={clsx(
-          stylex.props(MENU_SURFACE.content, styles.popup, styles.rankedPopup)
-            .className,
-          contentClassName,
+        {...stylex.props(
+          MENU_SURFACE.content,
+          styles.popup,
+          styles.rankedPopup,
         )}
       >
         <motion.div
@@ -572,7 +598,10 @@ export function RankedCatalogPicker({
             onKeyDown={navigateFromSearch}
             {...stylex.props(styles.search)}
           />
-          <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>
+          <div
+            data-slot="catalog-feedback"
+            {...stylex.props(styles.feedback, styles.hideWhenEmpty)}
+          >
             {feedback}
           </div>
           <GridList
@@ -596,31 +625,33 @@ export function RankedCatalogPicker({
               )
             }
           >
-            {items.flatMap((item) => {
-              if (!("items" in item)) return renderModelItem(item);
-              if (!item.label)
-                return item.items.map((model) => renderModelItem(model));
-              return (
-                <GridListSection
-                  key={item.id}
-                  id={item.id}
-                  {...stylex.props(styles.group)}
-                >
-                  <GridListHeader
-                    {...stylex.props(styles.groupLabel, type.uiXs)}
-                  >
-                    {item.label}
-                  </GridListHeader>
-                  {item.items.map((model) =>
-                    renderModelItem(model, item.label),
-                  )}
-                </GridListSection>
-              );
-            })}
+            {results
+              ? results.map((item) => renderItem(item))
+              : sections.flatMap(({ heading, items }) => {
+                  if (!heading) return items.map((item) => renderItem(item));
+                  return (
+                    <GridListSection
+                      key={heading.id}
+                      id={heading.id}
+                      {...stylex.props(styles.group)}
+                    >
+                      <GridListHeader
+                        {...stylex.props(styles.groupLabel, type.uiXs)}
+                      >
+                        {heading.label}
+                      </GridListHeader>
+                      {items.map((item) => renderItem(item, !heading.recent))}
+                    </GridListSection>
+                  );
+                })}
           </GridList>
-          {actions && <div {...stylex.props(styles.footer)}>{actions}</div>}
+          {actions && (
+            <div ref={releaseActions} {...stylex.props(styles.footer)}>
+              {actions}
+            </div>
+          )}
         </motion.div>
-        {details && (
+        {detail && details && (
           <motion.div
             className={stylex.props(styles.detail).className}
             initial={{ x: 10, opacity: 0 }}
@@ -631,27 +662,27 @@ export function RankedCatalogPicker({
               <Button
                 ref={detailBackRef}
                 {...stylex.props(styles.insetFocus)}
-                aria-label={backLabel}
-                title={backLabel}
+                aria-label={details.backLabel}
+                title={details.backLabel}
                 variant="ghost"
                 isIconOnly
                 size="sm"
-                onClick={() => setDetails(undefined)}
+                onClick={() => setDetailId(undefined)}
               >
                 <Icon glyph={ChevronLeft} size="sm" />
               </Button>
               <h2 {...stylex.props(styles.detailTitle, type.uiMd)}>
-                {details.title}
+                {detail.title}
               </h2>
             </div>
             <div
               role="region"
-              aria-label={details.title}
+              aria-label={detail.title}
               tabIndex={0}
               data-focus-inset=""
               {...stylex.props(styles.detailBody)}
             >
-              {details.body}
+              {detail.body}
             </div>
           </motion.div>
         )}

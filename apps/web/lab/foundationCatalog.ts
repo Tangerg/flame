@@ -736,6 +736,25 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationOverlays").then((module) => ({ default: module.ChoiceMenuExample })),
   },
   {
+    id: "ranked-catalog-picker",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RankedCatalogPicker", "zh-CN": "目录选择器 RankedCatalogPicker" },
+    summary: {
+      en: "Browse recent items, search by name and read details without losing your place.",
+      "zh-CN": "在最近使用和分组之间查找，查看详情后回到原来的结果。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/catalog-picker.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.grouped, views.plain, views.retry],
+    load: () =>
+      import("./foundationOverlays").then((module) => ({
+        default: module.RankedCatalogPickerExample,
+      })),
+  },
+  {
     id: "dropdown",
     kind: "component",
     panel: "foundation",

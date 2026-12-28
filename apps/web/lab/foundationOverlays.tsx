@@ -6,7 +6,9 @@ import {
   Disclosure,
   Dropdown,
   FormField,
+  Notice,
   Popover,
+  RankedCatalogPicker,
   ReaderDialog,
   Tooltip,
   Input,
@@ -35,6 +37,79 @@ export function ChoiceMenuExample({ variant, locale, observe }: LabExampleProps)
         observe("note", next);
       }}
       isPending={variant === views.pending.id}
+    />
+  );
+}
+
+export function RankedCatalogPickerExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const plain = variant === views.plain.id;
+  const [current, setCurrent] = useState("pier");
+  const [recent, setRecent] = useState(["pier"]);
+  const [offline, setOffline] = useState(variant === views.retry.id);
+  const east = { id: "east", label: copy.eastChannel };
+  const west = { id: "west", label: copy.westChannel };
+  const notes = [
+    { id: "ferry", label: copy.bankFerry, group: east, text: copy.ferryNote },
+    { id: "pier", label: copy.bankPier, group: east, text: copy.pierNote },
+    { id: "birds", label: copy.bankBirds, group: west, text: copy.birdsNote },
+    {
+      id: "light",
+      label: copy.glanceLight,
+      group: west,
+      text: copy.beaconAnswer,
+      warning: copy.noteDraft,
+    },
+  ];
+  const items = notes
+    .filter((note) => !offline || note.group === east)
+    .map((note) => ({
+      ...note,
+      group: plain ? undefined : note.group,
+      keywords: [note.group.label],
+      active: note.id === current,
+    }));
+  return (
+    <RankedCatalogPicker
+      items={items}
+      trigger={<Button variant="tertiary">{items.find((item) => item.active)?.label}</Button>}
+      label={copy.chooseNote}
+      placeholder={copy.searchNotes}
+      clearLabel={copy.clear}
+      emptyLabel={copy.noMatchingNotes}
+      placement="bottom start"
+      recent={{ label: copy.recentNotes, ids: recent }}
+      details={
+        plain
+          ? undefined
+          : {
+              label: (item) => `${copy.details} · ${item.label}`,
+              title: copy.details,
+              backLabel: copy.backToNotes,
+              render: (item) => ({ title: item.label, body: item.text }),
+            }
+      }
+      feedback={offline ? <Notice status="warning">{copy.offlineNotes}</Notice> : undefined}
+      actions={
+        offline ? (
+          <Button
+            size="sm"
+            variant="tertiary"
+            onClick={() => {
+              setOffline(false);
+              observe("retry", true);
+            }}
+          >
+            {copy.retryRead}
+          </Button>
+        ) : undefined
+      }
+      onOpenChange={(open) => observe("openChange", open)}
+      onSelect={({ id }) => {
+        setCurrent(id);
+        setRecent([id, ...recent.filter((entry) => entry !== id)].slice(0, 2));
+        observe("select", id);
+      }}
     />
   );
 }

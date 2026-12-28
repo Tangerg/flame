@@ -160,7 +160,11 @@ export { Drawer } from "./drawer";
 export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
 export { SessionResult } from "./session-result";
-export { RankedCatalogPicker, type CatalogPickerGroup } from "./catalog-picker";
+export {
+  RankedCatalogPicker,
+  type CatalogPickerItem,
+  type RankedCatalogPickerProps,
+} from "./catalog-picker";
 export { ChoiceField, type ChoiceFieldProps } from "./choice-field";
 export {
   ChoiceList,

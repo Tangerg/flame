@@ -18,7 +18,7 @@ import { color, rowInset, space } from "./tokens.stylex";
 
 const UNDER_ITS_RECORD = ":is([data-slot='record-list'] > *)";
 const INLINE =
-  ":is([data-slot='conversation-dock'] > *, [data-slot='alert-dialog-body'] > *)";
+  ":is([data-slot='conversation-dock'] > *, [data-slot='alert-dialog-body'] > *, [data-slot='catalog-feedback'] > *)";
 const IN_DOCK_NOTICE =
   ":is([data-slot='conversation-dock'] > [data-slot='notice'] *)";
 const IN_DESTRUCTIVE_CONFIRMATION =

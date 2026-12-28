@@ -8,12 +8,11 @@ import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState } from "react";
-import { type Translate, useT } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
 import {
   RankedCatalogPicker,
-  type CatalogPickerGroup,
-  Alert,
+  Notice,
   Button,
   ProviderIcon,
   ToggleButtonGroup,
@@ -26,10 +25,9 @@ import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
-import { type SelectableModel } from "@/features/providers/public/queries";
 import { useModelCatalog } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
-import { useRecentModelsStore, type RecentModel } from "@/features/composer/adapters/recentModels";
+import { useRecentModelsStore } from "@/features/composer/adapters/recentModels";
 import { AgentComposerChip } from "@/ui/agent/index";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { useComposer } from "@/features/composer/public/composer";
@@ -74,71 +72,6 @@ const styles = stylex.create({
   },
 });
 
-type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;
-
-function modelItemId(model: SelectableModel): string {
-  return tupleKey(model.provider, model.id);
-}
-
-function modelGroups(
-  models: ReadonlyMap<string, SelectableModel>,
-  selection: Selection | undefined,
-  recent: readonly RecentModel[],
-  carriesImages: boolean,
-  t: Translate,
-): CatalogPickerGroup[] {
-  const showProvider = new Set(Array.from(models.values(), (model) => model.provider)).size > 1;
-  const modelItem = (id: string, model: SelectableModel) => {
-    const providerName = providerDisplayName(model.provider);
-    return {
-      id,
-      label: model.label,
-      detailsLabel: t("composer.model.details", { model: model.label }),
-      caption: showProvider ? providerName : undefined,
-      warning:
-        carriesImages && model.rejectsInput("image")
-          ? t("composer.attachImage.unsupported")
-          : undefined,
-      leading: showProvider ? <ProviderIcon provider={model.provider} /> : undefined,
-      keywords: [model.provider, model.id, providerName],
-      active: model.provider === selection?.provider && model.id === selection.modelId,
-    };
-  };
-
-  const recentIds = new Set(recent.map(({ provider, id }) => tupleKey(provider, id)));
-  const recentItems = [...recentIds].flatMap((id) => {
-    const model = models.get(id);
-    return model ? [modelItem(id, model)] : [];
-  });
-  if (!showProvider) {
-    if (!models.size) return [];
-    const remaining = [...models].flatMap(([id, model]) =>
-      recentIds.has(id) ? [] : [modelItem(id, model)],
-    );
-    return [{ id: "models", items: [...recentItems, ...remaining] }];
-  }
-
-  const providers = new Map<string, CatalogPickerGroup>();
-  for (const [id, model] of models) {
-    if (recentIds.has(id)) continue;
-    const item = modelItem(id, model);
-    const group = providers.get(model.provider);
-    if (group) group.items.push(item);
-    else {
-      providers.set(model.provider, {
-        id: `provider:${model.provider}`,
-        label: providerDisplayName(model.provider),
-        items: [item],
-      });
-    }
-  }
-  const groups = [...providers.values()];
-  if (recentItems.length) {
-    groups.unshift({ id: "recent", label: t("composer.model.recent"), items: recentItems });
-  }
-  return groups;
-}
-
 export function ModelPicker() {
   const providersPane = useSettingsPaneForIntent("model-providers");
   const t = useT();
@@ -149,8 +82,7 @@ export function ModelPicker() {
   const emptyCatalog = models?.length === 0 && !readFailed;
   const selection = useSelectedModelSelection();
   const selected = selection?.model;
-  // A choice updates recents immediately, but its row must stay put until the next opening.
-  const [recent, setRecent] = useState<readonly RecentModel[]>([]);
+  const recent = useRecentModelsStore((state) => state.recent);
   const remember = useRecentModelsStore((state) => state.remember);
   const composer = useComposer();
   const popup = useComposerChoicePopup();
@@ -179,14 +111,25 @@ export function ModelPicker() {
     );
   }
   const carriesImages = composer.useHasImages();
-  const modelsByItemId = useMemo(
-    () => new Map((models ?? []).map((model) => [modelItemId(model), model])),
-    [models],
-  );
-  const groups = useMemo(
-    () => modelGroups(modelsByItemId, selection, recent, carriesImages, t),
-    [modelsByItemId, recent, selection, carriesImages, t],
-  );
+  const items = useMemo(() => {
+    const showProvider = new Set(models?.map((model) => model.provider)).size > 1;
+    return (models ?? []).map((model) => {
+      const providerName = providerDisplayName(model.provider);
+      return {
+        id: tupleKey(model.provider, model.id),
+        label: model.label,
+        group: showProvider ? { id: model.provider, label: providerName } : undefined,
+        leading: showProvider ? <ProviderIcon provider={model.provider} /> : undefined,
+        keywords: [model.provider, model.id, providerName],
+        active: model.provider === selection?.provider && model.id === selection.modelId,
+        warning:
+          carriesImages && model.rejectsInput("image")
+            ? t("composer.attachImage.unsupported")
+            : undefined,
+        model,
+      };
+    });
+  }, [models, selection, carriesImages, t]);
 
   const selectionUnlisted =
     selection &&
@@ -231,18 +174,19 @@ export function ModelPicker() {
   return (
     <RankedCatalogPicker
       popupRef={popup.popupRef}
-      onOpenChange={(open) => {
-        if (open) setRecent(useRecentModelsStore.getState().recent);
-        popup.onOpenChange(open);
-      }}
+      onOpenChange={popup.onOpenChange}
       finalFocus={popup.finalFocus}
-      groups={groups}
-      renderDetails={(item) => {
-        const model = modelsByItemId.get(item.id);
-        return model ? modelPickerDetails(model, t) : undefined;
+      items={items}
+      recent={{
+        label: t("composer.model.recent"),
+        ids: recent.map(({ provider, id }) => tupleKey(provider, id)),
       }}
-      detailsText={t("composer.model.details.action")}
-      backLabel={t("composer.model.details.back")}
+      details={{
+        label: ({ label }) => t("composer.model.details", { model: label }),
+        title: t("composer.model.details.action"),
+        backLabel: t("composer.model.details.back"),
+        render: ({ model }) => modelPickerDetails(model, t),
+      }}
       label={switchLabel}
       placeholder={t("composer.model.search.placeholder")}
       emptyLabel={
@@ -262,23 +206,12 @@ export function ModelPicker() {
             </div>
           )}
           {isError ? (
-            <Alert status="warning">
-              <Alert.Indicator />
-              <Alert.Content>
-                <Alert.Description>{t("composer.models.error")}</Alert.Description>
-              </Alert.Content>
-            </Alert>
+            <Notice status="warning">{t("composer.models.error")}</Notice>
           ) : (
             catalog?.failures.map(({ provider, error }) => (
-              <Alert key={provider} status="warning">
-                <Alert.Indicator />
-                <Alert.Content>
-                  <Alert.Description>
-                    {providerDisplayName(provider)} ·{" "}
-                    {failureText(error, t("composer.models.error"))}
-                  </Alert.Description>
-                </Alert.Content>
-              </Alert>
+              <Notice key={provider} status="warning">
+                {providerDisplayName(provider)} · {failureText(error, t("composer.models.error"))}
+              </Notice>
             ))
           )}
         </>
@@ -349,9 +282,7 @@ export function ModelPicker() {
         </>
       }
       clearLabel={t("common.clearSearch")}
-      onSelect={(item) => {
-        const model = modelsByItemId.get(item.id);
-        if (!model) return;
+      onSelect={({ model }) => {
         popup.resumeDraftAfterChoice();
         remember({ provider: model.provider, id: model.id });
         const reasoningEffort = model.reasoningLevelOrDefault(selection?.reasoningEffort);
