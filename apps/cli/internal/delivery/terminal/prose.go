@@ -52,6 +52,11 @@ func (b *promptParagraph) display(width int) []text.Row {
 		lines := b.paragraph.Rows(width)
 		b.rows = make([]text.Row, 0, len(lines))
 		for _, group := range paragraphs(lines) {
+			// A submitted line that fits can keep the layout the author typed.
+			if len(group) == 1 {
+				b.rows = append(b.rows, group[0])
+				continue
+			}
 			b.rows, _ = appendParagraph(b.rows, group, width)
 		}
 	}
