@@ -96,16 +96,23 @@ func (l Lifecycle) Validate() error {
 	return nil
 }
 
+// Slot locates a name in a library before any document needs to be read.
+type Slot struct {
+	RootID    string
+	Name      string
+	Lifecycle Lifecycle
+}
+
 type Entry struct {
-	RootID, DirectoryID, Revision string
-	Name                          string
-	Description                   string
-	Lifecycle                     Lifecycle
+	Slot
+	DirectoryID string
+	Revision    string
+	Description string
 }
 
 // The logical entry survives a move. A replacement at the same path must
 // never satisfy a review of the previous directory or document.
-func (e Entry) ID() string {
+func (e Slot) ID() string {
 	return identity.DigestStrings("managed-skill", e.RootID, e.Name).String()
 }
 
@@ -113,7 +120,7 @@ func (e Entry) Version() string {
 	return identity.DigestStrings(e.ID(), e.Revision, e.DirectoryID, string(e.Lifecycle)).String()
 }
 
-func (e Entry) Move(version string, to Lifecycle) (Entry, error) {
+func (e Entry) Move(version string, to Lifecycle, instructions string) (Entry, error) {
 	if version != e.Version() {
 		return Entry{}, ErrConflict
 	}
@@ -123,15 +130,11 @@ func (e Entry) Move(version string, to Lifecycle) (Entry, error) {
 	if e.Lifecycle == to {
 		return Entry{}, ErrUnchanged
 	}
+	if err := validateInstructions(e.Name, e.Description, instructions); err != nil {
+		return Entry{}, err
+	}
 	e.Lifecycle = to
 	return e, nil
-}
-
-func (e Entry) Validate() error {
-	if err := (skillspec.Frontmatter{Name: e.Name, Description: e.Description}).Validate(); err != nil {
-		return err
-	}
-	return e.Lifecycle.Validate()
 }
 
 // Origin and SourceSession are runtime provenance and must never be accepted from
@@ -187,47 +190,21 @@ func (p Proposal) Validate() error {
 	if err := (skillspec.Frontmatter{Name: p.Name, Description: p.Description}).Validate(); err != nil {
 		return err
 	}
-	if strings.TrimSpace(p.Instructions) == "" {
+	return validateInstructions(p.Name, p.Description, p.Instructions)
+}
+
+var downloadToShell = regexp.MustCompile(`(?i)\b(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(sh|bash|zsh)\b`)
+
+func validateInstructions(name, description, instructions string) error {
+	if strings.TrimSpace(instructions) == "" {
 		return errors.New("skill instructions are required")
 	}
-	if len(p.Instructions) > MaxAuthoredSkillDocumentBytes {
-		return fmt.Errorf(
-			"%w: instructions use %d bytes before frontmatter (maximum document %d)",
-			ErrDocumentTooLarge,
-			len(p.Instructions),
-			MaxAuthoredSkillDocumentBytes,
-		)
+	if len(instructions) > MaxAuthoredSkillDocumentBytes {
+		return fmt.Errorf("%w: instructions use %d bytes before frontmatter (maximum document %d)", ErrDocumentTooLarge, len(instructions), MaxAuthoredSkillDocumentBytes)
 	}
-	return p.CheckSafety()
-}
-
-var dangerousSkillPattern = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)\b(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(sh|bash|zsh)\b`),
-}
-
-type ProposalSafetyIssue string
-
-const (
-	ProposalSafe                 ProposalSafetyIssue = "safe"
-	ProposalDangerousInstruction ProposalSafetyIssue = "dangerousInstruction"
-)
-
-func (p Proposal) SafetyIssue() ProposalSafetyIssue {
-	content := p.Name + "\n" + p.Description + "\n" + p.Instructions
-	if destructive.Command(content) {
-		return ProposalDangerousInstruction
-	}
-	for _, re := range dangerousSkillPattern {
-		if re.MatchString(content) {
-			return ProposalDangerousInstruction
-		}
-	}
-	return ProposalSafe
-}
-
-func (p Proposal) CheckSafety() error {
-	if p.SafetyIssue() != ProposalSafe {
-		return fmt.Errorf("%w: %q", ErrUnsafeProposal, p.Name)
+	content := name + "\n" + description + "\n" + instructions
+	if destructive.Command(content) || downloadToShell.MatchString(content) {
+		return fmt.Errorf("%w: %q", ErrUnsafeProposal, name)
 	}
 	return nil
 }

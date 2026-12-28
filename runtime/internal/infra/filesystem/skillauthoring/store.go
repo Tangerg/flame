@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
@@ -76,6 +75,9 @@ func (s *Store) openRoot() (*os.Root, error) {
 // The directory lease serializes library operations across stores and
 // processes. Waiting for it must remain interruptible.
 func (s *Store) openLeasedRoot(ctx context.Context, operation string) (*os.Root, func(), error) {
+	if err := contextError(ctx, operation); err != nil {
+		return nil, nil, err
+	}
 	root, err := s.openRoot()
 	if err != nil {
 		return nil, nil, err
@@ -121,18 +123,6 @@ func (s *Store) openWritableRoot(ctx context.Context, operation string) (*os.Roo
 
 func archiveDir(name string) string {
 	return filepath.Join(archivedSubdir, name)
-}
-
-func validateSkill(ctx context.Context, name string, content []byte) error {
-	skill, err := skilldocument.Load(ctx, name, content)
-	if err != nil {
-		return fmt.Errorf("skillauthoring: load skill %q: %w", name, err)
-	}
-	if strings.TrimSpace(skill.Instructions) == "" {
-		return fmt.Errorf("skillauthoring: validate skill %q: skill instructions are required", name)
-	}
-	proposal := skills.Proposal{Name: skill.Name, Description: skill.Description, Instructions: skill.Instructions}
-	return proposal.CheckSafety()
 }
 
 func contextError(ctx context.Context, operation string) error {

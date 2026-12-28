@@ -34,9 +34,6 @@ func (u usageRecord) lastActivity() time.Time {
 }
 
 func (s *Store) RecordUse(ctx context.Context, name string, now time.Time) error {
-	if err := contextError(ctx, "record skill use"); err != nil {
-		return err
-	}
 	if !validName(name) {
 		return fmt.Errorf("skillauthoring: invalid skill name %q", name)
 	}
@@ -63,9 +60,6 @@ func (s *Store) RecordUse(ctx context.Context, name string, now time.Time) error
 }
 
 func (s *Store) ArchiveIdle(ctx context.Context, now time.Time, inactiveSince time.Time) ([]string, error) {
-	if err := contextError(ctx, "archive idle skills"); err != nil {
-		return nil, err
-	}
 	root, cleanup, err := s.openWritableRoot(ctx, "archive idle skills")
 	if err != nil {
 		return nil, err

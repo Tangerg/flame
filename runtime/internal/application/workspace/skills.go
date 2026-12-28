@@ -25,8 +25,8 @@ type SkillCatalog interface {
 }
 
 type SkillCurator interface {
-	List(ctx context.Context) ([]skills.Entry, error)
-	Move(ctx context.Context, entry skills.Entry, destination skills.Lifecycle, submission operation.WorkflowSubmission, result []byte) error
+	Managed(ctx context.Context) ([]skills.Entry, error)
+	Move(ctx context.Context, id, version string, to skills.Lifecycle, submission operation.WorkflowSubmission, encode func(skills.Entry) ([]byte, error)) error
 	ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error
 	RecoverPendingMove(ctx context.Context) error
 }
@@ -64,7 +64,7 @@ func (r SkillReview) Validate() error {
 
 type Skills struct {
 	SkillCatalog
-	curator SkillCurator
+	SkillCurator
 	skillProposals
 }
 
@@ -82,67 +82,8 @@ func NewSkills(catalog SkillCatalog, curator SkillCurator, proposals skillPropos
 		}
 	}
 	return &Skills{
-		SkillCatalog: catalog, curator: curator, skillProposals: proposals,
+		SkillCatalog: catalog, SkillCurator: curator, skillProposals: proposals,
 	}, nil
-}
-
-func (s *Skills) Managed(ctx context.Context) ([]skills.Entry, error) {
-	entries, err := s.curator.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(entries) > skills.MaxSkillsPerSource {
-		return nil, fmt.Errorf("%w: managed catalog contains %d Skills", skills.ErrLibraryCapacity, len(entries))
-	}
-	for index, entry := range entries {
-		if err := entry.Validate(); err != nil {
-			return nil, fmt.Errorf("workspace: managed Skill %d is invalid: %w", index+1, err)
-		}
-	}
-	slices.SortFunc(entries, func(first, second skills.Entry) int {
-		return cmp.Or(
-			cmp.Compare(string(first.Lifecycle), string(second.Lifecycle)),
-			cmp.Compare(first.Name, second.Name),
-		)
-	})
-	seen := make(map[string]struct{}, len(entries))
-	for _, entry := range entries {
-		if _, duplicate := seen[entry.Name]; duplicate {
-			return nil, fmt.Errorf("workspace: managed Skill catalog repeats name %q", entry.Name)
-		}
-		seen[entry.Name] = struct{}{}
-	}
-	return entries, nil
-}
-
-func (s *Skills) Move(ctx context.Context, id, version string, destination skills.Lifecycle, submission operation.WorkflowSubmission, encode func(skills.Entry) ([]byte, error)) error {
-	entries, err := s.Managed(ctx)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if entry.ID() != id {
-			continue
-		}
-		next, err := entry.Move(version, destination)
-		if err != nil {
-			return err
-		}
-		result, err := encode(next)
-		if err != nil {
-			return err
-		}
-		return s.curator.Move(ctx, entry, destination, submission, result)
-	}
-	return skills.ErrNotFound
-}
-
-func (s *Skills) ResumeMove(ctx context.Context, receipt operation.ReplayClaim) error {
-	return s.curator.ResumeMove(ctx, receipt)
-}
-
-func (s *Skills) RecoverPendingMove(ctx context.Context) error {
-	return s.curator.RecoverPendingMove(ctx)
 }
 
 func (s *Skills) SubmitProposal(ctx context.Context, location session.Workspace, proposal skills.Proposal) (skills.ProposalRef, error) {

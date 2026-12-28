@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
@@ -32,34 +33,36 @@ type MoveJournal interface {
 
 var errUserLifecycleRequired = errors.New("skillauthoring: lifecycle commands require the personal library")
 
-func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycle, submission operation.WorkflowSubmission, result []byte) error {
-	name := entry.Name
+func (s *Store) Move(ctx context.Context, id, version string, to skills.Lifecycle, submission operation.WorkflowSubmission, encode func(skills.Entry) ([]byte, error)) error {
 	if s.moves == nil {
 		return errUserLifecycleRequired
-	}
-	if err := skills.ValidateName(name); err != nil {
-		return err
-	}
-	if err := to.Validate(); err != nil {
-		return err
 	}
 	root, release, err := s.openWritableRoot(ctx, "move skill")
 	if err != nil {
 		return err
 	}
 	defer release()
-	source, destination := movePaths(name, to)
-	directory, revision, err := readMoveSource(ctx, root, name, source)
+	slots, err := managedSlots(root)
 	if err != nil {
 		return err
 	}
-	rootID, err := directoryid.OfRoot(root)
+	at := slices.IndexFunc(slots, func(slot skills.Slot) bool { return slot.ID() == id })
+	if at < 0 {
+		return skills.ErrNotFound
+	}
+	entry, instructions, err := readEntry(ctx, root, slots[at])
 	if err != nil {
 		return err
 	}
-	if rootID != entry.RootID || revision != entry.Revision || directory != entry.DirectoryID {
-		return skills.ErrConflict
+	next, err := entry.Move(version, to, instructions)
+	if err != nil {
+		return err
 	}
+	result, err := encode(next)
+	if err != nil {
+		return err
+	}
+	_, destination := movePaths(entry.Name, next.Lifecycle)
 	if err := requireVacantDirectory(root, destination); err != nil {
 		return err
 	}
@@ -68,7 +71,8 @@ func (s *Store) Move(ctx context.Context, entry skills.Entry, to skills.Lifecycl
 		return err
 	}
 	move := LifecycleMove{
-		RootID: rootID, Name: name, Destination: to, DirectoryID: directory, DocumentRevision: revision,
+		RootID: entry.RootID, Name: entry.Name, Destination: next.Lifecycle,
+		DirectoryID: entry.DirectoryID, DocumentRevision: entry.Revision,
 		Receipt: submission.Receipt, Result: result,
 	}
 	if err := s.moves.Prepare(ctx, move); err != nil {
@@ -138,27 +142,6 @@ func movePaths(name string, to skills.Lifecycle) (string, string) {
 		return archived, active
 	}
 	return active, archived
-}
-
-func readMoveSource(ctx context.Context, root *os.Root, name, source string) (string, string, error) {
-	directory, err := moveDirectoryID(root, source)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", "", fmt.Errorf("%w: %q", skills.ErrNotFound, name)
-	}
-	if err != nil {
-		return "", "", err
-	}
-	content, found, err := readSkill(ctx, root, source)
-	if err != nil {
-		return "", "", err
-	}
-	if !found {
-		return "", "", fmt.Errorf("%w: %q", skills.ErrNotFound, name)
-	}
-	if err := validateSkill(ctx, name, content); err != nil {
-		return "", "", err
-	}
-	return directory, digestDocument(content, true), nil
 }
 
 func (s *Store) completeMove(ctx context.Context, root *os.Root, move LifecycleMove, usage map[string]usageRecord) (refusal, pendingErr error) {

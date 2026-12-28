@@ -197,6 +197,25 @@ func TestSkillMoveRequiresCallerIdentity(t *testing.T) {
 	}
 }
 
+func TestSkillMoveReadsOnlyTheReviewedDocument(t *testing.T) {
+	home := disttest.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	library := filepath.Join(home, "skills")
+	source := filepath.Join(library, skillMoveCrashName)
+	destination := filepath.Join(library, "_archive", skillMoveCrashName)
+	writeSkillMoveFixture(t, source, skillMoveCrashResource)
+	r := restartAfterSkillMove(t)
+	request := skillMoveQuery(r, skillMoveCrashName, protocol.SkillArchived)
+	if err := os.MkdirAll(filepath.Join(library, "other", skills.SkillFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	result := callSkillMove(t.Context(), r, request, skillMoveCrashKey)
+	if result.Failure != nil {
+		t.Fatalf("an unrelated document blocked the archive: %v", result.Failure)
+	}
+	assertSkillMoveLocation(t, destination, source, skillMoveCrashResource)
+}
+
 func TestSkillMoveSettlesOnlyItsOriginalRequest(t *testing.T) {
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
