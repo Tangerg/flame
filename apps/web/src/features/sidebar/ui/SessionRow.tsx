@@ -1,26 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, useLayoutEffect, useRef } from "react";
-import { motion } from "motion/react";
-import { NavRow, formatClock, formatDay, formatRelative, isConcealed } from "@flame/ui";
+import { useId, useRef } from "react";
+import { NavRow, formatClock, formatDay, formatRelative } from "@flame/ui";
 import { Icon, type IconName } from "@/ui/index";
-import { useMotion } from "@/lib/motion";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { sessionSignal, type WorkSession } from "@/features/navigation/public/workIndex";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
-import { color, leading, space, surface, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { color, leading, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { SIGNAL_LABEL, WorkMark } from "./WorkMark";
 
-// Base UI marks the row for its context menu, and the More button for its own.
-const MENU_OPEN = ":is([data-popup-open], :has([aria-haspopup][aria-expanded=true]))" as const;
-
 const sr = stylex.create({
-  host: {
-    position: "relative",
-    userSelect: "none",
-    "--row-ink": { default: null, [MENU_OPEN]: color.foreground },
-    "--row-fill": { default: null, [MENU_OPEN]: surface.navHover },
-  },
   card: {
     display: "grid",
     inlineSize: "calc(var(--spacing) * 64)",
@@ -59,42 +48,13 @@ interface Props {
   note?: string;
   active: boolean;
   indented?: boolean;
-  /** Identifies the order of the list, so a row slides only when activity moves it. */
-  order: string;
   onSelect: (id: string) => void;
 }
 
-export function SessionRow({
-  session,
-  detail,
-  note,
-  active,
-  indented = false,
-  order,
-  onSelect,
-}: Props) {
-  const hostRef = useRef<HTMLDivElement>(null);
+export function SessionRow({ session, detail, note, active, indented = false, onSelect }: Props) {
   const rowRef = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const host = hostRef.current;
-    const index = host?.closest('[data-slot="work-index"]');
-    if (!host || !index) return;
-    const doc = host.ownerDocument;
-    return () => {
-      if (!host.contains(doc.activeElement)) return;
-      // Pinning can replace the focused row with the same Session in another section.
-      queueMicrotask(() => {
-        if (host.isConnected || !index.isConnected || doc.activeElement !== doc.body) return;
-        const rows = index.querySelectorAll<HTMLButtonElement>(
-          `[data-work-session="${CSS.escape(session.id)}"]`,
-        );
-        [...rows].find((row) => !isConcealed(row))?.focus();
-      });
-    };
-  }, [session.id]);
   const t = useT();
   const locale = useLocale();
-  const { disclosureTransition } = useMotion();
   const description = useId();
   const signal = sessionSignal(session);
   const status = signal && t(SIGNAL_LABEL[signal]);
@@ -109,15 +69,7 @@ export function SessionRow({
       displayName={name}
       finalFocus={rowRef}
       renderTarget={(more) => (
-        <motion.div
-          ref={hostRef}
-          layout="position"
-          layoutDependency={order}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={disclosureTransition}
-          {...stylex.props(sr.host)}
-        >
+        <div>
           <NavRow
             ref={rowRef}
             data-work-session={indented ? undefined : session.id}
@@ -158,7 +110,7 @@ export function SessionRow({
           <span id={description} hidden>
             {[project, session.workspace.path, time].filter(Boolean).join(" — ")}
           </span>
-        </motion.div>
+        </div>
       )}
     />
   );

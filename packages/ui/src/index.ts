@@ -261,6 +261,7 @@ export {
 } from "./conversation";
 export { SentMessage, revealMessageFold } from "./sent-message";
 export { ArrivingText } from "./arriving-text";
+export { NavList, type NavListProps } from "./nav-list";
 export { NavGroup, type NavGroupProps } from "./nav-group";
 export { NavRow, type NavRowProps } from "./nav-row";
 export type { NavAction, NavToggle } from "./nav-controls";

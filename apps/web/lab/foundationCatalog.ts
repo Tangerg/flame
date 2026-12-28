@@ -1763,6 +1763,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationViews").then((module) => ({ default: module.ViewMenuExample })),
   },
   {
+    id: "nav-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "NavList", "zh-CN": "导航列表 NavList" },
+    summary: {
+      en: "Keep the current entry visible, reorder notes and move them between lists.",
+      "zh-CN": "折叠时保留当前项，调整顺序，或将条目移到另一个列表。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/nav-list.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.collapsed, views.branches, views.movable],
+    load: () =>
+      import("./foundationNavRows").then((module) => ({ default: module.NavListExample })),
+  },
+  {
     id: "nav-row",
     kind: "component",
     panel: "foundation",

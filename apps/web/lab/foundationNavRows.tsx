@@ -1,7 +1,16 @@
-import { FileText, Folder, Plus } from "@flame/icons/react";
+import { FileText, Folder, Pin, PinOff, Plus } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
-import { ArrivingText, Button, HoverTrack, NavGroup, NavRow, vocab } from "@flame/ui";
+import {
+  ArrivingText,
+  Button,
+  HoverTrack,
+  MoreMenu,
+  NavGroup,
+  NavList,
+  NavRow,
+  vocab,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
@@ -146,5 +155,99 @@ export function ArrivingTextExample({ locale, observe }: LabExampleProps) {
         {copy.navRename}
       </Button>
     </div>
+  );
+}
+
+export function NavListExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const movable = variant === views.movable.id;
+  const indent = variant === views.branches.id ? "nested" : "none";
+  const names = [
+    ...notes(locale),
+    copy.glanceGangway,
+    copy.glanceRails,
+    copy.glanceBuoy,
+    copy.glanceSandbar,
+    copy.glanceLight,
+  ];
+  const [order, setOrder] = useState(() => names.map((_, i) => String(i)));
+  const [pinned, setPinned] = useState<readonly string[]>(["0"]);
+  const [selected, select] = useState("6");
+  const [pinnedOpen, showPinned] = useState(true);
+  const [recentOpen, showRecent] = useState(true);
+
+  const list = (fixed: boolean) => {
+    const rows = order
+      .filter((id) => !movable || pinned.includes(id) === fixed)
+      .map((id) => ({ id, name: names[Number(id)]! }));
+    if (!rows.length) return null;
+    return (
+      <NavList
+        items={rows}
+        currentId={selected}
+        initial={3}
+        indent={indent}
+        moreLabel={copy.moreText}
+        lessLabel={copy.lessText}
+      >
+        {({ id, name }) => (
+          <NavRow
+            icon={fixed ? Pin : undefined}
+            indent={indent}
+            active={selected === id}
+            aria-current={selected === id ? "page" : undefined}
+            onClick={() => {
+              select(id);
+              observe("select", name);
+            }}
+            action={
+              movable && (
+                <MoreMenu label={copy.navOptions.replace("{name}", name)}>
+                  <MoreMenu.Item
+                    icon={fixed ? PinOff : Pin}
+                    label={(fixed ? copy.navUnpin : copy.glancePin).replace("{name}", name)}
+                    onClick={() => {
+                      setPinned(fixed ? pinned.filter((item) => item !== id) : [id, ...pinned]);
+                      if (fixed) showRecent(true);
+                      else showPinned(true);
+                      setOrder([id, ...order.filter((item) => item !== id)]);
+                      observe(fixed ? "unpin" : "pin", name);
+                    }}
+                  />
+                  {rows.length > 1 && (
+                    <MoreMenu.Item
+                      label={rows[0]?.id === id ? copy.navToEnd : copy.navToTop}
+                      onClick={() => {
+                        const rest = order.filter((item) => item !== id);
+                        setOrder(rows[0]?.id === id ? [...rest, id] : [id, ...rest]);
+                        observe("move", name);
+                      }}
+                    />
+                  )}
+                </MoreMenu>
+              )
+            }
+          >
+            {name}
+          </NavRow>
+        )}
+      </NavList>
+    );
+  };
+  return (
+    <HoverTrack styles={vocab.column}>
+      {movable ? (
+        <>
+          <NavGroup label={copy.tabPinned} open={pinnedOpen} onOpenChange={showPinned}>
+            {list(true)}
+          </NavGroup>
+          <NavGroup label={copy.recentNotes} open={recentOpen} onOpenChange={showRecent}>
+            {list(false)}
+          </NavGroup>
+        </>
+      ) : (
+        list(false)
+      )}
+    </HoverTrack>
   );
 }

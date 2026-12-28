@@ -127,6 +127,7 @@ promise settles.
 | Hold the place of what is being read                 | `SkeletonForm`, `SkeletonList`, `SkeletonText`, `TranscriptLoading`, or shapes in one `SkeletonGroup` | The words read aloud, and showing the last value instead once there is one              |
 | Arrange icons or custom visuals                      | `TileGrid` with a `Tile` per item, `unframed` for artwork that stands on its own                      | Visual, caption and commands                                                            |
 | Browse thumbnails and save originals                 | `ImageGrid`                                                                                           | Image IDs, alt text, preview labels and an optional download operation                  |
+| Keep a short navigation list current                 | `NavList` with `NavRow`                                                                               | Stable IDs, current ID, initial row count and labels to expand or collapse              |
 | Browse a compact navigation list                     | `NavGroup` and `NavRow`                                                                               | Open groups, active destination, optional preview and independent actions               |
 | Navigate to a record                                 | `RecordEntry`                                                                                         | Destination, history and sibling actions                                                |
 | Read a record in place                               | `ListRow` with a `RecordDisclosure`                                                                   | Expanded content and any retained editor state                                          |
@@ -566,6 +567,17 @@ from `onMove` when the order changes, or `null` if it stays the same.
 The menu, pointer and keyboard use the same zero-based positions. Tab from
 the selected view to its grip. Space lifts or drops it, the arrow keys
 move it and Escape restores the previous order and scroll position.
+
+Use `NavList` when the first few destinations are usually enough.
+Render one `NavRow` per item. Give each item a stable string `id` and
+the list a `currentId`. A row outside the first `initial` entries stays
+visible while it is current or in use. Put `aria-current` on the row
+that represents the current page, even when the same item also appears
+in another group.
+
+Show more takes focus to the first additional row. Collapsing keeps the
+control available in its new position. Wrap related lists in the same
+`HoverTrack` so focus can follow an item that moves between groups.
 
 Use `NavRow` for a destination in a navigation list. Give the current page
 `aria-current="page"`. An active ancestor can share its appearance via

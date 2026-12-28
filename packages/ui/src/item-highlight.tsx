@@ -42,6 +42,7 @@ export function HoverTrack({
   return (
     <Ctx value={track}>
       <div
+        data-slot="hover-track"
         {...stylex.props(host.boxless, styles)}
         onPointerLeave={() => setHovered(null)}
       >
