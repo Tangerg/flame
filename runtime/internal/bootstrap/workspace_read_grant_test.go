@@ -64,6 +64,7 @@ func TestWorkspaceReadGrantBindsDiscoveryFilesAndContent(t *testing.T) {
 	for _, locator := range []protocol.Locator{
 		{Kind: protocol.LocatorHostPath, Path: private},
 		{Kind: protocol.LocatorRoot, RootID: privateID},
+		{Kind: protocol.LocatorRepository, RootID: access.DefaultWorkspaceID},
 		{Kind: protocol.LocatorRoot, RootID: access.DefaultWorkspaceID, Path: ".."},
 	} {
 		if _, err := reader.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: locator}); !errors.Is(err, protocol.ErrPathForbidden) {

@@ -44,15 +44,18 @@ already started one, refresh to see its title. If the reply to creation
 is lost, check the original command before opening the resulting session.
 
 Creation opens a dialog whose source field starts at the root of the selected
-repository. The Runtime refuses a subfolder or a task worktree as a source.
+checkout. An explicit source must be a checkout root, including when starting
+from another task worktree.
 The reply arrives after setup ends. Closing the dialog leaves the creation
 running and the list reports it. The new worktree opens as a page when the
 dialog is still there to receive it.
 
 `tasks.list` pages trees by `sourceId`, `workspaceId` and `taskId`. Filters
 are exact and intersect. `sources` contains the recorded source workspaces.
-The SDK resolves the current source and follows catalog pages. A released
-tree remains addressable by ID and is absent from the active list.
+Pass the bound `workspaceId` to `readTaskCatalog` independently of the optional
+`filter` (`"all"` or `{ sourceId }`). The SDK resolves the current source, including
+from a checkout subdirectory, and follows the filtered catalog pages.
+A released tree remains addressable by ID and is absent from the active list.
 
 `tasks.create` pins the source ID, checkout revision and requested base.
 Setup runs only with an eligible caller and available local sandbox. A

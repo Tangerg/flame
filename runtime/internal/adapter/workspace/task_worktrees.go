@@ -116,10 +116,10 @@ func (b *TaskWorktrees) List(ctx context.Context, filter work.TaskFilter) (work.
 	if err != nil {
 		return work.TaskCatalog{}, err
 	}
-	var catalog work.TaskCatalog
+	catalog := work.TaskCatalog{SourceIDs: make(map[string]struct{})}
 	for _, record := range records {
 		if record.State != work.Released || record.ID == filter.TaskID || record.WorkspaceID == filter.WorkspaceID && filter.WorkspaceID != "" {
-			catalog.Sources = append(catalog.Sources, record.SourceID)
+			catalog.SourceIDs[record.SourceID] = struct{}{}
 		}
 		if filter.TaskID != "" && record.ID != filter.TaskID ||
 			filter.SourceID != "" && record.SourceID != filter.SourceID ||

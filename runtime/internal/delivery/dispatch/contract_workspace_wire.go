@@ -20,6 +20,7 @@ func registerWorkspaceConditions(s *Shapes) {
 		{Tag: string(protocol.LocatorDefault)},
 		{Tag: string(protocol.LocatorHostPath), Required: []string{"path"}},
 		{Tag: string(protocol.LocatorRoot), Required: []string{"rootId"}, Optional: []string{"path"}},
+		{Tag: string(protocol.LocatorRepository), Required: []string{"rootId"}},
 	}})
 
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ReadFileRequest](), Rules: []ConditionalRule{
@@ -63,6 +64,7 @@ func registerWorkspaceValues(s *Shapes) {
 	nonEmpty[protocol.CreateTaskRequest](s, "sourceId", "revision", "base")
 	nonEmpty[protocol.HandoffRequest](s, "digest")
 	nonEmpty[protocol.WorkspaceRequest](s, "workspaceId")
+	nonEmpty[protocol.Locator](s, "rootId")
 	nonEmpty[protocol.ListChangesRequest](s, "workspaceId")
 	nonEmpty[protocol.GetDiffRequest](s, "workspaceId")
 	nonEmpty[protocol.Comparison](s, "workspaceId", "repositoryId", "revision", "indexDigest")

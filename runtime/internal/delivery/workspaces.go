@@ -17,26 +17,21 @@ func (e *Endpoint) CaptureRoots(paths []string) (*operation.ReadGrant, error) {
 
 func (s *handler) ResolveWorkspace(ctx context.Context, in protocol.ResolveWorkspaceRequest) (*protocol.Workspace, error) {
 	locator := in.Locator
+	var resolved workspaceapp.Summary
+	var err error
 	switch locator.Kind {
-	case protocol.LocatorDefault:
-		if locator.RootID != "" || locator.Path != "" {
-			return nil, protocol.ErrInvalidParams
-		}
+	case protocol.LocatorDefault, protocol.LocatorRoot:
+		resolved, err = s.WorkspaceDiscovery.ResolveRoot(ctx, locator.RootID, locator.Path)
 	case protocol.LocatorHostPath:
-		if locator.RootID != "" {
-			return nil, protocol.ErrInvalidParams
-		}
 		if !filepath.IsAbs(locator.Path) {
 			return nil, protocol.NewFailure(protocol.ErrWorkspaceUnavailable, "the path has to be absolute")
 		}
-	case protocol.LocatorRoot:
-		if locator.RootID == "" {
-			return nil, protocol.ErrInvalidParams
-		}
+		resolved, err = s.WorkspaceDiscovery.ResolveHostPath(ctx, locator.Path)
+	case protocol.LocatorRepository:
+		resolved, err = s.WorkspaceDiscovery.ResolveRepository(ctx, locator.RootID)
 	default:
 		return nil, protocol.ErrInvalidParams
 	}
-	resolved, err := s.WorkspaceDiscovery.Resolve(ctx, locator.RootID, locator.Path)
 	if err != nil {
 		return nil, wireWorkspaceError(err)
 	}

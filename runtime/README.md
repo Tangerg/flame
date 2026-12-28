@@ -734,8 +734,11 @@ resolved path and SHA-256 of the entire source, including for range reads.
 
 `workspaces.resolve` accepts a `locator` with kind `default`, `hostPath` for
 an absolute host path, or `root` with a previously authorized `rootId` and an
-optional relative path. It never creates a directory. Keep the returned `id`
-as the binding. A new occupant at the same path has a different identity.
+optional relative path. Use `repository` with a `rootId` to bind the Git
+checkout containing that directory, even if only a subdirectory has been
+opened. Directory read grants cannot resolve ancestors. Resolution never
+creates a directory. Keep the returned `id` as the binding. A new occupant
+at the same path has a different identity.
 `workspaces.list` orders bound directories by the most recent committed
 Session activity. Filter by `projectId` or look up a specific `workspaceId`.
 

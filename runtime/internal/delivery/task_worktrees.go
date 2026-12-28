@@ -120,27 +120,13 @@ func (s *handler) ListTasks(ctx context.Context, in protocol.ListTasksRequest) (
 	if err != nil {
 		return nil, taskWorktreeError(err)
 	}
-	sources := make([]protocol.Workspace, 0)
-	seen := make(map[string]bool)
-	addSource := func(id string) error {
-		if id == "" || seen[id] {
-			return nil
-		}
+	sources := make([]protocol.Workspace, 0, len(catalog.SourceIDs))
+	for id := range catalog.SourceIDs {
 		page, err := s.ListWorkspaces(ctx, protocol.ListWorkspacesRequest{WorkspaceID: id})
 		if err != nil {
-			return err
-		}
-		sources = append(sources, page.Data...)
-		seen[id] = true
-		return nil
-	}
-	if err := addSource(in.SourceID); err != nil {
-		return nil, err
-	}
-	for _, id := range catalog.Sources {
-		if err := addSource(id); err != nil {
 			return nil, err
 		}
+		sources = append(sources, page.Data...)
 	}
 	slices.SortFunc(sources, func(a, b protocol.Workspace) int {
 		if n := strings.Compare(a.Root.HostPath, b.Root.HostPath); n != 0 {

@@ -2505,7 +2505,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     object({
       kind: ref(() => CHECKS.LocatorKind),
       path: text(),
-      rootId: text(),
+      rootId: allOf([text(), minLength(1)]),
     }, []),
     oneOf([
       fields({
@@ -2520,9 +2520,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       fields({
         kind: literal("root"),
       }, ["kind", "rootId"]),
+      fields({
+        kind: literal("repository"),
+        path: absent(),
+      }, ["kind", "rootId"]),
     ]),
   ]),
-  LocatorKind: enumOf(["default", "hostPath", "root"]),
+  LocatorKind: enumOf(["default", "hostPath", "root", "repository"]),
   LookupState: enumOf(["absent", "processing", "rejected", "accepted", "retired", "expired"]),
   LossReason: enumOf(["restart", "isolatedWorkspace", "workspaceUnavailable", "otherBuild", "waitingStateUnavailable", "configurationChanged", "unresolvedEffects", "unresolvedModelCall"]),
   MCPAuthDetail: allOf([

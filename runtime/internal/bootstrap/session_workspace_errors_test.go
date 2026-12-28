@@ -194,6 +194,7 @@ func TestWorkspaceIdentityRequiresTheOriginalDirectoryAfterRestart(t *testing.T)
 	}
 	r.mustFail(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: sub.ID}}, fixtureCommandKey("refuse-replacement"), protocol.ErrWorkspaceUnavailable)
 	r.mustFail(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRoot, RootID: sub.ID}}, "", protocol.ErrPathForbidden)
+	r.mustFail(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorRepository, RootID: sub.ID}}, "", protocol.ErrPathForbidden)
 	detached := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{SessionID: created.ID, Version: created.Version, WorkspaceID: protocol.Clear[string]()}, fixtureCommandKey("detach-workspace")).(*protocol.Session)
 	if detached.WorkspaceID != "" || detached.Version == created.Version {
 		t.Fatalf("detached session = %+v", detached)

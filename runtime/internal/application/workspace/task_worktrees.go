@@ -66,8 +66,8 @@ type TaskWorktreeSetup struct {
 }
 
 type TaskCatalog struct {
-	Tasks   []TaskWorktree
-	Sources []string
+	Tasks     []TaskWorktree
+	SourceIDs map[string]struct{}
 }
 type TaskFilter struct{ SourceID, WorkspaceID, TaskID string }
 

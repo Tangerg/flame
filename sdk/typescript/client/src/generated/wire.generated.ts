@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.3f5ab4a58f1a2e5500415b877d84e1a586c2fdedf143bb2c55c8ccdd3eef03cb";
+export const PROTOCOL_VERSION = "flame.rpc.b6efe770efb2efe9d7c4698dff8547aaaba86ef5e2e5d3814c55e65d6d70f9b3";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -1705,9 +1705,10 @@ export interface LivenessStatus {
 export type Locator =
   | { kind: "default" }
   | { kind: "hostPath"; path: string }
-  | { kind: "root"; path?: string; rootId: string };
+  | { kind: "root"; path?: string; rootId: string }
+  | { kind: "repository"; rootId: string };
 
-export type LocatorKind = "default" | "hostPath" | "root";
+export type LocatorKind = "default" | "hostPath" | "root" | "repository";
 
 export type LookupState = "absent" | "processing" | "rejected" | "accepted" | "retired" | "expired";
 
@@ -3750,7 +3751,7 @@ export const WIRE_ENUMS = {
   ItemKind: ["user", "assistant", "tool", "question", "planReview", "compaction"],
   ItemOrder: ["asc", "desc"],
   ItemState: ["open", "settled", "failed", "canceled"],
-  LocatorKind: ["default", "hostPath", "root"],
+  LocatorKind: ["default", "hostPath", "root", "repository"],
   LookupState: ["absent", "processing", "rejected", "accepted", "retired", "expired"],
   LossReason: ["restart", "isolatedWorkspace", "workspaceUnavailable", "otherBuild", "waitingStateUnavailable", "configurationChanged", "unresolvedEffects", "unresolvedModelCall"],
   MCPAuthorizationState: ["pending", "authorizing", "connected", "denied", "expired", "failed", "canceled"],

@@ -643,7 +643,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     try {
       const task = await client.tasks.create(await taskOpening(fixture, source));
       const workspaceId = task.workspaceId!;
-      const scope = { sourceId: task.sourceId };
+      const scope = { workspaceId: fixture.workspaceId, filter: { sourceId: task.sourceId } };
       try {
         const first = await startOrResumeSession(client.sessions, { workspaceId }, signal);
         if (first.state !== "unknown") throw new Error("Expected to lose the creation receipt");
@@ -702,6 +702,54 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     }
   }, 30_000);
 
+  it("keeps the current repository when restoring another worktree filter from a subdirectory", async () => {
+    const home = join(fixture.root, "home-source");
+    const nested = join(home, "nested");
+    const other = join(fixture.root, "other-source");
+    await mkdir(nested, { recursive: true });
+    await mkdir(other);
+    for (const path of [home, other]) {
+      const git = gitIn(path);
+      await git("init", "--quiet", "--template=");
+      await git("commit", "--quiet", "--allow-empty", "-m", "initial");
+    }
+
+    const workspaceId = await fixture.resolveWorkspaceId(nested);
+    const installed = await fixture.packageNamed("flame.task-worktrees");
+    const component = installed.release.components.find((entry) => entry.id === "tasks")!;
+    const panel = await openComponentRealm(
+      fixture,
+      { ...releaseID(installed), componentId: component.id, path: component.entry },
+      { scope: "workspace", workspaceId },
+    );
+    const { client } = panel;
+    const signal = new AbortController().signal;
+    try {
+      const task = await client.tasks.create(await taskOpening(fixture, other));
+      const elsewhere = { workspaceId, filter: { sourceId: task.sourceId } };
+      try {
+        const restored = await readWorktrees(client, elsewhere, signal);
+        expect(restored.items.map(({ task }) => task.id)).toEqual([task.id]);
+        const homeId = await fixture.resolveWorkspaceId(home);
+        expect(restored.current?.id).toBe(homeId);
+        expect(restored.sources.map(({ id }) => id).sort()).toEqual([homeId, task.sourceId].sort());
+        const all = await readWorktrees(client, { workspaceId, filter: "all" }, signal);
+        expect(all.current?.id).toBe(homeId);
+        expect(all.items.map(({ task }) => task.id)).toEqual([task.id]);
+        expect((await readWorktrees(client, { workspaceId }, signal)).items).toEqual([]);
+        const checkout = await readWorktrees(client, { workspaceId: task.workspaceId! }, signal);
+        expect(checkout.current?.id).toBe(task.sourceId);
+      } finally {
+        await client.tasks.release(taskKey(task));
+      }
+      const emptied = await readWorktrees(client, elsewhere, signal);
+      expect(emptied.items).toEqual([]);
+      expect(emptied.sources.map(({ id }) => id)).toContain(task.sourceId);
+    } finally {
+      await panel.close();
+    }
+  }, 30_000);
+
   it("scopes the task worktree catalog before inspecting checkouts", async () => {
     const source = join(fixture.root, "catalog-source");
     const nested = join(source, "nested");
@@ -741,9 +789,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       await expect(tasks.list({ taskId: selected.id })).resolves.toEqual(expected);
       await expect(tasks.list({ workspaceId: selected.workspaceId })).resolves.toEqual(expected);
       await expect(tasks.list({ sourceId: selected.sourceId })).resolves.toEqual(expected);
-      await expect(
-        tasks.list({ workspaceId: await fixture.resolveWorkspaceId(plainFolder) }),
-      ).resolves.toEqual({ sources, items: [] });
+      const workspaceId = await fixture.resolveWorkspaceId(plainFolder);
+      await expect(tasks.list({ sourceId: workspaceId })).resolves.toEqual({ sources, items: [] });
+      const plain = await readWorktrees(
+        fixture.client,
+        { workspaceId },
+        new AbortController().signal,
+      );
+      expect(plain.items).toEqual([]);
+      expect(plain.current).toBeUndefined();
+      expect(plain.sources).toEqual(sources);
     } finally {
       await writeFile(marker, originalMarker);
       await tasks.release(taskKey(other));
