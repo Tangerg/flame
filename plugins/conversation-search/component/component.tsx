@@ -5,7 +5,12 @@ import {
   type SessionComponentProps,
   type TranscriptSearchInput,
 } from "@flame/component-sdk";
-import { FindBar, isConcealed, readingRangeLayout } from "@flame/ui";
+import {
+  FindBar,
+  isConcealed,
+  readingRangeLayout,
+  type ReadingRangePosition,
+} from "@flame/ui";
 import {
   useEffect,
   useEffectEvent,
@@ -67,15 +72,22 @@ function Search({
   const { scrollport, requestComplete } = reader;
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
+  const currentRange = search.matches[search.activeIndex]?.range;
+  const readingWitness = useRef<{
+    position?: ReadingRangePosition;
+    frame: number[];
+  }>({ frame: [] });
   useLayoutEffect(
-    () => (open ? requestComplete() : undefined),
+    () =>
+      open
+        ? requestComplete(() => !!readingWitness.current.position)
+        : undefined,
     [open, requestComplete],
   );
   const barRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const openingInput = useRef<ClientCommandInput | undefined>(undefined);
   const focusReturn = useRef<(() => boolean) | null>(null);
-  const readingWitness = useRef({ visible: false, frame: [] as number[] });
 
   const requestOpen = useEffectEvent((initial?: ClientCommandInput) => {
     if (isConcealed(scrollport)) return;
@@ -173,7 +185,9 @@ function Search({
     // Host geometry publication also refreshes ranges; keep a pending reflow's visible witness.
     if (retained < 0 || sameFrame(readingWitness.current.frame, frame)) {
       readingWitness.current = {
-        visible: layout?.isReadable() ?? false,
+        position: layout?.visiblePosition(
+          retained >= 0 ? readingWitness.current.position : undefined,
+        ),
         frame,
       };
     }
@@ -188,8 +202,6 @@ function Search({
     return stop;
   }, [observing, reader]);
 
-  const currentRange = search.matches[search.activeIndex]?.range;
-
   useEffect(() => {
     const bar = barRef.current;
     const scroller = scrollport;
@@ -201,22 +213,24 @@ function Search({
     const onResize = () => {
       if (!live) return;
       const frame = layout.frame();
+      // The observer's initial delivery must not cancel an explicit Find jump.
+      if (sameFrame(readingWitness.current.frame, frame)) return;
       // A keyboard toggle can move focus into the Dock. Preserve a visible
       // hit through layout, but only hold the transcript while Find owns focus.
-      if (
-        readingWitness.current.visible &&
-        bar.contains(document.activeElement)
-      )
-        reader.hold(currentRange.startContainer);
-      if (sameFrame(readingWitness.current.frame, frame)) return;
-      if (readingWitness.current.visible)
-        revealMatch(reader, currentRange, "reflow", false);
+      const { position } = readingWitness.current;
+      if (position) {
+        if (bar.contains(document.activeElement))
+          reader.hold(currentRange.startContainer);
+        revealMatch(reader, currentRange, position, false);
+      }
       readingWitness.current.frame = layout.frame();
     };
     const onScroll = () => {
       // A resize can clamp the scroll position before ResizeObserver runs.
       if (live && sameFrame(readingWitness.current.frame, layout.frame()))
-        readingWitness.current.visible = layout.isReadable();
+        readingWitness.current.position = layout.visiblePosition(
+          readingWitness.current.position,
+        );
     };
     const observer = new ResizeObserver(onResize);
     if (scroller.firstElementChild)
@@ -237,7 +251,7 @@ function Search({
   const reset = () => {
     highlights.clear();
     focusReturn.current = null;
-    readingWitness.current = { visible: false, frame: [] };
+    readingWitness.current = { frame: [] };
     setSearch(EMPTY_SEARCH);
     setOpen(false);
   };
@@ -258,7 +272,7 @@ function Search({
       revealMatch(reader, range, "explicit", reader.prefersAnimatedReveal());
     const layout = range && readingRangeLayout(range, scrollport);
     readingWitness.current = {
-      visible: layout?.isReadable() ?? false,
+      position: layout?.visiblePosition(),
       frame: layout?.frame() ?? [],
     };
   };
@@ -277,6 +291,18 @@ function Search({
   const move = (delta: number) => {
     const { matches, activeIndex } = search;
     if (matches.length === 0) return;
+    // Wrapping the composer can shift the viewport center within the same
+    // line. Stepping to that same hit should leave the page still.
+    if (
+      matches.length === 1 &&
+      currentRange &&
+      readingWitness.current.position
+    ) {
+      const hit = currentRange.getBoundingClientRect();
+      const center =
+        scrollport.getBoundingClientRect().top + scrollport.clientHeight / 2;
+      if (hit.top <= center && hit.bottom >= center) return;
+    }
     const nextIndex = (activeIndex + delta + matches.length) % matches.length;
     setSearch({ ...search, activeIndex: nextIndex });
     highlights.paint(
@@ -346,17 +372,19 @@ function sameFrame(previous: number[], next: number[]): boolean {
 function revealMatch(
   reader: TranscriptSearchInput,
   range: Range,
-  reason: "explicit" | "reflow",
+  reason: "explicit" | ReadingRangePosition,
   animated: boolean,
 ): void {
   if (reader.indexOf(range.startContainer) === undefined) return;
   const word = readingRangeLayout(range, reader.scrollport).reveal(
     (element, words) =>
       reader.expandFold(element, reason === "explicit" ? words : undefined),
+    reason === "explicit" ? "center" : reason,
   );
-  if (word)
-    reader.reveal(range.startContainer, word, {
-      center: reason === "explicit",
-      animated,
-    });
+  if (!word) return;
+  reader.reveal(range.startContainer, word, {
+    center: reason === "explicit",
+    animated,
+    targetY: reason === "explicit" ? undefined : reason.centerY,
+  });
 }

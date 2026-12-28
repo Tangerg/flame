@@ -567,8 +567,9 @@ in place of such content stands in a `PanelCenter`.
 and end following to Legend. Use its handle for navigation. Stable keys let
 the list retain selected rows and rows with focus, composition or open portals.
 While `renderAll` makes every row available to a search, keep the list
-mounted. When the search ends, the windowed list restores the visible row
-and its nested `ScrollFrame` positions. Keep disclosure state that should
+mounted. Both directions of the switch preserve the visible row and its
+nested `ScrollFrame` positions, even when the search is reopened before
+the first measurement. Keep disclosure state that should
 survive virtualization with the owner of the rows.
 User scrolling releases automatic reveal. An expanded disclosure keeps
 its focused trigger and as much of its content as fits in view. A focused
@@ -623,6 +624,11 @@ For a pinned header, set `--frame-header-height` to its measured height.
 Use [`readingRangeLayout`](src/reading-range.ts) to reveal a selection or
 search hit inside nested readers. It respects scroll padding and returns the
 passage bounds to the owner of the outer scrollport for final positioning.
+`centerY` follows the words even if a neighboring table cell wraps.
+`reveal` moves the minimum distance by default. Pass `"center"` for an
+explicit search jump or the result of `visiblePosition` to retain a
+visible hit within a table or code block through reflow. Give
+`visiblePosition` the previous position only while tracking the same hit.
 
 For a compact navigation strip, use `ScrollShadow` with `hideScrollBar` to
 fade only the edges with more items. Keep keyboard navigation and scroll the

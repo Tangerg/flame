@@ -183,6 +183,12 @@ through `context.interaction`. Use `context.message` for the original message.
   For continuous pointer movement, use `navigation.reveal(id, { instant: true })`
   to keep the transcript under the pointer. Leave ordinary jumps to the Host.
   The Host hides the margin when the conversation narrows.
+- A transcript search calls `requestComplete` while open and releases it on
+  close. If the search keeps a visible hit in place during reflow, pass a
+  predicate reporting when it does so. The Host then leaves that passage
+  to the search. Give `reveal` the bounds of the passage that should fit
+  and the `centerY` of the matched words, in client coordinates. Use
+  `center` for an explicit jump or `targetY` to retain a position on resize.
 - Start I/O inside `context.track(signal => ...)`. Honor cancellation and
   return the whole promise. `context.signal` ends local observation when
   the mount retires. Runtime still owns previously accepted commands.

@@ -347,7 +347,7 @@ export {
 export { CopyButton } from "./copy-button";
 export { findKeyLabel, isFindKey, isImeKey } from "./keyboard";
 export { presentedCodeIn, readingTextPresentation } from "./reading-text";
-export { readingRangeLayout } from "./reading-range";
+export { readingRangeLayout, type ReadingRangePosition } from "./reading-range";
 export {
   copyReaderSelection,
   markReaderLine,

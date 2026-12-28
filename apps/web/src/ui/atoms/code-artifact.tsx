@@ -124,6 +124,8 @@ export function CodeArtifact({
       bounded
       dir="ltr"
       data-slot="code-block"
+      data-reading-focus="passage"
+      tabIndex={-1}
       aria-busy={stream ? true : undefined}
       data-variant={isPreview ? "preview" : "code"}
       data-markdown-copy="code-block"

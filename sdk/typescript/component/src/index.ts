@@ -439,14 +439,14 @@ export interface TranscriptSearchInput {
   };
   presentationOf(element: Element): "assistive" | "action" | undefined;
   isDiagramText(element: Element): element is SVGTextElement;
-  requestComplete(): () => void;
+  requestComplete(hasSearchAnchor?: () => boolean): () => void;
   indexOf(node: Node): number | undefined;
   hold(node: Node): void;
   expandFold(element: HTMLElement, range?: Range): boolean;
   reveal(
     node: Node,
-    bounds: Readonly<{ top: number; bottom: number }>,
-    options: Readonly<{ center: boolean; animated: boolean }>,
+    bounds: Readonly<{ top: number; bottom: number; centerY?: number }>,
+    options: Readonly<{ center: boolean; animated: boolean; targetY?: number }>,
   ): void;
   prefersAnimatedReveal(): boolean;
 }

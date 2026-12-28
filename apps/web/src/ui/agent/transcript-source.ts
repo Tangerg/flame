@@ -17,12 +17,23 @@ export function transcriptSourceScope(sessionId: string, childRunId?: string) {
   return { [TRANSCRIPT_SESSION]: sessionId, [CHILD_RUN]: childRunId };
 }
 
-function nearest(node: Node, attribute: string): Element | null {
+function nearest(node: Node, selector: string): Element | null {
   const element = node instanceof Element ? node : node.parentElement;
-  const match = element?.closest(`[${attribute}]`);
+  const match = element?.closest(selector);
   if (match) return match;
   const root = node.getRootNode();
-  return root instanceof ShadowRoot ? nearest(root.host, attribute) : null;
+  return root instanceof ShadowRoot ? nearest(root.host, selector) : null;
+}
+
+// Start Tab at the quoted block's own actions, even when the words are in a shadow tree.
+export function focusTranscriptPassage(node: Node) {
+  const target = nearest(
+    node,
+    `[data-reading-focus="passage"][tabindex="-1"],[${TRANSCRIPT_SESSION}]`,
+  );
+  if (!(target instanceof HTMLElement)) return;
+  target.focus({ preventScroll: true });
+  return target;
 }
 
 export function transcriptSourceAt(
@@ -30,8 +41,9 @@ export function transcriptSourceAt(
   origin: Node | { range: StaticRange; text: string },
 ): TranscriptSource | undefined {
   const attribute = kind === "message" ? TRANSCRIPT_MESSAGE_ITEM : TRANSCRIPT_TOOL_ITEM;
-  const start = nearest(origin instanceof Node ? origin : origin.range.startContainer, attribute);
-  const end = origin instanceof Node ? start : nearest(origin.range.endContainer, attribute);
+  const selector = `[${attribute}]`;
+  const start = nearest(origin instanceof Node ? origin : origin.range.startContainer, selector);
+  const end = origin instanceof Node ? start : nearest(origin.range.endContainer, selector);
   const itemId = start?.getAttribute(attribute);
   const scope = start?.closest(`[${TRANSCRIPT_SESSION}]`);
   const sessionId = scope?.getAttribute(TRANSCRIPT_SESSION);

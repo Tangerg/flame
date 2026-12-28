@@ -3,6 +3,7 @@ import { isConcealed, readingRangeLayout } from "@flame/ui";
 import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { messageRowKey } from "@/features/agent/public/sessionView";
 import {
+  focusTranscriptPassage,
   TRANSCRIPT_MESSAGE_ITEM,
   TRANSCRIPT_SESSION,
   TRANSCRIPT_TOOL_ITEM,
@@ -159,18 +160,21 @@ function selectQuote(
   if (!viewport || !message || !range) return false;
   const words = readingRangeLayout(range, viewport).reveal(revealUserMessageFold);
   if (!words) return false;
+  const passage = focusTranscriptPassage(range.commonAncestorContainer);
   const frame = viewport.getBoundingClientRect();
   const insets = getComputedStyle(viewport);
   const top = frame.top + (parseFloat(insets.scrollPaddingTop) || 0);
   const bottom = frame.bottom - (parseFloat(insets.scrollPaddingBottom) || 0);
-  if (words.top < top || words.bottom > bottom) {
-    const above = Math.max(0, (bottom - top - (words.bottom - words.top)) / 2);
+  // If the toolbar fits too, Tab needn't scroll the selected words out of view.
+  const block = passage?.matches(":focus-visible") && passage.getBoundingClientRect();
+  const target = block && block.height <= bottom - top ? block : words;
+  if (target.top < top || target.bottom > bottom) {
+    const above = Math.max(0, (bottom - top - (target.bottom - target.top)) / 2);
     void list.scrollToOffset({
-      offset: Math.max(0, viewport.scrollTop + words.top - top - above),
+      offset: Math.max(0, viewport.scrollTop + target.top - top - above),
       animated: false,
     });
   }
-  message.closest<HTMLElement>(`[${TRANSCRIPT_SESSION}]`)?.focus({ preventScroll: true });
   message.ownerDocument
     .getSelection()
     ?.setBaseAndExtent(

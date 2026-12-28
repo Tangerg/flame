@@ -495,6 +495,7 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
       ref={frameRef}
       className="md-table-container"
       data-markdown-table
+      data-reading-focus="passage"
       data-clipped={reachable ? "" : undefined}
       tabIndex={-1}
     >

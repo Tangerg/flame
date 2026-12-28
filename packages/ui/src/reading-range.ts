@@ -32,19 +32,35 @@ function clippingAncestors(range: Range, scroller: HTMLElement): Element[] {
   return clips;
 }
 
-function clipEdges(element: Element): Edges {
+function clipEdges(element: Element, visible = false): Edges {
   const box = element.getBoundingClientRect();
   const style = getComputedStyle(element);
   const left = box.left + element.clientLeft;
   const top = box.top + element.clientTop;
-  return {
+  const right = left + element.clientWidth;
+  const bottom = top + element.clientHeight;
+  const clip = {
     left: left + (parseFloat(style.scrollPaddingLeft) || 0),
-    right:
-      left + element.clientWidth - (parseFloat(style.scrollPaddingRight) || 0),
+    right: right - (parseFloat(style.scrollPaddingRight) || 0),
     top: top + (parseFloat(style.scrollPaddingTop) || 0),
-    bottom:
-      top + element.clientHeight - (parseFloat(style.scrollPaddingBottom) || 0),
+    bottom: bottom - (parseFloat(style.scrollPaddingBottom) || 0),
   };
+  // The fade shrinks to zero at a physical edge. Keep the full scroll
+  // padding for placement, but don't exclude a readable first or last line.
+  if (visible && element.hasAttribute("data-reading-scroll")) {
+    const width = element.scrollWidth - element.clientWidth;
+    const x = element.scrollLeft + (style.direction === "rtl" ? width : 0);
+    const y = element.scrollTop;
+    clip.left = Math.min(clip.left, left + Math.max(0, x));
+    clip.right = Math.max(clip.right, right - Math.max(0, width - x));
+    if (!style.getPropertyValue("--frame-header-height"))
+      clip.top = Math.min(clip.top, top + Math.max(0, y));
+    clip.bottom = Math.max(
+      clip.bottom,
+      bottom - Math.max(0, element.scrollHeight - element.clientHeight - y),
+    );
+  }
+  return clip;
 }
 
 function rangeEdges(range: Range): Edges | null {
@@ -75,38 +91,67 @@ function edgeDelta(
     : Math.ceil(end - max);
 }
 
+export interface ReadingRangePosition {
+  readonly centerY: number;
+  readonly innerOffset: number | undefined;
+}
+
 /** The nested readers that clip a passage, including those inside source highlights. */
 export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
   const clips = clippingAncestors(range, scrollport);
   const container = range.commonAncestorContainer;
-  const row = (
-    container instanceof Element ? container : container.parentElement
-  )?.closest("tbody > tr");
+  const source =
+    container instanceof Element ? container : container.parentElement;
+  const row = source?.closest("tbody > tr");
+  const header = source?.closest("thead");
+  const pinned =
+    header && getComputedStyle(header).position === "sticky"
+      ? header.closest("[data-reading-scroll]")
+      : undefined;
+  const inner = clips.find(
+    (clip) => clip !== scrollport && clip.hasAttribute("data-reading-scroll"),
+  );
   // A match in the first cell may be a line shorter than the rest of the row.
   // Keep the whole record in view when it fits, without scrolling to other columns.
   const passage = (clip: Edges) => {
     const word = rangeEdges(range);
+    if (!word) return null;
+    const centerY = (word.top + word.bottom) / 2;
     const bounds = row?.getBoundingClientRect();
-    return word && bounds && bounds.height <= clip.bottom - clip.top
-      ? { ...word, top: bounds.top, bottom: bounds.bottom }
-      : word;
+    return bounds && bounds.height <= clip.bottom - clip.top
+      ? { ...word, top: bounds.top, bottom: bounds.bottom, centerY }
+      : { ...word, centerY };
   };
   return {
     clips,
-    isReadable() {
+    visiblePosition(
+      previous?: ReadingRangePosition,
+    ): ReadingRangePosition | undefined {
       const word = rangeEdges(range);
-      return (
-        !!word &&
-        clips.every((element) => {
-          const clip = clipEdges(element);
-          return (
-            word.left >= clip.left - 0.5 &&
-            word.right <= clip.right + 0.5 &&
-            word.top >= clip.top - 0.5 &&
-            word.bottom <= clip.bottom + 0.5
-          );
-        })
-      );
+      if (!word) return;
+      for (const element of clips) {
+        const clip = clipEdges(element, true);
+        if (
+          word.left < clip.left - 0.5 ||
+          word.right > clip.right + 0.5 ||
+          (element !== pinned && word.top < clip.top - 0.5) ||
+          word.bottom > clip.bottom + 0.5
+        )
+          return;
+      }
+      const centerY = (word.top + word.bottom) / 2;
+      // Native scrolling can place a fractional target up to one CSS pixel
+      // away. Recapturing that rounding error on each split accumulates drift.
+      const innerOffset = inner
+        ? Math.round(centerY - inner.getBoundingClientRect().top)
+        : undefined;
+      return {
+        centerY:
+          previous && Math.abs(previous.centerY - centerY) <= 1
+            ? previous.centerY
+            : centerY,
+        innerOffset,
+      };
     },
     // Relative clip edges stay the same when the reader scrolls deliberately.
     frame() {
@@ -124,7 +169,10 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
       });
     },
     // Only the owner of the outer scrollport can reposition a virtual row.
-    reveal(expandFold: (element: HTMLElement, range: Range) => boolean) {
+    reveal(
+      expandFold: (element: HTMLElement, range: Range) => boolean,
+      block: "nearest" | "center" | ReadingRangePosition = "nearest",
+    ) {
       for (const element of clips) {
         if (element === scrollport) break;
         if (element instanceof HTMLElement && expandFold(element, range))
@@ -133,7 +181,28 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
         const word = passage(clip);
         if (!word) return null;
         const left = edgeDelta(word.left, word.right, clip.left, clip.right);
-        const top = edgeDelta(word.top, word.bottom, clip.top, clip.bottom);
+        let top = edgeDelta(word.top, word.bottom, clip.top, clip.bottom);
+        if (element === pinned) top = 0;
+        else if (
+          element === inner &&
+          block !== "nearest" &&
+          element.scrollHeight > element.clientHeight &&
+          word.bottom - word.top <= clip.bottom - clip.top
+        ) {
+          // A neighboring cell can wrap. Keep the hit at eye level while
+          // leaving enough room to read the rest of its row.
+          const target =
+            block === "center" || block.innerOffset === undefined
+              ? (clip.top + clip.bottom) / 2
+              : element.getBoundingClientRect().top + block.innerOffset;
+          top = Math.max(
+            Math.ceil(word.bottom - clip.bottom),
+            Math.min(
+              Math.round(word.centerY - target),
+              Math.floor(word.top - clip.top),
+            ),
+          );
+        }
         if (left || top)
           element.scrollTo({
             left: element.scrollLeft + left,

@@ -4,6 +4,7 @@ import { transcriptViewport } from "@/ui/agent/transcript-reader";
 
 interface Props extends ComponentPropsWithoutRef<"div"> {
   reader: ReadingListHandle | null;
+  hasSearchAnchor?: () => boolean;
   containerRef?: Ref<HTMLDivElement>;
   visible: boolean;
   fullWidth: boolean;
@@ -167,7 +168,10 @@ export class TranscriptReadingSurface extends Component<
       !previous.visible ||
       !reader ||
       reader !== previous.reader ||
-      fullWidth === previous.fullWidth
+      fullWidth === previous.fullWidth ||
+      // Find already anchors its visible hit. Moving the top paragraph
+      // as well would override it when earlier rows finish wrapping.
+      this.props.hasSearchAnchor?.()
     )
       return null;
     const viewport = transcriptViewport(reader);
@@ -284,6 +288,7 @@ export class TranscriptReadingSurface extends Component<
   override render() {
     const {
       reader: _reader,
+      hasSearchAnchor: _hasSearchAnchor,
       visible: _visible,
       fullWidth: _fullWidth,
       containerRef,

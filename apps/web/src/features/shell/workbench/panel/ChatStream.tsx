@@ -36,6 +36,7 @@ import {
 } from "@/features/chat/public/message/rendering";
 import {
   transcriptViewport,
+  useSearchAnchor,
   useTranscriptReveal,
   useTranscriptReader,
 } from "@/ui/agent/transcript-reader";
@@ -109,6 +110,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
   const { messages } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
   const reader = useTranscriptReader();
+  const hasSearchAnchor = useSearchAnchor();
   // Explicit navigation must not race the first placement.
   const list = reader?.atEnd === undefined ? undefined : reader.list;
   const quoteToolId = useRevealTranscriptSource({
@@ -304,6 +306,7 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
         <TranscriptReadingSurface
           containerRef={transcriptRef}
           reader={list ?? null}
+          hasSearchAnchor={hasSearchAnchor}
           visible={visible}
           fullWidth={fullWidth}
           {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}

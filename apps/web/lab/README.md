@@ -596,9 +596,10 @@ captured link:
   Verify focus and the edited value survive without a second click.
 - `/lab/fixture.html?fixture=agent&state=prose-blocks&sidebar=open&motion=full`
   contains two copies of `accepted result` in one reply. Select a word
-  backwards in the draft, then drag over the second copy in the reply. The
-  quote action should appear when you release the pointer. Quote it and
-  type to replace just the word selected in the draft. Add the first copy
+  backwards with Shift+Left in the draft and immediately drag over the
+  second copy in the reply. The quote action should appear when you
+  release the pointer. Quote it and type to replace the entire word,
+  including the last character selected. Add the first copy
   with Ctrl+Shift+Q. Open each chip and check which copy is selected.
   No actions should appear on return. Drag again, press Escape and copy.
   Repeat with the context menu and the Dock open.
@@ -614,7 +615,16 @@ captured link:
   range. Open the full table at that row and press Escape to return to the
   same control. Quote `Observation 6`, scroll down inside the table and
   activate the chip. The words should be visible below the pinned header.
-  Try the same with `observation06` in `state=code-reading`.
+  Quote the full owner in row 5. Open the Dock. The chip should still
+  identify the fourth occurrence after the name is shortened. Activate
+  it with Enter. Check the selection in row 5 and the keyboard cue beside
+  the reply. It should clear the table and stay visible as you scroll.
+  Tab to the table actions. Repeat with `observation06` in
+  `state=code-reading` and with a short prompt in `state=long-conversation`.
+  The prompt cue belongs beside the bubble. In the same conversation,
+  find `observation43`, close Find, quote it and jump to the end. Use
+  Enter on the chip, then Tab. Check that the line stays visible and
+  focus reaches the code actions without jumping to the earlier table.
   Find `Observation 58` in the table at the default text size. Toggle the
   Dock by pointer. The search field should keep focus and the highlighted
   row should remain visible, including the wrapped owner. Repeat with
@@ -661,15 +671,28 @@ more turns are available, with no visible scrollbar. Drag across the marks,
 reverse direction and release outside the rail. Check that the preview
 closes and the last turn reached stays in view.
 
+Find `Question 4` and step from 41 to 42 with Enter. Both should land
+at the same height, with or without motion.
+
 Find `Trial 22`, `Observation 58` and `observation43` in turn 40. For
 each search, open and close the Dock, then press Escape. The long prompt
 should stay expanded and the table or code should keep the line in view
 as the reader releases the rest of the history. Repeat after scrolling
 away inside the table. Closing Find should leave the new position intact.
 Press Escape and immediately reopen Find several times. Leave the field
-empty on alternate attempts. The same table row should stay in place
-before you type, and the draft selection should return when you finish.
+empty on alternate attempts. Repeat with the first record under the
+pinned header and wait for the long prompt above to settle between
+attempts. The row should stay at the same height before you type, even
+after six cycles. The draft selection should return when you finish.
 Repeat with motion off in the native app.
+Find `Observation 58` again. Check that the header and records on both
+sides of 58 are visible. Drag the divider back and forth across the width
+where the owner wraps. Toggle the Dock several times. The hit should stay
+at the same height. Press Enter on the single centered result. The row
+should stay still. Scroll a few rows within the table, keeping 58 visible,
+and repeat. The table and the hit should return together. Try the header,
+row 1, row 80 and the first and last lines of the code.
+
 Quote `observation43` in the code. The word and number in separate cells
 above it should not count as another copy. Jump to the bottom, open the
 Dock and follow the chip back. Only the code identifier should be selected.

@@ -645,9 +645,8 @@ function replaceWindow(
 
 type ReadingWindow = {
   generation: number;
-  anchor: { index: number; viewOffset: number } | null;
+  anchor: { index: number; viewOffset: number; key?: string } | null;
   restoring?: {
-    key?: string;
     frames: Map<string, FrameOffset[]>;
     transition?: ViewTransition;
   };
@@ -878,10 +877,10 @@ export function ReadingList<T>({
       const frames = visibleFrames(list);
       setWindowed((previous) => ({
         generation: previous.generation + 1,
-        restoring: { key: anchor?.key, frames, transition },
+        restoring: { frames, transition },
         anchor:
           anchor && index !== undefined
-            ? { index, viewOffset: -anchor.offset }
+            ? { index, key: anchor.key, viewOffset: -anchor.offset }
             : null,
       }));
     });
@@ -967,7 +966,7 @@ export function ReadingList<T>({
     selected,
     focused?.key ?? null,
     composing,
-    restoring?.key ?? null,
+    restoring ? (windowed.anchor?.key ?? null) : null,
   );
   // Search can reopen before the first measurement. Expanding the new
   // window then would apply its anchor correction twice.
@@ -977,22 +976,33 @@ export function ReadingList<T>({
     if (!renderAll || restoring || !list || currentList.current !== list)
       return;
     const frames = visibleFrames(list);
-    if (!list.getState().isAtEnd) {
-      list.cancelScroll();
-      list.anchorVisibleContent();
-    }
-    // WebKit clears the scroll offset when Legend moves an existing row
-    // into document order. Wait for that layout commit, before paint.
-    if (frames.size)
+    const atEnd = list.getState().isAtEnd;
+    if (!atEnd) list.cancelScroll();
+    const anchor = atEnd ? undefined : list.anchorVisibleContent();
+    // Reordering mounted rows can clear inner offsets and truncate a
+    // fractional outer scroll position. Re-align before the next paint.
+    if (frames.size || anchor)
       queueMicrotask(() => {
-        if (currentList.current === list) restoreFrames(list, frames);
+        if (currentList.current !== list) return;
+        if (anchor) {
+          const previous = windowed.anchor;
+          // WebKit truncates the initial scroll and the next measurement
+          // separately. Don't accumulate a pixel on each return to Find.
+          const offset =
+            previous?.key === anchor.key &&
+            Math.abs(previous.viewOffset + anchor.offset) <= 1
+              ? -previous.viewOffset
+              : anchor.offset;
+          alignWindow(list, anchor.key, offset);
+        }
+        restoreFrames(list, frames);
       });
-  }, [list, renderAll, restoring]);
+  }, [list, renderAll, restoring, windowed.anchor]);
   const ready = () => {
     const reader = currentList.current;
     if (!restoring || !reader) return;
-    if (windowed.anchor && restoring.key)
-      alignWindow(reader, restoring.key, -windowed.anchor.viewOffset);
+    const { anchor } = windowed;
+    if (anchor?.key) alignWindow(reader, anchor.key, -anchor.viewOffset);
     restoreFrames(reader, restoring.frames);
     restoring.transition?.skipTransition();
     setWindowed(({ generation, anchor }) => ({ generation, anchor }));

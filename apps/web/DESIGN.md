@@ -98,7 +98,9 @@ measure. An icon-only action needs an accessible name on its control.
   reading width of a hidden pane and its tab strip during the transition.
   Dragging follows the pointer. A pointer toggle preserves the draft selection
   unless the newly opened view needs focus for input. Keep the same passage
-  through a width change. A new search jump replaces the old reading position.
+  through a width change. Keep a visible search hit at the same height while
+  opening, closing or resizing a pane. Respect a reader who scrolled away.
+  A new search jump replaces the old reading position.
 - A plain file open reuses the preview. Pinning reserves the tab and reading
   position. Reopening a pinned path returns to that reader. An explicit line
   jump replaces its position. Keep the visible passage through reflow and
@@ -267,9 +269,15 @@ scrolling space.
 Place attachments above the draft and the sent message. Show pictures first,
 then chips, each in authored order. Hover to read the text. Press a reference
 to return to the quoted passage. If a phrase occurs several times, identify
-later occurrences on their chips. Reveal the words inside the table, code
-block or folded message before moving the conversation. Preserve the draft
-selection when adding a quote. Name each remove action with its attachment.
+later occurrences on their chips. Keep the position visible when the label
+is shortened. Reveal the words inside the table, code block or folded message
+before moving the conversation. Preserve the draft selection when adding
+a quote. Name each remove action with its attachment.
+
+Enter on a reference should take the keyboard to the quoted block so Tab
+reaches its own actions. Show the actions and the quoted text together when
+they fit. Give the text priority when they do not. Mark keyboard focus in
+the margin beside the start of a reply or the end of a prompt.
 
 Identify a pasted block by its first line and length. Open long text at the
 top. On Save or Cancel, restore the draft selection for a pointer and focus

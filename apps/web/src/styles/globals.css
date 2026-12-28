@@ -1010,6 +1010,7 @@ body,
 }
 
 [data-slot="reading-list"]:has(> .transcript-edges) > .transcript-edges:focus-visible,
+[data-transcript-message-id] [data-reading-focus="passage"]:focus-visible,
 .agent-settings-layer
   [data-slot="workspace-view-body"]:has([data-slot="settings-frame"]):focus-visible,
 .agent-dock-row

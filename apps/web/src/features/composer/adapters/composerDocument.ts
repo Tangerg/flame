@@ -4,8 +4,10 @@ import {
   $applyNodeReplacement,
   $createLineBreakNode,
   $createParagraphNode,
+  $createRangeSelectionFromDom,
   $createTextNode,
   $getNodeByKey,
+  $getPreviousSelection,
   $getRoot,
   $getSelection,
   $getState,
@@ -19,6 +21,7 @@ import {
   createState,
   DecoratorNode,
   HISTORY_PUSH_TAG,
+  isSelectionWithinEditor,
   SKIP_DOM_SELECTION_TAG,
   SKIP_SCROLL_INTO_VIEW_TAG,
   type DOMExportOutput,
@@ -106,8 +109,14 @@ export function readTextBlocks(state: EditorState): DraftTextBlocks {
 }
 
 export function readRange(editor: LexicalEditor): RangeSelection | null {
-  return editor.getEditorState().read(() => {
-    const selection = $getSelection();
+  return editor.read("pending", () => {
+    // Blur can beat the selectionchange for the last arrow key.
+    const dom = editor.getRootElement()?.ownerDocument.getSelection();
+    if (dom && isSelectionWithinEditor(editor, dom.anchorNode, dom.focusNode)) {
+      const range = $createRangeSelectionFromDom(dom, editor);
+      if (range) return range;
+    }
+    const selection = $getSelection() ?? $getPreviousSelection();
     return $isRangeSelection(selection) ? selection.clone() : null;
   });
 }

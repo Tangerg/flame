@@ -34,7 +34,7 @@ function transcriptSearchNavigation(
       list.cancelScroll();
       list.anchorVisibleContent({ key: row.key });
     },
-    reveal(node, bounds, { center, animated }) {
+    reveal(node, bounds, { center, animated, targetY }) {
       const row = readingRow(list, node);
       const item = row && list.getState().elementAtIndex(row.index);
       if (!row || !item) return;
@@ -50,11 +50,16 @@ function transcriptSearchNavigation(
       // The jump button appears after leaving the end. Its inset limits a
       // tall match, but must not move the center between repeated searches.
       const space = scrollport.clientHeight - length;
-      const start = center
-        ? Math.max(before, Math.min(Math.round(space / 2), space - after))
-        : before;
-      const end = center ? Math.max(after, space - start) : after;
-      const distance = Math.abs(bounds.top - scrollport.getBoundingClientRect().top - start);
+      const origin = scrollport.getBoundingClientRect().top;
+      const focus = (bounds.centerY ?? (bounds.top + bounds.bottom) / 2) - bounds.top;
+      const target =
+        targetY === undefined
+          ? Math.round(scrollport.clientHeight / 2 - focus)
+          : targetY - origin - focus;
+      const align = center || targetY !== undefined;
+      const start = align ? Math.max(before, Math.min(target, space - after)) : before;
+      const end = align ? Math.max(after, space - start) : after;
+      const distance = Math.abs(bounds.top - origin - start);
       void list.scrollIndexIntoView({
         index: row.index,
         itemOffset: bounds.top - top,
