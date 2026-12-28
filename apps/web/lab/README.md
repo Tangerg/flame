@@ -672,8 +672,10 @@ captured link:
   Drag the split in both directions. The header should stay on one line.
   Close Find and check the title menu. Focus the first table and
   press Right twice and Left once. Move one stop each time. Drag to stop 16
-  and toggle the Dock. Check that the last time and the service name remain
-  visible. Find `午班` without losing the stop. Find `07:09:00` and check that
+  and toggle the Dock. Drag the divider until the conversation reaches its
+  minimum width, then back slowly. The service name should stay pinned and
+  the first visible time should keep every digit. Find `午班` without losing
+  the stop. Find `07:09:00` and check that
   the whole time clears the service name. Quote `20:47:00`, scroll back to
   stop 1 and follow the quote. Open the preview with Enter after focusing
   the expand button. The service names should stay beside

@@ -414,7 +414,7 @@ function useRowLabels(
       const fits =
         table.offsetWidth > width &&
         label > 0 &&
-        label <= width / 3 &&
+        label <= Math.round(width / 3) &&
         columns.every((cell) => cell.offsetWidth <= width - label);
       if (!fits) return release();
       frame.toggleAttribute("data-pinned-column", true);

@@ -166,13 +166,13 @@
   font-size: var(--fs-ui-md);
   line-height: var(--leading-body);
 }
-@container conversation (width < 480px) {
+@container conversation (width < 440px) {
   .md-table-scroller > table {
     inline-size: max-content;
     min-inline-size: 100%;
   }
 }
-@container conversation (width >= 480px) {
+@container conversation (width >= 440px) {
   .md-table-scroller > table > tbody > tr > td:not(.md-table-cell-numeric) {
     /* Fit a whole number of regular columns at either end of a wide table. */
     min-inline-size: 7em;
