@@ -62,6 +62,8 @@ export function InteractionFeedback({
             <Notice status="danger">
               {failureText(view.error, t, t("interaction.failed"))}
             </Notice>
+          ) : view.status === "invalid" ? (
+            <Notice status="warning">{t(`interaction.${view.reason}`)}</Notice>
           ) : view.status === "retired" ? (
             <Notice status="warning">{t("common.resultExpired")}</Notice>
           ) : view.status === "unknown" || view.status === "checking" ? (
@@ -109,11 +111,11 @@ function InteractionConfirmation({
   t: Translate;
 }) {
   const command = "binding" in review;
-  const fields = isJSONObject(review.input) ? Object.entries(review.input) : [];
+  const fields = Object.entries(review.input);
   const flat =
     fields.length > 0 &&
     fields.every(([, value]) => !Array.isArray(value) && !isJSONObject(value));
-  const exact = (
+  const exact = (command || fields.length > 0) && (
     <CodeBlock
       language="json"
       caption={t("interaction.input")}

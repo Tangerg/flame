@@ -15,7 +15,7 @@ import { recordedOperations } from "./recordedOperations";
 
 type ReviewContent =
   | { binding: InvocationTarget; input: Record<string, unknown> }
-  | { message: string; input: unknown };
+  | { message: string; input: Record<string, unknown> };
 type Review = ReviewContent & {
   approve(): void;
   cancel(): void;
@@ -24,6 +24,7 @@ type RecoveryView = { label?: string; key: string; error?: unknown };
 type Outcome =
   | { status: "idle"; lookup?: { key: string; error: unknown } }
   | { status: "failed"; error: unknown }
+  | { status: "invalid"; reason: "emptyMessage" | "messageTooLarge" }
   | { status: "received" | "completed" | "sent" | "retired" };
 type Foreground =
   | Outcome
@@ -225,13 +226,13 @@ export class InteractionController {
           "genui: original conversation interaction is unavailable",
         );
       if (typeof message !== "string" || !message.trim())
-        throw new Error("genui: followup requires a nonempty userMessage");
+        return { status: "invalid", reason: "emptyMessage" };
       const payloadJSON = stringifyJSON(input);
       if (
         new TextEncoder().encode(message + payloadJSON).byteLength >
         limits.followupBytes
       )
-        throw new Error("genui: followup exceeds model context capacity");
+        return { status: "invalid", reason: "messageTooLarge" };
       // The model's button label need not describe the actual message or
       // its bound data. Submit exactly the snapshot the reader reviewed.
       await this.#review({ message, input });

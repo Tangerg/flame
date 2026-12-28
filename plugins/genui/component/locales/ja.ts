@@ -37,8 +37,9 @@ export const ja: Record<string, string> = {
   "playback.next": "次のステップ",
   "playback.restart": "先頭に戻る",
   "interaction.reviewMessage": "メッセージの確認",
-  "interaction.messageDescription":
-    "この会話に送信するメッセージとデータを確認してください。",
+  "interaction.messageDescription": "この会話に送信する内容を確認してください。",
+  "interaction.emptyMessage": "メッセージが空のため、送信されませんでした。",
+  "interaction.messageTooLarge": "メッセージとデータがサイズの上限を超えているため、送信されませんでした。",
   "interaction.sendMessage": "送信",
   "block.readOnly": "直前のプレビュー · 読み取り専用、未完成",
   "block.incomplete": "画面の生成が中断されました。",

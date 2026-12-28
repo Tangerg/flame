@@ -419,6 +419,10 @@ captured link:
   errors from unfinished input and hides the note. It sends nothing.
   Check `invalid-button-group`, `invalid-drawing`, `invalid-followup`,
   `invalid-context` and `invalid-reset` show source without a live action.
+- In `message-only`, review an empty message, whitespace and a message
+  larger than 16 KiB. Each should show a localized reason without opening
+  a confirmation or submitting anything. A short message opens a review
+  with just the text. Cancel it and verify the field keeps its value.
 - In `decimal&stream` close the block, copy the live sentence and verify
   that three uses cost exactly 0.3 credits. Both the change and remainder
   are zero. Compare two and four. Clear the input, reset and finish.

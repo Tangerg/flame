@@ -45,6 +45,7 @@ import {
   streamingRows,
   streamingFlow,
   streamingReadings,
+  messageOnly,
   registration,
   forms,
   pickup,
@@ -163,6 +164,7 @@ const examples: Record<string, string> = {
   "invalid-keys":
     'root = Button(name, _, remove("/draft/items", "a"))\n$/draft/items = [{id:"a"}, {id:"a"}]\nname = Text("Delete")',
   local,
+  "message-only": messageOnly,
   registration,
   forms,
   pickup,

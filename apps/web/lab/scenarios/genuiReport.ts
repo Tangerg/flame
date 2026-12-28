@@ -335,6 +335,12 @@ submit = Button(send, "primary", Event("followup", {seats:$/draft/seats, annual:
 send = Text("Review plan")
 `;
 
+export const messageOnly = `root = Column([message, review])
+$/draft/text = ""
+message = TextField("Message",$/draft/text)
+review = Button(Text("Review message"),action=Event("followup",userMessage=$/draft/text))
+`;
+
 export const registration = `root = Column([count, cost, contact, includeNote, note, actions])
 $/draft/count = 2
 count = NumberField("Workshop seats",$/draft/count,0,6,?required($/draft/count,"Specify a seat count."))
