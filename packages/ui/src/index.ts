@@ -279,6 +279,11 @@ export {
 export { ScrollFrame } from "./scroll-frame";
 export { ScrollShadow, type ScrollShadowProps } from "./scroll-shadow";
 export { Flow, type FlowProps } from "./flow";
+export {
+  Playback,
+  type PlaybackProps,
+  type PlaybackControlsProps,
+} from "./playback";
 export { Diagram, type DiagramProps, type DiagramShape } from "./diagram";
 export {
   EditList,

@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, ContentVisibility, DaySections, DiffFileList, DiffStat, EditList, EvidenceImage, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { Alert, AsyncContent, Button, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Icon, ImageViewport, InlineDiff, MarkdownLabelsProvider, MessageField, MetricTrend, PassageReader, PatchPreview, Playback, Popover, ProgressBar, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, Select, SentMessage, Slider, Switch, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -232,6 +232,35 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+const play = (index, count) => renderToStaticMarkup(h(Playback, {suppressTransitions: true},
+  h(Playback.Controls, {
+    label: 'Walk', count, index, onIndexChange() {},
+    labels: {play: 'Begin', pause: 'Pause', previous: 'Before', next: 'After', restart: 'Start over'}
+  })
+));
+assert.doesNotMatch(play(0, 1), /<button/);
+const beginning = play(0, 3);
+const finish = play(2, 3);
+assert.match(beginning, /data-reduce-motion="true".*role="group" aria-label="Walk"/);
+const stepButton = (html, name) => html.match(/<button[^>]+>/g).find(button => button.includes('aria-label="' + name + '"'));
+const disabledStep = / disabled[ =>]|aria-disabled="true"/;
+assert.match(stepButton(beginning, 'Before'), disabledStep);
+assert.doesNotMatch(stepButton(beginning, 'After'), disabledStep);
+assert.doesNotMatch(stepButton(finish, 'Before'), disabledStep);
+assert.match(stepButton(finish, 'After'), disabledStep);
+assert.doesNotMatch(stepButton(finish, 'Start over'), disabledStep);
+const pathStops = renderToStaticMarkup(h(Flow, {
+  'aria-label': 'Stops', value: 2, onValueChange() {},
+  items: [{label: 'Pier', detail: 'Board here'}, {label: 'Bridge', detail: 'Look left'}]
+}));
+assert.match(pathStops, /Look left/);
+assert.doesNotMatch(pathStops, /Board here/);
+const level = renderToStaticMarkup(h(Diagram, {
+  label: 'Water', width: 240, height: 160, shapes: [],
+  handle: {axis:'y', label:'Level', min:-20, max:20, value:0, step:1, start:140, end:20, cross:120, onValueChange() {}}
+}));
+assert.match(level, /translate[(]120 80[)]" role="slider" aria-label="Level"/);
+assert.match(level, /aria-valuenow="0".*aria-orientation="vertical"/);
 const comments = [
   {id: 'first', author: 'Lee', time: '08:00', text: 'Meet outside?'},
   {id: 'last', author: 'Maria', time: '10:00', text: 'See you there.'}

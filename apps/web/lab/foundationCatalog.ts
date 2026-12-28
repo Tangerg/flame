@@ -335,6 +335,39 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationFeedback").then((module) => ({ default: module.SliderExample })),
   },
   {
+    id: "flow",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Flow", "zh-CN": "路径选择 Flow" },
+    summary: {
+      en: "Pick a stop with the arrow keys and resize the path.",
+      "zh-CN": "用方向键选择停靠点，缩窄宽度查看纵向排列。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/flow.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.arrows, views.stops, views.disabled],
+    load: () => import("./foundationPlayback").then((module) => ({ default: module.FlowExample })),
+  },
+  {
+    id: "playback",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Playback", "zh-CN": "播放控制 Playback" },
+    summary: {
+      en: "Play a sequence, move one step or drag to a new value.",
+      "zh-CN": "播放一段变化，逐步查看或拖到新位置。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/playback.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.stepPlay, views.sweep, views.paired],
+    load: () =>
+      import("./foundationPlayback").then((module) => ({ default: module.PlaybackExample })),
+  },
+  {
     id: "chip",
     kind: "component",
     panel: "foundation",
@@ -1271,6 +1304,23 @@ export const foundationStories: readonly LabStory[] = [
     height: READING_HEIGHT,
     variants: [views.gaps, views.intervals, views.compact],
     load: () => import("./foundationPlots").then((module) => ({ default: module.PlotExample })),
+  },
+  {
+    id: "diagram",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "Diagram", "zh-CN": "交互图形 Diagram" },
+    summary: {
+      en: "Select a point on a route or move a radius or height with the keyboard.",
+      "zh-CN": "选中路线上的站点，或用键盘调节半径和高度。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/diagram.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.stops, views.radius, views.vertical],
+    load: () =>
+      import("./foundationPlayback").then((module) => ({ default: module.DiagramExample })),
   },
   {
     id: "code-block",

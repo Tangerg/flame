@@ -100,6 +100,7 @@ promise settles.
 | Show a measured share                          | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
 | Show task completion                           | `ProgressBar`                                                                                         | Completed work and total. Reserve `value={null}` for a running task of unknown duration |
 | Choose a step on an ordered path               | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
+| Play a path or sweep through a range           | `Playback` with one or more `Playback.Controls`                                                       | The current stop, the number of stops and a way to change the value                     |
 | Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Read a selection or inspect a result           | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
@@ -570,6 +571,20 @@ with a label or provide `aria-label`. Pass `items` in reading order and
 the chosen number. Only the selected detail is shown. The same radio
 group stacks at narrow widths and large text sizes. Use `connector="line"`
 for stops without a direction. Use `Steps` for work status.
+
+Wrap related controls and their readings in `Playback`. Give each
+`Playback.Controls` a name, translated button labels, the zero-based
+`index` of the current stop and the total `count`, including both ends.
+For a `Flow`, subtract one from the step and add it back in `onIndexChange`.
+For a slider, map each index to a value using the same stops as the thumb.
+The callback updates the displayed value. It must be safe to call on a timer.
+
+Playback starts only by request. The default visits each stop. Use
+`mode="motion"` for a sweep that can skip intermediate stops.
+Reduced motion keeps the slower steps. Hiding the controls, changing the
+motion preference or interacting elsewhere in the same group pauses playback.
+The group suppresses reading transitions during a drag or sweep. Set
+`suppressTransitions` while the initial values arrive.
 
 `Diagram` fits a fixed logical view box. Coordinates start at the top left.
 Provide a caption for the relationship. Give each selectable shape a unique
