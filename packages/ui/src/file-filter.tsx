@@ -4,9 +4,6 @@ import { FileResult } from "./file-name";
 import { InlineAutocomplete } from "./inline-autocomplete";
 import { isFindKey, isImeKey } from "./keyboard";
 import { Notice } from "./notice";
-import { color, layout, radius, space, surface, type } from "./tokens.stylex";
-
-const inset = `calc(${layout.compactGutter} - ${layout.controlGap})`;
 
 const styles = stylex.create({
   view: {
@@ -17,46 +14,10 @@ const styles = stylex.create({
     minWidth: 0,
     minHeight: 0,
   },
-  header: {
-    paddingInline: layout.controlGap,
-    paddingBlockStart: layout.controlGap,
-  },
-  field: {
-    "--control-height-md": "var(--control-height-sm)",
-    "--field-text-size": "var(--fs-ui-sm)",
-    "--search-field-inset": inset,
-    borderRadius: radius.row,
-  },
   // The results lie over the files, which keep their place under them.
   below: { gridArea: "2 / 1", minWidth: 0, minHeight: 0 },
   files: { display: "flex", flexDirection: "column" },
   covered: { visibility: "hidden" },
-  results: {
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    paddingBlock: layout.controlGap,
-    scrollPaddingBlock: layout.controlGap,
-  },
-  status: { paddingInline: layout.compactGutter, color: color.muted },
-  row: {
-    display: "flex",
-    marginInline: layout.controlGap,
-    paddingInline: inset,
-    paddingBlock: space.s1,
-    lineHeight: "1.25rem",
-    borderRadius: radius.row,
-    cursor: "var(--cursor-interactive)",
-    backgroundColor: {
-      default: null,
-      ":is([data-highlighted])": surface.navHover,
-    },
-  },
-  current: {
-    backgroundColor: {
-      default: surface.navCurrent,
-      ":is([data-highlighted])": surface.navCurrentHover,
-    },
-  },
 });
 
 /** Finds a file by its name, above the files it looks through. */
@@ -90,11 +51,12 @@ export function FileFilter({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLDivElement>(null);
-  const matches = useMemo(() => paths?.map((id) => ({ id })), [paths]);
+  const matches = useMemo(
+    () => paths?.map((id) => ({ id, label: <FileResult path={id} /> })),
+    [paths],
+  );
   const results = failure || (pending && !matches) ? [] : matches;
   const covered = results !== undefined;
-  const slot = (...style: stylex.StyleXStyles[]) =>
-    stylex.props(...style).className;
   return (
     <div
       onKeyDown={(event) => {
@@ -123,53 +85,38 @@ export function FileFilter({
       {...stylex.props(styles.view)}
     >
       <InlineAutocomplete
-        inputRef={input}
         label={labels.results}
-        placeholder={labels.filter}
-        clearLabel={labels.clear}
-        value={query}
-        onValueChange={onQueryChange}
+        variant="compact"
+        search={{
+          ref: input,
+          label: labels.filter,
+          clearLabel: labels.clear,
+          value: query,
+          onValueChange: onQueryChange,
+        }}
         results={results}
-        classNames={{
-          header: slot(styles.header),
-          field: slot(styles.field),
-          list: slot(styles.below, styles.results),
-        }}
-        emptyContent={
-          <div {...stylex.props(styles.status, type.uiSm)}>
-            {failure ? (
-              <Notice
-                status="danger"
-                action={{
-                  label: failure.retryLabel,
-                  onClick: failure.onRetry,
-                  finalFocus: input,
-                  isPending: pending,
-                }}
-              >
-                {failure.message}
-              </Notice>
-            ) : (
-              <p role="status">{pending ? labels.loading : labels.none}</p>
-            )}
-          </div>
-        }
-        renderItem={({ id: path }) => {
-          const current = path === currentPath;
-          return (
-            <div
-              aria-current={current || undefined}
-              onClick={() => input.current && onOpen(path, input.current)}
-              {...stylex.props(
-                styles.row,
-                type.uiSm,
-                current && styles.current,
-              )}
+        listClassName={stylex.props(styles.below).className}
+        currentId={currentPath}
+        onSelect={({ id }, field) => onOpen(id, field)}
+        empty={
+          failure ? (
+            <Notice
+              status="danger"
+              action={{
+                label: failure.retryLabel,
+                onClick: failure.onRetry,
+                finalFocus: input,
+                isPending: pending,
+              }}
             >
-              <FileResult path={path} />
-            </div>
-          );
-        }}
+              {failure.message}
+            </Notice>
+          ) : pending ? (
+            labels.loading
+          ) : (
+            labels.none
+          )
+        }
       />
       <div
         ref={files}

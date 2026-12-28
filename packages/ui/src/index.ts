@@ -174,7 +174,11 @@ export {
   type RevisionSide,
 } from "./choice-list";
 export { searchWithWordSegmentation } from "./search-words";
-export { InlineAutocomplete } from "./inline-autocomplete";
+export {
+  InlineAutocomplete,
+  type InlineResult,
+  type InlineAutocompleteProps,
+} from "./inline-autocomplete";
 export { GlyphSwap } from "./glyph-swap";
 export {
   type EmptyStateAlign,

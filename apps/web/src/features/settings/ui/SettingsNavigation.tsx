@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type Ref,
 } from "react";
 import { createPortal } from "react-dom";
 import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
@@ -102,11 +101,6 @@ const styles = stylex.create({
     },
   },
   railInset: { paddingInline: "var(--density-navigation-gutter)" },
-  header: { paddingBlock: `${space.s4} ${space.s2}` },
-  searchField: {
-    borderRadius: "var(--settings-rail-radius)",
-    "--search-field-inset": space.s2,
-  },
   list: {
     display: "flex",
     minHeight: 0,
@@ -151,30 +145,6 @@ const styles = stylex.create({
     minHeight: "max(40px, var(--density-row-height))",
     paddingBlock: space.s1,
     width: "100%",
-    overflowWrap: "anywhere",
-  },
-  searchEntry: {
-    display: "flex",
-    flexShrink: 0,
-    flexWrap: "wrap",
-    minWidth: 0,
-    minHeight: "var(--density-row-height)",
-    height: "auto",
-    paddingBlock: space.s1,
-    rowGap: space.s0_5,
-    overflowWrap: "anywhere",
-    cursor: "pointer",
-  },
-  resultContext: {
-    maxInlineSize: "100%",
-    marginInlineStart: "auto",
-    color: color.muted,
-    textAlign: "end",
-  },
-  noResults: {
-    paddingInline: space.s2,
-    paddingBlock: space.s3,
-    color: color.muted,
     overflowWrap: "anywhere",
   },
   next: { color: color.foregroundFaint },
@@ -249,59 +219,6 @@ function RailItem({ item, onOpen }: { item: SettingsItem; onOpen?: (id: string) 
       {highlight}
       <span {...stylex.props(vocab.truncate)}>{item.label}</span>
     </Tabs.Tab>
-  );
-}
-
-function SettingsRailSearch({
-  ariaLabel,
-  inputRef,
-  search,
-  selectedEntryId,
-  children,
-}: {
-  ariaLabel: string;
-  inputRef: Ref<HTMLInputElement>;
-  search: SettingsSearch;
-  selectedEntryId?: string;
-  children: ReactNode;
-}) {
-  return (
-    <InlineAutocomplete
-      inputRef={inputRef}
-      label={ariaLabel}
-      placeholder={search.placeholder}
-      clearLabel={search.clearLabel}
-      value={search.value}
-      onValueChange={search.onValueChange}
-      results={search.results}
-      classNames={{
-        header: stylex.props(styles.railInset, styles.header).className,
-        field: stylex.props(styles.searchField).className,
-        list: stylex.props(styles.list, styles.railInset).className,
-      }}
-      emptyContent={
-        <p role="status" {...stylex.props(styles.noResults, type.uiSm)}>
-          {search.noResults}
-        </p>
-      }
-      renderItem={(result) => {
-        const current = result.id === selectedEntryId;
-        return (
-          <div
-            data-settings-entry={result.id}
-            data-active={current ? "" : undefined}
-            aria-current={current ? "location" : undefined}
-            onClick={result.open}
-            {...stylex.props(styles.tab, styles.searchEntry, type.uiMd)}
-          >
-            <span>{result.label}</span>
-            <span {...stylex.props(styles.resultContext, type.uiXs)}>{result.context}</span>
-          </div>
-        );
-      }}
-    >
-      {children}
-    </InlineAutocomplete>
   );
 }
 
@@ -448,9 +365,10 @@ export function SettingsNavigation({
     resizedEntry.current = undefined;
     compactFrom.current = detail ? returnEntryId : undefined;
     if (!settingsVisible || detail || !last) return;
-    const rail = railRef.current;
-    const entry = rail?.querySelector<HTMLElement>(`[data-settings-entry="${CSS.escape(last)}"]`);
-    (entry ?? rail?.querySelector("input"))?.focus();
+    const entry = railRef.current?.querySelector<HTMLElement>(
+      `[data-settings-entry="${CSS.escape(last)}"]`,
+    );
+    (entry ?? searchInputRef.current)?.focus();
   }, [compact, detail, returnEntryId, settingsVisible]);
 
   const reveal = useRef<(() => void) | null>(null);
@@ -537,11 +455,19 @@ export function SettingsNavigation({
             titleSlot,
           )}
         <div ref={railRef} data-slot="settings-rail" inert={detail || undefined} {...rail}>
-          <SettingsRailSearch
-            ariaLabel={ariaLabel}
-            inputRef={searchInputRef}
-            search={search}
-            selectedEntryId={selectedEntryId}
+          <InlineAutocomplete
+            label={ariaLabel}
+            search={{
+              ref: searchInputRef,
+              label: search.placeholder,
+              value: search.value,
+              onValueChange: search.onValueChange,
+              clearLabel: search.clearLabel,
+            }}
+            currentId={selectedEntryId}
+            results={search.results}
+            empty={search.noResults}
+            onSelect={(item) => item.open()}
           >
             {compact ? (
               <nav {...stylex.props(styles.list, styles.railInset)} aria-label={ariaLabel}>
@@ -557,7 +483,7 @@ export function SettingsNavigation({
                 {railItems}
               </Tabs.List>
             )}
-          </SettingsRailSearch>
+          </InlineAutocomplete>
         </div>
         {items.map((item) => (
           <RetainedPanel

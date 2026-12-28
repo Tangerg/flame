@@ -944,6 +944,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationLists").then((module) => ({ default: module.FilterMenuExample })),
   },
   {
+    id: "inline-autocomplete",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "InlineAutocomplete", "zh-CN": "行内搜索 InlineAutocomplete" },
+    summary: {
+      en: "Navigate results from the search field and clear it to return to the original list.",
+      "zh-CN": "在搜索框中用方向键选中结果，清空后返回原列表。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/inline-autocomplete.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.scrolling, views.filtered, views.compact, views.noMatches],
+    load: () =>
+      import("./foundationLists").then((module) => ({ default: module.InlineAutocompleteExample })),
+  },
+  {
     id: "search-list",
     kind: "component",
     panel: "foundation",

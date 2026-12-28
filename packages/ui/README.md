@@ -83,6 +83,7 @@ promise settles.
 | Switch between open views in a narrow space    | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Find an item                                   | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details             | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
+| Navigate matches straight from a search field  | `InlineAutocomplete`                                                                                  | Matching entries, the current destination and opening a result                          |
 | Filter visible choices                         | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
 | Show a path in order                           | `FilePath`                                                                                            | The exact path and where it appears                                                     |
 | Browse matching filenames and lines            | `FileMatches`                                                                                         | Hits, optional literal highlights and where to open a file                              |
@@ -372,6 +373,16 @@ a short list of actions, or `picker` when choosing needs its own dialog.
 With no alternatives, only the main action appears. For paged searches,
 place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
 receive focus after changing pages.
+
+Use `InlineAutocomplete` to open a result with the arrow keys and Enter
+while keeping the query in focus. Provide the field's `search` as in
+`FilterBar`, and the results in the order they should appear. Pass
+`undefined` to show the original content and an empty array to show `empty`.
+Give each result an ID, a label and optional context. Adjacent results
+with the same context share a heading. `currentId` marks the open destination.
+Use `compact` above a file tree
+and `menu` within a popover. The selection handler receives both the
+original item and the field to come back to.
 
 Use `FileResult` for file suggestions in a `SearchOverlay`, `FileFilter` or
 composer. The filename comes first, the folder moves below it in a narrow
