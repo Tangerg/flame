@@ -39,7 +39,8 @@ export const ko: Record<string, string> = {
   "interaction.reviewMessage": "메시지 확인",
   "interaction.messageDescription": "이 대화에 보낼 내용을 확인하세요.",
   "interaction.emptyMessage": "메시지가 비어 있어 전송하지 않았습니다.",
-  "interaction.messageTooLarge": "메시지와 데이터의 크기가 한도를 초과하여 전송하지 않았습니다.",
+  "interaction.messageTooLarge":
+    "메시지와 데이터의 크기가 한도를 초과하여 전송하지 않았습니다.",
   "interaction.sendMessage": "메시지 보내기",
   "block.readOnly": "마지막 미리보기 · 읽기 전용이며 완성되지 않았습니다",
   "block.incomplete": "화면 생성이 중단되었습니다.",
