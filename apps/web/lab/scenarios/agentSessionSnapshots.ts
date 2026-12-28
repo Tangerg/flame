@@ -1095,7 +1095,27 @@ function streamedMessage(
   return updates;
 }
 
-export function streamedReplyTimeline(report: boolean) {
+const SHUTTLE_TABLE = [
+  "<table>",
+  '<tr><th>Shift</th><th>Stop</th><th style="text-align:right">Distance (m)</th></tr>',
+  '<tr><td>Morning</td><td>Pine Grove</td><td style="text-align:right">580</td></tr>',
+  '<tr><td>Evening</td><td>Pine Grove</td><td style="text-align:right">1200</td></tr>',
+  "</table>",
+].join("\n");
+
+export function streamedReplyTimeline(state: VisualAgentState) {
+  const [question, reply]: [string, string] =
+    state === "table-reading"
+      ? [
+          "Compare both shuttles, then show the source.",
+          [SHUTTLE_TABLE, "", "```html", SHUTTLE_TABLE, "```"].join("\n"),
+        ]
+      : state === "genui-report"
+        ? ["Present the review for a second delivery.", GENUI_REPORT]
+        : [
+            "Now sketch the restart path, with the code and the order of owners.",
+            STREAMED_REPLY_MARKDOWN,
+          ];
   const basis = { id: NEXT_RUN_ID, createdAt: NEXT_CREATED_AT };
   const finished = run("finished", {
     ...basis,
@@ -1105,16 +1125,7 @@ export function streamedReplyTimeline(report: boolean) {
   return {
     before: {
       runs: [run("running", basis)],
-      items: [
-        message(
-          "user",
-          "item_next_prompt",
-          report
-            ? "Present the review for a second delivery."
-            : "Now sketch the restart path, with the code and the order of owners.",
-          NEXT_RUN_ID,
-        ),
-      ],
+      items: [message("user", "item_next_prompt", question, NEXT_RUN_ID)],
     },
     updates: streamedMessage(
       "item_next_reply",
@@ -1122,7 +1133,7 @@ export function streamedReplyTimeline(report: boolean) {
       "final",
       NEXT_CREATED_AT,
       finished,
-      report ? GENUI_REPORT : STREAMED_REPLY_MARKDOWN,
+      reply,
     ),
   };
 }

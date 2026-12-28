@@ -644,6 +644,9 @@ captured link:
   quote action should disappear from both places.
 - `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
   shows 80 observations. Both tables should fill the reading column.
+  Add `&stream-arrival` to compare a model's HTML table with its source.
+  Check that complete rows appear as a grid while the fenced example stays
+  code. Quote the second Pine Grove stop and check the evening row on return.
   Hover the two-row summary. The headers should stay in place and clear
   of the actions. Open `README.md` in `fixture=workspace&state=dock-files`
   and compare the table width with the code above it.

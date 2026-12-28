@@ -140,6 +140,9 @@ the focused reading surface outside its scroll mask.
 When a reply's table separator is off by one cell, use the matching header
 and data widths to recover the grid. Preserve the original Markdown for
 copying. Leave ambiguous rows as written so no values disappear.
+Read a standalone, rectangular HTML table in an assistant reply the same
+way when it has plain text cells and one header row. Keep source examples,
+other markup and incomplete tables literal.
 
 Give prose, code and the composer one column of 45 Han characters. Han text
 fills it; Latin lines stop at 40 em. Never move a line that is already full

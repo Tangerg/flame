@@ -616,7 +616,7 @@ export async function installVisualAgentFixture(
       ? undefined
       : state === "delegated"
         ? streamedNarrationTimeline()
-        : streamedReplyTimeline(state === "genui-report");
+        : streamedReplyTimeline(state);
   if (waiting) {
     snapshot.runs = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.running.runs);
     snapshot.requests = [];
