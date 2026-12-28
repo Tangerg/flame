@@ -2,7 +2,8 @@
 
 Press `Mod+F` or choose **Find in conversation** and start typing, even while
 the component loads. Enter and Shift+Enter step through matches. Escape
-closes Find and returns focus without interrupting a Run.
+closes Find and returns focus without interrupting a Run. The field
+shares the Session title bar so it cannot cover the first match.
 
 Find searches the displayed conversation in message order. In code, it
 matches the original spacing across syntax colors and visual wraps.

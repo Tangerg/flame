@@ -666,7 +666,11 @@ captured link:
   With `&without=selection-quote`, copying should still work and the
   quote action should disappear from both places.
 - `/lab/fixture.html?fixture=agent&state=wide-tables&font-size=18`
-  shows three bus services and the stop records. Focus the first table and
+  shows three bus services and the stop records. Open the Dock. Find
+  `到站时间` in the first message. The field should sit beside the Session
+  title, clear of the highlight. Step through `站` and back with the buttons.
+  Drag the split in both directions. The header should stay on one line.
+  Close Find and check the title menu. Focus the first table and
   press Right twice and Left once. Move one stop each time. Drag to stop 16
   and toggle the Dock. Check that the last time and the service name remain
   visible. Find `午班` without losing the stop. Find `07:09:00` and check that

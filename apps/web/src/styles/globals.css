@@ -625,7 +625,17 @@ body,
 }
 
 .agent-surface-header
-  :where(button, a, input, textarea, select, [role="tab"], [role="separator"], [contenteditable]) {
+  :where(
+    button,
+    a,
+    input,
+    textarea,
+    select,
+    [role="tab"],
+    [role="separator"],
+    [role="search"],
+    [contenteditable]
+  ) {
   -webkit-app-region: no-drag;
   --wails-draggable: no-drag;
 }
@@ -681,9 +691,6 @@ body,
 .agent-conversation-header {
   height: auto;
   min-height: var(--window-header-height);
-  flex-wrap: wrap;
-  align-content: center;
-  row-gap: 0;
 }
 
 .agent-dock-row {

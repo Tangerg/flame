@@ -101,7 +101,10 @@ measure. An icon-only action needs an accessible name on its control.
   unless the newly opened view needs focus for input. Keep the same passage
   through a width change. Keep a visible search hit at the same height while
   opening, closing or resizing a pane. Respect a reader who scrolled away.
-  A new search jump replaces the old reading position.
+  A new search jump replaces the old reading position. Keep Find beside
+  the Session title so the first line stays legible. Both share one toolbar
+  row. A clipped title still opens the Session menu and shows its full name
+  on hover or keyboard focus.
 - A plain file open reuses the preview. Pinning reserves the tab and reading
   position. Reopening a pinned path returns to that reader. An explicit line
   jump replaces its position. Keep the visible passage through reflow and
