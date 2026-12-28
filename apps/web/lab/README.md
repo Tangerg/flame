@@ -73,6 +73,9 @@ captured link:
   above Folders and Recent. The heading should stay put. The gap below it
   should close in step with the list. Open it with Enter, then reverse a
   fold midway and check that the other headings return to the same places.
+  Fold all three groups. The headings should line up one navigation row
+  apart. Click just inside the top and bottom edges to toggle each group.
+  Check that no scrollbar appears beside the headings or in the empty list.
 - `/lab/fixture.html?fixture=shell&overlay=finder&finder=pages` to search
   for `freight`. Go to the second page and open zone 21. Its session
   disappears. The search returns to the same query and page with zone 22

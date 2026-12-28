@@ -24,6 +24,7 @@ const styles = stylex.create({
   },
   title: {
     display: "flex",
+    alignSelf: "stretch",
     minWidth: 0,
     flex: 1,
     margin: 0,

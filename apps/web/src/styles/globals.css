@@ -888,7 +888,7 @@ body,
   }
 
   &:has(> [data-slot="disclosure"]:not([data-expanded])) {
-    margin-block-end: var(--density-row-gap);
+    margin-block-end: 0;
   }
 
   /* Sections that are still a single action read as one list. */

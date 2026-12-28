@@ -46,8 +46,9 @@ measure. An icon-only action needs an accessible name on its control.
   choices across resize. A compact drawer must return focus when dismissed.
   Slide the desktop sidebar at its open width. Keep labels on one line and
   remove a closing section from keyboard navigation as soon as it folds.
-  Tighten the gap below a folded heading as its rows recede. Keep the
-  heading under the pointer still.
+  Close the section gap as its rows recede. A folded heading takes one
+  navigation row, with the full height available to click. Keep the heading
+  under the pointer still.
 - Start section names, icons and session titles on one leading edge. Give a
   row's state a single mark in one trailing column: running, waiting, failed
   or unread. Leave words and counts to its hover card and accessible name. On
