@@ -21,7 +21,7 @@ import {
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { DATA_PROVIDER } from "@/extensions/dataProvider";
-import { fetchParameterizedData } from "@/extensions/dataQuery";
+import { parameterizedQuery } from "@/extensions/dataQuery";
 import { definePlugin } from "@/extensions/definePlugin";
 import { lookupExtensionOwner } from "@/extensions/selectors/extensions";
 import { registerAgentDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
@@ -35,7 +35,6 @@ import { sessionPlace } from "@/features/agent/application/session/sessionPlace"
 import {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
-  fetchAgentSessionSummary,
   type AgentSessionSummary,
 } from "@/features/agent/application/session/sessionQueries";
 import { regenerateMessage } from "@/features/chat/message-actions/public/messageActions";
@@ -78,6 +77,12 @@ import {
 import { faultUnaryResponse, lookupKey } from "./transportFaults";
 
 const compactionCutpointDeadlineMilliseconds = 15_000;
+
+function cachedSessionSummary(sessionId: string) {
+  return queryClient.fetchQuery(
+    parameterizedQuery<string, AgentSessionSummary | null>(AGENT_SESSION_SUMMARY_KEY, sessionId),
+  );
+}
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", () => {
   // Bound startup work to the owners exercised at the crash boundaries.
@@ -442,6 +447,46 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     30_000,
   );
 
+  it("checks file results against a moved Session and follows the refreshed catalog for drafts", async () => {
+    const path = await mkdtemp(join(fixture.root, "session-destination-"));
+    const workspaceId = await fixture.resolveWorkspaceId(path);
+    const created = await fixture.client.sessions.create({ workspaceId: fixture.workspaceId });
+    const { id, version } = created.card.session;
+    const sessionId = asSessionId(id);
+    const web = openWebSession(fixture.client, id);
+    const { access } = web.agent;
+    const catalogKey = [AGENT_SESSIONS_KEY];
+    const detailKey = [AGENT_SESSION_SUMMARY_KEY, id];
+    onTestFinished(async () => {
+      web.dispose();
+      queryClient.removeQueries({ queryKey: catalogKey });
+      queryClient.removeQueries({ queryKey: detailKey });
+      await fixture.client.sessions.delete(await fixture.deletionTarget(sessionId));
+    });
+    const advance = await observeWebCatalog(fixture.client, web);
+    const catalog = () =>
+      queryClient.fetchQuery({
+        queryKey: catalogKey,
+        queryFn: ({ signal }) => readRuntimeSessionSummaries(fixture.client, signal),
+      });
+    await Promise.all([
+      catalog(),
+      queryClient.fetchQuery({
+        queryKey: detailKey,
+        queryFn: ({ signal }) => readRuntimeSessionSummary(fixture.client, id, signal),
+      }),
+    ]);
+    await fixture.client.sessions.update({ sessionId, version, workspaceId });
+    await expect(access.isActiveFolder(id, fixture.workspaceId)).resolves.toBe(false);
+    await expect(access.isActiveFolder(id, workspaceId)).resolves.toBe(true);
+    await advance("sessions");
+    expect((await catalog()).find((row) => row.id === id)?.workspace.id).toBe(workspaceId);
+    access.startDraft();
+    expect(access.getDraftPlace()?.folder?.workspaceId).toBe(workspaceId);
+    await expect(access.isActiveFolder(id, workspaceId)).resolves.toBe(false);
+    await expect(access.isActiveFolder("", workspaceId)).resolves.toBe(true);
+  });
+
   it("starts the next conversation somewhere else when a Session loses its folder", async () => {
     const path = await mkdtemp(join(fixture.root, "missing-new-session-"));
     const project = await fixture.client.projects.create({ name: "Project with a moved folder" });
@@ -627,7 +672,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     });
     const host = await startKernel([plugin]);
     onTestFinished(() => stopKernel(host));
-    await expect(fetchAgentSessionSummary(sessionId)).resolves.toMatchObject({
+    await expect(cachedSessionSummary(sessionId)).resolves.toMatchObject({
       title: session.card.session.title,
     });
     const updated = await fixture.client.sessions.update({
@@ -637,7 +682,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     });
 
     republish();
-    await expect(fetchAgentSessionSummary(sessionId)).resolves.toMatchObject({
+    await expect(cachedSessionSummary(sessionId)).resolves.toMatchObject({
       id: updated.id,
       title: updated.title,
       time: updated.lastActivityAt,
@@ -651,7 +696,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     });
     await host.apply(await host.plan([install("flame.test.replacement", { plugin })]));
     expect(lookupExtensionOwner(DATA_PROVIDER, provider.key)).toBe("flame.test.replacement");
-    await expect(fetchAgentSessionSummary(sessionId)).resolves.toMatchObject({
+    await expect(cachedSessionSummary(sessionId)).resolves.toMatchObject({
       id: latest.id,
       title: latest.title,
       time: latest.lastActivityAt,
@@ -731,7 +776,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const initial = connection.stream.connectionGeneration();
     if (!initial) throw new Error("missing the initial Runtime connection");
     const retired = expect(
-      fetchParameterizedData(APPROVAL_MODE_KEY, undefined),
+      queryClient.fetchQuery(parameterizedQuery(APPROVAL_MODE_KEY, undefined)),
     ).rejects.toBeInstanceOf(GenerationRetiredError);
     try {
       await within(received.promise, "the approval policy response");
@@ -744,9 +789,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     const reconnected = connection.stream.connectionGeneration();
     expect(reconnected).not.toBe(initial);
     expect(reconnected?.process).toBe(initial.process);
-    await expect(fetchParameterizedData(APPROVAL_MODE_KEY, undefined)).resolves.toEqual(
-      await fixture.client.approval.getMode(),
-    );
+    await expect(
+      queryClient.fetchQuery(parameterizedQuery(APPROVAL_MODE_KEY, undefined)),
+    ).resolves.toEqual(await fixture.client.approval.getMode());
   }, 30_000);
 
   it("opens a JSON import after reconnect and refreshes an existing view on reimport", async () => {
@@ -830,7 +875,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     try {
       await web.connection.status.refresh();
       await catalog.refetch({ throwOnError: true });
-      await expect(fetchAgentSessionSummary(sourceId)).resolves.toBeNull();
+      await expect(cachedSessionSummary(sourceId)).resolves.toBeNull();
       const generation = web.connection.stream.connectionGeneration();
       if (!generation) throw new Error("the Runtime had no initial connection");
       const importing = importSession();
@@ -846,7 +891,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await within(importing, "opening the imported Session while its catalog read is held");
       expect(access.getActiveSessionId()).toBe(sourceId);
       expect(catalog.getCurrentResult().data?.map(({ id }) => id)).not.toContain(sourceId);
-      await expect(fetchAgentSessionSummary(sourceId)).resolves.toMatchObject({
+      await expect(cachedSessionSummary(sourceId)).resolves.toMatchObject({
         id: sourceId,
         title,
         workspace: { path: await fixture.workspacePath(source.card.session.workspaceId) },

@@ -1,15 +1,13 @@
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
-import {
-  knownAgentSession,
-  knownAgentSessions,
-} from "@/features/agent/application/session/sessionQueries";
+import { knownAgentSessions } from "@/features/agent/application/session/sessionQueries";
 import { latestSessionPlace, sessionPlace, type SessionPlace } from "./sessionPlace";
 
 /** Where the current conversation works, or a project's latest one, or simply the latest. */
 function suggestedPlace({ state }: AgentDependencies, projectId?: string): SessionPlace {
-  const session = knownAgentSession(state.getActiveSessionId());
-  const current = session ? sessionPlace(session) : (state.getDraftPlace() ?? {});
   const sessions = knownAgentSessions();
+  const active = state.getActiveSessionId();
+  const session = sessions.find(({ id }) => id === active);
+  const current = session ? sessionPlace(session) : (state.getDraftPlace() ?? {});
   const known = projectId
     ? latestSessionPlace(sessions.filter((session) => session.projectId === projectId)).folder
     : undefined;
