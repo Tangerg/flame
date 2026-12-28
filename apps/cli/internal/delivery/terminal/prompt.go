@@ -130,7 +130,20 @@ func (p *promptView) HeightForWidth(width int) int {
 		return rows
 	}
 	overhead := p.box.Overhead()
-	return layout.Sum(p.editorRows(max(width-overhead.X, 0)), overhead.Y)
+	width = max(width-overhead.X, 0)
+	if cursor := p.composer.recall; cursor != nil {
+		// Keep adjacent history choices under the pointer as the preview
+		// changes. A folded paste occupies one row in the original draft.
+		if _, total := cursor.Position(); total > 1 {
+			draft := cursor.Draft()
+			rows := 1
+			if draft.foldedPaste == "" {
+				rows = draft.editor.HeightForWidth(width)
+			}
+			return layout.Sum(max(2, rows), overhead.Y)
+		}
+	}
+	return layout.Sum(p.editorRows(width), overhead.Y)
 }
 
 func (p *promptView) editorRows(width int) int {
@@ -258,8 +271,11 @@ func (p *promptView) drawPanel(frame scene.Frame) {
 	case p.notice.receipt != "":
 		// Fit the confirmation beside the reading controls below.
 	case p.composer.recall != nil:
-		offset, total := p.composer.recall.Position()
-		box.Title = fmt.Sprintf("History %d/%d", total-offset+1, total)
+		offset, count := p.composer.recall.Position()
+		box.Title = fmt.Sprintf("History %d/%d", count-offset+1, count)
+		if total > editor.Dy() {
+			box.Title += format.Separator + countedNoun(total, "row")
+		}
 	case p.queue.heading() != "" && p.queueHidden():
 		box.Title = p.queue.heading()
 	case p.composer.Controller().Empty():
@@ -747,7 +763,9 @@ func (h keyHint) line(theme kit.Theme) text.Line {
 		return text.Of(h.label, theme.Muted)
 	}
 	key := theme.Muted
-	key.Attr |= grid.Bold
+	if !h.optional {
+		key.Attr |= grid.Bold
+	}
 	if h.label == "" {
 		return text.Of(h.key, key)
 	}
@@ -765,7 +783,11 @@ type promptHints struct {
 func (p *promptView) drawHints(view grid.View) promptHints {
 	width, _ := view.Size()
 	hints, guide := p.contextHints(width)
-	shown := promptHints{guide: guide.action, controls: drawKeyHints(view, p.theme, hints, guide, controlGap)}
+	gap := controlGap
+	if width >= compactShellColumns {
+		gap += 2
+	}
+	shown := promptHints{guide: guide.action, controls: drawKeyHints(view, p.theme, hints, guide, gap)}
 	if t := p.transcript; t.Focused() {
 		shown.entry = t.entries[t.selectedID()]
 	}
@@ -1003,5 +1025,9 @@ func (p *promptView) contextHints(width int) ([]keyHint, keyHint) {
 		}
 		hints = append(hints, keyHint{key: firstKey(p.focus, base.FocusNext, p.keys), label: "read"})
 	}
-	return hints, p.sessionHint()
+	guide := p.sessionHint()
+	if guide.optional && (parked || actions.active && hasInput) {
+		guide = keyHint{}
+	}
+	return hints, guide
 }

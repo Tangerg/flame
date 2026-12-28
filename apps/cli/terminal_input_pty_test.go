@@ -1291,6 +1291,32 @@ func TestInteractiveStashRestoresSelectionBesideAnAttachmentAfterRestart(t *test
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveStopWhileBrowsingHistoryKeepsTheDraft(t *testing.T) {
+	provider, _ := runtimefixture.HoldModelCall(t)
+	hosted := startTestRuntime(t, provider)
+	connection := observePTYRuntime(t, hosted.remote)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--notifications=false")
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "earlier note\x03")
+	waitForVisibleTerminalText(t, s, "draft cleared")
+	writeTerminalInput(t, s, "\x1b[200~inspect\none\ntwo\nthree\nfour\nlast step\x1b[201~\r")
+	waitForVisibleTerminalText(t, s, "ctrl+c stop")
+	writeTerminalInput(t, s, "/sta")
+	waitForVisibleTerminalText(t, s, "/status", "esc dismiss", "[stop]")
+	writeTerminalInput(t, s, "\x1b[27u\x15keep this!\x1b[D\x1b[1;3A")
+	long := waitForVisibleTerminalText(t, s, "History 2/2", "last step", "[stop]")
+	// Changing the preview should leave the same stop control under the pointer.
+	stop := terminalClickSequence(t, long, "[stop]")
+	writeTerminalInput(t, s, "\x1b[A")
+	waitForVisibleTerminalText(t, s, "History 1/2", "earlier note", "[stop]")
+	writeTerminalInput(t, s, stop)
+	waitForVisibleTerminalText(t, s, "Canceled", "esc restore")
+	writeTerminalInput(t, s, "\x1b[27u draft")
+	waitForVisibleTerminalText(t, s, "keep this draft!", "enter send")
+	requireSingleCanceledRun(t, readPTYSession(t, connection).Items.Runs)
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveHistoryPreviewLeavesTheUnsentDraftOnRestart(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	connection := observePTYRuntime(t, hosted.remote)

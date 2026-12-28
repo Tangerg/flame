@@ -134,7 +134,9 @@ finishes, its status, elapsed time and cost appear below the reply if space
 permits. Notices and controls for ongoing work stay by the composer.
 
 Press `Ctrl+X`, use `/shortcuts` or click **shortcuts** when it appears at
-the right of the footer. The guide lists the controls for the focused
+the right of the footer. While you write during a Run or a decision is
+waiting, the footer gives priority to the actions at hand. `Ctrl+X` still
+opens the guide. The guide lists the controls for the focused
 area first. Search by key, action or area. The mouse wheel moves the
 selection, which stays in view when you resize the terminal. Press
 `Enter` to show the shortcut and its alternatives by the composer.
@@ -240,6 +242,10 @@ the draft after you clear any selection or search.
 
 Returning from a history preview keeps the caret, selection, attachments
 and folded paste in place. You can still undo and redo earlier edits.
+When browsing several prompts, the preview keeps the same height as you
+move between them. Scroll over a long preview to read the other rows.
+The first edit lets the composer grow with the text again. During a Run,
+the history and completion lists leave the stop control in view.
 During a preview, `Ctrl+S` stashes the original draft. If you started with
 an empty composer, it stashes the preview instead.
 
@@ -532,7 +538,9 @@ down arrow and a number fit. You can also press `End` or click **follow**.
 While text is selected, new output waits behind a `paused` indicator.
 Clear the selection to catch up. In a finished entry that does not fit,
 the corner shows how much of it you have read.
-The footer offers clickable actions. These keys work with either navigation mode.
+The footer offers clickable actions. During live output and reviews, select
+text to see the copy action. `y` still copies the whole entry without a
+selection. These keys work with either navigation mode.
 
 | Action | Keys |
 | --- | --- |

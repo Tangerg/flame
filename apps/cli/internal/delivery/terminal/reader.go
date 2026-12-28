@@ -555,7 +555,7 @@ func (r *readerPane) hints(shown readerFooter, width, gap int, closing keyHint) 
 		add(searchTranscript, "find")
 	}
 	add(readerSelect, "select")
-	if shown.query == "" {
+	if shown.query == "" && !r.live && r.shellAction == "" && shown.review.dialog == nil {
 		add(base.Copy, "copy")
 	}
 	return hints, room
