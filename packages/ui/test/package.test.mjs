@@ -480,6 +480,15 @@ const viewMenu = renderToStaticMarkup(h(ChoiceMenu, {
 assert.match(viewMenu, /aria-label="View: Today"/);
 assert.match(viewMenu, /aria-busy="true"/);
 assert.doesNotMatch(viewMenu, /Earlier|12:30/);
+const targetMenu = renderToStaticMarkup(h(ChoiceMenu, {
+  label: 'Location', trigger:h(Button,{'aria-label':'Change folder'},'North'),
+  value:undefined, options:[], loadingLabel:'Reading folders', icon:Brain,
+  action:{label:'New folder', icon:Brain, onOpen(){}}, onValueChange(){}
+}));
+assert.equal(targetMenu.match(/<button /g)?.length, 1);
+assert.match(targetMenu,/aria-haspopup="menu"/);
+assert.match(targetMenu,/aria-label="Change folder"/);
+assert.doesNotMatch(targetMenu,/Reading folders|New folder/);
 const choices = multiple => renderToStaticMarkup(h(ChoiceList, {
   'aria-label': 'Formats', multiple, value: ['doc'], numbered: true, onValueChange() {},
   options: [

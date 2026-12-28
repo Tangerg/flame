@@ -48,6 +48,8 @@ export const foundationViews = {
   dropCue: { id: "drop", title: { en: "File drop", "zh-CN": "拖入文件" } },
   followUp: { id: "follow-up", title: { en: "Add instructions", "zh-CN": "补充说明" } },
   chooseTarget: { id: "choose", title: { en: "Choose a destination", "zh-CN": "先选目标" } },
+  createChoice: { id: "create", title: { en: "Add an option", "zh-CN": "新增选项" } },
+  clearChoice: { id: "clear", title: { en: "Clear the choice", "zh-CN": "清空选择" } },
   restoreList: { id: "recover", title: { en: "Recover drafts", "zh-CN": "恢复多份草稿" } },
   withField: { id: "draft", title: { en: "Return to the draft", "zh-CN": "返回草稿" } },
   withoutPrimary: { id: "no-favorites", title: { en: "No favorites", "zh-CN": "没有常用项" } },

@@ -1,15 +1,19 @@
 import { useRef, useState } from "react";
+import { BookOpen, Plus, X } from "@flame/icons/react";
 import { createTranslator } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import {
   Button,
   ChoiceMenu,
   CopyButton,
+  DialogPresence,
   Disclosure,
   LiteralBlock,
   RecordGroup,
   Dropdown,
+  FormDialog,
   FormField,
+  Icon,
   Notice,
   Popover,
   RankedCatalogPicker,
@@ -25,23 +29,90 @@ import type { LabExampleProps } from "./story";
 export function ChoiceMenuExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const detailed = variant === views.withDetails.id;
+  const clear = variant === views.clearChoice.id;
+  const field = useRef<HTMLInputElement>(null);
+  const created = useRef(false);
+  const [added, setAdded] = useState<string[]>([]);
+  const [name, setName] = useState<string>();
+  const [value, setValue] = useState<string | undefined>("pier");
+  const loading = variant === views.loading.id && !added.length;
   const options = [
     { value: "ferry", label: copy.bankFerry, detail: detailed ? "05:45" : undefined },
     { value: "pier", label: copy.bankPier, detail: detailed ? "10:20" : undefined },
     { value: "birds", label: copy.bankBirds, detail: detailed ? "16:10" : undefined },
-  ] as const;
-  const [value, setValue] = useState<(typeof options)[number]["value"]>("pier");
+    ...added.map((label, index) => ({ value: String(index), label })),
+  ];
+  function choose(next?: string) {
+    setValue(next);
+    observe("note", next ?? null);
+  }
+  if (!clear && variant !== views.createChoice.id && variant !== views.loading.id)
+    return (
+      <ChoiceMenu
+        label={copy.chooseNote}
+        options={options}
+        value={value}
+        onValueChange={choose}
+        isPending={variant === views.pending.id}
+      />
+    );
   return (
-    <ChoiceMenu
-      label={copy.chooseNote}
-      options={options}
-      value={value}
-      onValueChange={(next) => {
-        setValue(next);
-        observe("note", next);
-      }}
-      isPending={variant === views.pending.id}
-    />
+    <div {...stylex.props(styles.stack)}>
+      <div {...stylex.props(styles.row)}>
+        <ChoiceMenu
+          label={copy.chooseNote}
+          trigger={
+            <Button size="sm" variant="tertiary">
+              <Icon glyph={BookOpen} />
+              {options.find((option) => option.value === value)?.label ?? copy.chooseNote}
+            </Button>
+          }
+          icon={BookOpen}
+          loadingLabel={loading ? copy.loadingNotes : undefined}
+          options={options}
+          value={value}
+          onValueChange={choose}
+          onAfterClose={() => field.current?.focus()}
+          action={
+            clear
+              ? { icon: X, label: copy.noFieldNote, disabled: !value, onChoose: () => choose() }
+              : {
+                  icon: Plus,
+                  label: copy.addFieldNote,
+                  onOpen: () => {
+                    created.current = false;
+                    setName("");
+                  },
+                }
+          }
+        />
+      </div>
+      <Input aria-label={copy.composeText} ref={field} placeholder={copy.messagePrompt} />
+      <DialogPresence>
+        {name !== undefined && (
+          <FormDialog
+            open
+            title={copy.addFieldNote}
+            size="sm"
+            cancelLabel={copy.cancel}
+            submitLabel={copy.saveText}
+            disabled={!name.trim()}
+            finalFocus={() => (created.current ? field.current : true)}
+            onClose={() => setName(undefined)}
+            onSubmit={() => {
+              created.current = true;
+              choose(String(added.length));
+              setAdded([...added, name.trim()]);
+              setName(undefined);
+            }}
+          >
+            <FormField label={copy.name}>
+              <Input value={name} onChange={(e) => setName(e.currentTarget.value)} />
+            </FormField>
+          </FormDialog>
+        )}
+      </DialogPresence>
+    </div>
   );
 }
 

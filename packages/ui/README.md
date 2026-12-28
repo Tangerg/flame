@@ -391,6 +391,15 @@ shows its name. A short `detail` such as a revision is visible in the menu only.
 Keep the current value while switching and set `isPending` until it settles.
 Use `Select` for a field in a form.
 
+For a choice next to a draft, supply a `trigger` and use `onAfterClose`
+to resume the editor after choosing. Escape returns to the trigger. An
+option can render its own `content` while `label` supplies its typeahead
+text. `loadingLabel` replaces only the list while the choices arrive.
+An optional `action` sits outside the radio group. Use `onChoose` for
+an alternative such as clearing the selection, or `onOpen` to ask in a
+dialog. Both run after the menu closes. The latter restores the opener
+first so a cancelled dialog can return there.
+
 Use a `ToolButton` to keep a value and a short detail together in a toolbar.
 Give the toolbar an inline size container so the detail can yield to the name.
 For a popup, the full value and the action label remain in the accessible name.
