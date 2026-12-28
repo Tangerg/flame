@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import {
+  useMemo,
   type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
@@ -21,6 +22,7 @@ import { ButtonPrimitive } from "./button-primitive";
 import { FieldOption, FormField } from "./form";
 import { allowRadioSubmit } from "./form-attempt";
 import { RecordSummary } from "./records";
+import { wordDiff } from "./word-diff";
 import { Icon } from "./font-scale";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
@@ -44,6 +46,12 @@ const styles = stylex.create({
     marginInline: `calc(-1 * ${space.s2})`,
   },
   text: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+  difference: {
+    backgroundColor: surface.match,
+    color: color.foreground,
+    textDecorationLine: "underline",
+    textUnderlineOffset: "0.18em",
+  },
   row: {
     display: "flex",
     minHeight: space.s8,
@@ -374,6 +382,34 @@ export function RevisionChoice({
 }) {
   const sides = { mine, theirs };
   const values = ["mine", "theirs"] as const;
+  const locale = globalThis.document?.documentElement.lang || undefined;
+  const parts = useMemo(
+    () => wordDiff(theirs.text, mine.text, locale),
+    [theirs.text, mine.text, locale],
+  );
+  function revision(side: RevisionSide) {
+    if (!parts || parts.length === 1) return;
+    return (
+      <RecordSummary
+        title={sides[side].label}
+        description={
+          <span dir="auto" {...stylex.props(styles.text)}>
+            {parts.map((part, index) => {
+              if (typeof part === "string") return part;
+              const text = side === "mine" ? part.revised : part.original;
+              return (
+                text && (
+                  <mark key={index} {...stylex.props(styles.difference)}>
+                    {text}
+                  </mark>
+                )
+              );
+            })}
+          </span>
+        }
+      />
+    );
+  }
   return (
     <FormField label={label}>
       <ChoiceList
@@ -395,7 +431,9 @@ export function RevisionChoice({
             selected={value === side}
             label={sides[side].label}
             description={sides[side].text}
-          />
+          >
+            {revision(side)}
+          </ChoiceOption>
         ))}
       </ChoiceList>
     </FormField>

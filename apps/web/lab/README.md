@@ -72,13 +72,19 @@ captured link:
 - `/lab/fixture.html?fixture=agent&state=feedback` to rate a reply. Keep a
   comment and deselect the rating in the editor. Add `&feedback=unread` for
   a failed initial read or `&feedback=lost` to lose the first save response.
-  Close the editor, reopen it from the reply and check the original result.
+  Close the editor and reopen it from the reply. Check the original result
+  three times to see a failed lookup, a pending save and the saved comment.
   With `&feedback=conflict`, change the comment and choose a negative rating.
   Compare both fields, keep one from each version and continue editing.
   Repeat with `&feedback=first` to start with two empty editors. The other
   window saves first and the same choices should appear. Choose a positive
   rating and enter `Please link the change log.` on a fresh load to match
   the other window. The editor should close without asking you to compare.
+  With `&feedback=similar`, replace “staging” with “deployment”. The two
+  comments should highlight “deployment” and “production”. Check that both
+  lines survive the choice. On a fresh load change only the rating and
+  submit with Command-Enter or Control-Enter. The merged preview should
+  focus Cancel. Tab to Continue editing to review both changes before saving.
   With `&feedback=interrupted`, change just the comment, refresh after the
   failed read, keep the local text and save again. The second change needs
   a fresh choice. With `&feedback=changed`, the source itself has changed

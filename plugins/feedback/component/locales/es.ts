@@ -4,7 +4,8 @@ export const es = {
   failed: "No se guardó la valoración",
   review: "Valoración de la respuesta",
   rating: "Valoración",
-  changed: "La valoración ha cambiado",
+  choose: "Elige qué conservar",
+  merged: "Revisa la valoración combinada",
   sourceChanged:
     "La respuesta o el servicio de valoración cambió. Vuelve a abrir la sesión.",
   continue: "Seguir editando",

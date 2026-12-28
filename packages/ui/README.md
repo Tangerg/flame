@@ -142,8 +142,10 @@ the description. Give it children for richer content and keep the text
 props for the accessible name and description.
 
 Use `RevisionChoice` for a field changed in both a draft and its saved
-version. Give each option its action and full text. Start without a choice
-and keep the answer only for the two versions that were compared.
+version. Give each option its action and full text. Similar versions
+highlight the words that differ within each option. Both keep their full
+accessible descriptions. Start without a choice and keep the answer only
+for the two versions that were compared.
 For a text correction, keep the same `FormDialog` open while switching
 between `RevisionChoice` and `TextEditorField`. Bring the chosen text back
 to the editor for review before saving it.

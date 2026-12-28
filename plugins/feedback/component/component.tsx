@@ -207,7 +207,8 @@ export const RateResponse = defineComponent<
           {editor && (
             <FormDialog
               open
-              title={review ? t("changed") : t("review")}
+              size={review ? "lg" : "md"}
+              title={review?.title ?? t("review")}
               cancelLabel={locked ? t("common.close") : t("common.cancel")}
               submitLabel={submitLabel()}
               feedback={

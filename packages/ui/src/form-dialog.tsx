@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "./button";
 import { useContentVisible } from "./content-visibility";
@@ -93,25 +99,35 @@ export function FormDialog({
   const disabled = submitDisabled || !!invalidated;
   const isRunning = isPending || secondaryAction?.isPending === true;
   const { cancel, confirm } = useDialogButtonFocus(disabled && !isRunning);
+  const restoreFocus = useEffectEvent(() => {
+    const page = body.current?.ownerDocument;
+    if (
+      open &&
+      !suspended &&
+      page &&
+      page.activeElement === page.body &&
+      availableFocusTarget(cancel.current)
+    )
+      cancel.current.focus({ preventScroll: true });
+  });
   useLayoutEffect(() => {
     if (attempts === answered.current || isRunning) return;
     const refused = refusedControl(body.current);
     if (refused) refused.focus();
     else {
       body.current?.scrollTo({ top: 0 });
-      const page = body.current?.ownerDocument;
-      if (
-        open &&
-        !suspended &&
-        page &&
-        page.activeElement === page.body &&
-        availableFocusTarget(cancel.current)
-      )
-        cancel.current.focus({ preventScroll: true });
+      restoreFocus();
     }
     // An attempt that still keeps the form disabled has its answer ahead.
     if (refused || !disabled) answered.current = attempts;
-  }, [attempts, isRunning, disabled, open, suspended, cancel]);
+  }, [attempts, isRunning, disabled, open, suspended]);
+
+  // An external store can settle the command before its reply replaces the fields.
+  useLayoutEffect(() => {
+    if (isRunning || !editing.current || editing.current.isConnected) return;
+    editing.current = null;
+    restoreFocus();
+  });
 
   // Every way on with the form ends in the same place when a field refuses it.
   function attempt(command: () => void) {
@@ -185,10 +201,7 @@ export function FormDialog({
               <Modal.Body
                 ref={body}
                 onFocusCapture={(event) => {
-                  if (
-                    resumeOnShow &&
-                    event.currentTarget.contains(event.target)
-                  )
+                  if (event.currentTarget.contains(event.target))
                     editing.current = event.target;
                 }}
                 {...stylex.props(styles.body)}

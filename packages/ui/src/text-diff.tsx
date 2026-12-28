@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
-import { createTwoFilesPatch, diffArrays } from "diff";
+import { createTwoFilesPatch } from "diff";
 import { useMemo, useState, type ReactNode } from "react";
+import { diffBudget, wordDiff } from "./word-diff";
 import { CodeBody, CodeFrame, DiffBody } from "./code-block";
 import { CopyButton } from "./copy-button";
 import { ScrollRegion } from "./scroll-region";
@@ -54,8 +55,6 @@ export interface TextDiffProps {
 
 type InlineDiffProps = Pick<TextDiffProps, "original" | "revised" | "locale">;
 
-const budget = { maxEditLength: 1024 };
-
 function Replacement({
   original,
   revised,
@@ -81,60 +80,18 @@ function Replacement({
 }
 
 function compareWords({ original, revised, locale }: InlineDiffProps) {
-  if (original === revised) return original;
-  const words = new Intl.Segmenter(locale, { granularity: "word" });
-  function tokens(value: string) {
-    return Array.from(words.segment(value), (piece) => piece.segment);
-  }
-  const changes = diffArrays(tokens(original), tokens(revised), budget);
-  if (!changes) return;
-  let shared = 0;
-  let deleted = 0;
-  let inserted = 0;
-  for (const { value, added, removed } of changes) {
-    for (const token of value) {
-      if (!/[\p{L}\p{N}]/u.test(token)) continue;
-      if (removed) deleted++;
-      else if (added) inserted++;
-      else shared++;
-    }
-  }
-  if (shared < deleted && shared < inserted)
-    return <Replacement original={original} revised={revised} stacked />;
-  const parts: ReactNode[] = [];
-  let before = "";
-  let after = "";
-  function flush(last: boolean) {
-    if (!before && !after) return;
-    parts.push(
+  const parts = wordDiff(original, revised, locale);
+  return parts?.map((part, index) =>
+    typeof part === "string" ? (
+      part
+    ) : (
       <Replacement
-        key={parts.length}
-        original={before}
-        revised={after}
-        stacked={last && !parts.length && !!before && !!after}
-      />,
-    );
-    before = after = "";
-  }
-  changes.forEach(({ value, removed, added }, i) => {
-    const text = value.join("");
-    if (removed) before += text;
-    else if (added) after += text;
-    else if (
-      before &&
-      after &&
-      /^[^\S\r\n]+$/u.test(text) &&
-      changes[i + 1]?.removed
-    ) {
-      before += text;
-      after += text;
-    } else {
-      flush(false);
-      parts.push(text);
-    }
-  });
-  flush(true);
-  return parts;
+        key={index}
+        {...part}
+        stacked={parts.length === 1 && !!part.original && !!part.revised}
+      />
+    ),
+  );
 }
 
 export function InlineDiff({ original, revised, locale }: InlineDiffProps) {
@@ -169,7 +126,7 @@ function renderChanges({
       revised,
       undefined,
       undefined,
-      budget,
+      diffBudget,
     );
     return patch ? (
       <CodeFrame>

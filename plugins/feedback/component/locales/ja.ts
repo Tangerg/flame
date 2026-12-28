@@ -4,7 +4,8 @@ export const ja = {
   failed: "フィードバックを保存できませんでした",
   review: "回答の評価",
   rating: "評価",
-  changed: "評価が変更されました",
+  choose: "残す内容を選択",
+  merged: "統合した評価を確認",
   sourceChanged:
     "返信または評価サービスが変更されました。セッションを開き直してください。",
   continue: "編集を続ける",

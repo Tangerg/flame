@@ -39,8 +39,14 @@ export function visualFeedback(snapshot: RuntimeAgentSessionSnapshot, mode: stri
     annotations.push(note);
     return note;
   };
-  const competing = mode === "conflict" || mode === "interrupted";
-  if (competing) append(reply, { text: "Please add a source." });
+  const competing = mode === "conflict" || mode === "interrupted" || mode === "similar";
+  if (competing)
+    append(reply, {
+      text:
+        mode === "similar"
+          ? "The summary covers deployment and rollback.\nPlease link the staging checklist before sign-off."
+          : "Please add a source.",
+    });
   if (mode === "history" || mode === "offline") {
     append(reply, { rating: "positive", text: "Clear separation of responsibilities." });
     if (mode === "history") {
@@ -79,7 +85,11 @@ export function visualFeedback(snapshot: RuntimeAgentSessionSnapshot, mode: stri
       if ((competing && annotations.length === 1) || (mode === "first" && !annotations.length)) {
         append(
           reply,
-          { rating: "positive", text: "Please link the change log." },
+          mode === "similar"
+            ? {
+                text: "The summary covers deployment and rollback.\nPlease link the production checklist before sign-off.",
+              }
+            : { rating: "positive", text: "Please link the change log." },
           latest(reply.id)?.id,
         );
         interrupt = mode === "interrupted";

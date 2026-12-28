@@ -4,7 +4,8 @@ export const fr = {
   failed: "L’avis n’a pas été enregistré",
   review: "Avis sur la réponse",
   rating: "Évaluation",
-  changed: "L’avis a changé",
+  choose: "Choisir les modifications à garder",
+  merged: "Vérifier l’avis fusionné",
   sourceChanged:
     "La réponse ou le service d’évaluation a changé. Rouvrez la session.",
   continue: "Continuer à modifier",

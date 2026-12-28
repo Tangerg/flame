@@ -18,8 +18,10 @@ Named assessments survive the change. Each criterion can be `met`,
 The first save uses `ifAbsent`. Later edits name the version they replace.
 If another window saves the same rating and comment first, the editor
 closes without adding a duplicate. Otherwise, choose between competing
-edits to each field. **Continue editing** returns to
-the combined draft. Only **Save** submits it against the new version. A
+edits to each field. Similar comments highlight the words that differ.
+When the windows edited separate fields, review the merged result without
+choosing a side. **Continue editing** returns to the combined draft.
+Only **Save** submits it against the new version. A
 failed read keeps the draft visible and **Refresh** only repeats the read.
 
 The terminal view contributes `/feedback <JSON>`. The terminal captures the

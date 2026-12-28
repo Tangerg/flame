@@ -42,6 +42,7 @@ export function reviewFeedback(
     text: selected("text").text,
   };
   return {
+    title: t(conflicts.length ? "choose" : "merged"),
     merged: conflicts.some((field) => !choices[field]) ? undefined : merged,
     fields: (
       <div style={{ display: "grid", gap: layout.fieldGap }}>
