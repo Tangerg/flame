@@ -8,6 +8,8 @@ export const en: Record<string, string> = {
   downloadPng: "Download {{name}} as PNG",
   downloadFailed: "Couldn’t save {{name}}.",
   copyHex: "Copy HEX",
+  previous: "Previous image",
+  next: "Next image",
   preview: "Preview {{name}}",
   copyRgb: "Copy RGB",
   "guidelines.title": "Using the identity",

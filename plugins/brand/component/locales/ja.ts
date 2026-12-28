@@ -8,6 +8,8 @@ export const ja: Record<string, string> = {
   downloadPng: "{{name}}を PNG でダウンロード",
   downloadFailed: "{{name}}を保存できませんでした。",
   copyHex: "HEX をコピー",
+  previous: "前の画像",
+  next: "次の画像",
   preview: "{{name}}をプレビュー",
   copyRgb: "RGB をコピー",
   "guidelines.title": "使用ガイド",

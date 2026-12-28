@@ -8,6 +8,8 @@ export const ko: Record<string, string> = {
   downloadPng: "{{name}} PNG 다운로드",
   downloadFailed: "{{name}} 저장 실패",
   copyHex: "HEX 복사",
+  previous: "이전 이미지",
+  next: "다음 이미지",
   preview: "{{name}} 미리 보기",
   copyRgb: "RGB 복사",
   "guidelines.title": "사용 가이드",

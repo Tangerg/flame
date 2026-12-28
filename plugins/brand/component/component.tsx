@@ -15,11 +15,12 @@ import {
   Disclosure,
   DocumentBody,
   Icon,
-  ImagePreview,
+  ImageGallery,
   Notice,
   PanelSection,
   Tile,
   TileGrid,
+  useFocusReturn,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -52,7 +53,10 @@ function pngBytes(source: string): Uint8Array {
 
 export function Brand({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
-  const labels = imageLabels(t);
+  const { openedFrom, finalFocus } = useFocusReturn();
+  const [preview, setPreview] = useState({ open: false, index: 0 });
+  const active = assets[preview.index];
+  const activeName = t(`${active.id}.title`);
   const saving = useRef(false);
   const retryTarget = useRef<HTMLButtonElement>(null);
   const [savingID, setSavingID] = useState<string>();
@@ -80,24 +84,24 @@ export function Brand({ context, locale }: PluginComponentProps) {
     }
   }
 
+  const failureNotice = failure && {
+    title: t("downloadFailed", { name: t(`${failure.asset.id}.title`) }),
+    message: failureText(failure.error, t),
+    action: {
+      label: t("common.retry"),
+      onClick: () => void download(failure.asset),
+    },
+  };
   return (
     <>
       <PanelSection title={t("assets")}>
-        {failure && (
+        {failureNotice && !preview.open && (
           <Notice
             status="danger"
-            title={t("downloadFailed", {
-              name: t(`${failure.asset.id}.title`),
-            })}
-            action={{
-              label: t("common.retry"),
-              onClick: () => {
-                retryTarget.current?.focus();
-                void download(failure.asset);
-              },
-            }}
+            title={failureNotice.title}
+            action={{ ...failureNotice.action, finalFocus: retryTarget }}
           >
-            {failureText(failure.error, t)}
+            {failureNotice.message}
           </Notice>
         )}
         <TileGrid
@@ -107,42 +111,39 @@ export function Brand({ context, locale }: PluginComponentProps) {
             maxWidth: "42rem",
           }}
         >
-          {assets.map((asset) => {
+          {assets.map((asset, index) => {
             const name = t(`${asset.id}.title`);
             return (
               <Tile
                 key={asset.id}
                 unframed
                 visual={
-                  <ImagePreview
-                    src={asset.source}
-                    alt={name}
-                    label={name}
-                    labels={labels}
-                    trigger={
-                      <ButtonPrimitive
-                        aria-label={t("preview", { name })}
-                        data-focus-outset=""
-                        style={{
-                          width: "100%",
-                          maxWidth: "11rem",
-                          cursor: "zoom-in",
-                          borderRadius: token.radius.lg,
-                        }}
-                      >
-                        <img
-                          src={asset.source}
-                          alt=""
-                          style={{
-                            display: "block",
-                            width: "100%",
-                            aspectRatio: "1",
-                            objectFit: "contain",
-                          }}
-                        />
-                      </ButtonPrimitive>
-                    }
-                  />
+                  <ButtonPrimitive
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      openedFrom(event.currentTarget);
+                      setPreview({ open: true, index });
+                    }}
+                    aria-label={t("preview", { name })}
+                    data-focus-outset=""
+                    style={{
+                      width: "100%",
+                      maxWidth: "11rem",
+                      cursor: "zoom-in",
+                      borderRadius: token.radius.lg,
+                    }}
+                  >
+                    <img
+                      src={asset.source}
+                      alt=""
+                      style={{
+                        display: "block",
+                        width: "100%",
+                        aspectRatio: "1",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </ButtonPrimitive>
                 }
               >
                 <strong>{name}</strong>
@@ -162,6 +163,31 @@ export function Brand({ context, locale }: PluginComponentProps) {
             );
           })}
         </TileGrid>
+        <ImageGallery
+          open={preview.open}
+          onOpenChange={(open) =>
+            setPreview((current) => ({ ...current, open }))
+          }
+          finalFocus={finalFocus}
+          image={{ src: active.source, alt: activeName }}
+          label={activeName}
+          labels={imageLabels(t)}
+          navigation={{
+            index: preview.index,
+            count: assets.length,
+            previousLabel: t("previous"),
+            nextLabel: t("next"),
+            onIndexChange: (index) =>
+              setPreview((current) => ({ ...current, index })),
+          }}
+          download={{
+            label: t("downloadPng", { name: activeName }),
+            isPending: savingID === active.id,
+            disabled: savingID !== undefined && savingID !== active.id,
+            onClick: () => void download(active),
+            failure: failureNotice,
+          }}
+        />
       </PanelSection>
       <PanelSection title={t("color.title")}>
         <div

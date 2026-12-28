@@ -120,7 +120,8 @@ promise settles.
 | Review many files on one page                  | `ReviewBody`, with `ReviewJump`, `ReviewNote` and `ReviewNoteEditor`                                  | Patches, folds, what each note is about and its text                                    |
 | Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
-| Inspect an image                               | `EvidenceImage` and `ImageViewport`                                                                   | Source, dimensions, alt text and labels                                                 |
+| Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
+| Look through a set of images                   | `ImageGallery`                                                                                        | Grouping, selection, captions, save action and return focus                             |
 | Talk with an agent                             | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
 | Say what an agent did on the way               | `ActivityLine`                                                                                        | What was done, to which file or by which command, and how it stands                     |
 | Ask before the work goes on                    | `RequestCard`                                                                                         | The question, what it is about and the answers                                          |
@@ -498,6 +499,13 @@ the status pauses following as usual.
 full size. Its `onLoad` and `onError` describe the inline image. Use them to
 enable actions that require seeing the evidence or to offer a retry. Opening
 the zoom view leaves that state alone.
+
+Use one `ImageGallery` for a set that belongs together, such as the images
+in one reply. Supply the current image and its zero-based position. Keep the
+selection and any save failure with that set. When several controls open it,
+use `useFocusReturn` to return to the one that opened it. Left and Right move
+between pictures, Home and End reach the first and last. In the image itself,
+the arrows pan. A fitted picture follows the available space as it changes.
 
 `PassageReader` shows a text exactly as it was written, line by line. Its reader
 chooses a passage by selecting words or by the numbers of the lines. A passage
