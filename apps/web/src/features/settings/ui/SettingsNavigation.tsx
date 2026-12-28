@@ -452,7 +452,7 @@ export function SettingsNavigation({
     if (!settingsVisible || detail || !last) return;
     const rail = railRef.current;
     const entry = rail?.querySelector<HTMLElement>(`[data-settings-entry="${CSS.escape(last)}"]`);
-    (entry ?? rail?.querySelector("input"))?.focus();
+    (entry ?? searchInputRef.current)?.focus();
   }, [compact, detail, returnEntryId, settingsVisible]);
 
   const reveal = useRef<(() => void) | null>(null);

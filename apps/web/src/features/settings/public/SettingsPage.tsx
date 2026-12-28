@@ -1,10 +1,12 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Waiting } from "@/ui/deferred";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
 import {
   HeadingLevel,
+  isConcealed,
+  isFindKey,
   Panel,
   PanelHeader,
   searchWithWordSegmentation,
@@ -59,6 +61,19 @@ function matchesSearchTerms(
     queryTerms.some(matchesName) &&
     queryTerms.every((term) => matchesName(term) || context.includes(term))
   );
+}
+
+export function handleSettingsFind(event: KeyboardEvent<HTMLElement>) {
+  if (event.defaultPrevented || !isFindKey(event.nativeEvent)) return;
+  // The window owns its title bar and initial focus, but not portalled menus.
+  if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+  const field = event.currentTarget.querySelector<HTMLInputElement>(
+    '[data-slot="settings-rail"] input[role="combobox"]',
+  );
+  if (!field || isConcealed(field)) return;
+  event.preventDefault();
+  field.focus({ preventScroll: true });
+  field.select();
 }
 
 export function SettingsPage() {

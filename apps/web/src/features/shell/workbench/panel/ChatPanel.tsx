@@ -6,6 +6,7 @@ import { useFolderName } from "./startingPlace";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useCommandShortcutLabel } from "@/features/command/public/shortcutOverrides";
 import { useComposer } from "@/features/composer/public/composer";
+import { handleSettingsFind } from "@/features/settings/public/SettingsPage";
 import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
 import {
   Fragment,
@@ -498,6 +499,7 @@ export function ChatPanel({ ref }: Props) {
             ref={settingsLayerRef}
             inert={!settingsOpen}
             aria-hidden={!settingsOpen || undefined}
+            onKeyDown={handleSettingsFind}
             data-workbench-close="view"
             className={clsx(
               "agent-settings-layer",

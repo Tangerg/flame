@@ -136,7 +136,9 @@ captured link:
   rating. Focus the earlier reply's actions or point at them to see its
   positive rating and open its saved comment. With `&feedback=offline`,
   open the warning on the action row to read the comment again.
-- In `fixture=workspace&state=settings`, search for **Interface size**. Escape
+- In `fixture=workspace&state=settings`, press Cmd+F or Ctrl+F and search for
+  **Interface size**. Open the size menu and try Find. The menu should keep
+  focus. Close it and press Find again to select the entire query. Escape
   should clear the query and keep focus in search. Hold the key to check
   that it does not close settings too. Release and press Escape again.
   The conversation and open Dock should return together. Repeat with a

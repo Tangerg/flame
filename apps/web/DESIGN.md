@@ -343,8 +343,10 @@ rewrites history, wait for that revision before resubmitting.
 
 ## Settings and review
 
-Search by the displayed label and location. Reveal the matched group before
-moving focus. Preserve keyboard selection while results narrow. Escape clears
+In Settings, Find selects the current search text so typing replaces it.
+Keep focus in an open menu or dialog until it closes. Search by the displayed
+label and location. Reveal the matched group before moving focus.
+Preserve keyboard selection while results narrow. Escape clears
 the settings search. From an empty search, Escape returns to the previous view.
 Show the connected Runtime separately from edits to its address. Identify
 the Runtime and release when editing a plugin. A busy operation keeps the
