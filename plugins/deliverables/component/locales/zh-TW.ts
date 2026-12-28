@@ -101,9 +101,36 @@ export const zhTW = {
   "cell.boolean": "布林值",
   "cell.formula": "公式",
   "cell.blank": "空白儲存格",
-  "checks.title": "結構化檢查",
-  "checks.none": "此檢查未記錄問題。內容正確性與視覺品質仍須另外審閱。",
-  "severity.info": "資訊",
+  "checks.title": "檢查結果",
+  "checks.none": "沒有檢查紀錄。",
+  "checks.cells_one": "{{count}} 個儲存格",
+  "checks.cells_other": "{{count}} 個儲存格",
+  "checks.original": "檢視原始結果",
+  "checks.result.package_admitted": "檔案結構檢查通過。",
+  "checks.result.pdf_admitted": "PDF 結構檢查通過。",
+  "checks.result.layout_unverified":
+    "結構檢查不含版面。請開啟這個版本的預覽，核對排版。",
+  "checks.result.visual_review_required":
+    "請逐頁核對內容和排版，留意文字遭裁切、字型替換和分頁。",
+  "checks.result.rendered_pages": "已產生頁面預覽。",
+  "checks.result.text_unavailable": "尚未設定 pdftotext，因此未擷取文字。",
+  "checks.result.text_truncated":
+    "僅保留部分文字。請在頁面預覽中檢視完整內容。",
+  "checks.result.text_empty":
+    "沒有可搜尋的文字。請檢查頁面是否只有圖片或缺少內容。",
+  "checks.result.text_replacement_character":
+    "部分字元無法辨識。請對照頁面預覽核對原文。",
+  "checks.result.ocr_unavailable": "頁面沒有內嵌文字，尚未設定文字辨識。",
+  "checks.result.ocr_text": "請對照頁面圖片核對辨識出的文字。",
+  "checks.result.ocr_empty": "未辨識出可讀文字。請查看頁面圖片。",
+  "checks.result.ocr_failed":
+    "文字辨識失敗。請查看頁面圖片，詳細原因見原始結果。",
+  "checks.result.formula_error": "儲存格發生錯誤。請檢查公式和參照的值。",
+  "checks.result.formula_cache_missing":
+    "部分公式沒有計算結果。交付前請重新計算這個版本。",
+  "checks.result.formula_cache_observed":
+    "檔案中已有公式結果，但可能不是最新的。",
+  "checks.result.native_decimal_text": "為保留精確度，部分數字以原文顯示。",
   "severity.warning": "警告",
   "severity.error": "錯誤",
   "content.title": "檢查原生內容",
@@ -119,7 +146,7 @@ export const zhTW = {
   "preview.render": "產生預覽",
   "preview.recalculate": "重新計算並建立新版本",
   "preview.setupPdf":
-    "若要預覽 PDF，請在「工具與外掛」中設定「文件」，填入 pdfinfo 和 pdftoppm 的完整路徑。",
+    "若要預覽 PDF，請在「工具與外掛」中設定「文件」，填入 {{tools}} 的完整路徑。",
   "preview.setupCalculation":
     "若要重新計算活頁簿，請在「工具與外掛」中設定「文件」，填入 LibreOffice 的完整路徑。",
   "preview.checkPaths":
@@ -242,7 +269,7 @@ export const zhTW = {
   "capabilities.title": "支援格式與轉譯設定",
   "capabilities.configured": "已設定 Office 預覽",
   "capabilities.setup":
-    "在「工具與外掛」中設定「文件」，填入 pdfinfo 和 pdftoppm 的完整路徑。預覽 Office 檔案還需要 LibreOffice。",
+    "若要預覽 Office 檔案，請在「工具與外掛」中設定「文件」，填入 {{tools}} 的完整路徑。",
   "capabilities.engines": "已設定引擎路徑",
   "capabilities.limits": "目前安裝的限制",
   "sheets.title": "試算表編輯",

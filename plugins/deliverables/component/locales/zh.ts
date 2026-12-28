@@ -100,9 +100,35 @@ export const zh = {
   "cell.boolean": "布尔值",
   "cell.formula": "公式",
   "cell.blank": "空单元格",
-  "checks.title": "结构化检查",
-  "checks.none": "此检查未记录问题。内容准确性与视觉质量仍需单独审阅。",
-  "severity.info": "信息",
+  "checks.title": "检查结果",
+  "checks.none": "没有检查记录。",
+  "checks.cells_one": "{{count}} 个单元格",
+  "checks.cells_other": "{{count}} 个单元格",
+  "checks.original": "查看原始结果",
+  "checks.result.package_admitted": "文件结构检查通过。",
+  "checks.result.pdf_admitted": "PDF 结构检查通过。",
+  "checks.result.layout_unverified":
+    "结构检查不含版面。请打开这个版本的预览，核对排版。",
+  "checks.result.visual_review_required":
+    "请逐页核对内容和排版，留意文字截断、字体替换和分页。",
+  "checks.result.rendered_pages": "页面预览已生成。",
+  "checks.result.text_unavailable": "未配置 pdftotext，未提取文字。",
+  "checks.result.text_truncated": "只保留了部分文字。完整内容请看页面预览。",
+  "checks.result.text_empty":
+    "没有可搜索的文字。请检查页面是否只有图片或缺少内容。",
+  "checks.result.text_replacement_character":
+    "部分字符无法识别。请对照页面预览核对原文。",
+  "checks.result.ocr_unavailable": "页面没有内嵌文字，尚未配置文字识别。",
+  "checks.result.ocr_text": "请对照页面图片核对识别出的文字。",
+  "checks.result.ocr_empty": "未识别出可读文字。请查看页面图片。",
+  "checks.result.ocr_failed":
+    "文字识别失败。请查看页面图片，具体原因见原始结果。",
+  "checks.result.formula_error": "单元格有错误。请检查公式和引用的值。",
+  "checks.result.formula_cache_missing":
+    "部分公式没有计算结果。交付前请重算这个版本。",
+  "checks.result.formula_cache_observed":
+    "文件里有公式结果，但可能不是最新的。",
+  "checks.result.native_decimal_text": "为保留精度，部分数字按原文显示。",
   "severity.warning": "警告",
   "severity.error": "错误",
   "content.title": "检查原生内容",
@@ -118,7 +144,7 @@ export const zh = {
   "preview.render": "生成预览",
   "preview.recalculate": "重算并创建新版本",
   "preview.setupPdf":
-    "要预览 PDF，请在「工具与插件」中配置「文档」，填写 pdfinfo 和 pdftoppm 的完整路径。",
+    "要预览 PDF，请在「工具与插件」中配置「文档」，填写 {{tools}} 的完整路径。",
   "preview.setupCalculation":
     "要重算工作簿，请在「工具与插件」中配置「文档」，填写 LibreOffice 的完整路径。",
   "preview.checkPaths":
@@ -241,7 +267,7 @@ export const zh = {
   "capabilities.title": "支持格式与渲染配置",
   "capabilities.configured": "已配置 Office 预览",
   "capabilities.setup":
-    "在「工具与插件」中配置「文档」，填写 pdfinfo 和 pdftoppm 的完整路径。预览 Office 文件还需要 LibreOffice。",
+    "要预览 Office 文件，请在「工具与插件」中配置「文档」，填写 {{tools}} 的完整路径。",
   "capabilities.engines": "已配置引擎路径",
   "capabilities.limits": "当前安装的限制",
   "sheets.title": "表格编辑",

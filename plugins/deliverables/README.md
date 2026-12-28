@@ -57,6 +57,9 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
   review leaves the page open for human review. **Past reviews** opens the
   original preview at the first page named in a review. Recording a review
   leaves publication decisions separate.
+- In **Preview and checks**, select a cell address to go to its formula in
+  the workbook or a page number to inspect the corresponding preview.
+  **View original results** keeps each diagnostic with its code and location.
 - A rendered page, formula result, check or review belongs to one revision and
   source hash. Render again after editing. Saving a file alone records neither
   visual review nor delivery to another person.

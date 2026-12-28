@@ -296,6 +296,7 @@ export function WorkbookStudio({
     setSheetId(cell.sheet.id);
     edit(undefined);
     select(cell.point, false);
+    grid.current?.focus({ preventScroll: true });
     grid.current?.scrollIntoView({ block: "nearest" });
   };
   useFocus(link, layout && live.viewed, locate);

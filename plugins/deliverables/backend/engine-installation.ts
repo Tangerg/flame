@@ -1,11 +1,12 @@
 import { constants } from "node:fs";
 import { access, lstat, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { ENGINE_SETTINGS } from "../contracts/evidence";
 import { DARWIN_SHELL } from "./confinement";
 import { refusal } from "./refusal";
 
 export const TESSDATA = "FLAME_DELIVERABLES_TESSDATA";
-export type Tool = keyof typeof SETTINGS;
+export type Tool = keyof typeof ENGINE_SETTINGS;
 
 export interface Configuration {
   tools: Record<Tool, string>;
@@ -13,14 +14,6 @@ export interface Configuration {
   roots: string[];
   issues: string[];
 }
-
-export const SETTINGS = {
-  office: "FLAME_DELIVERABLES_OFFICE",
-  pdfinfo: "FLAME_DELIVERABLES_PDFINFO",
-  pdftoppm: "FLAME_DELIVERABLES_PDFTOPPM",
-  pdftotext: "FLAME_DELIVERABLES_PDFTOTEXT",
-  tesseract: "FLAME_DELIVERABLES_TESSERACT",
-};
 
 const GENERAL_ROOTS = new Set([
   "/",
@@ -59,7 +52,7 @@ export function absolute(value: string): boolean {
 export function configuration(environment: NodeJS.ProcessEnv): Configuration {
   const issues: string[] = [];
   const tools = {} as Record<Tool, string>;
-  for (const [tool, setting] of Object.entries(SETTINGS) as Array<
+  for (const [tool, setting] of Object.entries(ENGINE_SETTINGS) as Array<
     [Tool, string]
   >) {
     const value = environment[setting] ?? "";
@@ -72,10 +65,12 @@ export function configuration(environment: NodeJS.ProcessEnv): Configuration {
     issues.push(`${TESSDATA} must be an absolute normalized directory.`);
   if (Boolean(tessdata) !== Boolean(tools.tesseract))
     issues.push(
-      `${TESSDATA} and ${SETTINGS.tesseract} must be configured together.`,
+      `${TESSDATA} and ${ENGINE_SETTINGS.tesseract} must be configured together.`,
     );
   if (tools.tesseract && !tools.pdftotext)
-    issues.push(`${SETTINGS.tesseract} requires ${SETTINGS.pdftotext}.`);
+    issues.push(
+      `${ENGINE_SETTINGS.tesseract} requires ${ENGINE_SETTINGS.pdftotext}.`,
+    );
   let roots: string[] = [];
   if (environment.FLAME_DELIVERABLES_TOOL_ROOTS) {
     try {
@@ -120,12 +115,12 @@ export async function installedExecutable(
   if (!configured)
     throw refusal(
       "engine_not_configured",
-      `${SETTINGS[name]} is required for this operation.`,
+      `${ENGINE_SETTINGS[name]} is required for this operation.`,
     );
   const invalid = () =>
     refusal(
       "engine_configuration",
-      `${SETTINGS[name]} must identify an executable inside an admitted installation root.`,
+      `${ENGINE_SETTINGS[name]} must identify an executable inside an admitted installation root.`,
     );
   try {
     const path = await realpath(configured);

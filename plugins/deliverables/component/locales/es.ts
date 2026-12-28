@@ -105,10 +105,45 @@ export const es = {
   "cell.boolean": "Booleano",
   "cell.formula": "Fórmula",
   "cell.blank": "Celda vacía",
-  "checks.title": "Comprobaciones estructuradas",
-  "checks.none":
-    "No se registraron hallazgos. La precisión y la calidad visual requieren revisión aparte.",
-  "severity.info": "Información",
+  "checks.title": "Resultados de la revisión",
+  "checks.none": "No se registraron comprobaciones.",
+  "checks.cells_one": "{{count}} celda",
+  "checks.cells_many": "{{count}} celdas",
+  "checks.cells_other": "{{count}} celdas",
+  "checks.original": "Ver resultados originales",
+  "checks.result.package_admitted":
+    "El archivo superó las comprobaciones de estructura.",
+  "checks.result.pdf_admitted":
+    "El PDF superó las comprobaciones de estructura.",
+  "checks.result.layout_unverified":
+    "La comprobación de estructura no revisa el diseño. Compruébalo en la vista previa de esta versión.",
+  "checks.result.visual_review_required":
+    "Revisa el contenido y el diseño de cada página. Comprueba los recortes de texto, los cambios de fuente y los saltos de página.",
+  "checks.result.rendered_pages": "Las vistas previas están listas.",
+  "checks.result.text_unavailable":
+    "No se extrajo texto porque falta la ruta de pdftotext.",
+  "checks.result.text_truncated":
+    "Solo se guardó parte del texto. Consulta la vista previa para ver el contenido completo.",
+  "checks.result.text_empty":
+    "No se encontró texto para buscar. Comprueba si solo hay imágenes o falta contenido.",
+  "checks.result.text_replacement_character":
+    "No se pudieron leer algunos caracteres. Compara el texto con la vista previa.",
+  "checks.result.ocr_unavailable":
+    "No hay texto integrado y el reconocimiento de texto no está configurado.",
+  "checks.result.ocr_text":
+    "Compara el texto reconocido con la imagen de la página.",
+  "checks.result.ocr_empty":
+    "No se reconoció texto legible. Revisa la imagen de la página.",
+  "checks.result.ocr_failed":
+    "Falló el reconocimiento de texto. Revisa la imagen y consulta los resultados originales para ver el motivo.",
+  "checks.result.formula_error":
+    "La celda contiene un error. Revisa la fórmula y los valores a los que hace referencia.",
+  "checks.result.formula_cache_missing":
+    "Hay fórmulas sin resultado. Vuelve a calcular esta versión antes de compartirla.",
+  "checks.result.formula_cache_observed":
+    "Los resultados guardados de las fórmulas podrían estar desactualizados.",
+  "checks.result.native_decimal_text":
+    "Algunos números se muestran como texto para conservar su precisión.",
   "severity.warning": "Advertencia",
   "severity.error": "Error",
   "content.title": "Inspeccionar contenido nativo",
@@ -124,7 +159,7 @@ export const es = {
   "preview.render": "Generar vista previa",
   "preview.recalculate": "Recalcular en nueva revisión",
   "preview.setupPdf":
-    "Para previsualizar PDF, abre «Documentos» en «Herramientas y plugins» e indica las rutas completas de pdfinfo y pdftoppm.",
+    "Para previsualizar PDF, indica la ruta completa de {{tools}} en «Documentos», dentro de «Herramientas y plugins».",
   "preview.setupCalculation":
     "Para recalcular el libro, abre «Documentos» en «Herramientas y plugins» e indica la ruta completa de LibreOffice.",
   "preview.checkPaths":
@@ -259,7 +294,7 @@ export const es = {
   "capabilities.title": "Formatos admitidos y renderizado",
   "capabilities.configured": "Vista previa de Office configurada",
   "capabilities.setup":
-    "En «Herramientas y plugins», configura «Documentos» con las rutas completas de pdfinfo y pdftoppm. Para archivos de Office también necesitas LibreOffice.",
+    "Para previsualizar archivos de Office, indica la ruta completa de {{tools}} en «Documentos», dentro de «Herramientas y plugins».",
   "capabilities.engines": "Rutas de motores",
   "capabilities.limits": "Límites instalados",
   "sheets.title": "Editor de libros",
@@ -534,4 +569,7 @@ export const es = {
     "Cierra el diálogo para comprobar si se completó la operación.",
   "slides.frame.extent": "Indica un tamaño válido igual o superior a cero.",
   more: "Más",
-} satisfies Record<keyof typeof en | "author.slideCount_many", string>;
+} satisfies Record<
+  keyof typeof en | "author.slideCount_many" | "checks.cells_many",
+  string
+>;

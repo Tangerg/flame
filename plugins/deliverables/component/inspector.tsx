@@ -14,10 +14,10 @@ import {
   Toolbar,
   ListRow,
 } from "@flame/ui";
-import { type FormatCatalog, type Inspection } from "../contracts/content";
+import type { Inspection } from "../contracts/content";
 import { RevisionEditor } from "./revisionEditor";
 import { formatTimestamp } from "./archive";
-import { Findings } from "./renderedPages";
+import { Findings } from "./findings";
 import { type DeliverablesState } from "./useDeliverables";
 import type { DocumentRead } from "./types";
 
@@ -170,24 +170,19 @@ export function Inspector({
   state,
   document,
   inspection,
-  catalog,
-  catalogError,
   dateTime,
-  locale,
   preview,
   t,
 }: {
   state: DeliverablesState;
   document: DocumentRead;
   inspection: { value?: Inspection; error?: unknown };
-  catalog?: FormatCatalog;
-  catalogError?: unknown;
   dateTime: Intl.DateTimeFormat;
-  locale: string;
   preview?: ReactNode;
   t: Translate;
 }) {
-  const provenance = document.revision.provenance;
+  const { catalog, catalogError, locale } = state;
+  const { provenance, id: revision } = document.revision;
   return (
     <Disclosure summary={t("revision.tools")} keepMounted>
       <Facts
@@ -212,7 +207,16 @@ export function Inspector({
       {inspection.value && (
         <>
           <Disclosure defaultOpen summary={t("checks.title")}>
-            <Findings checks={inspection.value.checks} t={t} />
+            <Findings
+              inspection={inspection.value}
+              onOpenCell={
+                state.selection?.revision === revision
+                  ? (object) =>
+                      state.open({ id: document.document.id, revision, object })
+                  : undefined
+              }
+              t={t}
+            />
           </Disclosure>
           <StructuredContent inspection={inspection.value} t={t} />
           <RevisionEditor

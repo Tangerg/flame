@@ -105,10 +105,41 @@ export const ko = {
   "cell.boolean": "불리언",
   "cell.formula": "수식",
   "cell.blank": "빈 셀",
-  "checks.title": "구조화된 검사",
-  "checks.none":
-    "이 검사에서 발견 사항이 기록되지 않았습니다. 내용의 정확성과 시각 품질은 별도 검토가 필요합니다.",
-  "severity.info": "정보",
+  "checks.title": "검사 결과",
+  "checks.none": "기록된 검사가 없습니다.",
+  "checks.cells_one": "셀 {{count}}개",
+  "checks.cells_other": "셀 {{count}}개",
+  "checks.original": "원본 결과 보기",
+  "checks.result.package_admitted": "파일 구조 검사를 통과했습니다.",
+  "checks.result.pdf_admitted": "PDF 구조 검사를 통과했습니다.",
+  "checks.result.layout_unverified":
+    "구조 검사에는 레이아웃이 포함되지 않습니다. 이 버전의 미리보기에서 확인하세요.",
+  "checks.result.visual_review_required":
+    "각 페이지의 내용과 레이아웃을 검토하세요. 글자 잘림, 글꼴 변경, 페이지 나누기를 확인하세요.",
+  "checks.result.rendered_pages": "페이지 미리보기가 준비되었습니다.",
+  "checks.result.text_unavailable":
+    "pdftotext 경로가 설정되지 않아 텍스트를 추출하지 않았습니다.",
+  "checks.result.text_truncated":
+    "텍스트의 일부만 저장되었습니다. 전체 내용은 페이지 미리보기에서 확인하세요.",
+  "checks.result.text_empty":
+    "검색 가능한 텍스트가 없습니다. 이미지로만 구성된 페이지나 누락된 내용이 있는지 확인하세요.",
+  "checks.result.text_replacement_character":
+    "일부 문자를 읽을 수 없습니다. 페이지 미리보기와 대조하세요.",
+  "checks.result.ocr_unavailable":
+    "페이지에 포함된 텍스트가 없고 문자 인식이 설정되지 않았습니다.",
+  "checks.result.ocr_text": "인식한 텍스트를 페이지 이미지와 대조하세요.",
+  "checks.result.ocr_empty":
+    "읽을 수 있는 텍스트를 찾지 못했습니다. 페이지 이미지를 확인하세요.",
+  "checks.result.ocr_failed":
+    "문자 인식에 실패했습니다. 페이지 이미지와 원본 결과를 확인하세요.",
+  "checks.result.formula_error":
+    "셀에 오류가 있습니다. 수식과 참조 값을 확인하세요.",
+  "checks.result.formula_cache_missing":
+    "일부 수식에 계산 결과가 없습니다. 공유하기 전에 이 버전을 다시 계산하세요.",
+  "checks.result.formula_cache_observed":
+    "저장된 수식 결과가 최신이 아닐 수 있습니다.",
+  "checks.result.native_decimal_text":
+    "정밀도를 유지하기 위해 일부 숫자를 원래 텍스트로 표시합니다.",
   "severity.warning": "경고",
   "severity.error": "오류",
   "content.title": "원본 내용 검사",
@@ -124,7 +155,7 @@ export const ko = {
   "preview.render": "미리보기 생성",
   "preview.recalculate": "재계산하여 새 버전 만들기",
   "preview.setupPdf":
-    "PDF를 미리 보려면 ‘도구 및 플러그인’의 ‘문서’에 pdfinfo와 pdftoppm의 전체 경로를 입력하세요.",
+    "PDF를 미리 보려면 ‘도구 및 플러그인’의 ‘문서’에서 {{tools}} 경로를 절대 경로로 지정하세요.",
   "preview.setupCalculation":
     "통합 문서를 다시 계산하려면 ‘도구 및 플러그인’의 ‘문서’에 LibreOffice의 전체 경로를 입력하세요.",
   "preview.checkPaths":
@@ -254,7 +285,7 @@ export const ko = {
   "capabilities.title": "지원 형식과 렌더링 설정",
   "capabilities.configured": "Office 미리 보기 설정 완료",
   "capabilities.setup":
-    "‘도구 및 플러그인’의 ‘문서’에 pdfinfo와 pdftoppm의 전체 경로를 입력하세요. Office 파일을 미리 보려면 LibreOffice도 필요합니다.",
+    "Office 파일을 미리 보려면 ‘도구 및 플러그인’의 ‘문서’에서 {{tools}} 경로를 절대 경로로 지정하세요.",
   "capabilities.engines": "설정된 엔진 경로",
   "capabilities.limits": "설치된 제한",
   "sheets.title": "통합 문서 편집",

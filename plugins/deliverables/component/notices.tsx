@@ -21,6 +21,7 @@ import {
   Toolbar,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
+import { previewSetup } from "./capabilities";
 import { Source } from "./provenance";
 import type { CommandFailure, CommandMethod } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
@@ -43,13 +44,22 @@ function commandError(error: unknown, t: Translate) {
   return failureText(error, t);
 }
 
-function engineHelp({ error, method, subject }: CommandFailure, t: Translate) {
+type ErrorContext = Pick<DeliverablesState, "catalog" | "locale" | "selection">;
+
+function engineHelp(
+  { error, method, subject }: CommandFailure,
+  state: ErrorContext,
+  t: Translate,
+) {
   if (!(error instanceof OperationFailure)) return;
   switch (error.code) {
     case "engine_not_configured":
       if (method === METHODS.recalculate) return t("preview.setupCalculation");
-      return t(
-        subject?.format === "pdf" ? "preview.setupPdf" : "capabilities.setup",
+      return previewSetup(
+        state.catalog?.engines,
+        subject?.format === "pdf",
+        state.locale,
+        t,
       );
     case "engine_configuration":
       return t("preview.checkPaths");
@@ -64,21 +74,22 @@ function engineHelp({ error, method, subject }: CommandFailure, t: Translate) {
 
 function CommandError({
   notice,
-  selected,
+  state,
   t,
 }: {
   notice: CommandFailure;
-  selected?: string;
+  state: ErrorContext;
   t: Translate;
 }) {
   const { error, subject } = notice;
-  const help = engineHelp(notice, t);
+  const help = engineHelp(notice, state, t);
   return (
     <>
       <Notice
         status="danger"
         title={
-          subject?.id && subject.id !== selected && <bdi>{subject.title}</bdi>
+          subject?.id &&
+          subject.id !== state.selection?.id && <bdi>{subject.title}</bdi>
         }
       >
         {help ?? commandError(error, t)}
@@ -120,24 +131,21 @@ const COMMAND_LABELS: Record<CommandMethod, string> = {
 const commandLabel = (method: CommandMethod, t: Translate) =>
   t(COMMAND_LABELS[method]);
 
+export type DialogNoticeState = ErrorContext &
+  Pick<DeliverablesState, "commands" | "notice">;
+
 export function DialogNotice({
   state,
   t,
 }: {
-  state: Pick<DeliverablesState, "commands" | "notice" | "selection">;
+  state: DialogNoticeState;
   t: Translate;
 }) {
   const [previous] = useState(state.notice);
   if (state.commands.some((command) => command.state === "recoverable"))
     return <Notice status="warning">{t("command.recoverAfterClose")}</Notice>;
   if (state.notice?.kind === "error" && state.notice !== previous)
-    return (
-      <CommandError
-        notice={state.notice}
-        selected={state.selection?.id}
-        t={t}
-      />
-    );
+    return <CommandError notice={state.notice} state={state} t={t} />;
   return null;
 }
 
@@ -302,14 +310,12 @@ export function PendingCommands({
 
 export function Notices({
   state,
-  locale,
   t,
 }: {
   state: DeliverablesState;
-  locale: string;
   t: Translate;
 }) {
-  const { notice, transfer } = state;
+  const { notice, transfer, locale } = state;
   if (!notice && !transfer) return null;
   if (notice?.kind === "asset" && !transfer) {
     const failed = "error" in notice;
@@ -327,7 +333,7 @@ export function Notices({
     );
   }
   const error = notice?.kind === "error" && (
-    <CommandError notice={notice} selected={state.selection?.id} t={t} />
+    <CommandError notice={notice} state={state} t={t} />
   );
   if (error && !transfer) return error;
   return (

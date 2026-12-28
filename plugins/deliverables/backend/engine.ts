@@ -2,10 +2,12 @@ import { lstat, mkdtemp, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { LIMITS } from "../contracts/limits";
 import type { Format } from "../contracts/content";
-import type {
-  EngineCatalog,
-  EngineRenderReport,
-  Recalculation,
+import {
+  ENGINE_SETTINGS,
+  OFFICE_PREVIEW_TOOLS,
+  type EngineCatalog,
+  type EngineRenderReport,
+  type Recalculation,
 } from "../contracts/evidence";
 import {
   SYSTEM_FILES,
@@ -16,7 +18,6 @@ import { UnconfirmedProcessExit } from "./process";
 import { RenderInvocation } from "./engine-invocation";
 import {
   type Configuration,
-  SETTINGS,
   TESSDATA,
   type Tool,
   absolute,
@@ -55,11 +56,9 @@ export class Engine {
       configured:
         !config.issues.length &&
         (process.platform === "linux" || process.platform === "darwin") &&
-        !!config.tools.office &&
-        !!config.tools.pdfinfo &&
-        !!config.tools.pdftoppm,
+        OFFICE_PREVIEW_TOOLS.every((name) => config.tools[name]),
       configuration: Object.fromEntries([
-        ...Object.entries(SETTINGS).map(([tool, name]) => [
+        ...Object.entries(ENGINE_SETTINGS).map(([tool, name]) => [
           name,
           config.tools[tool as Tool],
         ]),

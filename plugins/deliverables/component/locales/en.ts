@@ -103,10 +103,41 @@ export const en = {
   "cell.boolean": "Boolean",
   "cell.formula": "Formula",
   "cell.blank": "Empty cell",
-  "checks.title": "Structured checks",
-  "checks.none":
-    "No findings were recorded by this check. Content accuracy and visual quality require separate review.",
-  "severity.info": "Information",
+  "checks.title": "Check results",
+  "checks.none": "No checks were recorded.",
+  "checks.cells_one": "{{count}} cell",
+  "checks.cells_other": "{{count}} cells",
+  "checks.original": "View original results",
+  "checks.result.package_admitted": "The file passed the structure checks.",
+  "checks.result.pdf_admitted": "The PDF passed the structure checks.",
+  "checks.result.layout_unverified":
+    "Check the layout in this version’s preview. The structure checks don’t cover it.",
+  "checks.result.visual_review_required":
+    "Review the content and layout on each page. Look for clipped text, font changes and misplaced page breaks.",
+  "checks.result.rendered_pages": "Page previews are ready.",
+  "checks.result.text_unavailable":
+    "Text extraction requires a path to pdftotext.",
+  "checks.result.text_truncated":
+    "Only part of the text was saved. Check the page previews for the full content.",
+  "checks.result.text_empty":
+    "No searchable text was found. Check whether the pages contain only images or have missing content.",
+  "checks.result.text_replacement_character":
+    "Some characters could not be read. Compare the text with the page preview.",
+  "checks.result.ocr_unavailable":
+    "No embedded text was found. Text recognition isn’t configured.",
+  "checks.result.ocr_text": "Check the recognized text against the page image.",
+  "checks.result.ocr_empty":
+    "No readable text was recognized. Check the page image.",
+  "checks.result.ocr_failed":
+    "Text recognition failed. Check the page image and see the original results for details.",
+  "checks.result.formula_error":
+    "The cell contains an error. Check its formula and the values it references.",
+  "checks.result.formula_cache_missing":
+    "Some formulas have no results. Recalculate this version before sharing it.",
+  "checks.result.formula_cache_observed":
+    "Saved formula results may be out of date.",
+  "checks.result.native_decimal_text":
+    "Some numbers appear as text to preserve their precision.",
   "severity.warning": "Warning",
   "severity.error": "Error",
   "content.title": "Inspect native content",
@@ -122,7 +153,7 @@ export const en = {
   "preview.render": "Generate preview",
   "preview.recalculate": "Recalculate into a new revision",
   "preview.setupPdf":
-    "For PDF previews, enter the full paths to pdfinfo and pdftoppm under Documents in Tools & plugins.",
+    "For PDF previews, configure {{tools}} using full paths under Documents in Tools & plugins.",
   "preview.setupCalculation":
     "To recalculate, enter the full path to LibreOffice under Documents in Tools & plugins.",
   "preview.checkPaths":
@@ -256,7 +287,7 @@ export const en = {
   "capabilities.title": "Supported formats and rendering setup",
   "capabilities.configured": "Office preview configured",
   "capabilities.setup":
-    "In Tools & plugins, configure Documents with the full paths to pdfinfo and pdftoppm. Office previews also need LibreOffice.",
+    "For Office previews, configure {{tools}} using full paths under Documents in Tools & plugins.",
   "capabilities.engines": "Configured engine paths",
   "capabilities.limits": "Installed limits",
   "sheets.title": "Workbook editor",

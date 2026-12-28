@@ -22,14 +22,12 @@ import {
   presentationContentSchema,
   OFFICE_FORMATS,
   officeFormatSchema,
-  type FormatCatalog,
   type OfficeFormat,
   type PresentationContent,
 } from "../contracts/content";
 import { LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
-import { DialogNotice } from "./notices";
-import type { DeliverablesState } from "./useDeliverables";
+import { DialogNotice, type DialogNoticeState } from "./notices";
 import { type AuthoringState, cell, columnName } from "./authoringItems";
 import { ProvenanceEditor, Source, cleanProvenance } from "./provenance";
 
@@ -134,13 +132,11 @@ export function CreateForm({
   state,
   finalFocus,
   onClose,
-  catalog,
   t,
 }: {
-  state: AuthoringState & Pick<DeliverablesState, "commands" | "notice">;
+  state: AuthoringState & DialogNoticeState;
   finalFocus: FormDialogProps["finalFocus"];
   onClose(): void;
-  catalog?: FormatCatalog;
   t: Translate;
 }) {
   const [title, setTitle] = useState("");
@@ -158,7 +154,7 @@ export function CreateForm({
   const [provenance, setProvenance] = useState(emptyProvenance);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState(false);
-  const entry = catalog?.formats.find((item) => item.format === format);
+  const entry = state.catalog?.formats.find((item) => item.format === format);
   const json = jsonDrafts[format] ?? entry?.exampleJSON ?? "{}";
   const busy = state.blocked;
   const pages = format === "pptx" ? slidePages(bodies.pptx).length : undefined;

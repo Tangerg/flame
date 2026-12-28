@@ -15,7 +15,6 @@ import {
   type SheetCellView,
   type SheetView,
   type ShownCell,
-  type WorkbookLayout,
 } from "../contracts/layouts";
 import { entryText, splitCellId } from "./sheets-draft";
 
@@ -99,9 +98,12 @@ export function inGrid(point: Point) {
 }
 
 // External view targets name a revision, but their object strings are untrusted.
-export function resolveCell(layout: WorkbookLayout, id: string) {
+export function resolveCell<Sheet extends { id: string }>(
+  { sheets }: { sheets: readonly Sheet[] },
+  id: string,
+) {
   const { sheet: name, ref } = splitCellId(id);
-  const sheet = layout.sheets.find((entry) => entry.id === name);
+  const sheet = sheets.find((entry) => entry.id === name);
   if (!sheet || !cellAddressSchema.safeParse(ref).success) return;
   const point = pointOf(ref);
   if (inGrid(point)) return { sheet, ref, point };
@@ -367,6 +369,7 @@ export function Grid({
   };
   const cellStyle = {
     height: ROW_HEIGHT,
+    lineHeight: token.leading.snug,
     boxSizing: "border-box" as const,
     borderRight: `1px solid ${token.surface.border}`,
     borderBottom: `1px solid ${token.surface.border}`,
@@ -414,7 +417,8 @@ export function Grid({
         // Makes the grid the offset parent of its sticky headers, so their
         // offsets are positions in its scrolled content.
         position: "relative",
-        maxHeight: ROW_HEIGHT * (VIEW_ROWS + 1),
+        maxHeight: `min(${ROW_HEIGHT * (VIEW_ROWS + 1)}px, 55dvh)`,
+        scrollMarginBlockStart: `calc(var(--control-height-md) + ${token.layout.contentGap})`,
         overflow: "auto",
         border: `1px solid ${token.surface.border}`,
         borderRadius: token.radius.sm,

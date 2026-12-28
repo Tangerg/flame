@@ -108,10 +108,42 @@ export const de = {
   "cell.boolean": "Boolescher Wert",
   "cell.formula": "Formel",
   "cell.blank": "Leere Zelle",
-  "checks.title": "Strukturierte Prüfungen",
-  "checks.none":
-    "Diese Prüfung meldet keine Befunde. Inhaltliche Richtigkeit und visuelle Qualität erfordern eine eigene Prüfung.",
-  "severity.info": "Information",
+  "checks.title": "Prüfergebnisse",
+  "checks.none": "Keine Prüfungen aufgezeichnet.",
+  "checks.cells_one": "{{count}} Zelle",
+  "checks.cells_other": "{{count}} Zellen",
+  "checks.original": "Originalergebnisse anzeigen",
+  "checks.result.package_admitted":
+    "Die Dateistruktur hat die Prüfung bestanden.",
+  "checks.result.pdf_admitted": "Die PDF-Struktur hat die Prüfung bestanden.",
+  "checks.result.layout_unverified":
+    "Die Strukturprüfung erfasst das Layout nicht. Prüfe es in der Vorschau dieser Version.",
+  "checks.result.visual_review_required":
+    "Prüfe Inhalt und Layout jeder Seite. Achte auf abgeschnittenen Text, ersetzte Schriften und Seitenumbrüche.",
+  "checks.result.rendered_pages": "Die Seitenvorschauen sind fertig.",
+  "checks.result.text_unavailable":
+    "Ohne Pfad zu pdftotext konnte kein Text extrahiert werden.",
+  "checks.result.text_truncated":
+    "Nur ein Teil des Textes wurde gespeichert. Den gesamten Inhalt siehst du in der Seitenvorschau.",
+  "checks.result.text_empty":
+    "Kein durchsuchbarer Text gefunden. Prüfe, ob die Seiten nur Bilder enthalten oder Inhalte fehlen.",
+  "checks.result.text_replacement_character":
+    "Einige Zeichen konnten nicht gelesen werden. Vergleiche den Text mit der Seitenvorschau.",
+  "checks.result.ocr_unavailable":
+    "Kein eingebetteter Text vorhanden. Die Texterkennung ist nicht eingerichtet.",
+  "checks.result.ocr_text": "Vergleiche den erkannten Text mit dem Seitenbild.",
+  "checks.result.ocr_empty":
+    "Kein lesbarer Text erkannt. Prüfe das Seitenbild.",
+  "checks.result.ocr_failed":
+    "Die Texterkennung ist fehlgeschlagen. Prüfe das Seitenbild. Einzelheiten stehen in den Originalergebnissen.",
+  "checks.result.formula_error":
+    "Die Zelle enthält einen Fehler. Prüfe die Formel und die referenzierten Werte.",
+  "checks.result.formula_cache_missing":
+    "Für einige Formeln fehlen Ergebnisse. Berechne diese Version vor dem Teilen neu.",
+  "checks.result.formula_cache_observed":
+    "Die gespeicherten Formelergebnisse können veraltet sein.",
+  "checks.result.native_decimal_text":
+    "Einige Zahlen werden als Text angezeigt, damit ihre Genauigkeit erhalten bleibt.",
   "severity.warning": "Warnung",
   "severity.error": "Fehler",
   "content.title": "Nativen Inhalt prüfen",
@@ -127,7 +159,7 @@ export const de = {
   "preview.render": "Vorschau erstellen",
   "preview.recalculate": "Neu berechnen und Revision erstellen",
   "preview.setupPdf":
-    "Gib für die PDF-Vorschau unter „Tools & Plugins“ bei „Dokumente“ die vollständigen Pfade zu pdfinfo und pdftoppm ein.",
+    "Gib für die PDF-Vorschau unter „Tools & Plugins“ bei „Dokumente“ den vollständigen Pfad für {{tools}} an.",
   "preview.setupCalculation":
     "Gib für die Neuberechnung unter „Tools & Plugins“ bei „Dokumente“ den vollständigen Pfad zu LibreOffice ein.",
   "preview.checkPaths":
@@ -264,7 +296,7 @@ export const de = {
   "capabilities.title": "Unterstützte Formate und Rendereinstellungen",
   "capabilities.configured": "Office-Vorschau eingerichtet",
   "capabilities.setup":
-    "Gib unter „Tools & Plugins“ bei „Dokumente“ die vollständigen Pfade zu pdfinfo und pdftoppm ein. Für die Office-Vorschau brauchst du zusätzlich LibreOffice.",
+    "Gib für die Office-Vorschau unter „Tools & Plugins“ bei „Dokumente“ den vollständigen Pfad für {{tools}} an.",
   "capabilities.engines": "Konfigurierte Engine-Pfade",
   "capabilities.limits": "Installierte Grenzen",
   "sheets.title": "Arbeitsmappen-Editor",

@@ -297,6 +297,11 @@ captured link:
   to see the original error. Leave the report while the preview is pending.
   A late failure should name the report and clear on the next navigation.
   The report can still be cited without a preview.
+  With `&documents=checks`, open the report. Jump to page 3 from the text
+  recognition results and page 10 from the error. The original results keep
+  a separate entry for each page. Open the workbook and follow the errors
+  to Revenue C3 and Forecast B63. Check the cell and its formula together
+  at the largest font size. Preview setup should ask only for LibreOffice.
   With `&documents=exports`, the hosting offer has two previews from the same
   second. Choose the earlier one (`666666667`) and check its ID in the PDF
   and ZIP export options. Retry the interrupted ZIP and cancel it halfway

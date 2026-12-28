@@ -113,6 +113,7 @@ promise settles.
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                   | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
 | Find a page during review                      | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
+| Jump to related locations                      | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
 | Jump to specific pages                         | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
 | Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
 | Explore observations                           | `Plot`                                                                                                | Series fields, units, exact labels, selection and a table of the values                 |
@@ -313,9 +314,11 @@ in the list controls, pass its ref as `row`. Those controls mount again when
 the record closes.
 
 Put secondary controls in `RecordButton.actions` to keep them beside the
-button and give them their own keyboard stops. `PageLinks` shows up to three
-pages directly. Longer lists have a range summary and a menu that lets the
-reader choose any page, including pages inside a range.
+button and give them their own keyboard stops. `LocationLinks` shows up to three
+destinations directly. With more, the group label or a short summary opens a
+menu. `onOpen` receives the selected ID and the trigger after the menu closes.
+Use `PageLinks` for numbered pages. It orders the pages, removes duplicates
+and summarizes ranges while keeping every page selectable.
 
 Use `Facts` for named values. Use `layout="rows"` to line up the values in
 one column, or `layout="pairs"` in a compact summary where each name and value

@@ -27,6 +27,7 @@ import type {
   RevisionSummary,
 } from "./types";
 import { bindDeliverableOperations } from "./operations";
+import { readCatalog } from "./capabilities";
 import { useProjections } from "./useProjections";
 import {
   COMMAND_EFFECTS,
@@ -81,7 +82,7 @@ function commandNotice(
   return { kind: "command", message: notice };
 }
 
-export function useDeliverables(context: WorkbenchContext) {
+export function useDeliverables(context: WorkbenchContext, locale: string) {
   const operations = useMemo(
     () => bindDeliverableOperations(context),
     [context],
@@ -95,6 +96,11 @@ export function useDeliverables(context: WorkbenchContext) {
     [context.signal, owner],
   );
   const { values, query, abort } = useProjections(context, operations, signal);
+  const support = values[METHODS.catalog];
+  const { catalog, error: catalogError } = useMemo(
+    () => readCatalog(support?.value),
+    [support?.value],
+  );
   const archivePager = useMemo(
     () =>
       new CursorPager(signal, (before, readSignal) =>
@@ -349,7 +355,10 @@ export function useDeliverables(context: WorkbenchContext) {
     refresh,
     page: (kind: "list" | "history", direction: PageDirection) =>
       (kind === "list" ? archivePager : historyPager).move(direction),
-    catalog: values[METHODS.catalog],
+    locale,
+    catalog,
+    catalogError: support?.error ?? catalogError,
+    limits: support?.value?.limitsJSON,
     list,
     uploads: values[METHODS.uploads],
     read,
