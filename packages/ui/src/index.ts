@@ -83,6 +83,11 @@ export {
 export { Alert, type AlertProps } from "./alert";
 export { Chip, type ChipProps } from "./chip";
 export { AttachmentChip, type AttachmentChipProps } from "./attachment-chip";
+export {
+  AttachmentTray,
+  AttachmentImage,
+  type AttachmentEntry,
+} from "./attachment-tray";
 export { Badge, type BadgeProps } from "./badge";
 export { Card, Surface, type CardProps, type SurfaceProps } from "./card";
 export { Disclosure, type DisclosureProps } from "./disclosure";

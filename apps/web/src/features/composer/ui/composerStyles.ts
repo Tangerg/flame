@@ -1,8 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { color, fontSize, leading, motion, space, surface, weight } from "@flame/ui/tokens.stylex";
 
-const TILE = "calc(var(--spacing) * 14)";
-
 export const composerStyles = stylex.create({
   surface: { maxHeight: "var(--composer-surface-limit, none)" },
   editorInset: {
@@ -53,77 +51,6 @@ export const composerStyles = stylex.create({
     fontSize: fontSize.uiSm,
     lineHeight: leading.body,
   },
-  tray: {
-    cursor: "auto",
-    display: "grid",
-    flexShrink: 0,
-    gridTemplateRows: "minmax(0, 0fr)",
-    transitionProperty: "grid-template-rows",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
-  },
-  trayOpen: { gridTemplateRows: "minmax(0, 1fr)" },
-  trayClip: { minHeight: 0, minWidth: 0, overflow: "clip", overflowClipMargin: space.s1 },
-  // Its padding leaves room for the focus rings that scrolling would cut off.
-  trayBody: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.s2,
-    maxHeight: "calc(var(--spacing) * 44)",
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    marginBlockStart: "calc(var(--spacing) * -1)",
-    marginInline: "calc(var(--spacing) * -1)",
-    paddingBlockStart: space.s1,
-    paddingInline: space.s1,
-    paddingBlockEnd: space.s2,
-  },
-  attachmentRow: {
-    display: { default: "flex", ":empty": "none" },
-    flexWrap: "wrap",
-    gap: space.s1_5,
-  },
-  attachment: { display: "flex", minWidth: 0 },
-  tile: {
-    position: "relative",
-    display: "grid",
-    placeItems: "center",
-    width: TILE,
-    height: TILE,
-    overflow: "hidden",
-    borderRadius: "var(--composer-attachment-radius)",
-    backgroundColor: surface.surfaceSecondary,
-    outline: { "@media (forced-colors: active)": "1px solid CanvasText" },
-  },
-  tileOpen: {
-    display: "block",
-    width: "100%",
-    height: "100%",
-    borderWidth: 0,
-    borderRadius: "inherit",
-    padding: 0,
-    backgroundColor: "transparent",
-    cursor: "zoom-in",
-  },
-  tileImage: { display: "block", width: "100%", height: "100%", objectFit: "cover" },
-  tileRemove: {
-    position: "absolute",
-    insetBlockStart: space.s1,
-    insetInlineEnd: space.s1,
-    display: "grid",
-    placeItems: "center",
-    width: space.s5,
-    height: space.s5,
-    borderWidth: 0,
-    borderRadius: "var(--shape-pill)",
-    padding: 0,
-    backgroundColor: surface.mediaScrim,
-    color: color.onMedia,
-    transitionProperty: "opacity",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
-
   dropCue: {
     position: "absolute",
     inset: 0,

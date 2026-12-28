@@ -539,6 +539,44 @@ export const foundationStories: readonly LabStory[] = [
       })),
   },
   {
+    id: "attachment-tray",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "AttachmentTray", "zh-CN": "附件栏 AttachmentTray" },
+    summary: {
+      en: "Browse ready images together, remove attachments or inspect the sent layout.",
+      "zh-CN": "连续浏览已就绪的图片，移除附件，或查看发送后的排列。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/attachment-tray.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.mixed, views.scrolling, views.sent],
+    load: () =>
+      import("./foundationAttachments").then((module) => ({
+        default: module.AttachmentTrayExample,
+      })),
+  },
+  {
+    id: "attachment-image",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "AttachmentImage", "zh-CN": "附件图片 AttachmentImage" },
+    summary: {
+      en: "Compare an inline image, a small preview and a square thumbnail.",
+      "zh-CN": "查看行内图片、小图和方形缩略图。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/attachment-tray.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.tile, views.compact, views.inline],
+    load: () =>
+      import("./foundationAttachments").then((module) => ({
+        default: module.AttachmentImageExample,
+      })),
+  },
+  {
     id: "page-stepper",
     kind: "component",
     panel: "foundation",

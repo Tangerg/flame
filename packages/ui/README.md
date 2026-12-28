@@ -129,6 +129,7 @@ promise settles.
 | Inspect a screenshot or browse images          | `ImageGallery`                                                                                        | Grouping, selection, captions, action and return focus                                  |
 | Talk with an agent                             | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
 | Attach a file or a passage                     | `AttachmentChip`                                                                                      | Name, icon, preview, destination and removal                                            |
+| Group pictures and named attachments           | `AttachmentTray` with `AttachmentImage` and `AttachmentChip`                                          | Stable IDs, pictures, content, localized actions and announcements                      |
 | Say what an agent did on the way               | `ActivityLine`                                                                                        | What was done, to which file or by which command, and how it stands                     |
 | Ask before the work goes on                    | `RequestCard`                                                                                         | The question, what it is about and the answers                                          |
 
@@ -387,6 +388,19 @@ When `onOpen` opens a source or an editor, Enter goes there and Arrow Down
 opens the preview. Describe those keys in `hint`. Pass a validated web URL
 as `href` for an external link. The separate `remove` button includes the
 name in its accessible label. Its owner returns focus after removal.
+
+`AttachmentTray` puts pictures before named attachments and keeps each
+group in input order. Give each entry a stable `id`. Pass `image` and a
+button label to browse the ready images in one gallery. An explicit
+`image: undefined` holds a place while the picture loads. Use `content`
+for a chip or a failed read. With `draft`, the tray folds away when empty,
+limits its height and announces changes. Return focus to the editor after
+removing an entry. Use `align="end"` for an outgoing message.
+
+When the message already owns a gallery that includes inline images,
+pass its trigger as `content` with `picture: true`. Use `AttachmentImage`
+for a full image, a small preview or a square tile. Keep image validation,
+alternative text, read failures and download policy with the caller.
 
 The dock holds what waits for the reader over a `MessageField`. A `Notice`
 directly in the dock shares its background and keeps its action alongside

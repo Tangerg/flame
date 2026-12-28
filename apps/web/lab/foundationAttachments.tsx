@@ -1,5 +1,15 @@
+import { companion, mark, plush } from "@flame/brand-assets";
+import { createTranslator, imageLabels } from "@flame/component-sdk";
 import { CircleAlert, FileSpreadsheet, FileText, Quote } from "@flame/icons/react";
-import { AttachmentChip, Button, ReaderDialog } from "@flame/ui";
+import {
+  AttachmentChip,
+  AttachmentImage,
+  AttachmentTray,
+  type AttachmentEntry,
+  Button,
+  ImagePreview,
+  ReaderDialog,
+} from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -99,6 +109,131 @@ export function AttachmentChipExample({ variant, locale, observe }: LabExamplePr
       >
         {copy.readerJournal}
       </ReaderDialog>
+    </>
+  );
+}
+
+export function AttachmentImageExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const labels = imageLabels(createTranslator({}, locale));
+  const image = { src: plush, alt: copy.plush };
+  return (
+    <ImagePreview
+      {...image}
+      labels={labels}
+      label={image.alt}
+      trigger={
+        <AttachmentImage
+          image={image}
+          aria-label={image.alt}
+          size={
+            variant === views.tile.id ? "tile" : variant === views.compact.id ? "small" : undefined
+          }
+          onClick={() => observe("open")}
+        />
+      }
+    />
+  );
+}
+
+export function AttachmentTrayExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const labels = imageLabels(createTranslator({}, locale));
+  const draft = variant !== views.sent.id;
+  const overflow = variant === views.scrolling.id;
+  const restore = useRef<HTMLElement>(null);
+  const [removed, setRemoved] = useState<string[]>([]);
+  function remove(id: string, name?: string) {
+    if (!draft) return;
+    return {
+      label: name ? copy.removeAttachment + " " + name : copy.removeAttachment,
+      onClick: () => {
+        flushSync(() => setRemoved((ids) => [...ids, id]));
+        restore.current?.focus({ preventScroll: true });
+        observe("remove", id);
+      },
+    };
+  }
+  const items: AttachmentEntry[] = [
+    {
+      id: "notes",
+      announcement: copy.readerTitle,
+      content: (
+        <AttachmentChip
+          icon={FileText}
+          detail={copy.twoLines}
+          preview={{ text: copy.readerBody }}
+          remove={remove("notes")}
+        >
+          {copy.readerTitle}
+        </AttachmentChip>
+      ),
+    },
+    {
+      id: "companion",
+      label: copy.image,
+      announcement: copy.image,
+      image: { src: companion, alt: copy.image },
+      remove: remove("companion", copy.image),
+    },
+    {
+      id: "pier",
+      label: copy.readingPhoto,
+      announcement: copy.readingPhoto,
+      image: undefined,
+      remove: remove("pier", "pier.jpg"),
+    },
+    {
+      id: "plush",
+      label: copy.plush,
+      announcement: copy.plush,
+      image: { src: plush, alt: copy.plush },
+      remove: remove("plush", copy.plush),
+    },
+    {
+      id: "mark",
+      label: copy.mark,
+      announcement: copy.mark,
+      image: { src: mark, alt: copy.mark },
+      remove: remove("mark", copy.mark),
+    },
+  ];
+  if (overflow) {
+    for (let i = 1; i <= 6; i++) {
+      const name = "2026-0" + i + " · " + copy.sampleFile;
+      items.push({
+        id: name,
+        announcement: name,
+        content: (
+          <AttachmentChip icon={FileSpreadsheet} remove={remove(name)}>
+            {name}
+          </AttachmentChip>
+        ),
+      });
+    }
+  }
+  return (
+    <>
+      <AttachmentTray
+        items={items.filter((item) => (draft || item.id !== "pier") && !removed.includes(item.id))}
+        labels={{ ...labels, previous: copy.previousImage, next: copy.nextImage }}
+        draft={draft}
+        align={draft ? undefined : "end"}
+      />
+      {draft && (
+        <Button
+          size="sm"
+          variant="ghost"
+          ref={restore}
+          disabled={removed.length === 0}
+          onClick={() => {
+            setRemoved([]);
+            observe("restore");
+          }}
+        >
+          {copy.restoreAttachments}
+        </Button>
+      )}
     </>
   );
 }

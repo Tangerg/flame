@@ -1,4 +1,3 @@
-import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps } from "react";
 import type { ContentBlock, DraftFile } from "@/features/agent/public/contentBlock";
 import { useMessageSave } from "@/features/chat/public/messageSave";
@@ -9,8 +8,7 @@ import { ReferenceChip } from "@/features/composer/public/ReferenceChip";
 import { useT } from "@/lib/i18n/index";
 import { fileIconName } from "@/ui/index";
 import { iconGlyph } from "@/ui/icons/index";
-import { AttachmentChip } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { AttachmentChip, AttachmentTray } from "@flame/ui";
 
 export type AttachedBlock = Extract<
   ContentBlock,
@@ -34,15 +32,8 @@ export interface AttachedItem {
   readonly block: AttachedBlock;
 }
 
-const styles = stylex.create({
-  root: { display: "flex", flexDirection: "column", gap: space.s2, minWidth: 0, maxWidth: "100%" },
-  row: { display: "flex", flexWrap: "wrap", gap: space.s1_5, minWidth: 0 },
-  end: { justifyContent: "flex-end" },
-});
-
 type PictureSize = "small" | "tile";
 
-/** Pictures first, then everything that has a name. */
 export function AttachedRows({
   items,
   pictures: size,
@@ -53,35 +44,24 @@ export function AttachedRows({
   align?: "end";
 }) {
   const t = useT();
-  const pictures = items.flatMap(({ id, block }) =>
-    block.kind === "image" ? [{ id, block }] : [],
-  );
-  const named = items.flatMap(({ id, block }) => (block.kind === "image" ? [] : [{ id, block }]));
-  const row = stylex.props(styles.row, align === "end" && styles.end);
-  return (
-    <div {...stylex.props(styles.root)}>
-      {pictures.length > 0 && (
-        <div {...row}>
-          {pictures.map(({ id, block }, index) => (
-            <ImageBlock
-              key={id}
-              mime={block.mime}
-              data={block.data}
-              name={block.label || t("message.image.numbered", { index: index + 1 })}
-              size={size}
-            />
-          ))}
-        </div>
-      )}
-      {named.length > 0 && (
-        <div {...row}>
-          {named.map(({ id, block }) => (
-            <AttachedChip key={id} block={block} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  let number = 0;
+  const parts = items.map(({ id, block }) => {
+    if (block.kind !== "image") return { id, content: <AttachedChip block={block} /> };
+    number++;
+    return {
+      id,
+      picture: true,
+      content: (
+        <ImageBlock
+          mime={block.mime}
+          data={block.data}
+          name={block.label || t("message.image.numbered", { index: number })}
+          size={size}
+        />
+      ),
+    };
+  });
+  return <AttachmentTray items={parts} align={align} />;
 }
 
 /** Attachments that stand on their own, so their pictures browse as one gallery. */
