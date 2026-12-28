@@ -301,7 +301,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
   }, 30_000);
 
   it("returns the original acceptance without opening another observation", async () => {
-    const session = await fixture.client.sessions.create();
+    // A detached title request can change the session version between the
+    // deletion read and its commit even after the opening Run has finished.
+    const session = await fixture.client.sessions.create({ title: "Run acceptance replay" });
     const sessionId = asSessionId(session.card.session.id);
     const gate = createProviderGate("E2E_REPLAY_RECEIPT");
     fixture.providerGate = gate;
