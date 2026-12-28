@@ -22,9 +22,9 @@ list path and $id for actions. Only @index() depends on position.
 root = Column([tasks, progress])
 $/draft/tasks = [{id:"design",label:"Sketch",done:false},{id:"review",label:"Review",done:false}]
 tasks = List(_template($/draft/tasks, task))
-task = Row([done, name, moves], align="center")
-done = CheckBox("Done", $done)
+task = Row([name, done, moves], align="center")
 name = TextField("Task", $label, weight=1)
+done = CheckBox("Done", $done)
 count = aggregate($/draft/tasks,"count")
 doneCount = aggregate($/draft/tasks,"count","done")
 progress = ProgressIndicator("Completed", doneCount, max=count)

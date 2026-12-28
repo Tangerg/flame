@@ -64,8 +64,10 @@ submit button. A local preview needs no submit.
 
 ## checklist
 
-Keep a task and its controls on one wrapping row. Make the task text the
-label. Let readers tick tasks before adding move buttons. Show progress once.
+Keep a task and its controls on one wrapping row. Use the task text as
+the checkbox label for fixed tasks. For editable tasks, put the name
+field first and declare it before the checkbox so readers can identify
+each task as it arrives. Show progress once, before move buttons.
 
 ## actions
 

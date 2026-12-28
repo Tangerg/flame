@@ -1,7 +1,9 @@
 # Edit a checklist or line items
 
-Keep a task and its controls on one wrapping row. Make the task text the
-label. Let readers tick tasks before adding move buttons. Show progress once.
+Keep a task and its controls on one wrapping row. Use the task text as
+the checkbox label for fixed tasks. For editable tasks, put the name
+field first and declare it before the checkbox so readers can identify
+each task as it arrives. Show progress once, before move buttons.
 
 For fixed tasks give each a CheckBox. Prefer a short direct binding.
 Add editing or move buttons only if requested.
@@ -25,9 +27,9 @@ list path and $id for actions. Only @index() depends on position.
 root = Column([tasks, progress])
 $/draft/tasks = [{id:"design",label:"Sketch",done:false},{id:"review",label:"Review",done:false}]
 tasks = List(_template($/draft/tasks, task))
-task = Row([done, name, moves], align="center")
-done = CheckBox("Done", $done)
+task = Row([name, done, moves], align="center")
 name = TextField("Task", $label, weight=1)
+done = CheckBox("Done", $done)
 count = aggregate($/draft/tasks,"count")
 doneCount = aggregate($/draft/tasks,"count","done")
 progress = ProgressIndicator("Completed", doneCount, max=count)
