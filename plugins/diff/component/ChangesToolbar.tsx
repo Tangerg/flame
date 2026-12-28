@@ -1,11 +1,9 @@
 import type { Translate } from "@flame/component-sdk";
-import { ChevronDown, Copy, Refresh, Terminal } from "@flame/icons/react";
+import { Copy, Refresh, Terminal } from "@flame/icons/react";
 import type { ComparisonMode } from "@flame/runtime-client/wire";
 import {
-  Button,
+  ChoiceMenu,
   DiffStat,
-  Dropdown,
-  Icon,
   MoreMenu,
   ReviewControls,
   Toolbar,
@@ -123,34 +121,12 @@ export function ChangesToolbar({
         />
       }
     >
-      <Dropdown>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`${t("mode.label")}: ${t(`mode.${mode}`)}`}
-        >
-          {t(`mode.${mode}`)}
-          <Icon glyph={ChevronDown} size="sm" />
-        </Button>
-        <Dropdown.Popover placement="bottom start" offset={6}>
-          <Dropdown.Menu
-            aria-label={t("mode.label")}
-            selectionMode="single"
-            selectedKeys={[mode]}
-            onSelectionChange={([key]) => {
-              const next = MODES.find((value) => value === key);
-              if (next) onMode(next);
-            }}
-          >
-            {MODES.map((value) => (
-              <Dropdown.Item key={value} id={value}>
-                {t(`mode.${value}`)}
-                <Dropdown.ItemIndicator placement="end" />
-              </Dropdown.Item>
-            ))}
-          </Dropdown.Menu>
-        </Dropdown.Popover>
-      </Dropdown>
+      <ChoiceMenu
+        label={t("mode.label")}
+        value={mode}
+        onValueChange={onMode}
+        options={MODES.map((value) => ({ value, label: t(`mode.${value}`) }))}
+      />
       {reading && (added || removed) ? (
         <DiffStat added={added} removed={removed} />
       ) : null}

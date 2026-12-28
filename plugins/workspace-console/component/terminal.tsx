@@ -135,14 +135,14 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
           items={tabs.map((tab) => ({
             value: String(tab.id),
             label: title(tab),
-            status: !!tab.last?.status && (
+            detail: tab.last?.status ? (
               <span
                 aria-label={t("status") + " " + tab.last.status}
                 style={{ color: color.dangerSoftForeground }}
               >
                 {tab.last.status}
               </span>
-            ),
+            ) : undefined,
           }))}
         />
         <Tooltip.Button

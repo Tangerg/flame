@@ -281,7 +281,14 @@ adds a record. Pass the field label, clear label, value and change handler in
 A `SegmentedControl` that chooses among several lists comes
 before them, in `lists`. Choices that narrow the list are its children and take
 the next line. Those rarely used go in a `FilterMenu`, whose `label` says how
-many apply.
+many apply. Use `ChoiceMenu.Group` for mutually exclusive options and
+`FilterMenu.Toggle` for an independent filter.
+
+Use `ChoiceMenu` in a toolbar to switch one current view or version. The trigger
+shows its name. A short `detail` such as a revision is visible in the menu only.
+Keep the current value while switching and set `isPending` until it settles.
+Use `Select` for a field in a form.
+
 A list follows its owner's changes, so it needs no refresh; a failed read
 offers the retry in its `Notice`.
 

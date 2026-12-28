@@ -4,6 +4,7 @@ import { Plus } from "@flame/icons/react";
 import {
   Dropdown,
   FilterBar,
+  ChoiceMenu,
   FilterMenu,
   Icon,
   SplitButton,
@@ -44,7 +45,7 @@ export function Controls({
             }
             isActive={filters.isActive}
           >
-            <FilterMenu.Choice
+            <ChoiceMenu.Group
               label={t("status.label")}
               value={filters.status}
               onValueChange={filters.setStatus}

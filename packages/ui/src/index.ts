@@ -49,6 +49,11 @@ export {
 } from "./text-field";
 export { SearchField, type SearchFieldProps } from "./search-field";
 export { MoreMenu, type MoreMenuProps } from "./more-menu";
+export {
+  ChoiceMenu,
+  type ChoiceMenuProps,
+  type ChoiceMenuOption,
+} from "./choice-menu";
 export { FilterMenu, type FilterMenuProps } from "./filter-menu";
 export { BarField, FindBar, type FindBarProps } from "./find-bar";
 export {

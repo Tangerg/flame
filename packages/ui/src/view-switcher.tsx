@@ -1,9 +1,9 @@
 import { ChevronDown } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ChoiceMenu, type ChoiceMenuOption } from "./choice-menu";
 import { Dropdown } from "./dropdown";
 import { Icon } from "./font-scale";
-import { Label } from "./menu-text";
 import { horizontalPlacement } from "./scroll-region";
 import { ScrollShadow } from "./scroll-shadow";
 import { ToggleButton, ToggleButtonGroup } from "./toggle-button";
@@ -47,7 +47,7 @@ export function ViewSwitcher({
 }: {
   label: string;
   allLabel: string;
-  items: readonly { value: string; label: string; status?: ReactNode }[];
+  items: readonly ChoiceMenuOption<string>[];
   value: string;
   onValueChange(value: string): void;
 }) {
@@ -114,7 +114,7 @@ export function ViewSwitcher({
                 {...stylex.props(styles.tab)}
               >
                 <bdi {...stylex.props(styles.title)}>{item.label}</bdi>
-                {item.status}
+                {item.detail}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
@@ -135,26 +135,14 @@ export function ViewSwitcher({
           offset={6}
           finalFocus={() => (overflow ? true : selected.current)}
         >
-          <Dropdown.Menu
-            aria-label={allLabel}
-            selectionMode="single"
-            selectedKeys={[value]}
-            onSelectionChange={choose}
-          >
-            {items.map((item) => (
-              <Dropdown.Item
-                key={item.value}
-                id={item.value}
-                textValue={item.label}
-                onAfterClose={() => selected.current?.focus()}
-              >
-                <Label>
-                  <bdi>{item.label}</bdi>
-                </Label>
-                {item.status}
-                <Dropdown.ItemIndicator placement="end" />
-              </Dropdown.Item>
-            ))}
+          <Dropdown.Menu aria-label={allLabel}>
+            <ChoiceMenu.Group
+              label={allLabel}
+              value={value}
+              options={items}
+              onValueChange={onValueChange}
+              onAfterClose={() => selected.current?.focus()}
+            />
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>

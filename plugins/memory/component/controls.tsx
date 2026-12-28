@@ -3,6 +3,7 @@ import { Plus } from "@flame/icons/react";
 import {
   Button,
   FilterBar,
+  ChoiceMenu,
   FilterMenu,
   Icon,
   SegmentedControl,
@@ -58,7 +59,7 @@ export function Controls({
             }
             isActive={active > 0}
           >
-            <FilterMenu.Choice
+            <ChoiceMenu.Group
               label={t("origin.label")}
               value={origin}
               onValueChange={setOrigin}

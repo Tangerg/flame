@@ -1,14 +1,11 @@
 import type { RefObject } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { ChevronDown, Copy, Refresh, Trash } from "@flame/icons/react";
+import { Copy, Refresh, Trash } from "@flame/icons/react";
 import {
-  Button,
-  Dropdown,
+  ChoiceMenu,
   Icon,
-  Label,
   MoreMenu,
   RecordActions,
-  RecordMeta,
   ReviewControls,
   SegmentedControl,
   Tooltip,
@@ -53,8 +50,6 @@ export function ReviewToolbar({
   onRemove?(): void;
   t: Translate;
 }) {
-  const nameOf = (version: Version) =>
-    t("version.name", { count: versions.indexOf(version) + 1 });
   return (
     <RecordActions>
       {selected && (
@@ -72,39 +67,18 @@ export function ReviewToolbar({
         </SegmentedControl>
       )}
       {selected && versions.length > 1 && (
-        <Dropdown>
-          <Button
-            variant="ghost"
-            size="sm"
-            isPending={isSwitching}
-            aria-label={`${t("version.label")}: ${nameOf(selected)}`}
-          >
-            {nameOf(selected)}
-            <Icon glyph={ChevronDown} size="sm" />
-          </Button>
-          <Dropdown.Popover placement="bottom end" offset={6}>
-            <Dropdown.Menu
-              aria-label={t("version.label")}
-              selectionMode="single"
-              selectedKeys={[selected.id]}
-              onSelectionChange={([key]) => {
-                if (key !== undefined) onVersion(String(key));
-              }}
-            >
-              {versions.toReversed().map((version) => (
-                <Dropdown.Item
-                  key={version.id}
-                  id={version.id}
-                  textValue={nameOf(version)}
-                >
-                  <Label>{nameOf(version)}</Label>
-                  <RecordMeta>{shortCommit(version.headSha)}</RecordMeta>
-                  <Dropdown.ItemIndicator placement="end" />
-                </Dropdown.Item>
-              ))}
-            </Dropdown.Menu>
-          </Dropdown.Popover>
-        </Dropdown>
+        <ChoiceMenu
+          label={t("version.label")}
+          placement="bottom end"
+          value={selected.id}
+          onValueChange={onVersion}
+          isPending={isSwitching}
+          options={versions.toReversed().map((version, index) => ({
+            value: version.id,
+            label: t("version.name", { count: versions.length - index }),
+            detail: shortCommit(version.headSha),
+          }))}
+        />
       )}
       <ReviewControls
         files={part === "changes" ? files : []}

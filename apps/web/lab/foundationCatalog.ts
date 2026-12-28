@@ -568,6 +568,23 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationNote").then((module) => ({ default: module.MoreMenuExample })),
   },
   {
+    id: "choice-menu",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ChoiceMenu", "zh-CN": "单选菜单 ChoiceMenu" },
+    summary: {
+      en: "Switch the current item and keep short details in the menu.",
+      "zh-CN": "切换当前项，展开时查看每项的简短信息。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/choice-menu.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.withDetails, views.pending],
+    load: () =>
+      import("./foundationOverlays").then((module) => ({ default: module.ChoiceMenuExample })),
+  },
+  {
     id: "dropdown",
     kind: "component",
     panel: "foundation",
