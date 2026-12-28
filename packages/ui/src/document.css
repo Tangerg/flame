@@ -882,12 +882,30 @@
   > th:first-child:not(:only-child)[data-align="left"] {
   inline-size: 7em;
 }
-[data-slot="table-reader-viewport"][data-has-overflow-y]
-  > table
-  > :is(thead, tbody, tfoot)
-  > tr
-  > :last-child {
-  padding-inline-end: 1em;
+/* Size the gutters and rails from the reader's scroll ranges. A rounded
+   one-pixel overflow alone can make the native measurements disagree. */
+[data-slot="table-reader-viewport"]:not([data-column-range])
+  ~ [data-orientation="horizontal"],
+[data-slot="table-reader-viewport"]:not([data-row-range])
+  ~ [data-orientation="vertical"] {
+  display: none;
+}
+[data-slot="table-reader-viewport"][data-row-range] {
+  --table-rail: calc(2 * var(--spacing));
+  /* Keep row fills flush with the toolbar when every column fits. */
+  &:not([data-column-range])
+    > table
+    > :is(thead, tbody, tfoot)
+    > tr
+    > :last-child {
+    border-inline-end: var(--table-rail) solid transparent;
+  }
+  /* Any column can sit beside the thumb while scrolling horizontally. */
+  &[data-column-range] {
+    margin-inline-end: var(--table-rail);
+    /* Mid-table there is no last-row padding below the text. */
+    border-block-end: var(--scroll-area-corner-height) solid transparent;
+  }
 }
 :is([data-slot="table-reader-viewport"], [data-slot="table-reader-preview"])
   > table
@@ -905,6 +923,28 @@ table[data-slot="prose-table"] [data-numeric] {
 }
 table[data-slot="prose-table"] [data-numeric]:first-child {
   --table-value-width: initial;
+}
+/* Numeric series can share narrower gutters. Keep short dates and names together. */
+@container table-reader (width >= 24rem) {
+  [data-slot="table-reader-viewport"]
+    > table:has(> thead th:nth-child(3)):not(
+      :has(> thead th:not(:first-child, [data-numeric]))
+    ) {
+    & > tbody > tr > td:first-child:not([data-numeric]) {
+      min-inline-size: 5em;
+      max-inline-size: calc(100cqi / 3);
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      text-wrap: balance;
+    }
+    & > :is(thead, tbody) > tr > [data-numeric]:not(:first-child) {
+      min-width: var(--table-value-width, calc(3ch + 1em));
+      padding-inline: calc(1em / 3);
+    }
+    & > :is(thead, tbody) > tr > [data-numeric]:last-child:not(:first-child) {
+      padding-inline-end: 0.5em;
+    }
+  }
 }
 [data-slot="table-reader-preview"] > table {
   min-width: max-content;
@@ -935,9 +975,10 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
   --frame-end: 0px;
   scroll-snap-type: x proximity;
 }
+/* WebKit only snaps to cells in view, even with a sticky header. */
 [data-slot="table-reader-viewport"][data-whole-columns]
   > table
-  > thead
+  > :is(thead, tbody)
   > tr
   > :not(:first-child) {
   scroll-snap-align: none end;
@@ -956,7 +997,6 @@ table[data-slot="prose-table"] [data-numeric]:first-child {
   > tr
   > :first-child {
   position: sticky;
-  z-index: 1;
   background-color: var(--column-background, var(--overlay));
   background-image: linear-gradient(
     var(--table-row-fill, transparent),

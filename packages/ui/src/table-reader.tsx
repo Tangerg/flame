@@ -15,13 +15,13 @@ import { CopyButton } from "./copy-button";
 import { Icon } from "./font-scale";
 import { LightboxDialog } from "./lightbox-dialog";
 import { ScrollFrame } from "./scroll-frame";
-import { useScrollReach } from "./scroll-reach";
+import { hasScrollRange, useScrollReach } from "./scroll-reach";
 import {
+  handleTableKeyDown,
   headerActionInset,
   numericColumnWidth,
   restoreTablePosition,
   tablePosition,
-  tabToVisibleBodyAction,
   trackTableScroll,
   type RowRange,
   type TablePosition,
@@ -93,9 +93,11 @@ const styles = stylex.create({
     minHeight: 0,
     maxWidth: "100%",
     maxHeight: "min(32rem, 66dvh)",
-    overflow: "auto",
     clipPath: "inset(0)",
-    overscrollBehavior: "contain auto",
+    overscrollBehaviorX: {
+      default: "auto",
+      ":is([data-column-range])": "contain",
+    },
   },
   preview: {
     "--cell-inset": "var(--document-inset)",
@@ -124,7 +126,9 @@ function useRowLabels(
     // values would keep a scrollbar after the table fits again.
     const natural = table.offsetWidth;
     const values = columns.slice(1);
-    const unit = natural > port.clientWidth ? numericColumnWidth(values) : 0;
+    const unit = hasScrollRange(natural, port.clientWidth)
+      ? numericColumnWidth(values)
+      : 0;
     const release = () => {
       frame.style.removeProperty("--table-value-width");
       delete frame.dataset.pinnedColumn;
@@ -135,7 +139,7 @@ function useRowLabels(
       const label = first.offsetWidth;
       const available = width - label;
       const fits =
-        (unit ? natural : table.offsetWidth) > width &&
+        hasScrollRange(unit ? natural : table.offsetWidth, width) &&
         label > 0 &&
         label <= Math.round(width / 3) &&
         (unit
@@ -144,7 +148,12 @@ function useRowLabels(
       if (!fits) return release();
       frame.toggleAttribute("data-pinned-column", true);
       if (unit) {
-        const step = available / Math.floor(available / unit);
+        // Preserve fractional space. Rounding both widths independently
+        // can make WebKit snap the first column a pixel past the edge.
+        const exactWidth =
+          parseFloat(getComputedStyle(port).width) -
+          parseFloat(getComputedStyle(first).width);
+        const step = exactWidth / Math.floor(available / unit);
         frame.style.setProperty("--table-value-width", step + "px");
       }
       // A mixed-width table must be free to reveal any part of a cell.
@@ -247,11 +256,13 @@ export function TableReader({
       ),
     [direction],
   );
-  const { props: scroll, vertical } = useScrollReach(
-    visible ? track : undefined,
-  );
+  const {
+    props: scroll,
+    horizontal,
+    vertical,
+  } = useScrollReach(visible ? track : undefined, "content");
   const reachable = scroll.tabIndex === 0;
-  useRowLabels(tableRef, children, visible && reachable);
+  useRowLabels(tableRef, children, visible && horizontal);
   const rows = vertical ? shown : null;
   const rowCountId = useId();
   const expandLabel = reachable ? labels.viewFull : labels.expand;
@@ -383,7 +394,7 @@ export function TableReader({
           open={previewOpen}
           onOpenChange={handlePreviewOpenChange}
           onKeyDown={(event) =>
-            tabToVisibleBodyAction(event, previewTableRef.current)
+            handleTableKeyDown(event, previewTableRef.current)
           }
           prepareDocument={preparePreview}
           finalFocus={preview !== "navigated"}
@@ -445,11 +456,16 @@ export function TableReader({
         }
         data-slot="table-reader-viewport"
         {...stylex.props(styles.viewport)}
+        style={{
+          overflow: `${horizontal ? "auto" : "hidden"} ${vertical ? "auto" : "hidden"}`,
+        }}
         role={reachable ? "region" : undefined}
         aria-label={reachable ? labels.content : undefined}
         aria-describedby={rows ? rowCountId : undefined}
+        data-column-range={horizontal ? "" : undefined}
+        data-row-range={rows ? "" : undefined}
         data-focus-inset={reachable ? "" : undefined}
-        onKeyDown={(event) => tabToVisibleBodyAction(event, tableRef.current)}
+        onKeyDown={(event) => handleTableKeyDown(event, tableRef.current)}
       >
         {children}
       </ScrollFrame>

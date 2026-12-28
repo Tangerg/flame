@@ -973,8 +973,10 @@ The actions share the last heading when there is room on either side of its
 label. Mark numeric cells with `data-numeric` to keep the figure and its
 unit together. Mark matching numeric headings too for evenly spaced series,
 such as hours. A wide table can then show whole columns beside a short row
-label. Links and controls scroll freely. The reader measures the visible body
-rows and carries the first visible row and trailing column into the preview.
+label. Left and Right move one column at a time in this layout. Tables
+with uneven columns, links or controls scroll freely. The reader measures
+the visible body rows and carries the first visible row and trailing column
+into the preview.
 Pass the original text to `copy.material`. A custom `copy.write` receives that
 text and the rendered table HTML. Wrap the preview with `renderPreview` when
 a link can move to another view. Pass its `origin` along and call `onOpen`

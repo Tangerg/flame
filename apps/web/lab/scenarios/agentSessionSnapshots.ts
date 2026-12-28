@@ -1325,6 +1325,23 @@ const WIDE_TABLES = [
   `| 记录 | ${stops.map((i) => `\`README.md:${i + 1}\``).join(" | ")} |`,
 ].join("\n");
 
+const NUMERIC_TABLES = [
+  "| 日期 | 06:00 | 07:00 | 08:00 | 09:00 | 10:00 | 11:00 | 12:00 | 13:00 | 14:00 | 15:00 | 16:00 | 17:00 | 18:00 |",
+  "| --- |" + " ---: |".repeat(13),
+  ...Array.from({ length: 28 }, (_, day) => {
+    const counts = Array.from({ length: 13 }, (_, hour) => (17 * hour + day * 7 + 14) % 41);
+    return `| 5月${day + 1}日 | ${counts.join(" | ")} |`;
+  }),
+  "",
+  "| 年份 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | 2027 | 2028 | 2029 | 2030 | 2031 | 2032 |",
+  "| --- |" + " ---: |".repeat(13),
+  "| 人数 | 17 | 34 | 20 | 27 | 13 | 30 | 16 | 33 | 19 | 26 | 22 | 29 | 15 |",
+  "",
+  "| 巡检 | 06:30:12 | 07:37:16 | 08:24:56 | 09:15:00 | 10:07:07 | 11:07:07 | 12:07:07 | 13:07:07 | 14:07:07 | 15:07:07 |",
+  "| --- |" + " ---: |".repeat(10),
+  "| 人数 | 20 | 27 | 13 | 30 | 16 | 33 | 19 | 26 | 22 | 29 |",
+].join("\n");
+
 // Overflow both the transcript's render window and the turn rail at desktop size.
 const LONG_CONVERSATION = Array.from({ length: 80 }, (_, index) => {
   const turn = index + 1;
@@ -2307,6 +2324,18 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     items: [
       message("user", "item_schedule_prompt", "对比三班车的到站时间，列出各站的记录。"),
       message("assistant", "item_schedule", WIDE_TABLES),
+    ],
+  },
+  "numeric-tables": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:12.000Z",
+        outcome: { kind: "completed" },
+      }),
+    ],
+    items: [
+      message("user", "item_counts_prompt", "列出逐小时客流、年度预测和巡检人数。"),
+      message("assistant", "item_counts", NUMERIC_TABLES),
     ],
   },
   "diagram-reading": {

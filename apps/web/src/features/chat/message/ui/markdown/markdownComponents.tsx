@@ -43,6 +43,7 @@ import type { RevealedText } from "@/ui/atoms/stream-reveal";
 const WHITESPACE_ONLY = /^\s*$/;
 
 const NUMERIC_CELL = /^[+-]?\d[\d,\u202f\u00a0]*(?:\.\d+)?\s*(?:%|[a-zA-Z]{1,3})?$/;
+const TIME_HEADING = /^\d{1,2}:\d{2}(?::\d{2})?$/;
 
 type MarkdownImageElementProps = ComponentProps<typeof MarkdownImage> & {
   node?: { tagName?: string };
@@ -341,9 +342,11 @@ export const markdownComponents: Components = {
     );
   },
   th({ children, className, align, colSpan, rowSpan, style }) {
+    const label = visibleText(children).trim();
     return (
       <th
         className={className}
+        data-numeric={NUMERIC_CELL.test(label) || TIME_HEADING.test(label) ? "" : undefined}
         data-align={style?.textAlign ?? align}
         align={align}
         colSpan={colSpan}

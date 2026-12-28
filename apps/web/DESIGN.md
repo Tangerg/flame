@@ -152,7 +152,12 @@ Leave tables with links free to scroll to the focused cell. Fit whole
 columns of regular data between the edges. Give evenly spaced numbers the
 remaining width after the row label. Let the scrollbar track the pointer and
 settle between columns on release. Keep mixed widths free to scroll.
-Preserve the first or last column through a resize at that edge.
+Keep short dates and time headings together. Tighten the gaps in numeric
+series before asking for a horizontal scroll. Keep the top corner of a
+long table with the header and leave room for both scrollbars. Keep the
+last row in view when the reader is at the bottom and the horizontal
+thumb appears. Preserve the first or last column through a resize at
+that edge unless a visible search match needs to move into view.
 
 When a reply's table separator is off by one cell, use the matching header
 and data widths to recover the grid. Preserve the original Markdown for

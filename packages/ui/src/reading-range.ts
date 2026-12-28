@@ -2,6 +2,8 @@ type Edges = { left: number; right: number; top: number; bottom: number };
 
 const CLIPPING_OVERFLOW = new Set(["auto", "scroll", "hidden", "clip"]);
 
+export const readingRangeRevealed = "flame-reading-range-revealed";
+
 function composedParent(node: Node): Element | null {
   if ((node instanceof Element || node instanceof Text) && node.assignedSlot)
     return node.assignedSlot;
@@ -224,12 +226,15 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
             ),
           );
         }
-        if (left || top)
+        if (left || top) {
           element.scrollTo({
             left: element.scrollLeft + left,
             top: element.scrollTop + top,
             behavior: "instant",
           });
+          // A second layout can restore the old position before the native scroll event.
+          element.dispatchEvent(new Event(readingRangeRevealed));
+        }
       }
       return passage(clipEdges(scrollport));
     },

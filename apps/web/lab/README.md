@@ -699,6 +699,25 @@ captured link:
   to the next column. Check the thumb, Find, the expanded table and a table
   with explicit center and end alignment. Try a second table with uneven
   columns. A short horizontal scroll should stay where it stops.
+- `/lab/fixture.html?fixture=agent&state=numeric-tables&sidebar=open&font-size=14`
+  shows hourly counts for four weeks, a forecast and timed observations.
+  At 1440 × 900 check that all 13 hours from 06:00 to 18:00 fit before
+  opening the Dock. The striped rows should span the same width as the
+  toolbar. Scroll down inside the first table, then open the Dock and drag
+  the divider. Keep the same day in view, with the date heading above the
+  dates and all digits clear of the thumb. Repeat from the bottom of
+  the table. The last day should remain fully visible as the horizontal
+  thumb appears. Check the first and last columns in both directions.
+  If more days arrive, keep reading the same day through the next resize.
+  In the desktop app, focus the table and press Right three times. The
+  first hour should be 09:00. Continue to the end. Check that 18:00
+  and its counts are fully visible when the thumb reaches the edge.
+  Press Left to step back one hour. Check again at the narrowest split.
+  Repeat at 18 px with the table scrolled down. Find `12:00`, resize,
+  then close the Dock. Both edges should show whole hours. At 14 px
+  find `2027` and narrow the conversation by one column. Keep the match
+  visible. Scroll away by hand, resize and press Enter in Find to return.
+  Check the seconds in the last table.
 - `/lab/fixture.html?fixture=agent&state=table-reading&sidebar=open&font-size=18`
   shows 80 observations. Both tables should fill the reading column.
   Add `&stream-arrival` to compare a model's HTML table with its source.

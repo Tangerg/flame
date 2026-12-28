@@ -13,7 +13,7 @@ import {
 import { useContentVisible } from "./content-visibility";
 import { isImeKey } from "./keyboard";
 import { scrollReaderWithForeignSelection } from "./reader-selection";
-import { useScrollReach } from "./scroll-reach";
+import { hasScrollRange, useScrollReach } from "./scroll-reach";
 import { useSharedRef } from "./shared-ref";
 import { space } from "./tokens.stylex";
 
@@ -146,18 +146,15 @@ export function scrollWithHorizontalArrow(
     (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
   )
     return;
-  if (
-    region.clientWidth <= 0 ||
-    (!scrollBy && region.scrollWidth <= region.clientWidth)
-  )
-    return;
+  const width = region.clientWidth;
+  if (width <= 0 || (!scrollBy && region.scrollWidth <= width)) return;
+  // Consume even a rounding-only range so the key cannot move a retained caret.
   event.preventDefault();
   event.stopPropagation();
-  const delta = region.clientWidth * 0.1 * (event.key === "ArrowLeft" ? -1 : 1);
+  const delta = width * 0.1 * (event.key === "ArrowLeft" ? -1 : 1);
   if (scrollBy) scrollBy(delta);
-  // A relative scroll has a direction. An absolute target less than half
-  // a column away can snap straight back to the current column.
-  else region.scrollBy({ left: delta, behavior: "instant" });
+  else if (hasScrollRange(region.scrollWidth, width))
+    region.scrollLeft += delta;
 }
 
 export function ScrollRegion({
