@@ -14,8 +14,10 @@ import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
 import { labelText, type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import {
+  closeWorkspaceView,
   openWorkspaceSettingsPane,
   useWorkspaceSettingsPaneTarget,
+  WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { useSettingsPanes } from "@/features/settings/public/panes";
 import { layout, space } from "@flame/ui/tokens.stylex";
@@ -178,6 +180,7 @@ export function SettingsPage() {
         search={{
           value: query,
           onValueChange: resetSearch,
+          onDismiss: () => closeWorkspaceView(workspaceAccess, WORKSPACE_SETTINGS_VIEW),
           placeholder: t("settings.searchPlaceholder"),
           clearLabel: t("common.clearSearch"),
           noResults: t("settings.search.empty", { query: query.trim() }),

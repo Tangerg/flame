@@ -344,10 +344,11 @@ rewrites history, wait for that revision before resubmitting.
 ## Settings and review
 
 Search by the displayed label and location. Reveal the matched group before
-moving focus. Preserve keyboard selection while results narrow. Show the
-connected Runtime separately from edits to its address. Identify the Runtime
-and release when editing a plugin. A busy operation keeps the last confirmed
-value visible until it settles.
+moving focus. Preserve keyboard selection while results narrow. Escape clears
+the settings search. From an empty search, Escape returns to the previous view.
+Show the connected Runtime separately from edits to its address. Identify
+the Runtime and release when editing a plugin. A busy operation keeps the
+last confirmed value visible until it settles.
 
 Derive shortcuts from the command and editor registries. Search labels,
 printed chords and typed key names. Name the current command before moving

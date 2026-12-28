@@ -136,6 +136,11 @@ captured link:
   rating. Focus the earlier reply's actions or point at them to see its
   positive rating and open its saved comment. With `&feedback=offline`,
   open the warning on the action row to read the comment again.
+- In `fixture=workspace&state=settings`, search for **Interface size**. Escape
+  should clear the query and keep focus in search. Hold the key to check
+  that it does not close settings too. Release and press Escape again.
+  The conversation and open Dock should return together. Repeat with a
+  search that has no matches and an input method composing text.
 - `/lab/fixture.html?fixture=workspace&state=settings&pane=brand` to open the
   middle picture. Move through the set with Left and Right. Resize before
   and after zooming, save the current PNG and close back to the middle tile.

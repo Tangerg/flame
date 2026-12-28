@@ -30,6 +30,7 @@ import {
   ItemHighlight,
   HoverTrack,
   isConcealed,
+  isImeKey,
   Surface,
   Tabs,
   useContentVisible,
@@ -62,6 +63,7 @@ interface SettingsSearchResult {
 interface SettingsSearch {
   value: string;
   onValueChange: (value: string) => void;
+  onDismiss: () => void;
   placeholder: string;
   clearLabel: string;
   noResults: string;
@@ -536,7 +538,31 @@ export function SettingsNavigation({
             </>,
             titleSlot,
           )}
-        <div ref={railRef} data-slot="settings-rail" inert={detail || undefined} {...rail}>
+        <div
+          ref={railRef}
+          data-slot="settings-rail"
+          inert={detail || undefined}
+          onKeyDown={(event) => {
+            // SearchBox owns Escape until the query is empty.
+            if (
+              event.key !== "Escape" ||
+              event.target !== searchInputRef.current ||
+              search.value ||
+              event.defaultPrevented ||
+              event.repeat ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.altKey ||
+              event.shiftKey ||
+              isImeKey(event.nativeEvent)
+            )
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            search.onDismiss();
+          }}
+          {...rail}
+        >
           <SettingsRailSearch
             ariaLabel={ariaLabel}
             inputRef={searchInputRef}
