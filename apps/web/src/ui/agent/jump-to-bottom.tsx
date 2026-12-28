@@ -5,6 +5,7 @@ import { corner, layout, motion, space, surface } from "@flame/ui/tokens.stylex"
 import { useMotionScale } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/icons/index";
+import { focusedDraft, retainDraftFocus } from "./composer-surface";
 import { transcriptViewport, type TranscriptReader } from "./transcript-reader";
 
 type JumpDockPlacement = "above-composer" | "reader-footer";
@@ -118,13 +119,14 @@ export function AgentJumpToBottom({
               type="button"
               aria-label={label}
               aria-hidden={!visible}
+              onMouseDown={request ? undefined : retainDraftFocus}
               onClick={({ currentTarget }) => {
                 if (!visible) return;
                 if (request) return request.open(currentTarget);
                 if (!reader) return;
                 const viewport = transcriptViewport(reader.list);
                 if (!viewport) return;
-                viewport.focus({ preventScroll: true });
+                if (!focusedDraft(currentTarget)) viewport.focus({ preventScroll: true });
                 const { data, distanceFromEnd, sizeAtIndex, scrollLength } = reader.list.getState();
                 // A new reply off screen has only an estimated height. Gliding to
                 // that estimate restarts the animation as its blocks appear.

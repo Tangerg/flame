@@ -595,6 +595,7 @@
   "agent.command.unknown": "Réception non confirmée",
   "agent.command.retry": "Renvoyer",
   "agent.steer.retired": "Les données de l’exécution d’origine sont indisponibles ; l’application de l’entrée ne peut pas être confirmée.",
+  "agent.steer.addToDraft": "Ajouter au brouillon",
   "agent.steer.cancelled": "Le tour s’est arrêté avant d’utiliser ce message.",
   "agent.steer.recoveryFailed": "La reprise de la tâche a échoué avant l’application des consignes.",
   "agent.steer.historyReplaced": "L’historique a été remplacé avant l’application des consignes.",

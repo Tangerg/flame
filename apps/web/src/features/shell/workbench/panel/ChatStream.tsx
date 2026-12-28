@@ -46,7 +46,7 @@ import { useMotionScale } from "@/lib/appearance";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
 import { useSeen } from "@/ui/atoms/use-seen";
-import { AgentJumpToBottom, useAgentNotificationLayer } from "@/ui/agent/index";
+import { AgentJumpToBottom, retainDraftFocus, useAgentNotificationLayer } from "@/ui/agent/index";
 import {
   NOTIFICATION_BOTTOM_PROPERTY,
   NOTIFICATION_TOP_PROPERTY,
@@ -64,7 +64,7 @@ const cst = stylex.create({
   transcriptFrame: { containerType: "size" },
   transcriptRail: {
     position: "absolute",
-    insetInlineStart: 0,
+    insetInlineStart: space.s2,
     insetBlock: space.s6,
     display: { default: "none", "@container (min-width: 928px)": "flex" },
     flexDirection: "column",
@@ -318,10 +318,9 @@ export function ChatStream({ fullWidth }: { fullWidth: boolean }) {
                 sessionId={sessionId}
                 hasEarlier={hasEarlier}
               />
-              <Slot
-                name="chat.transcript.rail"
-                className={stylex.props(cst.transcriptRail).className}
-              />
+              <div {...stylex.props(cst.transcriptRail)} onMouseDown={retainDraftFocus}>
+                <Slot name="chat.transcript.rail" />
+              </div>
             </ChatErrorBoundary>
           )}
           {blank && sessionId && content === "loading" && <TranscriptSkeleton />}

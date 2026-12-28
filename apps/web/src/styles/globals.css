@@ -217,6 +217,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 @layer base {
+  :where(*) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
   h1,
   h2,
   h3,
@@ -875,13 +880,21 @@ body,
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
 }
 
-.agent-index-section:not(:empty) ~ .agent-index-section {
-  margin-block-start: var(--density-navigation-section-gap);
-}
+.agent-index-section:has(~ .agent-index-section:not(:empty)) {
+  margin-block-end: var(--density-navigation-section-gap);
 
-/* Sections that are still a single action read as one list. */
-.agent-index-section:not(:empty, :has(h2)) + .agent-index-section:not(:has(h2)) {
-  margin-block-start: 0;
+  &:has(> [data-slot="disclosure"]) {
+    transition: margin-block-end var(--dur-med) var(--ease-state);
+  }
+
+  &:has(> [data-slot="disclosure"]:not([data-expanded])) {
+    margin-block-end: var(--density-row-gap);
+  }
+
+  /* Sections that are still a single action read as one list. */
+  &:has(> .agent-row):has(+ .agent-index-section > .agent-row) {
+    margin-block-end: 0;
+  }
 }
 
 /* Reserve the selection fill for the current history row while its list is expanded. */
@@ -913,10 +926,6 @@ body,
   mask-image: var(--dock-tab-mask);
 }
 
-:where(*) {
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) transparent;
-}
 :where(*)::-webkit-scrollbar {
   width: 10px;
   height: 10px;

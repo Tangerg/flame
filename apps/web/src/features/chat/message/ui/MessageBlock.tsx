@@ -16,7 +16,11 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Slot } from "@/extensions/host/Slot";
-import { MessageActionsActive, MessageContext } from "@/features/chat/public/messageContext";
+import {
+  MessageActionsActive,
+  MessageContext,
+  useMessageContext,
+} from "@/features/chat/public/messageContext";
 import {
   messageActionsVisibility,
   messageDraftContent,
@@ -42,7 +46,7 @@ import {
 } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { reveal } from "@/ui/index";
 import { KEEPS_LINES, useStepResize } from "@/ui/atoms/use-step-resize";
-import { quoteSourceProps, Tooltip } from "@flame/ui";
+import { Button, quoteSourceProps, Tooltip } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
@@ -179,6 +183,29 @@ function MessageActionsRow({
         </MessageActionsActive>
       </Tooltip.Provider>
     </div>
+  );
+}
+
+function AddToDraft() {
+  const { sessionId, message } = useMessageContext();
+  const t = useT();
+  const composer = useComposer();
+  const held = composer.useSendHeld();
+  const loading = composer.useDraftLoading();
+  const input = messageDraftContent(message);
+  if (!input.length) return null;
+
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={held || loading}
+      onClick={() => {
+        if (composer.captureDraftRecovery(sessionId)(input)) composer.focus();
+      }}
+    >
+      {t("agent.steer.addToDraft")}
+    </Button>
   );
 }
 
@@ -338,6 +365,7 @@ function MessageBlockInner({
             feedback={row.inputFeedback}
             messageId={msg.id}
             reason={msg.steer?.reason}
+            notAppliedAction={ctx.childRunId === undefined ? <AddToDraft /> : undefined}
           />
         </>
       ) : (

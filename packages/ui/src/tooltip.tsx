@@ -41,7 +41,9 @@ export interface TooltipProps extends TooltipTiming {
   disableHoverablePopup?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: (open: boolean, trigger?: Element) => void;
+  /** The active child button when several triggers share a controlled hint. */
+  triggerId?: string | null;
   /** Vetoes an opening for its trigger, such as a label that is not truncated. */
   canOpen?: (trigger: Element) => boolean;
   actionsRef?: RefObject<TooltipActions | null>;
@@ -56,6 +58,7 @@ function TooltipRoot({
   open,
   defaultOpen,
   onOpenChange,
+  triggerId,
   canOpen,
   actionsRef,
 }: TooltipProps) {
@@ -76,7 +79,7 @@ function TooltipRoot({
         details.cancel();
         return;
       }
-      onOpenChange?.(next);
+      onOpenChange?.(next, trigger);
     },
   });
   const timing = {
@@ -89,14 +92,16 @@ function TooltipRoot({
         disabled={disabled}
         disableHoverablePopup={disableHoverablePopup}
         open={open}
+        triggerId={triggerId}
         defaultOpen={defaultOpen}
         {...retirement}
       >
         {Children.map(children, (child) =>
-          isValidElement(child) &&
+          isValidElement<{ id?: string }>(child) &&
           child.type !== TooltipContent &&
           child.type !== TooltipTrigger ? (
             <BaseTooltip.Trigger
+              id={child.props.id}
               render={child as ReactElement<Record<string, unknown>>}
               delay={timing.delay}
               closeDelay={timing.closeDelay}
@@ -117,6 +122,7 @@ function TooltipTrigger({ className, ...props }: TooltipTriggerProps) {
   const timing = use(TooltipContext);
   return (
     <BaseTooltip.Trigger
+      id={props.id}
       delay={timing.delay}
       closeDelay={timing.closeDelay}
       render={

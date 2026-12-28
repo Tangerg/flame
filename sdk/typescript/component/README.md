@@ -176,6 +176,8 @@ through `context.interaction`. Use `context.message` for the original message.
   trajectory can identify it. Keep the version that an open edit started from.
 - A transcript rail receives `messages` and `navigation`. Render controls
   within the reading margin and use the supplied layout and reveal functions.
+  For continuous pointer movement, use `navigation.reveal(id, { instant: true })`
+  to keep the transcript under the pointer. Leave ordinary jumps to the Host.
   The Host hides the margin when the conversation narrows.
 - Start I/O inside `context.track(signal => ...)`. Honor cancellation and
   return the whole promise. `context.signal` ends local observation when

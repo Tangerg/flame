@@ -13,6 +13,8 @@ const FOCUS_KEYS = new Set([
   "ArrowRight",
   "Home",
   "End",
+  "PageUp",
+  "PageDown",
 ]);
 
 let lastKey = "";
