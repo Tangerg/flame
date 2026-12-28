@@ -248,6 +248,11 @@ export {
 } from "./view-tabs";
 export { activeViewTab } from "./view-tab-strip";
 export { ViewSwitcher } from "./view-switcher";
+export {
+  SplitView,
+  type SplitSelection,
+  type SplitViewProps,
+} from "./split-view";
 export { CellJump } from "./cell-jump";
 export { LocationLinks, type LocationLinksProps } from "./location-links";
 export { PageLinks, pageRanges, type PageLinksProps } from "./page-links";

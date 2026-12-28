@@ -87,6 +87,7 @@ promise settles.
 | Close, pin or reorder open views                     | `ViewTabs`, `ViewTabs.List`, `Tabs.Panel`                                                             | Current view, open tabs, allowed commands and the focus target after the last tab       |
 | Open a view from an empty surface or menu            | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
+| Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Find an item                                         | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details                   | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
@@ -558,6 +559,18 @@ open views. Choosing the current view calls `onOpen` again so a scrolled
 tab can come back into sight. Keep the full name in `title` and use
 `display` to distinguish similar names on two lines. Use `finalFocus`
 to return to a draft or focus the selected tab.
+
+Use `SplitView` when one of the open views can stay beside another.
+Keep `active` and the optional `beside` in a single `SplitSelection`.
+Give each item a stable string `value` and a label. Both selected values
+must be present in the list. Changing focus in a pair changes which view
+receives the actions. The order follows the list. A narrow container
+puts the second pane below the first.
+
+Splitting opens the next item or, at the end, the one before it. With
+only one view, `add.create` adds a new item and returns its value.
+Switching keeps every pane mounted. Use `useContentVisible` inside a pane
+to pause work and release any open overlays while it is hidden.
 
 Use `ViewTabs` for a set of closable views. Supply the selected ID once
 as `value`, or `null` for no selection. Place `ViewTabs.List` in the

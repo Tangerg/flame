@@ -45,6 +45,8 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  onePane: { id: "single", title: { en: "One view", "zh-CN": "单个视图" } },
+  extraViews: { id: "overflow", title: { en: "Overflow menu", "zh-CN": "溢出菜单" } },
   folderTwins: { id: "duplicates", title: { en: "Same folder name", "zh-CN": "同名文件夹" } },
   navPreview: { id: "preview", title: { en: "Preview", "zh-CN": "预览" } },
   movable: { id: "movable", title: { en: "Pin and reorder", "zh-CN": "置顶与排序" } },

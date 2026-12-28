@@ -1748,6 +1748,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationViews").then((module) => ({ default: module.ViewLauncherExample })),
   },
   {
+    id: "split-view",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SplitView", "zh-CN": "分屏视图 SplitView" },
+    summary: {
+      en: "Edit two notes, switch the active pane or return to a single view.",
+      "zh-CN": "同时编辑两份笔记，切换当前视图或收回分屏。",
+    },
+    group: groups.navigation,
+    source: "packages/ui/src/split-view.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.onePane, views.split, views.extraViews],
+    load: () =>
+      import("./foundationSplit").then((module) => ({ default: module.SplitViewExample })),
+  },
+  {
     id: "view-tabs",
     kind: "component",
     panel: "foundation",

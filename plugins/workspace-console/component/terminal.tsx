@@ -31,16 +31,12 @@ import { FitAddon } from "@xterm/addon-fit";
 import terminalCSS from "@xterm/xterm/css/xterm.css?raw";
 import {
   Bell,
-  Columns,
   FileTerminal,
   Folder,
   FontDecrease,
   FontIncrease,
   Link,
   Pencil,
-  Plus,
-  RectangleHorizontal,
-  Rows,
   Search,
   SquareStop,
   TerminalSquare,
@@ -60,7 +56,8 @@ import {
   Input,
   MoreMenu,
   Notice,
-  ViewSwitcher,
+  SplitView,
+  type SplitSelection,
   Tooltip,
   useContentVisible,
   useFindBar,
@@ -71,13 +68,6 @@ import { useConsoleChannel } from "./channel";
 
 const terminalStyles = `${terminalCSS}
 .xterm { text-spacing-trim: space-all; text-autospace: no-autospace; }
-[data-terminal-split-icon="columns"] { display: none; }
-/* Two 310px terminals and the gap between them. */
-@container flame-terminal (min-width: 628px) {
-  [data-terminal-split] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  [data-terminal-split-icon="columns"] { display: block; }
-  [data-terminal-split-icon="rows"] { display: none; }
-}
 `;
 
 export function TerminalView(props: PluginComponentProps) {
@@ -95,105 +85,121 @@ export function TerminalView(props: PluginComponentProps) {
   );
 }
 
-type Tab = { id: number; name?: string; process: number; last?: CommandResult };
+type Tab = {
+  value: string;
+  name?: string;
+  process: number;
+  last?: CommandResult;
+};
 
 function TerminalTabs(props: PluginComponentProps & { path: string }) {
   const t = useTranslator(catalogs, props.locale);
   const next = useRef(2);
-  const [tabs, setTabs] = useState<Tab[]>([{ id: 1, process: 0 }]);
-  const [selected, select] = useState(1);
-  const [split, setSplit] = useState<number>();
+  const [tabs, setTabs] = useState<Tab[]>([{ value: "1", process: 0 }]);
+  const [selection, select] = useState<SplitSelection>({ active: "1" });
+  const { active: selected, beside: split } = selection;
   const menu = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<"rename" | "close">();
   const [name, setName] = useState("");
-  const index = tabs.findIndex((tab) => tab.id === selected);
+  const index = tabs.findIndex((tab) => tab.value === selected);
   const current = tabs[index]!;
   const neighbor = tabs[index + 1] ?? tabs[index - 1];
-  const title = (tab: Tab) => tab.name ?? t("terminal") + " " + tab.id;
-  function activate(id: number) {
-    if (id === selected) return;
-    if (split === id) setSplit(selected);
-    select(id);
-  }
-  function add(side: boolean) {
-    const id = next.current++;
-    setTabs([...tabs, { id, process: 1 }]);
-    setSplit(side ? selected : undefined);
-    select(id);
+  const title = (tab: Tab) => tab.name ?? t("terminal") + " " + tab.value;
+  function add() {
+    const value = String(next.current++);
+    setTabs((items) => [...items, { value, process: 1 }]);
+    return value;
   }
   return (
-    <section
-      style={{ ...styles.pane, container: "flame-terminal / inline-size" }}
-      aria-label={t("terminal")}
-    >
+    <section style={styles.pane} aria-label={t("terminal")}>
       <style>{terminalStyles}</style>
-      <div style={{ ...styles.toolbar, flexWrap: "nowrap", gap: space.s1 }}>
-        <ViewSwitcher
-          label={t("terminal")}
-          allLabel={t("allTerminals")}
-          value={String(selected)}
-          onValueChange={(value) => activate(Number(value))}
-          items={tabs.map((tab) => ({
-            value: String(tab.id),
-            label: title(tab),
-            detail: tab.last?.status ? (
-              <span
-                aria-label={t("status") + " " + tab.last.status}
-                style={{ color: color.dangerSoftForeground }}
-              >
-                {tab.last.status}
-              </span>
-            ) : undefined,
-          }))}
-        />
-        <Tooltip.Button
-          size="sm"
-          variant="ghost"
-          isIconOnly
-          aria-label={t("newTerminal")}
-          onClick={() => add(false)}
-        >
-          <Icon glyph={Plus} />
-        </Tooltip.Button>
-        <Tooltip.Button
-          size="sm"
-          variant="ghost"
-          isIconOnly
-          aria-label={split ? t("single") : t("split")}
-          onClick={() => {
-            if (split) setSplit(undefined);
-            else if (neighbor) setSplit(neighbor.id);
-            else add(true);
-          }}
-        >
-          {split ? (
-            <Icon glyph={RectangleHorizontal} />
-          ) : (
-            <>
-              <Icon glyph={Rows} data-terminal-split-icon="rows" />
-              <Icon glyph={Columns} data-terminal-split-icon="columns" />
-            </>
-          )}
-        </Tooltip.Button>
-        <MoreMenu ref={menu} label={t("tabActions") + " · " + title(current)}>
-          <MoreMenu.Item
-            label={t("rename")}
-            icon={Pencil}
-            onAfterClose={() => {
-              setName(title(current));
-              setDialog("rename");
-            }}
-          />
-          {tabs.length > 1 && (
+      <SplitView
+        label={t("terminal")}
+        allLabel={t("allTerminals")}
+        splitLabel={t("split")}
+        singleLabel={t("single")}
+        selection={selection}
+        onSelectionChange={select}
+        add={{ label: t("newTerminal"), create: add }}
+        items={tabs.map((tab) => ({
+          ...tab,
+          label: title(tab),
+          detail: tab.last?.status ? (
+            <span
+              aria-label={t("status") + " " + tab.last.status}
+              style={{ color: color.dangerSoftForeground }}
+            >
+              {tab.last.status}
+            </span>
+          ) : undefined,
+        }))}
+        actions={
+          <MoreMenu ref={menu} label={t("tabActions") + " · " + title(current)}>
             <MoreMenu.Item
-              label={t("remove")}
-              icon={X}
-              variant="danger"
-              onAfterClose={() => setDialog("close")}
+              label={t("rename")}
+              icon={Pencil}
+              onAfterClose={() => {
+                setName(title(current));
+                setDialog("rename");
+              }}
             />
-          )}
-        </MoreMenu>
-      </div>
+            {tabs.length > 1 && (
+              <MoreMenu.Item
+                label={t("remove")}
+                icon={X}
+                variant="danger"
+                onAfterClose={() => setDialog("close")}
+              />
+            )}
+          </MoreMenu>
+        }
+      >
+        {(tab) => {
+          const startNew = () =>
+            setTabs((items) =>
+              items.map((item) =>
+                item.value === tab.value
+                  ? { ...item, process: item.process + 1, last: undefined }
+                  : item,
+              ),
+            );
+          return tab.process === 0 ? (
+            <div style={styles.start}>
+              <EmptyState
+                icon={TerminalSquare}
+                title={
+                  split
+                    ? tab.label
+                    : (workspaceLabels([props.path]).get(props.path) ??
+                      props.path)
+                }
+                style={{ marginBlock: "auto" }}
+                action={
+                  <Button variant="primary" onClick={startNew}>
+                    {t("openTerminal")}
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <TerminalPane
+              key={tab.process}
+              {...props}
+              split={!!split}
+              title={tab.label}
+              last={tab.last}
+              setLast={(last) =>
+                setTabs((items) =>
+                  items.map((item) =>
+                    item.value === tab.value ? { ...item, last } : item,
+                  ),
+                )
+              }
+              startNew={startNew}
+            />
+          );
+        }}
+      </SplitView>
       <DialogPresence>
         {dialog === "rename" && (
           <FormDialog
@@ -207,7 +213,7 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
             onSubmit={() => {
               setTabs((items) =>
                 items.map((tab) =>
-                  tab.id === selected
+                  tab.value === selected
                     ? { ...tab, name: name.trim() || undefined }
                     : tab,
                 ),
@@ -236,87 +242,14 @@ function TerminalTabs(props: PluginComponentProps & { path: string }) {
             finalFocus={menu}
             onCancel={() => setDialog(undefined)}
             onConfirm={() => {
-              const kept = tabs.filter((tab) => tab.id !== selected);
-              select(split ?? neighbor!.id);
-              setSplit(undefined);
+              const kept = tabs.filter((tab) => tab.value !== selected);
+              select({ active: split ?? neighbor!.value });
               setTabs(kept);
               setDialog(undefined);
             }}
           />
         )}
       </DialogPresence>
-      <div
-        data-terminal-split={split ? "" : undefined}
-        style={{
-          flex: 1,
-          display: "grid",
-          minHeight: 0,
-          gap: space.s2,
-          gridAutoColumns: "minmax(0,1fr)",
-          gridAutoRows: "minmax(0,1fr)",
-        }}
-      >
-        {tabs.map((tab) => {
-          const shown = selected === tab.id || split === tab.id;
-          const startNew = () =>
-            setTabs((items) =>
-              items.map((item) =>
-                item.id === tab.id
-                  ? { ...item, process: item.process + 1, last: undefined }
-                  : item,
-              ),
-            );
-          return (
-            <div
-              key={tab.id}
-              onFocusCapture={() => activate(tab.id)}
-              style={{
-                display: shown ? "flex" : "none",
-                flexDirection: "column",
-                minWidth: 0,
-                minHeight: 0,
-              }}
-            >
-              {tab.process === 0 ? (
-                <div style={styles.start}>
-                  <EmptyState
-                    icon={TerminalSquare}
-                    title={
-                      split
-                        ? title(tab)
-                        : (workspaceLabels([props.path]).get(props.path) ??
-                          props.path)
-                    }
-                    style={{ marginBlock: "auto" }}
-                    action={
-                      <Button variant="primary" onClick={startNew}>
-                        {t("openTerminal")}
-                      </Button>
-                    }
-                  />
-                </div>
-              ) : (
-                <TerminalPane
-                  key={tab.process}
-                  {...props}
-                  shown={shown}
-                  split={!!split}
-                  title={title(tab)}
-                  last={tab.last}
-                  setLast={(last) =>
-                    setTabs((items) =>
-                      items.map((item) =>
-                        item.id === tab.id ? { ...item, last } : item,
-                      ),
-                    )
-                  }
-                  startNew={startNew}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
     </section>
   );
 }
@@ -326,7 +259,6 @@ function TerminalPane({
   locale,
   path,
   title,
-  shown,
   last,
   setLast,
   split,
@@ -334,14 +266,13 @@ function TerminalPane({
 }: PluginComponentProps & {
   path: string;
   title: string;
-  shown: boolean;
   last?: CommandResult;
   setLast: (value: CommandResult) => void;
   split: boolean;
   startNew(): void;
 }) {
   const t = useTranslator(catalogs, locale);
-  const visible = useContentVisible() && shown;
+  const visible = useContentVisible();
   const [cwd, setCwd] = useState(path);
   const [failure, setFailure] = useState<CommandResult>();
   const [origins, setOrigins] = useState<string[]>();
@@ -892,7 +823,7 @@ function TerminalPane({
         </div>
       )}
       <Snapshot
-        value={shown ? snapshot : undefined}
+        value={snapshot}
         trigger={snapshotTrigger}
         returnFocus={() => findInput.current ?? terminal.current?.textarea}
         dismiss={() => setSnapshot(undefined)}
