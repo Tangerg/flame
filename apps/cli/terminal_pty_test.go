@@ -1137,6 +1137,21 @@ func TestInteractiveNestedListStaysReadableAtMinimalWidth(t *testing.T) {
 	quitInteractiveSession(t, s)
 }
 
+func TestInteractiveWideQuotationWrapsOnlyTheProse(t *testing.T) {
+	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
+	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 120, Rows: 36}, nil)
+	waitForVisibleTerminalText(t, s, "Ask flame")
+	writeTerminalInput(t, s, "引用核对步骤\r")
+	reply := waitForVisibleTerminalText(t, s, "│ 1. 请按", "结果完全一致。", "completed")
+	x, y := terminalLabelCell(t, reply, "请按")
+	next, line := terminalLabelCell(t, reply, "一致。")
+	row := reply.Rows()[line-1]
+	if line != y+1 || next != x || !strings.HasPrefix(strings.TrimSpace(row), "│ ") || strings.Contains(row, "1.") {
+		t.Fatalf("expected a continuation beside the quotation bar at %d,%d, got %q", x, y+1, row)
+	}
+	quitInteractiveSession(t, s)
+}
+
 func TestInteractiveWrappedListKeepsItsMarkersOutOfTheQuote(t *testing.T) {
 	hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
 	s := startTerminalPTY(t, hosted, ptytest.Size{Cols: 52, Rows: 32}, nil)

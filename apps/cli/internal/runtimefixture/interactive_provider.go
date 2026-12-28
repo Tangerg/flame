@@ -170,6 +170,9 @@ func ServeInteractiveModel(w http.ResponseWriter, r *http.Request) {
 					"```text\nskip first\nitem 你好\nitem two\nskip last\n```"}, true
 			case strings.Contains(content, "逐组核对"):
 				return modelTurn{content: "1. 核验本批。\n\n   > - 甲组记录。\n   > - 乙组归档。\n\n2. 核验结束。"}, true
+			case strings.Contains(content, "引用核对步骤"):
+				const step = "请按时间顺序核对每个阶段的记录，逐项保留原始命令和完整输出，再检查最后一行是否与预期结果完全一致。"
+				return modelTurn{content: "> 1. " + step + "\n\n```text\n" + step + "\n```"}, true
 			case strings.Contains(content, "如何避免重复写入"):
 				return modelTurn{content: "1. 缓存已经写入的记录编号。\n   - 只保留本次提交成功的编号。\n   - 切换批次时清空缓存。\n" +
 					"2. 检查 `writer.go` 与 **写入流程**，再决定是否执行下一步。\n" +

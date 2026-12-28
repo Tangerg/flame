@@ -14,6 +14,10 @@ import (
 	"github.com/rivo/uniseg"
 )
 
+// Keep the return to the next line short in wide windows. Code, table
+// grids and logs can still use the full reading column.
+const proseColumns = 92
+
 func containsCJK(s string) bool {
 	return strings.ContainsFunc(s, cjkRune)
 }
@@ -93,15 +97,20 @@ type proseMargin struct {
 func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
 	p := s.page
 	layout := p.doc.RowSequence(p.width)
-	wrapped := false
+	reflow := false
 	for i := top; i < s.end; i++ {
 		row := layout.At(i)
-		if row.Joined && row.SourceLine == 0 {
-			wrapped = true
-			break
+		if row.SourceLine != 0 {
+			continue
+		}
+		if len(row.Content) > 0 && p.tableColumns(row.Content) > 0 {
+			return nil, nil
+		}
+		if row.Joined || p.width > proseColumns && row.Content.Width() > proseColumns {
+			reflow = true
 		}
 	}
-	if !wrapped {
+	if !reflow {
 		return nil, nil
 	}
 	rows := make([]text.Row, s.end-s.start)
@@ -124,8 +133,7 @@ func (s *markdownSection) proseRows(top int) ([]text.Row, []proseMargin) {
 			out, columns = appendParagraph(out, group, width)
 		}
 		if margins != nil {
-			// Only the first row carries the list marker. Extra rows
-			// can repeat the last continuation's quotation bars.
+			// Extra rows share the last source row's quotation bars.
 			for i := range len(out) - len(margins) {
 				margins = append(margins, proseMargin{source: start + min(i, len(group)-1), columns: columns})
 			}
@@ -154,8 +162,8 @@ func paragraphs(rows []text.Row) iter.Seq2[int, []text.Row] {
 // Report how many columns of the original drawing the paragraph needs.
 func appendParagraph(out, group []text.Row, width int) ([]text.Row, int) {
 	first := group[0]
-	room := width - first.Offset
-	if len(group) == 1 || room < 4 {
+	room := min(width-first.Offset, proseColumns)
+	if room < 4 || len(group) == 1 && first.Content.Width() <= room {
 		return append(out, group...), width
 	}
 	line := make(text.Line, 0, len(group))
