@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 
 // What a deliverables link addresses. Without a revision it follows the head;
 // the object is the identity the document's own editor uses: a slide or
-// element, "sheet!A1" for a cell, or a block.
+// element, a cell or range such as "sheet!A1:C4", or a block.
 const id = z.string().regex(/^[a-f0-9]{64}$/u);
 const renderTarget = z.strictObject({
   id,

@@ -292,6 +292,13 @@ export const ja = {
   "capabilities.limits": "インストール済み上限",
   "sheets.title": "ブック編集",
   "sheets.list": "シート",
+  "sheets.all": "すべてのシート",
+  "sheets.position": "{{address}} を選択中。セルまたは範囲に移動",
+  "sheets.address": "セルまたは範囲",
+  "sheets.go": "移動",
+  "sheets.invalidAddress":
+    "B63 や A2:C4 など、有効なアドレスを入力してください。",
+  "sheets.unknownSheet": "このブックにその名前のシートはありません。",
   "sheets.grid": "{{name}} のセル",
   "sheets.formula": "{{ref}} の内容",
   "sheets.locked.merge": "結合セルの一部です。先頭のセルを編集してください。",

@@ -300,6 +300,13 @@ export const fr = {
   "capabilities.limits": "Limites installées",
   "sheets.title": "Éditeur de classeur",
   "sheets.list": "Feuilles",
+  "sheets.all": "Toutes les feuilles",
+  "sheets.position": "{{address}}. Atteindre une cellule ou une plage",
+  "sheets.address": "Cellule ou plage",
+  "sheets.go": "Aller",
+  "sheets.invalidAddress":
+    "Saisissez une adresse valide, par exemple B63 ou A2:C4.",
+  "sheets.unknownSheet": "Ce classeur ne contient aucune feuille de ce nom.",
   "sheets.grid": "Cellules de {{name}}",
   "sheets.formula": "Contenu de {{ref}}",
   "sheets.locked.merge":

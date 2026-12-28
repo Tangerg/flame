@@ -60,6 +60,11 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
 - In **Preview and checks**, select a cell address to go to its formula in
   the workbook or a page number to inspect the corresponding preview.
   **View original results** keeps each diagnostic with its code and location.
+- In a workbook, open the address beside the sheet names. Enter a cell such as
+  `B63`, a range such as `A2:C4`, or an address on another sheet such as
+  `'Q1 revenue'!$B$3`. Press Enter to select it or Escape to keep your place.
+  A link to the selection opens the whole range. A reference in a message
+  also keeps the revision from which you selected the cells.
 - A rendered page, formula result, check or review belongs to one revision and
   source hash. Render again after editing. Saving a file alone records neither
   visual review nor delivery to another person.

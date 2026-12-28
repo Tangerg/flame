@@ -301,6 +301,14 @@ export const de = {
   "capabilities.limits": "Installierte Grenzen",
   "sheets.title": "Arbeitsmappen-Editor",
   "sheets.list": "Tabellenblätter",
+  "sheets.all": "Alle Tabellenblätter",
+  "sheets.position": "{{address}}. Zu einer Zelle oder einem Bereich wechseln",
+  "sheets.address": "Zelle oder Bereich",
+  "sheets.go": "Gehe zu",
+  "sheets.invalidAddress":
+    "Geben Sie eine gültige Adresse wie B63 oder A2:C4 ein.",
+  "sheets.unknownSheet":
+    "Es gibt kein Tabellenblatt mit diesem Namen in der Arbeitsmappe.",
   "sheets.grid": "Zellen von {{name}}",
   "sheets.formula": "Inhalt von {{ref}}",
   "sheets.locked.merge":

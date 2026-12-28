@@ -302,6 +302,13 @@ captured link:
   a separate entry for each page. Open the workbook and follow the errors
   to Revenue C3 and Forecast B63. Check the cell and its formula together
   at the largest font size. Preview setup should ask only for LibreOffice.
+  Open the address beside the sheet names. Enter `XFE1` and check the
+  field error. Press Escape to keep the selection. Go to
+  `'North America''s forecast'!$AA$120` and check that 31.8 is visible.
+  Select `Revenue!A2:C4` and add the selection to a message. Move to
+  Forecast, then open the reference in the composer. All nine cells
+  should be selected again on Revenue. Move to another cell and press
+  the same reference a second time. It should restore the range again.
   With `&documents=exports`, the hosting offer has two previews from the same
   second. Choose the earlier one (`666666667`) and check its ID in the PDF
   and ZIP export options. Retry the interrupted ZIP and cancel it halfway

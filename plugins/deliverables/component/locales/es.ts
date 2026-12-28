@@ -299,6 +299,12 @@ export const es = {
   "capabilities.limits": "Límites instalados",
   "sheets.title": "Editor de libros",
   "sheets.list": "Hojas",
+  "sheets.all": "Todas las hojas",
+  "sheets.position": "{{address}}. Ir a una celda o un rango",
+  "sheets.address": "Celda o rango",
+  "sheets.go": "Ir",
+  "sheets.invalidAddress": "Introduce una dirección válida, como B63 o A2:C4.",
+  "sheets.unknownSheet": "Este libro no tiene ninguna hoja con ese nombre.",
   "sheets.grid": "Celdas de {{name}}",
   "sheets.formula": "Contenido de {{ref}}",
   "sheets.locked.merge":

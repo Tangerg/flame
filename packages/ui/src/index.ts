@@ -188,6 +188,7 @@ export { SelectionBar } from "./selection-bar";
 export { PageStepper } from "./page-stepper";
 export { PageOverview } from "./page-overview";
 export { ViewSwitcher } from "./view-switcher";
+export { CellJump } from "./cell-jump";
 export { LocationLinks, type LocationLinksProps } from "./location-links";
 export { PageLinks, pageRanges, type PageLinksProps } from "./page-links";
 export { isSamePassage, passageAt, passageText, type Passage } from "./passage";

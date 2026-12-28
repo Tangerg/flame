@@ -237,6 +237,22 @@ const layouts = {
           return { ref: ["A1", "B1", "A2", "B2"][i]!, expect: value, shown, input: shown };
         }),
       },
+      {
+        id: "north-america",
+        name: "North America's forecast",
+        rows: 120,
+        columns: 27,
+        frozen: { rows: 0, columns: 0 },
+        locked: [],
+        cells: [
+          {
+            ref: "AA120",
+            expect: "31.8",
+            shown: { type: "number", value: 31.8 },
+            input: { type: "number", value: 31.8 },
+          },
+        ],
+      },
     ],
   } satisfies WorkbookLayout,
 };

@@ -113,6 +113,7 @@ promise settles.
 | Cite from an exact text                        | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
 | Turn the pages of a document                   | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
 | Find a page during review                      | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
+| Move to a spreadsheet cell or range            | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
 | Jump to related locations                      | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
 | Jump to specific pages                         | `PageLinks`, or `pageRanges` for a read-only list                                                     | One-based pages, locale, accessible labels and where to open the page                   |
 | Show what somebody wrote in Markdown           | `Markdown`, or `InlineMarkdown` for a line                                                            | Whether its line breaks count and whether its HTML is layout or text                    |
@@ -391,6 +392,12 @@ name that identifies both its row and its action.
 sorted. Call it above any condition that hides the table, so the order survives
 a search without matches. In a `Panel` with its own body viewport the table
 scrolls under its headings. Elsewhere, set a `maxHeight`.
+
+`CellJump` shows the current selection. Keep the address being typed in its
+popover until the reader submits it. The workbook resolves sheet names and
+ranges in `onJump`. Return a field error for an unknown destination. On
+success, select the cells and focus the grid. Escape restores the previous
+selection's button.
 
 ## Interactive figures
 

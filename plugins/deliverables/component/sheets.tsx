@@ -1,14 +1,15 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
+  CellJump,
   isImeKey,
   Metadata,
   PanelSection,
   Toolbar,
   Input,
-  SegmentedControl,
+  ViewSwitcher,
 } from "@flame/ui";
 import { type CellValue } from "../contracts/content";
 import {
@@ -25,6 +26,7 @@ import {
   useFocus,
   useHandoff,
   useLiveEditor,
+  type LiveEditor,
   type LiveState,
 } from "./live";
 import type { Focus } from "./targets";
@@ -44,10 +46,13 @@ import {
   bounds,
   lockOf,
   pointOf,
+  rangeText,
+  readRange,
   refOf,
   resolveCell,
   shownText,
   within,
+  type CellRange,
   type Entry,
   type Point,
 } from "./sheets-grid";
@@ -63,12 +68,9 @@ const REFERENCE_CELLS = 200;
 function selectionReference(
   document: DocumentRead,
   sheet: SheetView,
-  range: { start: Point; end: Point },
+  range: CellRange,
 ): ComposerReference {
-  const area =
-    range.start.row === range.end.row && range.start.column === range.end.column
-      ? refOf(range.start)
-      : `${refOf(range.start)}:${refOf(range.end)}`;
+  const area = rangeText(range);
   const cells = sheet.cells.filter((cell) => within(range, pointOf(cell.ref)));
   const listed = cells.slice(0, REFERENCE_CELLS).map((cell) => {
     const shown = shownText(cell.shown);
@@ -144,25 +146,22 @@ function describeCell(
 // A reference always names the saved revision, never unsaved draft values.
 function SheetActions({
   state,
-  document,
+  live,
   sheet,
   range,
-  dirty,
-  current,
   handoff,
-  copyLink,
   t,
 }: {
   state: LiveState;
-  document: DocumentRead;
+  live: LiveEditor<WorkbookLayout, CellOperation>;
   sheet: SheetView;
-  range: { start: Point; end: Point };
-  dirty: boolean;
-  current: boolean;
+  range: CellRange;
   handoff: ReturnType<typeof useHandoff>;
-  copyLink: ReactNode;
   t: Translate;
 }) {
+  const { document, dirty } = live;
+  const current = live.viewed === live.head && !live.switching;
+  const object = cellId(sheet.id, rangeText(range));
   const uncalculated = sheet.cells.some(
     (cell) => cell.input?.type === "formula" && cell.shown.type === "blank",
   );
@@ -175,12 +174,12 @@ function SheetActions({
             target: {
               document: document.document.id,
               revision: document.revision.id,
-              object: cellId(sheet.id, refOf(range.start)),
+              object,
             },
           }),
           dirty,
         )}
-        {copyLink}
+        <CopyLink state={state} live={live} object={object} t={t} />
         {uncalculated && (
           <Button
             disabled={dirty || state.blocked || !current}
@@ -228,7 +227,7 @@ export function WorkbookStudio({
     schema: workbookLayoutSchema,
     holding: editing !== undefined,
   });
-  const { head, editedDraft, editable, dirty, apply, undo } = live;
+  const { editedDraft, editable, dirty, apply, undo } = live;
   const handoff = useHandoff(state, t);
   const layout = live.read?.value;
   const [missingCell, setMissingCell] = useState(false);
@@ -269,10 +268,10 @@ export function WorkbookStudio({
       });
     if (changes.length) apply((current) => record(current, changes));
   };
-  const select = (next: Point, extend: boolean) => {
+  const select = (next: Point, origin = next) => {
     setMissingCell(false);
     setFocus(next);
-    if (!extend) setAnchor(next);
+    setAnchor(origin);
     handoff.clear();
   };
   const edit = (next: Entry | undefined) => {
@@ -285,22 +284,46 @@ export function WorkbookStudio({
     if (!active) return;
     edit(undefined);
     set([active.ref], parseEntry(active.text));
-    if (next) select(next, false);
+    if (next) select(next);
   };
-  const locate = (object: string) => {
-    const cell = layout && resolveCell(layout, object);
-    if (!cell) {
-      setMissingCell(true);
-      return;
-    }
-    setSheetId(cell.sheet.id);
+  const visit = (target: SheetView, area: CellRange) => {
+    setSheetId(target.id);
     edit(undefined);
-    select(cell.point, false);
+    select(area.start, area.end);
     grid.current?.focus({ preventScroll: true });
     grid.current?.scrollIntoView({ block: "nearest" });
   };
+  const locate = (object: string) => {
+    const { sheet: id, ref } = splitCellId(object);
+    const target = layout?.sheets.find((entry) => entry.id === id);
+    const area = readRange(ref);
+    if (!target || !area) {
+      setMissingCell(true);
+      return;
+    }
+    visit(target, area);
+  };
   useFocus(link, layout && live.viewed, locate);
   const range = bounds(anchor, focus);
+  const address = rangeText(range);
+  const jump = (input: string) => {
+    const separator = input.lastIndexOf("!");
+    const area = readRange(input.slice(separator + 1));
+    if (!area) return t("sheets.invalidAddress");
+    let target = sheet;
+    if (separator !== -1) {
+      const name = input.slice(0, separator).trim();
+      const unquoted =
+        name.startsWith("'") && name.endsWith("'")
+          ? name.slice(1, -1).replaceAll("''", "'")
+          : name;
+      target = layout?.sheets.find(
+        (entry) => entry.name.toLowerCase() === unquoted.toLowerCase(),
+      );
+    }
+    if (!target) return t("sheets.unknownSheet");
+    visit(target, area);
+  };
   const focusRef = refOf(focus);
   const barText =
     editing?.ref === focusRef
@@ -368,26 +391,48 @@ export function WorkbookStudio({
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: token.layout.contentGap,
+            gap: token.layout.controlGap,
           }}
         >
-          {layout.sheets.length > 1 && (
-            <SegmentedControl
-              aria-label={t("sheets.list")}
-              value={sheet.id}
-              onValueChange={(value) => {
-                setSheetId(value);
-                edit(undefined);
-                select({ row: 1, column: 1 }, false);
+          <div
+            style={{
+              display: "flex",
+              minWidth: 0,
+              alignItems: "center",
+              gap: token.layout.controlGap,
+            }}
+          >
+            {layout.sheets.length > 1 ? (
+              <ViewSwitcher
+                label={t("sheets.list")}
+                allLabel={t("sheets.all")}
+                value={sheet.id}
+                items={layout.sheets.map(({ id, name }) => ({
+                  value: id,
+                  label: name,
+                }))}
+                onValueChange={(value) => {
+                  if (value === sheet.id) return;
+                  setSheetId(value);
+                  edit(undefined);
+                  select({ row: 1, column: 1 });
+                }}
+              />
+            ) : (
+              <bdi style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+                {sheet.name}
+              </bdi>
+            )}
+            <CellJump
+              address={address}
+              labels={{
+                open: t("sheets.position", { address }),
+                field: t("sheets.address"),
+                go: t("sheets.go"),
               }}
-            >
-              {layout.sheets.map((entry) => (
-                <SegmentedControl.Item key={entry.id} value={entry.id}>
-                  {entry.name}
-                </SegmentedControl.Item>
-              ))}
-            </SegmentedControl>
-          )}
+              onJump={jump}
+            />
+          </div>
           <Input
             aria-label={t("sheets.formula", { ref: focusRef })}
             value={barText}
@@ -413,7 +458,7 @@ export function WorkbookStudio({
             focus={focus}
             editing={editing}
             editable={editable}
-            onSelect={select}
+            onSelect={(point, extend) => select(point, extend ? anchor : point)}
             onEdit={edit}
             onCommit={commit}
             onClear={() =>
@@ -431,23 +476,12 @@ export function WorkbookStudio({
             onUndo={undo}
             t={t}
           />
-          <Metadata>{t("sheets.keyboard")}</Metadata>
           <SheetActions
             state={state}
-            document={live.document}
+            live={live}
             sheet={sheet}
             range={range}
-            dirty={dirty}
-            current={live.viewed === head && !live.switching}
             handoff={handoff}
-            copyLink={
-              <CopyLink
-                state={state}
-                live={live}
-                object={cellId(sheet.id, focusRef)}
-                t={t}
-              />
-            }
             t={t}
           />
         </div>
