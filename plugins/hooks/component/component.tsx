@@ -50,7 +50,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
       captured || sessionId
         ? undefined
         : (await runtime.workspaces.resolve({ kind: "default" }, signal)).id,
-    captured,
+    { subject: captured },
   );
   const workspaceId = captured ?? byDefault.value;
   return workspaceId ? (

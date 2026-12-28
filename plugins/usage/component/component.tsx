@@ -15,6 +15,8 @@ import {
   Notice,
   Panel,
   PanelHeader,
+  PanelSection,
+  Select,
   SegmentedControl,
   Toolbar,
   SkeletonList,
@@ -32,6 +34,7 @@ import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 import { Overview } from "./overview";
 import {
+  GROUPS,
   PERIODS,
   readDays,
   readSources,
@@ -53,13 +56,13 @@ export function Usage({ context, locale }: PluginComponentProps) {
     context,
     TOPICS,
     (signal) => readDays(context, period, signal),
-    period,
+    { subject: period },
   );
   const breakdown = useRuntimeSnapshot(
     context,
     TOPICS,
     (signal) => readSources(context, period, group, day, signal),
-    [period, group, day].join(" "),
+    { subject: [period, group, day].join(" ") },
   );
   const days = daily.value;
   const sources = breakdown.value;
@@ -98,7 +101,7 @@ export function Usage({ context, locale }: PluginComponentProps) {
       {error !== undefined && (
         <Notice
           status="danger"
-          title={t(days ? `status.stale.${days.period}` : "read.failed")}
+          title={t(days ? `status.stale.${period}` : "read.failed")}
           action={{
             label: t("common.retry"),
             onClick: () => {
@@ -115,29 +118,46 @@ export function Usage({ context, locale }: PluginComponentProps) {
         <EmptyState icon={ChartColumn} title={t("empty.title")} />
       )}
       {days && days.totals.calls > 0 && (
-        <Overview
-          days={days}
-          measure={measure}
-          onMeasureChange={setMeasure}
-          day={day}
-          onDayChange={setDay}
-          t={t}
-          fmt={fmt}
-          locale={locale}
-        />
-      )}
-      {days && days.totals.calls > 0 && sources && (
         <>
-          <Breakdown
-            sources={sources}
+          <Overview
+            days={days}
             measure={measure}
-            group={group}
-            onGroupChange={setGroup}
+            onMeasureChange={setMeasure}
+            day={day}
+            onDayChange={setDay}
             t={t}
             fmt={fmt}
             locale={locale}
           />
-          <Accounting sources={sources} t={t} fmt={fmt} />
+          <PanelSection
+            title={t("breakdown.title")}
+            actions={
+              <Select
+                aria-label={t("group.label")}
+                variant="secondary"
+                value={group}
+                onValueChange={setGroup}
+                options={GROUPS.map((value) => ({
+                  value,
+                  label: t(`group.${value}`),
+                }))}
+              />
+            }
+          >
+            {sources ? (
+              <Breakdown
+                sources={sources}
+                measure={measure}
+                group={group}
+                t={t}
+                fmt={fmt}
+                locale={locale}
+              />
+            ) : (
+              breakdown.loading && <SkeletonList label={t("common.loading")} />
+            )}
+          </PanelSection>
+          {sources && <Accounting sources={sources} t={t} fmt={fmt} />}
         </>
       )}
     </Panel>

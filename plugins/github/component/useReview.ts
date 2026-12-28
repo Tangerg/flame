@@ -32,7 +32,7 @@ export function useReview(
       if (!signal.aborted) shown.current = work.selected?.id;
       return work;
     },
-    revision,
+    { subject: revision },
   );
   const command = useCommand(
     context,

@@ -259,7 +259,7 @@ function RecordedAnswer({
     [],
     async (signal) =>
       answeredText(await context.runtime.content.read(content, signal)),
-    content.sha256,
+    { subject: content.sha256 },
   );
   return (
     <>

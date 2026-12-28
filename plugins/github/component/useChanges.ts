@@ -49,6 +49,6 @@ export function useChanges(
       onMoved();
       return previous;
     },
-    head,
+    { refreshOn: head },
   );
 }

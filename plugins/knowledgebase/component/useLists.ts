@@ -17,7 +17,7 @@ export const useLists = (
     context,
     [contributionTopic(context)],
     (signal) => readLists(operations, project, locale, signal),
-    project,
+    { subject: project, refreshOn: locale },
   );
 
 export type Lists = NonNullable<ReturnType<typeof useLists>["value"]>;

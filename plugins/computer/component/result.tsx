@@ -419,7 +419,7 @@ export function OperationDetails({
     context,
     [],
     (signal) => operations.query(METHODS.result, { id }, signal),
-    `${id} ${settled}`,
+    { subject: id, refreshOn: settled },
   );
   return (
     <>

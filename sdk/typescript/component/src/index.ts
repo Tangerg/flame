@@ -736,21 +736,28 @@ export function isComponentDefinition(
   );
 }
 
-// A retired callback must not overwrite state already produced by the next capture.
+// A retired callback must not overwrite state from another capture or subject.
 export function useContextState<T>(
   context: Pick<ComponentLifetime, "signal">,
+  subject?: string,
 ): readonly [T | undefined, (next: SetStateAction<T | undefined>) => void] {
   const { signal } = context;
   const [state, setState] = useState({
     signal,
+    subject,
     value: undefined as T | undefined,
   });
   const set = useCallback(
     (next: SetStateAction<T | undefined>) =>
       setState((previous) => {
-        if (previous.signal !== signal || signal.aborted) return previous;
+        if (
+          previous.signal !== signal ||
+          previous.subject !== subject ||
+          signal.aborted
+        )
+          return previous;
         return {
-          signal,
+          ...previous,
           value:
             typeof next === "function"
               ? (next as (current: T | undefined) => T | undefined)(
@@ -759,10 +766,10 @@ export function useContextState<T>(
               : next,
         };
       }),
-    [signal],
+    [signal, subject],
   );
-  if (state.signal !== signal) {
-    setState({ signal, value: undefined });
+  if (state.signal !== signal || state.subject !== subject) {
+    setState({ signal, subject, value: undefined });
     return [undefined, set];
   }
   return [state.value, set];
@@ -919,25 +926,24 @@ export function observeRuntimeSnapshot(
   return () => controller.abort();
 }
 
-// Follows what a view shows: reads once its topics are watched, after each
-// change and when the subject moves on. A change during a read is read next, so
-// steady changes never starve the view. The last value and failure stay until a
-// read settles, and a lost subscription is a failure until reload starts over.
+// A new subject starts empty. Refreshes keep the last value of the same subject.
+// Finish each read before handling changes that arrived while it ran.
 // A hidden view holds no subscription and catches up when it is shown again.
-// Give the view a key to start without the previous subject's value.
 export function useRuntimeSnapshot<T>(
   context: Parameters<typeof observeRuntimeSnapshot>[0],
   topics: readonly Topic[],
   read: (signal: AbortSignal, previous?: T) => Promise<T>,
-  subject = "",
+  {
+    subject,
+    refreshOn,
+  }: { subject?: string; refreshOn?: string | number | boolean } = {},
 ) {
   const [state, setState] = useContextState<{
     readonly value?: T;
-    readonly lastReadSubject?: string;
     readonly loading: boolean;
     readonly unread?: unknown;
     readonly unwatched?: unknown;
-  }>(context);
+  }>(context, subject);
   const [attempt, setAttempt] = useState(0);
   const visible = useContentVisible();
   const displayed = useEffectEvent(() => state?.value);
@@ -945,28 +951,23 @@ export function useRuntimeSnapshot<T>(
   const watched = JSON.stringify(topics);
   useEffect(() => {
     if (!visible) return;
-    let started = false;
+    let previous = displayed();
     let reading = false;
     let changed = false;
     const refresh = async (signal: AbortSignal) => {
-      let previous = displayed();
       do {
         changed = false;
-        let settled: { value: T } | { unread: unknown };
+        let unread: unknown;
         try {
           previous = await context.track(() => latest(signal, previous));
-          settled = { value: previous };
-        } catch (unread) {
-          settled = { unread };
+        } catch (error) {
+          unread = error;
         }
         if (signal.aborted) return;
-        const loading = changed;
+        const settled = { value: previous, unread, loading: changed };
         setState((current) => ({
-          value: current?.value,
-          lastReadSubject: subject,
-          unwatched: current?.unwatched,
-          loading,
           ...settled,
+          unwatched: current?.unwatched,
         }));
       } while (changed);
       reading = false;
@@ -976,17 +977,15 @@ export function useRuntimeSnapshot<T>(
         changed = true;
         return;
       }
-      const first = !started;
-      started = reading = true;
-      // A subscription that could not open says so right after the first read.
-      setState((current) => ({
-        ...current,
-        loading: true,
-        unwatched: first ? undefined : current?.unwatched,
-      }));
+      reading = true;
+      setState((current) => ({ ...current, loading: true }));
       void refresh(signal);
     };
-    setState((current) => ({ ...current, loading: true }));
+    setState((current) => ({
+      ...current,
+      loading: true,
+      unwatched: undefined,
+    }));
     const topics = JSON.parse(watched) as Topic[];
     if (topics.length)
       return observeRuntimeSnapshot(context, { topics }, begin, (error) =>
@@ -999,10 +998,9 @@ export function useRuntimeSnapshot<T>(
     const once = new AbortController();
     begin(AbortSignal.any([context.signal, once.signal]));
     return () => once.abort();
-  }, [context, watched, subject, attempt, visible, setState]);
+  }, [context, watched, subject, refreshOn, attempt, visible, setState]);
   return {
     value: state?.value,
-    lastReadSubject: state?.lastReadSubject,
     loading: state?.loading ?? true,
     error: state?.unread ?? state?.unwatched,
     reload: () => setAttempt((current) => current + 1),

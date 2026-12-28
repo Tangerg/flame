@@ -96,16 +96,11 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
         for (const item of page.rows) items.set(item.id, item);
         cursor = page.nextCursor;
       } while (cursor);
-      return { subject, items: [...items.values()] };
+      return [...items.values()];
     },
-    subject,
+    { subject },
   );
-  const read = reading.value;
-  // The other scope's memories stand until this one's have been read.
-  const items =
-    read?.subject === subject || reading.error === undefined
-      ? read?.items
-      : undefined;
+  const items = reading.value;
 
   const [task, setTask] = useContextState<Task>(context);
   const [sent, setSent] = useContextState<Sent>(context);
@@ -188,8 +183,7 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     },
     reading,
     items,
-    /** Whose memories they are. */
-    shown: read?.subject,
+    subject,
     task,
     /** What the task's memory has become meanwhile. */
     latest,

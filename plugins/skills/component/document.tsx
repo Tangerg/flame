@@ -105,7 +105,7 @@ export function SkillDocument({
         },
         signal,
       ),
-    skill.version,
+    { subject: skill.version },
   );
   const { value } = reading;
   return (

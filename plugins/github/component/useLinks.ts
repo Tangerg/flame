@@ -22,7 +22,7 @@ export function useLinks(
     context,
     [contributionTopic(context)],
     (signal) => operations.query(METHODS.links, { projectId }, signal),
-    projectId,
+    { subject: projectId },
   );
   const { value, reload } = reading;
   const command = useCommand(

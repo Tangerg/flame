@@ -70,7 +70,7 @@ export function Memory({ context, locale }: PluginComponentProps) {
     <Panel
       label={t("panel.title")}
       header={<PanelHeader title={t("panel.title")} />}
-      view={`${memory.shown} ${filters.view}`}
+      view={`${memory.subject} ${filters.view}`}
       controls={
         <Controls
           memory={memory}

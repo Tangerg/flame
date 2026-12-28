@@ -7,8 +7,6 @@ import {
   Facts,
   FilterBar,
   MissingValue,
-  PanelSection,
-  Select,
   Table,
   useTableSort,
 } from "@flame/ui";
@@ -23,7 +21,7 @@ import {
   type Formatters,
   type Measure,
 } from "./figures";
-import { GROUPS, type Grouping, type Sources } from "./reports";
+import type { Grouping, Sources } from "./reports";
 
 /** Fewer sources than this are read faster than they are searched. */
 const WORTH_SEARCHING = 10;
@@ -31,7 +29,8 @@ const WORTH_SEARCHING = 10;
 const provider: CSSProperties = { color: token.color.muted };
 
 function identify(
-  { group, names }: Sources,
+  group: Grouping,
+  { names }: Sources,
   bucket: UsageBucket,
   t: Translate,
   fmt: Formatters,
@@ -51,7 +50,6 @@ export function Breakdown({
   sources,
   measure,
   group,
-  onGroupChange,
   t,
   fmt,
   locale,
@@ -59,7 +57,6 @@ export function Breakdown({
   sources: Sources;
   measure: Measure;
   group: Grouping;
-  onGroupChange: (group: Grouping) => void;
   t: Translate;
   fmt: Formatters;
   locale: string;
@@ -67,19 +64,19 @@ export function Breakdown({
   const { items } = sources.report;
   const [filter, setFilter] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const byDay = sources.group === "byDay";
+  const byDay = group === "byDay";
   const query = filter.trim().toLocaleLowerCase();
   const highest = Math.max(
     ...items.map((bucket) => measured(bucket, measure) ?? 0),
   );
   const matches = items
-    .map((bucket) => ({ bucket, ...identify(sources, bucket, t, fmt) }))
+    .map((bucket) => ({ bucket, ...identify(group, sources, bucket, t, fmt) }))
     .filter(({ key, title, by }) =>
       [key, title, by].some((text) =>
         text?.toLocaleLowerCase().includes(query),
       ),
     );
-  const { rows, column, reset } = useTableSort(
+  const { rows, column } = useTableSort(
     matches,
     ({ bucket, key, title }, name: "source" | Measure) =>
       name === "source" ? (byDay ? key : title) : measured(bucket, name),
@@ -97,25 +94,7 @@ export function Breakdown({
     output: ({ tokens }) => (tokens ? fmt.count(tokens.output) : ""),
   };
   return (
-    <PanelSection
-      title={t("breakdown.title")}
-      actions={
-        <Select
-          aria-label={t("group.label")}
-          variant="secondary"
-          value={group}
-          onValueChange={(value) => {
-            setFilter("");
-            reset();
-            onGroupChange(value as Grouping);
-          }}
-          options={GROUPS.map((value) => ({
-            value,
-            label: t(`group.${value}`),
-          }))}
-        />
-      }
-    >
+    <>
       {!byDay && (items.length >= WORTH_SEARCHING || filter) && (
         <FilterBar
           label={t("controls.label")}
@@ -133,7 +112,7 @@ export function Breakdown({
         <Table label={t("breakdown.group")}>
           <Table.Header>
             <Table.Column isRowHeader {...column("source")}>
-              {t(`group.${sources.group}`)}
+              {t(`group.${group}`)}
             </Table.Column>
             {MEASURES.map((field) => (
               <Table.Column key={field} numeric {...column(field)}>
@@ -194,7 +173,7 @@ export function Breakdown({
           }
         />
       )}
-    </PanelSection>
+    </>
   );
 }
 

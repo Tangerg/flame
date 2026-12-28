@@ -50,17 +50,15 @@ export function useTalk(
   operations: Operations,
   id: string | undefined,
 ) {
-  const reading = useRuntimeSnapshot<Talk | undefined>(
+  return useRuntimeSnapshot<Talk | undefined>(
     context,
     id === undefined ? [] : [contributionTopic(context)],
     async (signal, previous) =>
       id === undefined
         ? undefined
         : talkOf(await operations.query(METHODS.get, { id }, signal), previous),
-    id,
+    { subject: id },
   );
-  const { value } = reading;
-  return { ...reading, value: value?.id === id ? value : undefined };
 }
 
 export type TalkReading = ReturnType<typeof useTalk>;

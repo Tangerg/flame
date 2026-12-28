@@ -39,27 +39,16 @@ export function SessionPicker({
   const read = useRuntimeSnapshot(
     context,
     [],
-    async (signal) => ({
-      subject,
-      page: await context.runtime.sessions.list(
-        {
-          workspaceId,
-          search: term || undefined,
-          cursor,
-          limit: 20,
-        },
+    async (signal) =>
+      context.runtime.sessions.list(
+        { workspaceId, search: term || undefined, cursor, limit: 20 },
         signal,
       ),
-    }),
-    subject,
+    { subject },
   );
-  const page = read.value?.subject === subject ? read.value.page : undefined;
+  const page = read.value;
   const status = (
-    <SnapshotStatus
-      snapshot={{ ...read, value: page }}
-      failed={t("sessionUnread")}
-      t={t}
-    />
+    <SnapshotStatus snapshot={read} failed={t("sessionUnread")} t={t} />
   );
   const open = async (id: string, title: string) => {
     const refuse = (reason: string) => {

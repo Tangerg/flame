@@ -45,6 +45,6 @@ export function usePulls(
         ),
       );
     },
-    [...pulls.keys()].join(" "),
+    { refreshOn: [...pulls.keys()].join(" ") },
   );
 }

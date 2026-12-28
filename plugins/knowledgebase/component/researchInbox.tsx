@@ -170,14 +170,14 @@ function ProjectReviews({
         const lists = await readLists(operations, id, locale, signal);
         return { notices: researchNotices(lists, t), unread: lists.unread };
       }),
-    locale + scope,
+    { subject: locale, refreshOn: scope },
   );
   const background = useRuntimeSnapshot<ProjectChecks<boolean>>(
     context,
     [{ name: "background" }],
     (signal, previous) =>
       readInboxBackground(context.runtime, projects, signal, previous),
-    scope,
+    { refreshOn: scope },
   );
   const reviews = research.value;
   const policies = background.value;

@@ -29,7 +29,7 @@ export function useBackground(context: WorkbenchContext, projectId: string) {
       cursor,
       ...(await runtime.projects.background({ projectId, cursor }, signal)),
     }),
-    cursor,
+    { subject: projectId, refreshOn: cursor },
   );
   const background = reading.value;
   const [sent, setSent] = useContextState<Sent>(context);
