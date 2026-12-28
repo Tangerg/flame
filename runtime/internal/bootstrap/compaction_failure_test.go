@@ -17,7 +17,7 @@ import (
 	"github.com/Tangerg/scope/core/chatclient"
 )
 
-func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
+func TestRuntimeKeepsTheModelContextWhenASummaryIsTruncated(t *testing.T) {
 	longRun := &longContextModel{}
 	var stores *persistence.Bundle
 	var sessionID string
@@ -74,11 +74,11 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 		!strings.Contains(outcome.Problem.Message, completionFailure) {
 		t.Fatalf("Run outcome = %+v, want incomplete summary failure", outcome)
 	}
-	history, err := stores.Conversations.Read(ctx, testsupport.MustSessionID(sessionID))
+	history, err := stores.Conversations.View(ctx, testsupport.MustSessionID(sessionID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(original) == 0 || !reflect.DeepEqual(history, original) {
+	if len(original) == 0 || !reflect.DeepEqual(history.Messages(), original) {
 		t.Fatal("failed compaction did not preserve the original model history")
 	}
 	mainCalls, _, compactedCalls, _ := longRun.Snapshot()

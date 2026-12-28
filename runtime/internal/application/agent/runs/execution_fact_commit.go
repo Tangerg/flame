@@ -73,9 +73,7 @@ func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 	case ToolResultCommitted:
 		return value.clone(), true
 	case CompactionBoundary:
-		if value.Rewrite != nil {
-			value.Rewrite = new(*value.Rewrite)
-		}
+		value.Compaction = value.Compaction.Clone()
 		return value, true
 	case SegmentEnded:
 		if run.ValidateEnding(value.Ending) != nil {

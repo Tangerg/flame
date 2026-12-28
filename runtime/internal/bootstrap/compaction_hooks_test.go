@@ -81,13 +81,12 @@ func TestRuntimeStopsRequiredCompactionWhenHookConfigurationCannotBeRead(t *test
 	if summaries != 0 {
 		t.Fatalf("summary model calls = %d, want none before hook policy is known", summaries)
 	}
-	history, err := stores.Conversations.Read(ctx, testsupport.MustSessionID(session.ID))
+	history, err := stores.Conversations.View(ctx, testsupport.MustSessionID(session.ID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, message := range history {
-		if strings.HasPrefix(message.Text(), "[Earlier conversation summary]") {
-			t.Fatal("unreadable hook policy allowed a durable conversation rewrite")
-		}
+	if history.Prefix != nil {
+		t.Fatal("unreadable hook policy allowed a summary to enter the next model request")
 	}
+
 }

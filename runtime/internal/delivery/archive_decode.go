@@ -109,21 +109,32 @@ func decodeArchive(art protocol.Archive, workspace session.Workspace) (sessions.
 		if record.Index != strconv.Itoa(i) || record.RootRunID != roots[i] {
 			return out, fmt.Errorf("message %d is outside its recorded root", i)
 		}
-		var message chat.Message
-		if err := json.Unmarshal(record.Payload, &message, json.RejectUnknownMembers(true)); err != nil {
-			return out, err
-		}
-		portable, err := portableModelMessage(message)
+		portable, err := restoreArchiveMessage(record.Payload)
 		if err != nil {
-			return out, err
+			return out, fmt.Errorf("message %d: %w", i, err)
 		}
-		// Incoming payloads must already be portable. Never repair an archive on import.
-		if string(message.Role) != record.Role || !equivalentJSON(record.Payload, portable) {
-			return out, fmt.Errorf("message %d does not match its model contract", i)
+		if string(portable.Role) != record.Role {
+			return out, fmt.Errorf("message %d does not match its role", i)
 		}
 		out.Messages = append(out.Messages, portable)
 	}
 	return out, out.Validate()
+}
+
+func restoreArchiveMessage(payload jsontext.Value) (chat.Message, error) {
+	var message chat.Message
+	if err := json.Unmarshal(payload, &message, json.RejectUnknownMembers(true)); err != nil {
+		return chat.Message{}, err
+	}
+	portable, err := portableModelMessage(message)
+	if err != nil {
+		return chat.Message{}, err
+	}
+	// Incoming payloads must already be portable. Never repair an archive on import.
+	if !equivalentJSON(payload, portable) {
+		return chat.Message{}, errors.New("message does not match its model contract")
+	}
+	return portable, nil
 }
 
 func restoreArchivePlan(sessionID string, archived protocol.Plan) (plan.Snapshot, error) {

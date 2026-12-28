@@ -612,8 +612,11 @@ messages omit private reasoning text without changing the local conversation,
 message positions or tool exchanges. Export rejects opaque reasoning state and
 messages with no remaining portable part. Import rejects private reasoning.
 Run `activeMs` and `contextTokens` carry execution measurements. An Item can carry its
-closed question `fields`, Plan `proposal`, block-indexed `citations` or compaction
-`droppedMessages`. Omitted optional evidence adds no new activity or links. The selected
+closed question `fields`, Plan `proposal`, block-indexed `citations` or a
+`compaction`. A compaction names the number of original messages covered
+by its summary and carries any required `replay` messages. The archive retains
+the original messages at each Run boundary. A rollback or fork never applies
+a summary created after that boundary. The selected
 [Trajectory renderer](../plugins/trajectory/README.md) uses that graph for
 Markdown. The `trajectory` format is evidence for inspection only. It admits
 up to 100,000 source records and 64 MiB of stored input. Oversize exports

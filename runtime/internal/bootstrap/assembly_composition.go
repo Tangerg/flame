@@ -140,7 +140,6 @@ type workspaceIsolation interface {
 
 type executionComposition struct {
 	hooks             *apphooks.Catalog
-	conversation      conversationEnvironment
 	models            modelEnvironment
 	tools             toolEnvironment
 	isolation         workspaceIsolation
@@ -170,10 +169,6 @@ func buildExecutionComposition(
 	policy policyComposition,
 	workspaceServices workspaceComposition,
 ) (executionComposition, error) {
-	conversation, err := buildConversationEnvironment(cfg.stores.Conversations, cfg.stores.ConversationCompactions())
-	if err != nil {
-		return executionComposition{}, err
-	}
 	isolation, err := buildWorkspaceIsolation(cfg, lifetime)
 	if err != nil {
 		return executionComposition{}, err
@@ -230,7 +225,7 @@ func buildExecutionComposition(
 		return executionComposition{}, fmt.Errorf("runtime: build the maintenance of completed Runs: %w", err)
 	}
 	compactor, err := compaction.New(
-		conversation.messages,
+		cfg.stores.Conversations,
 		modelServices.utilityModel,
 		toolRuntime.pluginCalls.CompactionInstructions,
 	)
@@ -261,7 +256,6 @@ func buildExecutionComposition(
 	lifetime.executor = interactionExecutor
 	return executionComposition{
 		hooks:             hooks,
-		conversation:      conversation,
 		models:            modelServices,
 		tools:             toolRuntime,
 		isolation:         isolation,

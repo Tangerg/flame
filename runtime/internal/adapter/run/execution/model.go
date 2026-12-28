@@ -172,10 +172,7 @@ func (o *observedInteractionModel) begin(
 	// Scope can supersede preparation when new steering arrives. Only the
 	// dispatched model call adopts the compaction prepared for its input.
 	if prepared.Compaction != nil {
-		boundary, err := prepared.Compaction.fact()
-		if err != nil {
-			return modelDispatch{}, err
-		}
+		boundary := runs.CompactionBoundary{Compaction: *prepared.Compaction}
 		if err := o.session.commitFact(ctx, member, boundary); err != nil {
 			return modelDispatch{}, fmt.Errorf("execution: commit prepared context compaction: %w", err)
 		}

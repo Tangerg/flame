@@ -103,10 +103,7 @@ func (i *interactionModelContextReducer) reduce(
 	var prepared interaction.PreparedContext
 	annotation := preparedAnnotation{EstimatedTokens: estimate}
 	if change != nil {
-		annotation.Compaction = &preparedCompaction{
-			Summary: change.Summary, MessagesBefore: len(history),
-			MessagesAfter: len(change.Messages), Rewrite: change.Rewrite,
-		}
+		annotation.Compaction = &change.Compaction
 		prepared.Messages = slices.Concat(request.Messages[:1], change.Messages)
 		if err := i.rebind(prepared.Messages); err != nil {
 			return interaction.PreparedContext{}, err
@@ -139,7 +136,7 @@ func (i *interactionModelContextReducer) reduce(
 }
 
 // Check the complete offer before loading the durable prefix. A transform or
-// rewrite can change what the model accepts and must be admitted on its own.
+// summary can change what the model accepts and must be admitted on its own.
 func (i *interactionModelContextReducer) review(
 	ctx context.Context, invocation modelCallSource, request *corechat.Request, history, tail []corechat.Message,
 ) (int, *compaction.Replacement, error) {

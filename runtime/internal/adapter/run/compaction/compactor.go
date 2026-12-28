@@ -7,13 +7,14 @@ import (
 	"slices"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
 
 type historyStore interface {
-	Read(context.Context, identity.SessionID) ([]chat.Message, error)
+	View(context.Context, identity.SessionID) (conversation.View, error)
 }
 
 type Compactor struct {
@@ -29,8 +30,8 @@ func New(store historyStore, writer *modeladapter.UtilityWriter, instructions fu
 	return &Compactor{store: store, writer: writer, instructions: instructions}, nil
 }
 
-// The conversation is borrowed from Scope. Only a root can replace durable
-// history. The fixed instructions and this call's tail never enter a summary.
+// Scope lends the conversation. Only the root matches a persisted view.
+// The fixed instructions and this call's tail never enter a summary.
 type Request struct {
 	RootSession     *identity.SessionID
 	History         []chat.Message
@@ -41,28 +42,21 @@ type Request struct {
 }
 
 type Replacement struct {
-	Messages []chat.Message
-	Summary  string
-	Rewrite  *Rewrite
-}
-
-// Rewrite is the durable part of a proposal recorded with the model call.
-// It becomes a conversation.Compaction when the call is dispatched.
-type Rewrite struct {
-	ExpectedCount int            `json:"expectedCount"`
-	Cutoff        int            `json:"cutoff"`
-	PrefixAfter   int            `json:"prefixAfter"`
-	Messages      []chat.Message `json:"messages"`
+	Messages   []chat.Message
+	Compaction conversation.Compaction
 }
 
 func (c *Compactor) Propose(ctx context.Context, r Request) (*Replacement, error) {
 	history, protected := r.History, r.Protected
 	var ephemeral []chat.Message
+	var view conversation.View
 	if r.RootSession != nil {
-		stored, err := c.store.Read(ctx, *r.RootSession)
+		var err error
+		view, err = c.store.View(ctx, *r.RootSession)
 		if err != nil {
 			return nil, fmt.Errorf("compaction: read conversation: %w", err)
 		}
+		stored := view.Messages()
 		start, err := ephemeralStart(r.History, stored)
 		if err != nil {
 			return nil, err
@@ -89,6 +83,10 @@ func (c *Compactor) Propose(ctx context.Context, r Request) (*Replacement, error
 		}
 		break
 	}
+	covered, err := view.CoveredThrough(cutoff)
+	if err != nil {
+		return nil, err
+	}
 	allowed, err := r.Before()
 	if err != nil {
 		return nil, fmt.Errorf("compaction: pre-compaction hooks: %w", err)
@@ -106,11 +104,7 @@ func (c *Compactor) Propose(ctx context.Context, r Request) (*Replacement, error
 	if err != nil {
 		return nil, fmt.Errorf("compaction: summarize model context: %w", err)
 	}
-	prefix := chat.NewSystemMessage(summaryPrefix + summary)
-	replacement := slices.Concat([]chat.Message{prefix}, retained, recent)
-	result := &Replacement{Messages: append(slices.Clip(replacement), ephemeral...), Summary: summary}
-	if r.RootSession != nil {
-		result.Rewrite = &Rewrite{ExpectedCount: len(history), Cutoff: cutoff, PrefixAfter: 1 + len(retained), Messages: replacement}
-	}
-	return result, nil
+	change := conversation.Compaction{Summary: summary, CoveredMessages: covered, Replay: retained}
+	next := conversation.View{Prefix: &change, Recent: slices.Concat(recent, ephemeral)}
+	return &Replacement{Messages: next.Messages(), Compaction: change}, nil
 }

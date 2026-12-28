@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
@@ -113,10 +114,10 @@ func NewToolCall(identity ItemIdentity, invocation ToolInvocation) (Item, error)
 	})
 }
 
-func NewCompaction(identity ItemIdentity, summary string, droppedMessages int) (Item, error) {
+func NewCompaction(identity ItemIdentity, summary conversation.Compaction) (Item, error) {
 	return RestoreItem(ItemSnapshot{
 		Identity: identity, Status: ItemCompleted,
-		Body: CompactionBody{Summary: summary, DroppedMessages: droppedMessages},
+		Body: CompactionBody{summary},
 	})
 }
 

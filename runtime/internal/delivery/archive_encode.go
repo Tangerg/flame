@@ -68,15 +68,11 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 		return nil, err
 	}
 	for i, original := range snapshot.Messages {
-		message, err := portableModelMessage(original)
+		encoded, err := archiveMessage(original)
 		if err != nil {
 			return nil, err
 		}
-		encoded, err := json.Marshal(message, json.Deterministic(true))
-		if err != nil {
-			return nil, err
-		}
-		art.Messages = append(art.Messages, protocol.ModelMessage{Index: strconv.Itoa(i), RootRunID: roots[i], Role: string(message.Role), Payload: encoded})
+		art.Messages = append(art.Messages, protocol.ModelMessage{Index: strconv.Itoa(i), RootRunID: roots[i], Role: string(original.Role), Payload: encoded})
 	}
 	offloads := map[transcript.ToolResultID]transcript.ToolResultBlob{}
 	for _, blob := range snapshot.ToolResults {
@@ -107,7 +103,14 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 				block += 1 + len(part.Citations)
 			}
 		case transcript.CompactionBody:
-			value.DroppedMessages = body.DroppedMessages
+			value.Compaction = &protocol.ArchiveCompaction{CoveredMessages: body.CoveredMessages}
+			for _, message := range body.Replay {
+				encoded, err := archiveMessage(message)
+				if err != nil {
+					return nil, err
+				}
+				value.Compaction.Replay = append(value.Compaction.Replay, encoded)
+			}
 		case transcript.ToolCallBody:
 			result, err := archiveTool(item, body, &blobs, offloads)
 			if err != nil {
@@ -168,6 +171,14 @@ func messageOwners(runs []protocol.ArchiveRun, count int) ([]string, error) {
 		return nil, errors.New("conversation contains unowned messages")
 	}
 	return owners, nil
+}
+
+func archiveMessage(message chat.Message) (jsontext.Value, error) {
+	portable, err := portableModelMessage(message)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(portable, json.Deterministic(true))
 }
 
 // An archive keeps the original message positions and tool exchanges. Plain

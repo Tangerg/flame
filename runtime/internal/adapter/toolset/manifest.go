@@ -58,7 +58,7 @@ func (m Manifest) RebindDisclosures(messages []chat.Message) error {
 		if message.Role != chat.RoleTool {
 			continue
 		}
-		// The retained history can share parts with a pending durable rewrite.
+		// The dispatch can share parts with the replay saved on a compaction item.
 		var parts []chat.Part
 		for j, part := range message.Parts {
 			result := part.ToolResult

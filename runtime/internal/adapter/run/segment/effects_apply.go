@@ -24,7 +24,6 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 	// A published result names the response it answers, so it is recorded while
 	// that response is still the newest message.
 	for _, apply := range []func(context.Context, runs.EventCommit) error{
-		e.applyCompaction,
 		e.applyItems,
 		e.applyToolInvocations,
 		e.applyConversation,
@@ -66,13 +65,6 @@ func (e *Effects) closeToolRound(ctx context.Context, commit runs.EventCommit) e
 		return err
 	}
 	return e.appendConversation(ctx, commit.SessionID, closure)
-}
-
-func (e *Effects) applyCompaction(ctx context.Context, commit runs.EventCommit) error {
-	if commit.Compaction == nil {
-		return nil
-	}
-	return e.compactions.ApplyCompaction(ctx, *commit.Compaction)
 }
 
 func (e *Effects) applyItems(ctx context.Context, commit runs.EventCommit) error {

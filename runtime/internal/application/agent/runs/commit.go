@@ -173,7 +173,6 @@ func validateToolCallSource(sourceCallID string, effect toolcontract.Effect) err
 }
 
 type EventCommit struct {
-	Compaction       *ConversationCompactionPlan
 	ExecutionContext *ExecutorCheckpoint
 	RunID            identity.RunID
 	SessionID        identity.SessionID
@@ -225,7 +224,6 @@ func cloneCommitMessages(messages []corechat.Message) []corechat.Message {
 
 func (e EventCommit) Validate() error {
 	for _, validate := range []func() error{
-		e.validateCompaction,
 		e.validateEnvelope,
 		e.validateItemsAndTools,
 		e.validateConversationMessages,
@@ -263,22 +261,6 @@ func (e EventCommit) UnansweredToolCalls() map[string]tool.Failure {
 		}
 	}
 	return unanswered
-}
-
-func (e EventCommit) validateCompaction() error {
-	if e.Compaction == nil {
-		return nil
-	}
-	if e.Compaction.SessionID() != e.SessionID {
-		return errors.New("runs: compaction belongs to another Session")
-	}
-	if err := e.Compaction.validateOwner(e.RunID, e.SegmentID); err != nil {
-		return err
-	}
-	if e.Run != nil || len(e.Items) != 1 || e.Items[0].Item().Kind() != transcript.Compaction || len(e.ConversationMessages) != 0 {
-		return errors.New("runs: compaction requires one Compaction Item in its history transaction")
-	}
-	return nil
 }
 
 func (e EventCommit) validateConversationMessages() error {

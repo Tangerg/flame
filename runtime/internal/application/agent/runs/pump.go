@@ -7,7 +7,6 @@ import (
 	"iter"
 	"log/slog"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -120,8 +119,8 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		s.fail(fmt.Errorf("runs: unsupported executor payload %T", event.Payload))
 		return false
 	}
-	if compacted, ok := executionFact.(CompactionBoundary); ok && compacted.Rewrite != nil {
-		s.fail(errors.New("runs: durable compaction requires a commit receipt"))
+	if _, ok := executionFact.(CompactionBoundary); ok {
+		s.fail(errors.New("runs: compaction requires a commit receipt"))
 		return false
 	}
 	if _, unacknowledged := executionFact.(ToolResultCommitted); unacknowledged {
@@ -232,11 +231,6 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, commit Exec
 	if err != nil {
 		return err
 	}
-	if compacted, ok := fact.(CompactionBoundary); ok && compacted.Rewrite != nil {
-		if err := s.attachCompactionPlan(*compacted.Rewrite, batch); err != nil {
-			return err
-		}
-	}
 	p := routedProjection{route: route, next: speculative, reduction: batch}
 	if err := s.publisher.publishFact(s.ownerCtx, p); err != nil {
 		return err
@@ -256,22 +250,6 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, commit Exec
 		return fmt.Errorf("runs: committed tool %q has no open Item", call)
 	}
 	commit.state.toolItem = item
-	return nil
-}
-
-func (s *segmentPump) attachCompactionPlan(rewrite conversation.Compaction, batch reduction) error {
-	current, err := s.segments.runs.ListRuns(s.ownerCtx, s.spec.SessionID)
-	if err != nil {
-		return err
-	}
-	plan, err := planConversationCompaction(s.spec.SessionID, rewrite, current)
-	if err != nil {
-		return err
-	}
-	if batch.commit == nil || len(batch.commit.Items) != 1 {
-		return errors.New("runs: compaction has no Item commit")
-	}
-	batch.commit.Compaction = new(plan)
 	return nil
 }
 

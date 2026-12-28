@@ -114,11 +114,116 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 			t.Fatalf("durable history message %d stores the per-request deferred catalog", index)
 		}
 	}
-	if len(history) >= 1+2*modelCallsBeforeMidRunCompaction ||
-		!strings.HasPrefix(history[0].Text(), "[Earlier conversation summary]") ||
+	if len(history) < 1+2*modelCallsBeforeMidRunCompaction ||
+		history[0].Role != chat.RoleUser ||
 		history[len(history)-1].Text() != "long Run completed after compaction" {
-		t.Fatalf("durable history was not compacted in place: %#v", history)
+		t.Fatal("a summary replaced original messages in the session history")
 	}
+}
+
+func TestHistoryRestoresTheModelContextAtEachBoundary(t *testing.T) {
+	home := disttest.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	const first = "Keep the cedar desk."
+	const second = "Remove the brass lamp."
+	const third = "Restore the green cabinet."
+	const fourth = "Polish the walnut chair."
+	const fifth = "Repair the oak floor."
+	const sixth = "Install the glass door."
+	const firstSummary = "Earlier furniture: " + first + " " + second
+	const secondSummary = "Furniture decisions: " + first + " " + second + " " + third + " " + fourth
+
+	// A discarded fact can survive inside a summary even after it vanishes
+	// from the transcript. Observe the actual input to the next model call.
+	model := chat.ModelFunc(func(_ context.Context, req *chat.Request) (*chat.Response, error) {
+		has := func(text string) bool { return requestContainsText(req, text) }
+		switch {
+		case isCompactionRequest(req):
+			if has(firstSummary) && has(fourth) {
+				return completedTextResponse(secondSummary), nil
+			}
+			if has(first) && has(second) {
+				return completedTextResponse(firstSummary), nil
+			}
+			return nil, errors.New("unexpected summary input")
+		case has("Check the original decision"):
+			if !has(first) || has(second) || has(third) || has(fourth) || has(fifth) || has(sixth) {
+				return nil, errors.New("the first turn acquired a later decision")
+			}
+		case has("Check the first summary"):
+			if !has(firstSummary) || !has(third) || !has(fourth) || has(fifth) || has(sixth) {
+				return nil, errors.New("the retained summary or its suffix does not belong to this turn")
+			}
+		case has("Check the latest summary"):
+			if !has(secondSummary) || !has(fifth) || !has(sixth) || has(firstSummary) {
+				return nil, errors.New("the restored context did not use its latest summary")
+			}
+		}
+		return completedTextResponse("Noted."), nil
+	})
+	host, api, _ := openLongContextRuntime(t, model)
+	activateContinuityCompaction(t, host)
+	ctx := t.Context()
+	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home), Title: "Restore earlier turns"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := func(input string, size int) string {
+		return runContextTurn(t, api, session.ID, input+strings.Repeat("界", size))
+	}
+	original := turn(first, 27_000)
+	turn(second, 27_000)
+	turn(third, 9_000)
+	middle := turn(fourth, 24_000)
+	turn(fifth, 21_000)
+	turn(sixth, 29_000)
+
+	archive, err := api.exportArchive(ctx, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var summary *protocol.ArchiveCompaction
+	for _, item := range archive.Items {
+		if item.RunID == middle && item.Compaction != nil {
+			summary = item.Compaction
+			break
+		}
+	}
+	if summary == nil {
+		t.Fatal("archive lost the first summary")
+	}
+	// A plausible position in the archive can still be in this Run's future.
+	covered := summary.CoveredMessages
+	summary.CoveredMessages = len(archive.Messages)
+	if _, err := previewArchive(ctx, host.Endpoint(), *archive, session.WorkspaceID); !errors.Is(err, protocol.ErrArchiveInvalid) {
+		t.Fatalf("summary covering later turns: %v", err)
+	}
+	summary.CoveredMessages = covered
+	if _, err := restoreArchive(ctx, host.Endpoint(), *archive); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.Close(); err != nil {
+		t.Fatal(err)
+	}
+	host, api, _ = openLongContextRuntime(t, model)
+	runContextTurn(t, api, session.ID, "Check the latest summary")
+
+	review := reviewFork(t, host.Endpoint(), session.ID, original, "First decision", false)
+	fork, err := api.command[*protocol.Forked](ctx, "history.fork", protocol.Confirmation{Preview: review.Preview})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runContextTurn(t, api, fork.Session.ID, "Check the original decision")
+	rollback := func(id, check string) {
+		t.Helper()
+		review := reviewRollback(t, host.Endpoint(), session.ID, id, protocol.RollbackHistory)
+		if _, err := callSessionRollback(ctx, host.Endpoint(), review, fixtureCommandKey("rollback-"+id)); err != nil {
+			t.Fatal(err)
+		}
+		runContextTurn(t, api, session.ID, check)
+	}
+	rollback(middle, "Check the first summary")
+	rollback(original, "Check the original decision")
 }
 
 func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
@@ -312,7 +417,7 @@ func TestCompactionFitsTheSelectedUtilityModel(t *testing.T) {
 	}
 }
 
-func runContextTurn(t *testing.T, api *protocolFixture, sessionID, input string) {
+func runContextTurn(t *testing.T, api *protocolFixture, sessionID, input string) string {
 	t.Helper()
 	started, changes, err := api.startObserved(t.Context(), sessionID, []protocol.InputBlock{{Kind: protocol.InputText, Text: input}}, nil)
 	if err != nil {
@@ -322,6 +427,7 @@ func runContextTurn(t *testing.T, api *protocolFixture, sessionID, input string)
 	if info.LastRootID != started.RunID || info.LastRootOutcome == nil || info.LastRootOutcome.Kind != runoutcome.Completed {
 		t.Fatalf("Run %s: %s", started.RunID, generatedJSON(t, info.LastRootOutcome))
 	}
+	return started.RunID
 }
 
 func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) {

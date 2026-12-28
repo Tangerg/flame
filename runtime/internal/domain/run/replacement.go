@@ -4,7 +4,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -30,10 +29,6 @@ func (r Replacement) Resume(segmentID identity.SegmentID, resumedAt time.Time) (
 
 func (r Replacement) Terminate(termination Termination) (Replacement, error) {
 	return r.advance(r.state.Terminate(termination))
-}
-
-func (r Replacement) RebaseConversation(compaction conversation.Compaction) (Replacement, error) {
-	return r.advance(r.state.RebaseConversation(compaction))
 }
 
 func (r Replacement) WithMessageMark(messageMark int) (Replacement, error) {

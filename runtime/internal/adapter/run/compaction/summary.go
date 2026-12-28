@@ -13,10 +13,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-const (
-	summaryOutputTokens int64 = 4096
-	summaryPrefix             = "[Earlier conversation summary]\n"
-)
+const summaryOutputTokens int64 = 4096
 
 func (c *Compactor) summarize(ctx context.Context, msgs []chat.Message) (string, error) {
 	instructions, err := c.instructions(ctx)

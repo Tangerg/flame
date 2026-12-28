@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -35,7 +36,7 @@ type RunningRootCancellationRequester interface {
 }
 
 type ConversationReader interface {
-	Read(ctx context.Context, sessionID identity.SessionID) ([]corechat.Message, error)
+	View(ctx context.Context, sessionID identity.SessionID) (conversation.View, error)
 }
 
 // Implementations return a self-contained snapshot; the executor never calls back
@@ -179,7 +180,6 @@ type terminationCommitter interface {
 }
 
 type Projection interface {
-	ListRuns(context.Context, identity.SessionID) ([]run.Run, error)
 	Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error)
 	Tree(ctx context.Context, runID identity.RunID) ([]run.Run, error)
 }

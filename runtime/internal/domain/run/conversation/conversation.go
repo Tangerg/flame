@@ -8,10 +8,7 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
-var (
-	errInvalid  = errors.New("conversation: invalid")
-	ErrNotEmpty = errors.New("conversation: seed requires an empty conversation")
-)
+var errInvalid = errors.New("conversation: invalid")
 
 func ValidateMessages(messages []chat.Message) error {
 	for index, message := range messages {
