@@ -1,5 +1,5 @@
 import type { CommandDecision, CommandLookup } from "@flame/runtime-client/wire";
-import { RpcError, RpcProtocolError, RpcTransportError, RpcCancellationError } from "./errors";
+import { RpcError, RpcProtocolError, RpcTransportError } from "./errors";
 
 export interface MutationAttemptOptions {
   signal?: AbortSignal;
