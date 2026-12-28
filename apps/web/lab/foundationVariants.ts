@@ -43,6 +43,9 @@ export const foundationViews = {
   caution: { id: "caution", title: { en: "Caution", "zh-CN": "注意" } },
   thumbnail: { id: "thumbnail", title: { en: "Thumbnail and lightbox", "zh-CN": "缩略图与灯箱" } },
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
+  retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
+  gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  single: { id: "single", title: { en: "Single image", "zh-CN": "单图操作" } },
 } as const satisfies Record<string, LabVariant>;
 
 export const foundationButtonVariants = [

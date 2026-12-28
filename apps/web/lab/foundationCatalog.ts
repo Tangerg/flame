@@ -418,6 +418,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationOverlays").then((module) => ({ default: module.DialogExample })),
   },
   {
+    id: "reader-dialog",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ReaderDialog", "zh-CN": "阅读对话框 ReaderDialog" },
+    summary: {
+      en: "Read a note or scroll a longer selection. Retry a failed action without losing your place.",
+      "zh-CN": "阅读短文或滚动长选区，操作失败后可在原处重试。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/reader-dialog.tsx",
+    width: READING_WIDTH,
+    height: 500,
+    variants: [views.plain, views.scrolling, views.retry],
+    load: () =>
+      import("./foundationOverlays").then((module) => ({ default: module.ReaderDialogExample })),
+  },
+  {
     id: "dropdown",
     kind: "component",
     panel: "foundation",
@@ -616,6 +633,23 @@ export const foundationStories: readonly LabStory[] = [
     height: 500,
     variants: [views.thumbnail, views.viewport],
     load: () => import("./foundationReading").then((module) => ({ default: module.ImageExample })),
+  },
+  {
+    id: "image-gallery",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ImageGallery", "zh-CN": "图片查看器 ImageGallery" },
+    summary: {
+      en: "Browse with the arrow keys, zoom in and fit the image. Try the action on a single picture.",
+      "zh-CN": "用方向键切换图片，放大后恢复适应窗口。单图模式可试用主操作。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/image-preview.tsx",
+    width: READING_WIDTH,
+    height: 520,
+    variants: [views.gallery, views.single, views.retry],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.ImageGalleryExample })),
   },
   {
     id: "foundation-layout",

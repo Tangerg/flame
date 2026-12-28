@@ -24,9 +24,11 @@ and login. If a page fails to load, correct the address or choose **Retry**.
 Use its address bar, back, forward and reload, and interact with the visible
 page by hovering, dragging, scrolling, typing or pasting. Shift+Escape returns
 focus to the address bar. Use **Pick element** for an element's text, label,
-role, geometry and computed styles. Preview a selection, the displayed frame
-or up to 24 recent page warnings and failures before adding it to a message.
-A screenshot uses the normal image attachment flow. Text previews omit query
+role, geometry and computed styles. Expand **Original JSON** to inspect the
+exact element data. Preview a selection, the displayed frame or up to 24
+recent page warnings and failures before adding it to a message.
+Screenshots open fitted to the window. Zoom or pan to inspect them before
+attaching the original image to a draft. Text previews omit query
 and fragment from the page address. Page content and console messages may
 still contain sensitive information. Inspect the preview before attaching it.
 

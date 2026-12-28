@@ -21,6 +21,7 @@ export {
 export { DialogPresence } from "./dialog-presence";
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
+export { ReaderDialog, type ReaderDialogProps } from "./reader-dialog";
 export {
   TextEditorDialog,
   TextEditorField,

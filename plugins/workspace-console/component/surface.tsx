@@ -10,14 +10,11 @@ import {
   Button,
   ConfirmDialog,
   DialogPresence,
-  Modal,
-  Notice,
   ToggleButton,
   Icon,
   Tooltip,
   type IconGlyph,
   handoffFocus,
-  useContentVisible,
 } from "@flame/ui";
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
 import {
@@ -160,128 +157,15 @@ export function useLaunchFocus(
   }, [ready]);
 }
 
-function imageFile(source: string) {
-  const bytes = Uint8Array.from(
-    atob(source.slice(source.indexOf(",") + 1)),
-    (ch) => ch.charCodeAt(0),
-  );
-  return new File([bytes], "viewport.jpg", { type: "image/jpeg" });
-}
-
-export type Capture = { label: string; text: string; image?: string };
-
-export function Snapshot({
-  value,
-  trigger,
-  dismiss,
-  returnFocus,
-  context,
-  locale,
-}: PluginComponentProps & {
-  value?: Capture;
-  trigger: RefObject<HTMLElement | null>;
-  dismiss: () => void;
-  returnFocus: () => HTMLElement | null | undefined;
-}) {
-  const t = useTranslator(catalogs, locale);
-  const visible = useContentVisible();
-  const content = useRef<HTMLDivElement>(null);
-  const [refused, setRefused] = useState(false);
-  useLayoutEffect(() => {
-    setRefused(false);
-    content.current?.scrollTo({ top: 0 });
-  }, [value]);
-  return (
-    <DialogPresence>
-      {visible && value && (
-        <Modal
-          open
-          onOpenChange={(open) => {
-            if (!open) dismiss();
-          }}
-        >
-          <Modal.Backdrop>
-            <Modal.Container
-              size={value.image ? "xl" : "lg"}
-              initialFocus={content}
-              finalFocus={() =>
-                trigger.current?.isConnected
-                  ? trigger.current
-                  : (returnFocus() ?? false)
-              }
-            >
-              <Modal.Dialog>
-                <Modal.Header>
-                  <Modal.Heading>{value.label}</Modal.Heading>
-                </Modal.Header>
-                <Modal.Body ref={content} tabIndex={0}>
-                  {refused && (
-                    <Notice status="danger">{t("composerUnavailable")}</Notice>
-                  )}
-                  {value.image && (
-                    <img
-                      src={value.image}
-                      alt={value.label}
-                      style={{
-                        display: "block",
-                        maxWidth: "100%",
-                        marginInline: "auto",
-                      }}
-                    />
-                  )}
-                  {value.text && (
-                    <pre
-                      style={{
-                        margin: 0,
-                        paddingBlock: space.s2,
-                        fontSize: fontSize.uiSm,
-                        whiteSpace: "pre-wrap",
-                        overflowWrap: "anywhere",
-                        userSelect: "text",
-                      }}
-                    >
-                      {value.text}
-                    </pre>
-                  )}
-                </Modal.Body>
-                <Modal.Footer>
-                  <Button variant="tertiary" onClick={dismiss}>
-                    {t("common.close")}
-                  </Button>
-                  {context.composer && (
-                    <Button
-                      variant="primary"
-                      onClick={() => {
-                        const accepted = value.image
-                          ? context.composer?.addImage?.(imageFile(value.image))
-                          : context.composer?.addReference(value);
-                        if (accepted) dismiss();
-                        else {
-                          setRefused(true);
-                          content.current?.scrollTo({ top: 0 });
-                        }
-                      }}
-                    >
-                      {t("attach")}
-                    </Button>
-                  )}
-                </Modal.Footer>
-              </Modal.Dialog>
-            </Modal.Container>
-          </Modal.Backdrop>
-        </Modal>
-      )}
-    </DialogPresence>
-  );
-}
-
 export function ConsoleToggle({
+  ref,
   glyph,
   label,
   pressed,
   onPressedChange,
   disabled,
 }: {
+  ref?: RefObject<HTMLButtonElement | null>;
   glyph: IconGlyph;
   label: string;
   pressed: boolean;
@@ -291,6 +175,7 @@ export function ConsoleToggle({
   return (
     <Tooltip>
       <ToggleButton
+        ref={ref}
         isIconOnly
         aria-label={label}
         size="sm"

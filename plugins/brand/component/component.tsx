@@ -180,7 +180,8 @@ export function Brand({ context, locale }: PluginComponentProps) {
             onIndexChange: (index) =>
               setPreview((current) => ({ ...current, index })),
           }}
-          download={{
+          action={{
+            icon: Download,
             label: t("downloadPng", { name: activeName }),
             isPending: savingID === active.id,
             disabled: savingID !== undefined && savingID !== active.id,

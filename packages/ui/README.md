@@ -98,6 +98,7 @@ promise settles.
 | Choose a step on an ordered path               | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
 | Follow work through its steps                  | `Steps`                                                                                               | Order, each step's status and that status in words                                      |
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
+| Read a selection or inspect a result           | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
 | Edit a record in place                         | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
 | Ask before taking something away               | `ConfirmDialog`                                                                                       | Which record goes, what that leads to and the command                                   |
 | Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
@@ -125,7 +126,7 @@ promise settles.
 | Discuss a document or a selection              | `CommentThread` in a record list                                                                      | The subject, quote, messages, actions and reply draft                                   |
 | Show an edit before it is made                 | `FileEdit`                                                                                            | The path, both texts and the words for a new or rewritten file                          |
 | Inspect an image                               | `EvidenceImage` in a reader, `ImagePreview` for a custom trigger or `ImageViewport` inline            | Source, dimensions, alt text and labels                                                 |
-| Look through a set of images                   | `ImageGallery`                                                                                        | Grouping, selection, captions, save action and return focus                             |
+| Inspect a screenshot or browse images          | `ImageGallery`                                                                                        | Grouping, selection, captions, action and return focus                                  |
 | Talk with an agent                             | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
 | Say what an agent did on the way               | `ActivityLine`                                                                                        | What was done, to which file or by which command, and how it stands                     |
 | Ask before the work goes on                    | `RequestCard`                                                                                         | The question, what it is about and the answers                                          |
@@ -197,6 +198,13 @@ away. Use a function if the target can change, as when filtering out the
 row that held it. This only moves focus if it is still on the action.
 
 ## Dialogs
+
+`ReaderDialog` opens on the reading area. A string preserves line breaks.
+Pass children for structured results and `source` for a file or page address.
+If a reader can act on the content, supply one `action`. Its `failure` stays
+beside the controls so the reader can retry without losing their place.
+Use `bodyRef` to hand focus back to the contents when an inline action goes
+away, and `finalFocus` to return to the opener on close.
 
 `FormDialog` holds fields and the one command that uses them. Focus starts in
 the first field. Enter submits from a field of one line, Command-Enter or
@@ -514,9 +522,12 @@ full size. Its `onLoad` and `onError` describe the inline image. Use them to
 enable actions that require seeing the evidence or to offer a retry. Opening
 the zoom view leaves that state alone.
 
-Use one `ImageGallery` for a set that belongs together, such as the images
-in one reply. Supply the current image and its zero-based position. Keep the
-selection and any save failure with that set. When several controls open it,
+Use `ImageGallery` for a screenshot or a set of images that belongs together,
+such as the pictures in one reply. Supply the current image and, for a set,
+its zero-based position. Use a text `action` for a choice such as adding the
+screenshot to a message. Give the action an `icon` for a familiar command
+such as Download. Keep any failure with the image the user acted on.
+When several controls open the gallery,
 use `useFocusReturn` to return to the one that opened it. Left and Right move
 between pictures, Home and End reach the first and last. In the image itself,
 the arrows pan. A fitted picture follows the available space as it changes.

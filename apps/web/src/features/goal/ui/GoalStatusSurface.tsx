@@ -15,10 +15,10 @@ import {
   RecordExcerpt,
   ScrollRegion,
   vocab,
-  Modal,
+  ReaderDialog,
   ButtonPrimitive,
 } from "@flame/ui";
-import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { durationText } from "@/lib/format";
 import { useElapsedMillis } from "@/lib/useElapsedMillis";
@@ -93,12 +93,6 @@ const gs = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
-  objectiveReader: {
-    maxHeight: "40dvh",
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-    lineHeight: leading.body,
-  },
 });
 
 export function GoalStatusSurface() {
@@ -141,7 +135,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
     },
     [composerAccess],
   );
-  const readerRef = useRef<HTMLDivElement>(null);
+  const readerTrigger = useRef<HTMLButtonElement>(null);
   const [readerOpen, setReaderOpen] = useState(false);
   const actionsTrigger = useRef<HTMLButtonElement>(null);
   const [confirmingVersion, setConfirmingVersion] = useState<string>();
@@ -196,6 +190,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
           />
           <ButtonPrimitive
             type="button"
+            ref={readerTrigger}
             data-goal="summary"
             disabled={busy}
             aria-haspopup="dialog"
@@ -284,21 +279,15 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
       >
         <RecordExcerpt>{goal.objective}</RecordExcerpt>
       </ConfirmDialog>
-      <Modal open={readerOpen} onOpenChange={setReaderOpen}>
-        <Modal.Backdrop>
-          <Modal.Container initialFocus={readerRef}>
-            <Modal.Dialog>
-              <Modal.CloseTrigger aria-label={t("common.close")} />
-              <Modal.Header>
-                <Modal.Heading>{t("goal.edit.label")}</Modal.Heading>
-              </Modal.Header>
-              <Modal.Body ref={readerRef} {...stylex.props(gs.objectiveReader)}>
-                {goal.objective}
-              </Modal.Body>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal.Backdrop>
-      </Modal>
+      <ReaderDialog
+        open={readerOpen}
+        title={t("goal.edit.label")}
+        closeLabel={t("common.close")}
+        finalFocus={readerTrigger}
+        onClose={() => setReaderOpen(false)}
+      >
+        {goal.objective}
+      </ReaderDialog>
     </>
   );
 }

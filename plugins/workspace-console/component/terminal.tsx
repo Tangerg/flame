@@ -10,12 +10,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { Snapshot, type TerminalCapture } from "./snapshot";
 import {
-  type Capture,
   styles,
   ConsoleToggle,
   ShareButton,
-  Snapshot,
   sendText,
   useLaunchFocus,
 } from "./surface";
@@ -353,7 +352,7 @@ function TerminalPane({
   const [found, setFound] = useState(true);
   const [selected, setSelected] = useState(false);
   const snapshotTrigger = useRef<HTMLElement>(null);
-  const [snapshot, setSnapshot] = useState<Capture>();
+  const [snapshot, setSnapshot] = useState<TerminalCapture>();
   const [stopping, setStopping] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [fontSize, setFontSize] = useState(13);
@@ -621,7 +620,12 @@ function TerminalPane({
     }
     snapshotTrigger.current = trigger;
     setFeedback("");
-    setSnapshot({ label: title + " · " + label, text: at + "\n" + text });
+    setSnapshot({
+      kind: "terminal",
+      label: title + " · " + label,
+      directory: at,
+      text,
+    });
   };
   return (
     <section aria-label={title} style={{ ...styles.pane, padding: 0 }}>

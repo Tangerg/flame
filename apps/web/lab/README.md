@@ -656,6 +656,10 @@ evidence and reports text length or redacts credential-shaped values.
 
 ## Extend
 
+Put reusable `@flame/ui` components in Foundation, including full interactions
+such as reading a long selection or browsing pictures. Examples should work
+with local values alone. Business examples show how product features use them.
+
 Add a typed story to the appropriate catalog and a colocated lazy example
 accepting `LabExampleProps`. Specify source path, natural viewport, and
 nonempty variants. Report meaningful public interactions through `observe`.

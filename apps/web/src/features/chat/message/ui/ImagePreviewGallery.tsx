@@ -1,4 +1,5 @@
 import { useState, type ComponentProps, type MouseEventHandler, type ReactElement } from "react";
+import { Download } from "@flame/icons/react";
 import { ImageGallery, type ImageSource } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useCommandAction } from "@/features/command/public/commandAction";
@@ -152,7 +153,8 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
             }
           : undefined
       }
-      download={{
+      action={{
+        icon: Download,
         label: t("message.image.download"),
         isPending: save.busy,
         onClick: download,
