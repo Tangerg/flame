@@ -154,7 +154,7 @@ export async function callPluginStream<T>(
   const result = await reservation.run(
     (attempt) =>
       attempt.needsLookup
-        ? lookupPluginCommand(wire, "plugins.stream", request, attempt)
+        ? lookupPluginCommand(wire.callDirect, "plugins.stream", request, attempt)
         : receiveStream(wire, request, consume, attempt.signal, attempt),
     signal,
   );
