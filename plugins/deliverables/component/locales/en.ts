@@ -121,6 +121,18 @@ export const en = {
   "preview.actions": "Render and calculation actions",
   "preview.render": "Generate preview",
   "preview.recalculate": "Recalculate into a new revision",
+  "preview.setupPdf":
+    "For PDF previews, enter the full paths to pdfinfo and pdftoppm under Documents in Tools & plugins.",
+  "preview.setupCalculation":
+    "To recalculate, enter the full path to LibreOffice under Documents in Tools & plugins.",
+  "preview.checkPaths":
+    "Check the program paths and installation folders for Documents in Tools & plugins.",
+  "preview.unavailable":
+    "This system can’t run the document tools in isolation.",
+  "preview.busy":
+    "Another operation is in progress. Try again when it finishes.",
+  "preview.timeout":
+    "Document processing timed out. See the technical details for more information.",
   "preview.notRendered": "This version has no preview yet.",
   "preview.renderChoice": "Preview date",
   "preview.pageLabel": "Preview page",
@@ -242,9 +254,9 @@ export const en = {
     "Recovery may finish the original operation. You can cancel it only if it was never sent.",
   "command.openRevision": "Open this version",
   "capabilities.title": "Supported formats and rendering setup",
-  "capabilities.configured": "Rendering engines configured",
+  "capabilities.configured": "Office preview configured",
   "capabilities.setup":
-    "Configure the rendering engines in this installation’s settings to render Office documents and PDF pages.",
+    "In Tools & plugins, configure Documents with the full paths to pdfinfo and pdftoppm. Office previews also need LibreOffice.",
   "capabilities.engines": "Configured engine paths",
   "capabilities.limits": "Installed limits",
   "sheets.title": "Workbook editor",

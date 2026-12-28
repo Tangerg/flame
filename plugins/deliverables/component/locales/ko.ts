@@ -123,6 +123,16 @@ export const ko = {
   "preview.actions": "렌더링 및 계산 작업",
   "preview.render": "미리보기 생성",
   "preview.recalculate": "재계산하여 새 버전 만들기",
+  "preview.setupPdf":
+    "PDF를 미리 보려면 ‘도구 및 플러그인’의 ‘문서’에 pdfinfo와 pdftoppm의 전체 경로를 입력하세요.",
+  "preview.setupCalculation":
+    "통합 문서를 다시 계산하려면 ‘도구 및 플러그인’의 ‘문서’에 LibreOffice의 전체 경로를 입력하세요.",
+  "preview.checkPaths":
+    "‘도구 및 플러그인’의 ‘문서’에서 프로그램 경로와 설치 폴더를 확인하세요.",
+  "preview.unavailable":
+    "이 시스템에서는 격리된 환경에서 문서 처리 도구를 실행할 수 없습니다.",
+  "preview.busy": "다른 작업을 처리 중입니다. 완료 후 다시 시도하세요.",
+  "preview.timeout": "문서 처리 시간이 초과되었습니다.",
   "preview.notRendered": "아직 이 버전의 미리보기가 없습니다.",
   "preview.renderChoice": "미리보기 날짜",
   "preview.pageLabel": "미리보기 페이지",
@@ -242,9 +252,9 @@ export const ko = {
     "복구하면 원래 작업이 완료될 수 있습니다. 전송되지 않은 것이 확인된 경우에만 취소할 수 있습니다.",
   "command.openRevision": "이 버전 열기",
   "capabilities.title": "지원 형식과 렌더링 설정",
-  "capabilities.configured": "렌더링 엔진 설정됨",
+  "capabilities.configured": "Office 미리 보기 설정 완료",
   "capabilities.setup":
-    "Office 문서와 PDF 페이지를 렌더링하려면 이 설치의 설정에서 엔진을 구성하세요.",
+    "‘도구 및 플러그인’의 ‘문서’에 pdfinfo와 pdftoppm의 전체 경로를 입력하세요. Office 파일을 미리 보려면 LibreOffice도 필요합니다.",
   "capabilities.engines": "설정된 엔진 경로",
   "capabilities.limits": "설치된 제한",
   "sheets.title": "통합 문서 편집",

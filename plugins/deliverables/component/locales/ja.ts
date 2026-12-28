@@ -123,6 +123,16 @@ export const ja = {
   "preview.actions": "レンダリングと計算",
   "preview.render": "プレビューを生成",
   "preview.recalculate": "再計算して新しい版を作成",
+  "preview.setupPdf":
+    "PDF をプレビューするには、「ツールとプラグイン」の「ドキュメント」で pdfinfo と pdftoppm のフルパスを設定してください。",
+  "preview.setupCalculation":
+    "ブックを再計算するには、「ツールとプラグイン」の「ドキュメント」で LibreOffice のフルパスを設定してください。",
+  "preview.checkPaths":
+    "「ツールとプラグイン」の「ドキュメント」でプログラムのパスとインストール先を確認してください。",
+  "preview.unavailable":
+    "このシステムではドキュメント処理ツールを隔離環境で実行できません。",
+  "preview.busy": "別の処理が進行中です。完了してからもう一度お試しください。",
+  "preview.timeout": "ドキュメントの処理がタイムアウトしました。",
   "preview.notRendered": "この版にはまだプレビューがありません。",
   "preview.renderChoice": "プレビューの日時",
   "preview.pageLabel": "プレビューページ",
@@ -243,9 +253,9 @@ export const ja = {
     "復旧すると元の操作が完了する場合があります。送信していないことを確認できた場合のみキャンセルできます。",
   "command.openRevision": "このバージョンを開く",
   "capabilities.title": "対応形式とレンダリング設定",
-  "capabilities.configured": "レンダリングエンジン設定済み",
+  "capabilities.configured": "Office プレビュー設定済み",
   "capabilities.setup":
-    "Office 文書と PDF をレンダリングするには、このインストールの設定でエンジンを構成してください。",
+    "「ツールとプラグイン」の「ドキュメント」で pdfinfo と pdftoppm のフルパスを設定してください。Office ファイルのプレビューには LibreOffice も必要です。",
   "capabilities.engines": "設定済みエンジンのパス",
   "capabilities.limits": "インストール済み上限",
   "sheets.title": "ブック編集",

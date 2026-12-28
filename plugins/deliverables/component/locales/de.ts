@@ -126,6 +126,17 @@ export const de = {
   "preview.actions": "Rendern und Berechnen",
   "preview.render": "Vorschau erstellen",
   "preview.recalculate": "Neu berechnen und Revision erstellen",
+  "preview.setupPdf":
+    "Gib für die PDF-Vorschau unter „Tools & Plugins“ bei „Dokumente“ die vollständigen Pfade zu pdfinfo und pdftoppm ein.",
+  "preview.setupCalculation":
+    "Gib für die Neuberechnung unter „Tools & Plugins“ bei „Dokumente“ den vollständigen Pfad zu LibreOffice ein.",
+  "preview.checkPaths":
+    "Prüfe unter „Tools & Plugins“ bei „Dokumente“ die Programmpfade und Installationsordner.",
+  "preview.unavailable":
+    "Auf diesem System lassen sich die Dokumentwerkzeuge nicht isoliert ausführen.",
+  "preview.busy": "Ein anderer Vorgang läuft noch. Versuche es danach erneut.",
+  "preview.timeout":
+    "Die Dokumentverarbeitung hat das Zeitlimit überschritten.",
   "preview.notRendered": "Für diese Version gibt es noch keine Vorschau.",
   "preview.renderChoice": "Vorschau vom",
   "preview.pageLabel": "Vorschauseite",
@@ -251,9 +262,9 @@ export const de = {
     "Die Wiederherstellung kann den ursprünglichen Vorgang abschließen. Ein Abbruch ist nur möglich, wenn der Vorgang nachweislich nie gesendet wurde.",
   "command.openRevision": "Diese Version öffnen",
   "capabilities.title": "Unterstützte Formate und Rendereinstellungen",
-  "capabilities.configured": "Render-Engines konfiguriert",
+  "capabilities.configured": "Office-Vorschau eingerichtet",
   "capabilities.setup":
-    "Render-Engines in den Einstellungen dieser Installation für Office-Dokumente und PDF-Seiten konfigurieren.",
+    "Gib unter „Tools & Plugins“ bei „Dokumente“ die vollständigen Pfade zu pdfinfo und pdftoppm ein. Für die Office-Vorschau brauchst du zusätzlich LibreOffice.",
   "capabilities.engines": "Konfigurierte Engine-Pfade",
   "capabilities.limits": "Installierte Grenzen",
   "sheets.title": "Arbeitsmappen-Editor",

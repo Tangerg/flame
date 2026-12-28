@@ -444,6 +444,7 @@ const DOCUMENT_STATES = [
   "drafts",
   "versions",
   "reviews",
+  "setup",
   "page-failed",
   "linked",
 ] as const;
@@ -587,7 +588,7 @@ export class VisualDocuments {
           }),
           enginesJSON: JSON.stringify({
             platform: "darwin",
-            configured: true,
+            configured: this.state !== "setup",
             configuration: {},
             limitations: [],
           }),
@@ -669,6 +670,18 @@ export class VisualDocuments {
     const revisions = history(doc);
     const revision = revisions.find((entry) => entry.id === (version ?? doc.head));
     if (!revision) return refuse("not_found", "Revision not found.", operation);
+    if (
+      this.state === "setup" &&
+      (operation === METHODS.render || operation === METHODS.recalculate)
+    ) {
+      if (doc.format === "pdf") await new Promise((resolve) => setTimeout(resolve, 1500));
+      const tool = doc.format === "pdf" ? "PDFINFO" : "OFFICE";
+      return refuse(
+        "engine_not_configured",
+        `FLAME_DELIVERABLES_${tool} is required for this operation.`,
+        operation,
+      );
+    }
     switch (operation) {
       case METHODS.history: {
         const { before, limit } = input as HistoryV1Input;
@@ -844,17 +857,17 @@ export class VisualDocuments {
       case METHODS.read:
       case METHODS.assessment: {
         const offer = this.state === "exports" && doc === DOCUMENTS[1] && revision.id === doc.head;
-        const pages =
-          doc === report
-            ? await (this.#pages ??= Promise.all(
-                REPORT_PAGES.map((text, i) =>
-                  renderPage(text, i, this.state === "page-failed" && i === 2),
-                ),
-              ))
-            : offer
-              ? [await (this.#offerPage ??= renderPage(OFFER_TEXT, 0, false, false))]
-              : [];
-        const previews = doc === report ? RENDERS : offer ? OFFICE_PREVIEWS : [];
+        const reportPreview = doc === report && this.state !== "setup";
+        const pages = reportPreview
+          ? await (this.#pages ??= Promise.all(
+              REPORT_PAGES.map((text, i) =>
+                renderPage(text, i, this.state === "page-failed" && i === 2),
+              ),
+            ))
+          : offer
+            ? [await (this.#offerPage ??= renderPage(OFFER_TEXT, 0, false, false))]
+            : [];
+        const previews = reportPreview ? RENDERS : offer ? OFFICE_PREVIEWS : [];
         const assessments = await Promise.all(
           previews.map(async (id, i) => ({
             id,

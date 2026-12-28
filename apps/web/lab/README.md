@@ -286,6 +286,11 @@ captured link:
   Open a past review and check that each preview keeps its own draft.
   With `&documents=page-failed`, retry page 2 after the first download fails.
   Page 3 has a damaged image. Only pages that load can be added to a review.
+  With `&documents=setup`, try to preview the report and recalculate the workbook.
+  Check the required programs for each action and expand the technical details
+  to see the original error. Leave the report while the preview is pending.
+  A late failure should name the report and clear on the next navigation.
+  The report can still be cited without a preview.
   With `&documents=exports`, the hosting offer has two previews from the same
   second. Choose the earlier one (`666666667`) and check its ID in the PDF
   and ZIP export options. Retry the interrupted ZIP and cancel it halfway

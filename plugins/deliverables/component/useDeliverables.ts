@@ -20,6 +20,7 @@ import { LIMITS } from "../contracts/limits";
 import type {
   Asset,
   CommandMethod,
+  CommandSubject,
   DocumentRead,
   Notice,
   Revision,
@@ -109,6 +110,7 @@ export function useDeliverables(context: WorkbenchContext) {
     archivePager.subscribe,
     archivePager.snapshot,
   );
+  const [notice, setNotice] = useContextState<Notice>(context);
   const navigation = useMemo(
     () =>
       new DocumentNavigation(
@@ -124,6 +126,11 @@ export function useDeliverables(context: WorkbenchContext) {
           return head.id;
         },
         (previous, next) => {
+          setNotice((current) =>
+            current?.kind === "error" || current?.kind === "save"
+              ? undefined
+              : current,
+          );
           abort(METHODS.read);
           if (previous?.id === next?.id) return;
           abort(METHODS.threads);
@@ -131,7 +138,7 @@ export function useDeliverables(context: WorkbenchContext) {
         },
         context.views?.replaceTarget,
       ),
-    [signal, operations, abort, context.views],
+    [signal, operations, abort, context.views, setNotice],
   );
   const { selection, link } = useSyncExternalStore(
     navigation.subscribe,
@@ -187,10 +194,6 @@ export function useDeliverables(context: WorkbenchContext) {
     historyPager.subscribe,
     historyPager.snapshot,
   );
-  const [notice, setNotice] = useContextState<Notice>(context);
-  useLayoutEffect(() => {
-    setNotice((current) => (current?.kind === "save" ? undefined : current));
-  }, [archiveOpen, selectedDocument, selection?.revision, setNotice]);
   const tell = useCallback(
     (value: Notice) => {
       if (!signal.aborted) setNotice(value);
@@ -198,8 +201,8 @@ export function useDeliverables(context: WorkbenchContext) {
     [setNotice, signal],
   );
   const fail = useCallback(
-    (error: unknown, method?: CommandMethod) =>
-      tell({ kind: "error", error, method }),
+    (error: unknown, method?: CommandMethod, subject?: CommandSubject) =>
+      tell({ kind: "error", error, method, subject }),
     [tell],
   );
 
@@ -318,11 +321,11 @@ export function useDeliverables(context: WorkbenchContext) {
     operations,
     signal,
     scoped,
-    documentTitle: (id) => {
+    findDocument: (id) => {
       const document = values[METHODS.read]?.value?.document;
       return document?.id === id
-        ? document.title
-        : list?.value?.entries.find((entry) => entry.id === id)?.title;
+        ? document
+        : list?.value?.entries.find((entry) => entry.id === id);
     },
     settle,
     canceled: (method) => tell({ kind: "canceled", method }),

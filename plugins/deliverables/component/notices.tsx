@@ -21,7 +21,8 @@ import {
   Toolbar,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
-import type { CommandMethod } from "./types";
+import { Source } from "./provenance";
+import type { CommandFailure, CommandMethod } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
 
 function commandError(error: unknown, t: Translate) {
@@ -40,6 +41,56 @@ function commandError(error: unknown, t: Translate) {
     }
   }
   return failureText(error, t);
+}
+
+function engineHelp({ error, method, subject }: CommandFailure, t: Translate) {
+  if (!(error instanceof OperationFailure)) return;
+  switch (error.code) {
+    case "engine_not_configured":
+      if (method === METHODS.recalculate) return t("preview.setupCalculation");
+      return t(
+        subject?.format === "pdf" ? "preview.setupPdf" : "capabilities.setup",
+      );
+    case "engine_configuration":
+      return t("preview.checkPaths");
+    case "engine_unavailable":
+      return t("preview.unavailable");
+    case "engine_busy":
+      return t("preview.busy");
+    case "engine_timeout":
+      return t("preview.timeout");
+  }
+}
+
+function CommandError({
+  notice,
+  selected,
+  t,
+}: {
+  notice: CommandFailure;
+  selected?: string;
+  t: Translate;
+}) {
+  const { error, subject } = notice;
+  const help = engineHelp(notice, t);
+  return (
+    <>
+      <Notice
+        status="danger"
+        title={
+          subject?.id && subject.id !== selected && <bdi>{subject.title}</bdi>
+        }
+      >
+        {help ?? commandError(error, t)}
+      </Notice>
+      {help && (
+        <Source
+          label={t("common.technicalDetails")}
+          value={failureText(error, t)}
+        />
+      )}
+    </>
+  );
 }
 
 // The label of the control that starts each command.
@@ -73,7 +124,7 @@ export function DialogNotice({
   state,
   t,
 }: {
-  state: Pick<DeliverablesState, "commands" | "notice">;
+  state: Pick<DeliverablesState, "commands" | "notice" | "selection">;
   t: Translate;
 }) {
   const [previous] = useState(state.notice);
@@ -81,7 +132,11 @@ export function DialogNotice({
     return <Notice status="warning">{t("command.recoverAfterClose")}</Notice>;
   if (state.notice?.kind === "error" && state.notice !== previous)
     return (
-      <Notice status="danger">{failureText(state.notice.error, t)}</Notice>
+      <CommandError
+        notice={state.notice}
+        selected={state.selection?.id}
+        t={t}
+      />
     );
   return null;
 }
@@ -271,13 +326,13 @@ export function Notices({
       </Notice>
     );
   }
-  if (notice?.kind === "error" && !transfer)
-    return <Notice status="danger">{commandError(notice.error, t)}</Notice>;
+  const error = notice?.kind === "error" && (
+    <CommandError notice={notice} selected={state.selection?.id} t={t} />
+  );
+  if (error && !transfer) return error;
   return (
     <RecordGroup aria-live="polite">
-      {notice?.kind === "error" && (
-        <Notice status="danger">{commandError(notice.error, t)}</Notice>
-      )}
+      {error}
       {notice?.kind === "canceled" && (
         <Metadata>
           {t("command.canceled", { action: commandLabel(notice.method, t) })}

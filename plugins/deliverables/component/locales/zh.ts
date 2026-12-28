@@ -117,6 +117,15 @@ export const zh = {
   "preview.actions": "渲染与计算操作",
   "preview.render": "生成预览",
   "preview.recalculate": "重算并创建新版本",
+  "preview.setupPdf":
+    "要预览 PDF，请在「工具与插件」中配置「文档」，填写 pdfinfo 和 pdftoppm 的完整路径。",
+  "preview.setupCalculation":
+    "要重算工作簿，请在「工具与插件」中配置「文档」，填写 LibreOffice 的完整路径。",
+  "preview.checkPaths":
+    "请在「工具与插件」中检查「文档」的程序路径和安装目录。",
+  "preview.unavailable": "当前系统无法隔离运行文档处理工具。",
+  "preview.busy": "还有文档处理任务正在进行，请稍后重试。",
+  "preview.timeout": "文档处理超时，请展开技术详情查看原因。",
   "preview.notRendered": "这个版本还没有预览。",
   "preview.renderChoice": "预览时间",
   "preview.pageLabel": "预览页",
@@ -230,9 +239,9 @@ export const zh = {
   "command.help": "恢复时可能会完成原操作。只有确认操作从未发出，才能取消。",
   "command.openRevision": "打开此版本",
   "capabilities.title": "支持格式与渲染配置",
-  "capabilities.configured": "渲染引擎已配置",
+  "capabilities.configured": "已配置 Office 预览",
   "capabilities.setup":
-    "请在此安装的设置中配置渲染引擎，以渲染 Office 文档和 PDF 页面。",
+    "在「工具与插件」中配置「文档」，填写 pdfinfo 和 pdftoppm 的完整路径。预览 Office 文件还需要 LibreOffice。",
   "capabilities.engines": "已配置引擎路径",
   "capabilities.limits": "当前安装的限制",
   "sheets.title": "表格编辑",

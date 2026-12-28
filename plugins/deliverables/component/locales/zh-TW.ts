@@ -118,6 +118,15 @@ export const zhTW = {
   "preview.actions": "轉譯與計算操作",
   "preview.render": "產生預覽",
   "preview.recalculate": "重新計算並建立新版本",
+  "preview.setupPdf":
+    "若要預覽 PDF，請在「工具與外掛」中設定「文件」，填入 pdfinfo 和 pdftoppm 的完整路徑。",
+  "preview.setupCalculation":
+    "若要重新計算活頁簿，請在「工具與外掛」中設定「文件」，填入 LibreOffice 的完整路徑。",
+  "preview.checkPaths":
+    "請在「工具與外掛」中檢查「文件」的程式路徑和安裝目錄。",
+  "preview.unavailable": "此系統無法在隔離環境中執行文件處理工具。",
+  "preview.busy": "仍有文件處理工作進行中，請稍後再試。",
+  "preview.timeout": "處理文件逾時，請展開技術詳細資料查看原因。",
   "preview.notRendered": "這個版本還沒有預覽。",
   "preview.renderChoice": "預覽時間",
   "preview.pageLabel": "預覽頁",
@@ -231,9 +240,9 @@ export const zhTW = {
   "command.help": "復原時可能會完成原操作。只有確認操作從未送出，才能取消。",
   "command.openRevision": "開啟此版本",
   "capabilities.title": "支援格式與轉譯設定",
-  "capabilities.configured": "轉譯引擎已設定",
+  "capabilities.configured": "已設定 Office 預覽",
   "capabilities.setup":
-    "請在此安裝的設定中配置轉譯引擎，以轉譯 Office 文件與 PDF 頁面。",
+    "在「工具與外掛」中設定「文件」，填入 pdfinfo 和 pdftoppm 的完整路徑。預覽 Office 檔案還需要 LibreOffice。",
   "capabilities.engines": "已設定引擎路徑",
   "capabilities.limits": "目前安裝的限制",
   "sheets.title": "試算表編輯",

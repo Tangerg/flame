@@ -124,6 +124,17 @@ export const fr = {
   "preview.actions": "Rendu et calcul",
   "preview.render": "Générer l’aperçu",
   "preview.recalculate": "Recalculer dans une nouvelle révision",
+  "preview.setupPdf":
+    "Pour prévisualiser un PDF, indiquez les chemins complets de pdfinfo et pdftoppm dans « Documents » sous « Outils et plugins ».",
+  "preview.setupCalculation":
+    "Pour recalculer le classeur, indiquez le chemin complet de LibreOffice dans « Documents » sous « Outils et plugins ».",
+  "preview.checkPaths":
+    "Dans « Outils et plugins », vérifiez les chemins et les dossiers d’installation des programmes de « Documents ».",
+  "preview.unavailable":
+    "Ce système ne peut pas exécuter les outils de traitement de documents dans un environnement isolé.",
+  "preview.busy":
+    "Une autre opération est en cours. Réessayez une fois celle-ci terminée.",
+  "preview.timeout": "Le traitement du document a dépassé le délai imparti.",
   "preview.notRendered": "Cette version n’a pas encore d’aperçu.",
   "preview.renderChoice": "Date de l’aperçu",
   "preview.pageLabel": "Page d’aperçu",
@@ -247,9 +258,9 @@ export const fr = {
     "La reprise peut terminer l’opération initiale. L’annulation n’est possible que si l’absence d’envoi est confirmée.",
   "command.openRevision": "Ouvrir cette version",
   "capabilities.title": "Formats pris en charge et configuration",
-  "capabilities.configured": "Moteurs configurés",
+  "capabilities.configured": "Aperçu Office configuré",
   "capabilities.setup":
-    "Configurez les moteurs dans les réglages de cette installation pour produire les rendus Office et PDF.",
+    "Dans « Outils et plugins », configurez « Documents » avec les chemins complets de pdfinfo et pdftoppm. Pour les fichiers Office, ajoutez aussi LibreOffice.",
   "capabilities.engines": "Chemins des moteurs",
   "capabilities.limits": "Limites installées",
   "sheets.title": "Éditeur de classeur",

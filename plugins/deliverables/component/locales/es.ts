@@ -123,6 +123,17 @@ export const es = {
   "preview.actions": "Renderizado y cálculo",
   "preview.render": "Generar vista previa",
   "preview.recalculate": "Recalcular en nueva revisión",
+  "preview.setupPdf":
+    "Para previsualizar PDF, abre «Documentos» en «Herramientas y plugins» e indica las rutas completas de pdfinfo y pdftoppm.",
+  "preview.setupCalculation":
+    "Para recalcular el libro, abre «Documentos» en «Herramientas y plugins» e indica la ruta completa de LibreOffice.",
+  "preview.checkPaths":
+    "Revisa las rutas y carpetas de instalación de los programas de «Documentos» en «Herramientas y plugins».",
+  "preview.unavailable":
+    "Este sistema no puede ejecutar las herramientas de documentos en un entorno aislado.",
+  "preview.busy":
+    "Hay otra operación en curso. Vuelve a intentarlo cuando termine.",
+  "preview.timeout": "Se agotó el tiempo de espera al procesar el documento.",
   "preview.notRendered": "Esta versión aún no tiene vista previa.",
   "preview.renderChoice": "Fecha de la vista previa",
   "preview.pageLabel": "Página de vista previa",
@@ -246,9 +257,9 @@ export const es = {
     "La recuperación puede completar la operación original. Solo se puede cancelar si se confirma que nunca se envió.",
   "command.openRevision": "Abrir esta versión",
   "capabilities.title": "Formatos admitidos y renderizado",
-  "capabilities.configured": "Motores configurados",
+  "capabilities.configured": "Vista previa de Office configurada",
   "capabilities.setup":
-    "Configura los motores en los ajustes de esta instalación para renderizar Office y PDF.",
+    "En «Herramientas y plugins», configura «Documentos» con las rutas completas de pdfinfo y pdftoppm. Para archivos de Office también necesitas LibreOffice.",
   "capabilities.engines": "Rutas de motores",
   "capabilities.limits": "Límites instalados",
   "sheets.title": "Editor de libros",
