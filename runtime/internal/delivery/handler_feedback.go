@@ -15,7 +15,7 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func (s *Handler) commitFeedback(ctx context.Context, in protocol.FeedbackRequest, outcome atomicOutcome) error {
+func (s *handler) commitFeedback(ctx context.Context, in protocol.FeedbackRequest, outcome atomicOutcome) error {
 	complete := atomicReply(outcome.complete, func(note annotation.Entry) ([]byte, error) {
 		value, err := presentAnnotation(note)
 		if err != nil {
@@ -27,7 +27,7 @@ func (s *Handler) commitFeedback(ctx context.Context, in protocol.FeedbackReques
 	if err != nil {
 		return err
 	}
-	err = s.feedback.Record(ctx, cmd, func(ctx context.Context, write func(context.Context) (annotation.Entry, error)) error {
+	err = s.Feedback.Record(ctx, cmd, func(ctx context.Context, write func(context.Context) (annotation.Entry, error)) error {
 		return complete(ctx, func(tx context.Context) (annotation.Entry, error) {
 			// The item may have changed during external preparation.
 			if _, err := s.feedbackCommand(tx, in); err != nil {
@@ -66,7 +66,7 @@ func validSpan(text string, span protocol.Span) bool {
 	return valid(span.StartLine, span.StartColumn) && valid(span.EndLine, span.EndColumn) && (span.EndLine > span.StartLine || span.EndLine == span.StartLine && span.EndColumn > span.StartColumn)
 }
 
-func (s *Handler) feedbackCommand(ctx context.Context, in protocol.FeedbackRequest) (feedback.Command, error) {
+func (s *handler) feedbackCommand(ctx context.Context, in protocol.FeedbackRequest) (feedback.Command, error) {
 	var zero feedback.Command
 
 	if in.Target.Type != "Item" || in.Target.ID == "" || in.HistoryID == "" {

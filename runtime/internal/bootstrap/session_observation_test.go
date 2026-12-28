@@ -18,8 +18,7 @@ import (
 
 // Commands must cross the same admission boundary as native and remote clients.
 type protocolFixture struct {
-	handler *delivery.Handler
-	host    *Instance
+	host *Instance
 }
 
 func (a *protocolFixture) command[T any](ctx context.Context, method delivery.Name, input any) (T, error) {

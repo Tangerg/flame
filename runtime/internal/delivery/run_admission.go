@@ -10,12 +10,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-type runSubmission[P any] func(*Handler, context.Context, P, runs.CommandIdentity) (*runs.Cancellation, error)
+type runSubmission[P any] func(*handler, context.Context, P, runs.CommandIdentity) (*runs.Cancellation, error)
 
 // Start, Steer and Respond are complete at admission. Only a stop can
 // leave the caller waiting for the Run to end.
-func immediate[P any](accept func(*Handler, context.Context, P, runs.CommandIdentity) error) runSubmission[P] {
-	return func(h *Handler, ctx context.Context, p P, intent runs.CommandIdentity) (*runs.Cancellation, error) {
+func immediate[P any](accept func(*handler, context.Context, P, runs.CommandIdentity) error) runSubmission[P] {
+	return func(h *handler, ctx context.Context, p P, intent runs.CommandIdentity) (*runs.Cancellation, error) {
 		return nil, accept(h, ctx, p, intent)
 	}
 }
@@ -36,7 +36,7 @@ func (r *Registry) runCommand[P, R any](
 	}
 	method := r.add(meta, runCommand, unary[P, R](), nil)
 	method.run = &runAdmission{
-		submit: func(h *Handler, ctx context.Context, p any, intent runs.CommandIdentity) (*runs.Cancellation, error) {
+		submit: func(h *handler, ctx context.Context, p any, intent runs.CommandIdentity) (*runs.Cancellation, error) {
 			return submit(h, ctx, p.(P), intent)
 		},
 		result: func(record operation.CommandEvidence) (any, error) {
@@ -77,7 +77,7 @@ func (m *Method) runResult(scope, key string, record operation.CommandEvidence) 
 // A replay must not consume input again or compare today's conditions to an
 // earlier command. Only a stop can still have an outcome to wait for.
 func (e *Endpoint) runEvidence(ctx context.Context, method *Method, params admittedParameters, key string, wait time.Duration, releaseKey func()) (operation.CommandEvidence, error) {
-	record, found, err := e.store.InspectCommand(ctx, key)
+	record, found, err := e.target.Store.InspectCommand(ctx, key)
 	if err != nil {
 		return record, err
 	}
@@ -89,7 +89,7 @@ func (e *Endpoint) runEvidence(ctx context.Context, method *Method, params admit
 		if record.Removed || runs.CommandOperation(record.RunOperation) != runs.CommandCancellation {
 			return record, nil
 		}
-		stop = e.target.runCancellations.Follow(ctx, record.CancelTarget, record.CancelReason)
+		stop = e.target.RunCancellations.Follow(ctx, record.CancelTarget, record.CancelReason)
 		if stop == nil || wait == 0 {
 			return record, nil
 		}
@@ -109,7 +109,7 @@ func (e *Endpoint) runEvidence(ctx context.Context, method *Method, params admit
 	// while the original caller is waiting for it.
 	releaseKey()
 	if !found {
-		e.store.CommandsChanged()
+		e.target.Store.CommandsChanged()
 	}
 	if err := waitForStop(ctx, stop, wait); err != nil {
 		return record, err

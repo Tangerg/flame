@@ -11,13 +11,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListHooks(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Hooks, error) {
+func (s *handler) ListHooks(ctx context.Context, in protocol.WorkspaceRequest) (*protocol.Hooks, error) {
 
-	location, err := s.workspaceDiscovery.Require(ctx, in.WorkspaceID)
+	location, err := s.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
 	if err != nil {
 		return nil, workspaceTargetError(err, protocol.ErrWorkspaceUnavailable)
 	}
-	inspection, err := s.hooks.Inspect(ctx, location.Path())
+	inspection, err := s.Hooks.Inspect(ctx, location.Path())
 	if err != nil {
 		return nil, hookError(err, protocol.ErrWorkspaceUnavailable)
 	}
@@ -82,9 +82,9 @@ func presentHookScope(scope hookdata.Scope) (protocol.HookScope, bool) {
 	}
 }
 
-func (s *Handler) commitHookTrust(ctx context.Context, in protocol.SetHookTrustRequest, outcome atomicOutcome) error {
+func (s *handler) commitHookTrust(ctx context.Context, in protocol.SetHookTrustRequest, outcome atomicOutcome) error {
 
-	location, err := s.workspaceDiscovery.Require(ctx, in.WorkspaceID)
+	location, err := s.WorkspaceDiscovery.Require(ctx, in.WorkspaceID)
 	if err != nil {
 		return workspaceTargetError(err, protocol.ErrWorkspaceChanged)
 	}
@@ -95,7 +95,7 @@ func (s *Handler) commitHookTrust(ctx context.Context, in protocol.SetHookTrustR
 		}
 		return encodeAtomicResult(outcome.method, result)
 	})
-	err = s.hooks.SetRepositoryTrust(ctx, location.Path(), in.WorkspaceID, in.Version, in.Trusted, complete)
+	err = s.Hooks.SetRepositoryTrust(ctx, location.Path(), in.WorkspaceID, in.Version, in.Trusted, complete)
 	return hookError(err, protocol.ErrWorkspaceChanged)
 }
 

@@ -209,7 +209,7 @@ func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(cont
 		if phase == startupRunRecovered {
 			return nil
 		}
-		if err := stores.Admission.RecoveryError(); err != nil {
+		if err := stores.Frame().Admission().RecoveryError(); err != nil {
 			return err
 		}
 		if phase == startupRunPreparation {

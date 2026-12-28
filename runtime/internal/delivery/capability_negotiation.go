@@ -13,8 +13,8 @@ var requestFeatures = wireVocabulary[run.InterruptType, string]{
 	{run.InterruptQuestion, protocol.FeatureQuestion},
 }
 
-func (s *Handler) runCapabilities() run.Capabilities {
-	enabled := s.features.keys()
+func (s *handler) runCapabilities() run.Capabilities {
+	enabled := s.featureKeys()
 	caps := run.Capabilities{ChildRuns: slices.Contains(enabled, protocol.FeatureChildRuns)}
 	for _, entry := range requestFeatures {
 		if slices.Contains(enabled, entry.wire) {

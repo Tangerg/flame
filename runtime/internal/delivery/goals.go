@@ -19,26 +19,26 @@ func registerGoals(registry *Registry) {
 		protocol.ErrSessionBusy, protocol.ErrEffectUnresolved, protocol.ErrBindingInvalid,
 	}
 	registry.query(MethodMeta{Name: goalsGet, GoName: "GetGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged},
-		CapabilityRules: requires(protocol.FeatureGoals)}, (*Handler).GetGoal)
+		CapabilityRules: requires(protocol.FeatureGoals)}, (*handler).GetGoal)
 
 	registry.command[*protocol.Goal](MethodMeta{Name: goalsStart, GoName: "StartGoal", Errors: append(activationErrors, protocol.ErrGoalExists, protocol.ErrGoalLocked, protocol.ErrBudgetExceeded, protocol.ErrModelUnavailable),
 		CapabilityRules: requires(protocol.FeatureGoals),
-	}, atomicReplay((*Handler).commitStartGoal))
+	}, atomicReplay((*handler).commitStartGoal))
 
 	registry.command[*protocol.Goal](MethodMeta{Name: goalsRevise, GoName: "ReviseGoal", Errors: append(activationErrors, protocol.ErrGoalLocked),
 		CapabilityRules: requires(protocol.FeatureGoals),
-	}, atomicReplay((*Handler).commitReviseGoal))
+	}, atomicReplay((*handler).commitReviseGoal))
 
 	registry.command[*protocol.GoalSlot](MethodMeta{Name: goalsClear, GoName: "ClearGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrGoalLocked},
 		CapabilityRules: requires(protocol.FeatureGoals),
-	}, atomicReplay((*Handler).commitClearGoal))
+	}, atomicReplay((*handler).commitClearGoal))
 
 	registry.command[*protocol.Goal](MethodMeta{Name: goalsStop, GoName: "StopGoal", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrGoalStale, protocol.ErrGoalLocked, protocol.ErrPluginRefused},
 		CapabilityRules: requires(protocol.FeatureGoals),
-	}, atomicReplay((*Handler).commitStopGoal))
+	}, atomicReplay((*handler).commitStopGoal))
 
 	registry.command[*protocol.Goal](MethodMeta{Name: goalsResume, GoName: "ResumeGoal", Errors: append(activationErrors, protocol.ErrNotResumable, protocol.ErrBudgetExceeded),
 		CapabilityRules: requires(protocol.FeatureGoals),
-	}, atomicReplay((*Handler).commitResumeGoal))
+	}, atomicReplay((*handler).commitResumeGoal))
 
 }

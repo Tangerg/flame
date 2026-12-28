@@ -9,7 +9,6 @@ import (
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/bootstrap"
 	"github.com/Tangerg/flame/runtime/internal/config"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 type runtimePaths struct {
@@ -42,7 +41,7 @@ func resolveRuntimePaths() (runtimePaths, error) {
 	}, nil
 }
 
-func bootstrapRuntime(ctx context.Context) (_ *bootstrap.Instance, _ config.Settings, _ runtimePaths, err error) {
+func bootstrapRuntime(ctx context.Context, build string) (_ *bootstrap.Instance, _ config.Settings, _ runtimePaths, err error) {
 	paths, err := resolveRuntimePaths()
 	if err != nil {
 		return nil, config.Settings{}, runtimePaths{}, err
@@ -55,9 +54,7 @@ func bootstrapRuntime(ctx context.Context) (_ *bootstrap.Instance, _ config.Sett
 			paths.dataDirectory.Path(),
 			filepath.Join(paths.launchDirectory, "config"),
 		},
-		ServerInfo: protocol.ServerInfo{
-			Build: resolvedVersion(),
-		},
+		Build: build,
 	})
 	return instance, settings, paths, err
 }

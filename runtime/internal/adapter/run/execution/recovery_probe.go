@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
@@ -17,8 +18,8 @@ import (
 // that could not start is left to its next use: each attempt wakes recovery, which
 // would try forever.
 func (i *InteractionExecutor) admitRecovery(ctx context.Context, releases []plugin.Dependency, selection flamemodel.Selection) error {
-	if err := i.config.Admission.Admit(ctx, func(ctx context.Context) error {
-		return i.config.RequirePlugins(ctx, releases)
+	if err := i.config.Framework.Admission().Admit(ctx, func(ctx context.Context) error {
+		return plugins.RequireReleasesUnder(ctx, i.config.Framework, releases)
 	}); err != nil {
 		return restorationError(err)
 	}

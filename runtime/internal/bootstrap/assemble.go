@@ -159,10 +159,9 @@ func buildAssemblyCore(
 		application: &runtimeApplication{
 			pluginControl: policy.framework.control,
 			pluginsReady:  policy.framework.recovery.ready,
-			delivery: delivery.HandlerConfig{
+			delivery: delivery.Config{
 				ManagedSecrets:         cfg.managedSecrets,
-				IdempotencyStore:       cfg.stores.Idempotency,
-				ActionKey:              cfg.stores.Idempotency.ActionKey(),
+				Store:                  cfg.stores.Idempotency,
 				Sessions:               sessionCoordinator,
 				SessionShells:          execution.tools.tools.Shells,
 				MCP:                    mcpCoordinator,
@@ -197,7 +196,6 @@ func buildAssemblyCore(
 				GitAvailable:           workspaceServices.git.Command.Path() != "",
 				IsolationAvailable:     sandbox.Available(),
 			},
-			sessions:   sessionCoordinator,
 			retirer:    retirer,
 			admissions: admissionGate,
 			workers: runtimeWorkers{

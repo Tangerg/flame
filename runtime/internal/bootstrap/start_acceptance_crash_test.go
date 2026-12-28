@@ -50,7 +50,7 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 		}
 		return nil, errors.New("start crash fixture must not dispatch a model")
 	})
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	endpoint := host.Endpoint()
 	if phase == "commit" {
 		session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
@@ -122,7 +122,7 @@ func TestStartKeepsItsReceiptWhenTheCallerCancelsAtCommit(t *testing.T) {
 	defer cancel()
 	key := fixtureCommandKey("start-before-interruption")
 	stores := interceptCommit(t, home, "AFTER INSERT ON idempotency_records WHEN NEW.key='"+key+"'", func(context.Context) { cancel() })
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("completed")), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("completed")))
 	session, err := api.command[*protocol.SessionInfo](t.Context(), delivery.SessionsCreate, protocol.CreateSessionRequest{
 		SessionDestination: protocol.SessionDestination{Title: "Start receipt", WorkspaceID: testWorkspaceID(t, api, home)},
 	})

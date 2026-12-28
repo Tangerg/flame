@@ -14,39 +14,36 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/frame/sdk/go"
-	"github.com/samber/lo"
+	"github.com/google/uuid"
 )
 
 type Endpoint struct {
-	target          *Handler
-	store           operation.ReplayStore
-	idempotency     *operation.Replay
-	invocations     *invocationGroup
-	streams         chan struct{}
-	validateStorage func() error
+	target      *handler
+	idempotency *operation.Replay
+	invocations *invocationGroup
+	streams     chan struct{}
 }
 
-type EndpointConfig struct {
-	ValidateStorage  func() error
-	IdempotencyStore operation.ReplayStore
-	Lifetime         context.Context
-}
-
-func NewEndpoint(target *Handler, config EndpointConfig) (*Endpoint, error) {
-	if target == nil || lo.IsNil(config.Lifetime) || config.ValidateStorage == nil {
-		return nil, errors.New("delivery endpoint: handler, lifetime and storage ownership check are required")
+func NewEndpoint(lifetime context.Context, build string, cfg Config) (*Endpoint, error) {
+	if build == "" {
+		return nil, errors.New("delivery: build is required")
 	}
-	replay, err := operation.NewReplay(config.IdempotencyStore)
-	if err != nil {
-		return nil, fmt.Errorf("delivery endpoint: %w", err)
+	if err := cfg.validate(); err != nil {
+		return nil, err
 	}
+	target := &handler{
+		Config:        cfg,
+		server:        protocol.ServerInfo{InstanceID: "runtime_" + uuid.NewString(), Build: build},
+		actions:       cfg.Store.ActionKey(),
+		runtimeEvents: newRuntimeEventHub(),
+		views:         newSessionViews(),
+	}
+	target.observeNotificationSources()
 	return &Endpoint{
-		validateStorage: config.ValidateStorage,
-		target:          target,
-		store:           config.IdempotencyStore,
-		idempotency:     replay,
-		invocations:     newInvocationGroup(config.Lifetime),
-		streams:         make(chan struct{}, MaxStreams),
+		target:      target,
+		idempotency: operation.NewReplay(target.Store),
+		invocations: newInvocationGroup(lifetime),
+		streams:     make(chan struct{}, MaxStreams),
 	}, nil
 }
 
@@ -92,7 +89,7 @@ func (e *Endpoint) admit(ctx context.Context) (context.Context, func(), error) {
 		}
 		return nil, nil, err
 	}
-	if err := e.validateStorage(); err != nil {
+	if err := e.target.Store.ValidateStorage(); err != nil {
 		release()
 		return nil, nil, protocol.NewFailure(protocol.ErrUnavailable, "runtime storage ownership is unavailable", err)
 	}
@@ -100,7 +97,7 @@ func (e *Endpoint) admit(ctx context.Context) (context.Context, func(), error) {
 }
 
 func (e *Endpoint) Scope(ctx context.Context) string {
-	return e.store.StoreIdentity().Scope(ctx)
+	return e.target.Store.StoreIdentity().Scope(ctx)
 }
 
 func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.CommandOptions, admit func(MethodMeta) (admittedParameters, protocol.Failure)) (result protocol.OperationResult) {
@@ -187,7 +184,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	if extension {
 		var recorded *plugin.Command
 		if publicKey != "" {
-			record, found, err := e.store.InspectCommand(ctx, key)
+			record, found, err := e.target.Store.InspectCommand(ctx, key)
 			if err != nil {
 				return decline(projectError(err))
 			}
@@ -229,7 +226,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	} else {
 		result = e.dispatch(ctx, method, parameters, key, publicKey, wait)
 		if publicKey != "" {
-			e.store.CommandsChanged()
+			e.target.Store.CommandsChanged()
 			if method.Meta.ReturnsDecision() && method.Meta.needsReceipt(result.Failure) {
 				return e.withReceipt(ctx, method.Meta, parameters.fingerprint, key, publicKey, result)
 			}
@@ -290,7 +287,7 @@ func (e *Endpoint) commandFailure(ctx context.Context, key string, failure proto
 	if problem.Recorded != nil || problem.Undecided() {
 		return failure
 	}
-	record, found, err := e.store.InspectCommand(ctx, key)
+	record, found, err := e.target.Store.InspectCommand(ctx, key)
 	switch {
 	case err != nil:
 		return failure
@@ -344,7 +341,7 @@ func (e *Endpoint) dispatch(ctx context.Context, method *Method, parameters admi
 	return protocol.OperationResult{Value: raw.value, Events: e.target.validateEvents(ctx, method.Meta, raw.events)}
 }
 
-func (s *Handler) validateEvents(ctx context.Context, method MethodMeta, events iter.Seq2[any, error]) iter.Seq2[any, error] {
+func (s *handler) validateEvents(ctx context.Context, method MethodMeta, events iter.Seq2[any, error]) iter.Seq2[any, error] {
 	if events == nil {
 		return nil
 	}

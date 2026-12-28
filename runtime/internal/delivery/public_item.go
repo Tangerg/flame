@@ -22,7 +22,7 @@ type itemProjection struct {
 	children  bool
 }
 
-func (s *Handler) items() itemProjection {
+func (s *handler) items() itemProjection {
 	return itemProjection{reference: s.itemReference, children: true}
 }
 func (s itemProjection) blocks(ctx context.Context, key protocol.SessionKey, id string, parts []transcript.ContentBlock) ([]protocol.Block, error) {
@@ -264,7 +264,7 @@ func (s itemProjection) resultContent(ctx context.Context, key protocol.SessionK
 	return []protocol.Block{}, nil, ref, nil
 }
 
-func (s *Handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (protocol.ResultRecord, error) {
+func (s *handler) resultRecord(ctx context.Context, row sessions.ItemRecord) (protocol.ResultRecord, error) {
 	call, ok := row.ToolCall()
 	inv := call.Invocation
 	if !ok || inv.Result == nil || inv.Tool.IsZero() {

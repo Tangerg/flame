@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -18,16 +17,8 @@ func TestToolSwitchAndItsReceiptCommitTogether(t *testing.T) {
 	instance := assembleTestRuntime(t, cfg)
 	host := &poMCPRuntime{t: t, Instance: instance}
 	t.Cleanup(host.close)
-	api, err := pluginProtocolHandler(instance, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	committed, release := make(chan struct{}), make(chan struct{})
-	commandID := operation.Identity(operation.Bind(t.Context(), cfg.stores.Idempotency.StoreIdentity().Scope(t.Context()), disableKey))
-	if err := startTestRuntimeWithReplayStore(t, instance, api, cfg.stores, pausedReceiptCommit{cfg.stores.Idempotency, commandID, committed, release}); err != nil {
-		t.Fatal(err)
-	}
-	host.api = api
+	committed, release := holdReceiptCommit(t, instance, disableKey)
+	host.api = startTestRuntime(t, instance)
 	installExternalConnector(host)
 	candidate := protocol.MCPServerDraft{
 		Name: "switch.commit", Enabled: true,

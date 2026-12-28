@@ -83,7 +83,7 @@ func TestChildCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
 		}
 	})
 	stores, parked, releasePark := holdCommitReply(t, home, parkCommit)
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	defer releasePark()
 
 	ctx := t.Context()

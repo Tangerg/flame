@@ -16,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/Tangerg/frame/runtime/managed"
@@ -27,12 +26,11 @@ type InstanceConfig struct {
 	DefaultWorkspacePath string
 	DataDirectory        string
 	ConfigDirectories    []string
-	ServerInfo           protocol.ServerInfo
+	Build                string
 }
 
 type Instance struct {
 	application *runtimeApplication
-	serverInfo  protocol.ServerInfo
 	lifetime    *runtimeLifetime
 }
 
@@ -50,7 +48,7 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (*Instance, config.Se
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
-	if err := host.start(ctx, cfg.serverInfo(), assembly.stores.ValidateDirectory); err != nil {
+	if err := host.start(ctx, cfg.Build); err != nil {
 		return nil, config.Settings{}, errors.Join(err, host.Close())
 	}
 	return host, settings, nil
@@ -119,15 +117,11 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 	return assembly, settings, nil
 }
 
-func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, validateDirectory func() error) error {
+func (h *Instance) start(ctx context.Context, build string) error {
 	if err := h.application.recoverStartup(ctx); err != nil {
 		return err
 	}
-	handler, err := h.application.newDeliveryHandler(serverInfo)
-	if err != nil {
-		return err
-	}
-	if err := h.bindEndpoint(handler, h.application.delivery.IdempotencyStore, validateDirectory); err != nil {
+	if err := h.bindEndpoint(build); err != nil {
 		return err
 	}
 	if err := h.Endpoint().RecoverCommands(ctx); err != nil {
@@ -142,7 +136,6 @@ func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, va
 		return err
 	}
 	h.startWorkers()
-	h.serverInfo = serverInfo
 	return nil
 }
 
@@ -162,16 +155,10 @@ func BuildVersion() string {
 	return info.Main.Version
 }
 
-func (i InstanceConfig) serverInfo() protocol.ServerInfo {
-	info := i.ServerInfo
-	info.InstanceID = delivery.NewInstanceID()
-	if info.Build == "" {
-		info.Build = BuildVersion()
-	}
-	return info
-}
-
 func (i InstanceConfig) normalized() (InstanceConfig, error) {
+	if i.Build == "" {
+		i.Build = BuildVersion()
+	}
 	for _, path := range []struct {
 		name  string
 		value *string
@@ -214,8 +201,6 @@ func absolutePath(name, value string) (string, error) {
 func (i *Instance) Endpoint() *delivery.Endpoint {
 	return i.lifetime.delivery
 }
-
-func (i *Instance) ServerInfo() protocol.ServerInfo { return i.serverInfo }
 
 func (i *Instance) PluginControl() http.Handler { return i.application.pluginControl }
 

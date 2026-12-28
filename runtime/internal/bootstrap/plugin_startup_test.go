@@ -53,13 +53,7 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 					t.Error(err)
 				}
 			}()
-			api, err := pluginProtocolHandler(host, cfg)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := host.bindEndpoint(api.handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
-				t.Fatal(err)
-			}
+			api := bindTestEndpoint(t, host)
 			restarted := &poMCPRuntime{t: t, Instance: host, api: api}
 			waitStartupSignal(t, entered, "restarted blocked connection")
 			page := restarted.must(delivery.PluginsList, protocol.ListPluginsRequest{}, "").(*protocol.Page[protocol.PluginInstallation])

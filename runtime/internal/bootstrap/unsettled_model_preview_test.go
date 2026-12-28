@@ -21,7 +21,7 @@ func TestUnsettledModelPreviewStaysIncomplete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, incompleteObservationModel{}), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, incompleteObservationModel{}))
 	questionCrashDatabase(t, home, `CREATE TRIGGER refuse_interrupted_answer BEFORE INSERT ON execution_log
 		WHEN EXISTS (SELECT 1 FROM model_calls WHERE state = 'unknown')
 		BEGIN SELECT RAISE(ABORT, 'the interrupted answer was refused'); END`)

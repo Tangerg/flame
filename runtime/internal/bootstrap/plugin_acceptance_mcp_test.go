@@ -21,7 +21,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
@@ -87,23 +86,8 @@ func reopenPluginRuntime(t *testing.T, r *poMCPRuntime, cfg *assemblyConfig) *po
 func buildPluginProtocolRuntime(t *testing.T, cfg assemblyConfig) *poMCPRuntime {
 	t.Helper()
 	host, framework := assembleTestRuntimeWithFramework(t, cfg)
-	api, err := pluginProtocolHandler(host, cfg)
-	if err != nil {
-		_ = host.Close()
-		t.Fatalf("build plugin delivery handler: %v", err)
-	}
-	startTestRuntime(t, host, api, cfg.stores)
+	api := startTestRuntime(t, host)
 	return &poMCPRuntime{t: t, Instance: host, api: api, framework: framework}
-}
-
-func pluginProtocolHandler(host *Instance, cfg assemblyConfig) (*protocolFixture, error) {
-	handler, err := host.application.newDeliveryHandler(protocol.ServerInfo{
-		Build: "0.0.0-test", InstanceID: testsupport.RuntimeInstanceID,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &protocolFixture{handler: handler, host: host}, nil
 }
 
 func (r *poMCPRuntime) close() {

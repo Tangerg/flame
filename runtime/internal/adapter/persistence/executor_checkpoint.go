@@ -9,26 +9,17 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-
-	framehost "github.com/Tangerg/frame/runtime/host"
 )
 
-type ExecutorCheckpointStore struct {
-	db        *database
-	admission framehost.Admission
-}
-
-func newExecutorCheckpointStore(db *database, admission framehost.Admission) *ExecutorCheckpointStore {
-	return &ExecutorCheckpointStore{db: db, admission: admission}
-}
+type ExecutorCheckpointStore struct{ db *database }
 
 func (s *ExecutorCheckpointStore) SaveCheckpoint(ctx context.Context, checkpoint runs.ExecutorCheckpoint) error {
 	if err := checkpoint.Validate(); err != nil {
 		return fmt.Errorf("sqlite: save executor checkpoint: %w", err)
 	}
 	_, admittedWrite := ctx.Value(referenceWriteKey{}).(referenceWrite)
-	if s.admission.Valid() && (admittedWrite || len(checkpoint.Plugins) != 0) {
-		if err := s.admission.CheckAdmitted(ctx); err != nil {
+	if admittedWrite || len(checkpoint.Plugins) != 0 {
+		if err := s.db.store.Admission().CheckAdmitted(ctx); err != nil {
 			return err
 		}
 		if err := validateReferenceWrite(ctx, checkpoint); err != nil {

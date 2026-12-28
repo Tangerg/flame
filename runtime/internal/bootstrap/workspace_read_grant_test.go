@@ -25,8 +25,8 @@ func TestWorkspaceReadGrantBindsDiscoveryFilesAndContent(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(private, "note"), []byte("private bytes"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	owner := connectRuntimeHTTP(t, r.Instance, r.api, 0)
-	reader := connectRuntimeHTTP(t, r.Instance, r.api, 0, root)
+	owner := connectRuntimeHTTP(t, r.Instance, 0)
+	reader := connectRuntimeHTTP(t, r.Instance, 0, root)
 	local, err := owner.Discover(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestWorkspaceReadGrantBindsDiscoveryFilesAndContent(t *testing.T) {
 	if err != nil || len(visible.Data) != 1 || visible.Data[0].ID != access.DefaultWorkspaceID || visible.Data[0].Root.HostPath != "" {
 		t.Fatalf("catalog = %+v %v", visible, err)
 	}
-	multi := connectRuntimeHTTP(t, r.Instance, r.api, 0, root, t.TempDir())
+	multi := connectRuntimeHTTP(t, r.Instance, 0, root, t.TempDir())
 	page := protocol.ListWorkspacesRequest{PageQuery: protocol.PageQuery{Limit: new(1)}}
 	first, err := multi.ListWorkspaces(ctx, page)
 	if err != nil || len(first.Data) != 1 || first.NextCursor == "" {
@@ -107,7 +107,7 @@ func TestWorkspaceReadGrantBindsDiscoveryFilesAndContent(t *testing.T) {
 	if _, err := reader.ReadFile(ctx, request); !errors.Is(err, protocol.ErrPathForbidden) {
 		t.Fatalf("replaced parent: %v", err)
 	}
-	empty := connectRuntimeHTTP(t, r.Instance, r.api, 0, []string{}...)
+	empty := connectRuntimeHTTP(t, r.Instance, 0, []string{}...)
 	if _, err := empty.ResolveWorkspace(ctx, protocol.ResolveWorkspaceRequest{Locator: protocol.Locator{Kind: protocol.LocatorDefault}}); !errors.Is(err, protocol.ErrPathForbidden) {
 		t.Fatalf("empty grant: %v", err)
 	}

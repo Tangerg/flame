@@ -13,7 +13,7 @@ const ModelCallsGet Name = "modelCalls.get"
 
 func registerModelCalls(registry *Registry) {
 	registry.query(MethodMeta{Name: ModelCallsGet, GoName: "GetModelCall",
-		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged}}, (*Handler).GetModelCall)
+		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged}}, (*handler).GetModelCall)
 }
 
 var modelCallKinds = wireVocabulary[modelcall.Kind, protocol.ModelCallKind]{
@@ -28,7 +28,7 @@ var modelCallStates = wireVocabulary[modelcall.State, protocol.ModelCallState]{
 	{modelcall.Unknown, protocol.ModelCallUnknown},
 }
 
-func (s *Handler) GetModelCall(ctx context.Context, in protocol.GetModelCallRequest) (*protocol.ModelCall, error) {
+func (s *handler) GetModelCall(ctx context.Context, in protocol.GetModelCallRequest) (*protocol.ModelCall, error) {
 	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -39,7 +39,7 @@ func (s *Handler) GetModelCall(ctx context.Context, in protocol.GetModelCallRequ
 	if err := modelcall.ValidateID(in.CallID); err != nil {
 		return nil, protocol.InvalidParameters(err)
 	}
-	call, found, err := s.queries.ModelCall(ctx, sessionID, in.HistoryID, in.CallID)
+	call, found, err := s.Queries.ModelCall(ctx, sessionID, in.HistoryID, in.CallID)
 	if err != nil {
 		return nil, wireItemScopeError(err)
 	}

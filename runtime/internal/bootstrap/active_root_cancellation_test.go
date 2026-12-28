@@ -91,7 +91,7 @@ func TestRootCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	stores, parked, releasePark := holdCommitReply(t, home, parkCommit)
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	defer releasePark()
 	ctx := t.Context()
 	request := startCancelableActiveRoot(t, ctx, api, model, home)
@@ -117,7 +117,7 @@ func TestRootCancellationStopsTheRunItsAnswerIsResuming(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	model := newLifecycleModel()
 	stores, resumed, releaseResume := holdCommitReply(t, home, resumeCommit)
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	defer releaseResume()
 	fixture := &protocolLifecycleFixture{t: t, home: home, ctx: t.Context(), model: model, host: host, api: api, stores: stores}
 	question := fixture.startAndPark(fixture.ctx)
@@ -263,12 +263,12 @@ func startCancelableActiveRoot(t *testing.T, ctx context.Context, api *protocolF
 }
 
 type observedCommandStore struct {
-	operation.ReplayStore
+	delivery.CommandStore
 	absent func()
 }
 
 func (s observedCommandStore) InspectCommand(ctx context.Context, key string) (operation.CommandEvidence, bool, error) {
-	record, found, err := s.ReplayStore.InspectCommand(ctx, key)
+	record, found, err := s.CommandStore.InspectCommand(ctx, key)
 	if key == activeRootCancelKey && !found && err == nil {
 		s.absent()
 	}
@@ -283,20 +283,11 @@ func TestLookupObservesAnAcceptedStopWhileItsCallerWaits(t *testing.T) {
 	stores := openProtocolStores(t)
 	host := assembleTestRuntime(t, protocolRuntimeConfig(t, stores, model))
 	absent := make(chan struct{})
-	host.application.delivery.IdempotencyStore = observedCommandStore{
-		ReplayStore: stores.Idempotency,
-		absent:      sync.OnceFunc(func() { close(absent) }),
+	host.application.delivery.Store = observedCommandStore{
+		CommandStore: stores.Idempotency,
+		absent:       sync.OnceFunc(func() { close(absent) }),
 	}
-	api, err := protocolHandler(host, home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	startTestRuntime(t, host, api, stores)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	api := serveProtocolRuntime(t, host)
 	release := sync.OnceFunc(func() { close(finish) })
 	defer release()
 	ctx, cancelLookup := context.WithCancel(t.Context())

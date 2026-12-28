@@ -27,36 +27,36 @@ func registerTaskWorktrees(registry *Registry) {
 		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrWorkspaceChanged, protocol.ErrVcsUnavailable,
 			protocol.ErrLaunchForbidden, protocol.ErrTaskConflict,
-		}}, (*Handler).createTaskWorktree)
+		}}, (*handler).createTaskWorktree)
 	registry.query(MethodMeta{Name: TaskWorktreesList, GoName: "ListTasks", CapabilityRules: git},
-		(*Handler).ListTasks)
+		(*handler).ListTasks)
 	registry.query(MethodMeta{Name: TaskWorktreesPreview, GoName: "PreviewTaskHandoff", CapabilityRules: git,
 		Errors: []protocol.ProblemKind{protocol.ErrVersionConflict, protocol.ErrNotFound, protocol.ErrTaskNotReady, protocol.ErrWorkspaceChanged, protocol.ErrVcsUnavailable}},
-		(*Handler).PreviewTaskHandoff)
+		(*handler).PreviewTaskHandoff)
 	registerTaskWrite(registry, MethodMeta{Name: TaskWorktreesApply, GoName: "HandoffTask", CapabilityRules: git,
 		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrVersionConflict,
 			protocol.ErrWorkspaceChanged, protocol.ErrTaskConflict, protocol.ErrTaskNotReady,
-		}}, (*Handler).applyWorktreeHandoff)
+		}}, (*handler).applyWorktreeHandoff)
 	registerTaskWrite(registry, MethodMeta{Name: TaskWorktreesRelease, GoName: "ReleaseTask", CapabilityRules: git,
 		Errors: []protocol.ProblemKind{
 			protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrTaskInUse, protocol.ErrTaskNotReady,
 			protocol.ErrWorkspaceChanged,
-		}}, (*Handler).releaseTaskWorktree)
+		}}, (*handler).releaseTaskWorktree)
 }
 
-func registerTaskWrite[Params any](registry *Registry, meta MethodMeta, prepare func(*Handler, context.Context, Params, operation.CommitPlan) error) {
-	registry.external[*protocol.TaskTree](meta, func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
+func registerTaskWrite[Params any](registry *Registry, meta MethodMeta, prepare func(*handler, context.Context, Params, operation.CommitPlan) error) {
+	registry.external[*protocol.TaskTree](meta, func(owner *handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
 		payload, err := call.replay.InvokeExternal(ctx, call.key, call.fingerprint, call.admit, call.dispatch, owner.taskWrites(),
 			func(commit operation.CommitPlan) error { return prepare(owner, ctx, in, commit) })
 		return call.result(ctx, payload, err)
 	})
 }
 
-func (s *Handler) taskWrites() operation.External {
+func (s *handler) taskWrites() operation.External {
 	return operation.External{
-		Writer: s.taskWorktrees.Writer(), Refuse: EncodeTaskRefusal,
-		Project: s.registerTask, Changed: s.taskWorktrees.PublishCatalogChange,
+		Writer: s.TaskWorktrees.Writer(), Refuse: EncodeTaskRefusal,
+		Project: s.registerTask, Changed: s.TaskWorktrees.PublishCatalogChange,
 	}
 }
 
@@ -79,7 +79,7 @@ func (e *Endpoint) RecoverCommands(ctx context.Context) error {
 	return e.idempotency.Recover(ctx, e.target.taskWrites(), lost)
 }
 
-func (s *Handler) registerTask(ctx context.Context, payload []byte) (changed bool, err error) {
+func (s *handler) registerTask(ctx context.Context, payload []byte) (changed bool, err error) {
 	var outcome storedOutcome
 	if err := decodeStoredJSON(payload, &outcome); err != nil {
 		return false, err
@@ -92,17 +92,17 @@ func (s *Handler) registerTask(ctx context.Context, payload []byte) (changed boo
 		return false, err
 	}
 	if task.Available {
-		err = s.taskWorktrees.Register(ctx, task.ID, task.WorkspaceID)
+		err = s.TaskWorktrees.Register(ctx, task.ID, task.WorkspaceID)
 	}
 	return true, err
 }
 
-func (s *Handler) createTaskWorktree(ctx context.Context, in protocol.CreateTaskRequest, commit operation.CommitPlan) error {
-	source, err := s.workspaceDiscovery.Require(ctx, in.SourceID)
+func (s *handler) createTaskWorktree(ctx context.Context, in protocol.CreateTaskRequest, commit operation.CommitPlan) error {
+	source, err := s.WorkspaceDiscovery.Require(ctx, in.SourceID)
 	if err != nil {
 		return comparisonError(err)
 	}
-	return s.taskWorktrees.Create(ctx, source.Path(), in.Base, in.Setup, func(ctx context.Context, plan []byte) error {
+	return s.TaskWorktrees.Create(ctx, source.Path(), in.Base, in.Setup, func(ctx context.Context, plan []byte) error {
 		if err := s.checkCheckoutRevision(ctx, in.SourceID, in.Revision); err != nil {
 			return err
 		}
@@ -110,13 +110,13 @@ func (s *Handler) createTaskWorktree(ctx context.Context, in protocol.CreateTask
 	})
 }
 
-func (s *Handler) ListTasks(ctx context.Context, in protocol.ListTasksRequest) (*protocol.TreeCatalog, error) {
+func (s *handler) ListTasks(ctx context.Context, in protocol.ListTasksRequest) (*protocol.TreeCatalog, error) {
 	size, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
 	filter := workspace.TaskFilter{SourceID: in.SourceID, WorkspaceID: in.WorkspaceID, TaskID: in.TaskID}
-	catalog, err := s.taskWorktrees.List(ctx, filter)
+	catalog, err := s.TaskWorktrees.List(ctx, filter)
 	if err != nil {
 		return nil, taskWorktreeError(err)
 	}
@@ -170,8 +170,8 @@ type handoffIntent struct {
 	Revision, Digest string
 }
 
-func (s *Handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (*protocol.Handoff, error) {
-	result, err := s.taskWorktrees.Preview(ctx, in.TaskID, in.Version)
+func (s *handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (*protocol.Handoff, error) {
+	result, err := s.TaskWorktrees.Preview(ctx, in.TaskID, in.Version)
 	if err != nil {
 		return nil, taskWorktreeError(err)
 	}
@@ -194,7 +194,7 @@ func (s *Handler) PreviewTaskHandoff(ctx context.Context, in protocol.TaskKey) (
 	return &protocol.Handoff{Preview: preview, Task: presentTask(result.Worktree), Target: *checkout, Digest: result.Digest, Patch: patch}, nil
 }
 
-func (s *Handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffRequest, commit operation.CommitPlan) error {
+func (s *handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffRequest, commit operation.CommitPlan) error {
 	var intent handoffIntent
 	if err := s.inspectPreview(ctx, TaskWorktreesApply, in.Preview, &intent); err != nil {
 		return err
@@ -209,11 +209,11 @@ func (s *Handler) applyWorktreeHandoff(ctx context.Context, in protocol.HandoffR
 	if err != nil {
 		return err
 	}
-	return s.taskWorktrees.ApplyHandoff(ctx, intent.Key.TaskID, intent.Key.Version, in.Digest, commit)
+	return s.TaskWorktrees.ApplyHandoff(ctx, intent.Key.TaskID, intent.Key.Version, in.Digest, commit)
 }
 
-func (s *Handler) releaseTaskWorktree(ctx context.Context, in protocol.TaskKey, commit operation.CommitPlan) error {
-	return s.taskWorktrees.Release(ctx, in.TaskID, in.Version, commit)
+func (s *handler) releaseTaskWorktree(ctx context.Context, in protocol.TaskKey, commit operation.CommitPlan) error {
+	return s.TaskWorktrees.Release(ctx, in.TaskID, in.Version, commit)
 }
 
 var taskStates = wireVocabulary[workspace.TaskState, protocol.TreeState]{

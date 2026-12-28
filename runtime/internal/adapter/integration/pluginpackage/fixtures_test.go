@@ -139,7 +139,7 @@ func testReleases(t *testing.T) *Releases {
 	})
 	content, err := distribution.Open(distribution.Config{
 		Directory: filepath.Join(directory, "releases"),
-		Admission: db.Admission,
+		Admission: db.Frame().Admission(),
 		Trust:     func(context.Context, distribution.Source, distribution.Release) error { return nil },
 		Retained:  func(context.Context, framevalue.Digest) (bool, error) { return false, nil },
 	})

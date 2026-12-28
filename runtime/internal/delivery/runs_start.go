@@ -34,7 +34,7 @@ func startAdmission(evidence operation.CommandEvidence) (*protocol.Started, erro
 	}, nil
 }
 
-func (s *Handler) admitStart(ctx context.Context, in protocol.StartRunRequest, intent runs.CommandIdentity) error {
+func (s *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, intent runs.CommandIdentity) error {
 	command := runs.StartCommand{Acceptance: &intent}
 	switch target := in.Target; target.Kind {
 	case protocol.StartNew:
@@ -51,7 +51,7 @@ func (s *Handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 		if err != nil {
 			return err
 		}
-		info, err := s.sessions.Info(ctx, id)
+		info, err := s.Sessions.Info(ctx, id)
 		if err != nil {
 			return wireSessionErr(err)
 		}
@@ -98,7 +98,7 @@ func (s *Handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 			return err
 		}
 	}
-	if _, err := s.runOpenings.Start(opening, command); err != nil {
+	if _, err := s.RunOpenings.Start(opening, command); err != nil {
 		return wireRunStartErr(err)
 	}
 	return nil
@@ -146,7 +146,7 @@ func bindTrigger(command *runs.StartCommand, trigger protocol.Trigger) error {
 	return nil
 }
 
-func (s *Handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlock) ([]transcript.ContentBlock, error) {
+func (s *handler) decodeRunInput(ctx context.Context, blocks []protocol.InputBlock) ([]transcript.ContentBlock, error) {
 	input := make([]transcript.ContentBlock, len(blocks))
 	var bytes int64
 	for i, block := range blocks {

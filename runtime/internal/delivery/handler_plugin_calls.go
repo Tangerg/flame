@@ -30,19 +30,19 @@ type pluginCallUseCases interface {
 	Replay(plugin.CommandRecord) plugins.Call
 }
 
-func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginContractRequest) (*protocol.ContractDoc, error) {
+func (s *handler) GetPluginContract(ctx context.Context, in protocol.GetPluginContractRequest) (*protocol.ContractDoc, error) {
 	source, err := parseContributionSource(in.Source)
 	if err != nil {
 		return nil, err
 	}
-	contract, err := s.plugins.Contract(ctx, source)
+	contract, err := s.Plugins.Contract(ctx, source)
 	if err != nil {
 		return nil, bindingError(err, protocol.ErrContractInvalid)
 	}
 	reason := ""
 	if !allowsProfessionalCalls(ctx) || !componentAllowsSource(ctx, in.Source) {
 		reason = protocol.ErrAudienceForbidden.Code()
-	} else if err := s.plugins.CheckActive(ctx, source); err != nil {
+	} else if err := s.Plugins.CheckActive(ctx, source); err != nil {
 		switch {
 		case errors.Is(err, plugin.ErrNotFound), errors.Is(err, plugin.ErrStale):
 			reason = protocol.ErrSourceChanged.Code()
@@ -77,8 +77,8 @@ func (s *Handler) GetPluginContract(ctx context.Context, in protocol.GetPluginCo
 	return doc, nil
 }
 
-func (s *Handler) pluginMethod(contract *plugincontract.Capability, method frame.Method) protocol.PluginMethod {
-	audience := s.pluginCalls.Audience(contract.Config().Reference, method)
+func (s *handler) pluginMethod(contract *plugincontract.Capability, method frame.Method) protocol.PluginMethod {
+	audience := s.PluginCalls.Audience(contract.Config().Reference, method)
 	op := protocol.PluginMethod{Name: method.Name(), Kind: string(method.Kind()), Target: method.Target(), Delivery: "single", Resume: "none", Audience: string(audience)}
 	if method.Streaming() {
 		op.Delivery = "stream"
@@ -107,7 +107,7 @@ func describePluginOperation(declaration protocol.PluginMethod, source protocol.
 	return op, nil
 }
 
-func (s *Handler) resolvePlugin(ctx context.Context, meta MethodMeta, in protocol.CallPluginRequest, recorded *plugin.Command) (*Method, error) {
+func (s *handler) resolvePlugin(ctx context.Context, meta MethodMeta, in protocol.CallPluginRequest, recorded *plugin.Command) (*Method, error) {
 	delivery := plugins.Unary
 	if meta.Kind() == KindStream {
 		delivery = plugins.Streaming
@@ -127,16 +127,16 @@ func (s *Handler) resolvePlugin(ctx context.Context, meta MethodMeta, in protoco
 	return &Method{Meta: meta, plugin: call}, nil
 }
 
-func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginRequest, delivery plugins.Delivery, recorded *plugin.Command) (plugins.Call, error) {
+func (s *handler) preparePlugin(ctx context.Context, in protocol.CallPluginRequest, delivery plugins.Delivery, recorded *plugin.Command) (plugins.Call, error) {
 	if recorded != nil {
 		// The release that accepted the command may be gone.
-		return s.pluginCalls.Replay(recorded.Snapshot()), nil
+		return s.PluginCalls.Replay(recorded.Snapshot()), nil
 	}
 	source, err := parseContributionSource(in.Source)
 	if err != nil {
 		return nil, err
 	}
-	contract, err := s.plugins.Contract(ctx, source)
+	contract, err := s.Plugins.Contract(ctx, source)
 	if err != nil {
 		return nil, wirePluginError(err)
 	}
@@ -144,7 +144,7 @@ func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginReque
 	if !ok {
 		return nil, protocol.ErrOperationUnknown
 	}
-	if s.pluginCalls.Audience(contract.Config().Reference, method) == plugins.Professional {
+	if s.PluginCalls.Audience(contract.Config().Reference, method) == plugins.Professional {
 		budget, err := pluginBudget(in.Source, method)
 		if err != nil {
 			return nil, err
@@ -158,7 +158,7 @@ func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginReque
 		return nil, protocol.InvalidParameters(err)
 	}
 	request := plugins.CallRequest{Installation: source.Installation, Digest: source.Release, Contribution: source.Contribution, Contract: contract, Method: in.Operation, Target: in.Target, Input: input}
-	call, err := s.pluginCalls.Prepare(ctx, request, delivery)
+	call, err := s.PluginCalls.Prepare(ctx, request, delivery)
 	if err != nil {
 		return nil, wirePluginError(err)
 	}
@@ -261,7 +261,7 @@ func invokeUnaryPlugin(opened plugins.OpenedCall, target protocol.InvocationTarg
 // Keep cancellation attached through admission. Once the original dispatch
 // is durable, its lifetime belongs to Runtime, independently of HTTP delivery.
 func (e *Endpoint) invokePluginCommand(ctx context.Context, call plugins.Call, target protocol.InvocationTarget, wait time.Duration) rawResult {
-	if sending := e.store.ActiveDispatch(operation.Identity(ctx)); sending != nil {
+	if sending := e.target.Store.ActiveDispatch(operation.Identity(ctx)); sending != nil {
 		if _, sent := awaitDispatch(ctx, wait, sending); !sent {
 			return rawResult{err: protocol.ErrCommandProcessing}
 		}
@@ -297,19 +297,19 @@ func (e *Endpoint) invokePluginCommand(ctx context.Context, call plugins.Call, t
 	return rawResult{err: protocol.ErrCommandProcessing}
 }
 
-func (s *Handler) commitInvalidation(ctx context.Context, in protocol.InvalidateContributionRequest, outcome atomicOutcome) error {
+func (s *handler) commitInvalidation(ctx context.Context, in protocol.InvalidateContributionRequest, outcome atomicOutcome) error {
 	source, err := parseContributionSource(in.Source)
 	if err != nil {
 		return err
 	}
-	err = s.pluginCalls.Invalidate(ctx, source, outcome.acknowledgement())
+	err = s.PluginCalls.Invalidate(ctx, source, outcome.acknowledgement())
 	if errors.Is(err, plugin.ErrStale) {
 		return protocol.ErrBindingStale
 	}
 	return wirePluginError(err)
 }
 
-func (s *Handler) authorizePluginTarget(ctx context.Context, target framecall.Target) error {
+func (s *handler) authorizePluginTarget(ctx context.Context, target framecall.Target) error {
 	if target.Scope == extension.ScopeCall || target.Validate() != nil {
 		return protocol.ErrTargetInvalid
 	}
@@ -321,7 +321,7 @@ func (s *Handler) authorizePluginTarget(ctx context.Context, target framecall.Ta
 		if err != nil {
 			return protocol.ErrTargetInvalid
 		}
-		if _, err := s.sessions.Info(ctx, session); err != nil {
+		if _, err := s.Sessions.Info(ctx, session); err != nil {
 			if errors.Is(wireSessionErr(err), protocol.ErrNotFound) {
 				return protocol.ErrTargetInvalid
 			}

@@ -43,7 +43,7 @@ func TestSessionSnapshotReopensHistoryWithinAnItemWindow(t *testing.T) {
 		awaitBoundary(t, events, "long session turn")
 		completedRuns = append(completedRuns, started.RunID)
 	}
-	client := connectRuntimeHTTP(t, host, api, 16<<10)
+	client := connectRuntimeHTTP(t, host, 16<<10)
 	const itemBudget = 8 << 10
 	window := protocol.ItemReadWindow{ItemBytes: new(itemBudget)}
 	read := protocol.GetSessionSnapshotRequest{SessionID: session.ID, IncludeChildren: new(false), ItemReadWindow: window}

@@ -35,7 +35,7 @@ func TestWorkspaceGitDiffKeepsOtherFilesWhenPatchTextHasLegacyEncoding(t *testin
 	cfg := testRuntimeConfig(t)
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
-	client := connectRuntimeHTTP(t, r.Instance, r.api, 0)
+	client := connectRuntimeHTTP(t, r.Instance, 0)
 	request := protocol.GetDiffRequest{WorkspaceID: testWorkspaceID(t, r.api, source), Mode: protocol.CompareAll, Format: protocol.DiffFormatRows}
 	rows, err := client.GetDiff(t.Context(), request)
 	if err != nil || len(rows.Files) != 2 {

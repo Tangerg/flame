@@ -80,13 +80,7 @@ func poMCPOpenWithHostFault(t *testing.T, cfg assemblyConfig, decorate func(host
 	host := assembleTestRuntime(t, cfg)
 	r := &poMCPRuntime{t: t, Instance: host}
 	t.Cleanup(r.close)
-	api, err := pluginProtocolHandler(host, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := host.bindEndpoint(api.handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
-		t.Fatal(err)
-	}
+	api := bindTestEndpoint(t, host)
 	r.api = api
 	if err := host.application.hostUnits.Publish(decorate(host.Endpoint()), host.application.publishedServices...); err != nil {
 		t.Fatal(err)

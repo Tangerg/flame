@@ -5,24 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sync"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
-	framehost "github.com/Tangerg/frame/runtime/host"
 	"github.com/Tangerg/frame/runtime/sqlite"
 )
 
 type Bundle struct {
-	db                *database
-	Frame             sqlite.Store
-	Admission         framehost.Admission
-	PluginUses        sqlite.Owner
-	closeOnce         sync.Once
-	closeErr          error
-	validateDirectory func() error
+	db *database
 
 	DataDirectory          string
 	Transactor             Transactor
@@ -89,40 +81,31 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 	if chmodErr := os.Chmod(config.DataDirectory, filesystem.PrivateDirectoryMode); chmodErr != nil {
 		return nil, fmt.Errorf("persistence: protect data directory %q: %w", config.DataDirectory, chmodErr)
 	}
-	store, admission, installations, err := openFrameworkDatabase(ctx, dataDirectory.DatabasePath())
+	db, installations, err := openFrameworkDatabase(ctx, dataDirectory.DatabasePath(), config.ValidateDirectory)
 	if err != nil {
 		return nil, fmt.Errorf("persistence: open %s: %w", dataDirectory.DatabasePath(), err)
 	}
-	db := installations.db
 	receipts, err := openIdempotencyStore(ctx, db)
 	if err != nil {
-		return nil, errors.Join(err, store.Close())
-	}
-	uses, err := store.Owner(flameOwner)
-	if err != nil {
-		return nil, errors.Join(err, store.Close())
+		return nil, errors.Join(err, db.store.Close())
 	}
 	bundle := &Bundle{
-		Frame: store, Admission: admission, PluginUses: uses,
-		validateDirectory: config.ValidateDirectory,
-		db:                db,
-		DataDirectory:     config.DataDirectory,
+		db:            db,
+		DataDirectory: config.DataDirectory,
 		Transactor: func(ctx context.Context, fn func(context.Context) error) error {
-			if err := config.ValidateDirectory(); err != nil {
+			if err := db.validateDirectory(); err != nil {
 				return err
 			}
 			return db.write(ctx, fn)
 		},
-		ReadSnapshot: func(ctx context.Context, read func(context.Context) error) error {
-			return db.read(ctx, read)
-		},
+		ReadSnapshot:          db.read,
 		Sessions:              newSessionStore(db),
 		Projects:              &ProjectStore{db: db},
 		Runs:                  newRunStore(db),
 		CommandAcceptances:    newCommandAcceptanceStore(db),
 		WorkspaceMutations:    &WorkspaceMutationStore{db: db, receipts: receipts},
 		ResourceRetirements:   newResourceRetirementStore(db),
-		ExecutorCheckpoints:   newExecutorCheckpointStore(db, admission),
+		ExecutorCheckpoints:   &ExecutorCheckpointStore{db: db},
 		Interrupts:            newInterruptStore(db),
 		Transcript:            newTranscriptStore(db),
 		Annotations:           &annotationStore{db: db},
@@ -153,19 +136,9 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 	return bundle, nil
 }
 
-func (b *Bundle) ValidateDirectory() error { return b.validateDirectory() }
+func (b *Bundle) Frame() sqlite.Store { return b.db.store }
 
-func (b *Bundle) Close() error {
-	if b == nil {
-		return nil
-	}
-	b.closeOnce.Do(func() {
-		if b.Frame.Valid() {
-			b.closeErr = b.Frame.Close()
-		}
-	})
-	return b.closeErr
-}
+func (b *Bundle) Close() error { return b.db.store.Close() }
 
 func (b *Bundle) MCPAuthorization() *mcpAuthorizationStore {
 	return newMCPAuthorizationStore(b.db)

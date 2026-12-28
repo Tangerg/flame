@@ -10,7 +10,7 @@ import (
 
 // Freeze only the identities and their order. A later page must still use
 // the current authorized projection and skip entries that left the catalog.
-func catalogPage[T any](ctx context.Context, s *Handler, rows []T, method Name, q protocol.PageQuery, filters any, key func(T) string) (*protocol.Page[T], error) {
+func catalogPage[T any](ctx context.Context, s *handler, rows []T, method Name, q protocol.PageQuery, filters any, key func(T) string) (*protocol.Page[T], error) {
 	size, err := pagination.PageSize(q.Limit)
 	if err != nil {
 		return nil, wirePageError(err)

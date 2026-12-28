@@ -16,7 +16,7 @@ func TestRootCancellationWhileAChildReservesItsStart(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	model := cancelTreeScript{childEntered: make(chan string, 2)}
 	stores, reserving, releaseReservation := holdCommitReply(t, home, "AFTER INSERT ON child_run_start_reservations")
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	defer releaseReservation()
 	ctx := t.Context()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
@@ -53,7 +53,7 @@ func TestListedChildAcceptsCancellationBeforeItsStartReply(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	stores, committed, release := holdCommitReply(t, home, "AFTER INSERT ON runs WHEN NEW.parent_run_id != ''")
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, cancelableActiveChildModel(make(chan struct{}))), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, cancelableActiveChildModel(make(chan struct{}))))
 	defer release()
 	ctx := t.Context()
 	child := startCancelableActiveChild(t, ctx, api, committed, home)

@@ -459,7 +459,7 @@ func TestCommittedResourceRetirementCrashRecovery(t *testing.T) {
 			if _, pending, err := stores.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || !pending {
 				t.Fatalf("crash lost responsibility: %t, %v", pending, err)
 			}
-			buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("recovered")), filepath.Join(root, "project"))
+			buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("recovered")))
 			if _, pending, err := stores.ResourceRetirements.Lookup(t.Context(), testsupport.MustSessionID("ses_retirement")); err != nil || pending {
 				t.Fatalf("startup retained responsibility: %t, %v", pending, err)
 			}

@@ -10,8 +10,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/runtime/internal/keylock"
-
-	"github.com/samber/lo"
 )
 
 var (
@@ -80,12 +78,7 @@ func (a ReplayAdmission) check(ctx context.Context) error {
 }
 
 type ReplayStore interface {
-	// Publishing staged bytes and recording their receipt share a transaction.
-	ContentStore
-	CommandReader
-	CommandsChanged()
-	TrackDispatch(string) func()
-	StoreIdentity() StoreIdentity
+	InspectCommand(context.Context, string) (CommandEvidence, bool, error)
 	Lookup(context.Context, string, string) (ReplayRecord, bool, error)
 	Pending(context.Context, SettlementOwner) ([]ReplayRecord, error)
 	Transact(context.Context, func(context.Context) error) error
@@ -100,11 +93,8 @@ type Replay struct {
 	inFlight *keylock.Set
 }
 
-func NewReplay(store ReplayStore) (*Replay, error) {
-	if lo.IsNil(store) {
-		return nil, errors.New("idempotency: durable store is required")
-	}
-	return &Replay{store: store, inFlight: keylock.NewSet()}, nil
+func NewReplay(store ReplayStore) *Replay {
+	return &Replay{store: store, inFlight: keylock.NewSet()}
 }
 
 // Serialize protects the handoff to the durable owner. The wait budget only

@@ -23,12 +23,12 @@ func wireProjectErr(err error) error {
 	}
 }
 
-func (s *Handler) ListProjects(ctx context.Context, in protocol.ListProjectsRequest) (*protocol.Page[protocol.Project], error) {
+func (s *handler) ListProjects(ctx context.Context, in protocol.ListProjectsRequest) (*protocol.Page[protocol.Project], error) {
 	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.projects.ListPage(ctx, in.Archived, in.Search, position, limit)
+	page, err := s.Projects.ListPage(ctx, in.Archived, in.Search, position, limit)
 	if err != nil {
 		return nil, wirePageError(err)
 	}
@@ -39,23 +39,23 @@ func (s *Handler) ListProjects(ctx context.Context, in protocol.ListProjectsRequ
 	return protocol.NewPageWithCursor(data, s.pageCursor(ctx, page.NextCursor)), nil
 }
 
-func (s *Handler) GetProject(ctx context.Context, in protocol.GetProjectRequest) (*protocol.Project, error) {
+func (s *handler) GetProject(ctx context.Context, in protocol.GetProjectRequest) (*protocol.Project, error) {
 	id, err := wireIdentity("projectId", in.ProjectID, identity.ParseProject)
 	if err != nil {
 		return nil, err
 	}
-	value, err := s.projects.Get(ctx, id)
+	value, err := s.Projects.Get(ctx, id)
 	if err != nil {
 		return nil, wireProjectErr(err)
 	}
 	return presentProject(value), nil
 }
 
-func (s *Handler) commitCreateProject(ctx context.Context, in protocol.CreateProjectRequest, outcome atomicOutcome) error {
-	return wireProjectErr(s.projects.Create(ctx, in.Name, in.Instructions, outcome.project()))
+func (s *handler) commitCreateProject(ctx context.Context, in protocol.CreateProjectRequest, outcome atomicOutcome) error {
+	return wireProjectErr(s.Projects.Create(ctx, in.Name, in.Instructions, outcome.project()))
 }
 
-func (s *Handler) commitUpdateProject(ctx context.Context, in protocol.UpdateProjectRequest, outcome atomicOutcome) error {
+func (s *handler) commitUpdateProject(ctx context.Context, in protocol.UpdateProjectRequest, outcome atomicOutcome) error {
 	id, err := wireIdentity("projectId", in.ProjectID, identity.ParseProject)
 	if err != nil {
 		return err
@@ -64,7 +64,7 @@ func (s *Handler) commitUpdateProject(ctx context.Context, in protocol.UpdatePro
 	if err != nil || strconv.FormatUint(revision, 10) != in.Version {
 		return protocol.ErrVersionConflict
 	}
-	return wireProjectErr(s.projects.Update(ctx, id, revision, project.Patch{
+	return wireProjectErr(s.Projects.Update(ctx, id, revision, project.Patch{
 		Name: in.Name, Instructions: in.Instructions, Archived: in.Archived,
 	}, outcome.project()))
 }

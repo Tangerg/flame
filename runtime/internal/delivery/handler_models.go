@@ -30,12 +30,12 @@ func selectionFromWire(value protocol.SessionModel) (flamemodel.Selection, error
 	return selection, nil
 }
 
-func (s *Handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.Page[protocol.ModelInfo], error) {
-	models, err := s.models.ListModels(ctx, in.Provider)
+func (s *handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.Page[protocol.ModelInfo], error) {
+	models, err := s.Models.ListModels(ctx, in.Provider)
 	if err != nil {
 		return nil, mapModelError(err)
 	}
-	selected := s.sessions.DefaultModelSelection()
+	selected := s.Sessions.DefaultModelSelection()
 	out := make([]protocol.ModelInfo, 0, len(models.Models))
 	search := strings.ToLower(in.Search)
 	for _, model := range models.Models {
@@ -67,15 +67,15 @@ func supports(c protocol.ModelCapabilities, capability string) bool {
 	}
 }
 
-func (s *Handler) GetModelRole(ctx context.Context, in protocol.GetModelRoleRequest) (*protocol.RoleModel, error) {
-	setting, err := s.models.Role(ctx, modelapp.RoleKind(in.Role))
+func (s *handler) GetModelRole(ctx context.Context, in protocol.GetModelRoleRequest) (*protocol.RoleModel, error) {
+	setting, err := s.Models.Role(ctx, modelapp.RoleKind(in.Role))
 	if err != nil {
 		return nil, mapModelError(err)
 	}
 	return presentModelRole(in.Role, setting), nil
 }
 
-func (s *Handler) commitModelRole(ctx context.Context, in protocol.RoleModel, outcome atomicOutcome) error {
+func (s *handler) commitModelRole(ctx context.Context, in protocol.RoleModel, outcome atomicOutcome) error {
 	next := modelref.RoleSetting{Version: in.Version}
 	if in.Model != nil {
 		role, err := selectionFromWire(*in.Model)
@@ -90,7 +90,7 @@ func (s *Handler) commitModelRole(ctx context.Context, in protocol.RoleModel, ou
 	reply := atomicReply(outcome.complete, func(setting modelref.RoleSetting) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentModelRole(in.Role, setting))
 	})
-	err := s.models.SetRole(ctx, modelapp.RoleKind(in.Role), next, reply)
+	err := s.Models.SetRole(ctx, modelapp.RoleKind(in.Role), next, reply)
 	if unavailable := modelSelectionProblem(err); unavailable != nil {
 		return unavailable
 	}

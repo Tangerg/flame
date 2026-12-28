@@ -12,7 +12,7 @@ import (
 
 // Applications own sort positions and filters. A position can cross the
 // delivery boundary only under the issuing store generation and principal.
-func (s *Handler) pageCursor(ctx context.Context, position string) string {
+func (s *handler) pageCursor(ctx context.Context, position string) string {
 	if position == "" {
 		return ""
 	}
@@ -20,7 +20,7 @@ func (s *Handler) pageCursor(ctx context.Context, position string) string {
 	return position + "." + base64.RawURLEncoding.EncodeToString(signature)
 }
 
-func (s *Handler) pagePosition(ctx context.Context, cursor string) (string, error) {
+func (s *handler) pagePosition(ctx context.Context, cursor string) (string, error) {
 	if cursor == "" {
 		return "", nil
 	}
@@ -31,7 +31,7 @@ func (s *Handler) pagePosition(ctx context.Context, cursor string) (string, erro
 	return position, nil
 }
 
-func (s *Handler) pageRequest(ctx context.Context, query protocol.PageQuery) (int, string, error) {
+func (s *handler) pageRequest(ctx context.Context, query protocol.PageQuery) (int, string, error) {
 	size, err := pagination.PageSize(query.Limit)
 	if err != nil {
 		return 0, "", wirePageError(err)

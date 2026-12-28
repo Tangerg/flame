@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"reflect"
@@ -10,9 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/config"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -29,7 +28,7 @@ func openProtocolRuntime(t *testing.T, model chat.Model) (*Instance, *protocolFi
 	t.Helper()
 	stores := openProtocolStores(t)
 	cfg := protocolRuntimeConfig(t, stores, model)
-	host, api := buildProtocolRuntime(t, cfg, stores.DataDirectory)
+	host, api := buildProtocolRuntime(t, cfg)
 	return host, api, stores
 }
 
@@ -78,54 +77,42 @@ func protocolHostConfig(t *testing.T, stores *persistence.Bundle, providers mode
 	return cfg
 }
 
-func buildProtocolRuntime(t *testing.T, cfg assemblyConfig, cwd string) (*Instance, *protocolFixture) {
+func buildProtocolRuntime(t *testing.T, cfg assemblyConfig) (*Instance, *protocolFixture) {
 	t.Helper()
 	host := assembleTestRuntime(t, cfg)
-	api, err := protocolHandler(host, cwd)
-	if err != nil {
-		t.Fatalf("build protocol server: %v; close: %v", err, host.Close())
-	}
-	startTestRuntime(t, host, api, cfg.stores)
+	return host, serveProtocolRuntime(t, host)
+}
+
+func serveProtocolRuntime(t *testing.T, host *Instance) *protocolFixture {
+	t.Helper()
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Errorf("close protocol runtime: %v", err)
 		}
 	})
-	return host, api
+	return startTestRuntime(t, host)
 }
 
-func startTestRuntime(t *testing.T, host *Instance, api *protocolFixture, stores *persistence.Bundle) {
+const testBuild = "0.0.0-test"
+
+func bindTestEndpoint(t *testing.T, host *Instance) *protocolFixture {
 	t.Helper()
-	if err := startTestRuntimeWithReplayStore(t, host, api, stores, stores.Idempotency); err != nil {
-		t.Fatalf("recover uncertain executions: %v; close: %v", err, host.Close())
+	if err := host.bindEndpoint(testBuild); err != nil {
+		t.Fatalf("bind Runtime endpoint: %v; close: %v", err, host.Close())
 	}
+	return &protocolFixture{host: host}
 }
 
-type commandReservationGate struct {
-	operation.ReplayStore
-	key      string
-	reserved chan<- struct{}
-	proceed  <-chan struct{}
-}
-
-func (g commandReservationGate) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner, settlement []byte) (operation.ReplayRecord, bool, error) {
-	record, claimed, err := g.ReplayStore.Claim(ctx, claim, owner, settlement)
-	if err == nil && claimed && claim.Key == g.key {
-		close(g.reserved)
-		<-g.proceed
-	}
-	return record, claimed, err
-}
-
-func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *protocolFixture, stores *persistence.Bundle, replayStore operation.ReplayStore) error {
+func startTestRuntime(t *testing.T, host *Instance) *protocolFixture {
 	t.Helper()
-	if err := host.bindEndpoint(api.handler, replayStore, stores.ValidateDirectory); err != nil {
-		t.Fatalf("construct Runtime endpoint: %v; close: %v", err, host.Close())
-	}
+	api := bindTestEndpoint(t, host)
 	if err := host.publishHostServices(); err != nil {
 		t.Fatalf("publish host services: %v; close: %v", err, host.Close())
 	}
-	return host.recoverExecutions(t.Context())
+	if err := host.recoverExecutions(t.Context()); err != nil {
+		t.Fatalf("recover uncertain executions: %v; close: %v", err, host.Close())
+	}
+	return api
 }
 
 func assembleTestRuntime(t *testing.T, cfg assemblyConfig) *Instance {
@@ -150,16 +137,6 @@ func assembleTestRuntimeWithFramework(t *testing.T, cfg assemblyConfig) (*Instan
 	return host, framework
 }
 
-func protocolHandler(host *Instance, cwd string) (*protocolFixture, error) {
-	handler, err := host.application.newDeliveryHandler(protocol.ServerInfo{
-		Build: "0.0.0-test", InstanceID: delivery.NewInstanceID(),
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &protocolFixture{handler: handler, host: host}, nil
-}
-
 func waitForSignal(t *testing.T, signal <-chan struct{}, phase string) {
 	t.Helper()
 	select {
@@ -181,15 +158,10 @@ func requireRestoredSession(t *testing.T, ctx context.Context, api *protocolFixt
 	}
 }
 
-func connectRuntimeHTTP(t *testing.T, host *Instance, api *protocolFixture, limit int, roots ...string) *runtimeclient.Client {
+func runtimeHTTPHandler(t *testing.T, host *Instance, roots ...string) http.Handler {
 	t.Helper()
-	discovery, err := api.query[*protocol.DiscoverResponse](t.Context(), "runtime.describe", struct{}{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	const token = "runtime-http-test-token"
 	server, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(), Addr: "127.0.0.1:0", ServerInfo: discovery.ServerInfo, LocalToken: token, WorkspaceRoots: roots,
+		Endpoint: host.Endpoint(), PluginControl: host.PluginControl(), Addr: "127.0.0.1:0", LocalToken: testRuntimeHTTPToken, WorkspaceRoots: roots,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -199,9 +171,28 @@ func connectRuntimeHTTP(t *testing.T, host *Instance, api *protocolFixture, limi
 			t.Error(err)
 		}
 	})
-	remote := httptest.NewServer(server.Handler())
+	return server.Handler()
+}
+
+const testRuntimeHTTPToken = "runtime-http-test-token"
+
+func serveRuntimeHTTP(t *testing.T, handler http.Handler) runtimeclient.RemoteConfig {
+	t.Helper()
+	remote := httptest.NewServer(handler)
 	t.Cleanup(remote.Close)
-	client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: token, MaxMessageBytes: limit})
+	return runtimeclient.RemoteConfig{Endpoint: remote.URL, Token: testRuntimeHTTPToken}
+}
+
+func connectRuntimeHTTP(t *testing.T, host *Instance, limit int, roots ...string) *runtimeclient.Client {
+	t.Helper()
+	return connectHTTPHandler(t, runtimeHTTPHandler(t, host, roots...), limit)
+}
+
+func connectHTTPHandler(t *testing.T, handler http.Handler, limit int) *runtimeclient.Client {
+	t.Helper()
+	cfg := serveRuntimeHTTP(t, handler)
+	cfg.MaxMessageBytes = limit
+	client, err := runtimeclient.Connect(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

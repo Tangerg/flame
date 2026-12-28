@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -122,20 +123,17 @@ func TestDataDirectoryRejectsAReplacementWhileLeased(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	cfg := testRuntimeConfig(t)
-	host := assembleTestRuntime(t, cfg)
+	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: owner.directory, ValidateDirectory: owner.validate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := assembleTestRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("unused")))
 	defer func() {
 		if err := host.Close(); err != nil {
 			t.Error(err)
 		}
 	}()
-	api, err := pluginProtocolHandler(host, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := host.bindEndpoint(api.handler, cfg.stores.Idempotency, owner.validate); err != nil {
-		t.Fatal(err)
-	}
+	bindTestEndpoint(t, host)
 	endpoint := host.Endpoint()
 	ctx := t.Context()
 	if err := endpoint.CheckAdmission(ctx); err != nil {

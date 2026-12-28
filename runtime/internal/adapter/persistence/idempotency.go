@@ -31,6 +31,8 @@ type idempotencyStore struct {
 	actionKey     [32]byte
 }
 
+func (i *idempotencyStore) ValidateStorage() error { return i.db.validateDirectory() }
+
 func (i *idempotencyStore) ActionKey() [32]byte { return i.actionKey }
 
 func (i *idempotencyStore) StoreIdentity() operation.StoreIdentity { return i.identity }
@@ -45,7 +47,7 @@ func openIdempotencyStore(ctx context.Context, db *database) (*idempotencyStore,
 		if err := store.Validate(); err != nil {
 			return nil, fmt.Errorf("sqlite: invalid store identity: %w", err)
 		}
-		if len(key) != 32 {
+		if len(key) != 32 || [32]byte(key) == [32]byte{} {
 			return nil, errors.New("sqlite: invalid action signing key")
 		}
 		return &idempotencyStore{db: db, identity: store, actionKey: [32]byte(key), earlierExpiry: make(chan struct{}, 1)}, nil

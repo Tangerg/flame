@@ -32,13 +32,7 @@ func TestStartupRecoveryLeavesALiveModelCallOpen(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	api, err := protocolHandler(host, cfg.defaultWorkspacePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := host.bindEndpoint(api.handler, cfg.stores.Idempotency, cfg.stores.ValidateDirectory); err != nil {
-		t.Fatal(err)
-	}
+	api := bindTestEndpoint(t, host)
 	if err := host.publishHostServices(); err != nil {
 		t.Fatal(err)
 	}

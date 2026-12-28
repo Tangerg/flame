@@ -21,24 +21,24 @@ func registerWorkspace(registry *Registry) {
 	registry.query(MethodMeta{
 		Name: WorkspacesResolve, GoName: "ResolveWorkspace",
 		Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrPathForbidden},
-	}, (*Handler).ResolveWorkspace)
+	}, (*handler).ResolveWorkspace)
 
 	registry.query(MethodMeta{Name: workspacesList, GoName: "ListWorkspaces"},
-		(*Handler).ListWorkspaces)
+		(*handler).ListWorkspaces)
 
 	registry.nullableQuery(MethodMeta{Name: WorkspaceCheckoutGet, GoName: "GetWorkspaceCheckout",
 		Errors:          []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable},
-		CapabilityRules: requires(protocol.FeatureGit)}, (*Handler).GetWorkspaceCheckout)
+		CapabilityRules: requires(protocol.FeatureGit)}, (*handler).GetWorkspaceCheckout)
 	registry.query(MethodMeta{Name: WorkspaceChangesList, GoName: "ListChanges",
 		Errors:          []protocol.ProblemKind{protocol.ErrVcsUnavailable, protocol.ErrWorkspaceChanged},
-		CapabilityRules: requires(protocol.FeatureGit)}, (*Handler).ListChanges)
+		CapabilityRules: requires(protocol.FeatureGit)}, (*handler).ListChanges)
 	registry.query(MethodMeta{Name: WorkspaceDiffGet, GoName: "GetDiff",
 		Errors:          []protocol.ProblemKind{protocol.ErrVcsUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrChangeInvalid},
-		CapabilityRules: requires(protocol.FeatureGit)}, (*Handler).GetDiff)
+		CapabilityRules: requires(protocol.FeatureGit)}, (*handler).GetDiff)
 
 	fileErrors := []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrWorkspaceUnavailable, protocol.ErrWorkspaceChanged, protocol.ErrPathForbidden}
-	registry.query(MethodMeta{Name: workspaceFilesSearch, GoName: "SearchFiles", Errors: fileErrors}, (*Handler).SearchFiles)
-	registry.query(MethodMeta{Name: workspaceFilesList, GoName: "ListFiles", Errors: fileErrors}, (*Handler).ListFiles)
-	registry.query(MethodMeta{Name: workspaceFilesPaths, GoName: "ListFilePaths", Errors: fileErrors}, (*Handler).ListFilePaths)
-	registry.query(MethodMeta{Name: workspaceFilesRead, GoName: "ReadFile", Errors: append(fileErrors, protocol.ErrMediaUnsupported)}, (*Handler).ReadFile)
+	registry.query(MethodMeta{Name: workspaceFilesSearch, GoName: "SearchFiles", Errors: fileErrors}, (*handler).SearchFiles)
+	registry.query(MethodMeta{Name: workspaceFilesList, GoName: "ListFiles", Errors: fileErrors}, (*handler).ListFiles)
+	registry.query(MethodMeta{Name: workspaceFilesPaths, GoName: "ListFilePaths", Errors: fileErrors}, (*handler).ListFilePaths)
+	registry.query(MethodMeta{Name: workspaceFilesRead, GoName: "ReadFile", Errors: append(fileErrors, protocol.ErrMediaUnsupported)}, (*handler).ReadFile)
 }

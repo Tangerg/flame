@@ -237,7 +237,7 @@ func TestCompactionFitsTheSelectedUtilityModel(t *testing.T) {
 		ID: "short-context", Limits: catalog.Limits{ContextWindow: 32_768},
 		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
 	}}
-	host, api := buildProtocolRuntime(t, cfg, cfg.stores.DataDirectory)
+	host, api := buildProtocolRuntime(t, cfg)
 	activateContinuityCompaction(t, host)
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, cfg.defaultWorkspacePath), Title: "Regional report",
@@ -357,7 +357,7 @@ func openLongContextRuntime(t *testing.T, model chat.Model) (*Instance, *protoco
 	}}
 	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), disttest.TempDirectory(t))
 	cfg := protocolHostConfig(t, stores, providers, runner)
-	host, api := buildProtocolRuntime(t, cfg, stores.DataDirectory)
+	host, api := buildProtocolRuntime(t, cfg)
 	return host, api, stores
 }
 

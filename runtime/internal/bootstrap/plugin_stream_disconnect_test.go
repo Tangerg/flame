@@ -66,8 +66,7 @@ func checkInterruptedPluginStream(t *testing.T, transport string) {
 	var start *protocol.PluginStart
 	var events iter.Seq2[protocol.PluginStreamEvent, error]
 	if transport == "http" {
-		discovery := r.must(delivery.RuntimeDescribe, struct{}{}, "").(*protocol.DiscoverResponse)
-		remote := connectRunObserver(t, r.Instance, discovery.ServerInfo)
+		remote := connectRuntimeHTTP(t, r.Instance, 0)
 		start, events, err = remote.StreamPlugin(t.Context(), request, options)
 	} else {
 		first := r.Endpoint().Invoke(t.Context(), delivery.PluginsStream, request, options)

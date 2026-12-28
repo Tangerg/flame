@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
-	"github.com/Tangerg/frame/runtime/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -32,14 +31,13 @@ func pluginReleasesSchema() string {
 }
 
 type ReleaseStore struct {
-	frame    sqlite.Store
 	db       *database
 	mu       sync.Mutex
 	admitted map[framevalue.Digest]plugin.Release
 }
 
-func newReleaseStore(db *database, frame sqlite.Store) *ReleaseStore {
-	return &ReleaseStore{db: db, frame: frame, admitted: make(map[framevalue.Digest]plugin.Release)}
+func newReleaseStore(db *database) *ReleaseStore {
+	return &ReleaseStore{db: db, admitted: make(map[framevalue.Digest]plugin.Release)}
 }
 
 func (s *ReleaseStore) Get(ctx context.Context, digest framevalue.Digest) (plugin.Release, error) {

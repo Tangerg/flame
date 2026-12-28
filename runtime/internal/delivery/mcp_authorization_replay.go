@@ -7,17 +7,17 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) replayMCPAuthorization(ctx context.Context, input protocol.MCPServerTarget, call keyedCall) protocol.OperationResult {
+func (s *handler) replayMCPAuthorization(ctx context.Context, input protocol.MCPServerTarget, call keyedCall) protocol.OperationResult {
 	submission := call.workflow()
 	payload, err := call.replay.InvokeRecoverable(ctx, call.key, call.fingerprint, call.admit, func(retained bool) error {
 		if retained {
-			return s.mcp.RecoverAuthorization(call.dispatch(), submission.Receipt)
+			return s.MCP.RecoverAuthorization(call.dispatch(), submission.Receipt)
 		}
 		server, err := mcpTarget(input)
 		if err != nil {
 			return err
 		}
-		return s.mcp.StartAuthorization(ctx, server, submission)
+		return s.MCP.StartAuthorization(ctx, server, submission)
 	}, func(cause error) ([]byte, error) {
 		return encodeAcknowledgement(wireMCPError(cause))
 	})

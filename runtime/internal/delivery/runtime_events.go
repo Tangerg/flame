@@ -6,16 +6,18 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) observeFileChanges(observe func(func(workspaceapp.FileChangeNotice))) {
-	observe(func(change workspaceapp.FileChangeNotice) {
+func (s *handler) observeNotificationSources() {
+	s.ShellChanges(func(sessionID string) {
+		for _, topic := range CatalogTopics(invalidation.Shells) {
+			s.runtimeEvents.publish(catalogChange{name: topic, session: sessionID})
+		}
+	})
+	s.FileChanges(func(change workspaceapp.FileChangeNotice) {
 		for _, topic := range CatalogTopics(invalidation.WorkspaceFiles) {
 			s.runtimeEvents.publish(catalogChange{name: topic, root: change.CWD, paths: change.Paths})
 		}
 	})
-}
-
-func (s *Handler) observeInvalidations(observe func(func(invalidation.Notice))) {
-	observe(func(notice invalidation.Notice) {
+	s.Invalidations(func(notice invalidation.Notice) {
 		s.views.changed(notice)
 		if notice.Resource == invalidation.Resync {
 			s.runtimeEvents.resync()
@@ -27,7 +29,7 @@ func (s *Handler) observeInvalidations(observe func(func(invalidation.Notice))) 
 	})
 }
 
-func (s *Handler) publishCatalogChange(topic protocol.TopicName, n invalidation.Notice) {
+func (s *handler) publishCatalogChange(topic protocol.TopicName, n invalidation.Notice) {
 	change := catalogChange{name: topic, source: n.Source, changedSources: n.ChangedSources, project: n.ProjectID.String(), previous: n.Previous}
 	if !n.ProjectID.IsZero() {
 		change.ref = protocol.Ref{Type: "Project", ID: n.ProjectID.String()}

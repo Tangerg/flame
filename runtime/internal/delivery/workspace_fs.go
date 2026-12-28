@@ -25,21 +25,21 @@ var fileKinds = wireVocabulary[workspace.FileEntryKind, protocol.FileKind]{
 	{workspace.FileEntrySymlink, protocol.FileEntrySymlink},
 }
 
-func (s *Handler) fileRoot(ctx context.Context, id, name string) (session.Workspace, error) {
+func (s *handler) fileRoot(ctx context.Context, id, name string) (session.Workspace, error) {
 	if id == "" {
 		return session.Workspace{}, protocol.ErrInvalidParams
 	}
 	if name != "" && (!fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "\\\x00")) {
 		return session.Workspace{}, protocol.ErrPathForbidden
 	}
-	source, err := s.workspaceDiscovery.Require(ctx, id)
+	source, err := s.WorkspaceDiscovery.Require(ctx, id)
 	if err != nil {
 		return session.Workspace{}, wireWorkspaceError(err)
 	}
 	return source, nil
 }
 
-func (s *Handler) verifyFileRead(ctx context.Context, id string, err error) error {
+func (s *handler) verifyFileRead(ctx context.Context, id string, err error) error {
 	missing := errors.Is(err, fs.ErrNotExist)
 	switch {
 	case errors.Is(err, filesystem.ErrChanged):
@@ -50,7 +50,7 @@ func (s *Handler) verifyFileRead(ctx context.Context, id string, err error) erro
 		return wireWorkspaceError(err)
 	}
 	// A file is only missing from a folder that is still there.
-	if _, err := s.workspaceDiscovery.Require(ctx, id); err != nil {
+	if _, err := s.WorkspaceDiscovery.Require(ctx, id); err != nil {
 		return wireWorkspaceError(err)
 	}
 	if missing {
@@ -59,7 +59,7 @@ func (s *Handler) verifyFileRead(ctx context.Context, id string, err error) erro
 	return nil
 }
 
-func (s *Handler) ListFiles(ctx context.Context, in protocol.ListFilesRequest) (*protocol.Files, error) {
+func (s *handler) ListFiles(ctx context.Context, in protocol.ListFilesRequest) (*protocol.Files, error) {
 	limit, position, err := s.pageRequest(ctx, in.PageQuery)
 	if err != nil {
 		return nil, err
@@ -68,7 +68,7 @@ func (s *Handler) ListFiles(ctx context.Context, in protocol.ListFilesRequest) (
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.workspaceFiles.List(ctx, root, workspace.FileListInput{
+	page, err := s.WorkspaceFiles.List(ctx, root, workspace.FileListInput{
 		FileCatalogSelection: workspace.FileCatalogSelection{Path: in.Directory, Glob: in.Glob, IncludeIgnored: in.IncludeIgnored},
 		NameQuery:            in.NameQuery, Recursive: in.Recursive, Cursor: position, Limit: limit, Revision: in.Revision,
 	})
@@ -86,12 +86,12 @@ func (s *Handler) ListFiles(ctx context.Context, in protocol.ListFilesRequest) (
 	return &protocol.Files{Page: *protocol.NewPageWithCursor(entries, s.pageCursor(ctx, page.NextCursor)), Revision: page.Revision, Directory: in.Directory, Scanned: page.ScannedEntries, Excluded: page.ExcludedEntries, BudgetExhausted: page.BudgetExhausted}, nil
 }
 
-func (s *Handler) ListFilePaths(ctx context.Context, in protocol.ListFilePathsRequest) (*protocol.FilePaths, error) {
+func (s *handler) ListFilePaths(ctx context.Context, in protocol.ListFilePathsRequest) (*protocol.FilePaths, error) {
 	root, err := s.fileRoot(ctx, in.WorkspaceID, in.Directory)
 	if err != nil {
 		return nil, err
 	}
-	names, err := s.workspaceFiles.Names(ctx, root, in.Directory)
+	names, err := s.WorkspaceFiles.Names(ctx, root, in.Directory)
 	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (s *Handler) ListFilePaths(ctx context.Context, in protocol.ListFilePathsRe
 	return &protocol.FilePaths{Paths: paths, Truncated: names.Truncated}, nil
 }
 
-func (s *Handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*protocol.FileRead, error) {
+func (s *handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*protocol.FileRead, error) {
 	mode := workspace.ReadText
 	switch in.Mode {
 	case protocol.ReadText:
@@ -119,7 +119,7 @@ func (s *Handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	read, err := s.workspaceFiles.Read(ctx, root, workspace.FileReadPlan{
+	read, err := s.WorkspaceFiles.Read(ctx, root, workspace.FileReadPlan{
 		Path: in.Path, Version: in.Version, Mode: mode,
 		FirstLine: lo.FromPtr(in.FirstLine), LineCount: lo.FromPtr(in.LineCount), MaxBytes: lo.FromPtr(in.ByteLimit), FromEnd: in.FromEnd,
 	})
@@ -140,7 +140,7 @@ func (s *Handler) ReadFile(ctx context.Context, in protocol.ReadFileRequest) (*p
 	return &out, nil
 }
 
-func (s *Handler) SearchFiles(ctx context.Context, in protocol.SearchFilesRequest) (*protocol.Search, error) {
+func (s *handler) SearchFiles(ctx context.Context, in protocol.SearchFilesRequest) (*protocol.Search, error) {
 	if in.In != protocol.SearchName && in.In != protocol.SearchContent {
 		return nil, protocol.ErrInvalidParams
 	}
@@ -152,7 +152,7 @@ func (s *Handler) SearchFiles(ctx context.Context, in protocol.SearchFilesReques
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.workspaceFiles.Search(ctx, root, workspace.SearchInput{
+	result, err := s.WorkspaceFiles.Search(ctx, root, workspace.SearchInput{
 		Path: in.Directory, Query: in.Query, Names: in.In == protocol.SearchName, CaseSensitive: in.CaseSensitive, IncludeIgnored: in.IncludeIgnored, Limit: limit, ScanAll: in.ScanAll, Cursor: position, Revision: in.Revision,
 	})
 	if err := s.verifyFileRead(ctx, in.WorkspaceID, err); err != nil {

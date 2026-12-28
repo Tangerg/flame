@@ -29,7 +29,7 @@ func TestRunUsageCountsTheCallWhoseAnswerWasLost(t *testing.T) {
 		ID: cfg.defaultSelection.Model(), ToolCall: true, Pricing: catalog.PricingSchedule{{OutputPer1M: 125_000}},
 		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
 	}}
-	host, api := buildProtocolRuntime(t, cfg, home)
+	host, api := buildProtocolRuntime(t, cfg)
 	ctx := t.Context()
 	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "known then unknown consumption"}})
 	if err != nil {

@@ -28,36 +28,36 @@ func registerSessions(registry *Registry) {
 	registry.command[*protocol.SessionDefaults](MethodMeta{
 		Name: SessionsSetDefaults, GoName: "SetSessionDefaults",
 		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrModelUnavailable},
-	}, atomicReplay((*Handler).commitSessionDefaults))
+	}, atomicReplay((*handler).commitSessionDefaults))
 	registry.command[*protocol.Preferences](MethodMeta{
 		Name: SessionsSetFavorite, GoName: "SetFavorite",
 		Errors: []protocol.ProblemKind{protocol.ErrNotFound},
-	}, atomicReplay((*Handler).commitFavorite))
+	}, atomicReplay((*handler).commitFavorite))
 	registry.query(MethodMeta{Name: SessionsList, GoName: "ListSessions"},
-		(*Handler).ListSessions)
+		(*handler).ListSessions)
 
 	registry.query(MethodMeta{
 		Name: SessionsGet, GoName: "GetSession",
 		Errors: []protocol.ProblemKind{protocol.ErrNotFound},
-	}, (*Handler).GetSession)
+	}, (*handler).GetSession)
 
 	registry.query(MethodMeta{
 		Name: sessionsSnapshot, GoName: "GetSessionSnapshot",
 		Errors:          []protocol.ProblemKind{protocol.ErrNotFound},
 		Materializes:    []Name{ItemsList, RunsList, RequestsList, goalsGet},
 		CapabilityRules: descendantsRequireChildRuns("includeChildren"),
-	}, (*Handler).GetSessionSnapshot)
+	}, (*handler).GetSessionSnapshot)
 
 	registry.subscription(MethodMeta{
 		Name: SessionsWatch, GoName: "WatchSession",
 		Errors:          []protocol.ProblemKind{protocol.ErrNotFound},
 		CapabilityRules: descendantsRequireChildRuns("includeChildren"),
-	}, (*Handler).WatchSession)
+	}, (*handler).WatchSession)
 
 	registry.command[*protocol.SessionInfo](MethodMeta{
 		Name: SessionsCreate, GoName: "CreateSession",
 		Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrIsolationUnavailable, protocol.ErrBindingInvalid, protocol.ErrModelUnavailable},
-	}, atomicReplay((*Handler).commitCreateSession))
+	}, atomicReplay((*handler).commitCreateSession))
 
 	registry.command[*protocol.Session](MethodMeta{
 		Name: SessionsUpdate, GoName: "UpdateSession",
@@ -68,17 +68,17 @@ func registerSessions(registry *Registry) {
 		CapabilityRules: []CapabilityRule{
 			{When: []FieldCondition{{Field: "workspaceId", Operator: OperatorPresent}}, Requires: []string{protocol.FeatureRelocate}},
 		},
-	}, atomicReplay((*Handler).commitUpdateSession))
+	}, atomicReplay((*handler).commitUpdateSession))
 
 	registry.command[*protocol.Removed](MethodMeta{
 		Name: SessionsDelete, GoName: "DeleteSession",
 		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrMaintenancePending, protocol.ErrSessionBusy, protocol.ErrEffectUnresolved},
-	}, atomicReplay((*Handler).commitDeleteSession))
+	}, atomicReplay((*handler).commitDeleteSession))
 
 	registry.command[*protocol.AcknowledgedEffects](MethodMeta{
 		Name: SessionsAcknowledgeEffects, GoName: "AcknowledgeEffects",
 		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrMaintenancePending},
-	}, atomicReplay((*Handler).commitAcknowledgement))
+	}, atomicReplay((*handler).commitAcknowledgement))
 
 	historyErrors := []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrVersionConflict,
@@ -89,26 +89,26 @@ func registerSessions(registry *Registry) {
 		{When: []FieldCondition{{Field: "scope", Operator: OperatorEquals, Value: string(protocol.RollbackFiles)}}, Requires: []string{protocol.FeatureCheckpoints}},
 		{When: []FieldCondition{{Field: "scope", Operator: OperatorEquals, Value: string(protocol.RollbackHistoryAndFiles)}}, Requires: []string{protocol.FeatureCheckpoints}},
 		{When: []FieldCondition{{Field: "newTask", Operator: OperatorTrue}}, Requires: []string{protocol.FeatureGit}},
-	}}, (*Handler).PreviewHistory)
-	registry.query(MethodMeta{Name: "history.operation", GoName: "HistoryOperation", Errors: []protocol.ProblemKind{protocol.ErrNotFound}}, (*Handler).HistoryOperation)
+	}}, (*handler).PreviewHistory)
+	registry.query(MethodMeta{Name: "history.operation", GoName: "HistoryOperation", Errors: []protocol.ProblemKind{protocol.ErrNotFound}}, (*handler).HistoryOperation)
 	registry.external[*protocol.Forked](MethodMeta{Name: sessionsFork, GoName: "ForkHistory", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrHistoryChanged,
 		protocol.ErrSessionBusy,
 		protocol.ErrBoundaryInvalid, protocol.ErrBindingInvalid, protocol.ErrWorkspaceChanged, protocol.ErrContentGone,
-	}}, (*Handler).replayFork)
-	registry.external[*protocol.RollbackResult](MethodMeta{Name: sessionsRollback, GoName: "RollbackHistory", Errors: historyErrors}, (*Handler).replayRollback)
+	}}, (*handler).replayFork)
+	registry.external[*protocol.RollbackResult](MethodMeta{Name: sessionsRollback, GoName: "RollbackHistory", Errors: historyErrors}, (*handler).replayRollback)
 	registry.command[*protocol.Exported](MethodMeta{Name: historyExport, GoName: "ExportHistory",
 		Errors:          []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrSessionBusy, protocol.ErrExportTooLarge, protocol.ErrRendererUnavailable, protocol.ErrArchiveInvalid, protocol.ErrContentGone},
 		CapabilityRules: append(requires(protocol.FeatureSessionExport), descendantsRequireChildRuns("includeChildren")...),
-	}, atomicReplay((*Handler).commitExport))
+	}, atomicReplay((*handler).commitExport))
 
 	registry.query(MethodMeta{Name: historyPreviewRestore, GoName: "PreviewRestore",
 		Errors:          []protocol.ProblemKind{protocol.ErrArchiveInvalid, protocol.ErrArchiveRevision, protocol.ErrIdentityConflict, protocol.ErrWorkspaceUnavailable, protocol.ErrContentGone},
 		CapabilityRules: requires(protocol.FeatureSessionExport),
-	}, (*Handler).PreviewRestore)
+	}, (*handler).PreviewRestore)
 
 	registry.command[*protocol.Restored](MethodMeta{Name: historyRestore, GoName: "RestoreHistory",
 		Errors:          []protocol.ProblemKind{protocol.ErrArchiveInvalid, protocol.ErrArchiveRevision, protocol.ErrIdentityConflict, protocol.ErrSessionBusy, protocol.ErrContentGone, protocol.ErrEffectUnresolved},
 		CapabilityRules: requires(protocol.FeatureSessionExport),
-	}, atomicReplay((*Handler).commitRestore))
+	}, atomicReplay((*handler).commitRestore))
 }

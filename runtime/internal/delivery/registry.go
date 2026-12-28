@@ -20,7 +20,7 @@ type Registry struct {
 
 type Method struct {
 	Meta        MethodMeta
-	invoke      func(*Handler, context.Context, any) rawResult
+	invoke      func(*handler, context.Context, any) rawResult
 	ownedReplay ownedReplay
 	run         *runAdmission
 	plugin      plugins.Call
@@ -39,7 +39,7 @@ func newRegistry() *Registry {
 	}
 }
 
-func (r *Registry) add(meta MethodMeta, mode handling, sig signature, invoke func(*Handler, context.Context, any) rawResult) *Method {
+func (r *Registry) add(meta MethodMeta, mode handling, sig signature, invoke func(*handler, context.Context, any) rawResult) *Method {
 	meta.handling = mode
 	meta.signature = sig
 	pagination, err := paginationOf(meta.Params, meta.Result)
@@ -109,45 +109,45 @@ func (r *Registry) StreamMethods() []string {
 	return out
 }
 
-func (r *Registry) query[Params, Response any](meta MethodMeta, call func(*Handler, context.Context, Params) (Response, error)) {
+func (r *Registry) query[Params, Response any](meta MethodMeta, call func(*handler, context.Context, Params) (Response, error)) {
 	r.add(meta, queryMethod, unary[Params, Response](), unaryCall(call))
 }
 
-func (r *Registry) nullableQuery[Params, Response any](meta MethodMeta, call func(*Handler, context.Context, Params) (*Response, error)) {
+func (r *Registry) nullableQuery[Params, Response any](meta MethodMeta, call func(*handler, context.Context, Params) (*Response, error)) {
 	r.add(meta, queryMethod, nullable[Params, Response](), unaryCall(call))
 }
 
-func (r *Registry) command[Response, Params any](meta MethodMeta, settle func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult) {
+func (r *Registry) command[Response, Params any](meta MethodMeta, settle func(*handler, context.Context, Params, keyedCall) protocol.OperationResult) {
 	r.recorded[Response](meta, runtimeCommand, settle)
 }
 
-func (r *Registry) external[Response, Params any](meta MethodMeta, settle func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult) {
+func (r *Registry) external[Response, Params any](meta MethodMeta, settle func(*handler, context.Context, Params, keyedCall) protocol.OperationResult) {
 	r.recorded[Response](meta, externalCommand, settle)
 }
 
 func (r *Registry) recorded[Response, Params any](
 	meta MethodMeta, mode handling,
-	settle func(*Handler, context.Context, Params, keyedCall) protocol.OperationResult,
+	settle func(*handler, context.Context, Params, keyedCall) protocol.OperationResult,
 ) {
 	method := r.add(meta, mode, unary[Params, Response](), nil)
-	method.ownedReplay = func(handler *Handler, ctx context.Context, parameters any, call keyedCall) protocol.OperationResult {
-		return settle(handler, ctx, parameters.(Params), call)
+	method.ownedReplay = func(s *handler, ctx context.Context, parameters any, call keyedCall) protocol.OperationResult {
+		return settle(s, ctx, parameters.(Params), call)
 	}
 }
 
-func unaryCall[Params, Response any](call func(*Handler, context.Context, Params) (Response, error)) func(*Handler, context.Context, any) rawResult {
-	return func(handler *Handler, ctx context.Context, parameters any) rawResult {
-		value, err := call(handler, ctx, parameters.(Params))
+func unaryCall[Params, Response any](call func(*handler, context.Context, Params) (Response, error)) func(*handler, context.Context, any) rawResult {
+	return func(s *handler, ctx context.Context, parameters any) rawResult {
+		value, err := call(s, ctx, parameters.(Params))
 		return rawResult{value: value, err: err}
 	}
 }
 
 func (r *Registry) subscription[Params, Ack, Event any](
 	meta MethodMeta,
-	call func(*Handler, context.Context, Params) (Ack, iter.Seq2[Event, error], error),
+	call func(*handler, context.Context, Params) (Ack, iter.Seq2[Event, error], error),
 ) {
-	r.add(meta, subscriptionMethod, stream[Params, Ack, Event](), func(handler *Handler, ctx context.Context, parameters any) rawResult {
-		ack, events, err := call(handler, ctx, parameters.(Params))
+	r.add(meta, subscriptionMethod, stream[Params, Ack, Event](), func(s *handler, ctx context.Context, parameters any) rawResult {
+		ack, events, err := call(s, ctx, parameters.(Params))
 		return rawResult{value: ack, events: eraseEventType(events), err: err}
 	})
 }

@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"os"
 	"path/filepath"
@@ -15,6 +16,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+
+	modernsqlite "modernc.org/sqlite"
 )
 
 type commandCrashPoint string
@@ -26,56 +29,95 @@ const (
 	crashAfterCommit  commandCrashPoint = "receipt_commit"
 )
 
-type atomicReceiptCommitCrashStore struct{ operation.ReplayStore }
+const (
+	receiptWrite  = "receipt write"
+	receiptCommit = "receipt commit"
+)
 
-func (s atomicReceiptCommitCrashStore) Transact(ctx context.Context, write func(context.Context) error) error {
-	if err := s.ReplayStore.Transact(ctx, write); err != nil {
+// A file rollback records its decision inside the workspace transaction.
+// Intercept the actual SQLite write so both kinds of rollback share this cut.
+func receiptCrashStores(t *testing.T, key, cut string) *persistence.Bundle {
+	t.Helper()
+	if cut == receiptCommit {
+		return openProtocolStores(t)
+	}
+	if cut != receiptWrite {
+		t.Fatalf("unknown receipt crash point %q", cut)
+	}
+	if err := modernsqlite.RegisterScalarFunction("crash_before_receipt", 1, func(_ *modernsqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		if args[0] == key {
+			os.Exit(commandCrashExit)
+		}
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stores := openProtocolStores(t)
+	questionCrashDatabase(t, stores.DataDirectory, `CREATE TRIGGER receipt_write_crash
+        BEFORE UPDATE OF payload ON idempotency_records BEGIN SELECT crash_before_receipt(NEW.key); END`)
+	return stores
+}
+
+type observedReceiptCommit struct {
+	delivery.CommandStore
+	commandID string
+	after     func(context.Context) error
+}
+
+func observeReceiptCommit(t *testing.T, host *Instance, key string, after func(context.Context) error) {
+	t.Helper()
+	store := host.application.delivery.Store
+	ctx := operation.Bind(t.Context(), store.StoreIdentity().Scope(t.Context()), key)
+	host.application.delivery.Store = observedReceiptCommit{store, operation.Identity(ctx), after}
+}
+
+func (s observedReceiptCommit) Transact(ctx context.Context, write func(context.Context) error) error {
+	if err := s.CommandStore.Transact(ctx, write); err != nil {
 		return err
 	}
+	if operation.Identity(ctx) == s.commandID {
+		return s.after(ctx)
+	}
+	return nil
+}
+
+func crashOnReceiptCommit(context.Context) error {
 	os.Exit(commandCrashExit)
 	return nil
 }
 
-type pausedReceiptCommit struct {
-	operation.ReplayStore
-	commandID string
-	committed chan<- struct{}
-	release   <-chan struct{}
+func holdReceiptCommit(t *testing.T, host *Instance, key string) (<-chan struct{}, chan<- struct{}) {
+	t.Helper()
+	committed, release := make(chan struct{}), make(chan struct{})
+	observeReceiptCommit(t, host, key, func(ctx context.Context) error {
+		close(committed)
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	})
+	return committed, release
 }
 
-func (s pausedReceiptCommit) Transact(ctx context.Context, write func(context.Context) error) error {
-	if err := s.ReplayStore.Transact(ctx, write); err != nil {
-		return err
-	}
-	if operation.Identity(ctx) != s.commandID {
-		return nil
-	}
-	close(s.committed)
-	select {
-	case <-s.release:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-type commandCrashStore struct {
-	operation.ReplayStore
+type embeddingRoleCrashStore struct {
+	delivery.CommandStore
 
 	phase commandCrashPoint
 }
 
-func (s commandCrashStore) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner, settlement []byte) (operation.ReplayRecord, bool, error) {
-	record, claimed, err := s.ReplayStore.Claim(ctx, claim, owner, settlement)
-	if err == nil && claimed && s.phase == crashAfterClaim {
+func (s embeddingRoleCrashStore) Claim(ctx context.Context, claim operation.ReplayClaim, owner operation.SettlementOwner, settlement []byte) (operation.ReplayRecord, bool, error) {
+	record, claimed, err := s.CommandStore.Claim(ctx, claim, owner, settlement)
+	if err == nil && claimed && claim.Key == clearEmbeddingRoleKey && s.phase == crashAfterClaim {
 		os.Exit(commandCrashExit)
 	}
 	return record, claimed, err
 }
 
-func (s commandCrashStore) Complete(ctx context.Context, record operation.ReplayRecord) (operation.ReplayRecord, error) {
-	settled, err := s.ReplayStore.Complete(ctx, record)
-	if err == nil && s.phase == crashAfterReceipt {
+func (s embeddingRoleCrashStore) Complete(ctx context.Context, record operation.ReplayRecord) (operation.ReplayRecord, error) {
+	settled, err := s.CommandStore.Complete(ctx, record)
+	if err == nil && record.Key == clearEmbeddingRoleKey && s.phase == crashAfterReceipt {
 		os.Exit(commandCrashExit)
 	}
 	return settled, err
@@ -130,22 +172,15 @@ func TestEmbeddingRoleCrashHelper(t *testing.T) {
 	}
 	chooseOriginalEmbeddingRole(t, stores)
 	host := assembleTestRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("unused")))
-	api, err := protocolHandler(host, home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var replay operation.ReplayStore
 	switch phase {
 	case crashAfterClaim, crashAfterReceipt:
-		replay = commandCrashStore{ReplayStore: stores.Idempotency, phase: phase}
+		host.application.delivery.Store = embeddingRoleCrashStore{CommandStore: stores.Idempotency, phase: phase}
 	case crashAfterCommit:
-		replay = atomicReceiptCommitCrashStore{ReplayStore: stores.Idempotency}
+		observeReceiptCommit(t, host, clearEmbeddingRoleKey, crashOnReceiptCommit)
 	default:
 		t.Fatalf("unknown embedding role crash point %q", phase)
 	}
-	if err := startTestRuntimeWithReplayStore(t, host, api, stores, replay); err != nil {
-		t.Fatal(err)
-	}
+	serveProtocolRuntime(t, host)
 	current, err := readModelRole(t.Context(), host.Endpoint(), protocol.RoleEmbedding)
 	if err != nil {
 		t.Fatal(err)
@@ -249,20 +284,8 @@ func TestEmbeddingRoleReadObservesCommittedSelection(t *testing.T) {
 	t.Cleanup(func() { _ = stores.Close() })
 	chooseOriginalEmbeddingRole(t, stores)
 	host := assembleTestRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("unused")))
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	api, err := protocolHandler(host, home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	committed, release := make(chan struct{}), make(chan struct{})
-	commandID := operation.Identity(operation.Bind(t.Context(), stores.Idempotency.StoreIdentity().Scope(t.Context()), clearEmbeddingRoleKey))
-	if err := startTestRuntimeWithReplayStore(t, host, api, stores, pausedReceiptCommit{stores.Idempotency, commandID, committed, release}); err != nil {
-		t.Fatal(err)
-	}
+	committed, release := holdReceiptCommit(t, host, clearEmbeddingRoleKey)
+	serveProtocolRuntime(t, host)
 	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
 	before, err := readModelRole(ctx, host.Endpoint(), protocol.RoleEmbedding)

@@ -10,10 +10,10 @@ import (
 // Frame owns the original effect. Reserve the key before entering Frame,
 // record only public evidence and revalidate the same operation for a
 // direct reply. Neither a Realm credential nor a Use is a replay body.
-func registerRealmCommand[P, T any](registry *Registry, name Name, goName string, run func(*Handler, context.Context, P) (*T, error), failures ...protocol.ProblemKind) {
+func registerRealmCommand[P, T any](registry *Registry, name Name, goName string, run func(*handler, context.Context, P) (*T, error), failures ...protocol.ProblemKind) {
 	codes := append([]protocol.ProblemKind{protocol.ErrRealmInvalid, protocol.ErrRecoveryRequired}, failures...)
 	meta := MethodMeta{Name: name, GoName: goName, CapabilityRules: requires(protocol.FeaturePlugins), Errors: codes}
-	registry.command[*T](meta, func(s *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
+	registry.command[*T](meta, func(s *handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
 		var value *T
 		invoke := func() error {
 			var err error

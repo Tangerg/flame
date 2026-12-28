@@ -65,7 +65,7 @@ func TestScopeRootCompletionCrashHelper(t *testing.T) {
 	release := make(chan struct{})
 	reply := newReplyStub(rootCompletionReply)
 	model := releasedReply{release: release, reply: reply}
-	host, api := buildProtocolRuntime(t, rootCompletionConfig(t, stores, model, cut), home)
+	host, api := buildProtocolRuntime(t, rootCompletionConfig(t, stores, model, cut))
 	if cut == rootCompletionMaintain {
 		contract, err := runmaintenance.Contract()
 		if err != nil {
@@ -148,7 +148,7 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 				t.Fatal(err)
 			}
 			cfg := rootCompletionConfig(t, stores, model, cut)
-			host, api := buildProtocolRuntime(t, cfg, home)
+			host, api := buildProtocolRuntime(t, cfg)
 			ctx := t.Context()
 			run, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, original.RunID))
 			if err != nil {

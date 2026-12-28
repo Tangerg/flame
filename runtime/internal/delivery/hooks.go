@@ -10,6 +10,6 @@ const (
 )
 
 func registerHooks(registry *Registry) {
-	registry.query(MethodMeta{Name: hooksList, GoName: "ListHooks", Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrHooksInvalid}}, (*Handler).ListHooks)
-	registry.command[*protocol.Hooks](MethodMeta{Name: hooksSetTrust, GoName: "SetHookTrust", Errors: []protocol.ProblemKind{protocol.ErrWorkspaceChanged, protocol.ErrLaunchForbidden, protocol.ErrHooksInvalid}}, atomicReplay((*Handler).commitHookTrust))
+	registry.query(MethodMeta{Name: hooksList, GoName: "ListHooks", Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrHooksInvalid}}, (*handler).ListHooks)
+	registry.command[*protocol.Hooks](MethodMeta{Name: hooksSetTrust, GoName: "SetHookTrust", Errors: []protocol.ProblemKind{protocol.ErrWorkspaceChanged, protocol.ErrLaunchForbidden, protocol.ErrHooksInvalid}}, atomicReplay((*handler).commitHookTrust))
 }

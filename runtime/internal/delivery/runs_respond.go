@@ -18,7 +18,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/question"
 )
 
-func (s *Handler) admitResponse(ctx context.Context, in protocol.RespondRunRequest, intent runs.CommandIdentity) error {
+func (s *handler) admitResponse(ctx context.Context, in protocol.RespondRunRequest, intent runs.CommandIdentity) error {
 	if in.HistoryID == "" || in.Condition == "" {
 		return protocol.ErrInvalidParams
 	}
@@ -59,7 +59,7 @@ func (s *Handler) admitResponse(ctx context.Context, in protocol.RespondRunReque
 		}
 		responses = append(responses, response)
 	}
-	err = s.runs.Resume(ctx, runs.ResumeCommand{SessionID: set.Root.SessionID(), HistoryID: in.HistoryID, SetVersion: set.Root.RequestVersion,
+	err = s.Runs.Resume(ctx, runs.ResumeCommand{SessionID: set.Root.SessionID(), HistoryID: in.HistoryID, SetVersion: set.Root.RequestVersion,
 		RunID: set.Root.ID(), Responses: responses, Acceptance: &intent, Input: input, CallerCapabilities: caller})
 	return responseError(err)
 }
@@ -113,7 +113,7 @@ func responseError(err error) error {
 	}
 }
 
-func (s *Handler) answer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer) (runs.ResumeResponse, error) {
+func (s *handler) answer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer) (runs.ResumeResponse, error) {
 	response := runs.ResumeResponse{ItemID: row.Request.Item.ID()}
 	if row.Request.Approval != nil {
 		return s.approvalAnswer(ctx, row, action, answer, response)
@@ -137,7 +137,7 @@ func (s *Handler) answer(ctx context.Context, row sessions.RequestRow, action pr
 	return response, nil
 }
 
-func (s *Handler) approvalAnswer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer, response runs.ResumeResponse) (runs.ResumeResponse, error) {
+func (s *handler) approvalAnswer(ctx context.Context, row sessions.RequestRow, action protocol.Action, answer protocol.Answer, response runs.ResumeResponse) (runs.ResumeResponse, error) {
 	if answer.Decision != protocol.DecisionAllow && answer.Decision != protocol.DecisionDeny {
 		return response, protocol.ErrAnswerInvalid
 	}

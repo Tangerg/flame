@@ -9,7 +9,7 @@ func (e *Endpoint) enforceCapabilities(meta MethodMeta, members protocol.WireMem
 		if !matchesAll(rule.When, members) {
 			continue
 		}
-		missing := missingFeatures(e.target.features.keys(), rule.Requires)
+		missing := missingFeatures(e.target.featureKeys(), rule.Requires)
 		if len(missing) != 0 {
 			return unavailableFeatures(missing)
 		}

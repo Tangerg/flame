@@ -20,7 +20,7 @@ const (
 
 func registerCommands(registry *Registry) {
 	registry.query(MethodMeta{Name: CommandsGet, GoName: "GetCommand", Errors: []protocol.ProblemKind{protocol.ErrLookupForbidden}}, registry.getCommand)
-	registry.command[*protocol.Retirement](MethodMeta{Name: CommandsRetire, GoName: "RetireCommand"}, atomicReplay((*Handler).retireCommand))
+	registry.command[*protocol.Retirement](MethodMeta{Name: CommandsRetire, GoName: "RetireCommand"}, atomicReplay((*handler).retireCommand))
 }
 
 func validateLookupKey(key string) error {
@@ -34,12 +34,12 @@ func validateLookupKey(key string) error {
 	return protocol.InvalidParameters(&protocol.ConstraintError{Fields: []protocol.FieldError{{Field: "/key", Detail: err.Error()}}})
 }
 
-func (registry *Registry) getCommand(s *Handler, ctx context.Context, in protocol.GetCommandRequest) (*protocol.CommandLookup, error) {
+func (registry *Registry) getCommand(s *handler, ctx context.Context, in protocol.GetCommandRequest) (*protocol.CommandLookup, error) {
 	if err := validateLookupKey(in.Key); err != nil {
 		return nil, err
 	}
 	key := operation.ScopedKey(ctx, in.Key)
-	scope := s.storeIdentity.Scope(ctx)
+	scope := s.Store.StoreIdentity().Scope(ctx)
 	include := in.IncludeResult == nil || *in.IncludeResult
 	if source := in.Component; source != nil {
 		_, backend := operation.ActorFrom(ctx)
@@ -48,7 +48,7 @@ func (registry *Registry) getCommand(s *Handler, ctx context.Context, in protoco
 			return nil, protocol.ErrLookupForbidden
 		}
 		key = operation.ComponentKey(source.InstallationID, source.Release, source.ComponentID, source.ContextDigest, in.Key)
-		scope = s.storeIdentity.ComponentScope(source.InstallationID, source.Release, source.ComponentID, source.ContextDigest)
+		scope = s.Store.StoreIdentity().ComponentScope(source.InstallationID, source.Release, source.ComponentID, source.ContextDigest)
 	}
 	var deadline <-chan time.Time
 	if in.WaitMs > 0 {
@@ -59,9 +59,9 @@ func (registry *Registry) getCommand(s *Handler, ctx context.Context, in protoco
 	for {
 		var changed <-chan struct{}
 		if deadline != nil {
-			changed = s.commands.NextCommandChange()
+			changed = s.Store.NextCommandChange()
 		}
-		record, found, err := s.commands.InspectCommand(ctx, key)
+		record, found, err := s.Store.InspectCommand(ctx, key)
 		if err != nil {
 			return nil, err
 		}
@@ -122,7 +122,7 @@ func CommandDecision(receipt protocol.Receipt, value any, err error) (*protocol.
 	return &protocol.CommandDecision{Receipt: receipt, State: protocol.DecisionDone, Value: encoded}, nil
 }
 
-func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup *protocol.CommandLookup, record operation.CommandEvidence, key, scope string, include bool) error {
+func (registry *Registry) presentCommand(s *handler, ctx context.Context, lookup *protocol.CommandLookup, record operation.CommandEvidence, key, scope string, include bool) error {
 	if record.Expired {
 		lookup.State = protocol.LookupExpired
 		return nil
@@ -134,7 +134,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 	lookup.Receipt = receipt
 	var outcome storedOutcome
 	switch {
-	case s.commands.ActiveDispatch(record.AwaitedDispatch(key)) != nil:
+	case s.Store.ActiveDispatch(record.AwaitedDispatch(key)) != nil:
 		lookup.State = protocol.LookupAccepted
 		lookup.Outcome = protocol.DecisionPending
 		lookup.Body = &protocol.CommandBody{State: protocol.BodyPending, Refs: receipt.Refs}
@@ -206,7 +206,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 	}
 	lookup.State = protocol.LookupAccepted
 	lookup.Outcome = protocol.DecisionDone
-	if scope != s.storeIdentity.Scope(ctx) {
+	if scope != s.Store.StoreIdentity().Scope(ctx) {
 		lookup.Body = &protocol.CommandBody{State: protocol.BodyRedacted}
 		return nil
 	}
@@ -230,7 +230,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 		if !ok {
 			return operation.ErrOutcomeConflict
 		}
-		value, err := outcome.result(ctx, s.content, method.Meta, include)
+		value, err := outcome.result(ctx, s.Store, method.Meta, include)
 		if err != nil {
 			return err
 		}
@@ -238,7 +238,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 			receipt.Refs = refs
 		}
 	}
-	if err := checkReceiptContent(ctx, s.content, receipt.Refs); errors.Is(err, protocol.ErrContentGone) {
+	if err := checkReceiptContent(ctx, s.Store, receipt.Refs); errors.Is(err, protocol.ErrContentGone) {
 		lookup.Body = &protocol.CommandBody{State: protocol.BodyExpired, Refs: receipt.Refs}
 		return nil
 	} else if err != nil {
@@ -254,7 +254,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 
 // presentPluginCommand asks the plugin for the reply, and for the end of a
 // command whose end Runtime has not learned.
-func (s *Handler) presentPluginCommand(ctx context.Context, lookup *protocol.CommandLookup, command plugin.CommandRecord, include bool) error {
+func (s *handler) presentPluginCommand(ctx context.Context, lookup *protocol.CommandLookup, command plugin.CommandRecord, include bool) error {
 	lookup.State = protocol.LookupAccepted
 	lookup.Body = &protocol.CommandBody{State: protocol.BodyNotRequested}
 	if include {
@@ -262,7 +262,7 @@ func (s *Handler) presentPluginCommand(ctx context.Context, lookup *protocol.Com
 	}
 	observed := plugins.CommandReceipt{Phase: command.Phase}
 	if include || !command.Phase.Settled() {
-		read, err := s.pluginCalls.Receipt(ctx, command)
+		read, err := s.PluginCalls.Receipt(ctx, command)
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
@@ -298,16 +298,16 @@ func (s *Handler) presentPluginCommand(ctx context.Context, lookup *protocol.Com
 	return nil
 }
 
-func (s *Handler) retireCommand(ctx context.Context, in protocol.RetireCommandRequest, outcome atomicOutcome) error {
+func (s *handler) retireCommand(ctx context.Context, in protocol.RetireCommandRequest, outcome atomicOutcome) error {
 	target := operation.ScopedKey(ctx, in.Key)
-	id := operation.Identity(operation.Bind(ctx, s.storeIdentity.Scope(ctx), target))
+	id := operation.Identity(operation.Bind(ctx, s.Store.StoreIdentity().Scope(ctx), target))
 	if err := validateLookupKey(in.Key); err != nil {
 		return err
 	}
 	if id == operation.Identity(ctx) {
 		return protocol.ErrInvalidParams
 	}
-	record, found, err := s.commands.InspectCommand(ctx, target)
+	record, found, err := s.Store.InspectCommand(ctx, target)
 	if err != nil {
 		return err
 	}
@@ -318,7 +318,7 @@ func (s *Handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 	// transaction, which a command that was sent under the key refuses.
 	receipt := func(ctx context.Context, write func(context.Context) (struct{}, error)) error {
 		return outcome.complete.Commit(ctx, func(tx context.Context) ([]byte, error) {
-			previous, found, err := s.commands.InspectCommand(tx, target)
+			previous, found, err := s.Store.InspectCommand(tx, target)
 			if err != nil {
 				return nil, err
 			}
@@ -332,7 +332,7 @@ func (s *Handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 			if _, err := write(tx); err != nil {
 				return nil, err
 			}
-			fence, found, err := s.commands.InspectCommand(tx, target)
+			fence, found, err := s.Store.InspectCommand(tx, target)
 			if err != nil {
 				return nil, err
 			}
@@ -342,7 +342,7 @@ func (s *Handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 			return encodeAtomicResult(outcome.method, &protocol.Retirement{Key: in.Key, RetiredAt: fence.RetiredAt, Prior: prior})
 		})
 	}
-	err = s.pluginCalls.RetireCommand(operation.BindPlugin(ctx, target, id, id), id, receipt)
+	err = s.PluginCalls.RetireCommand(operation.BindPlugin(ctx, target, id, id), id, receipt)
 	switch {
 	case errors.Is(err, plugin.ErrCommandUnconfirmed):
 		return protocol.ErrDispatchUnconfirmed

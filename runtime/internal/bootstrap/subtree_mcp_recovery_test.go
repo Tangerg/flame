@@ -39,7 +39,7 @@ func openWaitingChildCrashRuntime(t *testing.T, model chat.Model) (*Instance, *p
 	}
 	runner := testsupport.NewProcessRunner(t, testsupport.CurrentDistribution(t), os.Getenv(acceptedCrashMCPRunnerEnv))
 	cfg := protocolRuntimeConfigWithRunner(t, stores, model, runner)
-	host, api := buildProtocolRuntime(t, cfg, home)
+	host, api := buildProtocolRuntime(t, cfg)
 	r := &poMCPRuntime{t: t, Instance: host, api: api}
 	pkg := poMCPPackage(t, backendPackage(t, relayBackend(address)))
 	authorPluginPackage(t, pkg)
@@ -74,7 +74,7 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 		t.Fatal(err)
 	}
 	cfg := protocolRuntimeConfigWithRunner(t, stores, singleWaitingChildModel(nil, nil), runner)
-	host, api := buildProtocolRuntime(t, cfg, home)
+	host, api := buildProtocolRuntime(t, cfg)
 	host.startWorkers()
 	ctx := t.Context()
 	parent := waitForProtocolRunTerminal(t, ctx, api, marker.RootID)

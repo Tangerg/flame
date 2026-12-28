@@ -11,7 +11,7 @@ const (
 )
 
 func registerTools(registry *Registry) {
-	registry.query(MethodMeta{Name: ToolsList, GoName: "ListTools", Errors: []protocol.ProblemKind{protocol.ErrNotFound}}, (*Handler).ListTools)
-	registry.command[*protocol.ToolSwitch](MethodMeta{Name: ToolsSetEnabled, GoName: "SetToolEnabled", Errors: []protocol.ProblemKind{protocol.ErrSourceChanged}}, atomicReplay((*Handler).commitToolSwitch))
-	registry.query(MethodMeta{Name: toolsInspect, GoName: "InspectTool", Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrPathForbidden, protocol.ErrSourceChanged, protocol.ErrDiagnosticForbidden}}, (*Handler).InspectTool)
+	registry.query(MethodMeta{Name: ToolsList, GoName: "ListTools", Errors: []protocol.ProblemKind{protocol.ErrNotFound}}, (*handler).ListTools)
+	registry.command[*protocol.ToolSwitch](MethodMeta{Name: ToolsSetEnabled, GoName: "SetToolEnabled", Errors: []protocol.ProblemKind{protocol.ErrSourceChanged}}, atomicReplay((*handler).commitToolSwitch))
+	registry.query(MethodMeta{Name: toolsInspect, GoName: "InspectTool", Errors: []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable, protocol.ErrPathForbidden, protocol.ErrSourceChanged, protocol.ErrDiagnosticForbidden}}, (*handler).InspectTool)
 }

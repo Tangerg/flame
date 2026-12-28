@@ -26,7 +26,7 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model))
 	options := runCommandOptions(host.Endpoint(), acceptedCommandKey)
 
 	ctx := t.Context()
@@ -122,7 +122,7 @@ func TestQuestionContractRejectsInvalidFieldsAndPersistsExplicitSkips(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	restarted, cold := buildProtocolRuntime(t, protocolRuntimeConfig(t, reopened, model), home)
+	restarted, cold := buildProtocolRuntime(t, protocolRuntimeConfig(t, reopened, model))
 	assertAnswers(cold, started.SessionKey, started.RunID)
 	exported, err := cold.exportArchive(ctx, session.ID)
 	if err != nil || exported == nil {

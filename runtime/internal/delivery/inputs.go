@@ -18,10 +18,10 @@ const InputsGet Name = "inputs.get"
 func registerInputs(registry *Registry) {
 	registry.query(MethodMeta{Name: InputsGet, GoName: "GetInput", Errors: []protocol.ProblemKind{
 		protocol.ErrNotFound, protocol.ErrHistoryChanged, protocol.ErrInputUnavailable,
-	}}, (*Handler).GetInput)
+	}}, (*handler).GetInput)
 }
 
-func (s *Handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*protocol.InputRecord, error) {
+func (s *handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*protocol.InputRecord, error) {
 	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -30,14 +30,14 @@ func (s *Handler) GetInput(ctx context.Context, in protocol.GetInputRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	input, err := s.queries.Input(ctx, sessionID, in.HistoryID, itemID)
+	input, err := s.Queries.Input(ctx, sessionID, in.HistoryID, itemID)
 	if err != nil {
 		return nil, wireHistoryError(err)
 	}
 	return s.presentInput(ctx, in.SessionKey, input)
 }
 
-func (s *Handler) presentInput(ctx context.Context, key protocol.SessionKey, input sessions.InputRecord) (*protocol.InputRecord, error) {
+func (s *handler) presentInput(ctx context.Context, key protocol.SessionKey, input sessions.InputRecord) (*protocol.InputRecord, error) {
 	blocks, err := s.items().blocks(ctx, key, input.ItemID.String(), input.Blocks)
 	if err != nil {
 		return nil, err

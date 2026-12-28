@@ -2,28 +2,21 @@ package pluginservices
 
 import (
 	"context"
-	"errors"
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-
-	framehost "github.com/Tangerg/frame/runtime/host"
 )
 
 // CallComposition applies the contributions that a model call and a proposed
 // Tool call pass through.
 type CallComposition struct {
-	calls     *CommandCalls
-	admission framehost.Admission
-	mu        sync.Mutex
-	held      map[*heldExchange]struct{}
+	calls *CommandCalls
+	mu    sync.Mutex
+	held  map[*heldExchange]struct{}
 }
 
-func NewCallComposition(calls *CommandCalls, admission framehost.Admission) (*CallComposition, error) {
-	if calls == nil || !admission.Valid() {
-		return nil, errors.New("model composition: installed calls and admission are required")
-	}
-	return &CallComposition{calls: calls, admission: admission, held: make(map[*heldExchange]struct{})}, nil
+func NewCallComposition(calls *CommandCalls) *CallComposition {
+	return &CallComposition{calls: calls, held: make(map[*heldExchange]struct{})}
 }
 
 // Reach lets work be refused before it starts, while a contribution that it was

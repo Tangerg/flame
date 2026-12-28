@@ -95,7 +95,7 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 			now := time.Now().UTC().Truncate(time.Millisecond)
 			value.Ref = rand.Text()
 			value.ExpiresAt = now.Add(operation.StagingLifetime)
-			if err := e.store.PublishContent(tx, operation.ContentOwner(tx), operation.StagedContent{
+			if err := e.target.Store.PublishContent(tx, operation.ContentOwner(tx), operation.StagedContent{
 				Ref: value.Ref, Purpose: string(value.Purpose), MediaType: value.MediaType, Name: value.Name, SHA256: value.SHA256,
 				ExpiresAt: value.ExpiresAt, Data: upload.Data,
 			}, now); err != nil {
@@ -114,7 +114,7 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 		return decision, false, err
 	}
 	if created {
-		e.store.CommandsChanged()
+		e.target.Store.CommandsChanged()
 	}
 	record, err := e.idempotency.CommittedEvidence(ctx, key)
 	if err != nil {
@@ -122,7 +122,7 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 	}
 	decision, err = presentStaging(e.Scope(ctx), upload.Key, record)
 	if err == nil && !created {
-		if err := checkReceiptContent(ctx, e.store, decision.Receipt.Refs); err != nil {
+		if err := checkReceiptContent(ctx, e.target.Store, decision.Receipt.Refs); err != nil {
 			return decision, false, protocol.WithRegistration(projectError(err), true)
 		}
 	}
@@ -156,16 +156,16 @@ func (e *Endpoint) ReadContent(ctx context.Context, ref string) (operation.Stage
 	return e.target.readContent(ctx, ref)
 }
 
-func (s *Handler) readContent(ctx context.Context, ref string) (operation.StagedContent, error) {
+func (s *handler) readContent(ctx context.Context, ref string) (operation.StagedContent, error) {
 	if b, ok := operation.ComponentFrom(ctx); ok && b.Effective.Scope == extension.ComponentScopeFile {
-		content, err := readStagedContent(ctx, s.content, ref)
+		content, err := readStagedContent(ctx, s.Store, ref)
 		if err == nil && content.Purpose != string(protocol.ContentFile) {
 			return operation.StagedContent{}, ErrContentGone
 		}
 		return content, err
 	}
 	if operation.GrantFrom(ctx) != nil {
-		return readStagedContent(ctx, s.content, ref)
+		return readStagedContent(ctx, s.Store, ref)
 	}
 	if strings.HasPrefix(ref, assetPrefix) {
 		return s.readAssetContent(ctx, ref)
@@ -176,7 +176,7 @@ func (s *Handler) readContent(ctx context.Context, ref string) (operation.Staged
 	if strings.HasPrefix(ref, itemContentPrefix) {
 		return s.readItemContent(ctx, ref)
 	}
-	return readStagedContent(ctx, s.content, ref)
+	return readStagedContent(ctx, s.Store, ref)
 }
 
 func readStagedContent(ctx context.Context, store operation.ContentStore, ref string) (operation.StagedContent, error) {
@@ -190,11 +190,11 @@ func readStagedContent(ctx context.Context, store operation.ContentStore, ref st
 	return c, nil
 }
 
-func (s *Handler) publishContent(ctx context.Context, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
+func (s *handler) publishContent(ctx context.Context, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
 	return s.publishSessionContent(ctx, protocol.SessionKey{}, purpose, name, media, data)
 }
-func (s *Handler) publishSessionContent(ctx context.Context, source protocol.SessionKey, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
-	return publishFor(ctx, s.content, operation.ContentOwner(ctx), source, purpose, name, media, data, time.Now().UTC().Truncate(time.Millisecond).Add(operation.StagingLifetime))
+func (s *handler) publishSessionContent(ctx context.Context, source protocol.SessionKey, purpose protocol.ContentPurpose, name, media string, data []byte) (protocol.Content, error) {
+	return publishFor(ctx, s.Store, operation.ContentOwner(ctx), source, purpose, name, media, data, time.Now().UTC().Truncate(time.Millisecond).Add(operation.StagingLifetime))
 }
 
 func publishFor(ctx context.Context, store operation.ContentStore, owner string, source protocol.SessionKey, purpose protocol.ContentPurpose, name, media string, data []byte, expires time.Time) (protocol.Content, error) {

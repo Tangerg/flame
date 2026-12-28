@@ -24,7 +24,7 @@ func wireRunAccessError(err error) error {
 	}
 }
 
-func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*protocol.RunDetail, error) {
+func (s *handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*protocol.RunDetail, error) {
 	sessionID, err := sessionParameter(in.SessionID)
 	if err != nil {
 		return nil, err
@@ -36,7 +36,7 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	if err != nil {
 		return nil, err
 	}
-	detail, err := s.queries.RunDetail(ctx, runID, sessionID, in.HistoryID)
+	detail, err := s.Queries.RunDetail(ctx, runID, sessionID, in.HistoryID)
 	if errors.Is(err, sessions.ErrHistoryChanged) {
 		return nil, protocol.ErrHistoryChanged
 	}
@@ -56,7 +56,7 @@ func (s *Handler) GetRun(ctx context.Context, in protocol.GetRunRequest) (*proto
 	return out, nil
 }
 
-func (s *Handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
+func (s *handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*protocol.Page[protocol.Run], error) {
 	sessionID, parseErr := optionalSessionParameter(in.SessionID)
 	if parseErr != nil {
 		return nil, parseErr
@@ -80,7 +80,7 @@ func (s *Handler) ListRuns(ctx context.Context, in protocol.ListRunsRequest) (*p
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.queries.ListRunPage(ctx, sessions.RunPageFilter{
+	page, err := s.Queries.ListRunPage(ctx, sessions.RunPageFilter{
 		SessionID: sessionID, HistoryID: in.HistoryID, RootRunID: root, ParentRunID: parent,
 		Statuses: statuses, IncludeChildren: in.IncludeChildren,
 	}, position, limit)

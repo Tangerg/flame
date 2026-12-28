@@ -26,7 +26,7 @@ type referenceWrite struct {
 type PluginReferenceTransactor func(ctx context.Context, host framehost.Host, identity string, checkpoint runs.ExecutorCheckpoint, fn func(context.Context) error) error
 
 func (b *Bundle) commitPluginReferences(ctx context.Context, host framehost.Host, identity string, checkpoint runs.ExecutorCheckpoint, fn func(context.Context) error) error {
-	if !host.Valid() || host.Admission() != b.Admission || identity == "" || fn == nil {
+	if !host.Valid() || host.Admission() != b.db.store.Admission() || identity == "" || fn == nil {
 		return errors.New("persistence: original host, checkpoint identity and write-set are required")
 	}
 	if err := checkpoint.Validate(); err != nil {
@@ -45,7 +45,7 @@ func (b *Bundle) commitPluginReferences(ctx context.Context, host framehost.Host
 	if err != nil {
 		return err
 	}
-	return b.Admission.Admit(ctx, func(admitted context.Context) error {
+	return b.db.store.Admission().Admit(ctx, func(admitted context.Context) error {
 		return b.commitPluginWrite(admitted, request, func(txCtx context.Context) error {
 			previous, err := b.ExecutorCheckpoints.LoadCheckpoint(txCtx, checkpoint.RootMemberID)
 			if err != nil && !errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
@@ -87,20 +87,20 @@ func encodeCheckpointIdentity(checkpoint runs.ExecutorCheckpoint) ([]byte, error
 }
 
 func (b *Bundle) commitPluginWrite(ctx context.Context, request []byte, fn func(context.Context) error) error {
-	if err := b.Admission.CheckAdmitted(ctx); err != nil {
+	if err := b.db.store.Admission().CheckAdmitted(ctx); err != nil {
 		return err
 	}
-	if err := b.ValidateDirectory(); err != nil {
+	if err := b.db.validateDirectory(); err != nil {
 		return err
 	}
-	id, err := b.PluginUses.PrepareUnder(ctx, request)
+	id, err := b.db.owner.PrepareUnder(ctx, request)
 	if err != nil {
 		return err
 	}
 	// A durable submission must settle under its original admission even if
 	// the projector's caller stops waiting during shutdown.
 	settling := context.WithoutCancel(ctx)
-	settlement, err := b.PluginUses.CommitUnder(settling, id, request, func(admitted context.Context, executor sqlite.Executor) ([]byte, error) {
+	settlement, err := b.db.owner.CommitUnder(settling, id, request, func(admitted context.Context, executor sqlite.Executor) ([]byte, error) {
 		if err := b.db.withExecutor(admitted, executor, fn); err != nil {
 			return nil, err
 		}
@@ -138,7 +138,7 @@ func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, o
 	if err != nil || retained {
 		return retained, err
 	}
-	executions, err := s.frame.ExecutionDependencies(ctx)
+	executions, err := s.db.store.ExecutionDependencies(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -153,7 +153,7 @@ func (s *ReleaseStore) InUse(ctx context.Context, ref plugin.Dependency) (bool, 
 }
 
 func (s *ReleaseStore) ProtectsInstallation(ctx context.Context, id identity.InstallationID) (bool, error) {
-	outstanding, err := s.frame.ExecutionDependencies(ctx)
+	outstanding, err := s.db.store.ExecutionDependencies(ctx)
 	if err != nil {
 		return false, err
 	}

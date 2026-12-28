@@ -35,7 +35,7 @@ func TestInterruptedReleaseReclaimPreservesAnEarlierFailure(t *testing.T) {
 	lookups := 0
 	content, err := distribution.Open(distribution.Config{
 		Directory: filepath.Join(directory, "releases"),
-		Admission: stores.Admission,
+		Admission: stores.Frame().Admission(),
 		Trust:     func(context.Context, distribution.Source, distribution.Release) error { return nil },
 		Retained: func(context.Context, framevalue.Digest) (bool, error) {
 			lookups++

@@ -9,18 +9,15 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type runtimeApplication struct {
 	pluginsReady      <-chan struct{}
 	pluginControl     http.Handler
-	delivery          delivery.HandlerConfig
-	sessions          *sessions.Coordinator
+	delivery          delivery.Config
 	retirer           *sessions.ResourceRetirer
 	admissions        *ownership.Gate
 	workers           runtimeWorkers
@@ -49,26 +46,14 @@ func (h *runtimeApplication) recoverStartup(ctx context.Context) error {
 	if err := h.delivery.WorkspaceSkills.RecoverPendingMove(ctx); err != nil {
 		return err
 	}
-	if err := h.sessions.RecoverWorkspaceMutations(ctx); err != nil {
+	if err := h.delivery.Sessions.RecoverWorkspaceMutations(ctx); err != nil {
 		return err
 	}
 	return h.modelCalls.SettleInterrupted(ctx, time.Now().UTC())
 }
 
-func (h *runtimeApplication) newDeliveryHandler(
-	info protocol.ServerInfo,
-) (*delivery.Handler, error) {
-	cfg := h.delivery
-	cfg.ServerInfo = info
-	return delivery.NewHandler(cfg)
-}
-
-func (i *Instance) bindEndpoint(handler *delivery.Handler, store operation.ReplayStore, validateDirectory func() error) error {
-	endpoint, err := delivery.NewEndpoint(handler, delivery.EndpointConfig{
-		IdempotencyStore: store,
-		Lifetime:         i.lifetime.context,
-		ValidateStorage:  validateDirectory,
-	})
+func (i *Instance) bindEndpoint(build string) error {
+	endpoint, err := delivery.NewEndpoint(i.lifetime.context, build, i.application.delivery)
 	if err != nil {
 		return err
 	}

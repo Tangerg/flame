@@ -18,16 +18,20 @@ const (
 	MaxStreams      = 128
 )
 
-func (registry *Registry) discover(s *Handler, ctx context.Context, _ struct{}) (*protocol.DiscoverResponse, error) {
+func (e *Endpoint) RuntimeInfo() protocol.RuntimeInfo {
+	return protocol.RuntimeInfo{Product: "flame", Revision: protocol.Version, Build: e.target.server.Build}
+}
+
+func (registry *Registry) discover(s *handler, ctx context.Context, _ struct{}) (*protocol.DiscoverResponse, error) {
 	actor, err := callerActor(ctx)
 	if err != nil {
 		return nil, err
 	}
 	access := protocol.WorkspaceAccess{Mode: protocol.AccessHostOwner, Roots: []protocol.Root{}}
-	if root := s.workspaceDiscovery.DefaultRoot(ctx); !root.Empty() {
+	if root := s.WorkspaceDiscovery.DefaultRoot(ctx); !root.Empty() {
 		access.DefaultWorkspaceID = root.ID()
 	}
-	features := s.features.keys()
+	features := s.featureKeys()
 	if grant := operation.GrantFrom(ctx); grant != nil {
 		access.Mode = protocol.AccessRoots
 		for root := range grant.Roots() {
@@ -36,7 +40,7 @@ func (registry *Registry) discover(s *Handler, ctx context.Context, _ struct{}) 
 		features = []string{}
 	}
 	if b, ok := operation.ComponentFrom(ctx); ok && b.Effective.WorkspaceID != "" {
-		root, err := s.workspaceDiscovery.Require(ctx, b.Effective.WorkspaceID)
+		root, err := s.WorkspaceDiscovery.Require(ctx, b.Effective.WorkspaceID)
 		if err != nil {
 			return nil, protocol.ErrWorkspaceUnavailable
 		}
@@ -52,13 +56,14 @@ func (registry *Registry) discover(s *Handler, ctx context.Context, _ struct{}) 
 			methods = append(methods, name.String())
 		}
 	}
+	store := s.Store.StoreIdentity()
 	return &protocol.DiscoverResponse{
 		Actor:           actor,
 		WorkspaceAccess: access,
-		DefaultModel:    presentSessionModel(s.sessions.DefaultModelSelection()),
-		ServerTime:      time.Now().UTC(), Revision: protocol.Version, ServerInfo: s.serverInfo,
-		ServerCapabilities: protocol.ServerCapabilities{Store: protocol.Store{ID: s.storeIdentity.ID, Generation: s.storeIdentity.Generation},
-			Scope: s.storeIdentity.Scope(ctx), Features: features, Methods: methods, Limits: RuntimeLimits(),
+		DefaultModel:    presentSessionModel(s.Sessions.DefaultModelSelection()),
+		ServerTime:      time.Now().UTC(), Revision: protocol.Version, ServerInfo: s.server,
+		ServerCapabilities: protocol.ServerCapabilities{Store: protocol.Store{ID: store.ID, Generation: store.Generation},
+			Scope: store.Scope(ctx), Features: features, Methods: methods, Limits: RuntimeLimits(),
 		},
 	}, nil
 }

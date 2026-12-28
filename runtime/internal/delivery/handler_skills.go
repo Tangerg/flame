@@ -12,8 +12,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/skill"
 )
 
-func (s *Handler) skillRoot(ctx context.Context, id string, unavailable error) (string, error) {
-	location, err := s.workspaceDiscovery.Require(ctx, id)
+func (s *handler) skillRoot(ctx context.Context, id string, unavailable error) (string, error) {
+	location, err := s.WorkspaceDiscovery.Require(ctx, id)
 	if err != nil {
 		return "", workspaceTargetError(err, unavailable)
 	}
@@ -27,12 +27,12 @@ func skillReadError(err, outside error) error {
 	return providerFailure(workspaceTargetError(err, outside), protocol.ErrPluginRefused)
 }
 
-func (s *Handler) ListDiscoveredSkills(ctx context.Context, in protocol.DiscoverSkillsRequest) (*protocol.Discovered, error) {
+func (s *handler) ListDiscoveredSkills(ctx context.Context, in protocol.DiscoverSkillsRequest) (*protocol.Discovered, error) {
 	path, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrWorkspaceUnavailable)
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.workspaceSkills.List(ctx, path)
+	found, err := s.WorkspaceSkills.List(ctx, path)
 	if err != nil {
 		return nil, skillReadError(err, protocol.ErrWorkspaceUnavailable)
 	}
@@ -55,12 +55,12 @@ func (s *Handler) ListDiscoveredSkills(ctx context.Context, in protocol.Discover
 	return &protocol.Discovered{Page: *page, Diagnostics: diagnostics}, nil
 }
 
-func (s *Handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetailRequest) (*protocol.SkillDetail, error) {
+func (s *handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetailRequest) (*protocol.SkillDetail, error) {
 	path, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrPathForbidden)
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.workspaceSkills.List(ctx, path)
+	found, err := s.WorkspaceSkills.List(ctx, path)
 	if err != nil {
 		return nil, skillReadError(err, protocol.ErrPathForbidden)
 	}
@@ -75,7 +75,7 @@ func (s *Handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetai
 		if item.Version != in.Version {
 			return nil, protocol.ErrSourceChanged
 		}
-		detail, err := s.workspaceSkills.Get(ctx, path, summary.Name)
+		detail, err := s.WorkspaceSkills.Get(ctx, path, summary.Name)
 		if err != nil {
 			return nil, skillReadError(err, protocol.ErrPathForbidden)
 		}
@@ -87,8 +87,8 @@ func (s *Handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetai
 	return nil, protocol.ErrSourceChanged
 }
 
-func (s *Handler) ListManagedSkills(ctx context.Context, in protocol.ListManagedSkillsRequest) (*protocol.Page[protocol.ManagedSkill], error) {
-	entries, err := s.workspaceSkills.Managed(ctx)
+func (s *handler) ListManagedSkills(ctx context.Context, in protocol.ListManagedSkillsRequest) (*protocol.Page[protocol.ManagedSkill], error) {
+	entries, err := s.WorkspaceSkills.Managed(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -106,12 +106,12 @@ func presentManagedSkill(entry skills.Entry) protocol.ManagedSkill {
 	return protocol.ManagedSkill{ID: entry.ID(), RootID: entry.RootID, Name: entry.Name, Description: entry.Description, Version: entry.Version(), State: protocol.SkillState(entry.Lifecycle)}
 }
 
-func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillProposalsRequest) (*protocol.Page[protocol.SkillProposal], error) {
+func (s *handler) ListSkillProposals(ctx context.Context, in protocol.ListSkillProposalsRequest) (*protocol.Page[protocol.SkillProposal], error) {
 	path, err := s.skillRoot(ctx, in.WorkspaceID, protocol.ErrNotFound)
 	if err != nil {
 		return nil, err
 	}
-	reviews, err := s.workspaceSkills.Reviews(ctx, path, skill.ReviewStatus(in.Status))
+	reviews, err := s.WorkspaceSkills.Reviews(ctx, path, skill.ReviewStatus(in.Status))
 	if err != nil {
 		return nil, skillReadError(err, protocol.ErrNotFound)
 	}

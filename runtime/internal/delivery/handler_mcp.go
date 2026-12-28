@@ -11,9 +11,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListExecutables(ctx context.Context, in protocol.PageQuery) (*protocol.Page[protocol.Executable], error) {
+func (s *handler) ListExecutables(ctx context.Context, in protocol.PageQuery) (*protocol.Page[protocol.Executable], error) {
 
-	programs, err := s.mcp.Programs(ctx)
+	programs, err := s.MCP.Programs(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -24,8 +24,8 @@ func (s *Handler) ListExecutables(ctx context.Context, in protocol.PageQuery) (*
 	return catalogPage(ctx, s, out, hostExecutables, in, nil, func(v protocol.Executable) string { return v.ID })
 }
 
-func (s *Handler) ListMCPServers(ctx context.Context, in protocol.ListMCPServersRequest) (*protocol.Page[protocol.MCPServer], error) {
-	servers, err := s.mcp.Servers(ctx)
+func (s *handler) ListMCPServers(ctx context.Context, in protocol.ListMCPServersRequest) (*protocol.Page[protocol.MCPServer], error) {
+	servers, err := s.MCP.Servers(ctx)
 	if err != nil {
 		return nil, wireMCPError(err)
 	}
@@ -43,15 +43,15 @@ func (s *Handler) ListMCPServers(ctx context.Context, in protocol.ListMCPServers
 	return catalogPage(ctx, s, out, MCPServersList, in.PageQuery, []string{in.Server}, func(v protocol.MCPServer) string { return v.Name })
 }
 
-func (s *Handler) createMCPServer(ctx context.Context, in protocol.MCPServerDraft, submission operation.WorkflowSubmission) error {
+func (s *handler) createMCPServer(ctx context.Context, in protocol.MCPServerDraft, submission operation.WorkflowSubmission) error {
 	input, err := s.mcpDraft(ctx, in)
 	if err != nil {
 		return err
 	}
-	return s.mcp.CreateServer(ctx, input, submission)
+	return s.MCP.CreateServer(ctx, input, submission)
 }
 
-func (s *Handler) updateMCPServer(ctx context.Context, in protocol.UpdateMCPServerRequest, submission operation.WorkflowSubmission) error {
+func (s *handler) updateMCPServer(ctx context.Context, in protocol.UpdateMCPServerRequest, submission operation.WorkflowSubmission) error {
 	target, err := mcpTarget(in.MCPServerTarget)
 	if err != nil {
 		return err
@@ -64,18 +64,18 @@ func (s *Handler) updateMCPServer(ctx context.Context, in protocol.UpdateMCPServ
 		}
 		patch.Connection = &change
 	}
-	return s.mcp.UpdateServer(ctx, target, patch, submission)
+	return s.MCP.UpdateServer(ctx, target, patch, submission)
 }
 
-func (s *Handler) deleteMCPServer(ctx context.Context, in protocol.MCPServerTarget, submission operation.WorkflowSubmission) error {
+func (s *handler) deleteMCPServer(ctx context.Context, in protocol.MCPServerTarget, submission operation.WorkflowSubmission) error {
 	target, err := mcpTarget(in)
 	if err != nil {
 		return err
 	}
-	return s.mcp.DeleteServer(ctx, target, submission)
+	return s.MCP.DeleteServer(ctx, target, submission)
 }
 
-func (s *Handler) testMCPServer(ctx context.Context, in protocol.TestMCPServerRequest) (*protocol.MCPStatus, error) {
+func (s *handler) testMCPServer(ctx context.Context, in protocol.TestMCPServerRequest) (*protocol.MCPStatus, error) {
 	var target mcpapp.DirectoryTarget
 	var draft *mcpapp.ServerInput
 	var err error
@@ -91,14 +91,14 @@ func (s *Handler) testMCPServer(ctx context.Context, in protocol.TestMCPServerRe
 			return nil, err
 		}
 	}
-	status, err := s.mcp.TestServer(ctx, target, draft)
+	status, err := s.MCP.TestServer(ctx, target, draft)
 	if err != nil {
 		return nil, wireMCPError(err)
 	}
 	return new(presentMCPStatus(status)), nil
 }
 
-func (s *Handler) commitMCPReconnect(ctx context.Context, in protocol.MCPServerTarget, outcome atomicOutcome) error {
+func (s *handler) commitMCPReconnect(ctx context.Context, in protocol.MCPServerTarget, outcome atomicOutcome) error {
 	target, err := mcpTarget(in)
 	if err != nil {
 		return err
@@ -110,11 +110,11 @@ func (s *Handler) commitMCPReconnect(ctx context.Context, in protocol.MCPServerT
 		}
 		return encodeAtomicResult(outcome.method, &value)
 	})
-	return wireMCPError(s.mcp.ReconnectServer(ctx, target, reply))
+	return wireMCPError(s.MCP.ReconnectServer(ctx, target, reply))
 }
 
-func (s *Handler) GetMCPAuthorization(ctx context.Context, in protocol.MCPAuthorizationRequest) (*protocol.MCPAuthDetail, error) {
-	attempt, err := s.mcp.AuthorizationAttempt(ctx, in.AttemptID)
+func (s *handler) GetMCPAuthorization(ctx context.Context, in protocol.MCPAuthorizationRequest) (*protocol.MCPAuthDetail, error) {
+	attempt, err := s.MCP.AuthorizationAttempt(ctx, in.AttemptID)
 	if err != nil {
 		return nil, wireMCPError(err)
 	}

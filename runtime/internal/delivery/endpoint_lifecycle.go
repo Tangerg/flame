@@ -77,7 +77,7 @@ func (i *invocationGroup) attach(parent context.Context) (context.Context, func(
 
 // Retirement wakes an idle stream too. Heartbeats cover changes outside the
 // catalog, including the retirement of the captured history.
-func (s *Handler) guardComponentStream(parent context.Context, release func()) (context.Context, func()) {
+func (s *handler) guardComponentStream(parent context.Context, release func()) (context.Context, func()) {
 	if _, ok := operation.ComponentFrom(parent); !ok {
 		return parent, release
 	}
