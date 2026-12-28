@@ -1988,6 +1988,15 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
     ],
     items: [PROMPT, RESPONSE],
   },
+  "stopped-before-reply": {
+    runs: [
+      run("finished", {
+        finishedAt: "2026-07-31T08:00:02.000Z",
+        outcome: { kind: "canceled" },
+      }),
+    ],
+    items: [PROMPT],
+  },
   canceled: {
     inputs: [
       {

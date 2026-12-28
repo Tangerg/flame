@@ -53,11 +53,19 @@ export function RunRecovery({
   const left = useTimeLeft(
     problem?.retryAfterMs && finishedAt ? Date.parse(finishedAt) + problem.retryAfterMs : 0,
   );
-  if (!isAgentRunFailure(outcome)) return null;
+  // Before the first reply there is no assistant row to offer Regenerate.
+  const stoppedBeforeReply = outcome.type === "canceled" && !worked;
+  if (!stoppedBeforeReply && !isAgentRunFailure(outcome)) return null;
   // The same words would stop it again, and a held Session first waits for its user.
   if (problem?.code === "agent_stuck" || reason === "effect_unresolved") return null;
 
-  const goOn = t(worked ? "agent.runOutcome.continue" : "agent.runOutcome.retry");
+  const goOn = t(
+    stoppedBeforeReply
+      ? "msgActions.regenerate"
+      : worked
+        ? "agent.runOutcome.continue"
+        : "agent.runOutcome.retry",
+  );
   const send = async () => {
     setSending(true);
     focusComposer(composer);

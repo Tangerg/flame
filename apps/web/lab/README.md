@@ -36,6 +36,11 @@ captured link:
   break. Reveal the last two files with Enter and use Tab to move between
   them. Check the original proposal in the tool details. Failed and
   declined changes must stay out of the file list.
+- `/lab/fixture.html?fixture=agent&state=stopped-before-reply&sidebar=open`
+  Check that **Regenerate response** appears beside **Stopped**. Compare
+  with `canceled`, where the reply already has a regenerate action, and
+  `provider-error`, which offers **Retry**. In the app, stop before the
+  first word, type a draft, and regenerate. The draft should stay put.
 - `/lab/fixture.html?fixture=agent&state=unknown-outcome&sidebar=open`
   Type a draft, then open each action from the tray. Check that focus follows
   the link and that Details reveals the reason and any arguments. Right-click

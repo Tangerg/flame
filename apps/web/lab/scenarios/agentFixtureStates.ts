@@ -15,6 +15,7 @@ export const VISUAL_AGENT_SCENARIOS = [
   { id: "plan-review", title: { en: "Plan review", "zh-CN": "计划审阅" } },
   { id: "terminal", title: { en: "Terminal", "zh-CN": "已结束" } },
   { id: "canceled", title: { en: "Canceled", "zh-CN": "已取消" } },
+  { id: "stopped-before-reply", title: { en: "Stopped before reply", "zh-CN": "回复前停止" } },
   { id: "error", title: { en: "Error", "zh-CN": "错误" } },
   { id: "provider-error", title: { en: "Provider error", "zh-CN": "模型服务错误" } },
   { id: "recovery", title: { en: "Recovery", "zh-CN": "恢复" } },
