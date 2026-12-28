@@ -19,14 +19,18 @@ export interface AgentDockTab {
   closeAllLabel?: string;
 }
 
-function tabContentWidth(element: HTMLElement) {
+function tabOverflow(element: HTMLElement, available = element.clientWidth) {
   // A departing indicator or a dragged tab can temporarily extend scrollWidth.
   const last = element.querySelector<HTMLElement>("[data-dock-tab-row]:last-child");
-  return last ? last.offsetLeft + last.offsetWidth : 0;
+  if (!last) return 0;
+  // Position and width round separately. Counting the extra pixel makes the switcher
+  // widen an otherwise fitting strip, disappear, then reappear on the next resize.
+  const overflow = last.offsetLeft + last.offsetWidth - available;
+  return overflow > 1 ? overflow : 0;
 }
 
 function reflectDockTabOverflow(element: HTMLElement): void {
-  const maxScrollLeft = Math.max(0, tabContentWidth(element) - element.clientWidth);
+  const maxScrollLeft = tabOverflow(element);
   element.toggleAttribute("data-overflow-start", element.scrollLeft > 1);
   element.toggleAttribute("data-overflow-end", maxScrollLeft - element.scrollLeft > 1);
 }
@@ -61,7 +65,7 @@ function activeTabOffset(element: HTMLElement) {
   const left = offsetLeft - edgeHint;
   const right = offsetLeft + offsetWidth + edgeHint - element.clientWidth;
   const target = Math.min(left, Math.max(start, right));
-  return Math.max(0, Math.min(tabContentWidth(element) - element.clientWidth, target));
+  return Math.max(0, Math.min(tabOverflow(element), target));
 }
 
 export function DockTabStrip({
@@ -91,7 +95,7 @@ export function DockTabStrip({
     const reflect = () => {
       interrupt();
       // Count the switcher's space as available so it disappears as soon as the tabs fit.
-      strip.toggleAttribute("data-overflow", tabContentWidth(root) > strip.clientWidth);
+      strip.toggleAttribute("data-overflow", tabOverflow(root, strip.clientWidth) > 0);
       // A drop keeps the part of the strip the user just scrolled to.
       if (!root.querySelector("[data-dragging]")) root.scrollLeft = activeTabOffset(root);
       reflectDockTabOverflow(root);
@@ -103,7 +107,7 @@ export function DockTabStrip({
     const wheel = (event: WheelEvent) => {
       interrupt();
       if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
-      if (tabContentWidth(root) <= root.clientWidth) return;
+      if (!tabOverflow(root)) return;
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_PAGE
           ? root.clientWidth

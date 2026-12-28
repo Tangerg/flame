@@ -41,6 +41,10 @@ captured link:
   off. Reorder with the keyboard grip. Widen the Dock until the menu disappears,
   then narrow it just enough to bring the menu back. Press Delete on the
   rightmost tab and check that the remaining tabs fit without the menu.
+  In Chinese, keep only Changes and open Subagents beside it. In the macOS
+  app, check the same pair with room to spare. Leave the add menu open, then
+  dismiss it. The plus must stay beside the last tab throughout, with no
+  switcher flickering in and out.
 - `/lab/fixture.html?fixture=shell&state=populated&motion=full` to fold Pinned
   above Folders and Recent. The heading should stay put. The gap below it
   should close in step with the list. Open it with Enter, then reverse a
