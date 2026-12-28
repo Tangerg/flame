@@ -9,7 +9,9 @@ import (
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
+	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
@@ -19,16 +21,11 @@ import (
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
-type observedInteractionModel struct {
-	next    corechat.Streamer
-	session *interactionSession
-}
-
 type modelDispatch struct {
-	source          modelCallSource
-	callID          string
-	member          runs.ExecutorMember
-	estimatedTokens int
+	stream corechat.Streamer
+	source modelCallSource
+	callID string
+	member runs.ExecutorMember
 }
 
 // modelCallContext carries the identity of a model call and the Run it belongs to.
@@ -44,36 +41,33 @@ func (i *interactionSession) modelCallContext(ctx context.Context, source modelC
 	})
 }
 
-func (o *observedInteractionModel) admit(ctx context.Context, sent *corechat.Request) (context.Context, modelDispatch, error) {
-	dispatch, err := o.begin(ctx)
+func (i *interactionModel) admit(ctx context.Context) (context.Context, modelDispatch, error) {
+	dispatch, err := i.begin(ctx)
 	if err != nil {
 		return nil, modelDispatch{}, err
 	}
-	calling, err := o.session.modelCallContext(ctx, dispatch.source, dispatch.callID)
-	if err == nil {
-		err = o.session.selectedChat.AdmitInput(sent)
-	}
+	calling, err := i.session.modelCallContext(ctx, dispatch.source, dispatch.callID)
 	if err != nil {
 		failure := &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
-		return nil, modelDispatch{}, o.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, failure)
+		return nil, modelDispatch{}, i.finishFailedCall(ctx, dispatch, runs.ModelObservation{}, failure)
 	}
 	return calling, dispatch, nil
 }
 
-func (o *observedInteractionModel) Stream(
+func (i *interactionModel) Stream(
 	ctx context.Context,
 	sent *corechat.Request,
 ) iter.Seq2[*corechat.ResponseDelta, error] {
 	return func(yield func(*corechat.ResponseDelta, error) bool) {
-		callCtx, dispatch, err := o.admit(ctx, sent)
+		callCtx, dispatch, err := i.admit(ctx)
 		if err != nil {
 			yield(nil, err)
 			return
 		}
 		var answer corechat.ResponseAccumulator
-		sequence := o.next.Stream(callCtx, sent)
+		sequence := dispatch.stream.Stream(callCtx, sent)
 		if sequence == nil {
-			yield(nil, o.finishFailedCall(callCtx, dispatch, runs.ModelObservation{},
+			yield(nil, i.finishFailedCall(callCtx, dispatch, runs.ModelObservation{},
 				errors.New("execution: model streamer returned a nil sequence")))
 			return
 		}
@@ -96,17 +90,17 @@ func (o *observedInteractionModel) Stream(
 		// settled before the Run can end.
 		if stopped {
 			// Yielding again would violate the stream.
-			if err := o.settleFailedCall(callCtx, dispatch, runs.ObserveModelOutput(answer.Parts())); err != nil {
+			if err := i.settleFailedCall(callCtx, dispatch, runs.ObserveModelOutput(answer.Parts())); err != nil {
 				slog.ErrorContext(callCtx, "execution: abandoned model stream was not settled", telemetry.Error(err))
 			}
 			return
 		}
 		response, err := answer.Response()
 		if failure = cmp.Or(failure, err); failure != nil {
-			yield(nil, o.finishFailedCall(callCtx, dispatch, runs.ObserveModelOutput(answer.Parts()), failure))
+			yield(nil, i.finishFailedCall(callCtx, dispatch, runs.ObserveModelOutput(answer.Parts()), failure))
 			return
 		}
-		if err := o.complete(callCtx, dispatch, response); err != nil {
+		if err := i.complete(callCtx, dispatch, response); err != nil {
 			yield(nil, err)
 		}
 	}
@@ -114,17 +108,17 @@ func (o *observedInteractionModel) Stream(
 
 // finishFailedCall ends the call for its Run. Its record stays unknown when the
 // reply was lost, but the conversation has no answer either way.
-func (o *observedInteractionModel) finishFailedCall(
+func (i *interactionModel) finishFailedCall(
 	ctx context.Context,
 	dispatch modelDispatch,
 	observation runs.ModelObservation,
 	cause error,
 ) error {
-	if err := o.settleFailedCall(ctx, dispatch, observation); err != nil {
+	if err := i.settleFailedCall(ctx, dispatch, observation); err != nil {
 		return errors.Join(cause, err)
 	}
 	if ctx.Err() == nil {
-		if err := o.session.rememberModelFailure(dispatch.source.effect.Process, cause); err != nil {
+		if err := i.session.rememberModelFailure(dispatch.source.effect.Process, cause); err != nil {
 			return errors.Join(cause, err)
 		}
 	}
@@ -134,19 +128,19 @@ func (o *observedInteractionModel) finishFailedCall(
 	return cause
 }
 
-func (o *observedInteractionModel) settleFailedCall(ctx context.Context, dispatch modelDispatch, observation runs.ModelObservation) error {
-	projectionCtx, cancel := o.session.lifetime.publicationContext(ctx)
+func (i *interactionModel) settleFailedCall(ctx context.Context, dispatch modelDispatch, observation runs.ModelObservation) error {
+	projectionCtx, cancel := i.session.lifetime.publicationContext(ctx)
 	defer cancel()
-	if err := o.session.flushDeltas(projectionCtx); err != nil {
+	if err := i.session.flushDeltas(projectionCtx); err != nil {
 		return err
 	}
-	return o.session.commitFact(projectionCtx, dispatch.member, runs.ModelCallFailed{CallID: dispatch.callID, Observation: observation})
+	return i.session.commitFact(projectionCtx, dispatch.member, runs.ModelCallFailed{CallID: dispatch.callID, Observation: observation})
 }
 
-func (o *observedInteractionModel) begin(
+func (i *interactionModel) begin(
 	ctx context.Context,
 ) (_ modelDispatch, err error) {
-	if err := o.session.awaitDispatchSegment(ctx); err != nil {
+	if err := i.session.awaitDispatchSegment(ctx); err != nil {
 		return modelDispatch{}, err
 	}
 	invocation, dispatched, err := dispatchedModelCall(ctx)
@@ -156,7 +150,7 @@ func (o *observedInteractionModel) begin(
 	process := invocation.effect.Process
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, o.session.rememberModelFailure(process, err))
+			err = errors.Join(err, i.session.rememberModelFailure(process, err))
 			err = &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
 		}
 	}()
@@ -164,53 +158,58 @@ func (o *observedInteractionModel) begin(
 	if err != nil {
 		return modelDispatch{}, err
 	}
+	selected, err := i.session.resolveChat(ctx)
+	if err != nil {
+		return modelDispatch{}, err
+	}
+	if selected.Source() != prepared.Source {
+		return modelDispatch{}, modeladapter.SelectionFailure(selected.Selection(), modelapp.ErrProviderChanged)
+	}
 	callID, err := modelInvocationID(invocation)
 	if err != nil {
 		return modelDispatch{}, err
 	}
-	member := o.session.executorMember(process)
+	member := i.session.executorMember(process)
 	// Scope can supersede preparation when new steering arrives. Only the
 	// dispatched model call adopts the compaction prepared for its input.
 	if prepared.Compaction != nil {
 		boundary := runs.CompactionBoundary{Compaction: *prepared.Compaction}
-		if err := o.session.commitFact(ctx, member, boundary); err != nil {
+		if err := i.session.commitFact(ctx, member, boundary); err != nil {
 			return modelDispatch{}, fmt.Errorf("execution: commit prepared context compaction: %w", err)
 		}
 	}
-	o.session.retireToolReceiptPrefix(member.MemberID)
+	i.session.retireToolReceiptPrefix(member.MemberID)
 	started := runs.ModelCallStarted{CallID: callID.String()}
 	var applied []scoperun.SignalID
-	if process == o.session.rootID {
+	if process == i.session.rootID {
 		started.Opening = invocation.sequence == 1
-		started.Inputs, applied = o.session.state.queuedInputs(dispatched.Steers())
+		started.Inputs, applied = i.session.state.queuedInputs(dispatched.Steers())
 	}
-	if err := o.session.commitFact(ctx, member, started); err != nil {
+	if err := i.session.commitFact(ctx, member, started); err != nil {
 		return modelDispatch{}, fmt.Errorf("execution: commit model call start: %w", err)
 	}
-	o.session.state.removePendingInputs(applied...)
-	return modelDispatch{source: invocation, callID: started.CallID, member: member, estimatedTokens: prepared.EstimatedTokens}, nil
+	i.session.state.removePendingInputs(applied...)
+	return modelDispatch{
+		source: invocation, callID: started.CallID, member: member,
+		stream: i.session.callComposition.Bind(selected.Streamer(), i.session.composition.Observers),
+	}, nil
 }
 
-func (o *observedInteractionModel) complete(ctx context.Context, dispatch modelDispatch, response *corechat.Response) error {
+func (i *interactionModel) complete(ctx context.Context, dispatch modelDispatch, response *corechat.Response) error {
 	// Agent owns Delta validation, ordering, buffering, and listener observation. Wait on its
 	// ordering barrier before committing the authoritative full response so an
 	// accepted stream increment can never reopen an Item after completion.
-	projectionCtx, cancel := o.session.lifetime.publicationContext(ctx)
+	projectionCtx, cancel := i.session.lifetime.publicationContext(ctx)
 	defer cancel()
-	if err := o.session.flushDeltas(projectionCtx); err != nil {
+	if err := i.session.flushDeltas(projectionCtx); err != nil {
 		return err
 	}
 	fact := runs.ModelCallCompleted{CallID: dispatch.callID, Message: response.Message}
-	if err := o.session.commitFact(projectionCtx, dispatch.member, fact); err != nil {
+	if err := i.session.commitFact(projectionCtx, dispatch.member, fact); err != nil {
 		return err
 	}
-	if metadata := response.Metadata; metadata != nil && metadata.Usage != nil && metadata.Usage.InputTokens > 0 {
-		o.session.state.mu.Lock()
-		o.session.state.inputAdjustments[dispatch.source.effect.Process] = metadata.Usage.InputTokens - int64(dispatch.estimatedTokens)
-		o.session.state.mu.Unlock()
-	}
 	if response.Message != nil {
-		return o.session.registerDelegateCalls(dispatch.source, response.Message)
+		return i.session.registerDelegateCalls(dispatch.source, response.Message)
 	}
 	return nil
 }

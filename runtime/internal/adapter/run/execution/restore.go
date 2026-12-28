@@ -55,9 +55,6 @@ func (i *interactionSession) stageRecovery(checkpoint interactionCheckpointState
 	i.latestChange.Store(&treeChange{after: checkpoint.tree})
 	i.state.restoreHead = checkpoint.tree.head
 	i.state.pendingInputs = checkpoint.pendingInputs
-	for id, progress := range checkpoint.handoff.progress {
-		i.state.inputAdjustments[id] = progress.InputAdjustment
-	}
 	i.state.toolMetadata = make(map[string]toolCallMetadata, len(checkpoint.recoverableCalls))
 	for id, capture := range checkpoint.recoverableCalls {
 		i.state.toolMetadata[id] = toolCallMetadata{toolCallCapture: capture}

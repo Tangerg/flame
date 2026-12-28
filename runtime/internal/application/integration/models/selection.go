@@ -52,6 +52,8 @@ func (e *SelectionError) Unwrap() error { return e.Cause }
 func (e *SelectionError) Reason() string {
 	name := e.Selection.Provider()
 	switch {
+	case errors.Is(e.Cause, ErrProviderChanged):
+		return "the plugin serving " + name + " changed before dispatch"
 	case errors.Is(e.Cause, ErrProviderDisabled):
 		return name + " is turned off"
 	case errors.Is(e.Cause, provider.ErrCredentialDestination):

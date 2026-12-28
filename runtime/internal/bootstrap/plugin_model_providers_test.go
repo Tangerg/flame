@@ -10,16 +10,21 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
+
+	"github.com/Tangerg/scope/models/catalog"
 )
 
 func activateModelProviders(r *poMCPRuntime) *installedFixture {
@@ -148,6 +153,110 @@ func TestWaitingRunReachesItsProviderAsItIsNow(t *testing.T) {
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWaitingRunAdmitsTheNextRequestWithTheSelectedRelease(t *testing.T) {
+	run, calls := answerWithRevisedProvider(t, catalog.Model{Limits: catalog.Limits{MaxInputTokens: 1}})
+	if run.Outcome.Kind != runoutcome.Failed || run.Outcome.Problem == nil || run.Outcome.Problem.Code != protocol.ProblemModelInputTooLarge || run.Usage.Calls != 1 || calls != 0 {
+		t.Fatalf("outcome = %+v, problem = %+v, usage = %+v, second provider calls = %d", run.Outcome, run.Outcome.Problem, run.Usage, calls)
+	}
+}
+
+func TestWaitingRunChargesThePriceOfTheSelectedRelease(t *testing.T) {
+	run, calls := answerWithRevisedProvider(t, catalog.Model{Pricing: catalog.PricingSchedule{{OutputPer1M: 125_000}}})
+	want := protocol.Money{Currency: "USD", Amount: "0.25"}
+	if run.Outcome.Kind != runoutcome.Completed || run.Usage.Calls != 2 || run.Usage.Priced != 1 || run.Usage.Cost == nil || *run.Usage.Cost != want || calls != 1 {
+		t.Fatalf("outcome = %+v, usage = %+v, cost = %+v, second provider calls = %d", run.Outcome, run.Usage, run.Usage.Cost, calls)
+	}
+}
+
+func answerWithRevisedProvider(t *testing.T, model catalog.Model) (protocol.Run, int32) {
+	t.Helper()
+	asks := serveCompatibleModel(t, "first-key", askingDelta, "tool_calls")
+	finishes := serveCompatibleModel(t, "second-key", finishingDelta, "stop")
+	r := poMCPOpen(t, compatibleModelConfig(t))
+	installed := activateModelProviders(r)
+	r.connectCompatibleModel(asks, "first-provider")
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Provider revision"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	runID := r.runText(session.ID, "Ask before continuing.", fixtureCommandKey("start"))
+	answer := replyTo(r.pendingRequest(runID, protocol.RequestQuestion), "Yes")
+
+	profiles, err := modelprovider.ProfilesMethod()
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidate, file := probeFirstParty(t, "providers", messageFault{method: profiles.Method().Name(), mode: "replace-response"})
+	model.ID = "model-test"
+	model.ToolCall = true
+	model.Modalities = catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}}
+	published := modelprovider.Profile{ID: compatibleProvider, Authentication: modelprovider.KeyRequired, EndpointRequired: true, ModelSource: modelprovider.EndpointModels, Models: []catalog.Model{model}}
+	if err := published.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	reply, err := json.Marshal([]modelprovider.Profile{published})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, reply, 0600); err != nil {
+		t.Fatal(err)
+	}
+	staged := r.must(delivery.PluginsStage, r.stage(installed.ID, candidate), fixtureCommandKey("stage")).(*protocol.PluginInstallation)
+	r.must(delivery.PluginsSelect, selectStaged(staged), fixtureCommandKey("choose"))
+	r.connectCompatibleModel(finishes, "next-provider")
+	r.respond(answer, fixtureCommandKey("answer"))
+	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, runID), "").(*protocol.RunDetail).Run
+	if run.Outcome == nil || asks.calls.Load() != 1 {
+		t.Fatalf("first provider calls = %d, outcome = %+v", asks.calls.Load(), run.Outcome)
+	}
+	return run, finishes.calls.Load()
+}
+
+func TestPreparedRequestCannotCrossAProviderRelease(t *testing.T) {
+	r := poMCPOpen(t, compatibleModelConfig(t))
+	installed := activateModelProviders(r)
+	original := serveCompatibleModel(t, "first-key", finishingDelta, "stop")
+	r.connectCompatibleModel(original, "connect-original")
+	staged := stageCommandReplacement(t, r, installed, filepath.Join(firstPartyPackages, "providers"))
+
+	// The first observer has the admitted request, before it reaches the provider.
+	entered, proceed := make(chan struct{}), make(chan struct{})
+	var first sync.Once
+	trace := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		first.Do(func() {
+			close(entered)
+			select {
+			case <-proceed:
+			case <-request.Context().Done():
+			}
+		})
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer trace.Close()
+	release := sync.OnceFunc(func() { close(proceed) })
+	defer release()
+	contract, err := pluginsdk.ModelObserverContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	observer := installCallContributor(t, r, fixturePath("call-contributor"), "outer", trace.URL, contract)
+	r.must(delivery.BindingsCompose, r.compose(contract.Config().Reference, observer.source("contributor")), fixtureCommandKey("compose"))
+	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: "Provider release at dispatch"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	pending := r.startText(session.ID, "Reply once.", fixtureCommandKey("start"))
+	select {
+	case <-entered:
+	case <-time.After(lifecycleWaitBudget(t)):
+		t.Fatal("the model observer did not receive the request")
+	}
+	replacement := serveCompatibleModel(t, "second-key", finishingDelta, "stop")
+	r.must(delivery.PluginsSelect, selectStaged(staged.PluginInstallation), fixtureCommandKey("choose"))
+	r.connectCompatibleModel(replacement, "connect-next")
+	release()
+	awaitBoundary(t, pending, "provider changed during observation")
+	run := r.must(delivery.RunsGet, getRunRequest(t, r.api, pending.rootID), "").(*protocol.RunDetail).Run
+	if run.Outcome == nil || run.Outcome.Kind != runoutcome.Failed || run.Outcome.Problem == nil || run.Outcome.Problem.Code != protocol.ProblemModelUnavailable ||
+		run.Usage.Calls != 0 || original.calls.Load() != 0 || replacement.calls.Load() != 0 {
+		t.Fatalf("outcome = %+v, usage = %+v, original calls = %d, replacement calls = %d", run.Outcome, run.Usage, original.calls.Load(), replacement.calls.Load())
 	}
 }
 
@@ -416,5 +525,28 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	}
 	if calls[0].State != protocol.ModelCallUnknown || calls[0].Response != nil {
 		t.Fatalf("model call accepted unconfirmed output: %+v", calls[0])
+	}
+}
+
+func TestEditingProviderResultsLeavesInstalledModelDefaultsIntact(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	cfg.modelProviders = nil
+	r := poMCPOpen(t, cfg)
+	activateModelProviders(r)
+
+	const id = "openai"
+	page := r.must("providers.list", protocol.ListProvidersRequest{Provider: id}, "").(*protocol.Page[protocol.Provider])
+	if len(page.Data) != 1 || page.Data[0].ID != id {
+		t.Fatalf("expected one provider %q, got %d", id, len(page.Data))
+	}
+	profile := page.Data[0].Profile
+	if profile == nil || profile.DefaultEmbeddingModel == nil {
+		t.Fatal("installed provider has no embedding model")
+	}
+	want := *profile.DefaultEmbeddingModel
+	*profile.DefaultEmbeddingModel = "local-only"
+	loaded := providerConfig(r, id)
+	if loaded.Profile == nil || loaded.Profile.DefaultEmbeddingModel == nil || *loaded.Profile.DefaultEmbeddingModel != want {
+		t.Fatal("changing a Go response changed the provider's published embedding model over HTTP")
 	}
 }

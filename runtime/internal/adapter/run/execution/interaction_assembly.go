@@ -44,6 +44,15 @@ func (i *InteractionExecutor) StageRoot(
 	if err := start.Validate(); err != nil {
 		return runs.ExecutorRef{}, err
 	}
+	if start.Options != nil && start.Options.MaxOutputTokens != nil {
+		selected, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection)
+		if err != nil {
+			return runs.ExecutorRef{}, fmt.Errorf("execution: resolve Interaction chat: %w", err)
+		}
+		if _, err := selected.TokenLimits().InputCeiling(start.Options.MaxOutputTokens); err != nil {
+			return runs.ExecutorRef{}, fmt.Errorf("%w: %w", runs.ErrInvalidRunOptions, err)
+		}
+	}
 	ref := newExecutorRef(start.SessionID)
 	session, err := i.assembleInteraction(ctx, ref, start, nil)
 	if err != nil {
@@ -81,15 +90,6 @@ func (i *InteractionExecutor) assembleInteraction(
 	start runs.RootExecutionStart,
 	checkpoint *interactionCheckpointState,
 ) (_ *interactionSession, err error) {
-	selected, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection)
-	if err != nil {
-		return nil, fmt.Errorf("execution: resolve Interaction chat: %w", err)
-	}
-	if checkpoint == nil && start.Options != nil {
-		if _, err := selected.TokenLimits().InputCeiling(start.Options.MaxOutputTokens); err != nil {
-			return nil, fmt.Errorf("%w: %w", runs.ErrInvalidRunOptions, err)
-		}
-	}
 	telemetry, err := otelagent.NewObserver(otelagent.ObserverConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("execution: observe Interaction execution: %w", err)
@@ -99,14 +99,13 @@ func (i *InteractionExecutor) assembleInteraction(
 		return nil, err
 	}
 	session := i.newSession(ref, start, telemetry)
-	session.selectedChat, session.composition = selected, composition
+	session.composition = composition
 	i.sessions.own(session)
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
-	observed := &observedInteractionModel{next: i.config.CallComposition.Bind(selected.Streamer(), composition.Observers), session: session}
 	storeTelemetry, err := otelagent.NewMiddleware(otelagent.MiddlewareConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("execution: observe Interaction store: %w", err)
@@ -121,7 +120,7 @@ func (i *InteractionExecutor) assembleInteraction(
 		return nil, fmt.Errorf("execution: build Interaction Runtime: %w", err)
 	}
 	deployments, err := i.buildInteractionDeployments(
-		runExecutionContext(ctx, start), session, observed, checkpoint,
+		runExecutionContext(ctx, start), session, checkpoint,
 	)
 	if err != nil {
 		return nil, err
@@ -134,7 +133,13 @@ func (i *InteractionExecutor) assembleInteraction(
 
 // restoreInteraction assembles the execution that a checkpoint describes.
 func (i *InteractionExecutor) restoreInteraction(ctx context.Context, ref runs.ExecutorRef, continuation runs.ExecutionContinuation, checkpoint *interactionCheckpointState) (*interactionSession, error) {
-	session, err := i.assembleInteraction(ctx, ref, checkpoint.restoredStart(continuation), checkpoint)
+	// A cold resume must be able to load its provider before consuming the
+	// answer. The next request still resolves its own release and connection.
+	start := checkpoint.restoredStart(continuation)
+	if _, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection); err != nil {
+		return nil, restorationError(err)
+	}
+	session, err := i.assembleInteraction(ctx, ref, start, checkpoint)
 	return session, restorationError(err)
 }
 

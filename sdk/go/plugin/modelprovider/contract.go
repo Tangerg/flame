@@ -48,7 +48,8 @@ type EmbeddingProfile struct {
 }
 
 // ProfilesRequest selects the provider roles held by this installation.
-// Return each known requested provider once, in any order.
+// Return each known requested provider once, in any order. The declaration
+// belongs to the plugin release. Endpoint discovery uses RemoteModelsMethod.
 type ProfilesRequest struct {
 	Providers []string `json:"providers"`
 }

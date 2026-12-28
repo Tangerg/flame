@@ -36,7 +36,7 @@ func (j *JournaledChats) ResolveChat(ctx context.Context, use flamemodel.Use, se
 		return Chat{}, err
 	}
 	resolved.config.Streamer = &journaledChat{
-		journaledModel: journaledModel{journal: j.journal, use: use, selection: selection, profile: resolved.config.Profile},
+		journaledModel: journaledModel{journal: j.journal, use: use, selection: selection, profile: resolved.config.Provider.Profile},
 		next:           resolved.config.Streamer,
 	}
 	return resolved, nil

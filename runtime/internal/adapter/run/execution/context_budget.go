@@ -3,7 +3,6 @@ package execution
 import (
 	"context"
 	"fmt"
-	"math"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
@@ -12,32 +11,24 @@ import (
 	"github.com/Tangerg/scope/core/content"
 )
 
-// An input estimate is calibrated against the last call by the same process.
-// Provider measurements already price the entire request, including media.
 type contextBudget struct {
 	modelref.InputBudget
-	counter    modeladapter.InputTokenCounter
-	adjustment int64
+	counter modeladapter.InputTokenCounter
 }
 
-func (b contextBudget) measure(ctx context.Context, request *chat.Request) (estimate int, tokens int64, err error) {
-	estimate, err = model.EstimateRequestTokens(request)
+func (b contextBudget) measure(ctx context.Context, request *chat.Request) (int64, error) {
+	estimate, err := model.EstimateRequestTokens(request)
 	if err != nil {
-		return 0, 0, fmt.Errorf("execution: estimate context: %w", err)
+		return 0, fmt.Errorf("execution: estimate context: %w", err)
 	}
-	tokens = int64(estimate)
-	if b.adjustment > math.MaxInt64-tokens {
-		tokens = math.MaxInt64
-	} else {
-		tokens = max(0, tokens+b.adjustment)
+	if b.counter == nil || !b.NeedsCompaction(int64(estimate)) && !hasMedia(request.Messages) {
+		return int64(estimate), nil
 	}
-	if b.counter != nil && (b.NeedsCompaction(tokens) || hasMedia(request.Messages)) {
-		tokens, err = b.counter(ctx, request)
-		if err != nil {
-			return 0, 0, fmt.Errorf("execution: count provider input tokens: %w", err)
-		}
+	tokens, err := b.counter(ctx, request)
+	if err != nil {
+		return 0, fmt.Errorf("execution: count provider input tokens: %w", err)
 	}
-	return estimate, tokens, nil
+	return tokens, nil
 }
 
 func hasMedia(messages []chat.Message) bool {

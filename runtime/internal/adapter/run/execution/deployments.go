@@ -79,11 +79,10 @@ func (i *interactionDeploymentSet) delegateTarget(
 func (i *InteractionExecutor) buildInteractionDeployments(
 	ctx context.Context,
 	session *interactionSession,
-	model *observedInteractionModel,
 	checkpoint *interactionCheckpointState,
 ) (*interactionDeploymentSet, error) {
 	builder, err := i.newInteractionDeploymentBuilder(
-		ctx, session, model, checkpoint,
+		ctx, session, checkpoint,
 	)
 	if err != nil {
 		return nil, err
@@ -98,7 +97,6 @@ func (i *InteractionExecutor) buildInteractionDeployments(
 type interactionDeploymentBuilder struct {
 	executor     *InteractionExecutor
 	session      *interactionSession
-	model        *observedInteractionModel
 	maxDepth     uint32
 	instructions corechat.Message
 	deployments  *interactionDeploymentSet
@@ -107,12 +105,11 @@ type interactionDeploymentBuilder struct {
 func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 	ctx context.Context,
 	session *interactionSession,
-	model *observedInteractionModel,
 	checkpoint *interactionCheckpointState,
 ) (_ *interactionDeploymentBuilder, err error) {
 	start := session.start
 	builder := &interactionDeploymentBuilder{
-		executor: i, session: session, model: model,
+		executor: i, session: session,
 		instructions: start.SystemMessage(),
 		deployments: &interactionDeploymentSet{
 			toolGroups:          make(map[domaintool.Group]interactionToolGroup),
@@ -180,14 +177,16 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	if err != nil {
 		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, err
 	}
-	contextPreparer := newInteractionModelContextReducer(
+	model := newInteractionModel(
 		i.executor.config.Compactor, i.executor.config.WorkingContexts,
 		i.session, i.instructions, bound.manifest,
 	)
 	config := interaction.Config{
 		Name: definitionName, Description: definitionDescription,
-		Revision: i.executor.buildID.String() + ":" + scoperun.ComputeDigest(configuration).String(),
-		Model:    interaction.StreamModel(interaction.StreamModelConfig{Streamer: i.model}), ContextPreparer: contextPreparer, Tools: tools,
+		Revision:            i.executor.buildID.String() + ":" + scoperun.ComputeDigest(configuration).String(),
+		Model:               interaction.StreamModel(interaction.StreamModelConfig{Streamer: model}),
+		ContextPreparer:     model,
+		Tools:               tools,
 		CompletionValidator: validateConversationOutput,
 	}
 	build := i.session.engine.Build()

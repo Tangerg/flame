@@ -372,9 +372,13 @@ provider. Saved configuration remains visible and can be disabled or cleared.
 `models.list` reports `plugin_unavailable` for such a provider. An unknown
 identifier instead has no matching provider and is invalid for model lookup.
 
-Every request of a Run uses the connection saved at that moment, also after the
-Run waited or Runtime restarted. If the provider is turned off or has no key by
-then, the Run ends with `model_unavailable`.
+Each request uses the selected plugin release's limits, capabilities and
+prices and the connection saved at dispatch. This also applies after a wait
+or restart. A release change between preparation and dispatch stops that
+request with `model_unavailable`, as does a disabled provider or missing
+required key. A cold resume that cannot load the plugin leaves the answer
+pending so the user can retry after restoring it. Completed calls keep their
+original charges.
 
 Provider and MCP credential edits accept `set` with a value, `clear` without
 one, or `reference` with a grant ID. Reads expose state only.
@@ -573,7 +577,8 @@ yield neither a provider throughput nor a proved provider completion. A
 reported zero, absent usage, and unknown cost are distinct. The usage of a Run,
 a Goal and a report adds up these calls.
 
-Runtime tries to shorten older history as the context fills. A protected
+Runtime estimates the current request independently of earlier usage reports.
+It tries to shorten older history as the context fills. A protected
 message can use the available window. If the final input, including plugin
 changes, exceeds the selected model's capacity, the Run fails with
 `model_input_too_large` before that request reaches the provider. Shorten

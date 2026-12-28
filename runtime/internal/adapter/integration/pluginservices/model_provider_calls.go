@@ -26,14 +26,14 @@ import (
 func (p *ModelProviders) ResolveChat(ctx context.Context, selection flamemodel.Selection) (modeladapter.Chat, error) {
 	exchange, err := p.exchangeWith(ctx, selection)
 	if err != nil {
-		return modeladapter.Chat{}, err
+		return modeladapter.Chat{}, modeladapter.SelectionFailure(selection, err)
 	}
 	streamer, err := exchange.streamer()
 	if err != nil {
 		return modeladapter.Chat{}, err
 	}
-	config := modeladapter.ChatConfig{Selection: selection, Profile: exchange.profile, Streamer: streamer}
-	if exchange.profile.TokenCounting {
+	config := modeladapter.ChatConfig{Selection: selection, Provider: exchange.provider, Streamer: streamer}
+	if exchange.provider.TokenCounting {
 		config.Counter = exchange.countInputTokens
 	}
 	return modeladapter.NewChat(config)
@@ -42,12 +42,12 @@ func (p *ModelProviders) ResolveChat(ctx context.Context, selection flamemodel.S
 func (p *ModelProviders) ResolveEmbedding(ctx context.Context, selection flamemodel.Selection) (modeladapter.Embedding, error) {
 	exchange, err := p.exchangeWith(ctx, selection)
 	if err != nil {
-		return modeladapter.Embedding{}, err
+		return modeladapter.Embedding{}, &modelapp.SelectionError{Selection: selection, Cause: err}
 	}
-	if exchange.profile.Embedding == nil {
+	if exchange.provider.Embedding == nil {
 		return modeladapter.Embedding{}, &modelapp.SelectionError{Selection: selection, Cause: modelapp.ErrEmbeddingUnsupported}
 	}
-	return modeladapter.Embedding{Profile: exchange.profile, Exchange: exchange.embed}, nil
+	return modeladapter.Embedding{Profile: exchange.provider.Profile, Exchange: exchange.embed}, nil
 }
 
 func (p *ModelProviders) Pending(ctx context.Context, selection flamemodel.Selection) error {
@@ -64,20 +64,20 @@ func (p *ModelProviders) exchangeWith(ctx context.Context, selection flamemodel.
 	}
 	source, err := p.current(ctx, selection.Provider())
 	if err != nil {
-		return modelExchange{}, &modelapp.SelectionError{Selection: selection, Cause: err}
+		return modelExchange{}, err
 	}
 	profiles, err := p.profiles(ctx, source, []string{selection.Provider()})
 	if err != nil {
-		return modelExchange{}, &modelapp.SelectionError{Selection: selection, Cause: err}
+		return modelExchange{}, err
 	}
-	return modelExchange{providers: p, selection: selection, profile: profiles[selection.Provider()].Profile}, nil
+	return modelExchange{providers: p, selection: selection, provider: profiles[selection.Provider()]}, nil
 }
 
 // modelExchange sends the requests to a selected model.
 type modelExchange struct {
 	providers *ModelProviders
 	selection flamemodel.Selection
-	profile   modelprovider.Profile
+	provider  modelapp.ProviderProfile
 }
 
 type providerCall struct {
@@ -97,11 +97,14 @@ func (e modelExchange) perform(ctx context.Context, call func(context.Context, p
 		return e.unreached(err)
 	}
 	defer lease.Release(ctx)
+	if implementationOf(source, lease) != e.provider.Implementation {
+		return e.unreached(modelapp.ErrProviderChanged)
+	}
 	entry, err := e.providers.config.Connections.Get(ctx, e.selection.Provider())
 	if err != nil {
 		return e.unreached(err)
 	}
-	connection, err := modelapp.ProviderProfile{Profile: e.profile, Implementation: implementationOf(source, lease)}.Reach(entry)
+	connection, err := e.provider.Reach(entry)
 	if err != nil {
 		return e.unreached(err)
 	}

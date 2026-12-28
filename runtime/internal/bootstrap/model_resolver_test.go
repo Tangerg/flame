@@ -36,7 +36,7 @@ func scriptedSource() plugin.ContributionSource {
 	}
 }
 
-func (p scriptedProviders) profile(id string) modelprovider.Profile {
+func (p scriptedProviders) profile(id string) models.ProviderProfile {
 	published := catalog.Models(id)
 	for index := range published {
 		published[index].Pricing = nil
@@ -48,14 +48,14 @@ func (p scriptedProviders) profile(id string) modelprovider.Profile {
 	if len(published) > 0 {
 		profile.ModelSource, profile.DefaultModel = modelprovider.BundledModels, published[0].ID
 	}
-	return profile
+	return models.ProviderProfile{Profile: profile, Implementation: provider.Implementation{Source: scriptedSource()}}
 }
 
 func (p scriptedProviders) Offers(_ context.Context, filter string) (map[string]models.Offer, error) {
 	offers := make(map[string]models.Offer)
 	for _, id := range []string{"anthropic", "openai", "deepseek", "alibaba"} {
 		if filter == "" || filter == id {
-			offers[id] = models.Offered(models.ProviderProfile{Profile: p.profile(id), Implementation: provider.Implementation{Source: scriptedSource()}})
+			offers[id] = models.Offered(p.profile(id))
 		}
 	}
 	return offers, nil
@@ -83,7 +83,7 @@ func (p scriptedProviders) ResolveChat(_ context.Context, selection flamemodel.S
 			return testsupport.StreamResponse(p.model.Call(ctx, request))
 		})
 	}
-	return modeladapter.NewChat(modeladapter.ChatConfig{Selection: selection, Profile: p.profile(selection.Provider()), Streamer: streamer})
+	return modeladapter.NewChat(modeladapter.ChatConfig{Selection: selection, Provider: p.profile(selection.Provider()), Streamer: streamer})
 }
 
 func (scriptedProviders) Pending(context.Context, flamemodel.Selection) error { return nil }

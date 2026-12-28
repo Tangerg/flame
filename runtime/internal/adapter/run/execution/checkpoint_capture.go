@@ -37,7 +37,6 @@ func (i *interactionSession) captureCheckpointPayload(
 		progress[snapshot.ID] = processProgress{
 			Member: !i.state.deployments.interactionChild(snapshot.Program),
 			Status: snapshot.Status, PreparedEffects: snapshot.Usage.PreparedEffects,
-			InputAdjustment: i.state.inputAdjustments[snapshot.ID],
 		}
 	}
 	var recoverable []recoverableToolCallWire

@@ -7,9 +7,11 @@ telemetry and execution recovery.
 
 The Runtime requests the selected provider IDs through
 `flame.model-provider/profiles.v1`. Each adapter returns each requested
-profile it hosts once. Opening a Session only needs its own provider.
-The Runtime checks the returned identities and catalog before admitting a
-selection.
+profile it hosts once. A profile describes the adapter's published policy,
+model limits and prices for a plugin release. A restart of the same release
+must publish the same facts. Runtime checks these declarations on demand and
+discards them when the backend exits. Endpoint model discovery and saved
+connections remain live.
 
 ## Configure a connection
 

@@ -6,10 +6,10 @@ import (
 	"fmt"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -30,7 +30,7 @@ type InputTokenCounter func(context.Context, *chat.Request) (int64, error)
 
 type ChatConfig struct {
 	Selection flamemodel.Selection
-	Profile   modelprovider.Profile
+	Provider  modelapp.ProviderProfile
 	Streamer  chat.Streamer
 	// Counter is nil for a provider that cannot count the tokens of a request.
 	Counter InputTokenCounter
@@ -49,10 +49,13 @@ func NewChat(config ChatConfig) (Chat, error) {
 	if lo.IsNil(config.Streamer) {
 		return Chat{}, errors.New("model: a chat model requires its streamer")
 	}
-	if config.Profile.ID != config.Selection.Provider() {
-		return Chat{}, fmt.Errorf("model: %s cannot use the profile of %q", config.Selection, config.Profile.ID)
+	if config.Provider.ID != config.Selection.Provider() {
+		return Chat{}, fmt.Errorf("model: %s cannot use the profile of %q", config.Selection, config.Provider.ID)
 	}
-	facts, _ := config.Profile.Model(config.Selection.Model())
+	if err := modelapp.AdmitEffort(config.Selection, config.Provider.Profile); err != nil {
+		return Chat{}, SelectionFailure(config.Selection, err)
+	}
+	facts, _ := config.Provider.Model(config.Selection.Model())
 	limits, err := modelref.NewTokenLimits(facts.Limits.ContextWindow, facts.Limits.MaxInputTokens, facts.Limits.MaxOutputTokens)
 	if err != nil {
 		return Chat{}, err
@@ -70,6 +73,7 @@ func SelectionFailure(selection flamemodel.Selection, cause error) error {
 	return &run.FailureError{Kind: run.FailureModelUnavailable, Err: refused}
 }
 
+func (c Chat) Source() plugin.ContributionSource { return c.config.Provider.Implementation.Source }
 func (c Chat) Selection() flamemodel.Selection   { return c.config.Selection }
 func (c Chat) Streamer() chat.Streamer           { return c.config.Streamer }
 func (c Chat) Counter() InputTokenCounter        { return c.config.Counter }
@@ -82,9 +86,6 @@ func (c Chat) PrepareRequest(request *chat.Request) (*chat.Request, error) {
 	}
 	if err := request.Validate(); err != nil {
 		return nil, err
-	}
-	if err := modelapp.AdmitEffort(c.config.Selection, c.config.Profile); err != nil {
-		return nil, SelectionFailure(c.config.Selection, err)
 	}
 	effort := chat.ReasoningEffort(c.config.Selection.ReasoningEffort())
 	if request.Options.ReasoningEffort != "" && request.Options.ReasoningEffort != effort {
@@ -105,35 +106,41 @@ func (c Chat) AdmitInput(request *chat.Request) error {
 	if request.Options.Model != "" && request.Options.Model != c.config.Selection.Model() {
 		return errors.New("model: request cannot replace selected model")
 	}
-	if err := modelapp.AdmitContent(c.config.Selection, c.config.Profile, request.Messages); err != nil {
+	if err := modelapp.AdmitContent(c.config.Selection, c.config.Provider.Profile, request.Messages); err != nil {
 		return SelectionFailure(c.config.Selection, err)
 	}
 	return nil
 }
 
-// AdmitRequest checks the final request and returns its uncalibrated size for
-// comparison with the usage reported by this call.
-func (c Chat) AdmitRequest(ctx context.Context, request *chat.Request) (int, error) {
+func (c Chat) AdmitRequest(ctx context.Context, request *chat.Request) error {
 	if err := c.AdmitInput(request); err != nil {
-		return 0, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
+		return &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
 	}
 	budget, err := c.limits.Budget(request.Options.MaxOutputTokens)
+	if err != nil || !budget.Bounded() {
+		return err
+	}
+	count, err := c.measureInput(ctx, request)
 	if err != nil {
-		return 0, err
+		return err
+	}
+	if err := budget.Admit(count); err != nil {
+		return &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
+	}
+	return nil
+}
+
+func (c Chat) measureInput(ctx context.Context, request *chat.Request) (int64, error) {
+	if c.config.Counter != nil {
+		count, err := c.config.Counter(ctx, request)
+		if err != nil {
+			return 0, fmt.Errorf("model: count provider input: %w", err)
+		}
+		return count, nil
 	}
 	estimate, err := flamemodel.EstimateRequestTokens(request)
 	if err != nil {
 		return 0, fmt.Errorf("model: estimate provider input: %w", err)
 	}
-	count := int64(estimate)
-	if budget.Bounded() && c.config.Counter != nil {
-		count, err = c.config.Counter(ctx, request)
-		if err != nil {
-			return 0, fmt.Errorf("model: count provider input: %w", err)
-		}
-	}
-	if err := budget.Admit(count); err != nil {
-		return 0, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
-	}
-	return estimate, nil
+	return int64(estimate), nil
 }

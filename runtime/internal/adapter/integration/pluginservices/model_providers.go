@@ -38,9 +38,8 @@ type ModelProvidersConfig struct {
 	Connections   providerConnections
 }
 
-// ModelProviders reaches the model providers that installed plugins serve. Every
-// request takes the plugin and the connection that are current when it is sent,
-// so nothing here outlives a request.
+// ModelProviders resolves the selected release for each request and reads
+// the connection when that release is about to send it.
 type ModelProviders struct {
 	config   ModelProvidersConfig
 	contract *plugincontract.Capability
@@ -138,10 +137,6 @@ func (p *ModelProviders) chosen(ctx context.Context, filter string) ([]string, e
 // profiles asks a plugin about the providers that it is chosen for. An error next
 // to profiles is about the providers without one.
 func (p *ModelProviders) profiles(ctx context.Context, source plugin.ContributionSource, ids []string) (map[string]modelapp.ProviderProfile, error) {
-	method, err := modelprovider.ProfilesMethod()
-	if err != nil {
-		return nil, err
-	}
 	source, lease, err := p.config.Backends.BorrowContribution(ctx, source)
 	if err != nil {
 		return nil, err
@@ -151,10 +146,7 @@ func (p *ModelProviders) profiles(ctx context.Context, source plugin.Contributio
 	if err != nil {
 		return nil, err
 	}
-	answered, err := backend.Invoke(calling, lease, source.Contribution, method, modelprovider.ProfilesRequest{Providers: ids})
-	if err == nil {
-		err = checkProfiles(ids, answered)
-	}
+	answered, err := lease.ProviderProfiles(calling, source.Contribution, ids)
 	switch {
 	case errors.Is(err, plugin.ErrUnavailable):
 		return nil, err
@@ -169,21 +161,6 @@ func (p *ModelProviders) profiles(ctx context.Context, source plugin.Contributio
 		err = plugin.Incompatible.Require(lease.Title())
 	}
 	return profiles, err
-}
-
-func checkProfiles(ids []string, answered []modelprovider.Profile) error {
-	awaited := slices.Clone(ids)
-	for _, profile := range answered {
-		index := slices.Index(awaited, profile.ID)
-		if index < 0 {
-			return fmt.Errorf("model providers: unexpected or repeated provider %q", profile.ID)
-		}
-		awaited = slices.Delete(awaited, index, index+1)
-		if err := profile.Validate(); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func implementationOf(source plugin.ContributionSource, lease *backend.Lease) provider.Implementation {
