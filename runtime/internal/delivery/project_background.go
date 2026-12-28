@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	"reflect"
 	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -19,8 +18,8 @@ func registerProjectBackground(registry *Registry) {
 	registry.query(MethodMeta{Name: ProjectsGetBackground, GoName: "GetProjectBackground",
 		Errors: []protocol.ProblemKind{protocol.ErrNotFound}},
 		(*Handler).GetProjectBackground)
-	registry.command(MethodMeta{Name: ProjectsSetBackground, GoName: "SetProjectBackgroundPolicy",
-		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrPolicyInvalid}, Result: reflect.TypeFor[*protocol.BackgroundPolicy](),
+	registry.command[*protocol.BackgroundPolicy](MethodMeta{Name: ProjectsSetBackground, GoName: "SetProjectBackgroundPolicy",
+		Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrVersionConflict, protocol.ErrPolicyInvalid},
 	}, atomicReplay((*Handler).commitProjectBackground))
 }
 

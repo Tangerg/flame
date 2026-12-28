@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"reflect"
 	"time"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -67,7 +66,7 @@ func (e *Endpoint) replayOperation(ctx context.Context, method *Method, paramete
 		return nil
 	}
 	call := keyedCall{replay: e.idempotency, content: e.store, method: method, key: key, fingerprint: parameters.fingerprint, admit: admit}
-	if method.external {
+	if method.Meta.handling == externalCommand {
 		return e.observeExternal(ctx, call, parameters.value, wait)
 	}
 	return method.ownedReplay(e.target, ctx, parameters.value, call)
@@ -293,9 +292,7 @@ func (e *Endpoint) operationFingerprint(name Name, canonical []byte) string {
 }
 
 func registerExternalCommand[P, T any](registry *Registry, meta MethodMeta, apply func(*Handler, context.Context, P) (*T, error)) {
-	meta.Result = reflect.TypeFor[*T]()
-
-	registry.external(meta, func(owner *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
+	registry.external[*T](meta, func(owner *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
 		payload, err := call.replay.InvokeOnce(ctx, call.key, call.fingerprint, call.admit, call.dispatch, func(work context.Context) ([]byte, error) {
 			value, err := apply(owner, work, in)
 			var payload []byte

@@ -107,6 +107,26 @@ func describePluginOperation(declaration protocol.PluginMethod, source protocol.
 	return op, nil
 }
 
+func (s *Handler) resolvePlugin(ctx context.Context, meta MethodMeta, in protocol.CallPluginRequest, recorded *plugin.Command) (*Method, error) {
+	delivery := plugins.Unary
+	if meta.Kind() == KindStream {
+		delivery = plugins.Streaming
+	}
+	call, err := s.preparePlugin(ctx, in, delivery, recorded)
+	if err != nil {
+		return nil, err
+	}
+	switch call.Kind() {
+	case frame.Query:
+		meta.handling = queryMethod
+	case frame.Command:
+		meta.handling = pluginCommand
+	default:
+		return nil, protocol.ErrContractInvalid
+	}
+	return &Method{Meta: meta, plugin: call}, nil
+}
+
 func (s *Handler) preparePlugin(ctx context.Context, in protocol.CallPluginRequest, delivery plugins.Delivery, recorded *plugin.Command) (plugins.Call, error) {
 	if recorded != nil {
 		// The release that accepted the command may be gone.
@@ -176,14 +196,14 @@ func providerFailure(err error, refused protocol.ProblemKind) error {
 
 func (e *Endpoint) executePlugin(ctx context.Context, method *Method, in protocol.CallPluginRequest, publicKey string, wait time.Duration) rawResult {
 	call := method.plugin
-	if method.Meta.Kind == kindUnary && call.Kind() == frame.Command {
+	if method.Meta.Kind() == kindUnary && call.Kind() == frame.Command {
 		return e.invokePluginCommand(ctx, call, in.InvocationTarget, wait)
 	}
 	opened, err := call.Open(ctx)
 	if err != nil {
 		return rawResult{err: wirePluginError(err)}
 	}
-	if method.Meta.Kind == kindUnary {
+	if method.Meta.Kind() == kindUnary {
 		return invokeUnaryPlugin(opened, in.InvocationTarget)
 	}
 	start := &protocol.PluginStart{InvocationTarget: in.InvocationTarget}

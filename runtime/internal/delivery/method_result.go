@@ -10,10 +10,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-var acknowledgementType = reflect.TypeFor[struct{}]()
-
 func (m MethodMeta) ValidateResult(value any) error {
-	expected := m.resultType()
+	expected := m.Result
 	if expected.Kind() == reflect.Interface {
 		if actual := reflect.TypeOf(value); actual != nil && !actual.Implements(expected) {
 			return fmt.Errorf("%s: result has type %v, want %v", m.Name, actual, expected)
@@ -39,16 +37,9 @@ func (m MethodMeta) DecodeResult(encoded jsontext.Value) (any, error) {
 	if m.ResultNullable && bytes.Equal(bytes.TrimSpace(encoded), []byte("null")) {
 		return reflect.Zero(m.Result).Interface(), nil
 	}
-	target := reflect.New(m.resultType())
+	target := reflect.New(m.Result)
 	if err := protocol.DecodeResponse(encoded, target.Interface()); err != nil {
 		return nil, err
 	}
 	return target.Elem().Interface(), nil
-}
-
-func (m MethodMeta) resultType() reflect.Type {
-	if m.Result == nil {
-		return acknowledgementType
-	}
-	return m.Result
 }

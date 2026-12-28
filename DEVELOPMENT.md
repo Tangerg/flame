@@ -109,8 +109,9 @@ be expressed in its system invariant. Regenerate the Go and TypeScript SDKs,
 samples, and discovery metadata together. Never assign a revision by hand.
 SDK generation binds closed wire enums to their typed Go constants first.
 The build runs the compiled Runtime contract generator in a scratch directory
-with Go module lookup disabled. The backend SDK then generates the Node
-descriptors from the refreshed Go methods.
+with Go module lookup disabled. It derives each Frame import descriptor from
+the registered Runtime method signatures. Go backends admit these descriptors
+directly. The compiled backend SDK projects the same contracts for Node.
 
 Run `go mod tidy` for dependency changes and inspect every manifest/checksum
 diff. Run `git diff --check`. Do not change global Go/npm configuration.

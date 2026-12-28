@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"reflect"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -21,7 +20,7 @@ const (
 
 func registerCommands(registry *Registry) {
 	registry.query(MethodMeta{Name: CommandsGet, GoName: "GetCommand", Errors: []protocol.ProblemKind{protocol.ErrLookupForbidden}}, registry.getCommand)
-	registry.command(MethodMeta{Name: CommandsRetire, GoName: "RetireCommand", Result: reflect.TypeFor[*protocol.Retirement]()}, atomicReplay((*Handler).retireCommand))
+	registry.command[*protocol.Retirement](MethodMeta{Name: CommandsRetire, GoName: "RetireCommand"}, atomicReplay((*Handler).retireCommand))
 }
 
 func validateLookupKey(key string) error {
@@ -235,7 +234,7 @@ func (registry *Registry) presentCommand(s *Handler, ctx context.Context, lookup
 	case len(record.Payload) == 0:
 		if record.External {
 			method, ok := registry.lookup(Name(record.Method))
-			if !ok || !method.external {
+			if !ok || method.Meta.handling != externalCommand {
 				return operation.ErrOutcomeConflict
 			}
 			lookup.State = protocol.LookupAccepted

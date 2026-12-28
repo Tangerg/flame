@@ -26,7 +26,7 @@ func registerWorkspace(registry *Registry) {
 	registry.query(MethodMeta{Name: workspacesList, GoName: "ListWorkspaces"},
 		(*Handler).ListWorkspaces)
 
-	registry.query(MethodMeta{Name: WorkspaceCheckoutGet, GoName: "GetWorkspaceCheckout", ResultNullable: true,
+	registry.nullableQuery(MethodMeta{Name: WorkspaceCheckoutGet, GoName: "GetWorkspaceCheckout",
 		Errors:          []protocol.ProblemKind{protocol.ErrWorkspaceUnavailable},
 		CapabilityRules: requires(protocol.FeatureGit)}, (*Handler).GetWorkspaceCheckout)
 	registry.query(MethodMeta{Name: WorkspaceChangesList, GoName: "ListChanges",

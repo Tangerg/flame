@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,8 +46,7 @@ func registerTaskWorktrees(registry *Registry) {
 }
 
 func registerTaskWrite[Params any](registry *Registry, meta MethodMeta, prepare func(*Handler, context.Context, Params, operation.CommitPlan) error) {
-	meta.Result = reflect.TypeFor[*protocol.TaskTree]()
-	registry.external(meta, func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
+	registry.external[*protocol.TaskTree](meta, func(owner *Handler, ctx context.Context, in Params, call keyedCall) protocol.OperationResult {
 		payload, err := call.replay.InvokeExternal(ctx, call.key, call.fingerprint, call.admit, call.dispatch, owner.taskWrites(),
 			func(commit operation.CommitPlan) error { return prepare(owner, ctx, in, commit) })
 		return call.result(ctx, payload, err)

@@ -138,8 +138,9 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	if err != nil {
 		return decline(protocol.ProjectError(err))
 	}
+	extension := method.Meta.handling == pluginExtension
 	if size > MaxRPCBodyBytes {
-		if method.prepare != nil {
+		if extension {
 			return decline(projectError(protocol.ErrOperationLimited))
 		}
 		return decline(projectError(protocol.ErrTooLarge))
@@ -151,7 +152,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	if options.IdempotencyNamespace != "" && options.IdempotencyNamespace != e.Scope(ctx) {
 		return decline(protocol.NewFailure(protocol.ErrScopeMismatch, "command scope does not identify this store and caller"))
 	}
-	if method.prepare == nil {
+	if !extension {
 		if failure := validateMethodOptions(method.Meta, options); failure != nil {
 			return decline(failure)
 		}
@@ -180,7 +181,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 		}
 		defer releaseKey()
 	}
-	if method.prepare != nil {
+	if extension {
 		var recorded *plugin.Command
 		if key := options.IdempotencyKey; key != "" {
 			record, found, err := e.store.InspectCommand(ctx, operation.ScopedKey(ctx, key))
@@ -195,7 +196,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 			}
 		}
 
-		prepared, err := method.prepare(e.target, ctx, parameters.value, recorded)
+		prepared, err := e.target.resolvePlugin(ctx, method.Meta, parameters.value.(protocol.CallPluginRequest), recorded)
 		if err != nil {
 			return decline(projectError(err))
 		}
@@ -204,7 +205,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 			return decline(failure)
 		}
 	}
-	if method.Meta.Kind == KindStream {
+	if method.Meta.Kind() == KindStream {
 		select {
 		case e.streams <- struct{}{}:
 			finish := release
@@ -221,18 +222,18 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 		e.store.CommandsChanged()
 	}
 	accepted := result.Failure == nil ||
-		method.external && (errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) || result.Failure.Recorded() || errors.Is(result.Failure, protocol.ErrCommandProcessing)) ||
+		method.Meta.handling == externalCommand && (errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) || result.Failure.Recorded() || errors.Is(result.Failure, protocol.ErrCommandProcessing)) ||
 		name == PluginsCall && (errors.Is(result.Failure, protocol.ErrPluginRefused) || errors.Is(result.Failure, protocol.ErrOutcomeUnknown) || errors.Is(result.Failure, protocol.ErrDispatchUnconfirmed) || errors.Is(result.Failure, protocol.ErrCommandProcessing))
 	if accepted && publicKey != "" && method.Meta.ReturnsDecision() {
 		record, err := e.idempotency.CommittedEvidence(ctx, options.IdempotencyKey)
 		// A competing workflow can block this intent before it has a receipt.
-		if errors.Is(err, operation.ErrClaimLost) && method.external && result.Failure != nil {
+		if errors.Is(err, operation.ErrClaimLost) && method.Meta.handling == externalCommand && result.Failure != nil {
 			return result
 		}
 		if err != nil {
 			return failed(projectError(err))
 		}
-		if method.external && (result.Failure != nil && !record.External || record.Fingerprint != parameters.fingerprint) {
+		if method.Meta.handling == externalCommand && (result.Failure != nil && !record.External || record.Fingerprint != parameters.fingerprint) {
 			return result
 		}
 		result.Receipt = commandReceipt(e.Scope(ctx), publicKey, record)
@@ -249,7 +250,7 @@ func (e *Endpoint) invoke(ctx context.Context, name Name, options protocol.Comma
 	if result.Events == nil {
 		return result
 	}
-	result.Events = ownStream(ctx, method.Meta.Operation, result.Events, release)
+	result.Events = ownStream(ctx, method.Meta.Operation(), result.Events, release)
 	release = nil
 	return result
 }
@@ -284,17 +285,17 @@ func (e *Endpoint) bind(ctx context.Context, method *Method, fingerprint string,
 	options.IdempotencyKey = operation.ScopedKey(ctx, options.IdempotencyKey)
 	ctx = operation.Bind(ctx, e.Scope(ctx), options.IdempotencyKey)
 	ctx = operation.Originate(ctx, method.Meta.Name.String())
-	if method.Meta.Idempotency == idempotencyOwnerPlugin {
+	if method.Meta.Idempotency() == idempotencyOwnerPlugin {
 		ctx = operation.BindPlugin(ctx, options.IdempotencyKey, operation.Identity(ctx), fingerprint)
 	}
-	if method.Meta.Idempotency == IdempotencyOwnerRun {
+	if method.Meta.Idempotency() == IdempotencyOwnerRun {
 		ctx = context.WithValue(ctx, runCallKey{}, runCall{key: options.IdempotencyKey, fingerprint: fingerprint, wait: wait})
 	}
 	return ctx, options
 }
 
 func (e *Endpoint) dispatch(ctx context.Context, method *Method, parameters admittedParameters, key, publicKey string, wait time.Duration) protocol.OperationResult {
-	policy := method.Meta.Idempotency
+	policy := method.Meta.Idempotency()
 	if policy.ReplaysResponse() {
 		return e.replayOperation(ctx, method, parameters, key, wait)
 	}
@@ -313,7 +314,7 @@ func (e *Endpoint) dispatch(ctx context.Context, method *Method, parameters admi
 	if err := method.Meta.ValidateResult(raw.value); err != nil {
 		return failed(runtimeProduced("an invalid response", err))
 	}
-	if method.Meta.Kind == KindStream && raw.events == nil {
+	if method.Meta.Kind() == KindStream && raw.events == nil {
 		return failed(runtimeProduced("a missing event stream", fmt.Errorf("%s requires an observation", method.Meta.Name)))
 	}
 	return protocol.OperationResult{Value: raw.value, Events: e.target.validateEvents(ctx, method.Meta, raw.events)}
@@ -326,10 +327,10 @@ func (s *Handler) validateEvents(ctx context.Context, method MethodMeta, events 
 	return func(yield func(any, error) bool) {
 		fail := func(failure protocol.Failure) {
 			logDefect(ctx, method.Name, failure)
-			yield(nil, protocol.NewStreamError(failure, operation.RequestID(ctx), method.Operation == OperationSubscription))
+			yield(nil, protocol.NewStreamError(failure, operation.RequestID(ctx), method.Operation() == OperationSubscription))
 		}
 		for event, err := range events {
-			if cause := streamCancellation(ctx, method.Operation); cause != nil {
+			if cause := streamCancellation(ctx, method.Operation()); cause != nil {
 				yield(nil, cause)
 				return
 			}
@@ -356,7 +357,7 @@ func (s *Handler) validateEvents(ctx context.Context, method MethodMeta, events 
 				return
 			}
 		}
-		if cause := streamCancellation(ctx, method.Operation); cause != nil {
+		if cause := streamCancellation(ctx, method.Operation()); cause != nil {
 			yield(nil, cause)
 		}
 	}
@@ -380,7 +381,7 @@ func validateCallerIdentity(options protocol.CommandOptions) protocol.Failure {
 
 func validateMethodOptions(method MethodMeta, options protocol.CommandOptions) protocol.Failure {
 	switch {
-	case options.IdempotencyKey != "" && !method.Idempotency.Replays():
+	case options.IdempotencyKey != "" && !method.Idempotency().Replays():
 		return protocol.NewFailure(protocol.ErrInvalidParams, "this operation does not accept an idempotency key")
 	case options.IdempotencyKey == "" && method.RequiresCommand():
 		return protocol.NewFailure(protocol.ErrInvalidParams, "this command requires an idempotency key retained by its caller")

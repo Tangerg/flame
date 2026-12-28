@@ -15,7 +15,7 @@ import (
 func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation, emit frame.Send[framevalue.JSON]) (framevalue.JSON, error) {
 	name := Name(invocation.Member())
 	method, found := contract.lookup(name)
-	if !found || method.Meta.Operation == OperationExtension || (emit != nil) != (method.Meta.Kind == KindStream) {
+	if !found || method.Meta.Operation() == OperationExtension || (emit != nil) != (method.Meta.Kind() == KindStream) {
 		return framevalue.JSON{}, frame.ErrContractMismatch
 	}
 	parameters, options, err := protocol.SplitRequest(invocation.Input().Bytes())
@@ -25,7 +25,7 @@ func (e *Endpoint) InvokeFrame(ctx context.Context, invocation frame.Invocation,
 	if options.IdempotencyKey != "" {
 		return framevalue.JSON{}, frame.ErrContractMismatch
 	}
-	if invocation.Kind() == frame.Command && method.Meta.Idempotency.Replays() {
+	if invocation.Kind() == frame.Command && method.Meta.Idempotency().Replays() {
 		options.IdempotencyKey = invocation.CommandID()
 	}
 	result := e.InvokeWire(ctx, name, parameters, options)

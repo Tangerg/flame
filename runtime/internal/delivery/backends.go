@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	"reflect"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -15,8 +14,8 @@ const (
 
 func registerBackends(r *Registry) {
 	r.query(MethodMeta{Name: BackendsList, GoName: "ListBackends", CapabilityRules: requires(protocol.FeaturePlugins)}, (*Handler).ListBackends)
-	r.command(MethodMeta{
-		Name: BackendsRestart, GoName: "RestartBackend", Result: reflect.TypeFor[*protocol.BackendStatus](),
+	r.command[*protocol.BackendStatus](MethodMeta{
+		Name: BackendsRestart, GoName: "RestartBackend",
 		CapabilityRules: requires(protocol.FeaturePlugins), Errors: []protocol.ProblemKind{protocol.ErrNotFound},
 	}, atomicReplay((*Handler).commitBackendRestart))
 }

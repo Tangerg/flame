@@ -1,11 +1,8 @@
 package protocol
 
 import (
-	json "encoding/json/v2"
 	"fmt"
 	"maps"
-	"slices"
-	"strings"
 	"sync"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -19,47 +16,12 @@ type RuntimeStreamPart[A, E any] struct {
 	Event           E `json:"event,omitzero"`
 }
 
-// runtimeNullable publishes a result that may be null; Frame derives schemas
-// from Go types, and a plain pointer does not admit null.
-type runtimeNullable[T any] struct{ value *T }
-
-func (n runtimeNullable[T]) MarshalJSON() ([]byte, error) { return json.Marshal(n.value) }
-func (n *runtimeNullable[T]) UnmarshalJSON(data []byte) error {
-	return json.Unmarshal(data, &n.value)
-}
-func (runtimeNullable[T]) JSONSchemaModel() any { return new(T) }
-
-func unaryRuntimeMethod[P, R any](name string, kind frame.MethodKind) func() (frame.Method, error) {
-	return func() (frame.Method, error) {
-		return frame.NewMethod[P, R](frame.MethodConfig{Name: name, Kind: kind})
-	}
-}
-
-func streamingRuntimeMethod[P, A, E any](name string, kind frame.MethodKind) func() (frame.Method, error) {
-	return func() (frame.Method, error) {
-		return frame.NewStreamingMethod[P, RuntimeStreamPart[*A, *E], struct{}](frame.MethodConfig{Name: name, Kind: kind})
-	}
-}
-
-// Frame admits each descriptor independently. A method's public namespace
-// determines its import, so adding a method never moves an unrelated one.
+// Generation derives the schemas from the registered Go signatures once.
+// Each backend still admits the portable descriptors through Frame.
 var runtimeCapabilities = sync.OnceValues(func() (map[string]frame.Capability, error) {
-	groups := make(map[string][]frame.Method)
-	for _, define := range runtimeMethods {
-		method, err := define()
-		if err != nil {
-			return nil, err
-		}
-		namespace, _, ok := strings.Cut(method.Name(), ".")
-		if !ok || namespace == "" {
-			return nil, fmt.Errorf("runtime method %q requires a namespace", method.Name())
-		}
-		slot := "runtime." + namespace
-		groups[slot] = append(groups[slot], method)
-	}
-	imports := make(map[string]frame.Capability, len(groups))
-	for _, slot := range slices.Sorted(maps.Keys(groups)) {
-		capability, err := frame.NewCapability("io.github.tangerg.flame/"+slot, groups[slot]...)
+	imports := make(map[string]frame.Capability, len(runtimeDescriptors))
+	for slot, descriptor := range runtimeDescriptors {
+		capability, err := frame.ParseCapability([]byte(descriptor))
 		if err != nil {
 			return nil, fmt.Errorf("runtime import %q: %w", slot, err)
 		}

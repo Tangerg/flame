@@ -1,8 +1,6 @@
 package delivery
 
 import (
-	"reflect"
-
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -21,8 +19,8 @@ func registerSkills(registry *Registry) {
 	registry.query(MethodMeta{Name: SkillsLibraryList, GoName: "ListManagedSkills", CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).ListManagedSkills)
 	registry.query(MethodMeta{Name: SkillsProposalsList, GoName: "ListSkillProposals", Errors: []protocol.ProblemKind{protocol.ErrNotFound, protocol.ErrSourceChanged, protocol.ErrPluginRefused}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).ListSkillProposals)
 
-	registry.external(MethodMeta{Name: SkillsSetState, GoName: "SetSkillState", Result: reflect.TypeFor[*protocol.ManagedSkill](), Errors: []protocol.ProblemKind{protocol.ErrSourceChanged}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).replaySkillMove)
-	registry.external(MethodMeta{Name: SkillsReview, GoName: "ReviewSkill", Result: reflect.TypeFor[*protocol.Publication](), Errors: []protocol.ProblemKind{
+	registry.external[*protocol.ManagedSkill](MethodMeta{Name: SkillsSetState, GoName: "SetSkillState", Errors: []protocol.ProblemKind{protocol.ErrSourceChanged}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).replaySkillMove)
+	registry.external[*protocol.Publication](MethodMeta{Name: SkillsReview, GoName: "ReviewSkill", Errors: []protocol.ProblemKind{
 		protocol.ErrProposalChanged, protocol.ErrPluginRefused,
 		protocol.ErrPathForbidden,
 	}, CapabilityRules: requires(protocol.FeatureSkills)}, (*Handler).replaySkillReview)

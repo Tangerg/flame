@@ -52,7 +52,7 @@ func (e *Endpoint) busyCommand(ctx context.Context, method *Method, publicKey, f
 	if failure := checkCommandIntent(record, fingerprint); failure != nil {
 		return failed(failure)
 	}
-	if method.Meta.Kind == kindUnary && e.store.ActiveDispatch(record.AwaitedDispatch(key)) != nil {
+	if method.Meta.Kind() == kindUnary && e.store.ActiveDispatch(record.AwaitedDispatch(key)) != nil {
 		result.Receipt = commandReceipt(e.Scope(ctx), publicKey, record)
 	}
 	return result

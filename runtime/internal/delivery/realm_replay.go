@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	"reflect"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -13,8 +12,8 @@ import (
 // direct reply. Neither a Realm credential nor a Use is a replay body.
 func registerRealmCommand[P, T any](registry *Registry, name Name, goName string, run func(*Handler, context.Context, P) (*T, error), failures ...protocol.ProblemKind) {
 	codes := append([]protocol.ProblemKind{protocol.ErrRealmInvalid, protocol.ErrRecoveryRequired}, failures...)
-	meta := MethodMeta{Name: name, GoName: goName, Result: reflect.TypeFor[*T](), CapabilityRules: requires(protocol.FeaturePlugins), Errors: codes}
-	registry.command(meta, func(s *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
+	meta := MethodMeta{Name: name, GoName: goName, CapabilityRules: requires(protocol.FeaturePlugins), Errors: codes}
+	registry.command[*T](meta, func(s *Handler, ctx context.Context, in P, call keyedCall) protocol.OperationResult {
 		var value *T
 		invoke := func() error {
 			var err error
