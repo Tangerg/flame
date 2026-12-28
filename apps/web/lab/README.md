@@ -373,9 +373,11 @@ captured link:
   billing before the final defaults. Leave the reading viewport and
   return. Type a note and keep focus through the late check, the draft
   replacement that omits Note and closure. The total stays zero and the
-  switch stays off. Reset restores 5, Final
-  and annual billing. Repeat with an empty seat count and with a composed
-  note. Stop before closure and inspect unsent edits. Try `stream-invalid`
+  switch stays off. Clear and retype the note after finishing the reply.
+  Check that Reset keeps its height when the error beneath Review appears
+  and clears. Reset restores 5 seats, the note “Final” and annual billing.
+  Repeat with an empty seat count and with a composed note. Stop before
+  closure and inspect unsent edits. Try `stream-invalid`
   and `stream-conflict` with streaming and a changed count. No active
   controls survive a rejected graph or an incompatible field type.
   Open `stream-conflict` directly. The invalid default must be rejected

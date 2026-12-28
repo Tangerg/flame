@@ -283,7 +283,7 @@ $/data/radius = 36
 $/data/rows = [{day:"Monday",price:10},{day:"Tuesday",price:12}]
 `;
 
-export const streamingEdits = `root = Column([seats, cost, note, annual, reset, send, explanation])
+export const streamingEdits = `root = Column([seats, cost, note, annual, actions, explanation])
 $/draft/seats = 3
 seats = NumberField("Seats",$/draft/seats,0,20)
 cost = Metric("Monthly",multiply($/draft/seats,12),"USD")
@@ -291,6 +291,7 @@ $/draft/note = "Initial"
 note = TextField("Note",$/draft/note, _, "shortText", ?required($/draft/note,"Add a note."))
 $/draft/annual = true
 annual = Switch("Annual billing",$/draft/annual)
+actions = Row([reset,send])
 send = Button(submitLabel,"primary",Event("followup", {note:$/draft/note,seats:$/draft/seats,annual:$/draft/annual}, userMessage="Review"),?areComponentsValid(["note","seats"],"Check both fields."))
 submitLabel = Text("Review")
 reset = Button(resetLabel,_,resetDraft())

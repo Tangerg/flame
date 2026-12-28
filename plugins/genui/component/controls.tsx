@@ -251,7 +251,10 @@ export const controls = {
           )}
           focusableWhenDisabled={active && controller?.blocked}
           disabled={disabled}
-          style={{ flexGrow: external ? undefined : props.weight }}
+          style={{
+            flexGrow: external ? undefined : props.weight,
+            height: "fit-content",
+          }}
           size={props.variant === "primary" && !remove ? "md" : "sm"}
           aria-describedby={failure ? id : undefined}
           onClick={activate}
