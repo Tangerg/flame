@@ -21,31 +21,6 @@ export const referenceVariants = [
   { id: "long", title: messages.variants.long, long: true },
 ] as const satisfies readonly (LabVariant & { long: boolean })[];
 
-export const composerVariants = [
-  {
-    id: "default",
-    title: messages.variants.default,
-    disabled: false,
-    compact: false,
-    longLabel: false,
-  },
-  {
-    id: "disabled",
-    title: messages.variants.disabled,
-    disabled: true,
-    compact: false,
-    longLabel: false,
-  },
-  {
-    id: "compact",
-    title: messages.variants.compact,
-    disabled: false,
-    compact: true,
-    longLabel: false,
-  },
-  { id: "long", title: messages.variants.long, disabled: false, compact: false, longLabel: true },
-] as const;
-
 type AttachmentVariantId =
   Exclude<ComposerImageAttachment["status"], "ready"> | "reference" | "mixed";
 

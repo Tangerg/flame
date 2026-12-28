@@ -11,13 +11,6 @@ export const businessMessages = {
         en: "Compare the actual AgentStatusPill tones and longer labels.",
       },
     },
-    composer: {
-      title: { "zh-CN": "输入区选择器", en: "Composer chip" },
-      summary: {
-        "zh-CN": "用真实弹层切换本地示例模型，检查容器宽度与禁用行为。",
-        en: "Choose a local sample model through a real popover and inspect width and disabled behavior.",
-      },
-    },
     attachments: {
       title: { "zh-CN": "输入区附件", en: "Composer attachments" },
       summary: {
@@ -64,11 +57,8 @@ export const businessMessages = {
   variants: {
     all: { "zh-CN": "全部状态", en: "All states" },
     long: { "zh-CN": "长内容", en: "Long content" },
-    default: { "zh-CN": "默认", en: "Default" },
-    disabled: { "zh-CN": "禁用", en: "Disabled" },
     short: { "zh-CN": "短内容", en: "Short content" },
     failure: { "zh-CN": "失败", en: "Failure" },
-    compact: { "zh-CN": "窄容器", en: "Narrow container" },
     pending: { "zh-CN": "读取中", en: "Reading" },
     reference: { "zh-CN": "文件引用", en: "File reference" },
     mixed: { "zh-CN": "两张图与引用", en: "Two images and a reference" },
@@ -85,7 +75,6 @@ export const businessMessages = {
       "zh-CN": "正在等待你确认工作区文件的修改权限",
       en: "Waiting for your approval to change workspace files",
     },
-    selected: { "zh-CN": "当前示例选择", en: "Current sample selection" },
     referenceAnswer: {
       "zh-CN":
         '# 带来源的结论\n\n已确认的观察支持当前结论。[^来源] 阅读[来源说明](https://example.test/contract "查看来源说明")可以了解上下文。\n\n继续比较材料时，再次引用同一份来源。[^来源] 返回后仍应停留在选中的这处引用。',
@@ -106,13 +95,6 @@ export const businessMessages = {
         "When comparing several materials, distinguish the captured record from an interpretation of that record. Different parts of an answer can refer to the same source, and each return link must lead to its corresponding reference. A longer note remains readable within the current document. The reader should not need to close the task or search for the conclusion again merely because the supporting context takes more than one screen to read.",
         "After comparing the material, return to the answer and continue the current work. Retain confirmed observations, identify what remains unknown and keep the relationship between source and conclusion clear. Return links should be recognizable before hovering over them. Narrow windows and larger text must retain the full note and each distinct return path. The reader can then use the same source to check another part of the answer without starting the task over.",
       ].join("\n\n"),
-    },
-    modelChoice: { "zh-CN": "选择示例模型", en: "Choose a sample model" },
-    localModel: { "zh-CN": "本地示例模型", en: "Local sample model" },
-    reasoningModel: { "zh-CN": "推理示例模型", en: "Reasoning sample model" },
-    longModel: {
-      "zh-CN": "用于长名称和窄宽度检查的本地示例模型",
-      en: "Local sample model with a long name for narrow-width inspection",
     },
     attachmentDraft: {
       "zh-CN": "检查附件后继续编辑这份草稿。",

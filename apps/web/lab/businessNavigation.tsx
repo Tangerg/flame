@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { AgentStatusPill } from "@/ui/agent/index";
 import { businessMessages as messages } from "./businessMessages";
-import { businessStyles as styles } from "./businessStyles";
+import { foundationStyles as styles } from "./foundationStyles";
 import { businessVariant, statusTones, statusVariants } from "./businessVariants";
 import { localize, type LabExampleProps } from "./story";
 

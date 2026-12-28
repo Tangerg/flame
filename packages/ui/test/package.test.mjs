@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -585,6 +585,22 @@ assert.match(reading, /aria-label="Copy departures"/);
 assert.equal(reading.match(/<table\\b/g)?.length, 1);
 assert.match(reading, /<thead>.*Destination.*<tbody>.*East pier/);
 assert.doesNotMatch(reading, /Authored source|View all departures/);
+const toolLabel = renderToStaticMarkup(h(ToolButton, {
+  label:'Field notes',detail:'Today',actionLabel:'Choose notes','aria-haspopup':'dialog',
+}));
+assert.match(toolLabel,/aria-label="Field notes, Today, Choose notes"/);
+assert.match(toolLabel,/>Field notes<.*>Today</);
+const exitMode = renderToStaticMarkup(h(ToolButton,{label:'Notes',actionLabel:'Exit Notes'}));
+assert.match(exitMode,/aria-label="Exit Notes"/);
+assert.doesNotMatch(exitMode,/<svg|aria-haspopup/);
+const modes = renderToStaticMarkup(h(ModeMenu, {
+  label:'Default mode',value:'edit',options:[{value:'edit',label:'Write',description:'Make changes',icon:Brain}],
+  trigger:{label:'Read only',actionLabel:'Change mode',icon:Brain},async onApply(){},
+}));
+assert.match(modes,/aria-label="Read only, Change mode"/);
+assert.match(modes,/aria-haspopup="menu"/);
+assert.match(modes,/role="status"/);
+assert.doesNotMatch(modes,/Default mode|Make changes|Write|aria-busy="true"/);
 const launchGroups = [
   [{id:'notes',title:'Field notes',icon:Brain}],
   [],

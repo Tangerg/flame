@@ -1,6 +1,7 @@
 import { ChevronDown, Plus } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type ReactElement, type Ref } from "react";
+import { ownsPopupFocus } from "./choice-focus";
 import { Dropdown } from "./dropdown";
 import { Icon, type IconGlyph } from "./font-scale";
 import { Label } from "./menu-text";
@@ -85,14 +86,7 @@ export function ViewMenu({
         {...stylex.props(styles.menu)}
         finalFocus={() => {
           const button = opener.current;
-          if (!button) return false;
-          const { activeElement, body } = button.ownerDocument;
-          if (
-            activeElement !== button &&
-            activeElement !== body &&
-            !popup.current?.contains(activeElement)
-          )
-            return false;
+          if (!ownsPopupFocus(button, popup.current)) return false;
           return finalFocus?.(button, opened.current) ?? true;
         }}
       >

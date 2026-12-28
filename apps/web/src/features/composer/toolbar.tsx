@@ -1,14 +1,13 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useComposer } from "@/features/composer/public/composer";
 import { useAgent } from "@/features/agent/public/agent";
-import { use, useEffect, useId, useRef, useState } from "react";
+import { use, useId, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { HiddenFileInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
-import { vocab, Dropdown, Spinner, Tooltip } from "@flame/ui";
-import { type IconName } from "@/ui/icons/index";
-import { color, motion, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { toolbarStyles } from "@/features/composer/toolbarStyles";
+import { vocab, Dropdown, ModeMenu, Tooltip, useChoiceFocus } from "@flame/ui";
+import { iconGlyph, type IconName } from "@/ui/icons/index";
+import { color, leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { ComposerCapabilities } from "@/features/composer/ui/composerCapabilities";
 import { StarterItems } from "@/features/composer/starters";
@@ -22,13 +21,12 @@ import {
 } from "@/features/agent/public/approvalPolicy";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { rpcErrorText } from "@/lib/rpcErrors";
-import { composerControl } from "@/ui/agent/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { useT } from "@/lib/i18n/index";
 import { definePlugin } from "@/extensions/definePlugin";
 import { useComposerText } from "@/features/composer/public/draft";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
-import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
+import { useComposerChoiceOrigin } from "@/features/composer/ui/choiceOrigin";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 
@@ -37,6 +35,7 @@ const addMenu = stylex.create({
   popup: {
     animationName: { default: null, ":is([data-ending-style])": "none" },
   },
+  note: { display: "block", lineHeight: leading.snug, color: color.muted },
   notes: {
     display: "grid",
     rowGap: space.s1,
@@ -48,30 +47,11 @@ const addMenu = stylex.create({
 
 const styles = stylex.create({
   permission: { maxWidth: "min(32cqi, 16rem)" },
-  fullAccess: {
-    "--button-fg": color.warningSoftForeground,
-    "--button-bg-hover": surface.warningSoft,
-    "--button-bg-pressed": surface.warningSoft,
-  },
-  modeGlyph: { display: "grid", placeItems: "center", flexShrink: 0 },
-  glyph: {
-    display: "flex",
-    gridArea: "1 / 1",
-    transitionProperty: "opacity, scale",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeOut,
-  },
-  hiddenGlyph: { opacity: 0, scale: 0.75 },
-  optionText: {
-    maxWidth: "42ch",
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-  },
 });
 
 function AddToMessageMenu() {
   const composerAccess = useComposer();
-  const popup = useComposerChoicePopup();
+  const popup = useChoiceFocus(useComposerChoiceOrigin());
   const t = useT();
   const addImageFiles = composerAccess.useAddImageFiles();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -155,12 +135,12 @@ function AddToMessageMenu() {
             {(!canAttach || !canStartCommand) && (
               <div {...stylex.props(addMenu.notes, typeStep.uiSm)}>
                 {!canAttach && (
-                  <div id={imageNoteId} {...stylex.props(toolbarStyles.optionDetail)}>
+                  <div id={imageNoteId} {...stylex.props(addMenu.note)}>
                     {t("composer.attachImage.unsupported")}
                   </div>
                 )}
                 {!canStartCommand && (
-                  <div id={commandNoteId} {...stylex.props(toolbarStyles.optionDetail)}>
+                  <div id={commandNoteId} {...stylex.props(addMenu.note)}>
                     {t("composer.add.command.startsMessage")}
                   </div>
                 )}
@@ -192,19 +172,11 @@ const MODE_ICON: Record<ApprovalMode, IconName> = {
 };
 
 function ApprovalMenu() {
-  const popup = useComposerChoicePopup();
+  const origin = useComposerChoiceOrigin();
   const { messages } = useNotifications();
   const agentAccess = useAgent();
   const runtime = useRuntime();
   const t = useT();
-  const [applying, setApplying] = useState(false);
-  const [receipt, setReceipt] = useState("");
-  useEffect(() => {
-    if (!receipt) return;
-    const timer = window.setTimeout(() => setReceipt(""), 1400);
-    return () => window.clearTimeout(timer);
-  }, [receipt]);
-  const titleId = useId();
   const sessionId = useActiveSessionId();
   const { data: approval } = useApprovalMode();
   const sessionApproval = useSessionApprovalMode(sessionId || undefined);
@@ -222,124 +194,45 @@ function ApprovalMenu() {
     mode: label,
   });
   const icon = readOnly ? "shield-lock" : effective ? MODE_ICON[effective] : "shield";
-  const confirm = (message: string, description?: string) => {
-    // The button confirms the change. A toast here could cover the next approval.
-    messages.record({ plugin: "approvals", level: "info", message, description, read: true });
-    setReceipt(message);
-  };
-  const onSelect = async (next: ApprovalMode) => {
-    if (applying || !runtimeCommandsAvailable(runtime)) return;
-    const resumeDraft = popup.captureDraftResume();
-    setReceipt("");
-    setApplying(true);
-    try {
-      if (next !== mode) {
-        const result = await agentAccess.setApprovalMode({ mode: next, version });
-        confirm(
-          t("approvals.mode.changed", { mode: t(APPROVAL_MODE_LABEL_KEY[result.mode]) }),
-          scope,
-        );
-      }
-      resumeDraft();
-    } catch (err) {
-      messages.notify("error", rpcErrorText(err) ?? t("approvals.error.mode"));
-    } finally {
-      setApplying(false);
-    }
-  };
-  const choices = (
-    <Dropdown.Popover
-      placement="top start"
-      ref={popup.popupRef}
-      finalFocus={popup.finalFocus}
-      aria-labelledby={titleId}
-    >
-      <Dropdown.Menu>
-        <div id={titleId} {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
-          {t("approvals.mode.allSessions")}
-        </div>
-        <Dropdown.Section
-          selectionMode="single"
-          selectedKeys={[mode]}
-          onSelectionChange={([next]) => {
-            const selected = allowed.find((option) => option === next);
-            if (selected) void onSelect(selected);
-          }}
-        >
-          {allowed.map((option) => {
-            const label = t(APPROVAL_MODE_LABEL_KEY[option]);
-            return (
-              <Dropdown.Item
-                {...stylex.props(toolbarStyles.describedRow)}
-                id={option}
-                textValue={label}
-                key={option}
-                disabled={applying}
-              >
-                <span {...stylex.props(toolbarStyles.optionGlyphBox, typeStep.uiMd)}>
-                  <Icon
-                    name={MODE_ICON[option]}
-                    size="md"
-                    className={stylex.props(toolbarStyles.optionGlyph).className}
-                  />
-                </span>
-                <span {...stylex.props(vocab.min, styles.optionText)}>
-                  <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>{label}</span>
-                  <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                    {describeApprovalMode(option, t)}
-                  </span>
-                </span>
-                <Dropdown.ItemIndicator
-                  placement="end"
-                  {...stylex.props(toolbarStyles.check, typeStep.uiMd)}
-                />
-              </Dropdown.Item>
-            );
-          })}
-        </Dropdown.Section>
-      </Dropdown.Menu>
-    </Dropdown.Popover>
-  );
   return (
-    <>
-      <Dropdown onOpenChange={popup.onOpenChange}>
-        <Tooltip.Button
-          {...popup.trigger}
-          type="button"
-          aria-label={`${label}, ${t("composer.changeApprovalDefault")}`}
-          hint={receipt || tooltip}
-          aria-busy={applying}
-          variant="ghost"
-          size="md"
-          {...stylex.props(
-            composerControl.base,
-            styles.permission,
-            !readOnly && effective === "yolo" && styles.fullAccess,
-          )}
-        >
-          <span {...stylex.props(styles.modeGlyph)}>
-            <span {...stylex.props(styles.glyph, (applying || !!receipt) && styles.hiddenGlyph)}>
-              <Icon name={icon} size="composer" full />
-            </span>
-            <span {...stylex.props(styles.glyph, !receipt && styles.hiddenGlyph)}>
-              <Icon name="check" size="composer" full />
-            </span>
-            {applying && (
-              <span {...stylex.props(styles.glyph)}>
-                <Spinner color="current" size="sm" />
-              </span>
-            )}
-          </span>
-          <span data-slot="permission-label" {...stylex.props(vocab.truncate)}>
-            {label}
-          </span>
-        </Tooltip.Button>
-        {choices}
-      </Dropdown>
-      <span role="status" className="sr-only">
-        {receipt}
-      </span>
-    </>
+    <ModeMenu
+      label={t("approvals.mode.allSessions")}
+      origin={origin}
+      value={mode}
+      trigger={{
+        label,
+        hint: tooltip,
+        icon: iconGlyph(icon),
+        actionLabel: t("composer.changeApprovalDefault"),
+        warning: !readOnly && effective === "yolo",
+        ...stylex.props(styles.permission),
+      }}
+      options={allowed.map((option) => ({
+        value: option,
+        label: t(APPROVAL_MODE_LABEL_KEY[option]),
+        icon: iconGlyph(MODE_ICON[option]),
+        description: describeApprovalMode(option, t),
+      }))}
+      onApply={async (next) => {
+        if (!runtimeCommandsAvailable(runtime) || next === mode) return;
+        try {
+          const result = await agentAccess.setApprovalMode({ mode: next, version });
+          const message = t("approvals.mode.changed", {
+            mode: t(APPROVAL_MODE_LABEL_KEY[result.mode]),
+          });
+          messages.record({
+            plugin: "approvals",
+            level: "info",
+            message,
+            description: scope,
+            read: true,
+          });
+          return message;
+        } catch (err) {
+          messages.notify("error", rpcErrorText(err) ?? t("approvals.error.mode"));
+        }
+      }}
+    />
   );
 }
 

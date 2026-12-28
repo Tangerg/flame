@@ -1,3 +1,6 @@
+export { ToolButton, type ToolButtonProps } from "./tool-button";
+export { ModeMenu, type ModeMenuProps, type ModeOption } from "./mode-menu";
+export { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";
 export { Button, type ButtonProps } from "./button";
 export { Announcement } from "./announcement";
 export { BackButton } from "./back-button";

@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useSyncExternalStore } from "react";
 import { Icon } from "@/ui/index";
-import { composerControl } from "@/ui/agent/index";
-import { ConfirmDialog, DialogPresence, GlyphSwap, Tooltip, vocab } from "@flame/ui";
+import { ConfirmDialog, DialogPresence, GlyphSwap, ToolButton, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useActiveSessionId, useConversationKey } from "@/features/agent/public/session";
 import { GOAL_SLASH_COMMAND } from "@/features/goal/application/goalReadModel";
@@ -35,27 +34,25 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
 
   return (
     <>
-      <Tooltip.Button
+      <ToolButton
         data-composer-goal=""
         type="button"
-        aria-label={t("goal.mode.clear")}
+        label={t("goal.mode.label")}
+        actionLabel={t("goal.mode.clear")}
         disabled={snapshot?.phase === "starting"}
         onClick={() => {
           const restoreFocus = captureComposerFocus(composer);
           if (composer.editLeadingSlashCommand(GOAL_SLASH_COMMAND, "remove")) restoreFocus();
         }}
-        variant="ghost"
-        size="md"
-        {...stylex.props(composerControl.base)}
-      >
-        <GlyphSwap
-          rest={
-            <Icon name="target" size="composer" className={stylex.props(vocab.hold).className} />
-          }
-          hover={<Icon name="x" size="composer" className={stylex.props(vocab.hold).className} />}
-        />
-        <span>{t("goal.mode.label")}</span>
-      </Tooltip.Button>
+        leading={
+          <GlyphSwap
+            rest={
+              <Icon name="target" size="composer" className={stylex.props(vocab.hold).className} />
+            }
+            hover={<Icon name="x" size="composer" className={stylex.props(vocab.hold).className} />}
+          />
+        }
+      />
       <DialogPresence>
         {snapshot?.phase === "confirming" && (
           <ConfirmDialog

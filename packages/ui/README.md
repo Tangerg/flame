@@ -85,6 +85,7 @@ promise settles.
 | Choose a value                                 | `SegmentedControl` for a few short options, `Select` or `ChoiceList` for more                         | Options, selection and validation                                                       |
 | Turn independent options on or off             | `Switch`, or `ToggleButtonGroup` for a compact set                                                    | Each option's state                                                                     |
 | Open a view from an empty surface or menu      | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
+| Choose a mode and confirm a change             | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Switch between open views in a narrow space    | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
 | Find an item                                   | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details             | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
@@ -377,6 +378,18 @@ Use `ChoiceMenu` in a toolbar to switch one current view or version. The trigger
 shows its name. A short `detail` such as a revision is visible in the menu only.
 Keep the current value while switching and set `isPending` until it settles.
 Use `Select` for a field in a form.
+
+Use a `ToolButton` to keep a value and a short detail together in a toolbar.
+Give the toolbar an inline size container so the detail can yield to the name.
+For a popup, the full value and the action label remain in the accessible name.
+
+`ModeMenu` shows what applies here in its trigger. Its check marks the
+configured `value`, which can differ from the effective mode. Return the
+confirmation text from `onApply` on success. Report a refusal where it
+happened and return `undefined`. Set `origin` to resume an editor after
+a successful change or a pointer visit. For other pickers use
+`useChoiceFocus` with the same origin, its trigger and popup refs, and
+its open and final focus handlers.
 
 Use `RankedCatalogPicker` when people need to check details before choosing.
 Pass a flat list of items with unique IDs, optional groups and search keywords.

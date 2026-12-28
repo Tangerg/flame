@@ -7,16 +7,10 @@ import {
   VISUAL_WORKSPACE_SCENARIOS,
 } from "./scenarios/workspaceFixtureStates";
 import { businessMessages as messages } from "./businessMessages";
-import {
-  attachmentVariants,
-  composerVariants,
-  referenceVariants,
-  statusVariants,
-} from "./businessVariants";
+import { attachmentVariants, referenceVariants, statusVariants } from "./businessVariants";
 import type { FixtureVariant, LabFixtureTarget, LabStory } from "./story";
 
 const COMPACT_PREVIEW = { width: 480, height: 260 } as const;
-const READING_PREVIEW = { width: 560, height: 360 } as const;
 const PRODUCT_PREVIEW = { width: 1440, height: 900 } as const;
 
 function variantsFrom<T extends readonly [unknown, ...unknown[]]>(
@@ -73,18 +67,6 @@ export const businessStories: readonly LabStory[] = [
     variants: referenceVariants,
     load: () =>
       import("./businessReferences").then((module) => ({ default: module.ReferencesExample })),
-  },
-  {
-    kind: "component",
-    panel: "business",
-    id: "business-composer",
-    ...messages.stories.composer,
-    group: messages.groups.conversation,
-    source: "apps/web/src/ui/agent/composer-chip.tsx",
-    ...READING_PREVIEW,
-    variants: composerVariants,
-    load: () =>
-      import("./businessComposer").then((module) => ({ default: module.ComposerChipExample })),
   },
   {
     kind: "component",

@@ -3,7 +3,6 @@ export {
   useAgentNotificationLayer,
   useAgentShellElement,
 } from "@/ui/agent/app-shell";
-export { AgentComposerChip, composerControl } from "@/ui/agent/composer-chip";
 export {
   AgentComposerFooter,
   AgentComposerSurface,
