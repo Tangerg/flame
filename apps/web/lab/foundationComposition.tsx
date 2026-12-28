@@ -4,6 +4,7 @@ import {
   Button,
   Checkbox,
   Facts,
+  FieldList,
   FilterBar,
   Form,
   FormActions,
@@ -169,6 +170,82 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
         </Button>
       </FormActions>
     </Form>
+  );
+}
+
+export function FieldListExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const disabled = variant === views.disabled.id;
+  const pairs = variant === views.pairs.id;
+  const annotated = variant === views.annotated.id;
+  const nextId = useRef(3);
+  const [stops, setStops] = useState(() =>
+    [
+      { id: 1, name: copy.flowDock, time: "08:20", note: copy.flowDockNote },
+      { id: 2, name: copy.flowLake, time: "09:15", note: copy.flowLakeNote },
+    ].slice(0, variant === views.empty.id ? 0 : annotated ? 1 : 2),
+  );
+  return (
+    <FormGroup label={copy.tripStops}>
+      <FieldList
+        rows={stops}
+        paired={pairs}
+        rowKey={(row) => row.id}
+        disabled={disabled}
+        maxRows={annotated ? 2 : undefined}
+        addLabel={copy.stopAdd}
+        removeLabel={(position) => copy.stopRemove.replace("{position}", String(position))}
+        createRow={() => ({ id: nextId.current++, name: "", time: "", note: "" })}
+        onRowsChange={(next) => {
+          setStops(next);
+          observe("stops", next.length);
+        }}
+      >
+        {(row, update) => {
+          const place = (
+            <Input
+              aria-label={annotated ? undefined : copy.stopName}
+              placeholder={annotated ? undefined : copy.stopName}
+              disabled={disabled}
+              readOnly={pairs && row.id === 1}
+              value={row.name}
+              onChange={(event) => update({ ...row, name: event.target.value })}
+            />
+          );
+          const time = (
+            <Input
+              aria-label={annotated ? undefined : copy.time}
+              placeholder={annotated ? undefined : copy.time}
+              disabled={disabled}
+              value={row.time}
+              onChange={(event) => update({ ...row, time: event.target.value })}
+            />
+          );
+          if (pairs)
+            return (
+              <>
+                {place}
+                {time}
+              </>
+            );
+          if (!annotated) return place;
+          return (
+            <>
+              <FormRow>
+                <FormField label={copy.stopName}>{place}</FormField>
+                <FormField label={copy.time}>{time}</FormField>
+              </FormRow>
+              <FormField label={copy.stopNote}>
+                <TextArea
+                  value={row.note}
+                  onChange={(event) => update({ ...row, note: event.target.value })}
+                />
+              </FormField>
+            </>
+          );
+        }}
+      </FieldList>
+    </FormGroup>
   );
 }
 

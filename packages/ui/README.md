@@ -105,6 +105,7 @@ promise settles.
 | Add or edit a record                           | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Read a selection or inspect a result           | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
 | Edit a record in place                         | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
+| Add and remove sets of fields                  | `FieldList` with a `FormRow` for related inputs                                                       | The rows, their fields, a new row and translated action names                           |
 | Ask before taking something away               | `ConfirmDialog`                                                                                       | Which record goes, what that leads to and the command                                   |
 | Say what came of an action                     | `Notice`                                                                                              | What happened, its status and the way forward                                           |
 | Read and retry a list                          | `AsyncContent`                                                                                        | Last value, loading label, failure with retry, and how to render a result               |
@@ -155,6 +156,17 @@ the control or beside the label when a `TextArea` takes the full line.
 `FormRow` aligns controls when a label wraps and stacks fields in source
 order at narrow widths. Use `compact` for short values such as paired
 coordinates that still fit in `8rem`.
+
+Use `FieldList` when a form can grow one row at a time. Supply controlled
+fields as children and replace the whole row with the updated values.
+Use `rowKey` for rows with persistent identities. For other rows keep
+every value in the array. Supply two controls in a fragment and use
+`paired` for a short name and a longer value. They stack in a narrow list.
+Give `removeLabel` a translated name using its
+one-based position, keeping private field values out of the tooltip.
+Use `maxRows` for a known limit. Pass `disabled` to both the list actions
+and the fields when saving. Adding focuses the new row. Removing prefers
+the next row, then the last remaining row, then the add button.
 
 Give `ChoiceList` one array of `options` and the selected keys as `value`.
 The first key is selected for a single choice. Set `multiple` for independent

@@ -47,7 +47,7 @@ export const ja: Record<string, string> = {
   "mcp.form.secret.remove": "削除",
   "mcp.form.rows.name": "名前",
   "mcp.form.rows.value": "値",
-  "mcp.form.rows.remove": "行を削除",
+  "mcp.form.rows.remove": "{{position}} 行目を削除",
   "mcp.form.launch": "起動設定",
   "mcp.form.launch.hidden":
     "保存済みの引数と変数は再表示されません。変更するには入力し直してください。",

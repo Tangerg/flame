@@ -686,6 +686,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationComposition").then((module) => ({ default: module.FormExample })),
   },
   {
+    id: "field-list",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FieldList", "zh-CN": "可增删字段 FieldList" },
+    summary: {
+      en: "Add or remove a row and follow the next editable field.",
+      "zh-CN": "增删一行，观察焦点如何回到可编辑的字段。",
+    },
+    group: groups.composition,
+    source: "packages/ui/src/field-list.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.pairs, views.plain, views.annotated, views.empty, views.disabled],
+    load: () =>
+      import("./foundationComposition").then((module) => ({ default: module.FieldListExample })),
+  },
+  {
     id: "revision-choice",
     kind: "component",
     panel: "foundation",

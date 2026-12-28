@@ -50,7 +50,7 @@ export const de = {
   "source.uri": "Quelladresse",
   "source.note": "Quellenhinweis",
   "source.add": "Quelle hinzufügen",
-  "source.remove": "Quelle entfernen",
+  "source.remove": "Quelle {{position}} entfernen",
   "import.open": "Importieren",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "Datei",

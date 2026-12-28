@@ -48,7 +48,7 @@ export const en = {
   "source.uri": "Source address",
   "source.note": "Source note",
   "source.add": "Add source",
-  "source.remove": "Remove source",
+  "source.remove": "Remove source {{position}}",
   "import.open": "Import",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "File",

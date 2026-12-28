@@ -49,7 +49,7 @@ export const es: Record<string, string> = {
   "mcp.form.secret.remove": "Quitar",
   "mcp.form.rows.name": "Nombre",
   "mcp.form.rows.value": "Valor",
-  "mcp.form.rows.remove": "Quitar fila",
+  "mcp.form.rows.remove": "Quitar la fila {{position}}",
   "mcp.form.launch": "Configuración de inicio",
   "mcp.form.launch.hidden":
     "Los argumentos y variables guardados no vuelven a mostrarse. Para cambiarlos, escríbelos de nuevo.",

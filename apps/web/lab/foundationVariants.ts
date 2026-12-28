@@ -45,6 +45,8 @@ export const foundationViews = {
   viewport: { id: "viewport", title: { en: "Image viewport", "zh-CN": "图片视口" } },
   retry: { id: "retry", title: { en: "Retry", "zh-CN": "失败重试" } },
   gallery: { id: "gallery", title: { en: "Gallery", "zh-CN": "多图浏览" } },
+  pairs: { id: "pairs", title: { en: "Pairs", "zh-CN": "成对字段" } },
+  annotated: { id: "annotated", title: { en: "With notes", "zh-CN": "带备注" } },
   radius: { id: "radius", title: { en: "Radius", "zh-CN": "半径" } },
   vertical: { id: "vertical", title: { en: "Vertical axis", "zh-CN": "纵轴" } },
   arrows: { id: "arrows", title: { en: "Arrows", "zh-CN": "有方向" } },

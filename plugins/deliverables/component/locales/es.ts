@@ -51,7 +51,7 @@ export const es = {
   "source.uri": "Dirección de la fuente",
   "source.note": "Nota sobre la fuente",
   "source.add": "Añadir fuente",
-  "source.remove": "Quitar fuente",
+  "source.remove": "Quitar la fuente {{position}}",
   "import.open": "Importar",
   "import.help": "DOCX, XLSX, PPTX, PDF",
   "import.file": "Archivo",
