@@ -49,8 +49,11 @@ revision to edit it, review changes, hand a selection to the Agent or export it.
   Project research, a page of the imported material leads to the same preview.
 - Opening a document shows its latest preview. A link to an earlier preview
   takes you there directly. Select the pages covered by one verdict and enter your notes.
-  Each preview keeps its own local draft. **Next to review** skips selected
-  pages and pages already reviewed by a person in this preview. A model
+  Open **Page overview** to jump to a page. A check marks a page reviewed
+  by a person. An underline marks a page in the current draft. A page can
+  have both marks. Each preview keeps its own local draft.
+  **Next to review** skips selected pages and pages already reviewed by
+  a person in this preview. A model
   review leaves the page open for human review. **Past reviews** opens the
   original preview at the first page named in a review. Recording a review
   leaves publication decisions separate.

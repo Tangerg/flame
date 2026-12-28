@@ -4,6 +4,7 @@ import { imageLabels, failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
   Checkbox,
+  PageOverview,
   PageStepper,
   pageRanges,
   Notice,
@@ -325,10 +326,10 @@ export function RenderedPages({
     verdict: draft?.verdict ?? "changes_requested",
     notes: draft?.notes ?? "",
   };
-  const included = value.pages.includes(page);
+  const included = new Set(value.pages);
   const unreviewed = report.pages.filter(
     ({ number }) =>
-      number !== page && !reviewed.has(number) && !value.pages.includes(number),
+      number !== page && !reviewed.has(number) && !included.has(number),
   );
   const next = unreviewed.find((entry) => entry.number > page) ?? unreviewed[0];
   const hasRenderErrors = report.checks.some(
@@ -369,9 +370,22 @@ export function RenderedPages({
                 next: t("common.nextPage"),
               }}
             />
+            <PageOverview
+              page={page}
+              pages={count}
+              reviewed={reviewed}
+              selected={included}
+              onPageChange={turn}
+              labels={{
+                open: t("review.overview"),
+                page: (page) => t("common.page", { page }),
+                reviewed: t("review.reviewedByPerson"),
+                selected: t("review.inDraft"),
+              }}
+            />
             <Checkbox
-              checked={included}
-              disabled={!included && !ready}
+              checked={included.has(page)}
+              disabled={!included.has(page) && !ready}
               onCheckedChange={(checked) => {
                 const pages = checked
                   ? [...value.pages, page].sort((a, b) => a - b)

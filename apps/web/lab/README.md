@@ -256,16 +256,19 @@ captured link:
   and copy it again. Only the render ID should change. Confirmation should
   stay on the button, leaving the page visible.
   Reply to the annual report’s comment, resolve it and reopen it from **All**.
-  With `&documents=reviews`, the latest preview has four pages reviewed
-  by a person. Review pages 3 and 4, then jump to the next open page (7).
+  With `&documents=reviews`, open **Page overview**. Only pages 1, 2, 5
+  and 6 have a human review. Select page 1 for another review and verify
+  both marks. Move with the arrow keys and Home or End. Escape should
+  return to the trigger without turning the page. Choose pages 3 and 4
+  with Enter and add them to the draft, then jump to the next open page (7).
   Open a past review and check that each preview keeps its own draft.
   With `&documents=page-failed`, retry page 2 after the first download fails.
+  Page 3 has a damaged image. Only pages that load can be added to a review.
   With `&documents=exports`, the hosting offer has two previews from the same
   second. Choose the earlier one (`666666667`) and check its ID in the PDF
   and ZIP export options. Retry the interrupted ZIP and cancel it halfway
   through. Export the Forecast sheet of the workbook as CSV. These transfers
   stay inside the fixture and do not write files.
-  Page 3 has a damaged image. Only pages that load can be added to a review.
   With `&documents=suggestions`, deselect the second paragraph in the hosting
   offers, close and reopen the document, then add the selection to the draft.
   Undo and add it again from the history. Check the spreadsheet formula,
