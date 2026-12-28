@@ -19,8 +19,27 @@ type agentReview struct {
 	cancel  func(protocol.CancelRunRequest)
 }
 
+// A waiting row can be visible before its requests arrive. A single Tab
+// asks to open that row's review, never a successor's.
+type agentReviewTarget struct {
+	session protocol.SessionKey
+	root    string
+}
+
+func (t agentReviewTarget) matches(info protocol.SessionInfo) bool {
+	return info.Activity == protocol.SessionStatusWaiting && info.Key() == t.session && info.ActiveRootID == t.root
+}
+
+func (t agentReviewTarget) ready(preview *sessionPreview) bool {
+	return preview != nil && t.matches(preview.view.Info) && len(preview.view.Interrupts) != 0
+}
+
 func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 	b := a.sessions
+	session, shown := b.pane.picker.List().PresentedCurrent()
+	if !shown || session.ID != b.pane.previewID || session.Activity != protocol.SessionStatusWaiting {
+		return
+	}
 	if b.pane.previewID == d.currentID {
 		b.dismissCatalog()
 		if parked := a.prompts.shortcut().dialog; parked != nil {
@@ -33,23 +52,41 @@ func (a *app) reviewAgentInterrupts(d *agentDashboard) {
 		return
 	}
 	preview := b.pane.preview
-	if preview == nil || len(preview.view.Interrupts) == 0 {
-		b.refreshPreview()
+	request := agentReviewTarget{session.Key(), session.ActiveRootID}
+	if !request.ready(preview) {
+		d.openingReview = &request
+		b.pane.group.Element().Invalidate()
+		if !b.tasks.operations.Active(sessionPreviewOperation) {
+			b.refreshPreview()
+		}
 		return
 	}
 	if _, pending := b.workbench.PendingAnswers(b.pane.previewID); pending {
 		b.warn("open this session to review your saved answers")
 		return
 	}
-	session, selected := b.pane.picker.List().PresentedCurrent()
-	if !selected || session.Key() != preview.view.Info.Key() {
-		b.refreshPreview()
-		return
-	}
 	target := &agentReview{browser: b, source: preview.view, cancel: a.stopAgentRun}
 	history := indexRuns(target.source.Items.Runs)
 	b.review = a.interruptForms(target, target, func() transcriptHistory { return history }, b.closeAgentReview)
 	b.review.open(target.source.Interrupts)
+}
+
+func (b *sessionBrowser) finishOpeningReview() {
+	d := b.pane.dashboard
+	if d == nil || d.openingReview == nil {
+		return
+	}
+	request := d.openingReview
+	d.openingReview = nil
+	preview := b.pane.preview
+	if preview == nil || !b.dialog.Foreground() || d.editor.Element().FocusedWithin() {
+		return
+	}
+	if !request.ready(preview) {
+		b.tell("the request is no longer waiting")
+		return
+	}
+	d.review()
 }
 
 func (b *sessionBrowser) closeAgentReview() {

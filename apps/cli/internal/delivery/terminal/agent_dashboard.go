@@ -38,6 +38,7 @@ type agentDashboard struct {
 	chooseWorktree  func()
 	reviewOpenings  func()
 	review          func()
+	openingReview   *agentReviewTarget
 	stopRun         func(conversation.Session, protocol.CancelRunRequest)
 	notices         notices
 
@@ -113,6 +114,9 @@ func (b *sessionBrowser) dashboardOpen() bool {
 
 func (s *sessionCenterPane) selectAgent(selected conversation.Session, changed bool) {
 	d := s.dashboard
+	if d.openingReview != nil && !d.openingReview.matches(selected.SessionInfo) {
+		d.openingReview = nil
+	}
 	if d.previewWorkspace != selected.Workspace.Path {
 		d.previewWorkspace = selected.Workspace.Path
 		if d.target.sessionID != "" && !changed {

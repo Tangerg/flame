@@ -781,6 +781,12 @@ subagent activity. Pending decisions come first. For an approval, the preview
 shows the risk and, when space permits, the command or tool target. Counts
 cover loaded sessions.
 
+Press `Tab` once to review a waiting agent. If the requests are still
+loading, **opening review** stays in the footer. Press `Esc` to cancel
+without clearing the filter. Editing the filter or selecting another
+agent also cancels the wait. Opening a review leaves every decision for
+you to confirm.
+
 The footer follows the visible selection and the draft. To search dashboard
 shortcuts, press `?` with an empty filter or use `Ctrl+P` and choose
 `/shortcuts`. Press `Enter` to take a hint back to the list or draft. This
@@ -800,7 +806,7 @@ leaves the command for you to run. Press `Esc` to return without a hint.
 | Dictate or restore input | `F8` or `/voice` starts dictation at the caret. `/history` restores a prior prompt and its attachments into an empty draft. Review before sending. |
 | Reference a file in the target workspace | Type `@` and part of a path. The suggestions follow the dispatch workspace or the agent you are replying to. Accepting inserts a relative path such as `@"Release notes.md"` without uploading the file. |
 | Complete a command or reference | Start a command with `/`. Click a candidate or use the arrows and `Tab` to complete. As in the main composer, `Enter` runs the highlighted command only at the end of the draft and only if it needs no further input. `Esc` dismisses the menu or pending lookup. `Ctrl+P` or `/help` opens the searchable command list. In the list, `/` starts a command unless you are searching or using Vim navigation. |
-| Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply. |
+| Filter loaded sessions | Type in the list, or press `Ctrl+F` from the editor. In Vim mode use `j` / `k` to move, `/` to search and `i` to reply or review a waiting agent. |
 | Open a session | `Enter` in the list or an empty reply while the selected session is visible |
 | Group by workspace or status, favorite, rename | `Ctrl+G`, `Ctrl+T`, `Ctrl+R` |
 | Confirm stopping an agent that works or waits, or deleting an idle session | `Ctrl+X`. Switch away before deleting the attached session. |

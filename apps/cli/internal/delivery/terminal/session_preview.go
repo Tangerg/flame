@@ -184,6 +184,7 @@ func (b *sessionBrowser) presentPreview(view conversation.View, err error) {
 	if pane.group != nil {
 		pane.group.Element().Invalidate()
 	}
+	b.finishOpeningReview()
 }
 
 // facts come behind what the session did. Its row has its state.
