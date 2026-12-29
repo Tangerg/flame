@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -29,7 +29,7 @@ type Ref struct {
 	name   string
 }
 
-func BuiltIn(name builtincontract.Name) (Ref, error) {
+func BuiltIn(name builtin.Name) (Ref, error) {
 	if !name.Valid() {
 		return Ref{}, fmt.Errorf("%w: unknown built-in %q", errInvalidRef, name)
 	}
@@ -63,14 +63,14 @@ func (r Ref) Source() Source { return r.source }
 // Name is the name of the Tool at its source.
 func (r Ref) Name() string { return r.name }
 
-func (r Ref) BuiltIn() (name builtincontract.Name, ok bool) {
+func (r Ref) BuiltIn() (name builtin.Name, ok bool) {
 	if r.source.kind != BuiltInKind {
 		return "", false
 	}
-	return builtincontract.Name(r.name), true
+	return builtin.Name(r.name), true
 }
 
-func (r Ref) IsBuiltIn(name builtincontract.Name) bool {
+func (r Ref) IsBuiltIn(name builtin.Name) bool {
 	return r.source.kind == BuiltInKind && r.name == string(name)
 }
 
@@ -82,7 +82,7 @@ func Restore(kind SourceKind, source, name string) (Ref, error) {
 		if source != "" {
 			return Ref{}, fmt.Errorf("%w: a built-in Tool has no source", errInvalidRef)
 		}
-		return BuiltIn(builtincontract.Name(name))
+		return BuiltIn(builtin.Name(name))
 	case PluginKind:
 		installation, err := identity.ParseInstallation(source)
 		if err != nil {
@@ -191,11 +191,11 @@ const (
 func (r Ref) MatchField() MatchField {
 	name, _ := r.BuiltIn()
 	switch name {
-	case builtincontract.Shell:
+	case builtin.Shell:
 		return MatchCommand
-	case builtincontract.Read, builtincontract.Edit:
+	case builtin.Read, builtin.Edit:
 		return MatchPath
-	case builtincontract.RunScript:
+	case builtin.RunScript:
 		return MatchTools
 	default:
 		return MatchArguments

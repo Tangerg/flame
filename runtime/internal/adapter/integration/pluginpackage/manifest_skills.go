@@ -8,7 +8,7 @@ import (
 	"path"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 
 	"github.com/Tangerg/frame/sdk/go"
@@ -17,7 +17,7 @@ import (
 
 // readSkills leaves out a Skill that is not valid, because the package standard
 // has a client go on without it.
-func readSkills(ctx context.Context, files packageFiles) (skills []plugin.Skill, omitted []plugin.OmittedSkill, err error) {
+func readSkills(ctx context.Context, files packageFiles) (found []plugin.Skill, omitted []plugin.OmittedSkill, err error) {
 	if info, err := fs.Stat(files.FS, skillsDirectory); errors.Is(err, fs.ErrNotExist) || err == nil && !info.IsDir() {
 		return nil, nil, nil
 	}
@@ -32,7 +32,7 @@ func readSkills(ctx context.Context, files packageFiles) (skills []plugin.Skill,
 		skill, err := readSkill(ctx, files, entry.Name())
 		switch {
 		case err == nil:
-			skills = append(skills, skill)
+			found = append(found, skill)
 		case errors.Is(err, fs.ErrNotExist):
 		case errors.Is(err, errUnreadable), frame.ContextError(ctx) != nil:
 			return nil, nil, err
@@ -41,11 +41,11 @@ func readSkills(ctx context.Context, files packageFiles) (skills []plugin.Skill,
 			omitted = append(omitted, plugin.OmittedSkill{Name: entry.Name(), Reason: reason.Error()})
 		}
 	}
-	return skills, omitted, nil
+	return found, omitted, nil
 }
 
 func readSkill(ctx context.Context, files packageFiles, name string) (plugin.Skill, error) {
-	content, err := files.read(ctx, path.Join(skillsDirectory, name, skillspec.FileName), domainskills.MaxAuthoredSkillDocumentBytes)
+	content, err := files.read(ctx, path.Join(skillsDirectory, name, skillspec.FileName), skills.MaxAuthoredSkillDocumentBytes)
 	if err != nil {
 		return plugin.Skill{}, err
 	}

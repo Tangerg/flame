@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 func (r *RunStore) RecordRunCommit(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, commitID runs.CommitID) error {
@@ -16,7 +16,7 @@ func (r *RunStore) RecordRunCommit(ctx context.Context, sessionID identity.Sessi
 			return err
 		}
 		result, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET commit_segment_id = ?, commit_id = ?
-		  WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`, segmentID, commitID.String(), sessionID, runID, string(rundomain.Running), segmentID)
+		  WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`, segmentID, commitID.String(), sessionID, runID, string(run.Running), segmentID)
 		if err != nil {
 			return fmt.Errorf("sqlite: record Run commit %q: %w", commitID, err)
 		}
@@ -37,7 +37,7 @@ func (r *RunStore) RecordWaitingRunCommit(ctx context.Context, sessionID identit
 			return err
 		}
 		result, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET commit_segment_id = '', commit_id = ?
-		  WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ''`, commitID.String(), sessionID, runID, string(rundomain.Waiting))
+		  WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ''`, commitID.String(), sessionID, runID, string(run.Waiting))
 		if err != nil {
 			return fmt.Errorf("sqlite: record waiting Run commit %q: %w", commitID, err)
 		}
@@ -85,7 +85,7 @@ func (r *RunStore) RunCommitCommitted(ctx context.Context, sessionID identity.Se
 		   FROM runs
 		  WHERE session_id = ? AND run_id = ?
 		    AND commit_segment_id = ? AND commit_id = ?
-		    AND ((state = ? AND active_segment_id = ?) OR state IN (?, ?))`, sessionID, runID, segmentID, commitID.String(), string(rundomain.Running), segmentID, string(rundomain.Waiting), string(rundomain.Finished)).Scan(&found)
+		    AND ((state = ? AND active_segment_id = ?) OR state IN (?, ?))`, sessionID, runID, segmentID, commitID.String(), string(run.Running), segmentID, string(run.Waiting), string(run.Finished)).Scan(&found)
 		if err != nil {
 			return false, fmt.Errorf("sqlite: verify Run commit %q: %w", commitID, err)
 		}

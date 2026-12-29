@@ -14,7 +14,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -39,7 +39,7 @@ func TestInstalledPluginMaximumReplySurvivesOriginalKeyLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := sqlite.OpenSchema(ctx, filepath.Join(t.TempDir(), "records.db"), []string{pluginstorage.CommandsSchema})
+	db, err := framesqlite.OpenSchema(ctx, filepath.Join(t.TempDir(), "records.db"), []string{pluginstorage.CommandsSchema})
 	if err != nil {
 		t.Fatal(err)
 	}

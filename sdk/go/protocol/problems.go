@@ -353,17 +353,17 @@ func (d *FailureData) Clone() *FailureData {
 	if d == nil {
 		return nil
 	}
-	copy := *d
+	cloned := *d
 	if d.Recorded != nil {
-		copy.Recorded = new(*d.Recorded)
+		cloned.Recorded = new(*d.Recorded)
 	}
 	if d.Plugin != nil {
-		copy.Plugin = new(*d.Plugin)
+		cloned.Plugin = new(*d.Plugin)
 	}
 	if d.Ref != nil {
-		copy.Ref = new(*d.Ref)
+		cloned.Ref = new(*d.Ref)
 	}
-	return &copy
+	return &cloned
 }
 
 func RecoveryFor(problemType string) (Recovery, bool) {

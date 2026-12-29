@@ -8,23 +8,23 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
 
 type RecoveryStore interface {
 	ToolResultPublications
-	ListRecoveryCandidates(ctx context.Context) ([]rundomain.Run, error)
+	ListRecoveryCandidates(ctx context.Context) ([]run.Run, error)
 	ListPendingInterrupts(ctx context.Context) ([]Pending, error)
 	ListOpenToolInvocations(ctx context.Context) ([]OwnedToolAttempt, error)
 	SessionByID(ctx context.Context, sessionID identity.SessionID) (session.Session, error)
 	ListTranscript(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error)
 	LoadExecutorCheckpoint(ctx context.Context, rootMemberID string) (ExecutorCheckpoint, error)
-	ReadMessages(ctx context.Context, sessionID identity.SessionID) ([]corechat.Message, error)
+	ReadMessages(ctx context.Context, sessionID identity.SessionID) ([]chat.Message, error)
 	CommitRecovery(ctx context.Context, commit RecoveryCommit) error
 }
 
@@ -32,7 +32,7 @@ type RecoveryStore interface {
 // plugin cannot run right now is not lost. An error leaves that undecided, so
 // startup must stop without writes.
 type WaitingExecutions interface {
-	WaitingLoss(ctx context.Context, continuation ExecutionContinuation) (loss rundomain.LossReason, lost bool, err error)
+	WaitingLoss(ctx context.Context, continuation ExecutionContinuation) (loss run.LossReason, lost bool, err error)
 }
 
 type recoveryAdmissions interface {
@@ -105,7 +105,7 @@ func (r *Recovery) Reconcile(ctx context.Context) error {
 }
 
 type recoverySessionClaims struct {
-	active     []rundomain.Run
+	active     []run.Run
 	sessionIDs map[identity.SessionID]struct{}
 	releases   []func()
 	released   bool
@@ -141,8 +141,8 @@ func (r *Recovery) publishRecoveredReadModels(commit RecoveryCommit) {
 		root := tree.Root()
 		sessionID := root.SessionID()
 		runIDs := make([]identity.RunID, 0, len(tree.runs))
-		for run := range tree.RunReplacements() {
-			runIDs = append(runIDs, run.State().ID())
+		for replacement := range tree.RunReplacements() {
+			runIDs = append(runIDs, replacement.State().ID())
 		}
 		slices.SortFunc(runIDs, identity.RunID.Compare)
 		notices := []invalidation.Notice{
@@ -188,7 +188,7 @@ func (r *Recovery) claimAbandonedSessions(
 		claims.release()
 		return nil, fmt.Errorf("runs: reload claimed recovery Runs: %w", err)
 	}
-	claims.active = make([]rundomain.Run, 0, len(current))
+	claims.active = make([]run.Run, 0, len(current))
 	for _, candidate := range current {
 		if _, owned := admitted[candidate.SessionID()]; owned {
 			claims.active = append(claims.active, candidate)

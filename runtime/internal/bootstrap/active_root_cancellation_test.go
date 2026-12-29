@@ -21,7 +21,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/invocation"
+	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
 const (
@@ -37,7 +37,7 @@ func holdModelOnStop(started, stopped chan<- struct{}, finish <-chan struct{}) c
 		<-ctx.Done()
 		close(stopped)
 		<-finish
-		return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
+		return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: ctx.Err()}
 	})
 }
 
@@ -83,7 +83,7 @@ func TestStopDuringCallAdmission(t *testing.T) {
 			model := chat.ModelFunc(func(ctx context.Context, _ *chat.Request) (*chat.Response, error) {
 				if calls.Add(1) > expected {
 					t.Error("the model received a canceled dispatch")
-					return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: context.Canceled}
+					return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: context.Canceled}
 				}
 				call := test.call
 				call.ID = "first"

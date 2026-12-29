@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/media"
 )
 
@@ -18,8 +18,8 @@ type openText struct {
 	content  strings.Builder
 }
 
-func newOpenText(identity transcript.ItemIdentity) *openText {
-	return &openText{identity: identity}
+func newOpenText(item transcript.ItemIdentity) *openText {
+	return &openText{identity: item}
 }
 
 func (o *openText) clone() *openText {
@@ -35,11 +35,11 @@ func (o *openText) append(text string) { o.content.WriteString(text) }
 
 func (o *openText) itemIdentity() transcript.ItemIdentity { return o.identity }
 
-func (o *openText) itemID() flameidentity.ItemID { return o.identity.ItemID }
+func (o *openText) itemID() identity.ItemID { return o.identity.ItemID }
 
 func (o *openText) text() string { return o.content.String() }
 
-func (r *reducer) itemIdentity(id flameidentity.ItemID, occurredAt time.Time) transcript.ItemIdentity {
+func (r *reducer) itemIdentity(id identity.ItemID, occurredAt time.Time) transcript.ItemIdentity {
 	return transcript.ItemIdentity{
 		SessionID:  r.cfg.Opened.SessionID(),
 		RunID:      r.cfg.Opened.ID(),
@@ -56,11 +56,11 @@ func (r *reducer) openTextStream(current *openText) (*openText, error) {
 	if err != nil {
 		return nil, err
 	}
-	identity := r.itemIdentity(id, r.now())
-	if err := identity.Validate(); err != nil {
+	item := r.itemIdentity(id, r.now())
+	if err := item.Validate(); err != nil {
 		return nil, err
 	}
-	return newOpenText(identity), nil
+	return newOpenText(item), nil
 }
 
 // Reasoning and text can interleave within one response. Both contribute
@@ -75,9 +75,9 @@ func (r *reducer) appendStreamedText(slot **openText, text string) error {
 	return nil
 }
 
-func (r *reducer) completeModelMessage(out *reduction, message corechat.Message) error {
-	if message.Role != corechat.RoleAssistant {
-		return fmt.Errorf("completed message role is %q, want %q", message.Role, corechat.RoleAssistant)
+func (r *reducer) completeModelMessage(out *reduction, message chat.Message) error {
+	if message.Role != chat.RoleAssistant {
+		return fmt.Errorf("completed message role is %q, want %q", message.Role, chat.RoleAssistant)
 	}
 	if err := message.Validate(); err != nil {
 		return err
@@ -88,13 +88,13 @@ func (r *reducer) completeModelMessage(out *reduction, message corechat.Message)
 	content := make([]transcript.ContentBlock, 0, len(message.Parts))
 	for index, part := range message.Parts {
 		switch part.Kind {
-		case corechat.PartText, corechat.PartRefusal:
+		case chat.PartText, chat.PartRefusal:
 			content = append(content, transcript.ContentBlock{Kind: transcript.TextContent, Text: part.Text, Citations: part.Citations})
-		case corechat.PartReasoning:
+		case chat.PartReasoning:
 			reasoning.WriteString(part.Text)
-		case corechat.PartMedia:
+		case chat.PartMedia:
 			content = append(content, assistantMediaBlock(part.Media))
-		case corechat.PartToolCall:
+		case chat.PartToolCall:
 			phase = transcript.MessageCommentary
 		default:
 			return fmt.Errorf("part[%d]: unsupported assistant part kind %q", index, part.Kind)
@@ -192,10 +192,10 @@ func (r *reducer) openToolCall(e ToolCallStarted) (*openTool, error) {
 	return ref, nil
 }
 
-func (r *reducer) openToolItemID(callID string) (flameidentity.ItemID, bool) {
+func (r *reducer) openToolItemID(callID string) (identity.ItemID, bool) {
 	ref, open := r.tools[callID]
 	if !open {
-		return flameidentity.ItemID{}, false
+		return identity.ItemID{}, false
 	}
 	return ref.item.ID(), true
 }

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -19,9 +19,9 @@ type waitingSubtreeCancellationState struct {
 	CommitID      CommitID
 	partition     waitingCancellationTree
 	Checkpoint    ExecutorCheckpoint
-	TerminalRuns  []rundomain.Replacement
+	TerminalRuns  []run.Replacement
 	TerminalItems []transcript.Replacement
-	Resume        *rundomain.TreeResumeDraft
+	Resume        *run.TreeResumeDraft
 	OpeningEvents []EventCommit
 }
 
@@ -59,7 +59,7 @@ func (w WaitingSubtreeCancellationCommit) SessionID() identity.SessionID {
 	return w.state.partition.root.SessionID()
 }
 
-func (w WaitingSubtreeCancellationCommit) ParkedRuns() []rundomain.Run {
+func (w WaitingSubtreeCancellationCommit) ParkedRuns() []run.Run {
 	return slices.Clone(w.state.partition.parkedRuns)
 }
 
@@ -82,7 +82,7 @@ func (w WaitingSubtreeCancellationCommit) Checkpoint() ExecutorCheckpoint {
 	return w.state.Checkpoint.Clone()
 }
 
-func (w WaitingSubtreeCancellationCommit) TerminalRuns() []rundomain.Replacement {
+func (w WaitingSubtreeCancellationCommit) TerminalRuns() []run.Replacement {
 	return slices.Clone(w.state.TerminalRuns)
 }
 
@@ -90,7 +90,7 @@ func (w WaitingSubtreeCancellationCommit) TerminalItems() []transcript.Replaceme
 	return slices.Clone(w.state.TerminalItems)
 }
 
-func (w WaitingSubtreeCancellationCommit) ResumedRuns() []rundomain.Replacement {
+func (w WaitingSubtreeCancellationCommit) ResumedRuns() []run.Replacement {
 	if w.state.Resume == nil {
 		return nil
 	}
@@ -101,7 +101,7 @@ func (w WaitingSubtreeCancellationCommit) OpeningEvents() []EventCommit {
 	return cloneEventCommits(w.state.OpeningEvents)
 }
 
-func (w WaitingSubtreeCancellationCommit) ResultRoot() rundomain.Run {
+func (w WaitingSubtreeCancellationCommit) ResultRoot() run.Run {
 	if resume := w.state.Resume; resume != nil {
 		return resume.Runs[len(resume.Runs)-1].State()
 	}
@@ -165,20 +165,20 @@ func (w *waitingCancellationValidation) validateTerminalRuns() error {
 			return fmt.Errorf("runs: waiting cancellation Run[%d]: %w", index, err)
 		}
 		expected := replacement.Expected()
-		run := replacement.State()
+		canceled := replacement.State()
 		parked := c.partition.targetSubtree[index]
 		expectedRunID := parked.ID()
 		switch {
-		case run.ID() != expectedRunID:
-			return fmt.Errorf("runs: waiting cancellation Run[%d] is %q, want %q", index, run.ID(), expectedRunID)
-		case run.SessionID() != c.partition.root.SessionID():
+		case canceled.ID() != expectedRunID:
+			return fmt.Errorf("runs: waiting cancellation Run[%d] is %q, want %q", index, canceled.ID(), expectedRunID)
+		case canceled.SessionID() != c.partition.root.SessionID():
 			return fmt.Errorf("runs: waiting cancellation Run[%d] Session mismatch", index)
 		case !expected.Equal(parked):
 			return fmt.Errorf("runs: waiting cancellation Run[%d] does not replace its parked Run", index)
-		case !run.Canceled():
+		case !canceled.Canceled():
 			return fmt.Errorf("runs: waiting cancellation Run[%d] is not canceled", index)
 		}
-		w.finishedAtByRunID[run.ID()] = run.FinishedAt()
+		w.finishedAtByRunID[canceled.ID()] = canceled.FinishedAt()
 	}
 	return nil
 }
@@ -195,7 +195,7 @@ func (w *waitingCancellationValidation) canceledItemOwners() (map[identity.ItemI
 	for _, request := range pending.Interrupts {
 		if id, canceled := tree.canceledMembers[request.MemberID]; canceled {
 			kind := transcript.ToolCall
-			if request.Type() == rundomain.InterruptQuestion {
+			if request.Type() == run.InterruptQuestion {
 				kind = transcript.QuestionItem
 			}
 			owners[request.ItemID] = canceledItemOwner{id, kind}

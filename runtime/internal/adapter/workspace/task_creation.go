@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/capture"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -38,11 +38,11 @@ func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source session.Worksp
 		return nil, err
 	}
 	if setup != "" && !sandbox.Available() {
-		return nil, work.ErrSetupForbidden
+		return nil, workspace.ErrSetupForbidden
 	}
 	commit, err := w.git.value(ctx, source.Path(), "rev-parse", "--verify", "--end-of-options", base+"^{commit}")
 	if err != nil {
-		return nil, errors.Join(work.ErrTaskWorktreeInput, err)
+		return nil, errors.Join(workspace.ErrTaskWorktreeInput, err)
 	}
 	id, err := newTaskID()
 	if err != nil {
@@ -57,7 +57,7 @@ func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source session.Worksp
 func (w createWrite) validate() error {
 	if w.SourceID == "" || !filepath.IsAbs(w.Checkout) || !isTaskID(filepath.Base(w.Checkout)) ||
 		!filepath.IsAbs(w.Source) || !filepath.IsAbs(w.Repository) || !validTaskSHA(w.Base) {
-		return work.ErrTaskWorktreeInput
+		return workspace.ErrTaskWorktreeInput
 	}
 	return nil
 }
@@ -70,52 +70,52 @@ func (w createWrite) run(ctx context.Context, host taskWriteHost) ([]byte, error
 	return host.receipt(task)
 }
 
-func (w createWrite) create(ctx, setup context.Context, git taskGit) (work.TaskWorktree, error) {
+func (w createWrite) create(ctx, setup context.Context, git taskGit) (workspace.TaskWorktree, error) {
 	directory := filepath.Dir(w.Checkout)
 	if err := os.MkdirAll(directory, filesystem.PrivateDirectoryMode); err != nil {
-		return work.TaskWorktree{}, err
+		return workspace.TaskWorktree{}, err
 	}
 	root, err := os.OpenRoot(directory)
 	if err != nil {
-		return work.TaskWorktree{}, err
+		return workspace.TaskWorktree{}, err
 	}
 	defer root.Close()
 	record, err := readTaskRecord(root, filepath.Base(w.Checkout))
 	switch {
-	case errors.Is(err, work.ErrTaskWorktreeNotFound):
+	case errors.Is(err, workspace.ErrTaskWorktreeNotFound):
 		record, err = git.addCheckout(ctx, w.Checkout, taskRecord{SourceID: w.SourceID, ID: filepath.Base(w.Checkout), Source: w.Source, CommonDir: w.Repository, Base: w.Base}, w.Base)
 		if err != nil {
-			return work.TaskWorktree{}, err
+			return workspace.TaskWorktree{}, err
 		}
 		if w.Setup != "" {
-			record.TaskTransition, record.Setup = work.Transition(work.Preparing), &work.TaskWorktreeSetup{Command: w.Setup}
+			record.TaskTransition, record.Setup = workspace.Transition(workspace.Preparing), &workspace.TaskWorktreeSetup{Command: w.Setup}
 			if err := writeTaskRecord(root, record); err != nil {
-				return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
+				return workspace.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
 			}
 			record.Setup = w.runSetup(setup)
 		}
 	case err != nil:
-		return work.TaskWorktree{}, err
-	case record.State == work.Preparing:
+		return workspace.TaskWorktree{}, err
+	case record.State == workspace.Preparing:
 		record.Setup.Failure = "setup was interrupted before its result was recorded"
 	default:
-		return record.view(record.State == work.Ready), nil
+		return record.view(record.State == workspace.Ready), nil
 	}
-	record.TaskTransition = work.Transition(work.Ready)
+	record.TaskTransition = workspace.Transition(workspace.Ready)
 	if err := writeTaskRecord(root, record); err != nil {
-		return work.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
+		return workspace.TaskWorktree{}, errors.Join(operation.ErrOutcomePending, err)
 	}
 	return record.view(true), nil
 }
 
-func (w createWrite) runSetup(ctx context.Context) *work.TaskWorktreeSetup {
+func (w createWrite) runSetup(ctx context.Context) *workspace.TaskWorktreeSetup {
 	limited, cancel := context.WithTimeout(ctx, taskSetupTimeout)
 	defer cancel()
 	output, err := sandbox.RunInPlace(limited, sandbox.Config{RestrictReads: true, ReadOnlyPaths: w.ToolDirs}, w.Checkout, toolshell.Input{Cmd: w.Setup})
 	log := capture.NewWriter(taskSetupOutputLimit)
 	_, _ = log.Write(output.Stdout)
 	_, _ = log.Write(output.Stderr)
-	setup := &work.TaskWorktreeSetup{Command: w.Setup}
+	setup := &workspace.TaskWorktreeSetup{Command: w.Setup}
 	if err != nil {
 		setup.Failure = "setup execution failed"
 		_, _ = log.Write([]byte(err.Error()))

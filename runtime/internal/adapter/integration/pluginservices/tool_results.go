@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -18,9 +18,9 @@ import (
 )
 
 // ToolResults asks the plugin that offered a Tool how a call to it ended.
-type ToolResults struct{ backends *backend.Backends }
+type ToolResults struct{ backends *backendadapter.Backends }
 
-func NewToolResults(backends *backend.Backends) (*ToolResults, error) {
+func NewToolResults(backends *backendadapter.Backends) (*ToolResults, error) {
 	if backends == nil {
 		return nil, errors.New("tool results: backends are required")
 	}
@@ -46,7 +46,7 @@ func (r *ToolResults) OriginalToolResult(ctx context.Context, called tool.Identi
 		return nil, err
 	}
 	var result *pluginsdk.ToolResult
-	err = lease.Query(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+	err = lease.Query(ctx, backend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 		var err error
 		result, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, called.Ref.Name(), admitted)
 		return err
@@ -64,7 +64,7 @@ func (r *ToolResults) ReachOriginalToolSource(ctx context.Context, called tool.I
 	return lease.Close()
 }
 
-func (r *ToolResults) borrowSource(ctx context.Context, called tool.Identity) (*backend.Lease, error) {
+func (r *ToolResults) borrowSource(ctx context.Context, called tool.Identity) (*backendadapter.Lease, error) {
 	release, installed := plugin.ToolRelease(called)
 	if !installed {
 		return nil, fmt.Errorf("%w: %s belongs to no plugin", plugin.ErrInvalid, called.Ref)

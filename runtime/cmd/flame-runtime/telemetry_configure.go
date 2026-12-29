@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	stdslog "log/slog"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
@@ -33,7 +33,7 @@ func configureTelemetry(serviceVersion string) telemetryShutdown {
 
 	// slog.Default() is the bridge, not this base logger, so there is no loop: default
 	// → bridge → OTel → exporter → base.
-	base := stdslog.New(stdslog.NewTextHandler(os.Stderr, &stdslog.HandlerOptions{Level: level}))
+	base := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 
 	res := resource.NewWithAttributes(telemetry.SchemaURL,
 		telemetry.ServiceNameKey.String(scopeName),
@@ -59,7 +59,7 @@ func configureTelemetry(serviceVersion string) telemetryShutdown {
 		sdklog.WithProcessor(sdklog.NewSimpleProcessor(otelslog.NewLogExporter(base))),
 	)
 	otel.SetLoggerProvider(lp)
-	stdslog.SetDefault(stdslog.New(minLevelHandler{
+	slog.SetDefault(slog.New(minLevelHandler{
 		level: level,
 		inner: slogbridge.NewHandler(scopeName, slogbridge.WithLoggerProvider(lp)),
 	}))
@@ -83,28 +83,28 @@ func configureTelemetry(serviceVersion string) telemetryShutdown {
 // The OTel logs bridge does no level filtering, so without this gate
 // FLAME_LOG_LEVEL would be ignored.
 type minLevelHandler struct {
-	level stdslog.Level
-	inner stdslog.Handler
+	level slog.Level
+	inner slog.Handler
 }
 
-func (m minLevelHandler) Enabled(_ context.Context, l stdslog.Level) bool { return l >= m.level }
+func (m minLevelHandler) Enabled(_ context.Context, l slog.Level) bool { return l >= m.level }
 
-func (m minLevelHandler) Handle(ctx context.Context, r stdslog.Record) error {
+func (m minLevelHandler) Handle(ctx context.Context, r slog.Record) error {
 	return m.inner.Handle(ctx, r)
 }
 
-func (m minLevelHandler) WithAttrs(a []stdslog.Attr) stdslog.Handler {
+func (m minLevelHandler) WithAttrs(a []slog.Attr) slog.Handler {
 	return minLevelHandler{level: m.level, inner: m.inner.WithAttrs(a)}
 }
 
-func (m minLevelHandler) WithGroup(name string) stdslog.Handler {
+func (m minLevelHandler) WithGroup(name string) slog.Handler {
 	return minLevelHandler{level: m.level, inner: m.inner.WithGroup(name)}
 }
 
-func parseLogLevel(s string) stdslog.Level {
-	var level stdslog.Level
+func parseLogLevel(s string) slog.Level {
+	var level slog.Level
 	if err := level.UnmarshalText([]byte(strings.TrimSpace(s))); err != nil {
-		return stdslog.LevelInfo
+		return slog.LevelInfo
 	}
 	return level
 }

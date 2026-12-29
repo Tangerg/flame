@@ -2,12 +2,12 @@ package toolset
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"fmt"
 	"maps"
 	"strings"
 
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
@@ -50,7 +50,7 @@ func describeParameters(schema jsonschema.Schema, parameters map[string]string) 
 	if len(parameters) == 0 {
 		return schema, nil
 	}
-	decoder := json.NewDecoder(bytes.NewReader(schema.JSON()))
+	decoder := jsonv1.NewDecoder(bytes.NewReader(schema.JSON()))
 	// Numbers stay exact: an int64 bound must not round through float64.
 	decoder.UseNumber()
 	var root map[string]any
@@ -72,7 +72,7 @@ func describeParameters(schema jsonschema.Schema, parameters map[string]string) 
 		}
 		property["description"] = description
 	}
-	described, err := json.Marshal(root)
+	described, err := jsonv1.Marshal(root)
 	if err != nil {
 		return jsonschema.Schema{}, err
 	}
@@ -133,20 +133,20 @@ func skillParameters(fields map[string]string) map[string]string {
 	return parameters
 }
 
-var skillCopies = map[builtincontract.Name]toolCopy{
-	builtincontract.ListSkills: {
+var skillCopies = map[builtin.Name]toolCopy{
+	builtin.ListSkills: {
 		description: "List available skills by name and description.\n\n" +
 			"Use it to find saved instructions for the task. Call load_skill with a matching name before following the instructions.",
 		parameters: skillParameters(nil),
 	},
-	builtincontract.LoadSkill: {
+	builtin.LoadSkill: {
 		description: "Load instructions for a matching task before exploring the workspace.\n\n" +
 			"Read all pages in order. Use read_skill_resource directly for references you need.",
 		parameters: skillParameters(map[string]string{
 			"name": "The exact name from the available skills directory or list_skills.",
 		}),
 	},
-	builtincontract.ReadSkillResource: {
+	builtin.ReadSkillResource: {
 		description: "Read a UTF-8 file referenced by a loaded skill. Read pages in order. Never executes scripts.",
 		parameters: skillParameters(map[string]string{
 			"name": "The exact name used with load_skill.",
@@ -157,7 +157,7 @@ var skillCopies = map[builtincontract.Name]toolCopy{
 
 func describeSkillTool(skill toolcontract.Tool) (toolcontract.Tool, error) {
 	name := skill.Definition().Name
-	text, found := skillCopies[builtincontract.Name(name)]
+	text, found := skillCopies[builtin.Name(name)]
 	if !found {
 		return nil, fmt.Errorf("toolset: skill tool %q has no description", name)
 	}

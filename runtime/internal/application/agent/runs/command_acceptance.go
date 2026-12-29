@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -21,7 +21,7 @@ const goalRoundKeyPrefix = "flame.goal-round/"
 
 func ReservedCommandKey(key string) bool { return strings.HasPrefix(key, goalRoundKeyPrefix) }
 
-func GoalRoundIdentity(sessionID flameidentity.SessionID, incarnation goalref.IncarnationID, ordinal uint64, instructions string) *CommandIdentity {
+func GoalRoundIdentity(sessionID identity.SessionID, incarnation goalref.IncarnationID, ordinal uint64, instructions string) *CommandIdentity {
 	scope := sessionID.String() + "\x00" + incarnation.String() + "\x00" + strconv.FormatUint(ordinal, 10)
 	return &CommandIdentity{Key: goalRoundKeyPrefix + framevalue.Hash([]byte(scope)).String(), Fingerprint: framevalue.Hash([]byte(scope + "\x00" + instructions)).String()}
 }
@@ -57,10 +57,10 @@ type CommandAcceptance struct {
 	Key          string
 	Fingerprint  string
 	Operation    CommandOperation
-	SessionID    flameidentity.SessionID
-	RunID        flameidentity.RunID
-	SegmentID    flameidentity.SegmentID
-	UserItemID   flameidentity.ItemID
+	SessionID    identity.SessionID
+	RunID        identity.RunID
+	SegmentID    identity.SegmentID
+	UserItemID   identity.ItemID
 	SteerInput   []transcript.ContentBlock
 	CancelReason string
 }
@@ -213,12 +213,12 @@ func acceptCommand(key, requestFingerprint, requestID string, opening OpeningCom
 	return acceptance, nil
 }
 
-func lookupAcceptedCommand(ctx context.Context, acceptances commandAcceptanceReader, identity CommandIdentity, operation CommandOperation) (StartResult, bool, error) {
-	record, err := acceptances.Lookup(ctx, identity.Key)
+func lookupAcceptedCommand(ctx context.Context, acceptances commandAcceptanceReader, command CommandIdentity, operation CommandOperation) (StartResult, bool, error) {
+	record, err := acceptances.Lookup(ctx, command.Key)
 	if err != nil {
 		return StartResult{}, false, err
 	}
-	if record.Conflicts(operation, identity.Fingerprint) {
+	if record.Conflicts(operation, command.Fingerprint) {
 		return StartResult{}, false, ErrCommandKeyConflict
 	}
 	accepted, found := record.Accepted()

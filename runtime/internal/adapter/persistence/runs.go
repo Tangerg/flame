@@ -9,15 +9,15 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	sqlite3 "modernc.org/sqlite"
+	modernsqlite "modernc.org/sqlite"
 	sqlite3lib "modernc.org/sqlite/lib"
 )
 
-func parseRunState(raw string) (rundomain.State, error) {
-	state := rundomain.State(raw)
+func parseRunState(raw string) (run.State, error) {
+	state := run.State(raw)
 	if !state.Valid() {
 		return "", fmt.Errorf("sqlite: unknown Run state %q", raw)
 	}
@@ -34,8 +34,8 @@ func newRunStore(db *database) *RunStore {
 // says the id is taken, the partial index says the Session already owns another
 // root tree. Besides Restore this is the capabilities column's only writer, which
 // keeps it frozen by construction.
-func (r *RunStore) Admit(ctx context.Context, draft rundomain.Draft) error {
-	admitted, err := rundomain.Admit(draft)
+func (r *RunStore) Admit(ctx context.Context, draft run.Draft) error {
+	admitted, err := run.Admit(draft)
 	if err != nil {
 		return fmt.Errorf("sqlite: admit run %q: %w", draft.RunID, err)
 	}
@@ -84,9 +84,9 @@ func (r *RunStore) Admit(ctx context.Context, draft rundomain.Draft) error {
 			runCapabilities.Of(admitted.Capabilities()), admitted.MaxModelCalls(), runGeneration.Of(admitted.Generation()), nil, now, now)
 		switch {
 		case isPrimaryKeyViolation(err):
-			return fmt.Errorf("%w: run %q already exists", rundomain.ErrIdentityConflict, draft.RunID)
+			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, draft.RunID)
 		case isUniqueViolation(err):
-			return rundomain.ErrSessionBusy
+			return run.ErrSessionBusy
 		case err != nil:
 			return fmt.Errorf("sqlite: admit run %q: %w", draft.RunID, err)
 		}
@@ -101,7 +101,7 @@ func (r *RunStore) requireWorkspaceAdmission(ctx context.Context, sessionID iden
 			if err != nil {
 				return err
 			}
-			return rundomain.ErrSessionBusy
+			return run.ErrSessionBusy
 		}
 		var cwd string
 		if err := connection.QueryRowContext(ctx, `SELECT `+workspaceAddress+` FROM sessions WHERE id = ?`, sessionID).Scan(&cwd); err != nil {
@@ -126,7 +126,7 @@ func (r *RunStore) requireWorkspaceAdmission(ctx context.Context, sessionID iden
 				return fmt.Errorf("sqlite: compare pending workspace mutation: %w", err)
 			}
 			if conflicts {
-				return rundomain.ErrSessionBusy
+				return run.ErrSessionBusy
 			}
 		}
 		if err := rows.Err(); err != nil {
@@ -187,17 +187,17 @@ func (r *RunStore) validateChildPlacement(ctx context.Context, operation childPl
 			return fmt.Errorf("sqlite: %s child run %q: root %q is itself a child", operation, runID, rootRunID)
 		case parentTreeRoot != rootRunID:
 			return fmt.Errorf("sqlite: %s child run %q: parent %q belongs to root %q, want %q", operation, runID, parentRunID, parentTreeRoot, rootRunID)
-		case operation.requiresOpenTree() && parentRunState == rundomain.Finished:
+		case operation.requiresOpenTree() && parentRunState == run.Finished:
 			return fmt.Errorf("sqlite: %s child run %q: parent %q is terminal", operation, runID, parentRunID)
-		case operation.requiresOpenTree() && rootRunState == rundomain.Finished:
+		case operation.requiresOpenTree() && rootRunState == run.Finished:
 			return fmt.Errorf("sqlite: %s child run %q: root %q is terminal", operation, runID, rootRunID)
 		}
 		return nil
 	})
 }
 
-func (r *RunStore) Suspend(ctx context.Context, value rundomain.Run, segmentID identity.SegmentID, commitID runs.CommitID) error {
-	if value.State() != rundomain.Waiting {
+func (r *RunStore) Suspend(ctx context.Context, value run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error {
+	if value.State() != run.Waiting {
 		return fmt.Errorf("sqlite: suspend Run %q: state is %s, want waiting", value.ID(), value.State())
 	}
 	if err := validateRunCoordinates("suspend Run", value.SessionID(), value.ID(), segmentID); err != nil {
@@ -218,7 +218,7 @@ func (r *RunStore) Suspend(ctx context.Context, value rundomain.Run, segmentID i
 		}
 		res, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE runs SET active_segment_id = '', commit_segment_id = ?, commit_id = ?,
 		        active_duration_ns = ?, updated_at = ?
-		 WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`, commitSegmentID, commitIDValue, value.ActiveDuration(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID(), string(rundomain.Running), segmentID)
+		 WHERE session_id = ? AND run_id = ? AND state = ? AND active_segment_id = ?`, commitSegmentID, commitIDValue, value.ActiveDuration(), value.UpdatedAt().UTC().UnixNano(), value.SessionID(), value.ID(), string(run.Running), segmentID)
 		if err != nil {
 			return fmt.Errorf("sqlite: suspend run %q: %w", value.ID(), err)
 		}
@@ -233,12 +233,12 @@ func (r *RunStore) Suspend(ctx context.Context, value rundomain.Run, segmentID i
 	})
 }
 
-func (r *RunStore) Resume(ctx context.Context, replacement rundomain.Replacement) error {
+func (r *RunStore) Resume(ctx context.Context, replacement run.Replacement) error {
 	if err := replacement.Validate(); err != nil {
 		return fmt.Errorf("sqlite: resume run: %w", err)
 	}
 	expected, next := replacement.Expected(), replacement.State()
-	if expected.State() != rundomain.Waiting || next.State() != rundomain.Running {
+	if expected.State() != run.Waiting || next.State() != run.Running {
 		return fmt.Errorf("sqlite: resume Run %q: transition from %s to %s", expected.ID(), expected.State(), next.State())
 	}
 	return r.db.write(ctx, func(ctx context.Context) error {
@@ -283,7 +283,7 @@ func (r *RunStore) RequireActiveSegment(ctx context.Context, sessionID identity.
 		if err != nil {
 			return fmt.Errorf("sqlite: read active Segment for Run %q: %w", runID, err)
 		}
-		if storedState != rundomain.Running || activeSegmentID != segmentID.String() {
+		if storedState != run.Running || activeSegmentID != segmentID.String() {
 			return fmt.Errorf("sqlite: Run %q is %s in Segment %q, want running Segment %q", runID, state, activeSegmentID, segmentID)
 		}
 		return nil
@@ -292,7 +292,7 @@ func (r *RunStore) RequireActiveSegment(ctx context.Context, sessionID identity.
 
 const terminalizeOperation = "terminalize"
 
-func (r *RunStore) TerminalizeEvent(ctx context.Context, value rundomain.Run, segmentID identity.SegmentID, commitID runs.CommitID) error {
+func (r *RunStore) TerminalizeEvent(ctx context.Context, value run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error {
 	marker, err := newRunCommitMarker(value.SessionID(), value.ID(), segmentID, commitID)
 	if err != nil {
 		return err
@@ -301,12 +301,12 @@ func (r *RunStore) TerminalizeEvent(ctx context.Context, value rundomain.Run, se
 		if err := r.requireAdvance(ctx, terminalizeOperation, value); err != nil {
 			return err
 		}
-		return r.finish(ctx, value, marker, `state = ? AND active_segment_id = ?`, string(rundomain.Running), segmentID)
+		return r.finish(ctx, value, marker, `state = ? AND active_segment_id = ?`, string(run.Running), segmentID)
 	})
 }
 
 // Terminalize ends a Run that no Segment executes any more.
-func (r *RunStore) Terminalize(ctx context.Context, replacement rundomain.Replacement) error {
+func (r *RunStore) Terminalize(ctx context.Context, replacement run.Replacement) error {
 	if err := replacement.Validate(); err != nil {
 		return fmt.Errorf("sqlite: %s run: %w", terminalizeOperation, err)
 	}
@@ -319,7 +319,7 @@ func (r *RunStore) Terminalize(ctx context.Context, replacement rundomain.Replac
 	})
 }
 
-func (r *RunStore) requireExpected(ctx context.Context, operation string, expected rundomain.Run) error {
+func (r *RunStore) requireExpected(ctx context.Context, operation string, expected run.Run) error {
 	current, found, err := r.readRun(ctx, operation, expected.ID(), scanRunForRecovery)
 	if err != nil {
 		return err
@@ -330,7 +330,7 @@ func (r *RunStore) requireExpected(ctx context.Context, operation string, expect
 	return nil
 }
 
-func (r *RunStore) requireAdvance(ctx context.Context, operation string, state rundomain.Run) error {
+func (r *RunStore) requireAdvance(ctx context.Context, operation string, state run.Run) error {
 	current, found, err := r.readRun(ctx, operation, state.ID(), scanRunForRecovery)
 	if err != nil {
 		return err
@@ -346,7 +346,7 @@ func (r *RunStore) requireAdvance(ctx context.Context, operation string, state r
 
 // The Plan boundary and Goal receipt share this terminal CAS so recovery sees
 // the Run outcome and its downstream inputs together.
-func (r *RunStore) finish(ctx context.Context, value rundomain.Run, marker *runCommitMarker, fence string, fenceArgs ...any) error {
+func (r *RunStore) finish(ctx context.Context, value run.Run, marker *runCommitMarker, fence string, fenceArgs ...any) error {
 	ending, finished := value.Ending()
 	if !finished {
 		return fmt.Errorf("sqlite: %s Run %q has no ending", terminalizeOperation, value.ID())
@@ -408,7 +408,7 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 			runEnding.Of(row.Ending), row.ActiveDurationNS, importedUsage.Of(new(newRunUsageRow(value.Usage))),
 			runCapabilities.Of(row.Capabilities), row.MaxModelCalls, runGeneration.Of(row.Generation), row.MessageMark, row.CreatedAt, row.FinishedAt, row.UpdatedAt)
 		if isPrimaryKeyViolation(err) {
-			return fmt.Errorf("%w: run %q already exists", rundomain.ErrIdentityConflict, row.ID)
+			return fmt.Errorf("%w: run %q already exists", run.ErrIdentityConflict, row.ID)
 		}
 		if err != nil {
 			return fmt.Errorf("sqlite: restore run %q: %w", row.ID, err)
@@ -446,11 +446,11 @@ func (r *RunStore) DeleteForSession(ctx context.Context, sessionID identity.Sess
 }
 
 func isUniqueViolation(err error) bool {
-	se, ok := errors.AsType[*sqlite3.Error](err)
+	se, ok := errors.AsType[*modernsqlite.Error](err)
 	return ok && se.Code() == sqlite3lib.SQLITE_CONSTRAINT_UNIQUE
 }
 
 func isPrimaryKeyViolation(err error) bool {
-	se, ok := errors.AsType[*sqlite3.Error](err)
+	se, ok := errors.AsType[*modernsqlite.Error](err)
 	return ok && se.Code() == sqlite3lib.SQLITE_CONSTRAINT_PRIMARYKEY
 }

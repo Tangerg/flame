@@ -3,7 +3,7 @@ package bootstrap
 import (
 	"time"
 
-	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -12,13 +12,13 @@ import (
 func bootstrapPending(
 	runID, memberID, itemID string,
 	barrierCreatedAt time.Time,
-) runsapp.Pending {
-	return runsapp.Pending{
+) runs.Pending {
+	return runs.Pending{
 		ExecutorID: "turn_" + runID,
-		Interrupts: []runsapp.OpenInterrupt{{
+		Interrupts: []runs.OpenInterrupt{{
 			ItemID: testsupport.MustItemID(itemID), MemberID: memberID, RequestID: "request-" + memberID,
 		}},
-		Continuations: []runsapp.Continuation{{
+		Continuations: []runs.Continuation{{
 			RunID:    testsupport.MustRunID(runID),
 			MemberID: memberID,
 		}},
@@ -26,8 +26,8 @@ func bootstrapPending(
 	}
 }
 
-func bootstrapCheckpoint(rootMemberID, sessionID string) runsapp.ExecutorCheckpoint {
-	return runsapp.ExecutorCheckpoint{
+func bootstrapCheckpoint(rootMemberID, sessionID string) runs.ExecutorCheckpoint {
+	return runs.ExecutorCheckpoint{
 		RootMemberID: rootMemberID,
 		Payload:      []byte("opaque executor checkpoint"),
 		BuildID:      bootstrapCheckpointBuildID,

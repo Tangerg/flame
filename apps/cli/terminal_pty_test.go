@@ -1022,8 +1022,8 @@ func TestInteractiveReaderQuotesSelectedRowsAtTheCaret(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "alt+u reuse", "tab prompt", "draft!")
 	respond()
 	reading := waitForVisibleTerminalText(t, session, "complete", "tab prompt", "draft!")
-	if text := strings.Join(reading.Rows(), "\n"); !strings.Contains(text, "❯ show the release checklist") || !strings.Contains(text, "below") {
-		t.Fatalf("a new reply displaced the prompt selected for quoting:\n%s", text)
+	if shown := strings.Join(reading.Rows(), "\n"); !strings.Contains(shown, "❯ show the release checklist") || !strings.Contains(shown, "below") {
+		t.Fatalf("a new reply displaced the prompt selected for quoting:\n%s", shown)
 	}
 	writeTerminalInput(t, session, "\x1b[1;5F\t")
 	waitForVisibleTerminalText(t, session, "skip last", "complete", "enter send")
@@ -1474,8 +1474,8 @@ func TestInteractiveStreamingReplyKeepsEarlierEvidenceAccessible(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "Inspecting", "tab prompt", "draft")
 	writeTerminalInput(t, session, "\t继续")
 	back := waitForVisibleTerminalText(t, session, "draft", "第二行", "保留继续!", "enter queue")
-	if text := strings.Join(back.Rows(), "\n"); !strings.Contains(text, "Inspecting") || strings.Contains(text, "below") {
-		t.Fatalf("restoring the draft moved the transcript away from the latest output:\n%s", text)
+	if shown := strings.Join(back.Rows(), "\n"); !strings.Contains(shown, "Inspecting") || strings.Contains(shown, "below") {
+		t.Fatalf("restoring the draft moved the transcript away from the latest output:\n%s", shown)
 	}
 	writeTerminalInput(t, session, "\t")
 	waitForVisibleTerminalText(t, session, "Inspecting", "tab prompt")
@@ -3027,8 +3027,8 @@ func TestInteractiveApprovalAndCompletionPrecedeTheStartReceipt(t *testing.T) {
 	waitForVisibleTerminalText(t, session, "╭─ Approve ", "● 1. Allow once")
 	writeTerminalInput(t, session, "\r")
 	screen := waitForVisibleTerminalText(t, session, "child complete", "completed", "tab read")
-	if text := strings.Join(screen.Rows(), "\n"); strings.Count(text, "❯ "+runtimefixture.ChildApprovalProbe) != 1 {
-		t.Fatalf("the committed opening did not replace its echo exactly once:\n%s", text)
+	if shown := strings.Join(screen.Rows(), "\n"); strings.Count(shown, "❯ "+runtimefixture.ChildApprovalProbe) != 1 {
+		t.Fatalf("the committed opening did not replace its echo exactly once:\n%s", shown)
 	}
 	const followUp = "record the decision"
 	writeTerminalInput(t, session, followUp+"\r")
@@ -3225,8 +3225,8 @@ func TestInteractiveAttachmentUploadKeepsTheSessionAndDraftLive(t *testing.T) {
 	replaceBrief(t, hosted)
 	release()
 	screen := waitForVisibleTerminalText(t, session, "input received", "completed", "❯ keep writing")
-	if text := strings.Join(screen.Rows(), "\n"); strings.Count(text, "❯ review the changes") != 1 {
-		t.Fatalf("the uploaded prompt did not replace its echo once:\n%s", text)
+	if shown := strings.Join(screen.Rows(), "\n"); strings.Count(shown, "❯ review the changes") != 1 {
+		t.Fatalf("the uploaded prompt did not replace its echo once:\n%s", shown)
 	}
 	requireStoredAttachments(t, hosted.remote, info.ID, "Release brief")
 	if got := submittedUserTexts(readPTYSession(t, observer)); !slices.Equal(got, []string{"review the changes"}) {

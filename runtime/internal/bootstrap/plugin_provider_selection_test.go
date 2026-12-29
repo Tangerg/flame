@@ -67,12 +67,12 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	if choice.Choice == nil || choice.Choice.InstallationID != second.ID || choice.Resolved != nil || choice.Availability != protocol.BindingDisabled || len(choice.Candidates) != 1 {
 		t.Fatalf("availability changed composition: %+v", choice)
 	}
-	clear := protocol.ChooseRoleRequest{Role: choice.Role, Version: choice.Version, Selected: nil}
-	cleared := r.must(delivery.BindingsChoose, clear, fixtureCommandKey("clear-role")).(*protocol.Role)
+	clearing := protocol.ChooseRoleRequest{Role: choice.Role, Version: choice.Version, Selected: nil}
+	cleared := r.must(delivery.BindingsChoose, clearing, fixtureCommandKey("clear-role")).(*protocol.Role)
 	if cleared.Choice != nil || cleared.Version == choice.Version {
 		t.Fatalf("clear did not advance the role: %+v", cleared)
 	}
-	r.mustFail(delivery.BindingsChoose, clear, fixtureCommandKey("stale-clear"), protocol.ErrSourceChanged)
+	r.mustFail(delivery.BindingsChoose, clearing, fixtureCommandKey("stale-clear"), protocol.ErrSourceChanged)
 	r = reopenPluginRuntime(t, r, &cfg)
 	if restored := r.role("schedules"); restored.Choice != nil || restored.Version != cleared.Version {
 		t.Fatalf("empty choice lost its revision: %+v", restored)

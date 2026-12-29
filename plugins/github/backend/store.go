@@ -9,7 +9,7 @@ import (
 
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const maxCacheBytes = 64 << 20
@@ -19,12 +19,12 @@ type response struct {
 	etag, links string
 }
 type store struct {
-	db   sqlite.Database
+	db   framesqlite.Database
 	data string
 }
 
 func openStore(ctx context.Context, path string) (*store, error) {
-	db, err := sqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema, reviewWorkSchema, projectReviewLinksSchema, `CREATE TABLE IF NOT EXISTS responses (key TEXT PRIMARY KEY, etag TEXT NOT NULL, links TEXT NOT NULL, body BLOB NOT NULL, checked_at INTEGER NOT NULL)`})
+	db, err := framesqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema, reviewWorkSchema, projectReviewLinksSchema, `CREATE TABLE IF NOT EXISTS responses (key TEXT PRIMARY KEY, etag TEXT NOT NULL, links TEXT NOT NULL, body BLOB NOT NULL, checked_at INTEGER NOT NULL)`})
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +33,7 @@ func openStore(ctx context.Context, path string) (*store, error) {
 
 func (s *store) readCache(ctx context.Context, key string) (response, error) {
 	var result response
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		return reader.QueryRowContext(ctx, `SELECT etag,links,body FROM responses WHERE key=?`, key).Scan(&result.etag, &result.links, &result.body)
 	})
 	if errors.Is(err, sql.ErrNoRows) {

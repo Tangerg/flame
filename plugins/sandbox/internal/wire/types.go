@@ -1,7 +1,7 @@
 package wire
 
 import (
-	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
+	scriptsandbox "github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/scope/jsonschema"
 )
 
@@ -20,7 +20,7 @@ type Limits struct {
 
 func (ExecuteInput) JSONSchemaConstraints() jsonschema.Constraints {
 	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
-		"script":        {MaxLength: new(uint64(sandbox.MaxScriptBytes))},
-		"timeoutMillis": {Maximum: new(float64(sandbox.MaxTimeoutMillis))},
+		"script":        {MaxLength: new(uint64(scriptsandbox.MaxScriptBytes))},
+		"timeoutMillis": {Maximum: new(float64(scriptsandbox.MaxTimeoutMillis))},
 	}}
 }

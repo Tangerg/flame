@@ -10,16 +10,16 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/shell"
-	hookdata "github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
 
@@ -42,7 +42,7 @@ type projectReader interface {
 }
 
 type workingContextHookResolver interface {
-	For(ctx context.Context, location session.Workspace) (*apphooks.Bound, error)
+	For(ctx context.Context, location session.Workspace) (*hooks.Bound, error)
 }
 
 type WorkingContextComposer struct {
@@ -93,11 +93,11 @@ func (w *WorkingContextComposer) ComposeWorkingContext(
 	}
 	message := input.Message.Clone()
 	if injected != "" {
-		message.Parts = slices.Insert(message.Parts, 0, corechat.NewTextPart("<hook-context>\n"+injected+"\n</hook-context>"))
+		message.Parts = slices.Insert(message.Parts, 0, chat.NewTextPart("<hook-context>\n"+injected+"\n</hook-context>"))
 	}
 	for _, contribution := range contributed {
 		if contribution.Relevant != "" {
-			message.Parts = append(message.Parts, corechat.NewTextPart(framePluginContext(contribution.Plugin, contribution.Relevant)))
+			message.Parts = append(message.Parts, chat.NewTextPart(framePluginContext(contribution.Plugin, contribution.Relevant)))
 		}
 	}
 	return runs.WorkingContext{Instructions: instructions, Message: message}, nil
@@ -111,14 +111,14 @@ func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.
 		return "", fmt.Errorf("execution: resolve prompt lifecycle hooks: %w", err)
 	}
 
-	var events []hookdata.Input
+	var events []hook.Input
 	if input.FirstRun {
-		events = append(events, hookdata.Input{
-			Event: hookdata.SessionStart, SessionID: input.SessionID.String(),
+		events = append(events, hook.Input{
+			Event: hook.SessionStart, SessionID: input.SessionID.String(),
 		})
 	}
-	events = append(events, hookdata.Input{
-		Event: hookdata.UserPromptSubmit, SessionID: input.SessionID.String(),
+	events = append(events, hook.Input{
+		Event: hook.UserPromptSubmit, SessionID: input.SessionID.String(),
 		Prompt: input.Message.Text(),
 	})
 	var injected []string
@@ -128,9 +128,9 @@ func (w *WorkingContextComposer) promptHookText(ctx context.Context, input runs.
 			return "", err
 		}
 		switch decision.Verdict {
-		case hookdata.CommandDeny:
+		case hook.CommandDeny:
 			return "", &runs.PromptRejectedError{Event: event.Event, Reason: cmp.Or(strings.TrimSpace(decision.Reason), "blocked by a lifecycle hook")}
-		case hookdata.CommandAsk:
+		case hook.CommandAsk:
 			reason := strings.TrimSpace("Approval is available for PreToolUse hooks. " + decision.Reason)
 			return "", &runs.PromptRejectedError{Event: event.Event, Reason: reason}
 		}
@@ -149,10 +149,10 @@ func (w *WorkingContextComposer) beforeToolUse(
 	if err != nil {
 		return toolHookDecision{}, fmt.Errorf("execution: resolve pre-Tool hooks: %w", err)
 	}
-	decision, err := bound.Run(ctx, input.Directory(), hookdata.Input{
-		Event:     hookdata.PreToolUse,
+	decision, err := bound.Run(ctx, input.Directory(), hook.Input{
+		Event:     hook.PreToolUse,
 		SessionID: input.SessionID.String(),
-		Tool: &hookdata.ToolInput{
+		Tool: &hook.ToolInput{
 			Name:      input.ToolName,
 			Arguments: input.Arguments.Canonical(),
 		},
@@ -160,7 +160,7 @@ func (w *WorkingContextComposer) beforeToolUse(
 	if err != nil {
 		return toolHookDecision{}, err
 	}
-	if decision.Verdict == hookdata.CommandDeny {
+	if decision.Verdict == hook.CommandDeny {
 		return denyToolHook(decision.Reason), nil
 	}
 	var rewrittenArguments *tool.Arguments
@@ -171,7 +171,7 @@ func (w *WorkingContextComposer) beforeToolUse(
 		}
 		rewrittenArguments = &arguments
 	}
-	return allowToolHook(decision.Verdict == hookdata.CommandAsk, rewrittenArguments), nil
+	return allowToolHook(decision.Verdict == hook.CommandAsk, rewrittenArguments), nil
 }
 
 // PostToolUse observes a completed result and cannot rewrite it.
@@ -183,10 +183,10 @@ func (w *WorkingContextComposer) afterToolUse(
 	if err != nil {
 		return fmt.Errorf("execution: resolve post-Tool hooks: %w", err)
 	}
-	_, err = bound.Run(ctx, input.Directory(), hookdata.Input{
-		Event:     hookdata.PostToolUse,
+	_, err = bound.Run(ctx, input.Directory(), hook.Input{
+		Event:     hook.PostToolUse,
 		SessionID: input.SessionID.String(),
-		Tool: &hookdata.ToolInput{
+		Tool: &hook.ToolInput{
 			Name:      input.ToolName,
 			Arguments: input.Arguments.Canonical(),
 			Result:    input.Result,
@@ -204,17 +204,17 @@ func (w *WorkingContextComposer) beforeCompaction(
 	if err != nil {
 		return false, fmt.Errorf("execution: resolve pre-compaction hooks: %w", err)
 	}
-	decision, err := bound.Run(ctx, workspace, hookdata.Input{
-		Event: hookdata.PreCompact, SessionID: sessionID.String(),
+	decision, err := bound.Run(ctx, workspace, hook.Input{
+		Event: hook.PreCompact, SessionID: sessionID.String(),
 	})
-	return err == nil && decision.Verdict != hookdata.CommandDeny, err
+	return err == nil && decision.Verdict != hook.CommandDeny, err
 }
 
 func (w *WorkingContextComposer) NotifyWaiting(
 	ctx context.Context,
 	sessionID identity.SessionID, workspace session.Workspace,
 ) error {
-	return w.runObserveOnlyHook(ctx, hookdata.Notification, sessionID, workspace, waitingHookReason)
+	return w.runObserveOnlyHook(ctx, hook.Notification, sessionID, workspace, waitingHookReason)
 }
 
 func (w *WorkingContextComposer) NotifyStopped(
@@ -224,19 +224,19 @@ func (w *WorkingContextComposer) NotifyStopped(
 ) error {
 	ctx, cancel := context.WithTimeout(ctx, auxiliaryOperationTimeout)
 	defer cancel()
-	return w.runObserveOnlyHook(ctx, hookdata.Stop, sessionID, workspace, string(outcome))
+	return w.runObserveOnlyHook(ctx, hook.Stop, sessionID, workspace, string(outcome))
 }
 
 func (w *WorkingContextComposer) runObserveOnlyHook(
 	ctx context.Context,
-	event hookdata.Event,
+	event hook.Event,
 	sessionID identity.SessionID, workspace session.Workspace, reason string,
 ) error {
 	bound, err := w.config.Hooks.For(ctx, workspace)
 	if err != nil {
 		return fmt.Errorf("execution: resolve lifecycle notification hooks: %w", err)
 	}
-	_, err = bound.Run(ctx, workspace, hookdata.Input{
+	_, err = bound.Run(ctx, workspace, hook.Input{
 		Event: event, SessionID: sessionID.String(), Reason: reason,
 	})
 	return err

@@ -12,12 +12,12 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/goalworkflow"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -193,12 +193,12 @@ func createSessionWithInitialPlan(
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan := mustPlanCoordinator(sessions.PlanDependencies{Store: stores.Plan, Workflow: runtime.application.delivery.PluginCalls.(sessions.PlanWorkflow), Now: time.Now})
-	initial, err := plan.Author(ctx, testsupport.MustSessionID(session.ID), []plandomain.Step{{ID: "initial", Description: stalePlanText, Status: plandomain.StatusInProgress}})
+	coordinator := mustPlanCoordinator(sessions.PlanDependencies{Store: stores.Plan, Workflow: runtime.application.delivery.PluginCalls.(sessions.PlanWorkflow), Now: time.Now})
+	initial, err := coordinator.Author(ctx, testsupport.MustSessionID(session.ID), []plan.Step{{ID: "initial", Description: stalePlanText, Status: plan.StatusInProgress}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := plan.Commit(ctx, testsupport.MustSessionID(session.ID), initial); err != nil {
+	if err := coordinator.Commit(ctx, testsupport.MustSessionID(session.ID), initial); err != nil {
 		t.Fatal(err)
 	}
 	return session.ID
@@ -267,7 +267,7 @@ func (g *goalAndPlanLongContextModel) Call(
 			})
 		}
 		return toolCallResponse(chat.ToolCall{
-			ID: fmt.Sprintf("call_active_goal_%02d", call), Name: string(builtincontract.GetGoal), Arguments: `{}`,
+			ID: fmt.Sprintf("call_active_goal_%02d", call), Name: string(builtin.GetGoal), Arguments: `{}`,
 		}, modelContextPressurePayload), nil
 	case call == modelCallsBeforeMidRunCompaction+1:
 		g.recordCheck(func(checks *goalAndPlanStateChecks) {
@@ -277,7 +277,7 @@ func (g *goalAndPlanLongContextModel) Call(
 				requestContainsText(request, currentPlanText)
 		})
 		return toolCallResponse(chat.ToolCall{
-			ID: "call_report_compacted_goal", Name: string(builtincontract.ReportGoalOutcome), Arguments: `{"outcome":"completed"}`,
+			ID: "call_report_compacted_goal", Name: string(builtin.ReportGoalOutcome), Arguments: `{"outcome":"completed"}`,
 		}), nil
 	default:
 		g.recordCheck(func(checks *goalAndPlanStateChecks) {
@@ -305,7 +305,7 @@ func (g *goalAndPlanLongContextModel) opening(ctx context.Context, request *chat
 	})
 	return toolCallResponse(chat.ToolCall{
 		ID:        "call_goal_set_current_plan",
-		Name:      string(builtincontract.SetPlan),
+		Name:      string(builtin.SetPlan),
 		Arguments: `{"steps":[{"description":"` + currentPlanText + `","status":"in_progress"}]}`,
 	}, modelContextPressurePayload), nil
 }
@@ -360,7 +360,7 @@ func (p *planChangingLongContextModel) Call(
 		}
 		return toolCallResponse(chat.ToolCall{
 			ID:        "call_set_current_plan",
-			Name:      string(builtincontract.SetPlan),
+			Name:      string(builtin.SetPlan),
 			Arguments: `{"steps":[{"description":"` + currentPlanText + `","status":"in_progress"}]}`,
 		}, modelContextPressurePayload), nil
 	case p.mainCalls <= modelCallsBeforeMidRunCompaction:
@@ -369,7 +369,7 @@ func (p *planChangingLongContextModel) Call(
 			return nil, fmt.Errorf("second model call did not replace the opening Plan snapshot")
 		}
 		return toolCallResponse(chat.ToolCall{
-			ID: fmt.Sprintf("call_goal_after_plan_%02d", p.mainCalls), Name: string(builtincontract.GetGoal), Arguments: `{}`,
+			ID: fmt.Sprintf("call_goal_after_plan_%02d", p.mainCalls), Name: string(builtin.GetGoal), Arguments: `{}`,
 		}, modelContextPressurePayload), nil
 	default:
 		p.staleSeen = requestContainsText(request, stalePlanText)
@@ -449,14 +449,14 @@ func TestPlanChangeKeepsEveryEarlierMessageACachePrefix(t *testing.T) {
 	}
 }
 
-func splitRuntimeTail(messages []chat.Message) (context, tail []chat.Message) {
+func splitRuntimeTail(messages []chat.Message) (head, tail []chat.Message) {
 	end := len(messages)
 	for end > 0 {
 		text := messages[end-1].Text()
-		if !strings.HasPrefix(text, executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextSessionGoal)) &&
-			!strings.HasPrefix(text, executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextSessionPlan)) &&
-			!strings.HasPrefix(text, executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextRetainedShells)) &&
-			!strings.HasPrefix(text, executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextDeferredTools)) {
+		if !strings.HasPrefix(text, execution.RuntimeContextOpening(execution.RuntimeContextSessionGoal)) &&
+			!strings.HasPrefix(text, execution.RuntimeContextOpening(execution.RuntimeContextSessionPlan)) &&
+			!strings.HasPrefix(text, execution.RuntimeContextOpening(execution.RuntimeContextRetainedShells)) &&
+			!strings.HasPrefix(text, execution.RuntimeContextOpening(execution.RuntimeContextDeferredTools)) {
 			break
 		}
 		end--
@@ -488,7 +488,7 @@ func (p *prefixRecordingPlanModel) Call(_ context.Context, request *chat.Request
 	if len(p.requests) == 1 {
 		return toolCallResponse(chat.ToolCall{
 			ID:        "call_replace_plan",
-			Name:      string(builtincontract.SetPlan),
+			Name:      string(builtin.SetPlan),
 			Arguments: `{"steps":[{"description":"` + currentPlanText + `","status":"in_progress"}]}`,
 		}), nil
 	}

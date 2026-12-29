@@ -315,19 +315,19 @@ func (e *Effects) resumeTree(ctx context.Context, resume run.TreeResumeDraft) er
 	if err := resume.Validate(); err != nil {
 		return fmt.Errorf("segment: invalid tree resume: %w", err)
 	}
-	for _, run := range resume.Runs {
-		if err := e.runState.Resume(ctx, run); err != nil {
-			return fmt.Errorf("segment: resume Run %q state: %w", run.State().ID(), err)
+	for _, member := range resume.Runs {
+		if err := e.runState.Resume(ctx, member); err != nil {
+			return fmt.Errorf("segment: resume Run %q state: %w", member.State().ID(), err)
 		}
 	}
 	return nil
 }
 
-func (e *Effects) runCheckpointTx(ctx context.Context, identity string, checkpoint *runs.ExecutorCheckpoint, fn func(context.Context) error) error {
+func (e *Effects) runCheckpointTx(ctx context.Context, checkpointID string, checkpoint *runs.ExecutorCheckpoint, fn func(context.Context) error) error {
 	if checkpoint == nil || len(checkpoint.Plugins) == 0 {
 		return e.tx(ctx, fn)
 	}
-	return e.pluginBindings(ctx, identity, checkpoint.Clone(), fn)
+	return e.pluginBindings(ctx, checkpointID, checkpoint.Clone(), fn)
 }
 
 func (e *Effects) openInterrupt(ctx context.Context, p runs.Pending) error {

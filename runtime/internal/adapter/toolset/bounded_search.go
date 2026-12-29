@@ -6,16 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	pathpkg "path"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode/utf8"
 
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
 	"github.com/Tangerg/frame/sdk/go"
@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	maxRuntimeSearchPatternBytes = workspaceapp.MaxGrepQueryBytes
+	maxRuntimeSearchPatternBytes = workspace.MaxGrepQueryBytes
 	maxRuntimeGlobPatternBytes   = 4 << 10
 	maxRuntimeSearchPathBytes    = 4 << 10
 	maxRuntimeSearchResultBytes  = 1 << 20
@@ -51,7 +51,7 @@ func runtimeSearchConstraints(patternBytes int) jsonschema.Constraints {
 	return jsonschema.Constraints{Properties: map[string]jsonschema.Constraints{
 		"pattern":     {MaxLength: new(uint64(patternBytes))},
 		"path":        {MaxLength: new(uint64(maxRuntimeSearchPathBytes))},
-		"max_results": {Minimum: new(float64(1)), Maximum: new(float64(workspaceapp.MaxGrepLimit))},
+		"max_results": {Minimum: new(float64(1)), Maximum: new(float64(workspace.MaxGrepLimit))},
 	}}
 }
 
@@ -99,9 +99,9 @@ type runtimeSearchTools struct {
 func newRuntimeSearchTools(root session.Workspace, files workspaceadapter.FileBrowser) runtimeSearchTools {
 	glob := mustRuntimeSearchFunc(
 		toolcontract.FuncConfig{
-			Name: string(builtincontract.Glob), Effect: toolcontract.EffectSafe,
+			Name: string(builtin.Glob), Effect: toolcontract.EffectSafe,
 			Description: "Find workspace files whose paths match a glob pattern, sorted by path.\n\n" +
-				fmt.Sprintf("Files excluded by .gitignore are skipped. The list stops at max_results paths (default %d), while total still counts every match. ", workspaceapp.DefaultGrepLimit) +
+				fmt.Sprintf("Files excluded by .gitignore are skipped. The list stops at max_results paths (default %d), while total still counts every match. ", workspace.DefaultGrepLimit) +
 				"Use grep to search file contents and read to open a file.",
 		},
 		func(ctx context.Context, request runtimeGlobRequest) (runtimePathSearchResponse, error) {
@@ -110,9 +110,9 @@ func newRuntimeSearchTools(root session.Workspace, files workspaceadapter.FileBr
 	)
 	grep := mustRuntimeSearchFunc(
 		toolcontract.FuncConfig{
-			Name: string(builtincontract.Grep), Effect: toolcontract.EffectSafe,
+			Name: string(builtin.Grep), Effect: toolcontract.EffectSafe,
 			Description: "Find lines matching a regular expression in workspace files.\n\n" +
-				fmt.Sprintf("Each match includes its path and line number. Search skips .gitignore exclusions and stops at max_results matches (default %d). Unless complete is true, total is a lower bound. Check coverage for missed files. ", workspaceapp.DefaultGrepLimit) +
+				fmt.Sprintf("Each match includes its path and line number. Search skips .gitignore exclusions and stops at max_results matches (default %d). Unless complete is true, total is a lower bound. Check coverage for missed files. ", workspace.DefaultGrepLimit) +
 				"Narrow the search with path, use glob to find files by name, and use read to see the lines around a match.",
 		},
 		func(ctx context.Context, request runtimeGrepRequest) (runtimeSearchResponse, error) {
@@ -140,13 +140,13 @@ func runtimeGlob(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	if err := validateRuntimeSearchText(request.Pattern, maxRuntimeGlobPatternBytes, "glob pattern"); err != nil {
 		return runtimePathSearchResponse{}, err
 	}
-	path, err := runtimeSearchPath(root.Path(), request.Path)
+	scope, err := runtimeSearchPath(root.Path(), request.Path)
 	if err != nil {
 		return runtimePathSearchResponse{}, err
 	}
-	limit := lo.FromPtrOr(request.MaxResults, workspaceapp.DefaultGrepLimit)
-	entries, err := files.SearchFiles(ctx, root, path, request.Pattern)
-	if errors.Is(err, pathpkg.ErrBadPattern) {
+	limit := lo.FromPtrOr(request.MaxResults, workspace.DefaultGrepLimit)
+	entries, err := files.SearchFiles(ctx, root, scope, request.Pattern)
+	if errors.Is(err, path.ErrBadPattern) {
 		return runtimePathSearchResponse{}, fmt.Errorf("toolset: invalid glob pattern %q: %w", request.Pattern, err)
 	}
 	if err != nil {
@@ -157,7 +157,7 @@ func runtimeGlob(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	material := runtimeSearchFramingBytes
 	retain := true
 	for _, entry := range entries {
-		if entry.Kind != workspaceapp.FileEntryFile {
+		if entry.Kind != workspace.FileEntryFile {
 			continue
 		}
 		response.Total++
@@ -194,13 +194,13 @@ func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root s
 	if err != nil {
 		return runtimeSearchResponse{}, fmt.Errorf("toolset: invalid grep pattern: %w", err)
 	}
-	path, err := runtimeSearchPath(root.Path(), request.Path)
+	scope, err := runtimeSearchPath(root.Path(), request.Path)
 	if err != nil {
 		return runtimeSearchResponse{}, err
 	}
-	limit := lo.FromPtrOr(request.MaxResults, workspaceapp.DefaultGrepLimit)
-	result, err := files.Grep(ctx, root, workspaceapp.GrepPlan{
-		Path: path, Pattern: pattern, Limit: limit, ScanAll: request.ScanAll,
+	limit := lo.FromPtrOr(request.MaxResults, workspace.DefaultGrepLimit)
+	result, err := files.Grep(ctx, root, workspace.GrepPlan{
+		Path: scope, Pattern: pattern, Limit: limit, ScanAll: request.ScanAll,
 	})
 	if err != nil {
 		return runtimeSearchResponse{}, fmt.Errorf("toolset: grep workspace: %w", err)
@@ -250,7 +250,7 @@ func runtimeSearchPath(root, requested string) (string, error) {
 	}
 	target, err := filesystem.ResolveInside(root, requested)
 	if errors.Is(err, filesystem.ErrOutside) {
-		return "", fmt.Errorf("%w: %q", workspaceapp.ErrPathOutsideRoot, requested)
+		return "", fmt.Errorf("%w: %q", workspace.ErrPathOutsideRoot, requested)
 	}
 	if err != nil {
 		return "", fmt.Errorf("toolset: resolve search path %q: %w", requested, err)

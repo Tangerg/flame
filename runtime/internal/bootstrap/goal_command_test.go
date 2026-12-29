@@ -159,14 +159,14 @@ func TestGoalCommandsSettleTheDriveAfterCommit(t *testing.T) {
 	if _, err := api.command[*protocol.GoalSlot](ctx, "goals.clear", changed.GoalTarget); !errors.Is(err, protocol.ErrGoalStale) {
 		t.Fatalf("clear stale decision: %v", err)
 	}
-	clear := func() protocol.OperationResult {
+	clearGoal := func() protocol.OperationResult {
 		return invoke("goals.clear", pausedTarget, fixtureCommandKey("clear-objective"))
 	}
 	resume := func() protocol.OperationResult {
 		return invoke("goals.resume", pausedTarget, fixtureCommandKey("resume-objective"))
 	}
 	assertPaused()
-	withRefusedReceipt(clear)
+	withRefusedReceipt(clearGoal)
 	assertPaused()
 	withRefusedReceipt(resume)
 	assertPaused()

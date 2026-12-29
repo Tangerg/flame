@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -68,7 +68,7 @@ func (o *observedInteractionTool) proposedArguments(ctx context.Context, callID 
 	if err != nil {
 		return tool.Arguments{}, err
 	}
-	proposal, err := o.session.callComposition.PrepareToolProposal(calling, o.session.composition.Proposals, corechat.ToolCall{ID: callID, Name: o.contract.Name(), Arguments: arguments.Canonical()})
+	proposal, err := o.session.callComposition.PrepareToolProposal(calling, o.session.composition.Proposals, chat.ToolCall{ID: callID, Name: o.contract.Name(), Arguments: arguments.Canonical()})
 	if err != nil {
 		return tool.Arguments{}, err
 	}

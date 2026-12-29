@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
@@ -18,13 +18,13 @@ func runContract(args []string) error {
 	var err error
 	switch args[0] {
 	case "model-input":
-		contract, err = plugin.ModelInputContract()
+		contract, err = pluginsdk.ModelInputContract()
 	case "model-selection":
-		contract, err = plugin.ModelSelectionContract()
+		contract, err = pluginsdk.ModelSelectionContract()
 	case "research-artifact":
 		contract, _, err = researchartifact.Contract()
 	case "run-context":
-		contract, err = plugin.RunContextContract()
+		contract, err = pluginsdk.RunContextContract()
 	case "run-maintenance":
 		contract, err = runmaintenance.Contract()
 	default:

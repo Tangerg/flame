@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -30,7 +30,7 @@ const runReadJoins = `LEFT JOIN interrupts AS i
 		      END`
 const runCatalogOrder = "created_at DESC, run_id DESC"
 const rootRunPredicate = `root_run_id = ''`
-const nonTerminalRunPredicate = `state != '` + string(rundomain.Finished) + `'`
+const nonTerminalRunPredicate = `state != '` + string(run.Finished) + `'`
 const activeRootRunPredicate = nonTerminalRunPredicate + ` AND ` + rootRunPredicate
 
 // Filtering out idle sessions can make SQLite scan the full Run ID index
@@ -162,7 +162,7 @@ func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.R
 	})
 }
 
-func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, before *rundomain.PageAnchor, limit int) ([]sessions.RunRecord, error) {
+func (r *RunStore) PageRuns(ctx context.Context, filter sessions.RunPageFilter, before *run.PageAnchor, limit int) ([]sessions.RunRecord, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunRecord, error) {
 		var args []any
 		var conditions []string
@@ -213,27 +213,27 @@ func (r *RunStore) RunTrees(ctx context.Context, members []identity.RunID) ([]se
 	})
 }
 
-func (r *RunStore) readRun(ctx context.Context, operation string, runID identity.RunID, scan func(scanRow) (rundomain.Run, error)) (rundomain.Run, bool, error) {
-	return scopedPair(ctx, r.db.read, func(ctx context.Context) (rundomain.Run, bool, error) {
+func (r *RunStore) readRun(ctx context.Context, operation string, runID identity.RunID, scan func(scanRow) (run.Run, error)) (run.Run, bool, error) {
+	return scopedPair(ctx, r.db.read, func(ctx context.Context) (run.Run, bool, error) {
 		if err := validateResource(operation, runID); err != nil {
-			return rundomain.Run{}, false, err
+			return run.Run{}, false, err
 		}
 		row := r.db.connection(ctx).QueryRowContext(ctx, `SELECT `+runColumns+`
 		 FROM runs AS r
 		 `+runReadJoins+`
 		 WHERE r.run_id = ?`, runID)
-		run, err := scan(row)
+		scanned, err := scan(row)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
-			return rundomain.Run{}, false, nil
+			return run.Run{}, false, nil
 		case err != nil:
-			return rundomain.Run{}, false, fmt.Errorf("sqlite: %s %q: %w", operation, runID, err)
+			return run.Run{}, false, fmt.Errorf("sqlite: %s %q: %w", operation, runID, err)
 		}
-		return run, true, nil
+		return scanned, true, nil
 	})
 }
 
-func (r *RunStore) Run(ctx context.Context, runID identity.RunID) (rundomain.Run, bool, error) {
+func (r *RunStore) Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error) {
 	return r.readRun(ctx, "read Run", runID, scanRun)
 }
 
@@ -258,7 +258,7 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 			return runs.CancellationTarget{}, false, fmt.Errorf("sqlite: Run %q has no root Run %q", runID, target.Lineage().RootRunID())
 		}
 		address.Root = root
-		if root.State() != rundomain.Running || target.State().IsTerminal() {
+		if root.State() != run.Running || target.State().IsTerminal() {
 			return address, true, nil
 		}
 		err = r.db.connection(ctx).QueryRowContext(ctx, `
@@ -273,12 +273,12 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 	})
 }
 
-func (r *RunStore) Tree(ctx context.Context, runID identity.RunID) ([]rundomain.Run, error) {
+func (r *RunStore) Tree(ctx context.Context, runID identity.RunID) ([]run.Run, error) {
 	return r.readTree(ctx, runID, "")
 }
 
-func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restriction string) ([]rundomain.Run, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]rundomain.Run, error) {
+func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restriction string) ([]run.Run, error) {
+	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]run.Run, error) {
 		if err := validateResource("read Run tree", runID); err != nil {
 			return nil, err
 		}
@@ -295,23 +295,23 @@ func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restricti
 			return nil, fmt.Errorf("sqlite: read tree containing run %q: %w", runID, err)
 		}
 		defer rows.Close()
-		var runs []rundomain.Run
+		var members []run.Run
 		for rows.Next() {
-			run, err := scanRun(rows)
+			scanned, err := scanRun(rows)
 			if err != nil {
 				return nil, fmt.Errorf("sqlite: read tree containing run %q: %w", runID, err)
 			}
-			runs = append(runs, run)
+			members = append(members, scanned)
 		}
 		if err := rows.Err(); err != nil {
 			return nil, fmt.Errorf("sqlite: read tree containing run %q: %w", runID, err)
 		}
-		return runs, nil
+		return members, nil
 	})
 }
 
-func (r *RunStore) ListRuns(ctx context.Context, sessionID identity.SessionID) ([]rundomain.Run, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]rundomain.Run, error) {
+func (r *RunStore) ListRuns(ctx context.Context, sessionID identity.SessionID) ([]run.Run, error) {
+	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]run.Run, error) {
 		if err := validateResource("list Session Runs", sessionID); err != nil {
 			return nil, err
 		}
@@ -323,13 +323,13 @@ func (r *RunStore) ListRuns(ctx context.Context, sessionID identity.SessionID) (
 			return nil, fmt.Errorf("sqlite: list runs: %w", err)
 		}
 		defer rows.Close()
-		var out []rundomain.Run
+		var out []run.Run
 		for rows.Next() {
-			run, err := scanRun(rows)
+			scanned, err := scanRun(rows)
 			if err != nil {
 				return nil, fmt.Errorf("sqlite: list runs: %w", err)
 			}
-			out = append(out, run)
+			out = append(out, scanned)
 		}
 		if err := rows.Err(); err != nil {
 			return nil, fmt.Errorf("sqlite: list runs: %w", err)
@@ -357,7 +357,7 @@ func (r *RunStore) History(ctx context.Context, sessionID identity.SessionID) ([
 	})
 }
 
-func stateColumns(statuses []rundomain.State) ([]any, error) {
+func stateColumns(statuses []run.State) ([]any, error) {
 	out := make([]any, 0, len(statuses))
 	for _, status := range statuses {
 		if !status.Valid() {

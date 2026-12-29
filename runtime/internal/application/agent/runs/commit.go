@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -181,7 +181,7 @@ type EventCommit struct {
 	// owns the transaction identity.
 	CommitID             CommitID
 	Items                []ItemWrite
-	ConversationMessages []corechat.Message
+	ConversationMessages []chat.Message
 	InputDispatch        *InputDispatch
 	ToolInvocations      []ToolInvocationCommit
 	// Run is set when the commit parks or ends it.
@@ -214,8 +214,8 @@ func (e EventCommit) clone() EventCommit {
 	return e
 }
 
-func cloneCommitMessages(messages []corechat.Message) []corechat.Message {
-	owned := make([]corechat.Message, len(messages))
+func cloneCommitMessages(messages []chat.Message) []chat.Message {
+	owned := make([]chat.Message, len(messages))
 	for index, message := range messages {
 		owned[index] = message.Clone()
 	}

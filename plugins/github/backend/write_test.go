@@ -12,7 +12,7 @@ import (
 	"time"
 
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
-	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/plugins/github/internal/wire"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 )
@@ -71,7 +71,7 @@ func TestUnknownGitHubWriteNeverRedispatchesAfterRestart(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			input := contractwire.CreateIssueInput{Repository: "owner/repo", Title: "Original"}
+			input := wire.CreateIssueInput{Repository: "owner/repo", Title: "Original"}
 			_, err := githubResult(t, owner, contracts.CreateIssue, "original", input)
 			if err == nil {
 				t.Fatal("uncertain write invented success")
@@ -98,7 +98,7 @@ func TestUnknownGitHubWriteNeverRedispatchesAfterRestart(t *testing.T) {
 			if _, err := githubReceipt(t, owner, contracts.CreateIssue, "original", input); !errors.Is(err, frame.ErrOutcomeUnknown) || calls.Load() != 1 {
 				t.Fatalf("receipt lookup invented an outcome: calls=%d %v", calls.Load(), err)
 			}
-			changed := contractwire.CreateIssueInput{Repository: "owner/repo", Title: "Different"}
+			changed := wire.CreateIssueInput{Repository: "owner/repo", Title: "Different"}
 			_, err = githubResult(t, owner, contracts.CreateIssue, "original", changed)
 			refusal, known := frame.RefusalOf(err)
 			if !known || refusal.Code != "command_conflict" || calls.Load() != 1 {

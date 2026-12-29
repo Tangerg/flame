@@ -6,21 +6,21 @@ import (
 	"errors"
 	"sync/atomic"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	"github.com/Tangerg/frame/sdk/go"
 )
 
 type database struct {
-	store             sqlite.Store
-	owner             sqlite.Owner
+	store             framesqlite.Store
+	owner             framesqlite.Owner
 	validateDirectory func() error
 }
 
 type databaseScopeKey struct{ db *database }
 
 type databaseScope struct {
-	reader sqlite.Reader
-	writer sqlite.Executor
+	reader framesqlite.Reader
+	writer framesqlite.Executor
 	active atomic.Bool
 }
 
@@ -29,11 +29,11 @@ func (db *database) scope(ctx context.Context) (*databaseScope, bool) {
 	return scope, found
 }
 
-func (db *database) withReader(ctx context.Context, reader sqlite.Reader, read func(context.Context) error) error {
+func (db *database) withReader(ctx context.Context, reader framesqlite.Reader, read func(context.Context) error) error {
 	return db.withScope(ctx, &databaseScope{reader: reader}, read)
 }
 
-func (db *database) withExecutor(ctx context.Context, executor sqlite.Executor, write func(context.Context) error) error {
+func (db *database) withExecutor(ctx context.Context, executor framesqlite.Executor, write func(context.Context) error) error {
 	return db.withScope(ctx, &databaseScope{reader: executor, writer: executor}, write)
 }
 
@@ -53,7 +53,7 @@ func (db *database) read(ctx context.Context, read func(context.Context) error) 
 		}
 		return db.withReader(ctx, original.reader, read)
 	}
-	return db.store.Read(ctx, func(reader sqlite.Reader) error { return db.withReader(ctx, reader, read) })
+	return db.store.Read(ctx, func(reader framesqlite.Reader) error { return db.withReader(ctx, reader, read) })
 }
 
 func (db *database) write(ctx context.Context, write func(context.Context) error) error {
@@ -72,7 +72,7 @@ func (db *database) write(ctx context.Context, write func(context.Context) error
 	if db.store.Admission().CheckAdmitted(ctx) == nil {
 		return errors.New("persistence: admitted mutation requires its original transaction capability")
 	}
-	return db.owner.Update(ctx, func(ctx context.Context, executor sqlite.Executor) error {
+	return db.owner.Update(ctx, func(ctx context.Context, executor framesqlite.Executor) error {
 		return db.withExecutor(ctx, executor, write)
 	})
 }
@@ -84,7 +84,7 @@ func (db *database) independent(ctx context.Context, write func(context.Context)
 	return db.write(ctx, write)
 }
 
-func (db *database) connection(ctx context.Context) sqlite.Executor {
+func (db *database) connection(ctx context.Context) framesqlite.Executor {
 	scope, found := db.scope(ctx)
 	if !found || !scope.active.Load() {
 		panic("persistence: SQL requires an active database scope")
@@ -95,7 +95,7 @@ func (db *database) connection(ctx context.Context) sqlite.Executor {
 	return readExecutor{Reader: scope.reader}
 }
 
-type readExecutor struct{ sqlite.Reader }
+type readExecutor struct{ framesqlite.Reader }
 
 func (readExecutor) ExecContext(context.Context, string, ...any) (sql.Result, error) {
 	return nil, errors.New("persistence: write cannot enter a read snapshot")

@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
+	builtinadapter "github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/projects"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -126,7 +126,7 @@ func buildAssemblyCore(
 	lifetime.goalDriver = goalDriver
 	// Must precede Run recovery: it is part of the Deployment configuration that
 	// validates a durable executor checkpoint.
-	createGoalTool, newCreateErr := builtin.NewCreate(goalDriver, cfg.stores.Transactor)
+	createGoalTool, newCreateErr := builtinadapter.NewCreate(goalDriver, cfg.stores.Transactor)
 	if newCreateErr != nil {
 		return nil, fmt.Errorf("runtime: build create_goal: %w", newCreateErr)
 	}

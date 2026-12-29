@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
@@ -70,8 +70,8 @@ func (c ChildRunStartReservation) validateIdentity() error {
 	return nil
 }
 
-func (c ChildRunStartReservation) draft(model flamemodel.Selection, startedAt time.Time) rundomain.Draft {
-	return rundomain.Draft{
+func (c ChildRunStartReservation) draft(model flamemodel.Selection, startedAt time.Time) run.Draft {
+	return run.Draft{
 		RunID:           c.RunID,
 		SessionID:       c.SessionID,
 		SpawnedByItemID: c.SpawnedByItemID,
@@ -213,7 +213,7 @@ func (s *Segments) prepareChildStart(
 	}
 	childRunID := s.newRunID()
 	childSegmentID := s.newSegmentID()
-	lineage, validateErr := rundomain.NewLineage(spawningItem.ID(), parent.runID, parent.rootRunID)
+	lineage, validateErr := run.NewLineage(spawningItem.ID(), parent.runID, parent.rootRunID)
 	if validateErr != nil {
 		return nil, fmt.Errorf("runs: open child member %q lineage: %w", member.MemberID, validateErr)
 	}
@@ -254,7 +254,7 @@ func (s *Segments) finalizeChildOpening(
 		return fmt.Errorf("runs: child member %q opening was already finalized", prepared.member.MemberID)
 	}
 	model := prepared.parent.reducer.cfg.Opened.ModelSelection()
-	opened, err := rundomain.Admit(prepared.reservation.draft(model, startedAt))
+	opened, err := run.Admit(prepared.reservation.draft(model, startedAt))
 	if err != nil {
 		return fmt.Errorf("runs: admit child member %q: %w", prepared.member.MemberID, err)
 	}

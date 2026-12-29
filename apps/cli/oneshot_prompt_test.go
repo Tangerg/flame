@@ -18,7 +18,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/apps/cli/internal/runtimefixture"
-	rpcclient "github.com/Tangerg/flame/sdk/go/client"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -188,9 +188,9 @@ func TestScriptLearnsWhyACommandFailed(t *testing.T) {
 	}
 }
 
-func requireStoredAttachments(t *testing.T, remote rpcclient.RemoteConfig, id string, want ...string) {
+func requireStoredAttachments(t *testing.T, remote runtimeclient.RemoteConfig, id string, want ...string) {
 	t.Helper()
-	client, err := rpcclient.Connect(t.Context(), remote)
+	client, err := runtimeclient.Connect(t.Context(), remote)
 	if err != nil {
 		t.Fatal(err)
 	}

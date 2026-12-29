@@ -10,7 +10,7 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
@@ -25,7 +25,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "modelrouter"))
 	r.requireIdleBackend(installed.ID)
 	makeRequest := installedCapabilityRequests(t, installed, "modelrouter-policy")
-	selected, err := model.New("openai", "gpt-5-mini")
+	selected, err := flamemodel.New("openai", "gpt-5-mini")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ type routerTestResolver struct {
 	calls *sync.Map
 }
 
-func (r routerTestResolver) ResolveChat(ctx context.Context, selection model.Selection) (modeladapter.Chat, error) {
+func (r routerTestResolver) ResolveChat(ctx context.Context, selection flamemodel.Selection) (modeladapter.Chat, error) {
 	return scriptedProviders{model: chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
 		r.calls.Store(selection, true)
 		return completedTextResponse("routed"), nil

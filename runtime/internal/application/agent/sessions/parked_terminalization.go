@@ -7,19 +7,19 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 type parkedRunTerminalization struct {
 	sessionID            identity.SessionID
 	finishedAt           time.Time
-	ending               rundomain.Ending
+	ending               run.Ending
 	pending              runs.Pending
 	snapshot             Snapshot
-	conversationMessages []corechat.Message
+	conversationMessages []chat.Message
 }
 
 func (p parkedRunTerminalization) build() (TerminalPlan, error) {
@@ -51,17 +51,17 @@ func (p parkedRunTerminalization) build() (TerminalPlan, error) {
 	return plan, nil
 }
 
-func (p parkedRunTerminalization) indexRuns() (map[identity.RunID]rundomain.Run, error) {
-	runsByID := make(map[identity.RunID]rundomain.Run, len(p.snapshot.Runs))
-	for _, run := range p.snapshot.Runs {
-		if _, duplicate := runsByID[run.ID()]; duplicate {
+func (p parkedRunTerminalization) indexRuns() (map[identity.RunID]run.Run, error) {
+	runsByID := make(map[identity.RunID]run.Run, len(p.snapshot.Runs))
+	for _, r := range p.snapshot.Runs {
+		if _, duplicate := runsByID[r.ID()]; duplicate {
 			return nil, fmt.Errorf(
 				"sessions: terminalize parked Run tree %q: duplicate Run %q",
 				p.pending.Root().RunID,
-				run.ID(),
+				r.ID(),
 			)
 		}
-		runsByID[run.ID()] = run.Run
+		runsByID[r.ID()] = r.Run
 	}
 	root, found := runsByID[p.pending.Root().RunID]
 	if !found || !root.Lineage().IsRoot() {
@@ -74,15 +74,15 @@ func (p parkedRunTerminalization) indexRuns() (map[identity.RunID]rundomain.Run,
 	for _, continuation := range p.pending.Continuations {
 		pendingRunIDs[continuation.RunID] = struct{}{}
 	}
-	for _, run := range p.snapshot.Runs {
-		if run.Lineage().TreeRootID(run.ID()) != p.pending.Root().RunID || run.State().IsTerminal() {
+	for _, r := range p.snapshot.Runs {
+		if r.Lineage().TreeRootID(r.ID()) != p.pending.Root().RunID || r.State().IsTerminal() {
 			continue
 		}
-		if _, covered := pendingRunIDs[run.ID()]; !covered {
+		if _, covered := pendingRunIDs[r.ID()]; !covered {
 			return nil, fmt.Errorf(
 				"sessions: terminalize parked Run tree %q: non-terminal Run %q has no Pending continuation",
 				p.pending.Root().RunID,
-				run.ID(),
+				r.ID(),
 			)
 		}
 	}
@@ -90,12 +90,12 @@ func (p parkedRunTerminalization) indexRuns() (map[identity.RunID]rundomain.Run,
 }
 
 func (p parkedRunTerminalization) terminalRuns(
-	runsByID map[identity.RunID]rundomain.Run,
+	runsByID map[identity.RunID]run.Run,
 	messageMark int,
-) ([]rundomain.Replacement, error) {
-	terminalRuns := make([]rundomain.Replacement, 0, len(p.pending.Continuations))
+) ([]run.Replacement, error) {
+	terminalRuns := make([]run.Replacement, 0, len(p.pending.Continuations))
 	for _, continuation := range p.pending.Continuations {
-		run, found := runsByID[continuation.RunID]
+		parked, found := runsByID[continuation.RunID]
 		if !found {
 			return nil, fmt.Errorf(
 				"sessions: terminalize parked Run tree %q: Run %q is missing",
@@ -103,18 +103,18 @@ func (p parkedRunTerminalization) terminalRuns(
 				continuation.RunID,
 			)
 		}
-		if run.SessionID() != p.sessionID || run.State() != rundomain.Waiting {
+		if parked.SessionID() != p.sessionID || parked.State() != run.Waiting {
 			return nil, fmt.Errorf(
 				"sessions: terminalize parked Run tree %q: Run %q differs from its continuation",
 				p.pending.Root().RunID,
-				run.ID(),
+				parked.ID(),
 			)
 		}
-		replacement, err := run.Replace().Terminate(rundomain.Termination{
-			Ending: p.ending, FinishedAt: p.finishedAt, MessageMark: run.Lineage().MessageMark(messageMark),
+		replacement, err := parked.Replace().Terminate(run.Termination{
+			Ending: p.ending, FinishedAt: p.finishedAt, MessageMark: parked.Lineage().MessageMark(messageMark),
 		})
 		if err != nil {
-			return nil, fmt.Errorf("sessions: terminalize parked Run %q: %w", run.ID(), err)
+			return nil, fmt.Errorf("sessions: terminalize parked Run %q: %w", parked.ID(), err)
 		}
 		terminalRuns = append(terminalRuns, replacement)
 	}
@@ -162,8 +162,8 @@ func newParkedTerminalItemProjection(owner parkedRunTerminalization) *parkedTerm
 	drained := make(map[identity.ItemID]runs.DrainedTool)
 	for _, continuation := range owner.pending.Continuations {
 		pendingRunIDs[continuation.RunID] = struct{}{}
-		for _, tool := range continuation.DrainedTools {
-			drained[tool.ItemID] = tool
+		for _, drainedTool := range continuation.DrainedTools {
+			drained[drainedTool.ItemID] = drainedTool
 		}
 	}
 	return &parkedTerminalItemProjection{
@@ -217,12 +217,12 @@ func (p *parkedTerminalItemProjection) projectInterrupt(
 	}
 	by := transcript.ResolutionOwnerCancel
 	switch owner.ending.(type) {
-	case rundomain.TimedOut:
+	case run.TimedOut:
 		by = transcript.ResolutionOwnerTimeout
-	case rundomain.Lost:
+	case run.Lost:
 		by = transcript.ResolutionOwnerSuperseded
 	}
-	if (request.open.Type() == rundomain.InterruptQuestion) != (item.Kind() == transcript.QuestionItem) {
+	if (request.open.Type() == run.InterruptQuestion) != (item.Kind() == transcript.QuestionItem) {
 		return fmt.Errorf("sessions: pending prompt %q changed kind", item.ID())
 	}
 	change, err := item.Withdraw(by, owner.finishedAt)

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
-	hookdata "github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -40,38 +40,38 @@ func presentHooks(inspection hooks.Inspection) (*protocol.Hooks, error) {
 		id := protocol.ContentDigest(fmt.Appendf(nil, "%s/%q/%d", inspection.WorkspaceID, h.Source, i))
 		out.Items = append(out.Items, protocol.Hook{
 			ID: id, Event: event, Scope: scope, Source: h.Source, Matcher: h.Matcher, Command: h.Command, Inject: h.Inject,
-			TimeoutMS: h.EffectiveTimeoutMillis(), FailurePolicy: h.FailurePolicy.Effective(), Active: h.Scope == hookdata.ScopeGlobal || out.Trusted,
+			TimeoutMS: h.EffectiveTimeoutMillis(), FailurePolicy: h.FailurePolicy.Effective(), Active: h.Scope == hook.ScopeGlobal || out.Trusted,
 		})
 	}
 	return out, nil
 }
 
-func presentHookEvent(event hookdata.Event) (protocol.HookEvent, bool) {
+func presentHookEvent(event hook.Event) (protocol.HookEvent, bool) {
 	switch event {
-	case hookdata.PreToolUse:
+	case hook.PreToolUse:
 		return protocol.HookEventPreToolUse, true
-	case hookdata.PostToolUse:
+	case hook.PostToolUse:
 		return protocol.HookEventPostToolUse, true
-	case hookdata.UserPromptSubmit:
+	case hook.UserPromptSubmit:
 		return protocol.HookEventUserPromptSubmit, true
-	case hookdata.SessionStart:
+	case hook.SessionStart:
 		return protocol.HookEventSessionStart, true
-	case hookdata.PreCompact:
+	case hook.PreCompact:
 		return protocol.HookEventPreCompact, true
-	case hookdata.Stop:
+	case hook.Stop:
 		return protocol.HookEventStop, true
-	case hookdata.Notification:
+	case hook.Notification:
 		return protocol.HookEventNotification, true
 	default:
 		return "", false
 	}
 }
 
-func presentHookScope(scope hookdata.Scope) (protocol.HookScope, bool) {
+func presentHookScope(scope hook.Scope) (protocol.HookScope, bool) {
 	switch scope {
-	case hookdata.ScopeGlobal:
+	case hook.ScopeGlobal:
 		return protocol.HookScopeGlobal, true
-	case hookdata.ScopeRepository:
+	case hook.ScopeRepository:
 		return protocol.HookScopeRepository, true
 	default:
 		return "", false

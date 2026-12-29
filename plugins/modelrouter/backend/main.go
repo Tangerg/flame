@@ -8,11 +8,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 func run(ctx context.Context, data string) (err error) {
-	db, err := sqlite.OpenSchema(ctx, filepath.Join(data, "modelrouter.db"), []string{pluginstorage.CommandsSchema, policies.Schema()})
+	db, err := framesqlite.OpenSchema(ctx, filepath.Join(data, "modelrouter.db"), []string{pluginstorage.CommandsSchema, policies.Schema()})
 	if err != nil {
 		return err
 	}

@@ -12,12 +12,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const contribution = "hook-provider"
 
-func newUnit(db sqlite.Database) (backend.Unit, error) {
+func newUnit(db framesqlite.Database) (backend.Unit, error) {
 	if !db.Valid() {
 		return backend.Unit{}, errors.New("hooks: private command store is required")
 	}

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/plugins/github/internal/wire"
 )
 
 type commentWire struct {
@@ -18,21 +18,21 @@ type commentWire struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-func (w commentWire) admit() (contractwire.Comment, error) {
+func (w commentWire) admit() (wire.Comment, error) {
 	if w.ID <= 0 || w.URL == "" || w.Body == nil || w.CreatedAt.IsZero() || w.UpdatedAt.IsZero() {
-		return contractwire.Comment{}, errors.New("github: incomplete comment representation")
+		return wire.Comment{}, errors.New("github: incomplete comment representation")
 	}
-	return contractwire.Comment{ID: w.ID, URL: w.URL, Author: author(w.User), Body: *w.Body, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}, nil
+	return wire.Comment{ID: w.ID, URL: w.URL, Author: author(w.User), Body: *w.Body, CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}, nil
 }
 
-func (c *connector) listComments(ctx context.Context, input contractwire.ThreadInput) (contractwire.CommentPage, error) {
+func (c *connector) listComments(ctx context.Context, input wire.ThreadInput) (wire.CommentPage, error) {
 	repository, err := newRepository(input.Repository)
 	if err != nil {
-		return contractwire.CommentPage{}, err
+		return wire.CommentPage{}, err
 	}
 	path := repository.apiPath() + "/issues/" + strconv.FormatInt(input.Number, 10) + "/comments"
 	page, err := readPage(ctx, c, path, nil, input.Pagination, commentWire.admit)
-	return contractwire.CommentPage{Comments: page.rows, NextPage: page.next}, err
+	return wire.CommentPage{Comments: page.rows, NextPage: page.next}, err
 }
 
 type reviewWire struct {
@@ -45,21 +45,21 @@ type reviewWire struct {
 	SubmittedAt *time.Time `json:"submitted_at"`
 }
 
-func (w reviewWire) admit() (contractwire.Review, error) {
+func (w reviewWire) admit() (wire.Review, error) {
 	if w.ID <= 0 || w.URL == "" || w.Body == nil || w.State == "" {
-		return contractwire.Review{}, errors.New("github: incomplete review representation")
+		return wire.Review{}, errors.New("github: incomplete review representation")
 	}
-	return contractwire.Review{ID: w.ID, URL: w.URL, Author: author(w.User), Body: *w.Body, State: w.State, CommitID: w.CommitID, SubmittedAt: w.SubmittedAt}, nil
+	return wire.Review{ID: w.ID, URL: w.URL, Author: author(w.User), Body: *w.Body, State: w.State, CommitID: w.CommitID, SubmittedAt: w.SubmittedAt}, nil
 }
 
-func (c *connector) listReviews(ctx context.Context, input contractwire.ThreadInput) (contractwire.ReviewPage, error) {
+func (c *connector) listReviews(ctx context.Context, input wire.ThreadInput) (wire.ReviewPage, error) {
 	repository, err := newRepository(input.Repository)
 	if err != nil {
-		return contractwire.ReviewPage{}, err
+		return wire.ReviewPage{}, err
 	}
 	path := repository.apiPath() + "/pulls/" + strconv.FormatInt(input.Number, 10) + "/reviews"
 	page, err := readPage(ctx, c, path, nil, input.Pagination, reviewWire.admit)
-	return contractwire.ReviewPage{Reviews: page.rows, NextPage: page.next}, err
+	return wire.ReviewPage{Reviews: page.rows, NextPage: page.next}, err
 }
 
 type reviewCommentWire struct {
@@ -77,24 +77,24 @@ type reviewCommentWire struct {
 	InReplyTo        *int64  `json:"in_reply_to_id"`
 }
 
-func (w reviewCommentWire) admit() (contractwire.ReviewComment, error) {
+func (w reviewCommentWire) admit() (wire.ReviewComment, error) {
 	comment, err := w.commentWire.admit()
 	if err != nil {
-		return contractwire.ReviewComment{}, err
+		return wire.ReviewComment{}, err
 	}
 	if w.ReviewID <= 0 || w.Path == "" || w.CommitID == "" || w.OriginalCommitID == "" {
-		return contractwire.ReviewComment{}, errors.New("github: incomplete review comment context")
+		return wire.ReviewComment{}, errors.New("github: incomplete review comment context")
 	}
-	return contractwire.ReviewComment{Comment: comment, ReviewID: w.ReviewID, Path: w.Path, DiffHunk: w.DiffHunk, CommitID: w.CommitID, OriginalCommitID: w.OriginalCommitID, Line: w.Line, OriginalLine: w.OriginalLine, Side: w.Side, StartLine: w.StartLine, StartSide: w.StartSide, InReplyTo: w.InReplyTo}, nil
+	return wire.ReviewComment{Comment: comment, ReviewID: w.ReviewID, Path: w.Path, DiffHunk: w.DiffHunk, CommitID: w.CommitID, OriginalCommitID: w.OriginalCommitID, Line: w.Line, OriginalLine: w.OriginalLine, Side: w.Side, StartLine: w.StartLine, StartSide: w.StartSide, InReplyTo: w.InReplyTo}, nil
 }
 
-func (c *connector) listReviewComments(ctx context.Context, input contractwire.ThreadInput) (contractwire.ReviewCommentPage, error) {
+func (c *connector) listReviewComments(ctx context.Context, input wire.ThreadInput) (wire.ReviewCommentPage, error) {
 	repository, err := newRepository(input.Repository)
 	if err != nil {
-		return contractwire.ReviewCommentPage{}, err
+		return wire.ReviewCommentPage{}, err
 	}
 	path := repository.apiPath() + "/pulls/" + strconv.FormatInt(input.Number, 10) + "/comments"
 	filters := ordered("created", "asc")
 	page, err := readPage(ctx, c, path, filters, input.Pagination, reviewCommentWire.admit)
-	return contractwire.ReviewCommentPage{Comments: page.rows, NextPage: page.next}, err
+	return wire.ReviewCommentPage{Comments: page.rows, NextPage: page.next}, err
 }

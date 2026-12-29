@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 )
 
 func (r Ref) ApprovalSubject(arguments Arguments) (string, error) {
@@ -36,7 +36,7 @@ func (r Ref) ApprovalSubject(arguments Arguments) (string, error) {
 // ScriptToolNames returns the distinct Tools a run_script call declares, sorted
 // so that one set has one approval subject.
 func ScriptToolNames(arguments Arguments) ([]string, error) {
-	var input builtincontract.ScriptArguments
+	var input builtin.ScriptArguments
 	if err := json.Unmarshal([]byte(arguments.Canonical()), &input); err != nil {
 		return nil, fmt.Errorf("%w: run_script tools: %w", ErrInvalidArguments, err)
 	}

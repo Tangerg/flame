@@ -4,7 +4,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
+	"runtime"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -60,7 +60,7 @@ func TestIsolatedPluginKeepsTheSameBoundaryAcrossReleaseChangesAndRestart(t *tes
 	defer listener.Close()
 	makeRequest := installedCapabilityRequests(t, installation, backendfixture.IsolationExport)
 	request := makeRequest(methods.Inspect.Method().Name(), backendfixture.IsolationProbe{Outside: outside, Network: listener.Addr().String()})
-	if goruntime.GOOS != "darwin" {
+	if runtime.GOOS != "darwin" {
 		if installation.Realization != protocol.PluginRealizationUnsupported {
 			t.Fatalf("a plugin that this system cannot isolate is %s", installation.Realization)
 		}

@@ -14,7 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -67,7 +67,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var waitingHead runsapp.ExecutionTreeHead
+	var waitingHead runs.ExecutionTreeHead
 	installAcceptedCrash(stores, phase, &waitingHead)
 	model := acceptedCrashModel(t, home)
 	probe := os.Getenv(acceptedRecoveryProbeEnv)
@@ -260,7 +260,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	accepted := bindings[0]
 	record, err := stores.CommandAcceptances.Lookup(t.Context(), acceptedCommandKey)
 	acceptance, recorded := record.Accepted()
-	if err != nil || !recorded || acceptance.Operation != runsapp.CommandResumeOpening || acceptance.SegmentID != accepted.Segments[len(accepted.Segments)-1].SegmentID || acceptance.UserItemID != accepted.InputItemID {
+	if err != nil || !recorded || acceptance.Operation != runs.CommandResumeOpening || acceptance.SegmentID != accepted.Segments[len(accepted.Segments)-1].SegmentID || acceptance.UserItemID != accepted.InputItemID {
 		t.Fatalf("crash lost original command acceptance: %+v,%v", record, err)
 	}
 	if _, err := os.Stat(filepath.Join(home, "effect.txt")); !os.IsNotExist(err) {
@@ -391,7 +391,7 @@ func TestResumeAcceptanceRollbackSurvivesAbruptRestart(t *testing.T) {
 // commits an accepted continuation, or rolls that transaction back first for
 // the rollback crash point. A cold acceptance must commit against the waiting
 // head the test captured.
-func installAcceptedCrash(stores *persistence.Bundle, phase acceptedCrashPoint, waitingHead *runsapp.ExecutionTreeHead) {
+func installAcceptedCrash(stores *persistence.Bundle, phase acceptedCrashPoint, waitingHead *runs.ExecutionTreeHead) {
 	tx := stores.Transactor
 	stores.Transactor = func(ctx context.Context, apply func(context.Context) error) error {
 		rollback := errors.New("test acceptance rollback")

@@ -12,10 +12,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
-	"github.com/Tangerg/scope/skills"
+	skillspec "github.com/Tangerg/scope/skills"
 	"github.com/samber/lo"
 )
 
@@ -102,7 +102,7 @@ func newDiscovery(withheld []toolcontract.Tool, skillDirectory string) (*Discove
 	})
 	inner, err := toolcontract.NewFunc(
 		toolcontract.FuncConfig{
-			Name: string(builtincontract.SearchTools), Effect: toolcontract.EffectSafe,
+			Name: string(builtin.SearchTools), Effect: toolcontract.EffectSafe,
 			Description: discoveryDescription,
 		},
 		t.search,
@@ -137,7 +137,7 @@ func directoryLine(text string) string {
 
 // Skill descriptions come from installed packages and workspace files. Keep them
 // quoted inside the per-request directory, outside the cached instruction prefix.
-func skillDirectory(summaries []skills.Summary) string {
+func skillDirectory(summaries []skillspec.Summary) string {
 	if len(summaries) == 0 {
 		return ""
 	}
@@ -224,16 +224,16 @@ func (d *Discovery) DiscoveryProjection() func(toolcontract.Output) (*chat.ToolD
 	}
 }
 
-func decodeDiscoveryResult(output toolcontract.Output) (builtincontract.SearchToolsResult, error) {
-	var matched builtincontract.SearchToolsResult
+func decodeDiscoveryResult(output toolcontract.Output) (builtin.SearchToolsResult, error) {
+	var matched builtin.SearchToolsResult
 	if err := json.Unmarshal(output.Details, &matched, json.RejectUnknownMembers(true)); err != nil {
-		return builtincontract.SearchToolsResult{}, fmt.Errorf("search_tools: decode selected matches: %w", err)
+		return builtin.SearchToolsResult{}, fmt.Errorf("search_tools: decode selected matches: %w", err)
 	}
 	return matched, nil
 }
 
-func (d *Discovery) search(_ context.Context, args builtincontract.SearchToolsArguments) (builtincontract.SearchToolsResult, error) {
-	var result builtincontract.SearchToolsResult
+func (d *Discovery) search(_ context.Context, args builtin.SearchToolsArguments) (builtin.SearchToolsResult, error) {
+	var result builtin.SearchToolsResult
 	var matches []discoverableTool
 	var missing []string
 	query := strings.TrimSpace(args.Query)

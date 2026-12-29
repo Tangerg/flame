@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 func (s *SessionStore) Insert(ctx context.Context, value session.Session) error {
@@ -148,7 +148,7 @@ func (s *SessionStore) insert(ctx context.Context, value session.Session, favori
 	return nil
 }
 
-func recordWorkspace(ctx context.Context, executor sqlite.Executor, root session.Workspace) error {
+func recordWorkspace(ctx context.Context, executor framesqlite.Executor, root session.Workspace) error {
 	if root.Empty() {
 		return nil
 	}

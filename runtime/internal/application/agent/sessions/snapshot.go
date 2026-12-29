@@ -44,20 +44,20 @@ func (s HistorySnapshot) validateHistory() error {
 
 func (s HistorySnapshot) validateRuns() (map[identity.RunID]run.MessageMark, error) {
 	runs := make(map[identity.RunID]run.MessageMark, len(s.Runs))
-	for _, run := range s.Runs {
-		if run.ID().IsZero() || run.SessionID() != s.Session.ID() {
-			return nil, fmt.Errorf("sessions: snapshot run %q belongs to session %q, want %q", run.ID(), run.SessionID(), s.Session.ID())
+	for _, r := range s.Runs {
+		if r.ID().IsZero() || r.SessionID() != s.Session.ID() {
+			return nil, fmt.Errorf("sessions: snapshot run %q belongs to session %q, want %q", r.ID(), r.SessionID(), s.Session.ID())
 		}
-		if _, exists := runs[run.ID()]; exists {
-			return nil, fmt.Errorf("sessions: snapshot contains duplicate run %q", run.ID())
+		if _, exists := runs[r.ID()]; exists {
+			return nil, fmt.Errorf("sessions: snapshot contains duplicate run %q", r.ID())
 		}
-		if err := run.validateFinished(); err != nil {
+		if err := r.validateFinished(); err != nil {
 			return nil, err
 		}
-		if count, known := run.MessageMark().Count(); known && count > len(s.Messages) {
-			return nil, fmt.Errorf("sessions: snapshot run %q has invalid message watermark %s", run.ID(), run.MessageMark())
+		if count, known := r.MessageMark().Count(); known && count > len(s.Messages) {
+			return nil, fmt.Errorf("sessions: snapshot run %q has invalid message watermark %s", r.ID(), r.MessageMark())
 		}
-		runs[run.ID()] = run.MessageMark()
+		runs[r.ID()] = r.MessageMark()
 	}
 	return runs, nil
 }

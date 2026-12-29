@@ -16,7 +16,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
@@ -42,7 +42,7 @@ type taskWriter struct {
 	git        taskGit
 }
 
-func openTaskWriter(ctx context.Context, dataDirectory, executable string, git taskGit) (*taskWriter, error) {
+func openTaskWriter(ctx context.Context, dataDirectory, executable string, checkouts taskGit) (*taskWriter, error) {
 	directory := filepath.Join(dataDirectory, taskWriteDirectory)
 	if err := os.MkdirAll(directory, filesystem.PrivateDirectoryMode); err != nil {
 		return nil, err
@@ -52,7 +52,7 @@ func openTaskWriter(ctx context.Context, dataDirectory, executable string, git t
 	if err := joinLease(ctx, directory); err != nil {
 		return nil, err
 	}
-	return &taskWriter{directory: directory, executable: executable, git: git}, nil
+	return &taskWriter{directory: directory, executable: executable, git: checkouts}, nil
 }
 
 func joinLease(ctx context.Context, directory string) error {
@@ -89,7 +89,7 @@ func (w *taskWriter) Write(ctx context.Context, id uuid.UUID, plan []byte) ([]by
 
 func (w *taskWriter) run(ctx context.Context, request taskWriteRequest) (err error) {
 	if w.git.Command.Path() == "" {
-		return work.ErrVCSUnavailable
+		return workspace.ErrVCSUnavailable
 	}
 	message, err := json.Marshal(request)
 	if err != nil {
@@ -181,13 +181,13 @@ type taskWrite interface {
 type taskWriteHost struct {
 	git     taskGit
 	scratch string
-	encode  func(work.TaskWorktree) ([]byte, error)
+	encode  func(workspace.TaskWorktree) ([]byte, error)
 	// Only the setup command of a new task can be stopped, never the write.
 	setup context.Context
 }
 
 // The task already is what its record says, so a failure here refuses nothing.
-func (h taskWriteHost) receipt(task work.TaskWorktree) ([]byte, error) {
+func (h taskWriteHost) receipt(task workspace.TaskWorktree) ([]byte, error) {
 	payload, err := h.encode(task)
 	if err != nil {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
@@ -215,13 +215,13 @@ func (p taskWritePlan) decode() (taskWrite, error) {
 	return write, write.validate()
 }
 
-func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input io.Reader, encode func(work.TaskWorktree) ([]byte, error), refuse func(error) ([]byte, error)) error {
+func RunTaskWriter(ctx context.Context, directory, gitExecutable string, input io.Reader, encode func(workspace.TaskWorktree) ([]byte, error), refuse func(error) ([]byte, error)) error {
 	command, err := process.Resolve(ctx, gitExecutable, os.Environ())
 	if err != nil {
 		return err
 	}
 	if command.Path() == "" {
-		return work.ErrVCSUnavailable
+		return workspace.ErrVCSUnavailable
 	}
 	lease := inheritedTaskWriterDirectory()
 	if lease == nil {
@@ -341,7 +341,7 @@ func (w releaseWrite) run(ctx context.Context, host taskWriteHost) ([]byte, erro
 	return w.Change.commit(host, func(progress *taskProgress) error { return w.remove(ctx, host.git, progress) })
 }
 
-func (w releaseWrite) remove(ctx context.Context, git taskGit, progress *taskProgress) error {
+func (w releaseWrite) remove(ctx context.Context, checkouts taskGit, progress *taskProgress) error {
 	r := w.Removal
 	if r == nil {
 		return nil
@@ -354,25 +354,25 @@ func (w releaseWrite) remove(ctx context.Context, git taskGit, progress *taskPro
 			}
 			return nil
 		}
-		if err := r.restore(ctx, git); err != nil {
-			return errors.Join(work.ErrTaskWorktreeChanged, err)
+		if err := r.restore(ctx, checkouts); err != nil {
+			return errors.Join(workspace.ErrTaskWorktreeChanged, err)
 		}
 	}
-	if err := r.requireClean(ctx, git); err != nil {
+	if err := r.requireClean(ctx, checkouts); err != nil {
 		return err
 	}
 	if err := progress.advance(w.Change.Started); err != nil {
 		return err
 	}
 	common := filepath.Dir(filepath.Dir(r.GitDirectory))
-	removeErr := git.RemoveWorktree(ctx, common, r.GitDirectory, r.Checkout, r.ExpectedHead)
+	removeErr := checkouts.RemoveWorktree(ctx, common, r.GitDirectory, r.Checkout, r.ExpectedHead)
 	if _, err := os.Lstat(r.GitDirectory); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	return errors.Join(work.ErrTaskWorktreeChanged, removeErr, r.restore(ctx, git))
+	return errors.Join(workspace.ErrTaskWorktreeChanged, removeErr, r.restore(ctx, checkouts))
 }
 
-func (r checkoutRemoval) requireClean(ctx context.Context, git taskGit) error {
+func (r checkoutRemoval) requireClean(ctx context.Context, checkouts taskGit) error {
 	if _, err := os.Lstat(r.Checkout); errors.Is(err, os.ErrNotExist) {
 		return nil
 	} else if err != nil {
@@ -380,14 +380,14 @@ func (r checkoutRemoval) requireClean(ctx context.Context, git taskGit) error {
 	}
 	id, err := directoryid.Of(r.Checkout)
 	if err != nil || id != r.WorkspaceID {
-		return work.ErrTaskWorktreeChanged
+		return workspace.ErrTaskWorktreeChanged
 	}
-	status, err := git.output(ctx, r.Checkout, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all")
+	status, err := checkouts.output(ctx, r.Checkout, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=all")
 	if err != nil {
-		return errors.Join(work.ErrTaskWorktreeChanged, err)
+		return errors.Join(workspace.ErrTaskWorktreeChanged, err)
 	}
 	if len(status) != 0 {
-		return work.ErrTaskWorktreeBusy
+		return workspace.ErrTaskWorktreeBusy
 	}
 	return nil
 }

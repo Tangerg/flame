@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -31,18 +31,18 @@ func selectionFromWire(value protocol.SessionModel) (flamemodel.Selection, error
 }
 
 func (h *handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.Page[protocol.ModelInfo], error) {
-	models, err := h.Models.ListModels(ctx, in.Provider)
+	listed, err := h.Models.ListModels(ctx, in.Provider)
 	if err != nil {
 		return nil, mapModelError(err)
 	}
 	selected := h.Sessions.DefaultModelSelection()
-	out := make([]protocol.ModelInfo, 0, len(models.Models))
+	out := make([]protocol.ModelInfo, 0, len(listed.Models))
 	search := strings.ToLower(in.Search)
-	for _, model := range models.Models {
+	for _, model := range listed.Models {
 		if search != "" && !strings.Contains(strings.ToLower(model.ID), search) && !strings.Contains(strings.ToLower(model.DisplayName), search) {
 			continue
 		}
-		presented := presentModel(in.Provider, model, models.Enabled)
+		presented := presentModel(in.Provider, model, listed.Enabled)
 		if !supports(presented.Capabilities, in.Capability) {
 			continue
 		}
@@ -68,7 +68,7 @@ func supports(c protocol.ModelCapabilities, capability string) bool {
 }
 
 func (h *handler) GetModelRole(ctx context.Context, in protocol.GetModelRoleRequest) (*protocol.RoleModel, error) {
-	setting, err := h.Models.Role(ctx, modelapp.RoleKind(in.Role))
+	setting, err := h.Models.Role(ctx, models.RoleKind(in.Role))
 	if err != nil {
 		return nil, mapModelError(err)
 	}
@@ -90,7 +90,7 @@ func (h *handler) commitModelRole(ctx context.Context, in protocol.RoleModel, ou
 	reply := atomicReply(outcome.complete, func(setting modelref.RoleSetting) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, presentModelRole(in.Role, setting))
 	})
-	err := h.Models.SetRole(ctx, modelapp.RoleKind(in.Role), next, reply)
+	err := h.Models.SetRole(ctx, models.RoleKind(in.Role), next, reply)
 	if unavailable := modelSelectionProblem(err); unavailable != nil {
 		return unavailable
 	}
@@ -108,12 +108,12 @@ func presentModelRole(kind protocol.ModelRole, setting modelref.RoleSetting) *pr
 // modelSelectionProblem says why the selected model cannot be used, if another
 // choice or a change to its provider helps.
 func modelSelectionProblem(err error) error {
-	refused, ok := errors.AsType[*modelapp.SelectionError](err)
+	refused, ok := errors.AsType[*models.SelectionError](err)
 	if !ok || refused.Reason() == "" {
 		return nil
 	}
 	kind := protocol.ErrModelUnavailable
-	if errors.Is(refused, plugin.ErrUnavailable) && !errors.Is(refused, modelapp.ErrProviderUnsupported) {
+	if errors.Is(refused, plugin.ErrUnavailable) && !errors.Is(refused, models.ErrProviderUnsupported) {
 		kind = protocol.ErrPluginUnavailable
 	}
 	return protocol.NewFailure(kind, refused.Reason(), err)
@@ -121,17 +121,17 @@ func modelSelectionProblem(err error) error {
 
 func mapModelError(err error) error {
 	switch {
-	case errors.Is(err, modelapp.ErrProviderChanged):
+	case errors.Is(err, models.ErrProviderChanged):
 		return protocol.ErrSourceChanged
 	case errors.Is(err, modelref.ErrRoleChanged):
 		return protocol.ErrVersionConflict
-	case errors.Is(err, modelapp.ErrUnknownRole):
+	case errors.Is(err, models.ErrUnknownRole):
 		return protocol.ErrInvalidParams
 	case errors.Is(err, plugin.ErrUnavailable):
 		return err
-	case errors.Is(err, modelapp.ErrModelDiscoveryFailed):
+	case errors.Is(err, models.ErrModelDiscoveryFailed):
 		return protocol.NewFailure(protocol.ErrCatalogUnavailable, "the provider could not supply a valid model catalog; check its configuration and availability", err)
-	case errors.Is(err, modelapp.ErrProviderUnsupported), errors.Is(err, modelapp.ErrProviderUpdateRequired),
+	case errors.Is(err, models.ErrProviderUnsupported), errors.Is(err, models.ErrProviderUpdateRequired),
 		errors.Is(err, modelprovider.ErrKeyRequired), errors.Is(err, modelprovider.ErrEndpointRequired), errors.Is(err, flamemodel.ErrEndpointOverride),
 		flamemodel.IsInvalid(err):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)

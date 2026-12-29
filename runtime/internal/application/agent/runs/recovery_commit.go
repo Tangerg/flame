@@ -4,10 +4,10 @@ import (
 	"iter"
 	"slices"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 type RecoveryCommit struct {
@@ -26,25 +26,25 @@ type preservedRecoveryTree struct {
 func (t preservedRecoveryTree) sessionID() identity.SessionID { return t.session }
 
 type LostTreeRecovery struct {
-	runs    []rundomain.Replacement
+	runs    []run.Replacement
 	items   []transcript.Replacement
 	closure recoveryConversationClosure
 }
 
 type recoveryConversationClosure struct {
 	previousCount int
-	messages      []corechat.Message
+	messages      []chat.Message
 }
 
 func (t LostTreeRecovery) sessionID() identity.SessionID { return t.Root().SessionID() }
 
 // Replacements follow the validated postorder so dependent Runs retire before
 // the root and cleanup uses the same root replacement that storage applies.
-func (t LostTreeRecovery) Root() rundomain.Run {
+func (t LostTreeRecovery) Root() run.Run {
 	return t.runs[len(t.runs)-1].State()
 }
 
-func (t LostTreeRecovery) RunReplacements() iter.Seq[rundomain.Replacement] {
+func (t LostTreeRecovery) RunReplacements() iter.Seq[run.Replacement] {
 	return slices.Values(t.runs)
 }
 
@@ -52,7 +52,7 @@ func (t LostTreeRecovery) ItemReplacements() iter.Seq[transcript.Replacement] {
 	return slices.Values(t.items)
 }
 
-func (t LostTreeRecovery) ConversationClosure() (int, []corechat.Message) {
+func (t LostTreeRecovery) ConversationClosure() (int, []chat.Message) {
 	return t.closure.previousCount, cloneCommitMessages(t.closure.messages)
 }
 

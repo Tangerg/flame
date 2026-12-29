@@ -2,7 +2,7 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -60,7 +60,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	return json.NewEncoder(os.Stdout).Encode(published)
+	return jsonv1.NewEncoder(os.Stdout).Encode(published)
 }
 
 // publish writes the module at commit:directory as the pseudo-version Go
@@ -98,7 +98,7 @@ func publish(repository, commit, directory, output string) (publication, error) 
 	if err := archiveModule(&archive, version, repository, strings.TrimSpace(string(tree))); err != nil {
 		return publication{}, err
 	}
-	info, err := json.Marshal(versionInfo{Version: version.Version, Time: moment.Format(time.RFC3339)})
+	info, err := jsonv1.Marshal(versionInfo{Version: version.Version, Time: moment.Format(time.RFC3339)})
 	if err != nil {
 		return publication{}, err
 	}

@@ -208,14 +208,14 @@ func (s unacknowledgedSteer) checkExpiredRecovery(t *testing.T, ctx context.Cont
 	want := s.receipt
 	want.Retired = retired
 	reopened := openTestWorkbench(t, s.directory)
-	runtime := &steerRecoveryConnection{Connection: connection}
+	recovering := &steerRecoveryConnection{Connection: connection}
 	saved, found := reopened.PendingSteer(sessionID)
 	if !found {
 		t.Fatal("unacknowledged steer was not saved")
 	}
-	accepted, err := runworkflow.ResumeSteer(ctx, runtime, saved)
-	if err != nil || accepted != want || runtime.dispatches != 0 {
-		t.Fatalf("recovered steer = %+v, %v; want %+v with no dispatch (got %d)", accepted, err, want, runtime.dispatches)
+	accepted, err := runworkflow.ResumeSteer(ctx, recovering, saved)
+	if err != nil || accepted != want || recovering.dispatches != 0 {
+		t.Fatalf("recovered steer = %+v, %v; want %+v with no dispatch (got %d)", accepted, err, want, recovering.dispatches)
 	}
 	reply := &workbench.SteerReply{UserItemID: accepted.UserItemID}
 	if accepted.Retired {

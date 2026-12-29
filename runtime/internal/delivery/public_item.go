@@ -166,10 +166,10 @@ func itemEvidenceDigest(item protocol.Item) (string, error) {
 		if value == nil {
 			return nil
 		}
-		copy := *value
-		copy.Ref = ""
-		copy.ExpiresAt = time.Time{}
-		return &copy
+		content := *value
+		content.Ref = ""
+		content.ExpiresAt = time.Time{}
+		return &content
 	}
 	blocks := func(parts []protocol.Block) []protocol.Block {
 		out := append([]protocol.Block(nil), parts...)

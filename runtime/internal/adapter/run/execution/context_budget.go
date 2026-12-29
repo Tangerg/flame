@@ -6,7 +6,7 @@ import (
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/content"
 )
@@ -17,7 +17,7 @@ type contextBudget struct {
 }
 
 func (b contextBudget) measure(ctx context.Context, request *chat.Request) (int64, error) {
-	estimate, err := model.EstimateRequestTokens(request)
+	estimate, err := flamemodel.EstimateRequestTokens(request)
 	if err != nil {
 		return 0, fmt.Errorf("execution: estimate context: %w", err)
 	}

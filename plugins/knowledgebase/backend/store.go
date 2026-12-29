@@ -12,10 +12,10 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
-type store struct{ db sqlite.Database }
+type store struct{ db framesqlite.Database }
 
 const visibleProject = `project IN ('', ?)`
 
@@ -26,7 +26,7 @@ func openStore(ctx context.Context, path string) (*store, error) {
 			id TEXT GENERATED ALWAYS AS (source ->> '$.content.id') STORED NOT NULL,
 			project TEXT GENERATED ALWAYS AS (coalesce(source ->> '$.content.project','')) STORED,
 			revision INTEGER GENERATED ALWAYS AS (source ->> '$.revision') STORED NOT NULL`
-	db, err := sqlite.OpenSchema(ctx, path, []string{
+	db, err := framesqlite.OpenSchema(ctx, path, []string{
 		pluginstorage.CommandsSchema,
 		`CREATE TABLE IF NOT EXISTS documents (
 			` + source + `,
@@ -51,7 +51,7 @@ func openStore(ctx context.Context, path string) (*store, error) {
 
 // read returns the zero Document when the library has none of this identity.
 func (s *store) read(ctx context.Context, id string) (document knowledge.Document, err error) {
-	err = s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err = s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		document, err = scanDocument(reader.QueryRowContext(ctx, `SELECT source FROM documents WHERE id=?`, id).Scan)
 		return err
 	})
@@ -80,7 +80,7 @@ func readVisible[T any](ctx context.Context, s *store, project, columns string, 
 		return nil, errInvalidProject
 	}
 	documents := make([]T, 0)
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		rows, err := reader.QueryContext(ctx, `SELECT `+columns+` FROM documents WHERE `+visibleProject+` ORDER BY id LIMIT ?`, project, knowledge.MaxDocuments+1)
 		if err != nil {
 			return err

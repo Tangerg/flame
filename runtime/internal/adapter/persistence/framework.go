@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -20,9 +20,9 @@ const flameOwner = "flame"
 func openFrameworkDatabase(ctx context.Context, path string, validateDirectory func() error) (*database, *InstallationStore, error) {
 	db := &database{validateDirectory: validateDirectory}
 	installations := newInstallationStore(newReleaseStore(db))
-	store, err := sqlite.Open(ctx, sqlite.Config{
+	store, err := framesqlite.Open(ctx, framesqlite.Config{
 		Path: path, Admission: framehost.NewAdmission(),
-		Owners: []sqlite.OwnerSchema{{
+		Owners: []framesqlite.OwnerSchema{{
 			ID: flameOwner, Statements: currentSchema(), References: referencedPluginReleases,
 			ProjectInstallation: installations.projectInstallation, ReclaimSettledOnCapacity: true,
 		}},
@@ -52,7 +52,7 @@ func (s *InstallationStore) Recover(ctx context.Context) ([]framehost.Installati
 	return records, nil
 }
 
-func referencedPluginReleases(ctx context.Context, reader sqlite.Reader, installation frame.InstallationID) ([]framevalue.Digest, error) {
+func referencedPluginReleases(ctx context.Context, reader framesqlite.Reader, installation frame.InstallationID) ([]framevalue.Digest, error) {
 	rows, err := reader.QueryContext(ctx, `SELECT digest FROM pending_plugin_release_references WHERE installation_id=? ORDER BY digest`, installation)
 	if err != nil {
 		return nil, err
@@ -73,7 +73,7 @@ func referencedPluginReleases(ctx context.Context, reader sqlite.Reader, install
 	return releases, rows.Err()
 }
 
-func (s *InstallationStore) projectInstallation(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) error {
+func (s *InstallationStore) projectInstallation(ctx context.Context, executor framesqlite.Executor, change framehost.InstallationChange) error {
 	intent, ok := change.Intent.(plugins.InstallationIntent)
 	if !ok {
 		return fmt.Errorf("sqlite: installation change carries %T instead of a Flame intent", change.Intent)
@@ -87,7 +87,7 @@ func (s *InstallationStore) projectInstallation(ctx context.Context, executor sq
 	})
 }
 
-func (s *InstallationStore) writeInstallationProjection(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange, intent plugins.InstallationIntent) ([]framevalue.Digest, error) {
+func (s *InstallationStore) writeInstallationProjection(ctx context.Context, executor framesqlite.Executor, change framehost.InstallationChange, intent plugins.InstallationIntent) ([]framevalue.Digest, error) {
 	if change.After == nil {
 		var staged sql.NullString
 		if err := executor.QueryRowContext(ctx, `DELETE FROM plugin_installations WHERE id=? AND version=? AND enabled=0 RETURNING staged_digest`, change.Before.ID, intent.ExpectedVersion).Scan(&staged); err != nil {

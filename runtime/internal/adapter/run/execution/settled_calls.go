@@ -114,7 +114,7 @@ func (i *interactionSession) toolInvocation(request scoperun.EffectRequest) (int
 		return interaction.ToolInvocation{}, false, nil
 	}
 	intent, err := interaction.DecodeDispatchIntent(request.Effect())
-	if _, tool := intent.(interaction.ToolCallIntent); err != nil || !tool {
+	if _, isTool := intent.(interaction.ToolCallIntent); err != nil || !isTool {
 		return interaction.ToolInvocation{}, false, err
 	}
 	invocation, err := interaction.ToolInvocationFromRequest(request)

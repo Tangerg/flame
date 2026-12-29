@@ -18,7 +18,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/frame/runtime/distribution"
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const pluginCLIProcess = "FLAME_TEST_PLUGIN_CLI"
@@ -64,9 +64,9 @@ func TestPluginArchiveAcquisition(t *testing.T) {
 	acquire := func(checksum, output string) ([]byte, error) {
 		return invoke("acquire", server.URL+"/release", "--sha256", checksum, "--output", output)
 	}
-	checksum := value.Hash(archive.Bytes()).String()
+	checksum := framevalue.Hash(archive.Bytes()).String()
 	destination := filepath.Join(local, "review.zip")
-	if output, err := acquire(value.Hash([]byte("another archive")).String(), destination); err == nil ||
+	if output, err := acquire(framevalue.Hash([]byte("another archive")).String(), destination); err == nil ||
 		!strings.Contains(string(output), "sha256 does not match") {
 		t.Fatalf("download with the wrong checksum: %v\n%s", err, output)
 	}

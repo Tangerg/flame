@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -38,16 +38,16 @@ func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.S
 		if err != nil {
 			return nil, errors.Join(authorizationFailure(descriptor, err), frame.ContextError(ctx))
 		}
-		if err := domaintool.ValidateCount(len(result) + 1); err != nil {
+		if err := tool.ValidateCount(len(result) + 1); err != nil {
 			return nil, fmt.Errorf("mcp: validate tools from server %q: %w", server, err)
 		}
 		_, name := executable.Identity()
-		ref, err := domaintool.MCP(server, name)
+		ref, err := tool.MCP(server, name)
 		if err != nil {
 			return nil, fmt.Errorf("mcp: validate tools from server %q: %w", server, err)
 		}
 		definition := executable.Definition()
-		if err := domaintool.ValidateDefinition(definition); err != nil {
+		if err := tool.ValidateDefinition(definition); err != nil {
 			return nil, fmt.Errorf("mcp: validate tools from server %q: %w", server, err)
 		}
 		declaration, err := framevalue.EncodeJSON(definition)
@@ -55,7 +55,7 @@ func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.S
 			return nil, fmt.Errorf("mcp: encode tool %q from server %q: %w", name, server, err)
 		}
 		result = append(result, listedTool{
-			Tool: executable, identity: domaintool.Identity{Ref: ref, Authority: authority}, declaration: declaration, instructions: instructions,
+			Tool: executable, identity: tool.Identity{Ref: ref, Authority: authority}, declaration: declaration, instructions: instructions,
 			server: captured, owner: owner, session: session,
 		})
 	}
@@ -65,7 +65,7 @@ func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.S
 // listedTool is a Tool as one session of its server listed it.
 type listedTool struct {
 	toolcontract.Tool
-	identity       domaintool.Identity
+	identity       tool.Identity
 	declaration    framevalue.JSON
 	instructions   string
 	server         mcpserver.Server

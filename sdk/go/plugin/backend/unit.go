@@ -8,7 +8,7 @@ import (
 	"io"
 	"maps"
 
-	"github.com/Tangerg/flame/sdk/go/client"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
@@ -34,7 +34,7 @@ type Setup struct {
 	// Installation, Runtime and Host are empty when the package is isolated.
 	Installation string
 	Release      string
-	Runtime      *client.Client
+	Runtime      *runtimeclient.Client
 	Host         frame.Service
 	Requirements map[string][]process.Import
 }
@@ -184,7 +184,7 @@ func backendSetup(setup process.Setup) (Setup, error) {
 		}
 	}
 	if len(host) == 1 {
-		value.Runtime, err = client.NewFrame(services)
+		value.Runtime, err = runtimeclient.NewFrame(services)
 		if err != nil {
 			return Setup{}, err
 		}

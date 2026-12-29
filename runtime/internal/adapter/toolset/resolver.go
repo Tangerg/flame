@@ -8,20 +8,20 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
-	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
+	builtinadapter "github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -34,13 +34,13 @@ type Resolver struct {
 	telemetry         oteltool.Middleware
 	skillSources      skillcatalog.Sources
 	skillsUserDir     string
-	skillUsage        builtin.SkillUsageRecorder
+	skillUsage        builtinadapter.SkillUsageRecorder
 	codeIntel         CodeIntelligence
 	readTracker       *readTracker
 	pathLocker        *keylock.Set
 	shell             []toolcontract.Tool
 	shellBackend      string
-	files             workspace.FileBrowser
+	files             workspaceadapter.FileBrowser
 	planAvailable     func(context.Context) (bool, error)
 	inPlanMode        func(context.Context) (bool, error)
 	proposalAvailable func(context.Context) (bool, error)
@@ -56,8 +56,8 @@ type Resolver struct {
 	pluginTools atomic.Pointer[[]sourcedTool]
 	mcpTools    atomic.Pointer[[]sourcedTool]
 
-	disabledTools func(context.Context) (map[domaintool.Ref]bool, error)
-	releaseTools  func(context.Context, plugin.Dependency) ([]backend.Tool, error)
+	disabledTools func(context.Context) (map[tool.Ref]bool, error)
+	releaseTools  func(context.Context, plugin.Dependency) ([]backendadapter.Tool, error)
 	serverTools   func(context.Context, mcpserver.Name, framevalue.Digest) ([]mcp.Tool, error)
 }
 
@@ -68,8 +68,8 @@ const (
 	audienceRoot
 )
 
-func (a audience) includes(group domaintool.Group) bool {
-	return a == audienceBoth || group == domaintool.GroupRoot
+func (a audience) includes(group tool.Group) bool {
+	return a == audienceBoth || group == tool.GroupRoot
 }
 
 type placement uint8
@@ -121,10 +121,10 @@ type resolverDeps struct {
 	ProposalAvailable func(context.Context) (bool, error)
 	SkillSources      skillcatalog.Sources
 	SkillsUserDir     string
-	SkillUsage        builtin.SkillUsageRecorder
+	SkillUsage        builtinadapter.SkillUsageRecorder
 	Shell             []toolcontract.Tool
 	ShellBackend      string
-	Files             workspace.FileBrowser
+	Files             workspaceadapter.FileBrowser
 	AskUser           toolcontract.Tool
 	EnterPlan         toolcontract.Tool
 	ExitPlan          toolcontract.Tool
@@ -137,8 +137,8 @@ type resolverDeps struct {
 	ProposeSkill      toolcontract.Tool
 	CodeIntel         CodeIntelligence
 	ReadTracker       *readTracker
-	DisabledTools     func(context.Context) (map[domaintool.Ref]bool, error)
-	ReleaseTools      func(context.Context, plugin.Dependency) ([]backend.Tool, error)
+	DisabledTools     func(context.Context) (map[tool.Ref]bool, error)
+	ReleaseTools      func(context.Context, plugin.Dependency) ([]backendadapter.Tool, error)
 	ServerTools       func(context.Context, mcpserver.Name, framevalue.Digest) ([]mcp.Tool, error)
 
 	CodingWorkspaceTools bool
@@ -201,7 +201,7 @@ func newResolver(d resolverDeps) (*Resolver, error) {
 	return resolver, nil
 }
 
-func (r *Resolver) appendStatic(ctx context.Context, into *manifestBuilder, at placement, group domaintool.Group) {
+func (r *Resolver) appendStatic(ctx context.Context, into *manifestBuilder, at placement, group tool.Group) {
 	for _, spec := range r.staticSpecs {
 		if spec.placement != at || !spec.audience.includes(group) || !spec.availability.admits(ctx, into.workflows) {
 			continue
@@ -214,10 +214,10 @@ func (r *Resolver) appendStatic(ctx context.Context, into *manifestBuilder, at p
 	}
 }
 
-func (r *Resolver) UseCreateGoalTool(tool toolcontract.Tool) {
+func (r *Resolver) UseCreateGoalTool(createGoal toolcontract.Tool) {
 	r.lateMu.Lock()
 	defer r.lateMu.Unlock()
-	r.createGoal = tool
+	r.createGoal = createGoal
 }
 
 func (r *Resolver) createGoalTool() toolcontract.Tool {
@@ -237,7 +237,7 @@ func (r *Resolver) ForgetWorkspace(root string) {
 	r.readTracker.forgetWorkspace(root)
 }
 
-func (r *Resolver) Manifest(ctx context.Context, group domaintool.Group, retained *Retained, restrictions *domaintool.Restrictions) (Manifest, error) {
+func (r *Resolver) Manifest(ctx context.Context, group tool.Group, retained *Retained, restrictions *tool.Restrictions) (Manifest, error) {
 	if err := retained.validate(); err != nil {
 		return Manifest{}, err
 	}
@@ -255,12 +255,12 @@ func (r *Resolver) Manifest(ctx context.Context, group domaintool.Group, retaine
 	return manifest, nil
 }
 
-func (r *Resolver) workflowOffers(ctx context.Context, restrictions *domaintool.Restrictions, createGoal toolcontract.Tool, retained *Retained) (workflowOffers, error) {
+func (r *Resolver) workflowOffers(ctx context.Context, restrictions *tool.Restrictions, createGoal toolcontract.Tool, retained *Retained) (workflowOffers, error) {
 	if retained != nil {
 		return retained.Workflows, nil
 	}
 	var offers workflowOffers
-	if restrictions == nil || restrictions.Allows(builtincontract.SetPlan) {
+	if restrictions == nil || restrictions.Allows(builtin.SetPlan) {
 		available, err := r.planAvailable(ctx)
 		if err != nil {
 			return workflowOffers{}, err
@@ -275,7 +275,7 @@ func (r *Resolver) workflowOffers(ctx context.Context, restrictions *domaintool.
 		}
 		offers.UnplannedExit = inPlanMode
 	}
-	if restrictions == nil || restrictions.Allows(builtincontract.ProposeSkill) {
+	if restrictions == nil || restrictions.Allows(builtin.ProposeSkill) {
 		available, err := r.proposalAvailable(ctx)
 		if err != nil {
 			return workflowOffers{}, err
@@ -292,7 +292,7 @@ func (r *Resolver) workflowOffers(ctx context.Context, restrictions *domaintool.
 	return offers, nil
 }
 
-func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained *Retained, restrictions *domaintool.Restrictions) (_ manifestBuilder, err error) {
+func (r *Resolver) resolve(ctx context.Context, group tool.Group, retained *Retained, restrictions *tool.Restrictions) (_ manifestBuilder, err error) {
 	if !group.Valid() {
 		return manifestBuilder{}, fmt.Errorf("toolset: unsupported Tool group %q", group)
 	}
@@ -302,7 +302,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	}
 	var createGoal toolcontract.Tool
 	var offers workflowOffers
-	if group == domaintool.GroupRoot {
+	if group == tool.GroupRoot {
 		if restrictions == nil {
 			createGoal = r.createGoalTool()
 		}
@@ -329,7 +329,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	}
 	if restrictions != nil {
 		offer := func(candidate toolcontract.Tool) {
-			if candidate != nil && restrictions.Allows(builtincontract.Name(candidate.Definition().Name)) {
+			if candidate != nil && restrictions.Allows(builtin.Name(candidate.Definition().Name)) {
 				tools.direct(candidate)
 			}
 		}
@@ -377,7 +377,7 @@ func (r *Resolver) resolve(ctx context.Context, group domaintool.Group, retained
 	r.appendStatic(ctx, &tools, afterSkill, group)
 	tools.direct(tools.script.Tool)
 	r.appendStatic(ctx, &tools, interactionTail, group)
-	if group == domaintool.GroupRoot {
+	if group == tool.GroupRoot {
 		if tools.workflows.CreateGoal {
 			tools.direct(createGoal)
 		}
@@ -410,7 +410,7 @@ func (r *Resolver) resolveSkillTools(ctx context.Context, cwd session.Workspace,
 	if retained != nil {
 		kept = &retained.Skills
 	}
-	readers, err := builtin.BuildReaders(ctx, cwd, r.skillsUserDir, r.skillUsage, r.skillSources, kept)
+	readers, err := builtinadapter.BuildReaders(ctx, cwd, r.skillsUserDir, r.skillUsage, r.skillSources, kept)
 	if err != nil {
 		return fmt.Errorf("toolset: resolve skill tools: %w", err)
 	}
@@ -419,8 +419,8 @@ func (r *Resolver) resolveSkillTools(ctx context.Context, cwd session.Workspace,
 		if err != nil {
 			return err
 		}
-		switch builtincontract.Name(described.Definition().Name) {
-		case builtincontract.LoadSkill, builtincontract.ReadSkillResource:
+		switch builtin.Name(described.Definition().Name) {
+		case builtin.LoadSkill, builtin.ReadSkillResource:
 			tools.direct(described)
 		default:
 			tools.deferTools(described)

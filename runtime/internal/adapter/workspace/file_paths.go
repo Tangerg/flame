@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/repository"
@@ -20,21 +20,21 @@ import (
 
 // ListPaths names the files below a directory. A folder that cannot be opened
 // has none to offer, but does not hide those beside it.
-func (b FileBrowser) ListPaths(ctx context.Context, root session.Workspace, directory string) (_ workspaceapp.FileNames, err error) {
+func (b FileBrowser) ListPaths(ctx context.Context, root session.Workspace, directory string) (_ workspace.FileNames, err error) {
 	handle, err := openBoundRoot(root)
 	if err != nil {
-		return workspaceapp.FileNames{}, fmt.Errorf("open listing root: %w", err)
+		return workspace.FileNames{}, fmt.Errorf("open listing root: %w", err)
 	}
 	listing := pathListing{
 		root: root, git: b.repository(ctx), directories: &directoryTrail{root: handle},
-		FileNames: workspaceapp.FileNames{Paths: []string{}}, repositories: []string{directory},
+		FileNames: workspace.FileNames{Paths: []string{}}, repositories: []string{directory},
 	}
 	defer func() { err = errors.Join(err, listing.directories.Close()) }()
 	for len(listing.repositories) > 0 && !listing.Truncated {
 		next := listing.repositories[0]
 		listing.repositories = listing.repositories[1:]
 		if err := listing.add(ctx, next); err != nil && (next == directory || !outOfReach(err)) {
-			return workspaceapp.FileNames{}, err
+			return workspace.FileNames{}, err
 		}
 	}
 	slices.Sort(listing.Paths)
@@ -44,7 +44,7 @@ func (b FileBrowser) ListPaths(ctx context.Context, root session.Workspace, dire
 // pathListing collects names. Git leaves a repository inside another folder to
 // itself, so each one is asked for its own.
 type pathListing struct {
-	workspaceapp.FileNames
+	workspace.FileNames
 	root         session.Workspace
 	git          git.Workspace
 	directories  *directoryTrail
@@ -52,7 +52,7 @@ type pathListing struct {
 }
 
 func outOfReach(err error) bool {
-	return errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, workspaceapp.ErrWorkspaceChanged)
+	return errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, workspace.ErrWorkspaceChanged)
 }
 
 func (l *pathListing) add(ctx context.Context, directory string) error {
@@ -61,7 +61,7 @@ func (l *pathListing) add(ctx context.Context, directory string) error {
 		return err
 	}
 	if !scope.directory {
-		return workspaceapp.ErrNotDirectory
+		return workspace.ErrNotDirectory
 	}
 	if insideGitMetadata(scope.physical) {
 		return nil

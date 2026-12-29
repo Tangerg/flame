@@ -5,7 +5,7 @@ import (
 	"os"
 
 	"github.com/Tangerg/flame/plugins/feedback/backend/observation"
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 )
 
@@ -14,5 +14,5 @@ func main() {
 		fmt.Printf("export const ratings = { positive: %q, negative: %q } as const;\n", observation.Positive, observation.Negative)
 		return
 	}
-	plugincontract.Publish(plugin.FeedbackContract)
+	plugincontract.Publish(pluginsdk.FeedbackContract)
 }

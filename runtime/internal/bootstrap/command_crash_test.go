@@ -240,7 +240,7 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clear := protocol.RoleModel{Role: protocol.RoleUtility, Version: first.Version}
+	clearing := protocol.RoleModel{Role: protocol.RoleUtility, Version: first.Version}
 	const key = "clear-original-utility-role"
 	expectRole := func(want *protocol.RoleModel) {
 		t.Helper()
@@ -251,13 +251,13 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 		}
 	}
 	allowReceipt := refuseCommandReceipt(t, home)
-	result, err := writeModelRole(ctx, endpoint, clear, key)
+	result, err := writeModelRole(ctx, endpoint, clearing, key)
 	allowReceipt()
 	if result != nil || err == nil {
 		t.Fatalf("clear utility role with a refused receipt = %+v, %v", result, err)
 	}
 	expectRole(first)
-	cleared, err := writeModelRole(ctx, endpoint, clear, key)
+	cleared, err := writeModelRole(ctx, endpoint, clearing, key)
 	if err != nil || cleared == nil || cleared.Model != nil || cleared.Version == first.Version {
 		t.Fatalf("original clear command = %+v, %v", cleared, err)
 	}
@@ -266,10 +266,10 @@ func TestUtilityRolePublishesOnlyCommittedChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := writeModelRole(ctx, endpoint, clear, "stale-clear-utility-role"); !errors.Is(err, protocol.ErrVersionConflict) {
+	if _, err := writeModelRole(ctx, endpoint, clearing, "stale-clear-utility-role"); !errors.Is(err, protocol.ErrVersionConflict) {
 		t.Fatalf("old version cleared a reselected model: %v", err)
 	}
-	if result, err := writeModelRole(ctx, endpoint, clear, key); err != nil || result == nil || *result != *cleared {
+	if result, err := writeModelRole(ctx, endpoint, clearing, key); err != nil || result == nil || *result != *cleared {
 		t.Fatalf("replayed clear command = %+v, %v", result, err)
 	}
 	expectRole(latest)

@@ -11,18 +11,18 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
 type modelDispatch struct {
-	stream corechat.Streamer
+	stream chat.Streamer
 	source modelCallSource
 	callID string
 	member runs.ExecutorMember
@@ -56,15 +56,15 @@ func (i *interactionModel) admit(ctx context.Context) (context.Context, modelDis
 
 func (i *interactionModel) Stream(
 	ctx context.Context,
-	sent *corechat.Request,
-) iter.Seq2[*corechat.ResponseDelta, error] {
-	return func(yield func(*corechat.ResponseDelta, error) bool) {
+	sent *chat.Request,
+) iter.Seq2[*chat.ResponseDelta, error] {
+	return func(yield func(*chat.ResponseDelta, error) bool) {
 		callCtx, dispatch, err := i.admit(ctx)
 		if err != nil {
 			yield(nil, err)
 			return
 		}
-		var answer corechat.ResponseAccumulator
+		var answer chat.ResponseAccumulator
 		sequence := dispatch.stream.Stream(callCtx, sent)
 		if sequence == nil {
 			yield(nil, i.finishFailedCall(callCtx, dispatch, runs.ModelObservation{},
@@ -163,7 +163,7 @@ func (i *interactionModel) begin(
 		return modelDispatch{}, err
 	}
 	if selected.Source() != prepared.Source {
-		return modelDispatch{}, modeladapter.SelectionFailure(selected.Selection(), modelapp.ErrProviderChanged)
+		return modelDispatch{}, modeladapter.SelectionFailure(selected.Selection(), models.ErrProviderChanged)
 	}
 	callID, err := modelInvocationID(invocation)
 	if err != nil {
@@ -200,7 +200,7 @@ func (i *interactionModel) begin(
 	return dispatch, nil
 }
 
-func (i *interactionModel) complete(ctx context.Context, dispatch modelDispatch, response *corechat.Response) error {
+func (i *interactionModel) complete(ctx context.Context, dispatch modelDispatch, response *chat.Response) error {
 	// Agent owns Delta validation, ordering, buffering, and listener observation. Wait on its
 	// ordering barrier before committing the authoritative full response so an
 	// accepted stream increment can never reopen an Item after completion.

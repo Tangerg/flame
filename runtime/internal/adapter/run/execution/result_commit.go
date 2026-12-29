@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -209,7 +209,7 @@ func (i *interactionSession) settledStart(call settledCall, member runs.Executor
 		}
 	}
 	if len(deployments.delegates) > 0 && proposed.Name == delegateToolName {
-		start.Tool, start.Title, start.Effect = delegateTool, builtincontract.DelegateTask.Title(), toolcontract.EffectSafe
+		start.Tool, start.Title, start.Effect = delegateTool, builtin.DelegateTask.Title(), toolcontract.EffectSafe
 	}
 	return start, nil, nil
 }

@@ -6,57 +6,57 @@ import (
 	"fmt"
 	"slices"
 
-	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
 )
 
-func sortRunsParentFirst(runs []HistoryRun) {
-	byID := make(map[identity.RunID]rundomain.Run, len(runs))
-	for _, run := range runs {
-		byID[run.ID()] = run.Run
+func sortRunsParentFirst(history []HistoryRun) {
+	byID := make(map[identity.RunID]run.Run, len(history))
+	for _, r := range history {
+		byID[r.ID()] = r.Run
 	}
-	depths := make(map[identity.RunID]int, len(runs))
-	var depth func(rundomain.Run) int
-	depth = func(run rundomain.Run) int {
-		if known, ok := depths[run.ID()]; ok {
+	depths := make(map[identity.RunID]int, len(history))
+	var depth func(run.Run) int
+	depth = func(r run.Run) int {
+		if known, ok := depths[r.ID()]; ok {
 			return known
 		}
-		if run.Lineage().IsRoot() {
-			depths[run.ID()] = 0
+		if r.Lineage().IsRoot() {
+			depths[r.ID()] = 0
 			return 0
 		}
-		value := depth(byID[run.Lineage().ParentRunID()]) + 1
-		depths[run.ID()] = value
+		value := depth(byID[r.Lineage().ParentRunID()]) + 1
+		depths[r.ID()] = value
 		return value
 	}
-	slices.SortStableFunc(runs, func(left, right HistoryRun) int {
+	slices.SortStableFunc(history, func(left, right HistoryRun) int {
 		return cmp.Compare(depth(left.Run), depth(right.Run))
 	})
 }
 
 type TerminalPlan struct {
-	runs             []rundomain.Replacement
+	runs             []run.Replacement
 	items            []transcript.Replacement
 	messages         []chat.Message
-	checkpointRootID runsapp.MemberID
+	checkpointRootID runs.MemberID
 }
 
 func newTerminalPlan(
-	runs []rundomain.Replacement,
+	replacements []run.Replacement,
 	items []transcript.Replacement,
 	messages []chat.Message,
 	checkpointRootID string,
 ) (TerminalPlan, error) {
-	checkpointRoot, err := runsapp.ParseMember(checkpointRootID)
+	checkpointRoot, err := runs.ParseMember(checkpointRootID)
 	if err != nil {
 		return TerminalPlan{}, fmt.Errorf("sessions: terminal plan checkpoint root: %w", err)
 	}
 	terminal := TerminalPlan{
-		runs:             slices.Clone(runs),
+		runs:             slices.Clone(replacements),
 		items:            slices.Clone(items),
 		messages:         cloneSnapshotMessages(messages),
 		checkpointRootID: checkpointRoot,
@@ -67,15 +67,15 @@ func newTerminalPlan(
 	return terminal, nil
 }
 
-func (t TerminalPlan) RootRun() (rundomain.Run, bool) {
+func (t TerminalPlan) RootRun() (run.Run, bool) {
 	if len(t.runs) == 0 {
-		return rundomain.Run{}, false
+		return run.Run{}, false
 	}
 	root := t.runs[len(t.runs)-1].State()
 	return root, root.Lineage().IsRoot()
 }
 
-func (t TerminalPlan) Runs() []rundomain.Replacement { return slices.Clone(t.runs) }
+func (t TerminalPlan) Runs() []run.Replacement { return slices.Clone(t.runs) }
 
 func (t TerminalPlan) Items() []transcript.Replacement { return slices.Clone(t.items) }
 
@@ -112,30 +112,30 @@ func (t TerminalPlan) validate() error {
 	return nil
 }
 
-func (t TerminalPlan) validateRuns(root rundomain.Run) (map[identity.RunID]struct{}, error) {
+func (t TerminalPlan) validateRuns(root run.Run) (map[identity.RunID]struct{}, error) {
 	rootOutcome, rootTerminal := root.Outcome()
-	members := make([]rundomain.TreeMember, 0, len(t.runs))
+	members := make([]run.TreeMember, 0, len(t.runs))
 	ownedRuns := make(map[identity.RunID]struct{}, len(t.runs))
 	actualOrder := make([]identity.RunID, 0, len(t.runs))
 	for index, replacement := range t.runs {
 		if err := validateTerminalRunReplacement(replacement); err != nil {
 			return nil, fmt.Errorf("sessions: terminal plan Run[%d]: %w", index, err)
 		}
-		run := replacement.State()
-		if run.SessionID() != root.SessionID() {
-			return nil, fmt.Errorf("sessions: terminal plan Run %q belongs to Session %q, want %q", run.ID(), run.SessionID(), root.SessionID())
+		settled := replacement.State()
+		if settled.SessionID() != root.SessionID() {
+			return nil, fmt.Errorf("sessions: terminal plan Run %q belongs to Session %q, want %q", settled.ID(), settled.SessionID(), root.SessionID())
 		}
-		if outcome, terminal := run.Outcome(); !terminal || !rootTerminal || outcome != rootOutcome {
-			return nil, fmt.Errorf("sessions: terminal plan Run %q has a different terminal outcome", run.ID())
+		if outcome, terminal := settled.Outcome(); !terminal || !rootTerminal || outcome != rootOutcome {
+			return nil, fmt.Errorf("sessions: terminal plan Run %q has a different terminal outcome", settled.ID())
 		}
-		if _, duplicate := ownedRuns[run.ID()]; duplicate {
-			return nil, fmt.Errorf("sessions: terminal plan repeats Run %q", run.ID())
+		if _, duplicate := ownedRuns[settled.ID()]; duplicate {
+			return nil, fmt.Errorf("sessions: terminal plan repeats Run %q", settled.ID())
 		}
-		ownedRuns[run.ID()] = struct{}{}
-		actualOrder = append(actualOrder, run.ID())
-		members = append(members, rundomain.TreeMember{RunID: run.ID(), Lineage: run.Lineage()})
+		ownedRuns[settled.ID()] = struct{}{}
+		actualOrder = append(actualOrder, settled.ID())
+		members = append(members, run.TreeMember{RunID: settled.ID(), Lineage: settled.Lineage()})
 	}
-	tree, err := rundomain.NewTree(root.ID(), members)
+	tree, err := run.NewTree(root.ID(), members)
 	if err != nil {
 		return nil, fmt.Errorf("sessions: terminal plan Run tree: %w", err)
 	}
@@ -145,7 +145,7 @@ func (t TerminalPlan) validateRuns(root rundomain.Run) (map[identity.RunID]struc
 	return ownedRuns, nil
 }
 
-func validateTerminalRunReplacement(replacement rundomain.Replacement) error {
+func validateTerminalRunReplacement(replacement run.Replacement) error {
 	if err := replacement.Validate(); err != nil {
 		return err
 	}

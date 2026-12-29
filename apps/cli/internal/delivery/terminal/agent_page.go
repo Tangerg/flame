@@ -121,7 +121,7 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 			agents.Scroll().Reveal(agents.Selected(), agents.Selected())
 		}
 	}
-	input := image.Rect(page.Min.X, inputTop, page.Max.X, inputTop+inputRows)
+	inputArea := image.Rect(page.Min.X, inputTop, page.Max.X, inputTop+inputRows)
 	prompts := replyPrompts
 	switch {
 	case d.target.workspace != "":
@@ -129,7 +129,7 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	case d.target == (agentTarget{}):
 		prompts = []string{"Select an agent to reply", "Select an agent", "No agent"}
 	}
-	d.editor.reflowDraft(s.agentEditorArea(input.Size()).Size(), d.theme.Glyphs, prompts)
+	d.editor.reflowDraft(s.agentEditorArea(inputArea.Size()).Size(), d.theme.Glyphs, prompts)
 	var hints image.Rectangle
 	if s.group.Element().FocusedWithin() {
 		hints = row(page.Max.Y-1, min(hintRows, 1))
@@ -137,7 +137,7 @@ func (s *sessionCenterPane) prepareDashboard(space image.Point) {
 	d.areas = []image.Rectangle{
 		row(page.Min.Y, min(headerRows, 1)),
 		dashboardListIndex: list,
-		preview, row(inputTop-noticeRows, noticeRows), input, hints,
+		preview, row(inputTop-noticeRows, noticeRows), inputArea, hints,
 		d.completion.area(image.Rect(page.Min.X, page.Min.Y+headerRows, page.Max.X, inputTop)),
 	}
 }

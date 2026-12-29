@@ -19,7 +19,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/invocation"
+	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
 const acceptedCrashMCPEnv = "FLAME_TEST_ACCEPTED_MCP_URL"
@@ -362,7 +362,7 @@ func holdRecoveryReply(model chat.Model) (chat.Model, <-chan struct{}, func()) {
 			select {
 			case <-release:
 			case <-ctx.Done():
-				return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: context.Cause(ctx)}
+				return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: context.Cause(ctx)}
 			}
 		}
 		return model.Call(ctx, request)

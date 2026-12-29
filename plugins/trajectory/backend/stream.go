@@ -7,43 +7,43 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-func renderMarkdown(ctx context.Context, host frame.Service, id plugin.DocumentIdentity, send frame.Send[string]) (plugin.DocumentIdentity, error) {
-	method, err := plugin.ReadDocumentRangeMethod()
+func renderMarkdown(ctx context.Context, host frame.Service, id pluginsdk.DocumentIdentity, send frame.Send[string]) (pluginsdk.DocumentIdentity, error) {
+	method, err := pluginsdk.ReadDocumentRangeMethod()
 	if err != nil {
-		return plugin.DocumentIdentity{}, err
+		return pluginsdk.DocumentIdentity{}, err
 	}
-	source, err := readSessionSnapshot(ctx, id, func(r plugin.DocumentRange) (string, error) { return method.Query(ctx, host, r) })
+	source, err := readSessionSnapshot(ctx, id, func(r pluginsdk.DocumentRange) (string, error) { return method.Query(ctx, host, r) })
 	if err != nil {
-		return plugin.DocumentIdentity{}, err
+		return pluginsdk.DocumentIdentity{}, err
 	}
 	body, err := renderSessionMarkdown(source)
 	if err != nil {
-		return plugin.DocumentIdentity{}, err
+		return pluginsdk.DocumentIdentity{}, err
 	}
-	result := plugin.IdentifyDocument([]byte(body))
+	result := pluginsdk.IdentifyDocument([]byte(body))
 	if err = result.Validate(); err != nil {
-		return plugin.DocumentIdentity{}, err
+		return pluginsdk.DocumentIdentity{}, err
 	}
 	for len(body) > 0 {
-		count := min(len(body), plugin.SessionDocumentChunkBytes)
+		count := min(len(body), pluginsdk.SessionDocumentChunkBytes)
 		for count < len(body) && !utf8.RuneStart(body[count]) {
 			count--
 		}
 		if err := send(ctx, body[:count]); err != nil {
-			return plugin.DocumentIdentity{}, err
+			return pluginsdk.DocumentIdentity{}, err
 		}
 		body = body[count:]
 	}
 	return result, nil
 }
 
-func readSessionSnapshot(ctx context.Context, id plugin.DocumentIdentity, read func(plugin.DocumentRange) (string, error)) (protocol.Archive, error) {
+func readSessionSnapshot(ctx context.Context, id pluginsdk.DocumentIdentity, read func(pluginsdk.DocumentRange) (string, error)) (protocol.Archive, error) {
 	var archive protocol.Archive
 	if err := id.Validate(); err != nil {
 		return archive, err
@@ -53,7 +53,7 @@ func readSessionSnapshot(ctx context.Context, id plugin.DocumentIdentity, read f
 		if err := ctx.Err(); err != nil {
 			return archive, err
 		}
-		encoded, err := read(plugin.DocumentRange{Digest: id.Digest, Offset: int64(len(body))})
+		encoded, err := read(pluginsdk.DocumentRange{Digest: id.Digest, Offset: int64(len(body))})
 		if err != nil {
 			return archive, err
 		}
@@ -61,12 +61,12 @@ func readSessionSnapshot(ctx context.Context, id plugin.DocumentIdentity, read f
 		if err != nil {
 			return archive, err
 		}
-		if int64(len(chunk)) != min(int64(plugin.SessionDocumentChunkBytes), id.Bytes-int64(len(body))) {
+		if int64(len(chunk)) != min(int64(pluginsdk.SessionDocumentChunkBytes), id.Bytes-int64(len(body))) {
 			return archive, errors.New("trajectory: incomplete snapshot range")
 		}
 		body = append(body, chunk...)
 	}
-	if plugin.IdentifyDocument(body) != id {
+	if pluginsdk.IdentifyDocument(body) != id {
 		return archive, errors.New("trajectory: original snapshot digest mismatch")
 	}
 	if err := protocol.DecodeWire(body, &archive); err != nil {

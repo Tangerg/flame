@@ -9,12 +9,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type ToolResultPublications interface {
-	UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]corechat.ToolResult, error)
+	UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]chat.ToolResult, error)
 }
 
 // TerminalConversation answers every call the end of its Run left open. A call
@@ -24,16 +24,16 @@ func TerminalConversation(
 	ctx context.Context,
 	publications ToolResultPublications,
 	sessionID identity.SessionID, runID identity.RunID,
-	messages []corechat.Message,
+	messages []chat.Message,
 	ending run.Ending,
 	unanswered map[string]tool.Failure,
-) ([]corechat.Message, error) {
+) ([]chat.Message, error) {
 	open, results, err := openToolRound(ctx, publications, sessionID, runID, messages)
 	if err != nil {
 		return nil, err
 	}
 	for _, call := range open.Unanswered(results) {
-		results = append(results, corechat.ToolResult{
+		results = append(results, chat.ToolResult{
 			ID: call.ID, Name: call.Name, Output: toolcontract.NewTextOutput(unansweredReply(ending, unanswered[call.ID])), IsError: true,
 		})
 	}
@@ -46,8 +46,8 @@ func SettledToolRound(
 	ctx context.Context,
 	publications ToolResultPublications,
 	sessionID identity.SessionID, runID identity.RunID,
-	messages []corechat.Message,
-) ([]corechat.Message, error) {
+	messages []chat.Message,
+) ([]chat.Message, error) {
 	open, results, err := openToolRound(ctx, publications, sessionID, runID, messages)
 	if err != nil || len(open.Unanswered(results)) > 0 {
 		return nil, err
@@ -59,8 +59,8 @@ func openToolRound(
 	ctx context.Context,
 	publications ToolResultPublications,
 	sessionID identity.SessionID, runID identity.RunID,
-	messages []corechat.Message,
-) (*conversation.OpenToolCalls, []corechat.ToolResult, error) {
+	messages []chat.Message,
+) (*conversation.OpenToolCalls, []chat.ToolResult, error) {
 	open, err := conversation.FindOpenToolCalls(messages)
 	if err != nil || open.Empty() {
 		return open, nil, err

@@ -50,14 +50,14 @@ func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response,
 		defer close(notifications)
 		defer recoverStreamSourceDefect(ctx)
 		for notification := range events {
-			delivery := delivered{notification: notification, written: make(chan struct{})}
+			next := delivered{notification: notification, written: make(chan struct{})}
 			select {
-			case notifications <- delivery:
+			case notifications <- next:
 			case <-ctx.Done():
 				return
 			}
 			select {
-			case <-delivery.written:
+			case <-next.written:
 			case <-ctx.Done():
 				return
 			}
@@ -73,15 +73,15 @@ func serveStream(w http.ResponseWriter, r *http.Request, resp *jsonrpc.Response,
 
 	for {
 		select {
-		case delivery, ok := <-notifications:
+		case next, ok := <-notifications:
 			if !ok {
 				return
 			}
 			setWriteDeadline()
-			if err := writeSSEMessage(sw, delivery.notification); err != nil {
+			if err := writeSSEMessage(sw, next.notification); err != nil {
 				return
 			}
-			close(delivery.written)
+			close(next.written)
 		case <-ticker.C:
 			setWriteDeadline()
 			if err := sw.WriteComment("heartbeat"); err != nil {

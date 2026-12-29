@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/codeintel"
@@ -31,7 +31,7 @@ func (c *CommandCalls) AcquireCodeIntelligence(ctx context.Context) (toolset.Cod
 type codeIntelligenceUse struct {
 	ctx     context.Context
 	source  plugin.ContributionSource
-	session *backend.Lease
+	session *backendadapter.Lease
 }
 
 func (u *codeIntelligenceUse) Format(document codeintel.Document) (codeintel.Transformation, error) {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
@@ -77,10 +77,10 @@ func (i *idempotencyStore) InspectCommand(ctx context.Context, key string) (oper
 	})
 }
 
-func (i *idempotencyStore) cancelTarget(ctx context.Context, id string) (rundomain.Run, error) {
+func (i *idempotencyStore) cancelTarget(ctx context.Context, id string) (run.Run, error) {
 	runID, err := identity.ParseRun(id)
 	if err != nil {
-		return rundomain.Run{}, err
+		return run.Run{}, err
 	}
 	target, found, err := newRunStore(i.db).Run(ctx, runID)
 	if err == nil && !found {

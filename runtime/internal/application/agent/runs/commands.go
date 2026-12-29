@@ -22,7 +22,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/media"
 )
 
@@ -95,7 +95,7 @@ type StartCommand struct {
 	Basis             *OpeningBasis
 	Actor             *operation.Actor
 	ModelSelection    flamemodel.Selection
-	Options           *corechat.Options
+	Options           *chat.Options
 	Capabilities      run.Capabilities
 	MaxModelCalls     int64
 	Input             []transcript.ContentBlock
@@ -135,45 +135,45 @@ func renderReference(block transcript.ContentBlock) string {
 	return "[Reference attached by the user: " + strconv.Quote(block.Label) + "]\n" + block.Text + "\n[End reference]"
 }
 
-func MaterializeUserMessage(input []transcript.ContentBlock) (corechat.Message, error) {
-	parts := make([]corechat.Part, 0, len(input))
+func MaterializeUserMessage(input []transcript.ContentBlock) (chat.Message, error) {
+	parts := make([]chat.Part, 0, len(input))
 	for index, block := range input {
 		if err := block.ValidateUserInput(); err != nil {
-			return corechat.Message{}, invalidInputContent(index, err)
+			return chat.Message{}, invalidInputContent(index, err)
 		}
 		switch block.Kind {
 		case transcript.TextContent:
-			parts = append(parts, corechat.NewTextPart(block.Text))
+			parts = append(parts, chat.NewTextPart(block.Text))
 			continue
 		case transcript.AttachmentContent:
 			if flamemodel.IsTextAttachment(block.MediaType) {
 				if !utf8.Valid(block.Bytes) || bytes.IndexByte(block.Bytes, 0) >= 0 {
-					return corechat.Message{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: "text attachment must be UTF-8 without NUL", Cause: ErrUnsupportedMedia}
+					return chat.Message{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: "text attachment must be UTF-8 without NUL", Cause: ErrUnsupportedMedia}
 				}
 				text := "--- attached file: " + strconv.Quote(cmp.Or(block.DisplayLabel(), block.Name)) + " ---\n" + string(block.Bytes) + "\n--- end attached file ---"
-				parts = append(parts, corechat.NewTextPart(text))
+				parts = append(parts, chat.NewTextPart(text))
 				continue
 			}
 		case transcript.ReferenceContent:
-			parts = append(parts, corechat.NewTextPart(renderReference(block)))
+			parts = append(parts, chat.NewTextPart(renderReference(block)))
 			continue
 		}
 		file, err := media.NewBytes(block.MediaType, block.Bytes)
 		if err != nil {
-			return corechat.Message{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: err.Error(), Cause: ErrUnsupportedMedia}
+			return chat.Message{}, &InputBlockError{Index: index, Field: transcript.ContentBytesField, Detail: err.Error(), Cause: ErrUnsupportedMedia}
 		}
 		file.Name = block.Name
 		if block.Label != "" {
-			parts = append(parts, corechat.NewTextPart(block.Label))
+			parts = append(parts, chat.NewTextPart(block.Label))
 		}
-		parts = append(parts, corechat.NewMediaPart(file))
+		parts = append(parts, chat.NewMediaPart(file))
 	}
 	if len(parts) == 0 {
-		return corechat.Message{}, ErrInputRequired
+		return chat.Message{}, ErrInputRequired
 	}
-	message := corechat.NewUserMessage(parts...)
+	message := chat.NewUserMessage(parts...)
 	if err := message.Validate(); err != nil {
-		return corechat.Message{}, fmt.Errorf("runs: materialized user message: %w", err)
+		return chat.Message{}, fmt.Errorf("runs: materialized user message: %w", err)
 	}
 	return message, nil
 }
@@ -290,7 +290,7 @@ func (r RootExecutionStart) Validate() error {
 			return fmt.Errorf("runs: conversation message[%d]: %w", index, err)
 		}
 	}
-	if r.Conversation[len(r.Conversation)-1].Role != corechat.RoleUser {
+	if r.Conversation[len(r.Conversation)-1].Role != chat.RoleUser {
 		return errors.New("runs: a new Run's conversation must end with its user message")
 	}
 	return r.validateTerms()
@@ -317,7 +317,7 @@ func (r RootExecutionStart) Clone() RootExecutionStart {
 		r.Options = &options
 	}
 	messages := r.Conversation
-	r.Conversation = make([]corechat.Message, len(messages))
+	r.Conversation = make([]chat.Message, len(messages))
 	for index, message := range messages {
 		r.Conversation[index] = message.Clone()
 	}
@@ -326,11 +326,11 @@ func (r RootExecutionStart) Clone() RootExecutionStart {
 }
 
 // SystemMessage precedes the conversation in every model call of the Run.
-func (r RootExecutionStart) SystemMessage() corechat.Message {
-	return corechat.NewSystemMessage(r.Instructions)
+func (r RootExecutionStart) SystemMessage() chat.Message {
+	return chat.NewSystemMessage(r.Instructions)
 }
 
-func validateOptions(options *corechat.Options) error {
+func validateOptions(options *chat.Options) error {
 	if options == nil {
 		return nil
 	}

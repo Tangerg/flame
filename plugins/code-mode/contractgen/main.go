@@ -4,7 +4,7 @@ package main
 
 import (
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
-	"github.com/Tangerg/flame/sdk/go/plugin/contract"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 )
 
-func main() { contract.Publish(codemode.Contract) }
+func main() { plugincontract.Publish(codemode.Contract) }

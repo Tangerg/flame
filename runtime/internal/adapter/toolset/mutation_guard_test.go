@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
 
@@ -63,11 +63,11 @@ func TestRestoringAPathDoesNotAuthorizeEditingAnUnreadFile(t *testing.T) {
 	session, err := identity.NewSession("local")
 	check(err)
 	ctx := executionctx.WithSessionScope(t.Context(), session, directory)
-	invoke := func(op tool.Tool, name, args string) error {
+	invoke := func(op toolcontract.Tool, name, args string) error {
 		t.Helper()
-		bound, err := tool.Bind(op)
+		bound, err := toolcontract.Bind(op)
 		check(err)
-		call, err := bound.Contract().Prepare(tool.Request{Name: name, Arguments: args}, tool.Admission{})
+		call, err := bound.Contract().Prepare(toolcontract.Request{Name: name, Arguments: args}, toolcontract.Admission{})
 		check(err)
 		_, err = bound.Call(ctx, call)
 		return err
@@ -75,13 +75,13 @@ func TestRestoringAPathDoesNotAuthorizeEditingAnUnreadFile(t *testing.T) {
 	read, err := newRuntimeReadTool(trackedReader{next: replacingReader{dir, executor}, tracker: tracker, root: root})
 	check(err)
 	err = invoke(read, "read", `{"path":"notes","max_lines":1}`)
-	if _, definite := tool.ClassifyFailure(err); !definite {
+	if _, definite := toolcontract.ClassifyFailure(err); !definite {
 		t.Errorf("inconsistent read returned %v", err)
 	}
 	edit, err := fs.NewEditTool(executor)
 	check(err)
 	err = invoke(withMutationGuard(edit, tracker, root), "edit", `{"path":"notes","old_string":"first","new_string":"changed"}`)
-	if refusal, ok := tool.ClassifyFailure(err); !ok || refusal.Kind() != tool.FailureKindRejected {
+	if refusal, ok := toolcontract.ClassifyFailure(err); !ok || refusal.Kind() != toolcontract.FailureKindRejected {
 		t.Errorf("edit after inconsistent read returned %v", err)
 	}
 	content, err := os.ReadFile(target)

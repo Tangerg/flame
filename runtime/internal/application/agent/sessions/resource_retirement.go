@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"slices"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/google/uuid"
@@ -73,7 +73,7 @@ func (r *ResourceRetirer) SettleSession(ctx context.Context, sessionID identity.
 		return err
 	}
 	if err := r.retireCommitted(ctx, retirement); err != nil {
-		return fmt.Errorf("%w: retire committed resources for Session %q: %w", rundomain.ErrSessionBusy, sessionID, err)
+		return fmt.Errorf("%w: retire committed resources for Session %q: %w", run.ErrSessionBusy, sessionID, err)
 	}
 	return nil
 }

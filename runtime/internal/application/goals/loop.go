@@ -357,8 +357,8 @@ func (d *Driver) command(ctx context.Context, g goal.Goal) (runs.StartCommand, e
 	}, nil
 }
 
-func outcomeOf(run *run.Run) (runoutcome.Kind, error) {
-	outcome, terminal := run.Outcome()
+func outcomeOf(r *run.Run) (runoutcome.Kind, error) {
+	outcome, terminal := r.Outcome()
 	if !terminal {
 		return "", errTerminalOutcomeMissing
 	}

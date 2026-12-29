@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -30,7 +30,7 @@ type InputTokenCounter func(context.Context, *chat.Request) (int64, error)
 
 type ChatConfig struct {
 	Selection flamemodel.Selection
-	Provider  modelapp.ProviderProfile
+	Provider  models.ProviderProfile
 	Streamer  chat.Streamer
 	// Counter is nil for a provider that cannot count the tokens of a request.
 	Counter InputTokenCounter
@@ -52,7 +52,7 @@ func NewChat(config ChatConfig) (Chat, error) {
 	if config.Provider.ID != config.Selection.Provider() {
 		return Chat{}, fmt.Errorf("model: %s cannot use the profile of %q", config.Selection, config.Provider.ID)
 	}
-	if err := modelapp.AdmitEffort(config.Selection, config.Provider.Profile); err != nil {
+	if err := models.AdmitEffort(config.Selection, config.Provider.Profile); err != nil {
 		return Chat{}, SelectionFailure(config.Selection, err)
 	}
 	facts, _ := config.Provider.Model(config.Selection.Model())
@@ -66,7 +66,7 @@ func NewChat(config ChatConfig) (Chat, error) {
 // SelectionFailure is how a call fails that found no way to its model. A cause
 // that is about neither the model nor its provider stays as it is.
 func SelectionFailure(selection flamemodel.Selection, cause error) error {
-	refused := &modelapp.SelectionError{Selection: selection, Cause: cause}
+	refused := &models.SelectionError{Selection: selection, Cause: cause}
 	if refused.Reason() == "" {
 		return cause
 	}
@@ -106,7 +106,7 @@ func (c Chat) AdmitInput(request *chat.Request) error {
 	if request.Options.Model != "" && request.Options.Model != c.config.Selection.Model() {
 		return errors.New("model: request cannot replace selected model")
 	}
-	if err := modelapp.AdmitContent(c.config.Selection, c.config.Provider.Profile, request.Messages); err != nil {
+	if err := models.AdmitContent(c.config.Selection, c.config.Provider.Profile, request.Messages); err != nil {
 		return SelectionFailure(c.config.Selection, err)
 	}
 	return nil

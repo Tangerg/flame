@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -30,9 +30,9 @@ func (i *interactionSession) projectDelta(ctx context.Context, delta scoperun.De
 	for _, part := range response.Parts {
 		var payload runs.ExecutionFact
 		switch part.Kind {
-		case corechat.PartDeltaText, corechat.PartDeltaRefusal:
+		case chat.PartDeltaText, chat.PartDeltaRefusal:
 			payload = runs.MessageDelta{Text: part.Text}
-		case corechat.PartDeltaReasoning:
+		case chat.PartDeltaReasoning:
 			payload = runs.ReasoningDelta{Text: part.Text}
 		default:
 			continue

@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/frame/sdk/go"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"
 )
@@ -148,7 +148,7 @@ type rootStartPreparation struct {
 	command         StartCommand
 	session         session.Session
 	draft           RootExecutionStart
-	message         corechat.Message
+	message         chat.Message
 	openingUserText string
 }
 
@@ -225,7 +225,7 @@ func (o *Openings) startRoot(ctx context.Context, cmd StartCommand) (result Star
 		return StartResult{}, fmt.Errorf("runs: compose working context: %w", err)
 	}
 	draft.Instructions, draft.Conversation = composed.Instructions, append(history.Messages(), composed.Message)
-	request := &corechat.Request{Messages: append([]corechat.Message{draft.SystemMessage()}, draft.Conversation...)}
+	request := &chat.Request{Messages: append([]chat.Message{draft.SystemMessage()}, draft.Conversation...)}
 	if draft.Options != nil {
 		request.Options = draft.Options.Clone()
 	}

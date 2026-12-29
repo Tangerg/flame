@@ -5,7 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -47,7 +47,7 @@ func validateRouteCommit(route *executorRoute, sessionID identity.SessionID, com
 	return nil
 }
 
-func validateRouteRun(route *executorRoute, sessionID identity.SessionID, value rundomain.Run) error {
+func validateRouteRun(route *executorRoute, sessionID identity.SessionID, value run.Run) error {
 	if value.ID() != route.runID ||
 		value.SessionID() != sessionID ||
 		value.Lineage() != route.lineage {
@@ -62,7 +62,7 @@ func validateRouteRun(route *executorRoute, sessionID identity.SessionID, value 
 			route.lineage,
 		)
 	}
-	if value.State() == rundomain.Running && value.ActiveSegmentID() != route.segmentID {
+	if value.State() == run.Running && value.ActiveSegmentID() != route.segmentID {
 		return fmt.Errorf(
 			"%w: route %q running segment is %q, want %q",
 			errReducerInvariant,

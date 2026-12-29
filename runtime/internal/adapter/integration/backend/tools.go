@@ -11,11 +11,11 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -27,14 +27,14 @@ import (
 // including across model aliases.
 type Tool struct {
 	definition toolcontract.Definition
-	identity   domaintool.Identity
+	identity   tool.Identity
 	title      string
 	summary    string
 	backends   *Backends
 }
 
 func (t Tool) Definition() toolcontract.Definition { return t.definition }
-func (t Tool) ToolIdentity() domaintool.Identity   { return t.identity }
+func (t Tool) ToolIdentity() tool.Identity         { return t.identity }
 func (t Tool) SourceTitle() string                 { return t.title }
 func (t Tool) SourceSummary() string               { return t.summary }
 
@@ -56,7 +56,7 @@ func (t Tool) Call(ctx context.Context, invocation toolcontract.Invocation) (too
 }
 
 func (t Tool) same(other Tool) bool {
-	return t.identity == other.identity && domaintool.SameDefinition(t.definition, other.definition)
+	return t.identity == other.identity && tool.SameDefinition(t.definition, other.definition)
 }
 
 func (l *Lease) callTool(ctx context.Context, listed Tool, invocation toolcontract.Invocation) (toolcontract.Result, error) {
@@ -114,20 +114,20 @@ func (l *Lease) sendToolCall(ctx context.Context, callID string, effect toolcont
 		return result, err
 	}
 	if effect == toolcontract.EffectSafe {
-		err := l.Call(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+		err := l.Call(ctx, backend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 			var err error
 			result, err = methods.Call.Command(ctx, tools, command, call)
 			return err
 		})
 		return result, queryError(ctx, call.Name, err)
 	}
-	ended, err := settle(ctx, l, sdkbackend.ToolsExport,
+	ended, err := settle(ctx, l, backend.ToolsExport,
 		func(ctx context.Context, tools frame.Service) (*pluginsdk.ToolResult, error) {
 			result, err := methods.Call.Command(ctx, tools, command, call)
 			return &result, err
 		},
 		func(ctx context.Context, lease *Lease) (ended *pluginsdk.ToolResult, _ error) {
-			err := lease.read(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+			err := lease.read(ctx, backend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 				var err error
 				ended, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, call.Name, admitted)
 				return err
@@ -159,7 +159,7 @@ func (l *Lease) listTools(ctx context.Context) ([]Tool, error) {
 		return nil, err
 	}
 	var catalog pluginsdk.ToolCatalog
-	err = l.Query(ctx, sdkbackend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+	err = l.Query(ctx, backend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 		var err error
 		catalog, err = methods.List.Query(ctx, tools, struct{}{})
 		return err
@@ -167,13 +167,13 @@ func (l *Lease) listTools(ctx context.Context) ([]Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := domaintool.ValidateCount(len(catalog.Tools)); err != nil {
+	if err := tool.ValidateCount(len(catalog.Tools)); err != nil {
 		return nil, err
 	}
 	release := plugin.Dependency{InstallationID: installation, Digest: l.release.Digest()}
 	result := make([]Tool, 0, len(catalog.Tools))
 	for _, definition := range catalog.Tools {
-		if err := domaintool.ValidateDefinition(definition); err != nil {
+		if err := tool.ValidateDefinition(definition); err != nil {
 			return nil, err
 		}
 		offered, err := plugin.OfferedTool(release, definition.Name)

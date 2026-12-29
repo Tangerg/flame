@@ -5,7 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"iter"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/apps/cli/internal/application/integration/models"
@@ -24,8 +24,8 @@ type CatalogChanges interface {
 }
 
 type Runtime interface {
-	run.Commands
-	run.Observer
+	runworkflow.Commands
+	runworkflow.Observer
 	ReadEarlier(context.Context, protocol.SessionKey, string) (conversation.HistoryPage, error)
 	PrepareStart(context.Context, authoring.Destination) (protocol.StartTarget, error)
 	// NewCommand identifies a change that the workbench keeps until its end is
@@ -92,7 +92,7 @@ type ApprovalPolicy interface {
 type Workspaces interface {
 	Resolve(context.Context, string) (workspace.Binding, error)
 	ListWorkspaces(context.Context) ([]protocol.Workspace, error)
-	FileNames(ctx context.Context, workspace, folder string) (workspace.FileNames, error)
+	FileNames(ctx context.Context, directory, folder string) (workspace.FileNames, error)
 	Diff(context.Context, workspace.DiffRequest) (workspace.Diff, error)
 	Search(context.Context, workspace.SearchRequest) (protocol.Search, error)
 	Files(context.Context, workspace.FilesRequest) (workspace.FileListing, error)

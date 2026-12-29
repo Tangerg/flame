@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
+	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/builtin"
@@ -89,27 +89,27 @@ func wireAnswer(decision conversation.InterruptDecision) (protocol.Answer, error
 	return answer, nil
 }
 
-func (c *Connection) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[run.Admission] {
+func (c *Connection) RespondRun(decisions conversation.InterruptDecisions) mutation.Delivery[runworkflow.Admission] {
 	var target conversation.ReviewTarget
 	if len(decisions) != 0 {
 		target = decisions[0].Interrupt.Target()
 	}
-	return c.admission("runs.respond", run.Admission{SessionID: target.SessionID, RootRunID: target.RootRunID}, func(ctx context.Context, options protocol.CommandOptions) (run.Admission, error) {
+	return c.admission("runs.respond", runworkflow.Admission{SessionID: target.SessionID, RootRunID: target.RootRunID}, func(ctx context.Context, options protocol.CommandOptions) (runworkflow.Admission, error) {
 		if err := decisions.Validate(); err != nil {
-			return run.Admission{}, err
+			return runworkflow.Admission{}, err
 		}
 		request := protocol.RespondRunRequest{SessionKey: target.SessionKey, RootRunID: target.RootRunID, Condition: target.Condition}
 		for _, decision := range decisions {
 			answer, err := wireAnswer(decision)
 			if err != nil {
-				return run.Admission{}, err
+				return runworkflow.Admission{}, err
 			}
 			request.Answers = append(request.Answers, answer)
 		}
 		responded, err := c.client.RespondRun(ctx, request, options)
 		if err != nil {
-			return run.Admission{}, err
+			return runworkflow.Admission{}, err
 		}
-		return run.Admission{SessionID: target.SessionID, RootRunID: responded.RootRunID}, nil
+		return runworkflow.Admission{SessionID: target.SessionID, RootRunID: responded.RootRunID}, nil
 	})
 }

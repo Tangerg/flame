@@ -273,18 +273,18 @@ func promptLabel(message authoring.Message) string {
 }
 
 func promptSummary(message authoring.Message) string {
-	text := strings.TrimSpace(message.Text)
-	if line, _, ok := strings.Cut(text, "\n"); ok {
-		text = strings.TrimSpace(line)
+	typed := strings.TrimSpace(message.Text)
+	if line, _, ok := strings.Cut(typed, "\n"); ok {
+		typed = strings.TrimSpace(line)
 	}
-	if text == "" && len(message.Attachments) > 0 {
-		text = "@" + message.Attachments[0].Name
+	if typed == "" && len(message.Attachments) > 0 {
+		typed = "@" + message.Attachments[0].Name
 	}
-	if text == "" {
-		text = "empty prompt"
+	if typed == "" {
+		typed = "empty prompt"
 	}
 	if len(message.Attachments) > 0 {
-		text += format.Separator + countedNoun(len(message.Attachments), attachmentNoun)
+		typed += format.Separator + countedNoun(len(message.Attachments), attachmentNoun)
 	}
-	return text
+	return typed
 }

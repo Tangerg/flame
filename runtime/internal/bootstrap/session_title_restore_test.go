@@ -18,7 +18,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	sqlite3 "modernc.org/sqlite"
+	modernsqlite "modernc.org/sqlite"
 	sqlite3lib "modernc.org/sqlite/lib"
 )
 
@@ -158,7 +158,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 				}
 			}()
 			err = test.mutate(ctx, *empty)
-			if refusal, ok := errors.AsType[*sqlite3.Error](err); !ok || refusal.Code() != sqlite3lib.SQLITE_CONSTRAINT_TRIGGER {
+			if refusal, ok := errors.AsType[*modernsqlite.Error](err); !ok || refusal.Code() != sqlite3lib.SQLITE_CONSTRAINT_TRIGGER {
 				t.Fatalf("expected storage to refuse the history write, got %v", err)
 			}
 			if _, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, runtime.api, run.RunID)); err != nil {

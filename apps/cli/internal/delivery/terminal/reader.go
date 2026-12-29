@@ -389,8 +389,8 @@ func (r *readerPane) drawKeptSearch(view grid.View, room int) readerControls {
 	}
 	width, _ := view.Size()
 	search := r.searchHint(query, width, width/3)
-	clear := keyHint{key: firstKey(r.keys, clearSearch), label: "clear", action: clearSearch}
-	used := search.line(r.theme).Width() + controlGap + clear.line(r.theme).Width()
+	clearHint := keyHint{key: firstKey(r.keys, clearSearch), label: "clear", action: clearSearch}
+	used := search.line(r.theme).Width() + controlGap + clearHint.line(r.theme).Width()
 	if used > room {
 		return readerControls{}
 	}
@@ -404,7 +404,7 @@ func (r *readerPane) drawKeptSearch(view grid.View, room int) readerControls {
 	}
 	shown := readerControls{footerControls: footerControls{query: query}, readerSelection: r.selected()}
 	x := width - used
-	for _, hint := range append(hints, clear) {
+	for _, hint := range append(hints, clearHint) {
 		x += hint.draw(view, r.theme, x, &shown.controls) + controlGap
 	}
 	return shown

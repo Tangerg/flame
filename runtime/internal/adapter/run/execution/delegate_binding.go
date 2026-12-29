@@ -12,12 +12,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -31,7 +31,7 @@ type managedDelegateCall struct {
 
 	identity           delegateCallIdentity
 	target             scoperun.ProgramRef
-	call               corechat.ToolCall
+	call               chat.ToolCall
 	arguments          tool.Arguments
 	modelCallSequence  uint64
 	toolCallIndex      uint32
@@ -74,7 +74,7 @@ func (m *managedDelegateCall) toolStart() runs.ToolCallStarted {
 	return runs.ToolCallStarted{
 		CallID: m.callID.String(), ModelCallSequence: m.modelCallSequence,
 		ToolCallIndex: m.toolCallIndex, SourceCallID: m.call.ID,
-		Tool: delegateTool, ToolName: m.call.Name, Title: builtincontract.DelegateTask.Title(),
+		Tool: delegateTool, ToolName: m.call.Name, Title: builtin.DelegateTask.Title(),
 		Input: transcript.AdmittedInput(m.arguments), Effect: toolcontract.EffectSafe,
 	}
 }
@@ -148,7 +148,7 @@ func (i *interactionSession) installDeployments(deployments *interactionDeployme
 
 func (i *interactionSession) registerDelegateCalls(
 	invocation modelCallSource,
-	message *corechat.Message,
+	message *chat.Message,
 ) error {
 	if !invocation.valid() || message == nil {
 		return errors.New("execution: cannot register unattributed Delegate calls")
@@ -172,7 +172,7 @@ func (i *interactionSession) registerDelegateCalls(
 		if err != nil {
 			return err
 		}
-		identity := delegateCallIdentity{
+		callIdentity := delegateCallIdentity{
 			parentID: invocation.effect.Process, childKey: childKey,
 		}
 		callID, err := logicalToolCallID(
@@ -182,26 +182,26 @@ func (i *interactionSession) registerDelegateCalls(
 			return err
 		}
 		managedCall := &managedDelegateCall{
-			identity: identity, target: target.Ref(),
+			identity: callIdentity, target: target.Ref(),
 			call: call, arguments: arguments,
 			modelCallSequence: invocation.sequence, toolCallIndex: uint32(index),
 			callID: callID,
 		}
 		i.state.mu.Lock()
-		if prior := i.state.delegateCalls[identity]; prior != nil {
+		if prior := i.state.delegateCalls[callIdentity]; prior != nil {
 			i.state.mu.Unlock()
 			return fmt.Errorf(
 				"execution: Delegate child %q was registered more than once for parent %s",
 				childKey, invocation.effect.Process,
 			)
 		}
-		i.state.delegateCalls[identity] = managedCall
+		i.state.delegateCalls[callIdentity] = managedCall
 		i.state.mu.Unlock()
 	}
 	return nil
 }
 
-func decodeDelegateCall(call corechat.ToolCall, descriptor scoperun.Descriptor) (tool.Arguments, error) {
+func decodeDelegateCall(call chat.ToolCall, descriptor scoperun.Descriptor) (tool.Arguments, error) {
 	erased, err := scoperun.ParsePayload([]byte(call.Arguments))
 	if err != nil {
 		return tool.Arguments{}, err

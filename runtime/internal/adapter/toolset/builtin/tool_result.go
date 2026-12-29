@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
 	"github.com/samber/lo"
@@ -43,11 +43,11 @@ type toolResultReader struct {
 
 func NewToolResultReader(store ToolResultStore) (toolcontract.Tool, error) {
 	if lo.IsNil(store) {
-		return nil, fmt.Errorf("%s: Tool-result store is required", builtincontract.ReadToolResult)
+		return nil, fmt.Errorf("%s: Tool-result store is required", builtin.ReadToolResult)
 	}
 	return toolcontract.NewFunc[toolResultReadArgs, string](
 		toolcontract.FuncConfig{
-			Name: string(builtincontract.ReadToolResult), Effect: toolcontract.EffectSafe,
+			Name: string(builtin.ReadToolResult), Effect: toolcontract.EffectSafe,
 			Description: fmt.Sprintf(toolResultDescription, maxToolResultWindowBytes),
 		},
 		(&toolResultReader{store: store}).read,
@@ -57,18 +57,18 @@ func NewToolResultReader(store ToolResultStore) (toolcontract.Tool, error) {
 func (t *toolResultReader) read(ctx context.Context, a toolResultReadArgs) (string, error) {
 	sessionID := executionctx.SessionID(ctx)
 	if sessionID.IsZero() {
-		return "", fmt.Errorf("%s: no active session", builtincontract.ReadToolResult)
+		return "", fmt.Errorf("%s: no active session", builtin.ReadToolResult)
 	}
 	id, err := transcript.ParseToolResultID(a.ResultID)
 	if err != nil {
-		return "", fmt.Errorf("%s: copy result_id exactly from the marker: %w", builtincontract.ReadToolResult, err)
+		return "", fmt.Errorf("%s: copy result_id exactly from the marker: %w", builtin.ReadToolResult, err)
 	}
 	body, found, err := t.store.Fetch(ctx, sessionID, id)
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", builtincontract.ReadToolResult, err)
+		return "", fmt.Errorf("%s: %w", builtin.ReadToolResult, err)
 	}
 	if !found {
-		return "", fmt.Errorf("%s: no tool result has result_id %s", builtincontract.ReadToolResult, a.ResultID)
+		return "", fmt.Errorf("%s: no tool result has result_id %s", builtin.ReadToolResult, a.ResultID)
 	}
 
 	start := min(a.OffsetBytes, len(body))
@@ -82,7 +82,7 @@ func (t *toolResultReader) read(ctx context.Context, a toolResultReadArgs) (stri
 	}
 	if end == start && start < len(body) {
 		_, size := utf8.DecodeRuneInString(body[start:])
-		return "", fmt.Errorf("%s: limit_bytes must be at least %d to read the next character at byte %d", builtincontract.ReadToolResult, size, start)
+		return "", fmt.Errorf("%s: limit_bytes must be at least %d to read the next character at byte %d", builtin.ReadToolResult, size, start)
 	}
 	header := fmt.Sprintf("[Bytes %d–%d of %d]\n", start, end, len(body))
 	if end < len(body) {

@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func run(args []string, output io.Writer) (err error) {
@@ -38,7 +38,7 @@ func run(args []string, output io.Writer) (err error) {
 		return err
 	}
 	writer := io.Discard
-	hash := value.NewDigester()
+	hash := framevalue.NewDigester()
 	var out *stagedArchive
 	if *archive != "" {
 		out, err = stageArchive(physicalSource, *archive)

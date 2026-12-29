@@ -209,34 +209,34 @@ func (l *sessionLifecycle) RelocateSession(typed string) error {
 	if err := l.root.requireRuntimeFeature(protocol.FeatureRelocate); err != nil {
 		return err
 	}
-	path, err := hostPath(l.runtime, l.state.Workspace.Path, typed)
+	directory, err := hostPath(l.runtime, l.state.Workspace.Path, typed)
 	if err != nil {
 		return err
 	}
-	if path == l.state.Workspace.Path {
-		l.status.tell("the session is already in " + path)
+	if directory == l.state.Workspace.Path {
+		l.status.tell("the session is already in " + directory)
 		return nil
 	}
 	target := l.state.Session()
-	text := wording{doing: "relocating the session", done: "relocated the session", do: "relocate the session"}
-	l.runSessionChange(text, editSession, func(ctx context.Context) (protocol.Session, error) {
+	words := wording{doing: "relocating the session", done: "relocated the session", do: "relocate the session"}
+	l.runSessionChange(words, editSession, func(ctx context.Context) (protocol.Session, error) {
 		return l.runtime.UpdateSession(ctx, conversation.UpdateSession{
-			SessionID: target.ID, Version: target.Version, Workspace: &path,
+			SessionID: target.ID, Version: target.Version, Workspace: &directory,
 		})
 	}, func(protocol.Session) error {
-		l.status.tell(text.done)
+		l.status.tell(words.done)
 		return nil
 	})
 	return nil
 }
 
-func (l *sessionLifecycle) startSessionInWorkspace(workspace string) {
+func (l *sessionLifecycle) startSessionInWorkspace(directory string) {
 	const create = "create a session"
-	text := sessionChangeText{wording: wording{doing: "creating a session in " + workspace, done: "created a session", do: create}, evident: true}
+	words := sessionChangeText{wording: wording{doing: "creating a session in " + directory, done: "created a session", do: create}, evident: true}
 	if l.state.missing {
-		text = sessionChangeText{wording: wording{doing: "this session is gone, creating another", done: "created another session", do: create}}
+		words = sessionChangeText{wording: wording{doing: "this session is gone, creating another", done: "created another session", do: create}}
 	}
-	l.runSessionMutation(text, attachSession, func(ctx context.Context) (protocol.Session, error) {
-		return l.runtime.CreateSession(ctx, workspace)
+	l.runSessionMutation(words, attachSession, func(ctx context.Context) (protocol.Session, error) {
+		return l.runtime.CreateSession(ctx, directory)
 	})
 }

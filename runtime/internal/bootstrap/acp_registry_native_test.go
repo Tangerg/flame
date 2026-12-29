@@ -3,7 +3,7 @@
 package bootstrap
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -366,7 +366,7 @@ func TestACPRegistryPiChecksOriginalSessionPermissionAndCancellation(t *testing.
 
 func decodeACP(t *testing.T, response *protocol.PluginOutput, target any) {
 	t.Helper()
-	if err := json.Unmarshal(response.Output, target); err != nil {
+	if err := jsonv1.Unmarshal(response.Output, target); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -443,10 +443,10 @@ func servePiFixture(t *testing.T, pending chan<- struct{}, w http.ResponseWriter
 	var input struct {
 		Messages []struct {
 			Role    string
-			Content json.RawMessage
+			Content jsonv1.RawMessage
 		}
 	}
-	if request.URL.Path != "/v1/chat/completions" || json.NewDecoder(request.Body).Decode(&input) != nil || len(input.Messages) == 0 {
+	if request.URL.Path != "/v1/chat/completions" || jsonv1.NewDecoder(request.Body).Decode(&input) != nil || len(input.Messages) == 0 {
 		t.Errorf("unexpected Pi loopback provider request: %s", request.URL.Path)
 		http.Error(w, "invalid fixture input", http.StatusBadRequest)
 		return
@@ -476,7 +476,7 @@ func servePiFixture(t *testing.T, pending chan<- struct{}, w http.ResponseWriter
 		{"index": 0, "delta": chunk, "finish_reason": nil},
 		{"index": 0, "delta": map[string]any{}, "finish_reason": finish},
 	} {
-		event, _ := json.Marshal(map[string]any{"id": "pi-completion", "object": "chat.completion.chunk", "model": "synthetic", "created": 1, "choices": []any{choice}})
+		event, _ := jsonv1.Marshal(map[string]any{"id": "pi-completion", "object": "chat.completion.chunk", "model": "synthetic", "created": 1, "choices": []any{choice}})
 		_, _ = fmt.Fprintf(w, "data: %s\n\n", event)
 	}
 	_, _ = io.WriteString(w, "data: [DONE]\n\n")

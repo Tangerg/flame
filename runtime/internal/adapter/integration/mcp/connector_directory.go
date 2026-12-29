@@ -8,14 +8,14 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -51,9 +51,9 @@ func (c *Connector) change(ctx context.Context, server mcpserver.Server, replace
 	if err != nil {
 		return nil, err
 	}
-	input := wire.Change{Name: server.Name.String(), Expected: server.DirectoryRevision}
+	input := mcpconnector.Change{Name: server.Name.String(), Expected: server.DirectoryRevision}
 	if replacement != nil {
-		input.Replacement = &wire.Settings{
+		input.Replacement = &mcpconnector.Settings{
 			Description: replacement.Description, Enabled: replacement.Enabled,
 			HandshakeMS: replacement.HandshakeMS,
 		}
@@ -113,7 +113,7 @@ func (c *Connector) settleDirectory(ctx context.Context, u *connectorUse, pendin
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
 	decision, err := command.Call(ctx, intent.Change)
-	if err != nil && !backend.Stated(err) {
+	if err != nil && !backendadapter.Stated(err) {
 		return nil, errors.Join(operation.ErrOutcomePending, err)
 	}
 	refusal := err
@@ -122,9 +122,9 @@ func (c *Connector) settleDirectory(ctx context.Context, u *connectorUse, pendin
 	case refusal != nil:
 	case intent.Change.Replacement == nil && deleted:
 	case intent.Change.Replacement != nil && decision.Revision() != "":
-	case decision == wire.Busy:
+	case decision == mcpconnector.Busy:
 		refusal = mcpapp.ErrServerBusy
-	case decision == wire.Conflict:
+	case decision == mcpconnector.Conflict:
 		refusal = mcpapp.ErrDirectoryRevisionConflict
 		if intent.Change.Expected == "" {
 			refusal = mcpapp.ErrServerAlreadyExists
@@ -138,7 +138,7 @@ func (c *Connector) settleDirectory(ctx context.Context, u *connectorUse, pendin
 	}
 	result := mcpapp.DirectoryResult{Name: name, RemovedAt: removed}
 	if refusal == nil && intent.Change.Replacement != nil {
-		granted, err := c.materialize(ctx, u, wire.Entry{Name: name.String(), Revision: decision.Revision(), Settings: *intent.Change.Replacement})
+		granted, err := c.materialize(ctx, u, mcpconnector.Entry{Name: name.String(), Revision: decision.Revision(), Settings: *intent.Change.Replacement})
 		if err != nil {
 			return nil, errors.Join(operation.ErrOutcomePending, err)
 		}
@@ -186,7 +186,7 @@ func (c connectorCommand[P, R]) Call(ctx context.Context, input P) (R, error) {
 		var zero R
 		return zero, err
 	}
-	return backend.Command(ctx, c.use.lease, c.use.source.Contribution, c.method, input)
+	return backendadapter.Command(ctx, c.use.lease, c.use.source.Contribution, c.method, input)
 }
 
 // End learns how the command ended without sending it.
@@ -196,7 +196,7 @@ func (c connectorCommand[P, R]) End(ctx context.Context, input P) (R, error) {
 		var zero R
 		return zero, err
 	}
-	return backend.End(ctx, c.use.lease, c.method, input)
+	return backendadapter.End(ctx, c.use.lease, c.method, input)
 }
 
 func (c *Connector) verifyGrant(ctx context.Context, u *connectorUse, intent mcpapp.DirectoryIntent, token, revision string) error {
@@ -208,7 +208,7 @@ func (c *Connector) verifyGrant(ctx context.Context, u *connectorUse, intent mcp
 		return err
 	}
 	decision, err := command.End(ctx, intent.Change)
-	if err != nil && !backend.Stated(err) {
+	if err != nil && !backendadapter.Stated(err) {
 		return err
 	}
 	if err != nil || decision.Revision() != revision {

@@ -3,7 +3,7 @@ package execution
 import (
 	"strings"
 
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 type RuntimeContextKind string
@@ -33,6 +33,6 @@ func frameContext(opening, body string) string {
 
 // Per-call text follows the conversation so providers cannot hoist it into
 // the cached instruction prefix. Scope reserves metadata for replay state.
-func runtimeContextMessage(kind RuntimeContextKind, body string) corechat.Message {
-	return corechat.NewUserMessage(corechat.NewTextPart(frameContext(RuntimeContextOpening(kind), body)))
+func runtimeContextMessage(kind RuntimeContextKind, body string) chat.Message {
+	return chat.NewUserMessage(chat.NewTextPart(frameContext(RuntimeContextOpening(kind), body)))
 }

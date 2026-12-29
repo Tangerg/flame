@@ -7,12 +7,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	plandomain "github.com/Tangerg/flame/runtime/internal/domain/session/plan"
+	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type planReader interface {
-	State(ctx context.Context, sessionID identity.SessionID) (plandomain.Current, error)
+	State(ctx context.Context, sessionID identity.SessionID) (plan.Current, error)
 }
 
 type planAuthority interface {
@@ -20,8 +20,8 @@ type planAuthority interface {
 }
 
 type planWriter interface {
-	Author(ctx context.Context, sessionID identity.SessionID, steps []plandomain.Step) (plandomain.Replacement, error)
-	Commit(ctx context.Context, sessionID identity.SessionID, next plandomain.Replacement) error
+	Author(ctx context.Context, sessionID identity.SessionID, steps []plan.Step) (plan.Replacement, error)
+	Commit(ctx context.Context, sessionID identity.SessionID, next plan.Replacement) error
 }
 
 type PlanUseCases interface {

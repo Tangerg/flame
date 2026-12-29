@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
 	"github.com/Tangerg/frame/sdk/go"
@@ -68,15 +68,15 @@ type ScriptRunner func(context.Context, codemode.Request, func(context.Context, 
 
 func NewScriptTool(run ScriptRunner) (toolcontract.Tool, error) {
 	return toolcontract.NewFunc(toolcontract.FuncConfig{
-		Name: string(builtincontract.RunScript), Description: scriptDescription, Effect: toolcontract.EffectSafe,
-	}, func(ctx context.Context, input builtincontract.ScriptArguments) (toolcontract.Output, error) {
+		Name: string(builtin.RunScript), Description: scriptDescription, Effect: toolcontract.EffectSafe,
+	}, func(ctx context.Context, input builtin.ScriptArguments) (toolcontract.Output, error) {
 		return runScript(ctx, run, input)
 	})
 }
 
 var errScriptDeadline = errors.New("toolset: script deadline exceeded")
 
-func runScript(ctx context.Context, run ScriptRunner, input builtincontract.ScriptArguments) (toolcontract.Output, error) {
+func runScript(ctx context.Context, run ScriptRunner, input builtin.ScriptArguments) (toolcontract.Output, error) {
 	tools, ok := ctx.Value(scriptToolsKey{}).(ScriptTools)
 	if !ok {
 		return toolcontract.Output{}, errors.New("toolset: run_script has no Run Tool catalog")
@@ -88,11 +88,11 @@ func runScript(ctx context.Context, run ScriptRunner, input builtincontract.Scri
 	cause := frame.ContextError(calling)
 	switch {
 	case errors.Is(cause, errScriptDeadline):
-		outcome = codemode.Outcome{Status: builtincontract.ScriptTimedOut}
+		outcome = codemode.Outcome{Status: builtin.ScriptTimedOut}
 	case cause != nil:
-		outcome = codemode.Outcome{Status: builtincontract.ScriptCanceled}
+		outcome = codemode.Outcome{Status: builtin.ScriptCanceled}
 	case runErr != nil:
-		outcome = codemode.Outcome{Status: builtincontract.ScriptFailed, Error: runErr.Error()}
+		outcome = codemode.Outcome{Status: builtin.ScriptFailed, Error: runErr.Error()}
 	}
 	result, err := host.result(outcome)
 	if err != nil {
@@ -103,7 +103,7 @@ func runScript(ctx context.Context, run ScriptRunner, input builtincontract.Scri
 		return toolcontract.Output{}, fmt.Errorf("toolset: encode script result: %w", err)
 	}
 	output := toolcontract.Output{Content: toolcontract.NewTextOutput(scriptReport(result)).Content, Details: details}
-	if outcome.Status == builtincontract.ScriptCompleted {
+	if outcome.Status == builtin.ScriptCompleted {
 		return output, nil
 	}
 	// Revocation joins the granted reads before returning. The script has a
@@ -161,13 +161,13 @@ func (h *scriptHost) call(ctx context.Context, input codemode.ToolRequest) (code
 	return settled.Settlement, nil
 }
 
-func (h *scriptHost) result(outcome codemode.Outcome) (builtincontract.ScriptResult, error) {
+func (h *scriptHost) result(outcome codemode.Outcome) (builtin.ScriptResult, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(outcome.Calls) > codemode.Calls+1 || len(outcome.Output) > codemode.OutputBytes {
-		return builtincontract.ScriptResult{}, errors.New("script: engine exceeded the output budget")
+		return builtin.ScriptResult{}, errors.New("script: engine exceeded the output budget")
 	}
-	result := builtincontract.ScriptResult{Status: outcome.Status, Error: outcome.Error, Output: outcome.Output}
+	result := builtin.ScriptResult{Status: outcome.Status, Error: outcome.Error, Output: outcome.Output}
 	size := len(outcome.Calls)
 	for index := range h.calls {
 		size = max(size, index+1)
@@ -182,26 +182,26 @@ func (h *scriptHost) result(outcome codemode.Outcome) (builtincontract.ScriptRes
 		attempt := h.calls[index]
 		if attempt != nil {
 			if index < len(outcome.Calls) && request != attempt.request {
-				return builtincontract.ScriptResult{}, errors.New("script: engine reported a different tool request")
+				return builtin.ScriptResult{}, errors.New("script: engine reported a different tool request")
 			}
 			request = attempt.request
 		}
 		if request.Tool == "" {
 			continue
 		}
-		call := builtincontract.ScriptCall{Tool: request.Tool, Status: builtincontract.ScriptCallNotDispatched}
+		call := builtin.ScriptCall{Tool: request.Tool, Status: builtin.ScriptCallNotDispatched}
 		if requested, err := tool.ParseArguments(request.Arguments); err == nil {
 			call.Arguments = requested.Map()
 		}
 		if attempt != nil {
-			call.Status = builtincontract.ScriptCallUnconfirmed
+			call.Status = builtin.ScriptCallUnconfirmed
 			if settled := attempt.settled; settled != nil {
 				call.Status = settled.Settlement.Status
 				call.Error = settled.Settlement.Message
 				if settled.Arguments != nil {
 					call.Arguments = settled.Arguments.Map()
 				}
-				if call.Status == builtincontract.ScriptCallSucceeded {
+				if call.Status == builtin.ScriptCallSucceeded {
 					value := settled.Settlement.Value
 					if observed.Received {
 						call.Result = value
@@ -213,31 +213,31 @@ func (h *scriptHost) result(outcome codemode.Outcome) (builtincontract.ScriptRes
 			}
 		}
 		if observed.Received && call.Result == nil {
-			return builtincontract.ScriptResult{}, errors.New("script: engine reported an unconfirmed result")
+			return builtin.ScriptResult{}, errors.New("script: engine reported an unconfirmed result")
 		}
 		result.Calls = append(result.Calls, call)
 	}
 	if received > codemode.ResultBytes {
-		return builtincontract.ScriptResult{}, errors.New("script: engine exceeded the received result budget")
+		return builtin.ScriptResult{}, errors.New("script: engine exceeded the received result budget")
 	}
 	return result, nil
 }
 
-func scriptReport(result builtincontract.ScriptResult) string {
+func scriptReport(result builtin.ScriptResult) string {
 	var report strings.Builder
 	switch result.Status {
-	case builtincontract.ScriptCompleted:
-	case builtincontract.ScriptFailed:
+	case builtin.ScriptCompleted:
+	case builtin.ScriptFailed:
 		fmt.Fprintf(&report, "The script failed: %s\n", result.Error)
-	case builtincontract.ScriptTimedOut:
+	case builtin.ScriptTimedOut:
 		fmt.Fprintf(&report, "The script exceeded its %s deadline and was stopped.\n", codemode.Deadline)
-	case builtincontract.ScriptCallLimitExceeded:
+	case builtin.ScriptCallLimitExceeded:
 		fmt.Fprintf(&report, "The script requested more than %d tool calls and was stopped.\n", codemode.Calls)
-	case builtincontract.ScriptOutputLimitExceeded:
+	case builtin.ScriptOutputLimitExceeded:
 		fmt.Fprintf(&report, "The script produced more than %d bytes of output and was stopped.\n", codemode.OutputBytes)
-	case builtincontract.ScriptResultLimitExceeded:
+	case builtin.ScriptResultLimitExceeded:
 		fmt.Fprintf(&report, "The script received more than %d bytes of tool results and was stopped.\n", codemode.ResultBytes)
-	case builtincontract.ScriptCanceled:
+	case builtin.ScriptCanceled:
 		report.WriteString("The script was canceled.\n")
 	}
 	switch {
@@ -254,22 +254,22 @@ func scriptReport(result builtincontract.ScriptResult) string {
 	return strings.TrimRight(report.String(), "\n")
 }
 
-func scriptCallCounts(calls []builtincontract.ScriptCall) string {
-	counts := make(map[builtincontract.ScriptCallStatus]int)
+func scriptCallCounts(calls []builtin.ScriptCall) string {
+	counts := make(map[builtin.ScriptCallStatus]int)
 	for _, call := range calls {
 		counts[call.Status]++
 	}
 	var parts []string
-	for _, status := range builtincontract.ScriptCallStatus("").JSONSchemaEnum() {
-		if count := counts[builtincontract.ScriptCallStatus(status)]; count > 0 {
-			parts = append(parts, fmt.Sprintf("%d %s", count, scriptCallStatusText(builtincontract.ScriptCallStatus(status))))
+	for _, status := range builtin.ScriptCallStatus("").JSONSchemaEnum() {
+		if count := counts[builtin.ScriptCallStatus(status)]; count > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", count, scriptCallStatusText(builtin.ScriptCallStatus(status))))
 		}
 	}
 	return strings.Join(parts, ", ")
 }
 
-func scriptCallStatusText(status builtincontract.ScriptCallStatus) string {
-	if status == builtincontract.ScriptCallNotDispatched {
+func scriptCallStatusText(status builtin.ScriptCallStatus) string {
+	if status == builtin.ScriptCallNotDispatched {
 		return "not dispatched"
 	}
 	return string(status)

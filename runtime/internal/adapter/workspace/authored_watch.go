@@ -8,12 +8,12 @@ import (
 	"slices"
 	"strings"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/fileobservation"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
-	hookdata "github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/hook"
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
@@ -22,7 +22,7 @@ type AuthoredWatcher struct {
 	personalSkills *skillauthoring.Store
 }
 
-var _ workspaceapp.AuthoredResourceWatcher = AuthoredWatcher{}
+var _ workspace.AuthoredResourceWatcher = AuthoredWatcher{}
 
 func NewAuthoredWatcher(hooksHome string, personalSkills *skillauthoring.Store) (AuthoredWatcher, error) {
 	if hooksHome == "" || !filepath.IsAbs(hooksHome) {
@@ -35,16 +35,16 @@ func NewAuthoredWatcher(hooksHome string, personalSkills *skillauthoring.Store) 
 }
 
 func (a AuthoredWatcher) Watch(
-	scopes []workspaceapp.AuthoredScope,
-	resources []workspaceapp.AuthoredResource,
-	notify func(workspaceapp.AuthoredResource),
+	scopes []workspace.AuthoredScope,
+	resources []workspace.AuthoredResource,
+	notify func(workspace.AuthoredResource),
 	fail func(error),
 ) (io.Closer, error) {
 	targets := make([]fileobservation.Target, 0, 1+len(scopes)*2)
-	if slices.Contains(resources, workspaceapp.AuthoredHooks) {
+	if slices.Contains(resources, workspace.AuthoredHooks) {
 		targets = append(targets, fileobservation.Target{
-			Key: string(workspaceapp.AuthoredHooks), Path: filepath.Join(a.hooksHome, hookdata.ConfigurationPath),
-			MaxBytes: hookdata.MaxConfigurationFileBytes,
+			Key: string(workspace.AuthoredHooks), Path: filepath.Join(a.hooksHome, hook.ConfigurationPath),
+			MaxBytes: hook.MaxConfigurationFileBytes,
 		})
 		for _, scope := range scopes {
 			directories, err := directoriesRootToLeaf(scope.RepositoryRoot, scope.Workspace)
@@ -53,21 +53,21 @@ func (a AuthoredWatcher) Watch(
 			}
 			for _, directory := range directories {
 				targets = append(targets, fileobservation.Target{
-					Key: string(workspaceapp.AuthoredHooks), Path: filepath.Join(directory, hookdata.ConfigurationPath),
-					MaxBytes: hookdata.MaxConfigurationFileBytes,
+					Key: string(workspace.AuthoredHooks), Path: filepath.Join(directory, hook.ConfigurationPath),
+					MaxBytes: hook.MaxConfigurationFileBytes,
 				})
 			}
 		}
 	}
-	hooks, err := fileobservation.Watch(targets, func([]string) { notify(workspaceapp.AuthoredHooks) }, fail)
+	hookWatch, err := fileobservation.Watch(targets, func([]string) { notify(workspace.AuthoredHooks) }, fail)
 	if err != nil {
 		return nil, err
 	}
-	skills, err := fileobservation.WatchChildFiles(a.skillTargets(scopes, resources), func() { notify(workspaceapp.AuthoredSkills) }, func(err error) { fail(observationError(err)) })
+	skillWatch, err := fileobservation.WatchChildFiles(a.skillTargets(scopes, resources), func() { notify(workspace.AuthoredSkills) }, func(err error) { fail(observationError(err)) })
 	if err != nil {
-		return nil, errors.Join(observationError(err), hooks.Close())
+		return nil, errors.Join(observationError(err), hookWatch.Close())
 	}
-	return authoredObservation{hooks: hooks, skills: skills}, nil
+	return authoredObservation{hooks: hookWatch, skills: skillWatch}, nil
 }
 
 type authoredObservation struct {
@@ -80,10 +80,10 @@ func (a authoredObservation) Close() error {
 }
 
 func (a AuthoredWatcher) skillTargets(
-	scopes []workspaceapp.AuthoredScope,
-	resources []workspaceapp.AuthoredResource,
+	scopes []workspace.AuthoredScope,
+	resources []workspace.AuthoredResource,
 ) []fileobservation.ChildFileTarget {
-	if !slices.Contains(resources, workspaceapp.AuthoredSkills) {
+	if !slices.Contains(resources, workspace.AuthoredSkills) {
 		return nil
 	}
 	personalRoot := a.personalSkills.Library()
@@ -99,8 +99,8 @@ func (a AuthoredWatcher) skillTargets(
 func skillFileTarget(path, boundary string) fileobservation.ChildFileTarget {
 	return fileobservation.ChildFileTarget{
 		Path: path, Boundary: boundary, FileName: skillspec.FileName,
-		MaxEntries: domainskills.MaxSkillDirectoryEntries,
-		MaxBytes:   domainskills.MaxAuthoredSkillDocumentBytes,
+		MaxEntries: skills.MaxSkillDirectoryEntries,
+		MaxBytes:   skills.MaxAuthoredSkillDocumentBytes,
 	}
 }
 

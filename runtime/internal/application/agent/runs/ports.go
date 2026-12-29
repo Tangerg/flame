@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 type RootExecutionStarter interface {
@@ -51,7 +51,7 @@ type modelAdmitter interface {
 
 type WorkingContextInput struct {
 	ExecutionScope
-	Message  corechat.Message
+	Message  chat.Message
 	FirstRun bool
 }
 
@@ -59,7 +59,7 @@ type WorkingContextInput struct {
 // instructions it keeps, and its opening message with everything added to it.
 type WorkingContext struct {
 	Instructions string
-	Message      corechat.Message
+	Message      chat.Message
 }
 
 type ExecutionContinuer interface {
@@ -193,9 +193,9 @@ type RootExecutionStart struct {
 	RunID                    identity.RunID
 	RestrictedTools          *tool.Restrictions
 	ModelSelection           flamemodel.Selection
-	Options                  *corechat.Options
+	Options                  *chat.Options
 	Instructions             string
-	Conversation             []corechat.Message
+	Conversation             []chat.Message
 	InterruptTypes           []run.InterruptType
 	ChildRunAdmissionEnabled bool
 }

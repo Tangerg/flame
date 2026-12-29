@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -26,9 +26,9 @@ func (r *RunStore) OweMaintenance(ctx context.Context, runID identity.RunID) err
 
 // DueMaintenance finds the Run that completed first among those whose
 // maintenance is still due.
-func (r *RunStore) DueMaintenance(ctx context.Context) (rundomain.CompletedWork, bool, error) {
-	return scopedPair(ctx, r.db.read, func(ctx context.Context) (rundomain.CompletedWork, bool, error) {
-		var work rundomain.CompletedWork
+func (r *RunStore) DueMaintenance(ctx context.Context) (run.CompletedWork, bool, error) {
+	return scopedPair(ctx, r.db.read, func(ctx context.Context) (run.CompletedWork, bool, error) {
+		var work run.CompletedWork
 		var finished int64
 		err := r.db.connection(ctx).QueryRowContext(ctx, `
 		SELECT root.run_id, root.session_id, root.finished_at, (
@@ -50,10 +50,10 @@ func (r *RunStore) DueMaintenance(ctx context.Context) (rundomain.CompletedWork,
 			string(runs.ToolInvocationCompleted), string(transcript.Compaction),
 		).Scan(&work.RunID, &work.SessionID, &finished, &work.ToolCalls, &work.Compacted)
 		if errors.Is(err, sql.ErrNoRows) {
-			return rundomain.CompletedWork{}, false, nil
+			return run.CompletedWork{}, false, nil
 		}
 		if err != nil {
-			return rundomain.CompletedWork{}, false, fmt.Errorf("sqlite: read due Run maintenance: %w", err)
+			return run.CompletedWork{}, false, fmt.Errorf("sqlite: read due Run maintenance: %w", err)
 		}
 		work.FinishedAt = time.Unix(0, finished).UTC()
 		return work, true, nil

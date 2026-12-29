@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	coretool "github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func TestGoalCreatedByTheModelContinuesAfterItsRun(t *testing.T) {
@@ -19,7 +19,7 @@ func TestGoalCreatedByTheModelContinuesAfterItsRun(t *testing.T) {
 	pursued := make(chan struct{})
 	pursue := sync.OnceFunc(func() { close(pursued) })
 	model := chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
-		ownedByGoal := slices.ContainsFunc(request.Tools, func(tool coretool.Definition) bool {
+		ownedByGoal := slices.ContainsFunc(request.Tools, func(tool toolcontract.Definition) bool {
 			return tool.Name == string(builtin.ReportGoalOutcome)
 		})
 		switch {

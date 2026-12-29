@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -46,5 +46,5 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	if text := []rune(opening); len(text) > pluginsdk.SessionTitleOpeningRunes {
 		opening = string(text[:pluginsdk.SessionTitleOpeningRunes])
 	}
-	return backend.Invoke(ctx, borrowed, source.Contribution, method, opening)
+	return backendadapter.Invoke(ctx, borrowed, source.Contribution, method, opening)
 }

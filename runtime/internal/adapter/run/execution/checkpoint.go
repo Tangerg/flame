@@ -9,24 +9,24 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 type interactionCheckpointPayloadWire struct {
-	RestrictedTools *[]builtin.Name                      `json:"restrictedTools,omitzero"`
-	Composition     interactionComposition               `json:"composition"`
-	ToolGroups      map[domaintool.Group]toolset.Capture `json:"toolGroups"`
-	Options         *corechat.Options                    `json:"options"`
-	ToolCalls       []recoverableToolCallWire            `json:"toolCalls,omitempty"`
-	Handoff         *interactionHandoffWire              `json:"handoff"`
-	Instructions    string                               `json:"instructions"`
-	PendingInputs   []interactionPendingInputWire        `json:"pendingInputs,omitempty"`
+	RestrictedTools *[]builtin.Name                `json:"restrictedTools,omitzero"`
+	Composition     interactionComposition         `json:"composition"`
+	ToolGroups      map[tool.Group]toolset.Capture `json:"toolGroups"`
+	Options         *chat.Options                  `json:"options"`
+	ToolCalls       []recoverableToolCallWire      `json:"toolCalls,omitempty"`
+	Handoff         *interactionHandoffWire        `json:"handoff"`
+	Instructions    string                         `json:"instructions"`
+	PendingInputs   []interactionPendingInputWire  `json:"pendingInputs,omitempty"`
 }
 
 // Pending inputs carry no order: Scope's mailbox owns it.
@@ -47,11 +47,11 @@ type interactionSteerCommandWire struct {
 }
 
 type interactionCheckpointState struct {
-	restrictedTools  *domaintool.Restrictions
+	restrictedTools  *tool.Restrictions
 	plugins          []plugin.Dependency
 	composition      interactionComposition
-	toolGroups       map[domaintool.Group]toolset.Capture
-	options          corechat.Options
+	toolGroups       map[tool.Group]toolset.Capture
+	options          chat.Options
 	recoverableCalls map[string]toolCallCapture
 	history          scoperun.Log
 	tree             *executionTree
@@ -149,7 +149,7 @@ func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState,
 		pendingInputs: pendingInputs, recoverableCalls: recoverableCalls,
 	}
 	if w.RestrictedTools != nil {
-		restrictions, err := domaintool.NewRestrictions(*w.RestrictedTools, false)
+		restrictions, err := tool.NewRestrictions(*w.RestrictedTools, false)
 		if err != nil {
 			return interactionCheckpointState{}, fmt.Errorf("execution: captured tool restrictions: %w", err)
 		}

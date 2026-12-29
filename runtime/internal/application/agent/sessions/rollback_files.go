@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
@@ -96,7 +96,7 @@ func (c *Coordinator) finishRollback(ctx context.Context, m WorkspaceMutation, b
 
 func (c *Coordinator) restoreWorkspace(ctx context.Context, m WorkspaceMutation, boundary resolvedRollbackBoundary) error {
 	if err := c.RequireWorkspace(m.Workspace); err != nil {
-		if errors.Is(err, workspaceapp.ErrCWDUnavailable) {
+		if errors.Is(err, workspace.ErrCWDUnavailable) {
 			return fmt.Errorf("%w: %w", ErrWorkspaceChanged, err)
 		}
 		return err

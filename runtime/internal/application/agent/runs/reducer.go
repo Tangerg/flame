@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 var (
@@ -71,7 +71,7 @@ func (r *reducer) open(opening segmentOpening) (reduction, error) {
 		return reduction{}, fmt.Errorf("%w: opening a %s Run", errReducerInvariant, r.cfg.Opened.State())
 	}
 	var out reduction
-	var conversation *corechat.Message
+	var conversation *chat.Message
 	var input []transcript.ContentBlock
 	var origin transcript.UserInputOrigin
 	switch opening := opening.(type) {
@@ -101,7 +101,7 @@ func (r *reducer) open(opening segmentOpening) (reduction, error) {
 		out.completeItem(ItemWrite{item: item})
 	}
 	if conversation != nil {
-		out.commit.ConversationMessages = []corechat.Message{conversation.Clone()}
+		out.commit.ConversationMessages = []chat.Message{conversation.Clone()}
 	}
 	return out, out.validate(run.Running)
 }

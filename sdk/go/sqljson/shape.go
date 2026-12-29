@@ -1,7 +1,7 @@
 package sqljson
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -35,7 +35,7 @@ func (w *shapeWriter) add(target reflect.Type) {
 	case reflect.TypeFor[time.Time]():
 		w.WriteString("time")
 		return
-	case reflect.TypeFor[json.Number]():
+	case reflect.TypeFor[jsonv1.Number]():
 		w.WriteString("number")
 		return
 	case reflect.TypeFor[jsonschema.Schema]():

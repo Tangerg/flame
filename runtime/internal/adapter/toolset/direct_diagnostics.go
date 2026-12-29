@@ -6,16 +6,16 @@ import (
 	"fmt"
 	"path/filepath"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
 )
 
-func (r *Resolver) openDiagnostic(root session.Workspace, name builtincontract.Name) (_ toolcontract.Tool, _ func() error, err error) {
+func (r *Resolver) openDiagnostic(root session.Workspace, name builtin.Name) (_ toolcontract.Tool, _ func() error, err error) {
 	authority, executor, release, err := openFilesystem(root)
 	if err != nil {
 		return nil, nil, fmt.Errorf("toolset: construct direct filesystem executor: %w", err)
@@ -38,9 +38,9 @@ func (r *Resolver) openDiagnostic(root session.Workspace, name builtincontract.N
 	return nil, nil, fmt.Errorf("toolset: direct tool %q is not registered", name)
 }
 
-func normalizeDirectArguments(root string, name builtincontract.Name, invocation toolcontract.Invocation) (string, error) {
+func normalizeDirectArguments(root string, name builtin.Name, invocation toolcontract.Invocation) (string, error) {
 	switch name {
-	case builtincontract.Read:
+	case builtin.Read:
 		request, err := decodeToolArguments[fs.ReadRequest](invocation)
 		if err != nil {
 			return "", fmt.Errorf("toolset: decode direct read arguments: %w", err)
@@ -51,7 +51,7 @@ func normalizeDirectArguments(root string, name builtincontract.Name, invocation
 		}
 		request.Path = path
 		return encodeDirectArguments(request)
-	case builtincontract.Glob:
+	case builtin.Glob:
 		request, err := decodeToolArguments[runtimeGlobRequest](invocation)
 		if err != nil {
 			return "", fmt.Errorf("toolset: decode direct glob arguments: %w", err)
@@ -64,7 +64,7 @@ func normalizeDirectArguments(root string, name builtincontract.Name, invocation
 			request.Path = path
 		}
 		return encodeDirectArguments(request)
-	case builtincontract.Grep:
+	case builtin.Grep:
 		request, err := decodeToolArguments[runtimeGrepRequest](invocation)
 		if err != nil {
 			return "", fmt.Errorf("toolset: decode direct grep arguments: %w", err)
@@ -98,16 +98,16 @@ func encodeDirectArguments(value any) (string, error) {
 
 func directPath(root, path string) (string, error) {
 	if path == "" {
-		return "", fmt.Errorf("%w: path is required", workspaceapp.ErrPathRequired)
+		return "", fmt.Errorf("%w: path is required", workspace.ErrPathRequired)
 	}
 	if !filepath.IsAbs(path) {
 		if _, err := rootRelative(root, path); err != nil {
-			return "", fmt.Errorf("%w: %w", workspaceapp.ErrPathOutsideRoot, err)
+			return "", fmt.Errorf("%w: %w", workspace.ErrPathOutsideRoot, err)
 		}
 	}
 	physical, err := filesystem.ResolveInside(root, path)
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", workspaceapp.ErrPathOutsideRoot, err)
+		return "", fmt.Errorf("%w: %w", workspace.ErrPathOutsideRoot, err)
 	}
 	return physical.Relative, nil
 }

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
@@ -14,7 +14,7 @@ import (
 
 type VCS struct{ Git git.Workspace }
 
-func (v VCS) Checkout(ctx context.Context, root string) (*workspaceapp.Checkout, error) {
+func (v VCS) Checkout(ctx context.Context, root string) (*workspace.Checkout, error) {
 	checkout, err := v.Git.Checkout(ctx, root)
 	if err != nil || checkout == nil {
 		return nil, vcsError(err)
@@ -23,19 +23,19 @@ func (v VCS) Checkout(ctx context.Context, root string) (*workspaceapp.Checkout,
 	if err != nil {
 		return nil, err
 	}
-	return &workspaceapp.Checkout{
+	return &workspace.Checkout{
 		RepositoryID: id, Head: checkout.Head, Branch: strings.TrimPrefix(checkout.Reference, process.BranchRefPrefix),
 		Root: checkout.Root, Linked: checkout.Linked(),
 	}, nil
 }
 
-func (v VCS) Upstream(ctx context.Context, checkout workspaceapp.Checkout) (branch, url string, err error) {
+func (v VCS) Upstream(ctx context.Context, checkout workspace.Checkout) (branch, url string, err error) {
 	id, err := directoryid.Of(checkout.Root)
 	if err != nil {
 		return "", "", err
 	}
 	if id != checkout.RepositoryID {
-		return "", "", workspaceapp.ErrWorkspaceChanged
+		return "", "", workspace.ErrWorkspaceChanged
 	}
 	upstream, err := v.Git.Upstream(ctx, checkout.Root, process.BranchRefPrefix+checkout.Branch, checkout.Head)
 	return upstream.Branch, upstream.URL, vcsError(err)
@@ -51,15 +51,15 @@ func vcsError(err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, git.ErrNotRepo), errors.Is(err, git.ErrUnavailable):
-		return errors.Join(workspaceapp.ErrVCSUnavailable, err)
+		return errors.Join(workspace.ErrVCSUnavailable, err)
 	case errors.Is(err, git.ErrNoBase):
-		return errors.Join(workspaceapp.ErrVCSBaseUnknown, err)
+		return errors.Join(workspace.ErrVCSBaseUnknown, err)
 	case errors.Is(err, git.ErrResultTooLarge):
-		return errors.Join(workspaceapp.ErrVCSResultTooLarge, err)
+		return errors.Join(workspace.ErrVCSResultTooLarge, err)
 	case errors.Is(err, git.ErrPatchEncoding):
-		return workspaceapp.ErrWorktreePatchEncoding
+		return workspace.ErrWorktreePatchEncoding
 	case errors.Is(err, git.ErrUnpatchablePath):
-		return errors.Join(workspaceapp.ErrVCSUnpatchablePath, err)
+		return errors.Join(workspace.ErrVCSUnpatchablePath, err)
 	default:
 		return err
 	}

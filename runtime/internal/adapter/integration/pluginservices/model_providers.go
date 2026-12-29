@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -34,7 +34,7 @@ type ModelProvidersConfig struct {
 	Framework     framehost.Host
 	Installations plugins.Store
 	Selections    plugins.SelectionStore
-	Backends      *backend.Backends
+	Backends      *backendadapter.Backends
 	Connections   providerConnections
 }
 
@@ -64,7 +64,7 @@ func (p *ModelProviders) serving(ctx context.Context, id string) (plugin.Contrib
 		return plugin.ContributionSource{}, err
 	}
 	if resolved.Availability == plugin.Unselected {
-		return plugin.ContributionSource{}, fmt.Errorf("%w: %w", modelapp.ErrProviderUnsupported, plugin.Unselected.Require(id))
+		return plugin.ContributionSource{}, fmt.Errorf("%w: %w", models.ErrProviderUnsupported, plugin.Unselected.Require(id))
 	}
 	return resolved.Required()
 }
@@ -77,8 +77,8 @@ func (p *ModelProviders) current(ctx context.Context, id string) (source plugin.
 	return source, err
 }
 
-func (p *ModelProviders) Offers(ctx context.Context, filter string) (map[string]modelapp.Offer, error) {
-	offers := make(map[string]modelapp.Offer)
+func (p *ModelProviders) Offers(ctx context.Context, filter string) (map[string]models.Offer, error) {
+	offers := make(map[string]models.Offer)
 	bySource := make(map[plugin.ContributionSource][]string)
 	err := p.config.Framework.Admission().Admit(ctx, func(ctx context.Context) error {
 		chosen, err := p.chosen(ctx, filter)
@@ -91,7 +91,7 @@ func (p *ModelProviders) Offers(ctx context.Context, filter string) (map[string]
 			case err == nil:
 				bySource[source] = append(bySource[source], id)
 			case errors.Is(err, plugin.ErrUnavailable):
-				offers[id] = modelapp.Unavailable(err)
+				offers[id] = models.Unavailable(err)
 			default:
 				return err
 			}
@@ -111,10 +111,10 @@ func (p *ModelProviders) Offers(ctx context.Context, filter string) (map[string]
 		}
 		for _, id := range ids {
 			if profile, known := profiles[id]; known {
-				offers[id] = modelapp.Offered(profile)
+				offers[id] = models.Offered(profile)
 				continue
 			}
-			offers[id] = modelapp.Unavailable(err)
+			offers[id] = models.Unavailable(err)
 		}
 	}
 	return offers, nil
@@ -136,7 +136,7 @@ func (p *ModelProviders) chosen(ctx context.Context, filter string) ([]string, e
 
 // profiles asks a plugin about the providers that it is chosen for. An error next
 // to profiles is about the providers without one.
-func (p *ModelProviders) profiles(ctx context.Context, source plugin.ContributionSource, ids []string) (map[string]modelapp.ProviderProfile, error) {
+func (p *ModelProviders) profiles(ctx context.Context, source plugin.ContributionSource, ids []string) (map[string]models.ProviderProfile, error) {
 	source, lease, err := p.config.Backends.BorrowContribution(ctx, source)
 	if err != nil {
 		return nil, err
@@ -153,9 +153,9 @@ func (p *ModelProviders) profiles(ctx context.Context, source plugin.Contributio
 	case err != nil:
 		return nil, plugin.NotRunning(lease.Title(), err)
 	}
-	profiles := make(map[string]modelapp.ProviderProfile, len(answered))
+	profiles := make(map[string]models.ProviderProfile, len(answered))
 	for _, profile := range answered {
-		profiles[profile.ID] = modelapp.ProviderProfile{Profile: profile, Implementation: implementationOf(source, lease)}
+		profiles[profile.ID] = models.ProviderProfile{Profile: profile, Implementation: implementationOf(source, lease)}
 	}
 	if len(profiles) < len(ids) {
 		err = plugin.Incompatible.Require(lease.Title())
@@ -163,7 +163,7 @@ func (p *ModelProviders) profiles(ctx context.Context, source plugin.Contributio
 	return profiles, err
 }
 
-func implementationOf(source plugin.ContributionSource, lease *backend.Lease) provider.Implementation {
+func implementationOf(source plugin.ContributionSource, lease *backendadapter.Lease) provider.Implementation {
 	return provider.Implementation{Source: source, Distributed: lease.Distributed()}
 }
 
@@ -176,7 +176,7 @@ func (p *ModelProviders) CheckSource(ctx context.Context, id string, source plug
 	}
 	record := choice.Snapshot()
 	if !found || !record.Selected() {
-		return modelapp.ErrProviderChanged
+		return models.ErrProviderChanged
 	}
 	installation, _, err := p.config.Installations.Get(ctx, record.Choice.Installation)
 	if err != nil {
@@ -184,7 +184,7 @@ func (p *ModelProviders) CheckSource(ctx context.Context, id string, source plug
 	}
 	declaration, state := record.Resolve(installation)
 	if state != plugin.Available || plugin.SourceOf(installation.Installation.ID(), installation.Selected, declaration) != source {
-		return modelapp.ErrProviderChanged
+		return models.ErrProviderChanged
 	}
 	return nil
 }
@@ -196,7 +196,7 @@ func (p *ModelProviders) ListModels(ctx context.Context, source plugin.Contribut
 		err = errors.Join(err, invalid)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", modelapp.ErrModelDiscoveryFailed, err)
+		return nil, fmt.Errorf("%w: %w", models.ErrModelDiscoveryFailed, err)
 	}
 	slices.Sort(ids)
 	return slices.Compact(ids), nil
@@ -208,7 +208,7 @@ func (p *ModelProviders) Verify(ctx context.Context, source plugin.ContributionS
 }
 
 // askProvider tries a connection with the release whose profile admitted it.
-func askProvider[R any](ctx context.Context, backends *backend.Backends, source plugin.ContributionSource, declared func() (frame.TypedMethod[modelprovider.Connection, R], error), connection modelprovider.Connection) (R, error) {
+func askProvider[R any](ctx context.Context, backends *backendadapter.Backends, source plugin.ContributionSource, declared func() (frame.TypedMethod[modelprovider.Connection, R], error), connection modelprovider.Connection) (R, error) {
 	var none R
 	method, err := declared()
 	if err != nil {
@@ -216,7 +216,7 @@ func askProvider[R any](ctx context.Context, backends *backend.Backends, source 
 	}
 	lease, err := borrowContribution(ctx, backends, source)
 	if errors.Is(err, plugin.ErrStale) {
-		err = fmt.Errorf("%w: %w", modelapp.ErrProviderChanged, err)
+		err = fmt.Errorf("%w: %w", models.ErrProviderChanged, err)
 	}
 	if err != nil {
 		return none, err
@@ -226,7 +226,7 @@ func askProvider[R any](ctx context.Context, backends *backend.Backends, source 
 	if err != nil {
 		return none, err
 	}
-	answered, err := backend.Invoke(calling, lease, source.Contribution, method, connection)
+	answered, err := backendadapter.Invoke(calling, lease, source.Contribution, method, connection)
 	return answered, connectionFailure(err)
 }
 
@@ -237,7 +237,7 @@ func connectionFailure(err error) error {
 	}
 	switch modelprovider.FailureKind(refusal.Code) {
 	case modelprovider.InvalidCredentials:
-		return errors.Join(modelapp.ErrProviderCredentialsRejected, err)
+		return errors.Join(models.ErrProviderCredentialsRejected, err)
 	case modelprovider.Timeout:
 		return errors.Join(context.DeadlineExceeded, err)
 	default:

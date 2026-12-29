@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	sessionworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
+	"github.com/Tangerg/flame/apps/cli/internal/application/agent/session"
 	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
 	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
@@ -96,7 +96,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if err := store.SaveDraft(created.ID, workbench.Draft{Message: authoring.Message{Text: newerDraft}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := sessionworkflow.Rollback(call, interrupted, store, connection.NewCommand(), request); !errors.Is(err, mutation.ErrOutcomeUnknown) {
+	if err := session.Rollback(call, interrupted, store, connection.NewCommand(), request); !errors.Is(err, mutation.ErrOutcomeUnknown) {
 		t.Fatalf("interrupted rollback = %v; want a lost reply", err)
 	}
 	if err := store.Close(); err != nil {
@@ -113,7 +113,7 @@ func TestRollbackRecoveryUsesTheOriginalReceiptAfterMoreRuns(t *testing.T) {
 	if !ok {
 		t.Fatal("lost the original rollback request")
 	}
-	if err := sessionworkflow.ResumeRollback(ctx, connection, reopened, pending); err != nil {
+	if err := session.ResumeRollback(ctx, connection, reopened, pending); err != nil {
 		t.Fatal(err)
 	}
 	activation := workbench.SessionActivation{SessionID: created.ID, WorkspacePath: committed.Workspace.Path}

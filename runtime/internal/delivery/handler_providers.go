@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
@@ -18,11 +18,11 @@ func (h *handler) ListProviders(ctx context.Context, in protocol.ListProvidersRe
 		return nil, err
 	}
 	out := make([]protocol.Provider, 0, len(providers))
-	for _, provider := range providers {
-		if in.Enabled != nil && *in.Enabled != provider.Enabled {
+	for _, configured := range providers {
+		if in.Enabled != nil && *in.Enabled != configured.Enabled {
 			continue
 		}
-		out = append(out, presentProvider(provider))
+		out = append(out, presentProvider(configured))
 	}
 	enabled := ""
 	if in.Enabled != nil {
@@ -32,7 +32,7 @@ func (h *handler) ListProviders(ctx context.Context, in protocol.ListProvidersRe
 }
 
 func (h *handler) commitProviderUpdate(ctx context.Context, in protocol.UpdateProviderRequest, outcome atomicOutcome) error {
-	reply := atomicReply(outcome.complete, func(configured modelapp.ProviderSummary) ([]byte, error) {
+	reply := atomicReply(outcome.complete, func(configured models.ProviderSummary) ([]byte, error) {
 		return encodeAtomicResult(outcome.method, new(presentProvider(configured)))
 	})
 	patch, err := h.connectionPatch(in.BaseURL, in.Credential)
@@ -94,12 +94,12 @@ func providerProblem(err error) error {
 	}
 }
 
-var providerStates = wireVocabulary[modelapp.ProviderTestOutcome, protocol.ProbeState]{
-	{modelapp.ProviderTestSucceeded, protocol.ProbeReachable},
-	{modelapp.ProviderTestNotConfigured, protocol.ProbeNotConfigured},
-	{modelapp.ProviderTestInvalidCredentials, protocol.ProbeInvalidCredentials},
-	{modelapp.ProviderTestTimedOut, protocol.ProbeTimedOut},
-	{modelapp.ProviderTestFailed, protocol.ProbeFailed},
+var providerStates = wireVocabulary[models.ProviderTestOutcome, protocol.ProbeState]{
+	{models.ProviderTestSucceeded, protocol.ProbeReachable},
+	{models.ProviderTestNotConfigured, protocol.ProbeNotConfigured},
+	{models.ProviderTestInvalidCredentials, protocol.ProbeInvalidCredentials},
+	{models.ProviderTestTimedOut, protocol.ProbeTimedOut},
+	{models.ProviderTestFailed, protocol.ProbeFailed},
 }
 
 func (h *handler) testProvider(ctx context.Context, in protocol.TestProviderRequest) (*protocol.Probe, error) {

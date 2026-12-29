@@ -2,7 +2,7 @@ package session
 
 import (
 	"fmt"
-	pathpkg "path"
+	"path"
 )
 
 // A path locates a workspace. Only the captured directory identity can bind it.
@@ -11,19 +11,19 @@ type Workspace struct {
 	path string
 }
 
-func NewWorkspace(id, path string) (Workspace, error) {
+func NewWorkspace(id, directory string) (Workspace, error) {
 	if id == "" {
 		return Workspace{}, fmt.Errorf("%w: workspace identity is required", ErrInvalid)
 	}
-	if err := ValidateWorkspacePath(path); err != nil {
+	if err := ValidateWorkspacePath(directory); err != nil {
 		return Workspace{}, err
 	}
-	return Workspace{id: id, path: path}, nil
+	return Workspace{id: id, path: directory}, nil
 }
 
-func ValidateWorkspacePath(path string) error {
-	if !pathpkg.IsAbs(path) || pathpkg.Clean(path) != path {
-		return fmt.Errorf("%w: workspace path %q must be absolute and canonical", ErrInvalid, path)
+func ValidateWorkspacePath(directory string) error {
+	if !path.IsAbs(directory) || path.Clean(directory) != directory {
+		return fmt.Errorf("%w: workspace path %q must be absolute and canonical", ErrInvalid, directory)
 	}
 	return nil
 }

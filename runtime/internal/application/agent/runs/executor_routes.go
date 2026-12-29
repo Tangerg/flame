@@ -7,8 +7,8 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 type segmentBoundary uint8
@@ -27,9 +27,9 @@ type executorRoute struct {
 	runID            identity.RunID
 	segmentID        identity.SegmentID
 	rootRunID        identity.RunID
-	lineage          rundomain.Lineage
+	lineage          run.Lineage
 	reducer          *reducer
-	resumed          *rundomain.Replacement
+	resumed          *run.Replacement
 	segmentStartedAt time.Time
 	boundary         segmentBoundary
 }
@@ -57,10 +57,10 @@ func (s *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*e
 		return nil, errors.New("runs: model-only opening input requires a Goal root")
 	}
 	if (len(opening.Input) > 0 || opening.ConversationInput != nil) && (opening.ConversationInput == nil ||
-		opening.ConversationInput.Role != corechat.RoleUser || opening.ConversationInput.Validate() != nil) {
+		opening.ConversationInput.Role != chat.RoleUser || opening.ConversationInput.Validate() != nil) {
 		return nil, errors.New("runs: fresh root requires its exact composed conversation input")
 	}
-	opened, err := rundomain.Admit(opening.draft(spec))
+	opened, err := run.Admit(opening.draft(spec))
 	if err != nil {
 		return nil, fmt.Errorf("runs: admit root: %w", err)
 	}
@@ -86,18 +86,18 @@ func (e *executorRoutes) unfinishedInPostorder() ([]*executorRoute, error) {
 		return nil, errors.New("runs: executor routes have no root")
 	}
 	byRunID := make(map[identity.RunID]*executorRoute, len(e.admissionOrder))
-	members := make([]rundomain.TreeMember, 0, len(e.admissionOrder))
+	members := make([]run.TreeMember, 0, len(e.admissionOrder))
 	for _, route := range e.admissionOrder {
 		if route == nil {
 			return nil, errors.New("runs: executor routes contain a nil route")
 		}
 		byRunID[route.runID] = route
-		members = append(members, rundomain.TreeMember{
+		members = append(members, run.TreeMember{
 			RunID:   route.runID,
 			Lineage: route.lineage,
 		})
 	}
-	tree, err := rundomain.NewTree(e.root.runID, members)
+	tree, err := run.NewTree(e.root.runID, members)
 	if err != nil {
 		return nil, fmt.Errorf("runs: executor routes: %w", err)
 	}

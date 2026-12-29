@@ -52,7 +52,7 @@ func constraintHelper(kind dispatch.ConstraintKind) string {
 	case dispatch.ConstraintMaxLength:
 		return "maxLength"
 	case dispatch.ConstraintIdentity:
-		return "identity"
+		return "identifier"
 	case dispatch.ConstraintPattern:
 		return "textPattern"
 	case dispatch.ConstraintPositive:
@@ -70,7 +70,7 @@ func constraintHelper(kind dispatch.ConstraintKind) string {
 	case dispatch.ConstraintMaxItemLength:
 		return "maxItemLength"
 	case dispatch.ConstraintIdentityItems:
-		return "identityItems"
+		return "identifierItems"
 	case dispatch.ConstraintPatternItems:
 		return "textPatternItems"
 	default:

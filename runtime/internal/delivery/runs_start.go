@@ -8,10 +8,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -78,7 +78,7 @@ func (h *handler) admitStart(ctx context.Context, in protocol.StartRunRequest, i
 			}
 			command.ModelSelection = selection
 		}
-		command.Options = rundomain.Generation(options.GenerationParams).Options()
+		command.Options = run.Generation(options.GenerationParams).Options()
 		if options.MaxModelCalls != nil {
 			command.MaxModelCalls = *options.MaxModelCalls
 		}
@@ -207,7 +207,7 @@ func wireRunStartErr(err error) error {
 		return invalid
 	}
 	if refusal, ok := errors.AsType[*runs.PromptRejectedError](err); ok {
-		return protocol.NewFailure(protocol.ErrForbidden, rundomain.Diagnostic(refusal), err)
+		return protocol.NewFailure(protocol.ErrForbidden, run.Diagnostic(refusal), err)
 	}
 	if missing, ok := errors.AsType[*runs.PluginContextError](err); ok {
 		if refusal, refused := frame.RefusalOf(missing.Err); refused {
@@ -226,7 +226,7 @@ func wireRunStartErr(err error) error {
 		return protocol.ErrHistoryChanged
 	case errors.Is(err, runs.ErrCommandKeyConflict):
 		return protocol.NewFailure(protocol.ErrKeyConflict, errIdempotencyRebound.Error(), err)
-	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
+	case errors.Is(err, workspace.ErrCWDUnavailable):
 		return wireWorkspaceError(err)
 	case flamemodel.IsInvalid(err),
 		errors.Is(err, runs.ErrInvalidRunOptions),
@@ -241,7 +241,7 @@ func wireRunStartErr(err error) error {
 		return protocol.NewFailure(protocol.ErrIdentityConflict, err.Error(), err)
 	case errors.Is(err, project.ErrInvalid):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
-	case errors.Is(err, rundomain.ErrSessionBusy):
+	case errors.Is(err, run.ErrSessionBusy):
 		return protocol.ErrSessionBusy
 	case errors.Is(err, plugin.ErrStale):
 		return pluginChanged(err)

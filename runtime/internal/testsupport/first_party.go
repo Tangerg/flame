@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	goruntime "runtime"
+	"runtime"
 	"testing"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
@@ -19,12 +19,12 @@ func PrepareFirstPartyPackages(ctx context.Context, deployment localruntime.Dist
 	if err := PrepareRuntimeCompanions(ctx, deployment); err != nil {
 		return err
 	}
-	_, file, _, ok := goruntime.Caller(0)
+	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		return fmt.Errorf("locate first-party test sources")
 	}
 	script := filepath.Join(filepath.Dir(file), "../../..", "tooling", "plugins", "build-packages.mjs")
-	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", deployment.PluginDirectory())
+	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.PluginDirectory())
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
 }
@@ -37,12 +37,12 @@ func PrepareRuntimeCompanions(ctx context.Context, deployment localruntime.Distr
 }
 
 func PrepareNode(ctx context.Context, deployment localruntime.Distribution) error {
-	_, file, _, ok := goruntime.Caller(0)
+	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		return fmt.Errorf("locate node companion test preparation")
 	}
 	script := filepath.Join(filepath.Dir(file), "../../..", "tooling", "node-companion.mjs")
-	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", goruntime.GOOS, "--arch", goruntime.GOARCH, "--output", deployment.Directory(), "--offline")
+	command := exec.CommandContext(ctx, nodeExecutable, script, "--os", runtime.GOOS, "--arch", runtime.GOARCH, "--output", deployment.Directory(), "--offline")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
 }
@@ -55,7 +55,7 @@ func CrashHelperEnvironment(t testing.TB, entries ...string) []string {
 }
 
 func prepareNativeCompanions(ctx context.Context, directory string) error {
-	_, file, _, ok := goruntime.Caller(0)
+	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		return fmt.Errorf("locate native companion sources")
 	}

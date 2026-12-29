@@ -82,7 +82,7 @@ func (l *sessionLifecycle) importSession(selection journal.RestoreSelection) {
 }
 
 func (l *sessionLifecycle) exportSession(argument string, admitted func() bool) error {
-	format, filename, err := parseExportArgument(argument)
+	documentFormat, filename, err := parseExportArgument(argument)
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func (l *sessionLifecycle) exportSession(argument string, admitted func() bool) 
 	title := l.state.Info.Title
 	started := l.tasks.application(sessionOutputOperation,
 		func(ctx context.Context) (session.Document, error) {
-			return l.runtime.ExportSession(ctx, protocol.ExportHistoryRequest{SessionKey: key, Format: format})
+			return l.runtime.ExportSession(ctx, protocol.ExportHistoryRequest{SessionKey: key, Format: documentFormat})
 		},
 		func(document session.Document, err error) {
 			if err != nil {
@@ -145,9 +145,9 @@ func parseExportArgument(argument string) (protocol.ExportFormat, string, error)
 	if !found {
 		formatName, filename = argument, ""
 	}
-	format, err := session.ParseDocumentFormat(formatName)
+	documentFormat, err := session.ParseDocumentFormat(formatName)
 	if err != nil {
 		return "", "", err
 	}
-	return format, strings.TrimSpace(filename), nil
+	return documentFormat, strings.TrimSpace(filename), nil
 }

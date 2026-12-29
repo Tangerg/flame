@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
@@ -46,14 +46,14 @@ func NewTaskWorktrees(ctx context.Context, dataDirectory, writerExecutable strin
 }
 
 type taskRecord struct {
-	work.TaskTransition
-	SourceID    string                  `json:"sourceId"`
-	WorkspaceID string                  `json:"workspaceId"`
-	ID          string                  `json:"-"`
-	Source      string                  `json:"source"`
-	CommonDir   string                  `json:"common"`
-	Base        string                  `json:"base"`
-	Setup       *work.TaskWorktreeSetup `json:"setup,omitzero"`
+	workspace.TaskTransition
+	SourceID    string                       `json:"sourceId"`
+	WorkspaceID string                       `json:"workspaceId"`
+	ID          string                       `json:"-"`
+	Source      string                       `json:"source"`
+	CommonDir   string                       `json:"common"`
+	Base        string                       `json:"base"`
+	Setup       *workspace.TaskWorktreeSetup `json:"setup,omitzero"`
 }
 
 type taskCheckout struct {
@@ -68,24 +68,24 @@ func (w *TaskWorktrees) checkoutPath(id string) string { return filepath.Join(w.
 
 func (w *TaskWorktrees) CheckoutPath(id string) (string, error) {
 	if !isTaskID(id) {
-		return "", work.ErrTaskWorktreeNotFound
+		return "", workspace.ErrTaskWorktreeNotFound
 	}
 	return w.checkoutPath(id), nil
 }
 
 func (w *TaskWorktrees) taskRepository(ctx context.Context, source session.Workspace) (string, error) {
 	if err := directoryid.Verify(source); err != nil {
-		return "", errors.Join(work.ErrTaskWorktreeChanged, err)
+		return "", errors.Join(workspace.ErrTaskWorktreeChanged, err)
 	}
 	root, err := w.git.WorktreeRoot(ctx, source.Path())
 	if err != nil || root == "" {
-		return "", errors.Join(work.ErrVCSUnavailable, err)
+		return "", errors.Join(workspace.ErrVCSUnavailable, err)
 	}
 	if root != source.Path() {
-		return "", work.ErrTaskWorktreeInput
+		return "", workspace.ErrTaskWorktreeInput
 	}
 	if _, inside := filesystem.RelativeTo(root, w.root); inside {
-		return "", fmt.Errorf("%w: task storage must be outside the source checkout", work.ErrTaskWorktreeInput)
+		return "", fmt.Errorf("%w: task storage must be outside the source checkout", workspace.ErrTaskWorktreeInput)
 	}
 	return w.git.commonDirectory(ctx, root)
 }
@@ -98,12 +98,12 @@ func newTaskID() (string, error) {
 	return hex.EncodeToString(key[:]), nil
 }
 
-func (w *TaskWorktrees) Classify(id, path string) (work.TaskState, error) {
+func (w *TaskWorktrees) Classify(id, path string) (workspace.TaskState, error) {
 	if filepath.Dir(path) != w.root || !isTaskID(filepath.Base(path)) {
 		return 0, nil
 	}
 	task, err := w.openCheckout(filepath.Base(path))
-	if errors.Is(err, work.ErrTaskWorktreeNotFound) {
+	if errors.Is(err, workspace.ErrTaskWorktreeNotFound) {
 		return 0, nil
 	}
 	if err != nil {
@@ -115,28 +115,28 @@ func (w *TaskWorktrees) Classify(id, path string) (work.TaskState, error) {
 	return task.record.State, nil
 }
 
-func (w *TaskWorktrees) List(ctx context.Context, filter work.TaskFilter) (work.TaskCatalog, error) {
+func (w *TaskWorktrees) List(ctx context.Context, filter workspace.TaskFilter) (workspace.TaskCatalog, error) {
 	records, err := w.taskRecords(ctx)
 	if err != nil {
-		return work.TaskCatalog{}, err
+		return workspace.TaskCatalog{}, err
 	}
-	catalog := work.TaskCatalog{SourceIDs: make(map[string]struct{})}
+	catalog := workspace.TaskCatalog{SourceIDs: make(map[string]struct{})}
 	for _, record := range records {
-		if record.State != work.Released || record.ID == filter.TaskID || record.WorkspaceID == filter.WorkspaceID && filter.WorkspaceID != "" {
+		if record.State != workspace.Released || record.ID == filter.TaskID || record.WorkspaceID == filter.WorkspaceID && filter.WorkspaceID != "" {
 			catalog.SourceIDs[record.SourceID] = struct{}{}
 		}
 		if filter.TaskID != "" && record.ID != filter.TaskID ||
 			filter.SourceID != "" && record.SourceID != filter.SourceID ||
 			filter.WorkspaceID != "" && record.WorkspaceID != filter.WorkspaceID ||
-			record.State == work.Released && filter.TaskID == "" && filter.WorkspaceID == "" {
+			record.State == workspace.Released && filter.TaskID == "" && filter.WorkspaceID == "" {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
-			return work.TaskCatalog{}, err
+			return workspace.TaskCatalog{}, err
 		}
 		task, err := w.checkout(record).Inspect(ctx)
 		if err != nil {
-			return work.TaskCatalog{}, err
+			return workspace.TaskCatalog{}, err
 		}
 		catalog.Tasks = append(catalog.Tasks, task)
 	}
@@ -166,7 +166,7 @@ func (w *TaskWorktrees) taskRecords(ctx context.Context) ([]taskRecord, error) {
 			continue
 		}
 		task, err := readTaskRecord(root, id)
-		if errors.Is(err, work.ErrTaskWorktreeNotFound) {
+		if errors.Is(err, workspace.ErrTaskWorktreeNotFound) {
 			continue
 		}
 		if err != nil {
@@ -177,7 +177,7 @@ func (w *TaskWorktrees) taskRecords(ctx context.Context) ([]taskRecord, error) {
 	return records, nil
 }
 
-func (w *TaskWorktrees) OpenCheckout(id string) (work.TaskCheckout, error) {
+func (w *TaskWorktrees) OpenCheckout(id string) (workspace.TaskCheckout, error) {
 	checkout, err := w.openCheckout(id)
 	if err != nil {
 		return nil, err
@@ -187,11 +187,11 @@ func (w *TaskWorktrees) OpenCheckout(id string) (work.TaskCheckout, error) {
 
 func (w *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
 	if !isTaskID(id) {
-		return nil, work.ErrTaskWorktreeNotFound
+		return nil, workspace.ErrTaskWorktreeNotFound
 	}
 	root, err := os.OpenRoot(w.root)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, work.ErrTaskWorktreeNotFound
+		return nil, workspace.ErrTaskWorktreeNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -207,7 +207,7 @@ func (w *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
 func readTaskRecord(root *os.Root, id string) (taskRecord, error) {
 	file, err := root.Open(taskRecordName(id))
 	if errors.Is(err, os.ErrNotExist) {
-		return taskRecord{}, work.ErrTaskWorktreeNotFound
+		return taskRecord{}, workspace.ErrTaskWorktreeNotFound
 	}
 	if err != nil {
 		return taskRecord{}, err
@@ -217,7 +217,7 @@ func readTaskRecord(root *os.Root, id string) (taskRecord, error) {
 	if err := json.UnmarshalRead(file, &record, json.RejectUnknownMembers(true)); err != nil {
 		return taskRecord{}, fmt.Errorf("workspace: decode task worktree record: %w", err)
 	}
-	if record.SourceID == "" || record.Version == "" || record.At.IsZero() || record.State < work.Preparing || record.State > work.Released || record.State == work.Preparing && record.Setup == nil || !filepath.IsAbs(record.Source) || !filepath.IsAbs(record.CommonDir) || !validTaskSHA(record.Base) {
+	if record.SourceID == "" || record.Version == "" || record.At.IsZero() || record.State < workspace.Preparing || record.State > workspace.Released || record.State == workspace.Preparing && record.Setup == nil || !filepath.IsAbs(record.Source) || !filepath.IsAbs(record.CommonDir) || !validTaskSHA(record.Base) {
 		return taskRecord{}, errors.New("workspace: invalid task worktree record")
 	}
 	return record, nil
@@ -231,31 +231,31 @@ func (t *taskCheckout) SourcePath() string { return t.record.Source }
 
 func (t *taskCheckout) RequireReady(version string) error {
 	switch t.record.State {
-	case work.Ready:
+	case workspace.Ready:
 		if version != t.record.Version {
-			return work.ErrTaskVersionConflict
+			return workspace.ErrTaskVersionConflict
 		}
 		return nil
-	case work.Released:
-		return work.ErrTaskWorktreeNotFound
+	case workspace.Released:
+		return workspace.ErrTaskWorktreeNotFound
 	default:
-		return work.ErrTaskNotReady
+		return workspace.ErrTaskNotReady
 	}
 }
 
-func (t *taskCheckout) Inspect(ctx context.Context) (work.TaskWorktree, error) {
-	if t.record.State != work.Ready {
+func (t *taskCheckout) Inspect(ctx context.Context) (workspace.TaskWorktree, error) {
+	if t.record.State != workspace.Ready {
 		return t.record.view(false), nil
 	}
 	registration, err := t.checkoutRegistration(ctx)
 	if err != nil {
-		return work.TaskWorktree{}, err
+		return workspace.TaskWorktree{}, err
 	}
 	return t.record.view(registration != nil), nil
 }
 
-func (r taskRecord) view(available bool) work.TaskWorktree {
-	return work.TaskWorktree{
+func (r taskRecord) view(available bool) workspace.TaskWorktree {
+	return workspace.TaskWorktree{
 		TaskTransition: r.TaskTransition, SourceID: r.SourceID, WorkspaceID: r.WorkspaceID, ID: r.ID, Base: r.Base,
 		Setup: r.Setup, Available: available,
 	}
@@ -290,14 +290,14 @@ func (g taskGit) output(ctx context.Context, path string, args ...string) ([]byt
 // The plan fixes every version its write passes through, so the record alone
 // tells a successor how far the write got.
 type taskChange struct {
-	Manifest string              `json:"manifest"`
-	From     work.TaskTransition `json:"from"`
-	Started  work.TaskTransition `json:"started"`
-	Done     work.TaskTransition `json:"done"`
+	Manifest string                   `json:"manifest"`
+	From     workspace.TaskTransition `json:"from"`
+	Started  workspace.TaskTransition `json:"started"`
+	Done     workspace.TaskTransition `json:"done"`
 }
 
-func (t *taskCheckout) change(started, done work.TaskState) taskChange {
-	return taskChange{Manifest: t.path + taskRecordSuffix, From: t.record.TaskTransition, Started: work.Transition(started), Done: work.Transition(done)}
+func (t *taskCheckout) change(started, done workspace.TaskState) taskChange {
+	return taskChange{Manifest: t.path + taskRecordSuffix, From: t.record.TaskTransition, Started: workspace.Transition(started), Done: workspace.Transition(done)}
 }
 
 type taskProgress struct {
@@ -305,9 +305,11 @@ type taskProgress struct {
 	record taskRecord
 }
 
-func (p *taskProgress) at(step work.TaskTransition) bool { return p.record.Version == step.Version }
+func (p *taskProgress) at(step workspace.TaskTransition) bool {
+	return p.record.Version == step.Version
+}
 
-func (p *taskProgress) advance(step work.TaskTransition) error {
+func (p *taskProgress) advance(step workspace.TaskTransition) error {
 	if p.at(step) {
 		return nil
 	}
@@ -333,7 +335,7 @@ func (c taskChange) commit(host taskWriteHost, write func(*taskProgress) error) 
 	progress := &taskProgress{root: root, record: record}
 	if !progress.at(c.Done) {
 		if !progress.at(c.From) && !progress.at(c.Started) {
-			return nil, work.ErrTaskWorktreeChanged
+			return nil, workspace.ErrTaskWorktreeChanged
 		}
 		if err := write(progress); err != nil {
 			if errors.Is(err, operation.ErrOutcomePending) {
@@ -345,7 +347,7 @@ func (c taskChange) commit(host taskWriteHost, write func(*taskProgress) error) 
 			return nil, err
 		}
 	}
-	return host.receipt(progress.record.view(c.Done.State == work.Ready))
+	return host.receipt(progress.record.view(c.Done.State == workspace.Ready))
 }
 
 func writeTaskRecord(root *os.Root, record taskRecord) error {

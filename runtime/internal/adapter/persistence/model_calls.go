@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -58,7 +58,7 @@ func (s *ModelCallStore) Start(ctx context.Context, call modelcall.Call, request
 			  AND (owner.run_id IS NULL OR EXISTS (
 				SELECT 1 FROM runs WHERE run_id = owner.run_id AND session_id = owner.session_id AND state = ?))`,
 			call.ID, call.Kind, call.Use, call.Origin, call.Selection.Provider(), call.Selection.Model(), call.Selection.ReasoningEffort(),
-			call.StartedAt.UTC().UnixNano(), modelcall.Started, document, sessionID, runID, string(rundomain.Running))
+			call.StartedAt.UTC().UnixNano(), modelcall.Started, document, sessionID, runID, string(run.Running))
 		if err != nil {
 			return fmt.Errorf("sqlite: start model call %q: %w", call.ID, err)
 		}
@@ -80,7 +80,7 @@ func (s *ModelCallStore) Start(ctx context.Context, call modelcall.Call, request
 			return fmt.Errorf("sqlite: read the model call limit: %w", err)
 		}
 		if made > limit {
-			return &rundomain.FailureError{Kind: rundomain.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this Run tree", limit)}
+			return &run.FailureError{Kind: run.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this Run tree", limit)}
 		}
 		return nil
 	})

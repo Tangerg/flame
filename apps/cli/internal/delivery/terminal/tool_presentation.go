@@ -58,8 +58,8 @@ const (
 	codeLanguagePlain = "text"
 )
 
-func jsonSection(title, text string) toolSection {
-	return toolSection{Title: title, Style: toolSectionCode, Language: codeLanguageJSON, Text: text}
+func jsonSection(title, source string) toolSection {
+	return toolSection{Title: title, Style: toolSectionCode, Language: codeLanguageJSON, Text: source}
 }
 
 type toolSectionStyle uint8

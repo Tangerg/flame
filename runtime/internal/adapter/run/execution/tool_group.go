@@ -3,7 +3,7 @@ package execution
 import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -14,7 +14,7 @@ type interactionToolGroup struct {
 	manifest  toolset.Manifest
 	entries   []interaction.ToolEntry
 	authority string
-	observed  map[domaintool.Identity]*observedInteractionTool
+	observed  map[tool.Identity]*observedInteractionTool
 }
 
 func (i *InteractionExecutor) bindInteractionToolGroup(manifest toolset.Manifest, session *interactionSession, start runs.RootExecutionStart) (interactionToolGroup, error) {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -160,7 +160,7 @@ func (s *SkillGovernance) Review(ctx context.Context, root session.Workspace, au
 	return s.read(ctx, root.ID(), source, lease, skillprovider.ReviewRef{Command: revision})
 }
 
-func (s *SkillGovernance) read(ctx context.Context, repository string, source plugin.ContributionSource, lease *backend.Lease, ref skillprovider.ReviewRef) (workspace.SkillReview, error) {
+func (s *SkillGovernance) read(ctx context.Context, repository string, source plugin.ContributionSource, lease *backendadapter.Lease, ref skillprovider.ReviewRef) (workspace.SkillReview, error) {
 	method, err := skillprovider.ReviewMethod()
 	if err != nil {
 		return workspace.SkillReview{}, err

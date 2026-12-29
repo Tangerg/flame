@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -75,6 +75,6 @@ func (c *CommandCalls) useScriptEngine(engine plugin.ContributionSource) toolset
 		if err != nil {
 			return codemode.Outcome{}, err
 		}
-		return backend.Invoke(calling, borrowed, engine.Contribution, run, input, tools)
+		return backendadapter.Invoke(calling, borrowed, engine.Contribution, run, input, tools)
 	}
 }

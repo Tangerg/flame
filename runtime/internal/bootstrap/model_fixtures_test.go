@@ -11,7 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/invocation"
+	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
 const completedResponsesModel = "gpt-5.6-sol"
@@ -69,7 +69,7 @@ func (l *lifecycleModel) Call(ctx context.Context, _ *chat.Request) (*chat.Respo
 		select {
 		case <-l.releaseFirstCall:
 		case <-ctx.Done():
-			return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
+			return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: ctx.Err()}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{
 			ID:        "call_question",
@@ -84,7 +84,7 @@ func (l *lifecycleModel) Call(ctx context.Context, _ *chat.Request) (*chat.Respo
 			message := chat.NewAssistantMessage(chat.NewTextPart("settled before cancellation"))
 			return chat.NewResponse(&message, chat.FinishReasonStop, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: 2, OutputTokens: 1}})
 		case <-ctx.Done():
-			return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
+			return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: ctx.Err()}
 		}
 	}
 }

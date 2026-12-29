@@ -10,11 +10,11 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/compaction"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
@@ -22,16 +22,16 @@ type interactionModel struct {
 	compactor    *compaction.Compactor
 	composer     *WorkingContextComposer
 	session      *interactionSession
-	instructions corechat.Message
-	catalog      []corechat.Message
-	rebind       func([]corechat.Message) error
+	instructions chat.Message
+	catalog      []chat.Message
+	rebind       func([]chat.Message) error
 }
 
 func newInteractionModel(
 	compactor *compaction.Compactor,
 	composer *WorkingContextComposer,
 	session *interactionSession,
-	instructions corechat.Message,
+	instructions chat.Message,
 	manifest toolset.Manifest,
 ) *interactionModel {
 	return &interactionModel{
@@ -91,7 +91,7 @@ func (i *interactionModel) prepare(ctx context.Context, preparation interaction.
 // Plugin input and the live state tail apply to this call alone.
 func (i *interactionModel) reduce(
 	ctx context.Context, preparation interaction.ContextInvocation, invocation modelCallSource,
-	request *corechat.Request, tail []corechat.Message,
+	request *chat.Request, tail []chat.Message,
 ) (interaction.PreparedContext, error) {
 	s := i.session
 	selected, err := s.resolveChat(ctx)
@@ -142,7 +142,7 @@ func (i *interactionModel) reduce(
 // Check the complete offer before loading the durable prefix. A transform or
 // summary can change what the model accepts and must be admitted on its own.
 func (i *interactionModel) review(
-	ctx context.Context, selected modeladapter.Chat, invocation modelCallSource, request *corechat.Request, history, tail []corechat.Message,
+	ctx context.Context, selected modeladapter.Chat, invocation modelCallSource, request *chat.Request, history, tail []chat.Message,
 ) (*compaction.Replacement, error) {
 	s := i.session
 	limits, err := selected.TokenLimits().Budget(request.Options.MaxOutputTokens)
@@ -163,7 +163,7 @@ func (i *interactionModel) review(
 		inputErr = selected.AdmitInput(request)
 		if inputErr == nil {
 			budget.counter = selected.Counter()
-		} else if _, unsupported := errors.AsType[*modelapp.UnsupportedInputError](inputErr); !unsupported {
+		} else if _, unsupported := errors.AsType[*models.UnsupportedInputError](inputErr); !unsupported {
 			return nil, inputErr
 		}
 	}
@@ -173,7 +173,7 @@ func (i *interactionModel) review(
 	}
 	protected := protectedTail(invocation, history, pending)
 	if protected < len(history) && budget.NeedsCompaction(count) {
-		measure := func(recent []corechat.Message) (int64, error) {
+		measure := func(recent []chat.Message) (int64, error) {
 			candidate := *request
 			candidate.Messages = slices.Concat(request.Messages[:1], recent, tail)
 			return budget.measure(ctx, &candidate)
@@ -192,7 +192,7 @@ func (i *interactionModel) review(
 			History: history, Protected: protected,
 			NativeDiscovery: request.Discovery != nil,
 			Before:          func() (bool, error) { return i.composer.beforeCompaction(ctx, s.start.SessionID, s.start.Workspace) },
-			NeedsCompaction: func(recent []corechat.Message) (bool, error) {
+			NeedsCompaction: func(recent []chat.Message) (bool, error) {
 				n, err := measure(recent)
 				return budget.NeedsCompaction(n), err
 			},
@@ -211,7 +211,7 @@ func (i *interactionModel) review(
 	return nil, budget.Admit(count)
 }
 
-func protectedTail(invocation modelCallSource, history []corechat.Message, pending bool) int {
+func protectedTail(invocation modelCallSource, history []chat.Message, pending bool) int {
 	first := invocation.sequence == 1
 	if !invocation.effect.Process.IsRoot() {
 		if first {
@@ -225,7 +225,7 @@ func protectedTail(invocation modelCallSource, history []corechat.Message, pendi
 	}
 	if pending {
 		n := 0
-		for n < len(history) && history[len(history)-1-n].Role == corechat.RoleUser {
+		for n < len(history) && history[len(history)-1-n].Role == chat.RoleUser {
 			n++
 		}
 		protected = max(protected, n)

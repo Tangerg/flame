@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -19,7 +19,7 @@ type RunOptions struct {
 
 func (r RunOptions) Validate() error {
 	var problems []error
-	if err := model.ValidateSelection(r.Provider, r.Model, r.ReasoningEffort); err != nil {
+	if err := flamemodel.ValidateSelection(r.Provider, r.Model, r.ReasoningEffort); err != nil {
 		problems = append(problems, err)
 	}
 	if err := protocol.ValidateWireTree(r.Generation); err != nil {

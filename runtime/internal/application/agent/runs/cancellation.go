@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/completion"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/samber/lo"
 )
@@ -22,15 +22,15 @@ var errRunMoved = errors.New("runs: Run moved on")
 
 type CancellationTarget struct {
 	HistoryID string
-	Run       rundomain.Run
-	Root      rundomain.Run
+	Run       run.Run
+	Root      run.Run
 	MemberID  string
 }
 
 type cancellationProjection interface {
 	CancellationTarget(context.Context, identity.RunID) (CancellationTarget, bool, error)
-	Run(context.Context, identity.RunID) (rundomain.Run, bool, error)
-	Tree(context.Context, identity.RunID) ([]rundomain.Run, error)
+	Run(context.Context, identity.RunID) (run.Run, bool, error)
+	Tree(context.Context, identity.RunID) ([]run.Run, error)
 }
 
 type cancellationAcceptanceStore interface {
@@ -149,7 +149,7 @@ func (c *Cancellations) Accept(ctx context.Context, cmd CancelCommand) (*Cancell
 
 // Follow joins an accepted stop, including one whose last attempt failed.
 // A terminal Run needs no further work.
-func (c *Cancellations) Follow(ctx context.Context, target rundomain.Run, reason string) *Cancellation {
+func (c *Cancellations) Follow(ctx context.Context, target run.Run, reason string) *Cancellation {
 	if target.State().IsTerminal() {
 		return nil
 	}
@@ -220,7 +220,7 @@ func (c *Cancellations) cancel(ctx context.Context, runID identity.RunID, reason
 		if err != nil || target.Run.State().IsTerminal() {
 			return err
 		}
-		if target.Root.State() == rundomain.Waiting {
+		if target.Root.State() == run.Waiting {
 			err = c.cancelWaiting(ctx, target, reason)
 			if errors.Is(err, errRunMoved) {
 				err = completion.Wait(ctx, changed)

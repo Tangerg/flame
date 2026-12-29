@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/jsontext"
-	jsonv2 "encoding/json/v2"
+	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,7 +12,7 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
 )
 
@@ -31,11 +31,11 @@ func NewQueryTool[P, R any](config ToolConfig, query func(context.Context, P) (R
 	if query == nil {
 		return Tool{}, fmt.Errorf("plugin: Tool %q requires a query", config.Name)
 	}
-	model, err := newModelTool[P, R](config, tool.EffectSafe)
+	model, err := newModelTool[P, R](config, toolcontract.EffectSafe)
 	if err != nil {
 		return Tool{}, err
 	}
-	binding, err := tool.Bind(queryTool[P, R]{model, query})
+	binding, err := toolcontract.Bind(queryTool[P, R]{model, query})
 	return Tool{binding: binding}, err
 }
 
@@ -56,26 +56,26 @@ func NewCommandTool[P, R any](config ToolConfig, command ToolCommand[P, R]) (Too
 	if !frame.ValidName(command.Method) || command.Execute == nil {
 		return Tool{}, fmt.Errorf("plugin: Tool %q requires a command method and handler", config.Name)
 	}
-	model, err := newModelTool[P, R](config, tool.EffectUnsafe)
+	model, err := newModelTool[P, R](config, toolcontract.EffectUnsafe)
 	if err != nil {
 		return Tool{}, err
 	}
 	served := commandTool[P, R]{model, command}
-	binding, err := tool.Bind(served)
-	return Tool{binding: binding, receipt: commandReceipt{method: command.Method, decode: func(reply []byte) (tool.Result, error) {
+	binding, err := toolcontract.Bind(served)
+	return Tool{binding: binding, receipt: commandReceipt{method: command.Method, decode: func(reply []byte) (toolcontract.Result, error) {
 		return served.outcome(DecodeReply[R](reply))
 	}}}, err
 }
 
-func newModelTool[P, R any](config ToolConfig, effect tool.Effect) (*modelTool[P, R], error) {
+func newModelTool[P, R any](config ToolConfig, effect toolcontract.Effect) (*modelTool[P, R], error) {
 	if strings.TrimSpace(config.Title) == "" || strings.TrimSpace(config.Description) == "" {
 		return nil, fmt.Errorf("plugin: Tool %q requires a title and description", config.Name)
 	}
-	signature, err := tool.NewSignature[P, R]()
+	signature, err := toolcontract.NewSignature[P, R]()
 	if err != nil {
 		return nil, fmt.Errorf("plugin: Tool %q signature: %w", config.Name, err)
 	}
-	definition := tool.Definition{
+	definition := toolcontract.Definition{
 		Name: config.Name, Title: config.Title, Description: config.Description, Effect: effect,
 		InputSchema: signature.InputSchema(), OutputSchema: signature.OutputSchema(),
 	}
@@ -119,10 +119,10 @@ func WireInput[P any](admitted framevalue.JSON) (framevalue.JSON, error) {
 }
 
 type modelTool[P, R any] struct {
-	definition tool.Definition
+	definition toolcontract.Definition
 	input      *projection
 	output     *projection
-	signature  tool.Signature[P, R]
+	signature  toolcontract.Signature[P, R]
 }
 
 type queryTool[P, R any] struct {
@@ -135,7 +135,7 @@ type commandTool[P, R any] struct {
 	command ToolCommand[P, R]
 }
 
-func (t modelTool[P, R]) Definition() tool.Definition { return t.definition }
+func (t modelTool[P, R]) Definition() toolcontract.Definition { return t.definition }
 
 func (t modelTool[P, R]) InputValidator() func([]byte) error {
 	validate := t.signature.InputValidator()
@@ -151,7 +151,7 @@ func (t modelTool[P, R]) InputValidator() func([]byte) error {
 	}
 }
 
-func (t modelTool[P, R]) decode(invocation tool.Invocation) (P, error) {
+func (t modelTool[P, R]) decode(invocation toolcontract.Invocation) (P, error) {
 	if t.input == nil {
 		return t.signature.Decode(invocation)
 	}
@@ -160,67 +160,67 @@ func (t modelTool[P, R]) decode(invocation tool.Invocation) (P, error) {
 	if err != nil {
 		return input, err
 	}
-	if err := jsonv2.Unmarshal(wire, &input, jsonv2.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal(wire, &input, json.RejectUnknownMembers(true)); err != nil {
 		return input, fmt.Errorf("plugin: decode Tool arguments: %w", err)
 	}
 	return input, nil
 }
 
-func (t queryTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (tool.Result, error) {
+func (t queryTool[P, R]) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 	input, err := t.decode(invocation)
 	if err != nil {
-		return tool.Result{}, ToolFailure(tool.EffectSafe, err)
+		return toolcontract.Result{}, ToolFailure(toolcontract.EffectSafe, err)
 	}
 	result, err := t.result(t.query(ctx, input))
-	return result, ToolFailure(tool.EffectSafe, err)
+	return result, ToolFailure(toolcontract.EffectSafe, err)
 }
 
-func (t commandTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (tool.Result, error) {
+func (t commandTool[P, R]) Call(ctx context.Context, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 	input, err := t.decode(invocation)
 	if err != nil {
-		return tool.Result{}, err
+		return toolcontract.Result{}, err
 	}
 	original, err := framevalue.ParseJSON([]byte(invocation.Arguments()))
 	if err != nil {
-		return tool.Result{}, err
+		return toolcontract.Result{}, err
 	}
 	command, err := frame.NewCommandInvocation(string(invocation.IdempotencyKey()), t.command.Method, original)
 	if err != nil {
-		return tool.Result{}, err
+		return toolcontract.Result{}, err
 	}
 	return t.outcome(t.command.Execute(ctx, command, input))
 }
 
-func (t commandTool[P, R]) outcome(value R, err error) (tool.Result, error) {
+func (t commandTool[P, R]) outcome(value R, err error) (toolcontract.Result, error) {
 	if err == nil && t.command.Failure != nil {
 		err = t.command.Failure(value)
 	}
 	return t.result(value, err)
 }
 
-func (t modelTool[P, R]) result(value R, err error) (tool.Result, error) {
+func (t modelTool[P, R]) result(value R, err error) (toolcontract.Result, error) {
 	if err != nil {
-		return tool.Result{}, err
+		return toolcontract.Result{}, err
 	}
 	output, err := t.signature.Encode(value)
 	if err != nil {
-		return tool.Result{}, fmt.Errorf("plugin: encode Tool result: %w", err)
+		return toolcontract.Result{}, fmt.Errorf("plugin: encode Tool result: %w", err)
 	}
 	if output, err = t.output.modelOutput(output); err != nil {
-		return tool.Result{}, err
+		return toolcontract.Result{}, err
 	}
-	return tool.Result{Output: output}, nil
+	return toolcontract.Result{Output: output}, nil
 }
 
-func (p *projection) modelOutput(output tool.Output) (tool.Output, error) {
+func (p *projection) modelOutput(output toolcontract.Output) (toolcontract.Output, error) {
 	if p == nil || len(output.Details) == 0 {
 		return output, nil
 	}
 	details, err := p.toModel(output.Details)
 	if err != nil {
-		return tool.Output{}, err
+		return toolcontract.Output{}, err
 	}
-	return tool.NewJSONOutput(details)
+	return toolcontract.NewJSONOutput(details)
 }
 
 func snakeCase(name string) string {
@@ -258,7 +258,7 @@ func modelSchema(wire jsonschema.Schema) (jsonschema.Schema, *projection, error)
 	if err != nil {
 		return jsonschema.Schema{}, nil, err
 	}
-	if err := jsonv2.Unmarshal(raw, &p.root); err != nil {
+	if err := json.Unmarshal(raw, &p.root); err != nil {
 		return jsonschema.Schema{}, nil, err
 	}
 	p.definitions, _ = p.root["$defs"].(map[string]any)

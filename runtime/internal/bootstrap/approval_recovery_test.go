@@ -241,8 +241,8 @@ func TestRememberedApprovalsFollowTheirRequestsAcrossDuplicateToolCallIDs(t *tes
 		default:
 			t.Fatalf("unexpected tool %q", prompt.Tool.Name)
 		}
-		approval := rememberedApproval(t, ctx, api, interrupt, protocol.DecisionDeny, nil)
-		reply.Answers = append(reply.Answers, approval.Answers[0])
+		denial := rememberedApproval(t, ctx, api, interrupt, protocol.DecisionDeny, nil)
+		reply.Answers = append(reply.Answers, denial.Answers[0])
 	}
 	_, events, err = api.respondObserved(ctx, reply)
 	if err != nil {

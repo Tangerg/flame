@@ -392,7 +392,7 @@ func createIntents(t *testing.T, tree scoperun.Log, root scoperun.ProcessID) []c
 			if err != nil {
 				t.Fatal(err)
 			}
-			if call, tool := dispatch.(interaction.ToolCallIntent); tool && call.Call.Name == "schedules_create" {
+			if call, isTool := dispatch.(interaction.ToolCallIntent); isTool && call.Call.Name == "schedules_create" {
 				intents = append(intents, createIntent{id: intent.ID, continuationOf: call.ContinuationOf})
 			}
 		}

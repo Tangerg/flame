@@ -49,11 +49,11 @@ func (r *Resolver) Catalog(ctx context.Context, sessionID identity.SessionID, ro
 func describeCatalog(tools []toolcontract.Tool) ([]tool.Tool, error) {
 	described := make([]tool.Tool, len(tools))
 	for index, executable := range tools {
-		identity, err := Identify(executable)
+		toolIdentity, err := Identify(executable)
 		if err != nil {
 			return nil, err
 		}
-		described[index] = tool.Tool{Definition: executable.Definition(), Identity: identity}
+		described[index] = tool.Tool{Definition: executable.Definition(), Identity: toolIdentity}
 	}
 	return described, nil
 }

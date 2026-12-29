@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 var (
@@ -24,7 +24,7 @@ var (
 
 func (s *store) reviewLinks(ctx context.Context, project identity.ProjectID) (wire.ProjectReviewLinks, error) {
 	result := wire.ProjectReviewLinks{Links: []wire.ReviewWorkInput{}}
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		return reader.QueryRowContext(ctx, `SELECT revision, links FROM project_review_links WHERE project_id=?`, project).Scan(&result.Revision, storedLinks.Into(&result.Links))
 	})
 	if errors.Is(err, sql.ErrNoRows) {

@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -29,7 +29,7 @@ func (h *handler) UsageReport(ctx context.Context, in protocol.UsageReportReques
 	if err != nil {
 		return nil, err
 	}
-	if in.Provider != "" && model.ValidateProviderIdentity(in.Provider) != nil || in.Model != "" && model.ValidateSelection(in.Provider, in.Model, "") != nil {
+	if in.Provider != "" && flamemodel.ValidateProviderIdentity(in.Provider) != nil || in.Model != "" && flamemodel.ValidateSelection(in.Provider, in.Model, "") != nil {
 		return nil, protocol.ErrInvalidParams
 	}
 	filter := sessions.UsageFilter{SessionID: sessionID, ProjectID: projectID, RunID: runID, Provider: in.Provider, Model: in.Model, Zone: in.Zone}

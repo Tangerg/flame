@@ -8,7 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 func (s *Segments) resumedExecutorRoutes(spec segmentSpec, resumption treeResumption) (*executorRoutes, error) {
@@ -117,7 +117,7 @@ func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executo
 		return nil, fmt.Errorf("runs: resumed Run %q is not parked", continuationState.RunID)
 	}
 	opened := parked
-	var resumed *rundomain.Replacement
+	var resumed *run.Replacement
 	if !r.spec.restoresSegments() {
 		replacement, err := parked.Replace().Resume(segmentID, r.resumedAt)
 		if err != nil {
@@ -164,7 +164,7 @@ func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executo
 func (r *resumedRouteBuilder) segmentIDFor(runID identity.RunID) (identity.SegmentID, error) {
 	if r.spec.restoresSegments() {
 		value, found := r.resumption.Continuation.run(runID)
-		if !found || value.State() != rundomain.Running {
+		if !found || value.State() != run.Running {
 			return identity.SegmentID{}, errors.New("runs: accepted member is not running")
 		}
 		return value.ActiveSegmentID(), nil

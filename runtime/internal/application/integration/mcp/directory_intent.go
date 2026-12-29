@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
@@ -16,7 +16,7 @@ import (
 type DirectoryIntent struct {
 	Connector  plugin.BindingChoice `json:"connector"`
 	Invocation framecall.Invocation `json:"invocation"`
-	Change     wire.Change          `json:"change"`
+	Change     mcpconnector.Change  `json:"change"`
 }
 
 func (i DirectoryIntent) Validate() error {

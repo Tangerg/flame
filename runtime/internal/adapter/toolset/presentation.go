@@ -7,9 +7,9 @@ import (
 	"strconv"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/scope/tools/content"
-	scopefs "github.com/Tangerg/scope/tools/fs"
+	"github.com/Tangerg/scope/tools/fs"
 )
 
 type PresentationContract struct {
@@ -20,7 +20,7 @@ type PresentationContract struct {
 
 func PresentationContracts() []PresentationContract {
 	var contracts []PresentationContract
-	for _, name := range builtincontract.Names() {
+	for _, name := range builtin.Names() {
 		result, ok := resultContractFor(name)
 		if !ok {
 			continue
@@ -47,7 +47,7 @@ func Present(ref tool.Ref, result tool.Result) tool.Result {
 }
 
 func commandResultContract() resultProjectionContract {
-	return resultProjectionContract{project: presentCommandResult, resultType: reflect.TypeFor[builtincontract.CommandResult]()}
+	return resultProjectionContract{project: presentCommandResult, resultType: reflect.TypeFor[builtin.CommandResult]()}
 }
 
 type commandExecutionResult struct {
@@ -63,7 +63,7 @@ type commandExecutionResult struct {
 }
 
 func presentCommandResult(result tool.Result) tool.Result {
-	if _, ok := decodeResult[builtincontract.CommandResult](result, "output"); ok {
+	if _, ok := decodeResult[builtin.CommandResult](result, "output"); ok {
 		return result
 	}
 	raw, ok := decodeResult[commandExecutionResult](result, "stdout", "exit_code")
@@ -78,15 +78,15 @@ func presentCommandResult(result tool.Result) tool.Result {
 		}
 		output = string(encoded)
 	}
-	presentation := builtincontract.CommandResult{Output: output, ExitCode: raw.ExitCode}
+	presentation := builtin.CommandResult{Output: output, ExitCode: raw.ExitCode}
 	if raw.Offset != nil {
-		presentation.Page = &builtincontract.CommandOutputPage{ShellID: raw.ShellID, Status: raw.Status, Offset: *raw.Offset, NextOffset: raw.NextOffset, HasMore: raw.HasMore, Dropped: raw.Dropped, Problem: raw.Problem}
+		presentation.Page = &builtin.CommandOutputPage{ShellID: raw.ShellID, Status: raw.Status, Offset: *raw.Offset, NextOffset: raw.NextOffset, HasMore: raw.HasMore, Dropped: raw.Dropped, Problem: raw.Problem}
 	}
 	return projectResult(result, presentation)
 }
 
 func searchResultContract() resultProjectionContract {
-	return resultProjectionContract{project: presentSearchResult, resultType: reflect.TypeFor[builtincontract.SearchResult]()}
+	return resultProjectionContract{project: presentSearchResult, resultType: reflect.TypeFor[builtin.SearchResult]()}
 }
 
 type localSearchExecutionResult struct {
@@ -112,29 +112,29 @@ type localSearchCount struct {
 }
 
 func presentSearchResult(result tool.Result) tool.Result {
-	if _, ok := decodeResult[builtincontract.SearchResult](result, "hits"); ok {
+	if _, ok := decodeResult[builtin.SearchResult](result, "hits"); ok {
 		return result
 	}
 	raw, ok := decodeResult[localSearchExecutionResult](result, "matches", "files", "paths", "counts")
 	if !ok {
 		return result
 	}
-	hits := make([]builtincontract.SearchHit, 0, len(raw.Matches)+len(raw.Files)+len(raw.Paths)+len(raw.Counts))
+	hits := make([]builtin.SearchHit, 0, len(raw.Matches)+len(raw.Files)+len(raw.Paths)+len(raw.Counts))
 	for _, match := range raw.Matches {
-		hits = append(hits, builtincontract.SearchHit{Path: match.Path, Snippet: match.Text, LineNumber: match.Line})
+		hits = append(hits, builtin.SearchHit{Path: match.Path, Snippet: match.Text, LineNumber: match.Line})
 	}
 	for _, path := range raw.Files {
-		hits = append(hits, builtincontract.SearchHit{Path: path})
+		hits = append(hits, builtin.SearchHit{Path: path})
 	}
 	for _, path := range raw.Paths {
-		hits = append(hits, builtincontract.SearchHit{Path: path})
+		hits = append(hits, builtin.SearchHit{Path: path})
 	}
 	for _, count := range raw.Counts {
-		hits = append(hits, builtincontract.SearchHit{Path: count.Path, Snippet: strconv.Itoa(count.Count) + " matches"})
+		hits = append(hits, builtin.SearchHit{Path: count.Path, Snippet: strconv.Itoa(count.Count) + " matches"})
 	}
-	presentation := builtincontract.SearchResult{Hits: hits, Total: raw.Total, Complete: raw.Complete, Truncated: raw.Truncated}
+	presentation := builtin.SearchResult{Hits: hits, Total: raw.Total, Complete: raw.Complete, Truncated: raw.Truncated}
 	if raw.Coverage != nil {
-		presentation.Coverage = &builtincontract.SearchCoverage{
+		presentation.Coverage = &builtin.SearchCoverage{
 			ScannedFiles: raw.Coverage.ScannedFiles, SkippedFiles: raw.Coverage.SkippedFiles,
 			RemainingPaths: raw.Coverage.RemainingPaths, SourceBytes: raw.Coverage.SourceBytes,
 		}
@@ -144,50 +144,50 @@ func presentSearchResult(result tool.Result) tool.Result {
 
 func patchResultContract() resultProjectionContract {
 	return resultProjectionContract{
-		project: presentApplyPatchResult, resultType: reflect.TypeFor[builtincontract.PatchResult](), enums: patchResultEnums,
+		project: presentApplyPatchResult, resultType: reflect.TypeFor[builtin.PatchResult](), enums: patchResultEnums,
 	}
 }
 
 func patchResultEnums() map[reflect.Type][]string {
 	return map[reflect.Type][]string{
-		reflect.TypeFor[builtincontract.ChangeStatus](): builtincontract.ChangeStatus("").JSONSchemaEnum(),
+		reflect.TypeFor[builtin.ChangeStatus](): builtin.ChangeStatus("").JSONSchemaEnum(),
 	}
 }
 
 func scriptResultContract() resultProjectionContract {
 	return resultProjectionContract{
 		project:    func(result tool.Result) tool.Result { return result },
-		resultType: reflect.TypeFor[builtincontract.ScriptResult](),
+		resultType: reflect.TypeFor[builtin.ScriptResult](),
 		enums: func() map[reflect.Type][]string {
 			return map[reflect.Type][]string{
-				reflect.TypeFor[builtincontract.ScriptStatus]():     builtincontract.ScriptStatus("").JSONSchemaEnum(),
-				reflect.TypeFor[builtincontract.ScriptCallStatus](): builtincontract.ScriptCallStatus("").JSONSchemaEnum(),
+				reflect.TypeFor[builtin.ScriptStatus]():     builtin.ScriptStatus("").JSONSchemaEnum(),
+				reflect.TypeFor[builtin.ScriptCallStatus](): builtin.ScriptCallStatus("").JSONSchemaEnum(),
 			}
 		},
 	}
 }
 
 func presentApplyPatchResult(result tool.Result) tool.Result {
-	decoded, ok := decodeResult[scopefs.ApplyPatchResponse](result, "files")
+	decoded, ok := decodeResult[fs.ApplyPatchResponse](result, "files")
 	if !ok || len(decoded.Files) == 0 {
 		return result
 	}
-	changes := make([]builtincontract.AppliedChange, 0, len(decoded.Files))
+	changes := make([]builtin.AppliedChange, 0, len(decoded.Files))
 	for _, file := range decoded.Files {
-		status := builtincontract.Modified
+		status := builtin.Modified
 		switch {
 		case file.MovedFrom != "":
-			status = builtincontract.Moved
+			status = builtin.Moved
 		case file.Created:
-			status = builtincontract.Added
+			status = builtin.Added
 		case file.Deleted:
-			status = builtincontract.Deleted
+			status = builtin.Deleted
 		}
-		changes = append(changes, builtincontract.AppliedChange{
+		changes = append(changes, builtin.AppliedChange{
 			Path: file.Path, Status: status, From: file.MovedFrom, Hunks: file.Hunks,
 		})
 	}
-	return projectResult(result, builtincontract.PatchResult{Changes: changes})
+	return projectResult(result, builtin.PatchResult{Changes: changes})
 }
 
 func decodeResult[T any](result tool.Result, knownFields ...string) (T, bool) {
@@ -217,7 +217,7 @@ func decodePresentation[T any](data []byte, knownFields ...string) (T, bool) {
 }
 
 type presentationValue interface {
-	builtincontract.CommandResult | builtincontract.SearchResult | builtincontract.PatchResult
+	builtin.CommandResult | builtin.SearchResult | builtin.PatchResult
 }
 
 func projectResult[T presentationValue](original tool.Result, value T) tool.Result {

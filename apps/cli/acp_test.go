@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	rpcclient "github.com/Tangerg/flame/sdk/go/client"
+	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/acp"
@@ -180,7 +180,7 @@ func TestProductionACPAgent(t *testing.T) {
 			t.Fatalf("approved ACP prompt = %+v, %v", reply, err)
 		}
 
-		rpc, err := rpcclient.Connect(ctx, remote.RemoteConfig)
+		rpc, err := runtimeclient.Connect(ctx, remote.RemoteConfig)
 		if err != nil {
 			t.Fatal(err)
 		}

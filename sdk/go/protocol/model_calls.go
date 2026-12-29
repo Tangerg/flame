@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 //flame:enum
@@ -31,9 +31,9 @@ const (
 type ModelUse string
 
 const (
-	ModelUseInteraction ModelUse = ModelUse(model.Interaction)
-	ModelUseUtility     ModelUse = ModelUse(model.Utility)
-	ModelUseIndependent ModelUse = ModelUse(model.Independent)
+	ModelUseInteraction ModelUse = ModelUse(flamemodel.Interaction)
+	ModelUseUtility     ModelUse = ModelUse(flamemodel.Utility)
+	ModelUseIndependent ModelUse = ModelUse(flamemodel.Independent)
 )
 
 // CallOrigin names who asked for the work.

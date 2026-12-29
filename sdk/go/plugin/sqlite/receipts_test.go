@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/sdk/go/plugin"
-	pluginsqlite "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -17,8 +17,8 @@ import (
 func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "commands.db")
-	schema := []string{pluginsqlite.CommandsSchema, "CREATE TABLE effects (id TEXT PRIMARY KEY)"}
-	db, err := sqlite.OpenSchema(ctx, path, schema)
+	schema := []string{pluginstorage.CommandsSchema, "CREATE TABLE effects (id TEXT PRIMARY KEY)"}
+	db, err := framesqlite.OpenSchema(ctx, path, schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,20 +33,20 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 		}
 		return invocation
 	}
-	record := func(id string) func(context.Context) (pluginsqlite.CommandPlan[*int], error) {
-		return func(context.Context) (pluginsqlite.CommandPlan[*int], error) {
-			return pluginsqlite.NewCommandPlan[*int](nil, func(ctx context.Context) error {
+	record := func(id string) func(context.Context) (pluginstorage.CommandPlan[*int], error) {
+		return func(context.Context) (pluginstorage.CommandPlan[*int], error) {
+			return pluginstorage.NewCommandPlan[*int](nil, func(ctx context.Context) error {
 				_, err := db.Executor(ctx).ExecContext(ctx, "INSERT INTO effects VALUES (?)", id)
 				return err
 			})
 		}
 	}
-	_, decidedErr := pluginsqlite.Invoke(ctx, db, command("decided"), nil, record("decided"))
-	_, performedErr := pluginsqlite.Perform(ctx, db, command("performed"), nil, pluginsqlite.External[*int]{Run: record("performed")})
+	_, decidedErr := pluginstorage.Invoke(ctx, db, command("decided"), nil, record("decided"))
+	_, performedErr := pluginstorage.Perform(ctx, db, command("performed"), nil, pluginstorage.External[*int]{Run: record("performed")})
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err = sqlite.OpenSchema(ctx, path, schema)
+	db, err = framesqlite.OpenSchema(ctx, path, schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,8 +60,8 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 	if decidedErr == nil || performedErr == nil || effects != 0 {
 		t.Fatalf("unreadable result committed an effect: decided = %v, performed = %v, effects = %d", decidedErr, performedErr, effects)
 	}
-	retained := func(id plugin.CommandID) (reply []byte, admitted bool) {
-		reply, admitted, err := pluginsqlite.Receipts(db).Read(ctx, plugin.ReceiptRequest{ID: id, Method: "record", InputDigest: input.Digest()})
+	retained := func(id pluginsdk.CommandID) (reply []byte, admitted bool) {
+		reply, admitted, err := pluginstorage.Receipts(db).Read(ctx, pluginsdk.ReceiptRequest{ID: id, Method: "record", InputDigest: input.Digest()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +71,7 @@ func TestUndecodableCommandReplyCannotCommitAnEffect(t *testing.T) {
 		t.Error("a command that was rolled back left a receipt")
 	}
 	reply, _ := retained("performed")
-	if _, err := plugin.DecodeReply[*int](reply); !errors.Is(err, frame.ErrOutcomeUnknown) {
+	if _, err := pluginsdk.DecodeReply[*int](reply); !errors.Is(err, frame.ErrOutcomeUnknown) {
 		t.Errorf("an external effect with an unreadable result did not end as unknown: %v", err)
 	}
 }

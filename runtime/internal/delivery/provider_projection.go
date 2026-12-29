@@ -1,13 +1,13 @@
 package delivery
 
 import (
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func presentProvider(info modelapp.ProviderSummary) protocol.Provider {
+func presentProvider(info models.ProviderSummary) protocol.Provider {
 	out := protocol.Provider{
 		ID: info.ID, Name: info.ID, Version: info.Version, Enabled: info.Enabled,
 		Configured: info.Configured, BaseURL: info.BaseURL, Credential: protocol.SecretState{Configured: info.HasKey},

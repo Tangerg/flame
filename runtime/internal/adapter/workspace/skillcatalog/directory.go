@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -74,7 +74,7 @@ func (d *directory) readDocument(ctx context.Context, name string) (_ []byte, er
 		return nil, fmt.Errorf("skillcatalog: open %q: %w", d.root.Path(), err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	content, err := filesystem.In(root, filepath.Join(name, skillspec.FileName)).Read(ctx, domainskills.MaxAuthoredSkillDocumentBytes)
+	content, err := filesystem.In(root, filepath.Join(name, skillspec.FileName)).Read(ctx, skills.MaxAuthoredSkillDocumentBytes)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		// A missing bundle and an existing bundle with no SKILL.md have different meanings.
@@ -89,7 +89,7 @@ func (d *directory) readDocument(ctx context.Context, name string) (_ []byte, er
 	case errors.Is(err, filesystem.ErrNotRegular):
 		return nil, fmt.Errorf("%w %q: %w", skillspec.ErrInvalid, name, err)
 	case errors.Is(err, filesystem.ErrFileTooLarge):
-		return nil, fmt.Errorf("%w: %q: %w", domainskills.ErrDocumentTooLarge, name, err)
+		return nil, fmt.Errorf("%w: %q: %w", skills.ErrDocumentTooLarge, name, err)
 	case err != nil:
 		return nil, fmt.Errorf("skillcatalog: read %q: %w", name, err)
 	}
@@ -112,15 +112,15 @@ func (d *directory) OpenResource(ctx context.Context, name, resource string) (fs
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("skillcatalog: inspect resource %q/%q: %w", name, resource, err), file.Close())
 	}
-	if info.Size() > domainskills.MaxSkillResourceBytes {
+	if info.Size() > skills.MaxSkillResourceBytes {
 		return nil, errors.Join(
 			fmt.Errorf(
 				"%w: resource %q/%q is %d bytes; limit is %d",
-				domainskills.ErrResourceTooLarge,
+				skills.ErrResourceTooLarge,
 				name,
 				resource,
 				info.Size(),
-				domainskills.MaxSkillResourceBytes,
+				skills.MaxSkillResourceBytes,
 			),
 			file.Close(),
 		)
@@ -142,16 +142,16 @@ func (d *directory) names(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("skillcatalog: open %q: %w", d.root.Path(), err)
 	}
-	entries, more, err := filesystem.In(root, ".").List(domainskills.MaxSkillDirectoryEntries)
+	entries, more, err := filesystem.In(root, ".").List(skills.MaxSkillDirectoryEntries)
 	if err := errors.Join(err, root.Close()); err != nil {
 		return nil, fmt.Errorf("skillcatalog: list %q: %w", d.root.Path(), err)
 	}
 	if more {
 		return nil, fmt.Errorf(
 			"%w: source %q contains more than %d directory entries",
-			domainskills.ErrLibraryCapacity,
+			skills.ErrLibraryCapacity,
 			d.root.Path(),
-			domainskills.MaxSkillDirectoryEntries,
+			skills.MaxSkillDirectoryEntries,
 		)
 	}
 	if err := skillSourceContextError(ctx, skillSourceList); err != nil {
@@ -196,7 +196,7 @@ func (b *boundedSkillResource) Read(buffer []byte) (int, error) {
 	if err := skillSourceContextError(b.ctx, "read resource"); err != nil {
 		return 0, err
 	}
-	remaining := int64(domainskills.MaxSkillResourceBytes) - b.read
+	remaining := int64(skills.MaxSkillResourceBytes) - b.read
 	if remaining < 0 {
 		return 0, b.tooLarge()
 	}
@@ -219,10 +219,10 @@ func (b *boundedSkillResource) Read(buffer []byte) (int, error) {
 func (b *boundedSkillResource) tooLarge() error {
 	return fmt.Errorf(
 		"%w: resource %q/%q exceeds %d bytes",
-		domainskills.ErrResourceTooLarge,
+		skills.ErrResourceTooLarge,
 		b.name,
 		b.resource,
-		domainskills.MaxSkillResourceBytes,
+		skills.MaxSkillResourceBytes,
 	)
 }
 

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -23,13 +23,13 @@ var rowKinds = wireVocabulary[diff.RowType, protocol.DiffRowKind]{
 	{diff.RowHunk, protocol.DiffRowHunk}, {diff.RowContext, protocol.DiffRowContext}, {diff.RowAdded, protocol.DiffRowAdded}, {diff.RowDeleted, protocol.DiffRowDeleted},
 }
 
-func (h *handler) comparison(ctx context.Context, workspace string, mode protocol.ComparisonMode) (protocol.Comparison, *workspaceapp.Comparison, error) {
+func (h *handler) comparison(ctx context.Context, directory string, mode protocol.ComparisonMode) (protocol.Comparison, *workspace.Comparison, error) {
 	var out protocol.Comparison
 	kind, ok := comparisonModes.domain(mode)
-	if !ok || workspace == "" {
+	if !ok || directory == "" {
 		return out, nil, protocol.ErrInvalidParams
 	}
-	location, err := h.WorkspaceDiscovery.Require(ctx, workspace)
+	location, err := h.WorkspaceDiscovery.Require(ctx, directory)
 	if err != nil {
 		return out, nil, comparisonError(err)
 	}
@@ -37,10 +37,10 @@ func (h *handler) comparison(ctx context.Context, workspace string, mode protoco
 	if err != nil || value == nil {
 		return out, nil, comparisonError(err)
 	}
-	if _, err := h.WorkspaceDiscovery.Require(ctx, workspace); err != nil {
+	if _, err := h.WorkspaceDiscovery.Require(ctx, directory); err != nil {
 		return out, nil, protocol.ErrWorkspaceChanged
 	}
-	out = protocol.Comparison{WorkspaceID: workspace, RepositoryID: value.RepositoryID, Mode: mode, Branch: value.Branch, Head: value.Head, IndexDigest: value.IndexDigest, TreeDigest: value.TreeDigest, After: protocol.AfterWorktree, Before: protocol.BeforeHead}
+	out = protocol.Comparison{WorkspaceID: directory, RepositoryID: value.RepositoryID, Mode: mode, Branch: value.Branch, Head: value.Head, IndexDigest: value.IndexDigest, TreeDigest: value.TreeDigest, After: protocol.AfterWorktree, Before: protocol.BeforeHead}
 	if value.Head == "" {
 		out.Before = protocol.BeforeEmpty
 	}

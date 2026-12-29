@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	stdjson "encoding/json"
+	jsonv1 "encoding/json"
 	json "encoding/json/v2"
 	"errors"
 	"net/http"
@@ -70,9 +70,9 @@ func newRemoteFixture(t *testing.T) *remoteFixture {
 			return
 		}
 		var request struct {
-			ID     stdjson.RawMessage `json:"id"`
-			Method string             `json:"method"`
-			Params stdjson.RawMessage `json:"params"`
+			ID     jsonv1.RawMessage `json:"id"`
+			Method string            `json:"method"`
+			Params jsonv1.RawMessage `json:"params"`
 		}
 		if err := json.UnmarshalRead(r.Body, &request); err != nil {
 			t.Error(err)
@@ -118,9 +118,9 @@ func newRemoteFixture(t *testing.T) *remoteFixture {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.MarshalWrite(w, struct {
-			JSONRPC string             `json:"jsonrpc"`
-			ID      stdjson.RawMessage `json:"id"`
-			Result  any                `json:"result"`
+			JSONRPC string            `json:"jsonrpc"`
+			ID      jsonv1.RawMessage `json:"id"`
+			Result  any               `json:"result"`
 		}{"2.0", request.ID, result}); err != nil {
 			t.Error(err)
 		}

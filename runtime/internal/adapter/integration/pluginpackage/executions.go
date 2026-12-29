@@ -7,7 +7,7 @@ import (
 	"runtime"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 
 	"github.com/Tangerg/frame/runtime/distribution"
 	"github.com/Tangerg/frame/runtime/managed"
@@ -15,7 +15,7 @@ import (
 )
 
 func (r *Releases) Program(ctx context.Context, installation plugin.Installation, release plugin.Release) (program managed.Program, err error) {
-	backend, serves := release.Backend()
+	declared, serves := release.Backend()
 	if !serves || !installation.Enabled() {
 		return program, plugin.ErrUnavailable
 	}
@@ -38,14 +38,14 @@ func (r *Releases) Program(ctx context.Context, installation plugin.Installation
 		return program, err
 	}
 	data := r.dataRoot(installation.ID())
-	command, args, err := r.command(backend, directory, data)
+	command, args, err := r.command(declared, directory, data)
 	if err != nil {
 		return program, err
 	}
 	if err := r.prepareData(installation.ID()); err != nil {
 		return program, fmt.Errorf("%w: %w", plugin.ErrUnavailable, err)
 	}
-	expected, err := r.expectedExecutable(backend, variant, manifest)
+	expected, err := r.expectedExecutable(declared, variant, manifest)
 	if err != nil {
 		return program, err
 	}
@@ -62,8 +62,8 @@ func (r *Releases) Program(ctx context.Context, installation plugin.Installation
 	return program, nil
 }
 
-func (r *Releases) expectedExecutable(backend plugin.Backend, variant distribution.Variant, manifest distribution.Manifest) (framevalue.Digest, error) {
-	if backend.Runtime == plugin.Node {
+func (r *Releases) expectedExecutable(declared plugin.Backend, variant distribution.Variant, manifest distribution.Manifest) (framevalue.Digest, error) {
+	if declared.Runtime == plugin.Node {
 		node, err := r.node()
 		if err != nil {
 			return framevalue.Digest{}, err
@@ -78,15 +78,15 @@ func (r *Releases) expectedExecutable(backend plugin.Backend, variant distributi
 		return expected, nil
 	}
 	for _, artifact := range manifest.Artifacts {
-		if artifact.Path == backend.Entry && artifact.Executable {
+		if artifact.Path == declared.Entry && artifact.Executable {
 			return artifact.Digest, artifact.Digest.Validate()
 		}
 	}
-	return framevalue.Digest{}, fmt.Errorf("%w: packaged executable %q is missing from the release", plugin.ErrInvalid, backend.Entry)
+	return framevalue.Digest{}, fmt.Errorf("%w: packaged executable %q is missing from the release", plugin.ErrInvalid, declared.Entry)
 }
 
 func selectedVariant(manifest distribution.Manifest) (distribution.Variant, error) {
-	unit, _ := manifest.Unit(sdkbackend.UnitID)
+	unit, _ := manifest.Unit(backend.UnitID)
 	for _, variant := range unit.Variants {
 		if variant.OS == runtime.GOOS && variant.Arch == runtime.GOARCH {
 			return variant, nil

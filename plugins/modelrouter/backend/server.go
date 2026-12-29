@@ -6,13 +6,13 @@ import (
 	rpc "github.com/Tangerg/flame/plugins/modelrouter/internal/contract"
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/routing"
 	"github.com/Tangerg/flame/plugins/modelrouter/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -23,7 +23,7 @@ const (
 
 var policies = pluginstorage.NewState("policy", routing.NewPolicy(), routing.Restore)
 
-func newUnit(db sqlite.Database) (backend.Unit, error) {
+func newUnit(db framesqlite.Database) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
@@ -68,12 +68,12 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 	}, nil
 }
 
-func selectModel(ctx context.Context, db sqlite.Database, request pluginsdk.ModelSelectionRequest) (pluginsdk.ModelSelection, error) {
+func selectModel(ctx context.Context, db framesqlite.Database, request pluginsdk.ModelSelectionRequest) (pluginsdk.ModelSelection, error) {
 	if err := request.Validate(); err != nil {
 		return pluginsdk.ModelSelection{}, err
 	}
 	proposal := request.Proposed
-	proposed, err := model.NewWithReasoningEffort(proposal.Provider, proposal.Model, proposal.ReasoningEffort)
+	proposed, err := flamemodel.NewWithReasoningEffort(proposal.Provider, proposal.Model, proposal.ReasoningEffort)
 	if err != nil {
 		return pluginsdk.ModelSelection{}, err
 	}

@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/samber/lo"
 	"go.opentelemetry.io/otel/trace"
@@ -303,7 +303,7 @@ func (s *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, eve
 		)
 		return opening, s.publications.openings.CommitOpening, err
 	case treeResumption:
-		resume := rundomain.TreeResumeDraft{Runs: make([]rundomain.Replacement, 0, len(ordered))}
+		resume := run.TreeResumeDraft{Runs: make([]run.Replacement, 0, len(ordered))}
 		for _, route := range ordered {
 			if route.resumed == nil {
 				return OpeningCommit{}, nil, fmt.Errorf("runs: resumed tree route for Run %q has no resume", route.runID)
@@ -326,16 +326,16 @@ func (s *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, eve
 
 // Live addressing and the durable recording of a steer both ask the Run the
 // same question, so they share one answer.
-func RequireRunningSegment(current rundomain.Run, segmentID identity.SegmentID) error {
+func RequireRunningSegment(current run.Run, segmentID identity.SegmentID) error {
 	if current.Lineage().IsChild() {
 		return fmt.Errorf("%w: %q", transcript.ErrNotRoot, current.ID())
 	}
 	switch status := current.State(); status {
-	case rundomain.Waiting:
+	case run.Waiting:
 		return fmt.Errorf("%w: %q", ErrRunWaiting, current.ID())
-	case rundomain.Finished:
+	case run.Finished:
 		return fmt.Errorf("%w: %q", ErrRunFinished, current.ID())
-	case rundomain.Running:
+	case run.Running:
 	default:
 		return fmt.Errorf("runs: run %q has unknown status %q", current.ID(), status)
 	}

@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
 	"github.com/Tangerg/scope/core/chat"
@@ -62,7 +62,7 @@ func (m Manifest) RebindDisclosures(messages []chat.Message) error {
 		var parts []chat.Part
 		for j, part := range message.Parts {
 			result := part.ToolResult
-			if result == nil || result.Name != string(builtincontract.SearchTools) || result.IsError {
+			if result == nil || result.Name != string(builtin.SearchTools) || result.IsError {
 				continue
 			}
 			updated := *result
@@ -161,7 +161,7 @@ func (m *manifestBuilder) manifest(telemetry oteltool.Middleware) (Manifest, err
 }
 
 func (m *manifestBuilder) builtIn(executable toolcontract.Tool) toolcontract.Tool {
-	ref, err := tool.BuiltIn(builtincontract.Name(executable.Definition().Name))
+	ref, err := tool.BuiltIn(builtin.Name(executable.Definition().Name))
 	if err != nil {
 		m.err = err
 		return executable

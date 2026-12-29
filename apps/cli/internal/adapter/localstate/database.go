@@ -11,8 +11,8 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/filesystem/localfile"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
+	modernsqlite "modernc.org/sqlite"
+	sqlite3lib "modernc.org/sqlite/lib"
 )
 
 // folder is a private directory for one database. SQLite would go on writing
@@ -53,7 +53,7 @@ func (f folder) openDatabase(statements ...string) (framesqlite.Database, error)
 // unreadable tells how to go on without what a damaged disk or another version
 // left behind.
 func (f folder) unreadable(reason error) error {
-	if problem, answered := errors.AsType[*sqlite.Error](reason); answered && (problem.Code() == sqlite3.SQLITE_NOTADB || problem.Code() == sqlite3.SQLITE_CORRUPT) {
+	if problem, answered := errors.AsType[*modernsqlite.Error](reason); answered && (problem.Code() == sqlite3lib.SQLITE_NOTADB || problem.Code() == sqlite3lib.SQLITE_CORRUPT) {
 		reason = errors.New("the file is damaged")
 	}
 	return fmt.Errorf("could not read the %s: %w, move the folder %s away to start without them", f.content, reason, f.path)

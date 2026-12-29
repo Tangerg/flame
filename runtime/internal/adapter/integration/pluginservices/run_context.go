@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -57,7 +57,7 @@ func (c *CommandCalls) askContributor(ctx context.Context, contributor plugin.Co
 		return execution.PluginContext{}, err
 	}
 	defer func() { returned = errors.Join(returned, lease.Close()) }()
-	target, err := backend.Execution(executionctx.Scope(ctx))
+	target, err := backendadapter.Execution(executionctx.Scope(ctx))
 	if err != nil {
 		return execution.PluginContext{}, err
 	}

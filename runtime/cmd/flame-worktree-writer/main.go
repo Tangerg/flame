@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 )
 
@@ -14,7 +14,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "worktree writer: the original receipt directory and Git executable are required")
 		os.Exit(2)
 	}
-	if err := workspace.RunTaskWriter(context.Background(), os.Args[1], os.Args[2], os.Stdin, delivery.EncodeTaskReceipt, delivery.EncodeTaskRefusal); err != nil {
+	if err := workspaceadapter.RunTaskWriter(context.Background(), os.Args[1], os.Args[2], os.Stdin, delivery.EncodeTaskReceipt, delivery.EncodeTaskRefusal); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

@@ -13,10 +13,10 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func (c *Coordinator) SetReleaseTracking(ctx context.Context, target InstallationTarget, expected value.Digest, catalog string, reply operation.Reply[Inspection]) error {
+func (c *Coordinator) SetReleaseTracking(ctx context.Context, target InstallationTarget, expected framevalue.Digest, catalog string, reply operation.Reply[Inspection]) error {
 	if catalog != "" && !c.sources.Trusted(catalog) {
 		return plugin.ErrUntrusted
 	}

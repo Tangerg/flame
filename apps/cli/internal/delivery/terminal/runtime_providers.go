@@ -215,12 +215,12 @@ func (m *modelConfigScreens) openProvider(provider protocol.Provider) {
 	}
 }
 
-func (m *modelConfigScreens) change(request protocol.UpdateProviderRequest, text wording, done func()) {
-	started := m.tasks.announcing(m, text.doing).admissionMutation(modelConfigOperation,
+func (m *modelConfigScreens) change(request protocol.UpdateProviderRequest, words wording, done func()) {
+	started := m.tasks.announcing(m, words.doing).admissionMutation(modelConfigOperation,
 		func(ctx context.Context) (protocol.Provider, error) { return m.service.UpdateProvider(ctx, request) },
 		func(saved protocol.Provider, err error) {
 			if err != nil {
-				warnFailed(m, text.do, err)
+				warnFailed(m, words.do, err)
 				return
 			}
 			m.catalog.Adopt(saved)

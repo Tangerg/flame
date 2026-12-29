@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
@@ -88,7 +88,7 @@ func (d *directoryTrail) read(directory string, limit int) ([]fs.DirEntry, bool,
 		return nil, false, fmt.Errorf("list %q: %w", directory, err)
 	}
 	if !exists {
-		return nil, false, fmt.Errorf("%w: directory %q is gone", workspaceapp.ErrWorkspaceChanged, directory)
+		return nil, false, fmt.Errorf("%w: directory %q is gone", workspace.ErrWorkspaceChanged, directory)
 	}
 	children, more, err := filesystem.In(handle, ".").List(limit)
 	if err != nil {

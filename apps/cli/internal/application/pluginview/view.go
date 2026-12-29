@@ -186,12 +186,12 @@ type FormField struct {
 	Initial string
 }
 
-func (v View) ListForm(context Context) ([]FormField, error) {
-	return formFields(v.List.Input, context, nil)
+func (v View) ListForm(scope Context) ([]FormField, error) {
+	return formFields(v.List.Input, scope, nil)
 }
 
-func (v View) ActionForm(action protocol.PluginTerminalAction, context Context, row Row) ([]FormField, error) {
-	return formFields(action.Input, context, row)
+func (v View) ActionForm(action protocol.PluginTerminalAction, scope Context, row Row) ([]FormField, error) {
+	return formFields(action.Input, scope, row)
 }
 
 func (v View) Action(id string) (protocol.PluginTerminalAction, bool) {
@@ -299,7 +299,7 @@ func (v View) Page(encoded jsontext.Value) (Page, error) {
 	return page, nil
 }
 
-func formFields(bindings []protocol.PluginTerminalInput, context Context, row Row) ([]FormField, error) {
+func formFields(bindings []protocol.PluginTerminalInput, scope Context, row Row) ([]FormField, error) {
 	var fields []FormField
 	for _, binding := range bindings {
 		form := binding.Value.Form
@@ -308,7 +308,7 @@ func formFields(bindings []protocol.PluginTerminalInput, context Context, row Ro
 		}
 		field := FormField{Path: binding.Path, Title: form.Title, Kind: form.Kind, Options: slices.Clone(form.Options)}
 		if form.Default != nil {
-			value, err := resolve(*form.Default, context, row, "")
+			value, err := resolve(*form.Default, scope, row, "")
 			if err != nil {
 				return nil, fmt.Errorf("%s default: %w", binding.Path, err)
 			}
@@ -335,7 +335,7 @@ func initialText(value any) string {
 	}
 }
 
-func resolve(binding protocol.PluginTerminalBinding, context Context, row Row, entered string) (any, error) {
+func resolve(binding protocol.PluginTerminalBinding, scope Context, row Row, entered string) (any, error) {
 	switch binding.Source {
 	case extension.TerminalBindingValue:
 		return binding.Value, nil
@@ -348,11 +348,11 @@ func resolve(binding protocol.PluginTerminalBinding, context Context, row Row, e
 	case extension.TerminalBindingContext:
 		switch binding.Context {
 		case extension.TerminalContextWorkspace:
-			return context.Workspace, nil
+			return scope.Workspace, nil
 		case extension.TerminalContextWorkspaceID:
-			return context.WorkspaceID, nil
+			return scope.WorkspaceID, nil
 		case extension.TerminalContextTimeZone:
-			return context.TimeZone, nil
+			return scope.TimeZone, nil
 		}
 		return nil, fmt.Errorf("unknown context %q", binding.Context)
 	case extension.TerminalBindingForm:

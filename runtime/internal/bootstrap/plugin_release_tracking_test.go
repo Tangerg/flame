@@ -18,7 +18,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func TestPluginTrackingStagesOnlyFromTheAuthorizedCatalog(t *testing.T) {
@@ -137,7 +137,7 @@ func publisherRelease(t *testing.T, version string) (string, catalogAsset) {
 	}
 	return source, catalogAsset{
 		entry: releasecatalog.Entry{Package: release.Name(), Version: release.Version(),
-			Digest: release.Digest(), ArchiveSHA256: value.Hash(archive.Bytes())},
+			Digest: release.Digest(), ArchiveSHA256: framevalue.Hash(archive.Bytes())},
 		archive: archive.Bytes(),
 	}
 }

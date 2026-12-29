@@ -14,9 +14,9 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -120,7 +120,7 @@ func (s *store) saveReviewSnapshot(ctx context.Context, scope string, snapshot r
 
 func (s *store) reviewSnapshot(ctx context.Context, scope string) (reviewSnapshot, error) {
 	var snapshot reviewSnapshot
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		return reader.QueryRowContext(ctx, `SELECT snapshot FROM review_work WHERE scope=?`, scope).Scan(storedReview.Into(&snapshot))
 	})
 	if errors.Is(err, sql.ErrNoRows) {
@@ -344,10 +344,10 @@ func (c *connector) readReviewSubject(ctx context.Context, input wire.ReviewWork
 }
 
 func (c *connector) changeReviewWork(ctx context.Context, invocation frame.Invocation, input wire.ReviewWorkChange) (wire.ReviewWork, error) {
-	result, err := storage.InvokeAfter(ctx, c.store.db, invocation, classify, func(ctx context.Context) (reviewSubject, error) {
+	result, err := pluginstorage.InvokeAfter(ctx, c.store.db, invocation, classify, func(ctx context.Context) (reviewSubject, error) {
 		return c.readReviewSubject(ctx, input)
-	}, func(ctx context.Context, subject reviewSubject) (storage.CommandPlan[wire.ReviewWork], error) {
-		var empty storage.CommandPlan[wire.ReviewWork]
+	}, func(ctx context.Context, subject reviewSubject) (pluginstorage.CommandPlan[wire.ReviewWork], error) {
+		var empty pluginstorage.CommandPlan[wire.ReviewWork]
 		pull := subject.pull
 		scope := c.reviewScope(pull.Repository, pull.Number)
 		snapshot, err := c.store.reviewSnapshot(ctx, scope)
@@ -377,7 +377,7 @@ func (c *connector) changeReviewWork(ctx context.Context, invocation frame.Invoc
 		if err := snapshot.checkCapacity(); err != nil {
 			return empty, err
 		}
-		return storage.NewCommandPlan(snapshot.view(pull, selected), func(ctx context.Context) error {
+		return pluginstorage.NewCommandPlan(snapshot.view(pull, selected), func(ctx context.Context) error {
 			return c.store.saveReviewSnapshot(ctx, scope, snapshot)
 		})
 	})

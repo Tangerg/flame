@@ -188,13 +188,13 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 		}
 		items[open.ItemID] = struct{}{}
 		requests[request] = struct{}{}
-		if approval := open.Approval; approval != nil {
-			if err := approval.validate(); err != nil {
+		if review := open.Approval; review != nil {
+			if err := review.validate(); err != nil {
 				return nil, fmt.Errorf("interrupts: approval item %q: %w", open.ItemID, err)
 			}
-			call := memberToolCallIdentity{open.MemberID, approval.ToolCallID}
+			call := memberToolCallIdentity{open.MemberID, review.ToolCallID}
 			if _, taken := toolCalls[call]; taken {
-				return nil, fmt.Errorf("interrupts: member %q Tool call %q is already claimed", open.MemberID, approval.ToolCallID)
+				return nil, fmt.Errorf("interrupts: member %q Tool call %q is already claimed", open.MemberID, review.ToolCallID)
 			}
 			toolCalls[call] = struct{}{}
 		}

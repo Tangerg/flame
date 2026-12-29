@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -80,11 +80,11 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 			r = reopenPluginRuntime(t, r, &cfg)
 		} else {
 			first := r.pluginRefusal(request, key)
-			if first.Code != plugin.FailedCode {
+			if first.Code != pluginsdk.FailedCode {
 				t.Fatalf("%s: original refusal = %+v", cutpoint, first)
 			}
 		}
-		if recovered := r.pluginRefusal(request, key); recovered.Code != plugin.FailedCode {
+		if recovered := r.pluginRefusal(request, key); recovered.Code != pluginsdk.FailedCode {
 			t.Fatalf("%s: recovered refusal = %+v", cutpoint, recovered)
 		}
 		if after := reports(); after == nil || !reflect.DeepEqual(after, before) {

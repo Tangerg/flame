@@ -7,7 +7,7 @@ import (
 	"github.com/samber/lo"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -25,21 +25,21 @@ type enterer struct {
 
 func newEnter(modes planEnterPolicy, plans planAuthority) (toolcontract.Tool, error) {
 	if lo.IsNil(modes) || lo.IsNil(plans) {
-		return nil, fmt.Errorf("%s: Plan mode policy and Plan authority are required", builtincontract.EnterPlanMode)
+		return nil, fmt.Errorf("%s: Plan mode policy and Plan authority are required", builtin.EnterPlanMode)
 	}
 	return toolcontract.NewFunc[enterArgs, string](
-		toolcontract.FuncConfig{Name: string(builtincontract.EnterPlanMode), Description: enterDescription},
+		toolcontract.FuncConfig{Name: string(builtin.EnterPlanMode), Description: enterDescription},
 		(&enterer{modes: modes, plans: plans}).enter,
 	)
 }
 
 func (e *enterer) enter(ctx context.Context, _ enterArgs) (string, error) {
 	if err := e.plans.CheckAuthor(ctx); err != nil {
-		return "", fmt.Errorf("%s: %w", builtincontract.EnterPlanMode, err)
+		return "", fmt.Errorf("%s: %w", builtin.EnterPlanMode, err)
 	}
 	changed, err := e.modes.EnterPlanMode(ctx, executionctx.SessionID(ctx))
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", builtincontract.EnterPlanMode, err)
+		return "", fmt.Errorf("%s: %w", builtin.EnterPlanMode, err)
 	}
 	if !changed {
 		return "The session is already in Plan mode. Keep investigating, and write the plan with set_plan.", nil

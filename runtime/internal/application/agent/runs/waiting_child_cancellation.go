@@ -7,7 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -97,7 +97,7 @@ func (c *Cancellations) waitingChildCancellationContinuation(
 			plan.root.SessionID(),
 			plan.pending,
 			c.segments.publications.nowUTC(),
-			rundomain.Lost{Loss: rundomain.Loss{Reason: rundomain.LossWaitingStateUnavailable}},
+			run.Lost{Loss: run.Loss{Reason: run.LossWaitingStateUnavailable}},
 		); lostErr != nil {
 			return ExecutionContinuation{}, errors.Join(
 				err,

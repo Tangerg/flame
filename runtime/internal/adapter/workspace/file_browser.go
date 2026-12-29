@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -31,17 +31,17 @@ func (b FileBrowser) repository(ctx context.Context) git.Workspace {
 	return b.Git
 }
 
-func (b FileBrowser) ListCatalog(ctx context.Context, root session.Workspace, plan workspaceapp.FileCatalogPlan) (_ workspaceapp.FilePage, err error) {
+func (b FileBrowser) ListCatalog(ctx context.Context, root session.Workspace, plan workspace.FileCatalogPlan) (_ workspace.FilePage, err error) {
 	scope, err := resolveFileSelection(root, plan.Path)
 	if err != nil {
-		return workspaceapp.FilePage{}, err
+		return workspace.FilePage{}, err
 	}
 	if !scope.directory {
-		return workspaceapp.FilePage{}, workspaceapp.ErrNotDirectory
+		return workspace.FilePage{}, workspace.ErrNotDirectory
 	}
 	catalog, err := scope.openCatalog(ctx, b.repository(ctx), "", plan.IncludeIgnored)
 	if err != nil {
-		return workspaceapp.FilePage{}, err
+		return workspace.FilePage{}, err
 	}
 	defer func() { err = errors.Join(err, catalog.scope.directories.Close()) }()
 	return catalog.listEntries(ctx, b.repository(ctx), plan)
@@ -50,9 +50,9 @@ func (b FileBrowser) ListCatalog(ctx context.Context, root session.Workspace, pl
 func openFailure(err error) error {
 	switch {
 	case errors.Is(err, filesystem.ErrNotRegular):
-		return workspaceapp.ErrNotRegularFile
+		return workspace.ErrNotRegularFile
 	case errors.Is(err, filesystem.ErrFileTooLarge):
-		return workspaceapp.ErrFileReadTooLarge
+		return workspace.ErrFileReadTooLarge
 	default:
 		return err
 	}
@@ -64,40 +64,40 @@ func scanFailure(path string, err error) error {
 	}
 	switch {
 	case errors.Is(err, textread.ErrInputTooLarge):
-		return workspaceapp.ErrFileReadTooLarge
+		return workspace.ErrFileReadTooLarge
 	case errors.Is(err, textread.ErrLineTooLarge):
 		return fmt.Errorf("%w: line %d is longer than %d MiB",
-			workspaceapp.ErrFileReadTooLarge, textread.LineNumber(err), workspaceapp.MaxFileReadLineBytes/filesystem.MiB)
+			workspace.ErrFileReadTooLarge, textread.LineNumber(err), workspace.MaxFileReadLineBytes/filesystem.MiB)
 	case errors.Is(err, textread.ErrInvalidText):
-		return workspaceapp.ErrUnsupportedFile
-	case errors.Is(err, workspaceapp.ErrInvalidFileRange):
-		return workspaceapp.ErrInvalidFileRange
+		return workspace.ErrUnsupportedFile
+	case errors.Is(err, workspace.ErrInvalidFileRange):
+		return workspace.ErrInvalidFileRange
 	default:
 		return fmt.Errorf("workspace: scan %s: %w", path, err)
 	}
 }
 
-func (FileBrowser) Read(ctx context.Context, root session.Workspace, input workspaceapp.FileReadPlan) (_ workspaceapp.FileReadResult, err error) {
+func (FileBrowser) Read(ctx context.Context, root session.Workspace, input workspace.FileReadPlan) (_ workspace.FileReadResult, err error) {
 	if cause := frame.ContextError(ctx); cause != nil {
-		return workspaceapp.FileReadResult{}, cause
+		return workspace.FileReadResult{}, cause
 	}
 	rootHandle, err := openBoundRoot(root)
 	if err != nil {
-		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: open read root: %w", err)
+		return workspace.FileReadResult{}, fmt.Errorf("workspace: open read root: %w", err)
 	}
 	defer func() {
 		err = errors.Join(err, rootHandle.Close())
 	}()
 	selected, err := filesystem.ResolveInside(root.Path(), input.Path)
 	if errors.Is(err, filesystem.ErrOutside) || insideGitMetadata(filepath.ToSlash(selected.Relative)) {
-		return workspaceapp.FileReadResult{}, workspaceapp.ErrPathOutsideRoot
+		return workspace.FileReadResult{}, workspace.ErrPathOutsideRoot
 	}
 	if err != nil {
-		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: resolve read file %q: %w", input.Path, err)
+		return workspace.FileReadResult{}, fmt.Errorf("workspace: resolve read file %q: %w", input.Path, err)
 	}
-	file, err := filesystem.In(rootHandle, selected.Relative).Open(workspaceapp.MaxFileReadSourceBytes)
+	file, err := filesystem.In(rootHandle, selected.Relative).Open(workspace.MaxFileReadSourceBytes)
 	if err != nil {
-		return workspaceapp.FileReadResult{}, openFailure(err)
+		return workspace.FileReadResult{}, openFailure(err)
 	}
 	defer func() {
 		err = errors.Join(err, file.Close())
@@ -106,46 +106,46 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 	name := filepath.ToSlash(selected.Relative)
 	version := fileVersion(name, file.Info())
 	if input.Version != "" && input.Version != version {
-		return workspaceapp.FileReadResult{}, workspaceapp.ErrWorkspaceChanged
+		return workspace.FileReadResult{}, workspace.ErrWorkspaceChanged
 	}
-	result := workspaceapp.FileReadResult{Path: name, Size: file.Info().Size(), Version: version}
+	result := workspace.FileReadResult{Path: name, Size: file.Info().Size(), Version: version}
 	switch input.Mode {
-	case workspaceapp.ReadRaw:
+	case workspace.ReadRaw:
 		if result.Raw, err = file.ReadAll(ctx); err != nil {
-			return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: read %s: %w", input.Path, err)
+			return workspace.FileReadResult{}, fmt.Errorf("workspace: read %s: %w", input.Path, err)
 		}
 		result.End = int64(len(result.Raw))
-	case workspaceapp.ReadText:
+	case workspace.ReadText:
 		digest := sha256.New()
 		err := scanFileWindow(ctx, io.TeeReader(file, digest), input, &result)
 		if err != nil {
-			return workspaceapp.FileReadResult{}, scanFailure(input.Path, err)
+			return workspace.FileReadResult{}, scanFailure(input.Path, err)
 		}
 		result.SHA256 = hex.EncodeToString(digest.Sum(nil))
-	case workspaceapp.VerifyFile:
+	case workspace.VerifyFile:
 	default:
-		return workspaceapp.FileReadResult{}, workspaceapp.ErrInvalidFileRange
+		return workspace.FileReadResult{}, workspace.ErrInvalidFileRange
 	}
 	if err := ctx.Err(); err != nil {
-		return workspaceapp.FileReadResult{}, err
+		return workspace.FileReadResult{}, err
 	}
 	if err := file.Verify(); err != nil {
-		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: verify %s after reading: %w", input.Path, err)
+		return workspace.FileReadResult{}, fmt.Errorf("workspace: verify %s after reading: %w", input.Path, err)
 	}
 	if current, err := filesystem.ResolveInside(root.Path(), input.Path); err != nil || current != selected {
-		return workspaceapp.FileReadResult{}, workspaceapp.ErrWorkspaceChanged
+		return workspace.FileReadResult{}, workspace.ErrWorkspaceChanged
 	}
 	return result, nil
 }
 
 // The line visitor validates the complete source and removes delimiters.
 // Keep original byte offsets and intermediate CRLF pairs for exact ranges.
-func scanFileWindow(ctx context.Context, source io.Reader, input workspaceapp.FileReadPlan, out *workspaceapp.FileReadResult) error {
+func scanFileWindow(ctx context.Context, source io.Reader, input workspace.FileReadPlan, out *workspace.FileReadResult) error {
 	var pending, window bytes.Buffer
 	var offset int64
 	var last int
 	full := false
-	limits := textread.Limits{InputBytes: workspaceapp.MaxFileReadSourceBytes, LineBytes: workspaceapp.MaxFileReadLineBytes}
+	limits := textread.Limits{InputBytes: workspace.MaxFileReadSourceBytes, LineBytes: workspace.MaxFileReadLineBytes}
 	err := textread.VisitLines(ctx, io.TeeReader(source, &pending), limits, func(number int, line []byte) error {
 		last = number
 		n := bytes.IndexByte(pending.Bytes(), '\n') + 1
@@ -180,7 +180,7 @@ func scanFileWindow(ctx context.Context, source io.Reader, input workspaceapp.Fi
 			}
 			skip := bytes.IndexByte(window.Bytes(), '\n') + 1
 			if skip == 0 {
-				return workspaceapp.ErrInvalidFileRange
+				return workspace.ErrInvalidFileRange
 			}
 			window.Next(skip)
 			out.Start += int64(skip)
@@ -199,7 +199,7 @@ func scanFileWindow(ctx context.Context, source io.Reader, input workspaceapp.Fi
 		return err
 	}
 	if input.FirstLine > last {
-		return workspaceapp.ErrInvalidFileRange
+		return workspace.ErrInvalidFileRange
 	}
 	out.Truncated = out.FirstLine != 1 || out.LastLine != last
 	out.Content = string(window.Bytes()[:out.End-out.Start])

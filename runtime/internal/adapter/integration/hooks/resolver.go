@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
@@ -33,28 +33,28 @@ type Provider interface {
 
 type Resolver struct {
 	home    string
-	trust   apphooks.TrustStore
+	trust   hooks.TrustStore
 	source  Source
 	onError func(context.Context, string, error)
 }
 
-func NewResolver(home string, trust apphooks.TrustStore, source Source, onError func(context.Context, string, error)) (*Resolver, error) {
+func NewResolver(home string, trust hooks.TrustStore, source Source, onError func(context.Context, string, error)) (*Resolver, error) {
 	if lo.IsNil(source) || lo.IsNil(trust) || onError == nil || (home != "" && !filepath.IsAbs(home)) {
 		return nil, errors.New("hooks: installed source, trust, diagnostics and absolute home are required")
 	}
 	return &Resolver{home: home, trust: trust, source: source, onError: onError}, nil
 }
 
-func (r *Resolver) For(ctx context.Context, location session.Workspace) (*apphooks.Bound, error) {
+func (r *Resolver) For(ctx context.Context, location session.Workspace) (*hooks.Bound, error) {
 	if location.Empty() {
-		return apphooks.Unbound(), nil
+		return hooks.Unbound(), nil
 	}
 	provider, found, err := r.source.HookProvider(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if !found {
-		return apphooks.Unbound(), nil
+		return hooks.Unbound(), nil
 	}
 	inspection, err := r.discover(ctx, location, provider, false)
 	if err != nil {
@@ -85,16 +85,16 @@ func (r *Resolver) For(ctx context.Context, location session.Workspace) (*apphoo
 		}
 		return provider.Evaluate(ctx, event)
 	}
-	return apphooks.NewBound(inspection.Hooks, evaluate, r.onError)
+	return hooks.NewBound(inspection.Hooks, evaluate, r.onError)
 }
 
-func (r *Resolver) Inspect(ctx context.Context, location session.Workspace) (apphooks.Inspection, error) {
+func (r *Resolver) Inspect(ctx context.Context, location session.Workspace) (hooks.Inspection, error) {
 	if location.Empty() {
-		return apphooks.Inspection{}, nil
+		return hooks.Inspection{}, nil
 	}
 	provider, found, err := r.source.HookProvider(ctx)
 	if err != nil {
-		return apphooks.Inspection{}, err
+		return hooks.Inspection{}, err
 	}
 	if !found {
 		return r.repository(ctx, location)
@@ -103,10 +103,10 @@ func (r *Resolver) Inspect(ctx context.Context, location session.Workspace) (app
 }
 
 // repository is what an inspection knows before a provider finds any rules.
-func (r *Resolver) repository(ctx context.Context, location session.Workspace) (apphooks.Inspection, error) {
-	var empty apphooks.Inspection
+func (r *Resolver) repository(ctx context.Context, location session.Workspace) (hooks.Inspection, error) {
+	var empty hooks.Inspection
 	if err := directoryid.Verify(location); err != nil {
-		return empty, fmt.Errorf("%w: %w", workspaceapp.ErrCWDUnavailable, err)
+		return empty, fmt.Errorf("%w: %w", workspace.ErrCWDUnavailable, err)
 	}
 	root, err := repository.Root(location.Path())
 	if err != nil {
@@ -120,11 +120,11 @@ func (r *Resolver) repository(ctx context.Context, location session.Workspace) (
 	if err != nil {
 		return empty, err
 	}
-	return apphooks.Inspection{RepositoryRoot: root, RepositoryID: rootID, WorkspaceID: location.ID(), Grant: grant}, nil
+	return hooks.Inspection{RepositoryRoot: root, RepositoryID: rootID, WorkspaceID: location.ID(), Grant: grant}, nil
 }
 
-func (r *Resolver) discover(ctx context.Context, location session.Workspace, provider Provider, review bool) (apphooks.Inspection, error) {
-	var empty apphooks.Inspection
+func (r *Resolver) discover(ctx context.Context, location session.Workspace, provider Provider, review bool) (hooks.Inspection, error) {
+	var empty hooks.Inspection
 	inspection, err := r.repository(ctx, location)
 	if err != nil {
 		return empty, err
@@ -171,7 +171,7 @@ func sourceVersion(root, path string) (string, error) {
 	}
 	source, err := filesystem.ResolveInside(root, path)
 	if errors.Is(err, filesystem.ErrOutside) {
-		return "", apphooks.ErrNoAuthority
+		return "", hooks.ErrNoAuthority
 	}
 	if err != nil {
 		return "", err

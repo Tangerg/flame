@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	plancontract "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
@@ -54,7 +54,7 @@ func run(ctx context.Context, _ string) error {
 	if err != nil {
 		return err
 	}
-	compaction, err := plugin.CompactionContract()
+	compaction, err := pluginsdk.CompactionContract()
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func run(ctx context.Context, _ string) error {
 	if err != nil {
 		return err
 	}
-	instructions, err := plugin.CompactionInstructionsImplementation(compactionInstructions)
+	instructions, err := pluginsdk.CompactionInstructionsImplementation(compactionInstructions)
 	if err != nil {
 		return err
 	}

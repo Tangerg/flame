@@ -9,7 +9,7 @@ import (
 	"io"
 	"net/http"
 
-	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
@@ -45,11 +45,11 @@ func write[P, R any](c *connector, method frame.Method, call func(context.Contex
 }
 
 func admitted(value any, validate func(framevalue.JSON) error) error {
-	wire, err := framevalue.EncodeJSON(value)
+	encoded, err := framevalue.EncodeJSON(value)
 	if err != nil {
 		return err
 	}
-	return validate(wire)
+	return validate(encoded)
 }
 
 func addWrite[P, R any](o *operations, c *connector, method frame.TypedMethod[P, R], config pluginsdk.ToolConfig, call func(context.Context, P) (R, error)) {
@@ -82,7 +82,7 @@ func (c *connector) sendWrite(ctx context.Context, method, path string, payload 
 		if err != nil {
 			return nil, err
 		}
-		if len(encoded) > contractwire.MaxWriteBytes {
+		if len(encoded) > wire.MaxWriteBytes {
 			return nil, invalidInput("write payload exceeds one MiB")
 		}
 	}
@@ -149,11 +149,11 @@ func writeValue[W, R any](ctx context.Context, c *connector, method, path string
 	if string(bytes.TrimSpace(body)) == "null" {
 		return zero, unusableAnswer(errors.New("it must be an object"))
 	}
-	var wire W
-	if err := json.Unmarshal(body, &wire); err != nil {
+	var answer W
+	if err := json.Unmarshal(body, &answer); err != nil {
 		return zero, unusableAnswer(err)
 	}
-	result, err := admit(wire)
+	result, err := admit(answer)
 	if err != nil {
 		return zero, unusableAnswer(err)
 	}

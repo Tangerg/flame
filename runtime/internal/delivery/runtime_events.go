@@ -2,7 +2,7 @@ package delivery
 
 import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -12,7 +12,7 @@ func (h *handler) observeNotificationSources() {
 			h.runtimeEvents.publish(catalogChange{name: topic, session: sessionID})
 		}
 	})
-	h.FileChanges(func(change workspaceapp.FileChangeNotice) {
+	h.FileChanges(func(change workspace.FileChangeNotice) {
 		for _, topic := range CatalogTopics(invalidation.WorkspaceFiles) {
 			h.runtimeEvents.publish(catalogChange{name: topic, root: change.CWD, paths: change.Paths})
 		}

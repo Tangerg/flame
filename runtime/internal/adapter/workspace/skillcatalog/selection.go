@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/skill"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
@@ -22,7 +22,7 @@ var errPackageSkillConflict = errors.New("skillcatalog: package Skill name confl
 
 // Selection records the chosen source for each name. An empty source
 // records a conflict between installed copies.
-type Selection map[string]workspaceapp.SkillSource
+type Selection map[string]workspace.SkillSource
 
 func (s Selection) Validate() error {
 	for name := range s {
@@ -62,15 +62,15 @@ type skillDocumentSource interface {
 
 type resolvedSkills struct {
 	choices         Selection
-	readers         map[workspaceapp.SkillSource]skillDocumentSource
+	readers         map[workspace.SkillSource]skillDocumentSource
 	installedCopies map[string]int
 }
 
 func resolveSkills(ctx context.Context, workspaceRoot session.Workspace, userDir string, sources Sources, kept *Selection) (*resolvedSkills, error) {
-	s := &resolvedSkills{readers: make(map[workspaceapp.SkillSource]skillDocumentSource)}
+	s := &resolvedSkills{readers: make(map[workspace.SkillSource]skillDocumentSource)}
 	if kept == nil || kept.uses(skill.Repository) {
 		if err := directoryid.Verify(workspaceRoot); err != nil {
-			return nil, fmt.Errorf("%w: %w", workspaceapp.ErrCWDUnavailable, err)
+			return nil, fmt.Errorf("%w: %w", workspace.ErrCWDUnavailable, err)
 		}
 		if err := s.library(skill.Repository, skilldocument.RepositoryDirectory(workspaceRoot.Path()), workspaceRoot.Path()); err != nil {
 			return nil, err
@@ -86,7 +86,7 @@ func resolveSkills(ctx context.Context, workspaceRoot session.Workspace, userDir
 		return nil, err
 	}
 	for _, bundle := range bundles {
-		origin := workspaceapp.InstallationSkillSource(bundle.Dependency)
+		origin := workspace.InstallationSkillSource(bundle.Dependency)
 		s.readers[origin] = &packageSkillSource{bundle: bundle, authority: sources.Packages}
 	}
 	// A waiting Run must not discover new names or depend on unselected libraries.
@@ -105,7 +105,7 @@ func (s *resolvedSkills) library(scope skill.Scope, path, boundary string) error
 	if err != nil || directory == nil {
 		return err
 	}
-	source, err := workspaceapp.DirectorySkillSource(scope, directory.root.ID())
+	source, err := workspace.DirectorySkillSource(scope, directory.root.ID())
 	if err != nil {
 		return err
 	}
@@ -137,7 +137,7 @@ func (s *resolvedSkills) find(ctx context.Context, name string) (skillDocumentSo
 	}
 	source, chosen := s.choices[name]
 	if chosen && source.Empty() {
-		return nil, errors.Join(workspaceapp.ErrSkillUnavailable, errPackageSkillConflict)
+		return nil, errors.Join(workspace.ErrSkillUnavailable, errPackageSkillConflict)
 	}
 	reader, available := s.readers[source]
 	if !available {

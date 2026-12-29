@@ -3,7 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -156,14 +156,14 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 			switch e.Method {
 			case "Page.frameNavigated":
 				var navigation proto.PageFrameNavigated
-				if json.Unmarshal(e.Params, &navigation) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {
+				if jsonv1.Unmarshal(e.Params, &navigation) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {
 					mainFrame = navigation.Frame.ID
 					unreachable = navigation.Frame.UnreachableURL != ""
 					process.navigated()
 				}
 			case "Runtime.executionContextCreated":
 				var created proto.RuntimeExecutionContextCreated
-				if mainFrame == "" || json.Unmarshal(e.Params, &created) != nil || created.Context == nil {
+				if mainFrame == "" || jsonv1.Unmarshal(e.Params, &created) != nil || created.Context == nil {
 					continue
 				}
 				aux := created.Context.AuxData
@@ -175,7 +175,7 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 				}
 			case "Page.navigatedWithinDocument":
 				var navigation proto.PageNavigatedWithinDocument
-				if json.Unmarshal(e.Params, &navigation) == nil && mainFrame != "" && navigation.FrameID == mainFrame {
+				if jsonv1.Unmarshal(e.Params, &navigation) == nil && mainFrame != "" && navigation.FrameID == mainFrame {
 					process.navigated()
 					select {
 					case process.routes <- struct{}{}:
@@ -188,7 +188,7 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 				process.diagnostics.record(e.Method, e.Params)
 			}
 			var frame screencastFrame
-			if e.Method == "Page.screencastFrame" && json.Unmarshal(e.Params, &frame) == nil {
+			if e.Method == "Page.screencastFrame" && jsonv1.Unmarshal(e.Params, &frame) == nil {
 				frame.document = process.document.Load()
 				frame.unreachable = unreachable
 				select {

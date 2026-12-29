@@ -11,14 +11,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/tools"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
-	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
@@ -49,7 +49,7 @@ type Config struct {
 	PluginCalls      pluginCallUseCases
 	PluginBrowser    pluginbrowser.Service
 	Approvals        *approvals.RuntimePolicy
-	Models           *modelapp.Coordinator
+	Models           *models.Coordinator
 	Tools            *tools.Catalog
 	Runs             *runs.Coordinator
 	RunOpenings      *runs.Openings
@@ -60,7 +60,7 @@ type Config struct {
 	Usage            *sessions.UsageReporter
 	Feedback         *feedback.Recorder
 
-	FileChanges  func(func(workspaceapp.FileChangeNotice))
+	FileChanges  func(func(workspace.FileChangeNotice))
 	ShellChanges func(func(string))
 
 	Store CommandStore
@@ -69,15 +69,15 @@ type Config struct {
 
 	Goals *goals.Driver
 
-	WorkspaceFiles         *workspaceapp.Files
-	WorkspaceVCS           *workspaceapp.VCS
-	WorkspaceDiscovery     *workspaceapp.Discovery
-	TaskWorktrees          *workspaceapp.TaskWorktrees
+	WorkspaceFiles         *workspace.Files
+	WorkspaceVCS           *workspace.VCS
+	WorkspaceDiscovery     *workspace.Discovery
+	TaskWorktrees          *workspace.TaskWorktrees
 	WorktreeForks          *sessions.WorktreeForks
-	WorkspaceSkills        *workspaceapp.Skills
-	Hooks                  *apphooks.Catalog
-	WorkspaceWatch         *workspaceapp.Watch
-	WorkspaceAuthoredWatch *workspaceapp.AuthoredWatch
+	WorkspaceSkills        *workspace.Skills
+	Hooks                  *hooks.Catalog
+	WorkspaceWatch         *workspace.Watch
+	WorkspaceAuthoredWatch *workspace.AuthoredWatch
 
 	GitAvailable       bool
 	IsolationAvailable bool

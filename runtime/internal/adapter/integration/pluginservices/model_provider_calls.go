@@ -7,9 +7,9 @@ import (
 	"iter"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
-	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -42,10 +42,10 @@ func (p *ModelProviders) ResolveChat(ctx context.Context, selection flamemodel.S
 func (p *ModelProviders) ResolveEmbedding(ctx context.Context, selection flamemodel.Selection) (modeladapter.Embedding, error) {
 	exchange, err := p.exchangeWith(ctx, selection)
 	if err != nil {
-		return modeladapter.Embedding{}, &modelapp.SelectionError{Selection: selection, Cause: err}
+		return modeladapter.Embedding{}, &models.SelectionError{Selection: selection, Cause: err}
 	}
 	if exchange.provider.Embedding == nil {
-		return modeladapter.Embedding{}, &modelapp.SelectionError{Selection: selection, Cause: modelapp.ErrEmbeddingUnsupported}
+		return modeladapter.Embedding{}, &models.SelectionError{Selection: selection, Cause: models.ErrEmbeddingUnsupported}
 	}
 	return modeladapter.Embedding{Profile: exchange.provider.Profile, Exchange: exchange.embed}, nil
 }
@@ -77,11 +77,11 @@ func (p *ModelProviders) exchangeWith(ctx context.Context, selection flamemodel.
 type modelExchange struct {
 	providers *ModelProviders
 	selection flamemodel.Selection
-	provider  modelapp.ProviderProfile
+	provider  models.ProviderProfile
 }
 
 type providerCall struct {
-	lease        *backend.Lease
+	lease        *backendadapter.Lease
 	contribution plugin.ContributionID
 	connection   modelprovider.Connection
 }
@@ -98,7 +98,7 @@ func (e modelExchange) perform(ctx context.Context, call func(context.Context, p
 	}
 	defer lease.Release(ctx)
 	if implementationOf(source, lease) != e.provider.Implementation {
-		return e.unreached(modelapp.ErrProviderChanged)
+		return e.unreached(models.ErrProviderChanged)
 	}
 	entry, err := e.providers.config.Connections.Get(ctx, e.selection.Provider())
 	if err != nil {
@@ -214,7 +214,7 @@ func (e modelExchange) countInputTokens(ctx context.Context, request *chat.Reque
 	var counted modelprovider.TokenCount
 	err = e.perform(ctx, func(ctx context.Context, call providerCall) error {
 		var err error
-		counted, err = backend.Invoke(ctx, call.lease, call.contribution, method, modelprovider.ChatRequest{Connection: call.connection, Request: *e.named(request)})
+		counted, err = backendadapter.Invoke(ctx, call.lease, call.contribution, method, modelprovider.ChatRequest{Connection: call.connection, Request: *e.named(request)})
 		return err
 	})
 	if err != nil {
@@ -237,7 +237,7 @@ func (e modelExchange) embed(ctx context.Context, request *embedding.Request) (*
 	var answered modelprovider.EmbeddingResult
 	err = e.perform(ctx, func(ctx context.Context, call providerCall) error {
 		var err error
-		answered, err = backend.Invoke(ctx, call.lease, call.contribution, method, modelprovider.EmbeddingRequest{Connection: call.connection, Request: *request})
+		answered, err = backendadapter.Invoke(ctx, call.lease, call.contribution, method, modelprovider.EmbeddingRequest{Connection: call.connection, Request: *request})
 		return err
 	})
 	if err != nil {

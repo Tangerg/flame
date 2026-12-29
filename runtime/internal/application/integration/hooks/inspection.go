@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	hookdata "github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/hook"
 )
 
 var errInvalidInspection = errors.New("hooks: invalid inspection")
@@ -18,7 +18,7 @@ func (i Inspection) ValidateFor(workspaceRoot string) error {
 	if !canonicalAbsolutePath(workspaceRoot) {
 		return fmt.Errorf("%w: workspace root %q is not a canonical absolute path", errInvalidInspection, workspaceRoot)
 	}
-	if err := hookdata.ValidateHookCascade(len(i.Hooks)); err != nil {
+	if err := hook.ValidateHookCascade(len(i.Hooks)); err != nil {
 		return fmt.Errorf("%w: %w", errInvalidInspection, err)
 	}
 	if i.RepositoryRoot != "" {
@@ -32,24 +32,24 @@ func (i Inspection) ValidateFor(workspaceRoot string) error {
 		return fmt.Errorf("%w: trusted repository has no root", errInvalidInspection)
 	}
 
-	for index, hook := range i.Hooks {
-		if err := hook.Validate(); err != nil {
+	for index, declared := range i.Hooks {
+		if err := declared.Validate(); err != nil {
 			return fmt.Errorf("%w: hook %d: %w", errInvalidInspection, index+1, err)
 		}
-		if !canonicalAbsolutePath(hook.Source) {
-			return fmt.Errorf("%w: hook %d source %q is not a canonical absolute path", errInvalidInspection, index+1, hook.Source)
+		if !canonicalAbsolutePath(declared.Source) {
+			return fmt.Errorf("%w: hook %d source %q is not a canonical absolute path", errInvalidInspection, index+1, declared.Source)
 		}
-		switch hook.Scope {
-		case hookdata.ScopeGlobal:
-		case hookdata.ScopeRepository:
+		switch declared.Scope {
+		case hook.ScopeGlobal:
+		case hook.ScopeRepository:
 			if i.RepositoryRoot == "" {
 				return fmt.Errorf("%w: repository hook %d has no repository root", errInvalidInspection, index+1)
 			}
-			if !pathContains(i.RepositoryRoot, hook.Source) {
-				return fmt.Errorf("%w: repository hook %d source %q is outside repository root %q", errInvalidInspection, index+1, hook.Source, i.RepositoryRoot)
+			if !pathContains(i.RepositoryRoot, declared.Source) {
+				return fmt.Errorf("%w: repository hook %d source %q is outside repository root %q", errInvalidInspection, index+1, declared.Source, i.RepositoryRoot)
 			}
 		default:
-			return fmt.Errorf("%w: hook %d has unknown scope %q", errInvalidInspection, index+1, hook.Scope)
+			return fmt.Errorf("%w: hook %d has unknown scope %q", errInvalidInspection, index+1, declared.Scope)
 		}
 	}
 	return nil
@@ -76,15 +76,15 @@ type Inspection struct {
 	RepositoryRoot string
 	RepositoryID   string
 	WorkspaceID    string
-	Hooks          []hookdata.Hook
+	Hooks          []hook.Hook
 	Grant          Grant
 	configuration  string
 }
 
 func (i *Inspection) Capture(provider plugin.BindingChoice, files []string) error {
-	var rules []hookdata.Hook
+	var rules []hook.Hook
 	for _, rule := range i.Hooks {
-		if rule.Scope == hookdata.ScopeRepository {
+		if rule.Scope == hook.ScopeRepository {
 			rules = append(rules, rule)
 		}
 	}
@@ -92,7 +92,7 @@ func (i *Inspection) Capture(provider plugin.BindingChoice, files []string) erro
 		WorkspaceID, RepositoryID string
 		Provider                  plugin.BindingChoice
 		Files                     []string
-		Rules                     []hookdata.Hook
+		Rules                     []hook.Hook
 	}{i.WorkspaceID, i.RepositoryID, provider, files, rules})
 	if err != nil {
 		return err

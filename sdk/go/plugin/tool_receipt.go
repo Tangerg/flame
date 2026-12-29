@@ -5,7 +5,7 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 type ToolReceipt struct {
@@ -13,20 +13,20 @@ type ToolReceipt struct {
 }
 
 type ToolResult struct {
-	Output      tool.Output      `json:"output"`
-	FailureKind tool.FailureKind `json:"failureKind,omitzero"`
+	Output      toolcontract.Output      `json:"output"`
+	FailureKind toolcontract.FailureKind `json:"failureKind,omitzero"`
 }
 
 // ToolOutcome is the Scope result of a served Tool call.
-func (r ToolResult) ToolOutcome() (tool.Result, error) {
+func (r ToolResult) ToolOutcome() (toolcontract.Result, error) {
 	if r.FailureKind == "" {
-		return tool.Result{Output: r.Output}, nil
+		return toolcontract.Result{Output: r.Output}, nil
 	}
-	failure, err := tool.NewFailure(tool.FailureConfig{Kind: r.FailureKind, Output: r.Output})
+	failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{Kind: r.FailureKind, Output: r.Output})
 	if err != nil {
-		return tool.Result{}, err
+		return toolcontract.Result{}, err
 	}
-	return tool.Result{}, failure
+	return toolcontract.Result{}, failure
 }
 
 func ReadToolReceipt(ctx context.Context, tools frame.Service, callID, remote string, admitted framevalue.JSON) (*ToolResult, error) {

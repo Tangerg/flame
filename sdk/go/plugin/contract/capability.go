@@ -9,7 +9,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/frame/sdk/go"
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const Protocol = "io.github.tangerg.flame/plugin/2"
@@ -54,7 +54,7 @@ type Capability struct {
 	composition     Composition
 	scope           string
 	snapshotStreams []string
-	identity        value.JSON
+	identity        framevalue.JSON
 }
 
 func NewCapability(config CapabilityConfig, methods ...frame.Method) (*Capability, error) {
@@ -66,11 +66,11 @@ func NewCapability(config CapabilityConfig, methods ...frame.Method) (*Capabilit
 }
 
 func ParseCapability(data []byte) (*Capability, error) {
-	if err := value.CheckDescriptor(data); err != nil {
+	if err := framevalue.CheckDescriptor(data); err != nil {
 		return nil, err
 	}
 	var descriptor CapabilityDescriptor
-	if err := value.DecodeValue(data, &descriptor, "plugin contract"); err != nil {
+	if err := framevalue.DecodeValue(data, &descriptor, "plugin contract"); err != nil {
 		return nil, err
 	}
 	return AdmitCapability(descriptor)
@@ -110,10 +110,10 @@ func publishCapability(service frame.Capability, composition Composition, scope 
 		}
 	}
 	c := &Capability{service: service, composition: composition, scope: scope, snapshotStreams: snapshots}
-	if err := value.CheckDescriptorValue(c.Descriptor()); err != nil {
+	if err := framevalue.CheckDescriptorValue(c.Descriptor()); err != nil {
 		return nil, err
 	}
-	identity, err := value.EncodeJSON(c.descriptor(service.IdentityModel()))
+	identity, err := framevalue.EncodeJSON(c.descriptor(service.IdentityModel()))
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +143,7 @@ func (c *Capability) descriptor(service frame.Capability) CapabilityDescriptor {
 // MarshalJSON writes the descriptor, from which UnmarshalJSON admits the same
 // contract again.
 func (c *Capability) MarshalJSON() ([]byte, error) {
-	encoded, err := value.EncodeJSON(c.Descriptor())
+	encoded, err := framevalue.EncodeJSON(c.Descriptor())
 	if err != nil {
 		return nil, fmt.Errorf("plugin contract: encode descriptor: %w", err)
 	}
@@ -192,7 +192,7 @@ func (c *Capability) SnapshotStream(name string) bool {
 
 func (c *Capability) Methods() []frame.Method { return c.service.Methods() }
 
-func (c *Capability) Identity() value.JSON { return c.identity }
+func (c *Capability) Identity() framevalue.JSON { return c.identity }
 
 func (c *Capability) Service() frame.Capability { return c.service }
 

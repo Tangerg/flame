@@ -193,7 +193,7 @@ func TestLostModelReplyOfASubtaskLeavesTheTaskToFinish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child := slices.IndexFunc(runs.Data, func(run protocol.Run) bool { return run.ParentRunID == started.RunID })
+	child := slices.IndexFunc(runs.Data, func(r protocol.Run) bool { return r.ParentRunID == started.RunID })
 	if child < 0 || runs.Data[child].Outcome == nil || runs.Data[child].Outcome.Kind != runoutcome.Failed {
 		t.Fatalf("subtask without a reply = %+v", runs.Data)
 	}

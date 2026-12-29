@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/acp"
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const (
@@ -181,7 +181,7 @@ func (c *connector) forgetHistory(ctx context.Context, session string) error {
 
 func (c *connector) history(ctx context.Context, session string) ([]wire.Event, error) {
 	events := []wire.Event{}
-	err := c.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := c.db.Read(ctx, func(reader framesqlite.Reader) error {
 		rows, err := reader.QueryContext(ctx, `SELECT place,entry FROM session_entries WHERE session=? ORDER BY place`, session)
 		if err != nil {
 			return err

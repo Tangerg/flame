@@ -6,7 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -14,7 +14,7 @@ import (
 
 type workspaceResolver interface {
 	Bind(path string) (session.Workspace, error)
-	Inspect(path string) (workspaceapp.DirectoryInspection, error)
+	Inspect(path string) (workspace.DirectoryInspection, error)
 }
 
 type Patch struct {
@@ -60,7 +60,7 @@ func (c *Coordinator) RequireWorkspace(bound session.Workspace) error {
 		return err
 	}
 	if observed != bound {
-		return workspaceapp.ErrCWDReplaced
+		return workspace.ErrCWDReplaced
 	}
 	return nil
 }
@@ -256,15 +256,15 @@ func (c *Coordinator) bindWorkspace(path string) (session.Workspace, func(), err
 		return session.Workspace{}, nil, err
 	}
 	if !acquired {
-		return session.Workspace{}, nil, fmt.Errorf("%w: %q is being released", workspaceapp.ErrCWDUnavailable, path)
+		return session.Workspace{}, nil, fmt.Errorf("%w: %q is being released", workspace.ErrCWDUnavailable, path)
 	}
 	// Keep the checkout present from directory validation through the Session commit.
-	workspace, err := c.paths.Bind(path)
+	bound, err := c.paths.Bind(path)
 	if err != nil {
 		release()
 		return session.Workspace{}, nil, err
 	}
-	return workspace, release, nil
+	return bound, release, nil
 }
 
 func (c *Coordinator) claimWorkspace(bound session.Workspace) (func(), error) {
@@ -274,7 +274,7 @@ func (c *Coordinator) claimWorkspace(bound session.Workspace) (func(), error) {
 	}
 	if current != bound {
 		release()
-		return nil, workspaceapp.ErrCWDReplaced
+		return nil, workspace.ErrCWDReplaced
 	}
 	return release, nil
 }

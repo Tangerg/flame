@@ -5,7 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 // A successful acquisition returns the gate's idempotent release function.
@@ -22,7 +22,7 @@ func (c *Coordinator) claimSessionMutation(ctx context.Context, sessionID identi
 		return nil, err
 	}
 	if !acquired {
-		return nil, rundomain.ErrSessionBusy
+		return nil, run.ErrSessionBusy
 	}
 	return release, nil
 }
@@ -39,7 +39,7 @@ func (c *Coordinator) ClaimIdleSession(ctx context.Context, sessionID identity.S
 	}
 	if len(open) > 0 {
 		release()
-		return nil, rundomain.ErrSessionBusy
+		return nil, run.ErrSessionBusy
 	}
 	return release, nil
 }

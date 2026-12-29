@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
@@ -19,16 +19,16 @@ import (
 
 const maxHandoffPatchBytes = 512 << 10
 
-func (t *taskCheckout) PreviewHandoff(ctx context.Context) (work.WorktreeHandoff, error) {
+func (t *taskCheckout) PreviewHandoff(ctx context.Context) (workspace.WorktreeHandoff, error) {
 	review, err := t.reviewHandoff(ctx)
 	if err != nil {
-		return work.WorktreeHandoff{}, err
+		return workspace.WorktreeHandoff{}, err
 	}
 	files, err := review.patch.Files()
 	if err != nil {
-		return work.WorktreeHandoff{}, vcsError(err)
+		return workspace.WorktreeHandoff{}, vcsError(err)
 	}
-	return work.WorktreeHandoff{
+	return workspace.WorktreeHandoff{
 		Worktree: t.record.view(true), Branch: review.head.branch(), Head: review.head.Commit,
 		Digest: review.digest, Files: files,
 	}, nil
@@ -46,26 +46,26 @@ func (t *taskCheckout) reviewHandoff(ctx context.Context) (reviewedHandoff, erro
 		return reviewedHandoff{}, err
 	}
 	if registration == nil {
-		return reviewedHandoff{}, work.ErrTaskNotReady
+		return reviewedHandoff{}, workspace.ErrTaskNotReady
 	}
 	source := t.record.Source
 	sourceID, err := directoryid.Of(source)
 	if err != nil || sourceID != t.record.SourceID {
-		return reviewedHandoff{}, work.ErrTaskWorktreeChanged
+		return reviewedHandoff{}, workspace.ErrTaskWorktreeChanged
 	}
 	head, err := t.git.handoffHead(ctx, source, t.record.CommonDir)
 	if err != nil {
 		return reviewedHandoff{}, err
 	}
 	if head.Commit != t.record.Base {
-		return reviewedHandoff{}, work.ErrTaskWorktreeChanged
+		return reviewedHandoff{}, workspace.ErrTaskWorktreeChanged
 	}
 	status, err := t.git.output(ctx, source, "status", "--porcelain=v1", "-z", "--untracked-files=all")
 	if err != nil {
 		return reviewedHandoff{}, err
 	}
 	if len(status) > 0 {
-		return reviewedHandoff{}, fmt.Errorf("%w: destination has local changes", work.ErrTaskWorktreeChanged)
+		return reviewedHandoff{}, fmt.Errorf("%w: destination has local changes", workspace.ErrTaskWorktreeChanged)
 	}
 	patch, err := t.git.WorktreePatch(ctx, t.path, t.record.Base, maxHandoffPatchBytes)
 	if err != nil {
@@ -96,7 +96,7 @@ func (g taskGit) handoffHead(ctx context.Context, checkout, common string) (hand
 		return handoffHead{}, err
 	}
 	if worktree == nil || worktree.Root != checkout || worktree.Refs.CommonDir != common {
-		return handoffHead{}, work.ErrTaskWorktreeChanged
+		return handoffHead{}, workspace.ErrTaskWorktreeChanged
 	}
 	return handoffHead{Commit: worktree.Head, Reference: worktree.Reference}, nil
 }
@@ -107,10 +107,10 @@ func (t *taskCheckout) PrepareHandoff(ctx context.Context, digest string) ([]byt
 		return nil, err
 	}
 	if review.digest != digest {
-		return nil, work.ErrTaskWorktreeChanged
+		return nil, workspace.ErrTaskWorktreeChanged
 	}
 	return encodeTaskPlan(writeHandoff, handoffWrite{
-		Change:   t.change(work.HandingOff, work.Ready),
+		Change:   t.change(workspace.HandingOff, workspace.Ready),
 		SourceID: t.record.SourceID, Destination: t.record.Source, CommonDir: t.record.CommonDir,
 		Head: review.head, Patch: string(review.patch.Bytes),
 	})
@@ -136,29 +136,29 @@ func (w handoffWrite) run(ctx context.Context, host taskWriteHost) ([]byte, erro
 	return w.Change.commit(host, func(progress *taskProgress) error { return w.apply(ctx, host.git, host.scratch, progress) })
 }
 
-func (w handoffWrite) apply(ctx context.Context, git taskGit, scratch string, progress *taskProgress) error {
+func (w handoffWrite) apply(ctx context.Context, checkouts taskGit, scratch string, progress *taskProgress) error {
 	id, err := directoryid.Of(w.Destination)
 	if err != nil || id != w.SourceID {
-		return work.ErrTaskWorktreeChanged
+		return workspace.ErrTaskWorktreeChanged
 	}
-	common, err := git.commonDirectory(ctx, w.Destination)
+	common, err := checkouts.commonDirectory(ctx, w.Destination)
 	if err != nil {
 		return err
 	}
 	if common != w.CommonDir {
-		return work.ErrTaskWorktreeChanged
+		return workspace.ErrTaskWorktreeChanged
 	}
-	directory, err := git.checkoutDirectory(ctx, w.Destination)
+	directory, err := checkouts.checkoutDirectory(ctx, w.Destination)
 	if err != nil {
 		return err
 	}
 	if directory == "" {
-		return work.ErrTaskWorktreeChanged
+		return workspace.ErrTaskWorktreeChanged
 	}
 	if progress.at(w.Change.Started) {
-		handed, err := w.handed(ctx, git, scratch)
+		handed, err := w.handed(ctx, checkouts, scratch)
 		if err != nil {
-			return errors.Join(work.ErrTaskWorktreeChanged, err)
+			return errors.Join(workspace.ErrTaskWorktreeChanged, err)
 		}
 		if handed {
 			return nil
@@ -166,20 +166,20 @@ func (w handoffWrite) apply(ctx context.Context, git taskGit, scratch string, pr
 	}
 	refs := process.WorktreeRefs{GitDir: directory, CommonDir: common}
 	staged := false
-	err = refs.WithHead(ctx, git.Command, w.Destination, w.Head.Commit, func(write process.WorktreeWrite) error {
-		head, err := git.handoffHead(ctx, w.Destination, common)
+	err = refs.WithHead(ctx, checkouts.Command, w.Destination, w.Head.Commit, func(write process.WorktreeWrite) error {
+		head, err := checkouts.handoffHead(ctx, w.Destination, common)
 		if err != nil {
 			return err
 		}
 		if head != w.Head {
-			return work.ErrTaskWorktreeChanged
+			return workspace.ErrTaskWorktreeChanged
 		}
-		status, err := git.output(ctx, w.Destination, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+		status, err := checkouts.output(ctx, w.Destination, "status", "--porcelain=v1", "-z", "--untracked-files=all")
 		if err != nil {
 			return err
 		}
 		if len(status) > 0 {
-			return work.ErrTaskWorktreeChanged
+			return workspace.ErrTaskWorktreeChanged
 		}
 		if w.Patch == "" {
 			return nil
@@ -195,30 +195,30 @@ func (w handoffWrite) apply(ctx context.Context, git taskGit, scratch string, pr
 			return errors.Join(operation.ErrOutcomePending, err)
 		}
 		if result.ExitCode != 0 {
-			return fmt.Errorf("%w: git apply exited %d: %s", work.ErrTaskConflict, result.ExitCode, strings.TrimSpace(result.Stderr))
+			return fmt.Errorf("%w: git apply exited %d: %s", workspace.ErrTaskConflict, result.ExitCode, strings.TrimSpace(result.Stderr))
 		}
 		staged = true
 		return nil
 	})
 	switch {
-	case err == nil, errors.Is(err, operation.ErrOutcomePending), errors.Is(err, work.ErrTaskConflict):
+	case err == nil, errors.Is(err, operation.ErrOutcomePending), errors.Is(err, workspace.ErrTaskConflict):
 		return err
 	case staged:
 		return errors.Join(operation.ErrOutcomePending, err)
 	default:
-		return errors.Join(work.ErrTaskWorktreeChanged, err)
+		return errors.Join(workspace.ErrTaskWorktreeChanged, err)
 	}
 }
 
 // Git applies a patch to the files and to the index one after the other. Only
 // both of them holding the result prove that a stopped handoff was complete.
-func (w handoffWrite) handed(ctx context.Context, git taskGit, scratch string) (bool, error) {
-	tree, err := git.preparedTree(ctx, scratch, w.CommonDir, w.Head.Commit, w.Patch)
+func (w handoffWrite) handed(ctx context.Context, checkouts taskGit, scratch string) (bool, error) {
+	tree, err := checkouts.preparedTree(ctx, scratch, w.CommonDir, w.Head.Commit, w.Patch)
 	if err != nil {
 		return false, err
 	}
 	for _, args := range [][]string{{"diff", "--quiet", "--cached", tree, "--"}, {"diff", "--quiet", "--"}} {
-		result, err := git.Command.At(ctx, w.Destination, args...)
+		result, err := checkouts.Command.At(ctx, w.Destination, args...)
 		if err != nil {
 			return false, err
 		}

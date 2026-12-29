@@ -6,16 +6,16 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 type recoveryRunTree struct {
-	root      rundomain.Run
-	runsByID  map[identity.RunID]rundomain.Run
+	root      run.Run
+	runsByID  map[identity.RunID]run.Run
 	postorder []identity.RunID
 }
 
-func recoveryRunCatalogSessionIDs(values []rundomain.Run) []identity.SessionID {
+func recoveryRunCatalogSessionIDs(values []run.Run) []identity.SessionID {
 	sessions := make(map[identity.SessionID]struct{}, len(values))
 	for _, value := range values {
 		sessions[value.SessionID()] = struct{}{}
@@ -28,40 +28,40 @@ func recoveryRunCatalogSessionIDs(values []rundomain.Run) []identity.SessionID {
 	return ids
 }
 
-func groupRecoveryRunTrees(active []rundomain.Run) (map[identity.RunID]recoveryRunTree, error) {
-	grouped := make(map[identity.RunID][]rundomain.Run)
-	for _, run := range active {
-		rootRunID := run.Lineage().TreeRootID(run.ID())
-		grouped[rootRunID] = append(grouped[rootRunID], run)
+func groupRecoveryRunTrees(active []run.Run) (map[identity.RunID]recoveryRunTree, error) {
+	grouped := make(map[identity.RunID][]run.Run)
+	for _, r := range active {
+		rootRunID := r.Lineage().TreeRootID(r.ID())
+		grouped[rootRunID] = append(grouped[rootRunID], r)
 	}
 
 	trees := make(map[identity.RunID]recoveryRunTree, len(grouped))
 	for rootRunID, runs := range grouped {
-		members := make([]rundomain.TreeMember, 0, len(runs))
-		runsByID := make(map[identity.RunID]rundomain.Run, len(runs))
-		for _, run := range runs {
-			members = append(members, rundomain.TreeMember{RunID: run.ID(), Lineage: run.Lineage()})
-			runsByID[run.ID()] = run
+		members := make([]run.TreeMember, 0, len(runs))
+		runsByID := make(map[identity.RunID]run.Run, len(runs))
+		for _, r := range runs {
+			members = append(members, run.TreeMember{RunID: r.ID(), Lineage: r.Lineage()})
+			runsByID[r.ID()] = r
 		}
-		topology, err := rundomain.NewTree(rootRunID, members)
+		topology, err := run.NewTree(rootRunID, members)
 		if err != nil {
 			return nil, fmt.Errorf("runs: assemble recovery Run tree %q: %w", rootRunID, err)
 		}
 		root := runsByID[rootRunID]
-		for _, run := range runs {
-			if run.SessionID() != root.SessionID() {
+		for _, r := range runs {
+			if r.SessionID() != root.SessionID() {
 				return nil, fmt.Errorf(
 					"runs: recovery Run %q belongs to Session %q, want tree Session %q",
-					run.ID(),
-					run.SessionID(),
+					r.ID(),
+					r.SessionID(),
 					root.SessionID(),
 				)
 			}
-			if run.State() != root.State() {
+			if r.State() != root.State() {
 				return nil, fmt.Errorf(
 					"runs: recovery Run %q is %s while root Run %q is %s",
-					run.ID(),
-					run.State(),
+					r.ID(),
+					r.State(),
 					root.ID(),
 					root.State(),
 				)

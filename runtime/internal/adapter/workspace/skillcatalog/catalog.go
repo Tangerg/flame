@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	skillspec "github.com/Tangerg/scope/skills"
@@ -43,34 +43,34 @@ func (c Catalog) CurrentDocument(ctx context.Context, name string) (*skillspec.S
 	return skill, skilldocument.Revision(content), nil
 }
 
-var _ workspaceapp.SkillCatalog = Catalog{}
+var _ workspace.SkillCatalog = Catalog{}
 
-func (c Catalog) List(ctx context.Context, cwd session.Workspace) (workspaceapp.SkillDiscovery, error) {
+func (c Catalog) List(ctx context.Context, cwd session.Workspace) (workspace.SkillDiscovery, error) {
 	selected, err := resolveSkills(ctx, cwd, c.userDir, c.sources, nil)
 	if err != nil {
-		return workspaceapp.SkillDiscovery{}, err
+		return workspace.SkillDiscovery{}, err
 	}
 	return selected.list(ctx)
 }
 
-func (c Catalog) Get(ctx context.Context, cwd session.Workspace, id string) (workspaceapp.SkillDetail, error) {
+func (c Catalog) Get(ctx context.Context, cwd session.Workspace, id string) (workspace.SkillDetail, error) {
 	selected, err := resolveSkills(ctx, cwd, c.userDir, c.sources, nil)
 	if err != nil {
-		return workspaceapp.SkillDetail{}, err
+		return workspace.SkillDetail{}, err
 	}
 	name, found := selected.lookupID(id)
 	if !found {
-		return workspaceapp.SkillDetail{}, domainskills.ErrNotFound
+		return workspace.SkillDetail{}, skills.ErrNotFound
 	}
 	detail, err := selected.get(ctx, name)
 	if cancelErr := skillSourceContextError(ctx, skillSourceInspect); cancelErr != nil {
-		return workspaceapp.SkillDetail{}, errors.Join(err, cancelErr)
+		return workspace.SkillDetail{}, errors.Join(err, cancelErr)
 	}
 	if errors.Is(err, skillspec.ErrNotFound) || errors.Is(err, directoryid.ErrChanged) {
-		return workspaceapp.SkillDetail{}, fmt.Errorf("%w: %w", domainskills.ErrNotFound, err)
+		return workspace.SkillDetail{}, fmt.Errorf("%w: %w", skills.ErrNotFound, err)
 	}
-	if errors.Is(err, skillspec.ErrInvalid) || errors.Is(err, domainskills.ErrDocumentTooLarge) {
-		return workspaceapp.SkillDetail{}, fmt.Errorf("%w: %w", workspaceapp.ErrSkillUnavailable, err)
+	if errors.Is(err, skillspec.ErrInvalid) || errors.Is(err, skills.ErrDocumentTooLarge) {
+		return workspace.SkillDetail{}, fmt.Errorf("%w: %w", workspace.ErrSkillUnavailable, err)
 	}
 	return detail, err
 }

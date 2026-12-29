@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	projectdomain "github.com/Tangerg/flame/runtime/internal/domain/project"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
@@ -20,7 +20,7 @@ func wireSessionErr(err error) error {
 	if errors.Is(err, session.ErrNotFound) {
 		return protocol.ErrNotFound
 	}
-	if errors.Is(err, projectdomain.ErrNotFound) || errors.Is(err, session.ErrBindingInvalid) {
+	if errors.Is(err, project.ErrNotFound) || errors.Is(err, session.ErrBindingInvalid) {
 		return protocol.ErrBindingInvalid
 	}
 	if errors.Is(err, session.ErrBindingLocked) {
@@ -52,7 +52,7 @@ func (h *handler) ListSessions(ctx context.Context, q protocol.ListSessionsReque
 	if err != nil {
 		return nil, err
 	}
-	project, err := wireIdentity("projectId", q.ProjectID, identity.ParseOptionalProject)
+	projectID, err := wireIdentity("projectId", q.ProjectID, identity.ParseOptionalProject)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (h *handler) ListSessions(ctx context.Context, q protocol.ListSessionsReque
 		return nil, protocol.NewFailure(protocol.ErrInvalidParams, "search must contain non-blank text without NUL", err)
 	}
 	filter := sessions.CatalogFilter{
-		Search: search, IDPrefix: q.IDPrefix, WorkspaceID: q.WorkspaceID, Project: project,
+		Search: search, IDPrefix: q.IDPrefix, WorkspaceID: q.WorkspaceID, Project: projectID,
 		Favorite: q.Favorite, Activity: sessions.Activity(q.Activity), HasFailedChild: q.HasFailedChild,
 	}
 	page, err := h.Sessions.ListPage(ctx, filter, position, limit, h.RunStreams.RootControlState)
@@ -164,7 +164,7 @@ func (h *handler) sessionDraft(ctx context.Context, in protocol.CreateSessionReq
 }
 
 func (h *handler) sessionDestination(ctx context.Context, in protocol.SessionDestination) (session.Draft, error) {
-	project, err := wireIdentity("projectId", in.ProjectID, identity.ParseOptionalProject)
+	projectID, err := wireIdentity("projectId", in.ProjectID, identity.ParseOptionalProject)
 	if err != nil {
 		return session.Draft{}, err
 	}
@@ -173,7 +173,7 @@ func (h *handler) sessionDestination(ctx context.Context, in protocol.SessionDes
 	if err != nil {
 		return session.Draft{}, err
 	}
-	return session.Draft{Title: in.Title, Workspace: bound, Project: project, Isolated: isolated}, nil
+	return session.Draft{Title: in.Title, Workspace: bound, Project: projectID, Isolated: isolated}, nil
 }
 
 func presentRemoval(saved sessions.Removal) *protocol.Removed {
@@ -288,21 +288,21 @@ func (h *handler) commitUpdateSession(ctx context.Context, in protocol.UpdateSes
 		patch.Workspace = &bound
 	}
 	if id, present := in.ProjectID.Get(); present {
-		var project identity.ProjectID
+		var projectID identity.ProjectID
 		if id != nil {
 			parsed, err := wireIdentity("projectId", *id, identity.ParseProject)
 			if err != nil {
 				return err
 			}
-			project = parsed
+			projectID = parsed
 		}
-		patch.Project = &project
+		patch.Project = &projectID
 	}
 	if patch.Title == nil && patch.Workspace == nil && patch.Project == nil && patch.Isolated == nil {
 		return protocol.ErrInvalidParams
 	}
 	err := h.Sessions.Update(ctx, sessionID, patch, outcome.sessionView())
-	if errors.Is(err, rundomain.ErrSessionBusy) {
+	if errors.Is(err, run.ErrSessionBusy) {
 		return protocol.ErrBindingLocked
 	}
 	err = wireSessionErr(err)
@@ -324,7 +324,7 @@ func wireSessionMutationErr(err error, sessionID identity.SessionID) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, rundomain.ErrSessionBusy) {
+	if errors.Is(err, run.ErrSessionBusy) {
 		return protocol.NewFailure(protocol.ErrSessionBusy, fmt.Sprintf("session %q is busy", sessionID), err)
 	}
 	return wireSessionErr(err)

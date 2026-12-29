@@ -11,7 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	goruntime "runtime"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -37,7 +37,7 @@ func fixturePath(name string) string {
 }
 
 func preparePluginFixtures(ctx context.Context, directory string) error {
-	_, file, _, _ := goruntime.Caller(0)
+	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "../../..")
 	runGo := func(module string, args ...string) error {
 		command := exec.CommandContext(ctx, "go", args...)
@@ -55,25 +55,25 @@ func preparePluginFixtures(ctx context.Context, directory string) error {
 	}
 
 	reviews := filepath.Join(root, "examples", "plugins", "reviews")
-	backend := filepath.Join(reviews, "backend")
+	source := filepath.Join(reviews, "backend")
 	for _, project := range []struct{ path, executable string }{{".", "reviews"}, {"analyzer", "review-analyzer"}} {
 		destination := filepath.Join(directory, project.executable)
 		if err := copyProjectPackage(ctx, filepath.Join(reviews, project.path), destination); err != nil {
 			return err
 		}
 		binary := filepath.Join(destination, "bin", project.executable)
-		if err := runGo(backend, "build", "-mod=readonly", "-trimpath", "-ldflags=-s -w", "-o", binary, "./cmd/"+project.executable); err != nil {
+		if err := runGo(source, "build", "-mod=readonly", "-trimpath", "-ldflags=-s -w", "-o", binary, "./cmd/"+project.executable); err != nil {
 			return err
 		}
 	}
-	return runGo(backend, "test", "-mod=readonly", "-c", "-o", filepath.Join(directory, "reviews-backend.test"), "./cmd/reviews")
+	return runGo(source, "test", "-mod=readonly", "-c", "-o", filepath.Join(directory, "reviews-backend.test"), "./cmd/reviews")
 }
 
 func copyProjectPackage(ctx context.Context, project, destination string) error {
 	if err := os.CopyFS(destination, os.DirFS(filepath.Join(project, "package"))); err != nil {
 		return err
 	}
-	_, file, _, _ := goruntime.Caller(0)
+	_, file, _, _ := runtime.Caller(0)
 	builder := filepath.Join(filepath.Dir(file), "../../../tooling/plugins/build-components.mjs")
 	command := exec.CommandContext(ctx, "node", builder, "--project", project, "--resources", destination)
 	if output, err := command.CombinedOutput(); err != nil {
@@ -93,10 +93,10 @@ func buildNodeFixture(t *testing.T, entry, directory string) {
 
 // packageWithBackendFixture is the package of a first-party plugin whose Node
 // backend was built from another entry.
-func packageWithBackendFixture(t *testing.T, plugin, entry string) string {
+func packageWithBackendFixture(t *testing.T, name, entry string) string {
 	t.Helper()
-	source := filepath.Join(t.TempDir(), plugin)
-	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, plugin))); err != nil {
+	source := filepath.Join(t.TempDir(), name)
+	if err := os.CopyFS(source, os.DirFS(filepath.Join(firstPartyPackages, name))); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(filepath.Join(source, "backend")); err != nil {
@@ -304,7 +304,7 @@ func authorPluginPackage(t *testing.T, source string) framevalue.Digest {
 			t.Fatal(err)
 		}
 	}
-	release, err := pluginpackage.BuildRelease(t.Context(), source, plugin.Target{OS: goruntime.GOOS, Arch: goruntime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery)
+	release, err := pluginpackage.BuildRelease(t.Context(), source, plugin.Target{OS: runtime.GOOS, Arch: runtime.GOARCH}, io.Discard, delivery.Contract().HasUnaryQuery)
 	if err != nil {
 		t.Fatalf("author plugin release: %v", err)
 	}

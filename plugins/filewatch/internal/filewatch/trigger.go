@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/jsonschema"
 )
 
@@ -70,7 +70,7 @@ func newTrigger(draft Draft) (Trigger, error) {
 			return Trigger{}, ErrInvalid
 		}
 	} else {
-		selection, err := model.NewWithReasoningEffort(draft.Provider, draft.Model, draft.ReasoningEffort)
+		selection, err := flamemodel.NewWithReasoningEffort(draft.Provider, draft.Model, draft.ReasoningEffort)
 		if err != nil || selection.ValidateExact() != nil {
 			return Trigger{}, ErrInvalid.Wrap(err)
 		}

@@ -6,13 +6,13 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 const pendingCheckpointCondition = `EXISTS (
-	SELECT 1 FROM runs WHERE runs.session_id=checkpoint.session_id AND runs.state <> '` + string(rundomain.Finished) + `'
+	SELECT 1 FROM runs WHERE runs.session_id=checkpoint.session_id AND runs.state <> '` + string(run.Finished) + `'
 )`
 
 func (s *ExecutorCheckpointStore) replacePlugins(ctx context.Context, checkpoint runs.ExecutorCheckpoint) error {

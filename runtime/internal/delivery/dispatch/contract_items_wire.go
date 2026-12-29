@@ -5,7 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -87,7 +87,7 @@ func registerToolValues(s *Shapes) {
 		{AllowedValues: []AllowedValueSet{{Field: "tool.origin", Values: []string{string(protocol.ToolPlugin), string(protocol.ToolMCP)}}}},
 	}})
 	s.union(UnionSpec{Discriminator: "origin", GoType: typeOf[protocol.ToolID](), Variants: []VariantSpec{
-		{Tag: string(protocol.ToolBuiltin), Required: []string{"name", "fingerprint"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtincontract.Name("").JSONSchemaEnum()}}},
+		{Tag: string(protocol.ToolBuiltin), Required: []string{"name", "fingerprint"}, AllowedValues: []AllowedValueSet{{Field: "name", Values: builtin.Name("").JSONSchemaEnum()}}},
 		{Tag: string(protocol.ToolPlugin), Required: []string{"installationId", "name", "fingerprint"}},
 		{Tag: string(protocol.ToolMCP), Required: []string{"server", "name", "fingerprint"}},
 	}})

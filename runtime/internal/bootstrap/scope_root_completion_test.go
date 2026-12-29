@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
@@ -150,12 +150,12 @@ func TestScopeRootCompletionIsAtomicAfterProcessExit(t *testing.T) {
 			cfg := rootCompletionConfig(t, stores, model, cut)
 			host, api := buildProtocolRuntime(t, cfg)
 			ctx := t.Context()
-			run, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, original.RunID))
+			detail, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, original.RunID))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if run.Run.Status != protocol.RunStatusFinished || run.Run.Outcome == nil || run.Run.Outcome.Kind != want {
-				t.Errorf("recovered original Run: status = %s, outcome = %+v, want %s", run.Run.Status, run.Run.Outcome, want)
+			if detail.Run.Status != protocol.RunStatusFinished || detail.Run.Outcome == nil || detail.Run.Outcome.Kind != want {
+				t.Errorf("recovered original Run: status = %s, outcome = %+v, want %s", detail.Run.Status, detail.Run.Outcome, want)
 			}
 			calls := api.modelCalls(t, original.SessionKey, original.RunID)
 			if len(calls) != 1 || calls[0].ID != originalCall.ID || calls[0].RunID != original.RunID || calls[0].State != protocol.ModelCallCompleted ||
@@ -211,14 +211,14 @@ func assertRootCompletionAtCrash(t *testing.T, home string, original protocol.St
 		t.Fatal(err)
 	}
 	defer stores.Close()
-	run, found, err := stores.Runs.Run(t.Context(), testsupport.MustRunID(original.RunID))
+	stored, found, err := stores.Runs.Run(t.Context(), testsupport.MustRunID(original.RunID))
 	if err != nil || !found {
 		t.Fatalf("read original Run at %s: found = %t, %v", cut, found, err)
 	}
-	ending, _ := run.Ending()
-	_, completed := ending.(rundomain.Completed)
-	if completed != committed || run.State().IsTerminal() != committed {
-		t.Errorf("original Run at %s: state = %s, ending = %+v, Scope completion should be committed = %t", cut, run.State(), ending, committed)
+	ending, _ := stored.Ending()
+	_, completed := ending.(run.Completed)
+	if completed != committed || stored.State().IsTerminal() != committed {
+		t.Errorf("original Run at %s: state = %s, ending = %+v, Scope completion should be committed = %t", cut, stored.State(), ending, committed)
 	}
 	return calls[0]
 }

@@ -19,7 +19,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
@@ -423,17 +423,17 @@ func (w toolWrapping) observe(executable toolcontract.Tool) (*observedInteractio
 	if err != nil {
 		return nil, err
 	}
-	identity, err := toolset.Identify(executable)
+	toolIdentity, err := toolset.Identify(executable)
 	if err != nil {
 		return nil, err
 	}
 	observed := &observedInteractionTool{
-		identity: identity, inner: executable, contract: binding.Contract(), session: w.session,
+		identity: toolIdentity, inner: executable, contract: binding.Contract(), session: w.session,
 		authorizer: w.config.ToolAuthorizer,
 		hooks:      w.config.WorkingContexts, offloadPolicy: w.offloadPolicy,
 		start: w.start,
 	}
-	if identity.Ref.IsBuiltIn(builtincontract.RunScript) {
+	if toolIdentity.Ref.IsBuiltIn(builtin.RunScript) {
 		observed.scriptCatalog = w.owners
 	}
 	return observed, nil

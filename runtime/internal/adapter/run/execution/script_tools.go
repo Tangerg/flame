@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/codemode"
 
@@ -95,13 +95,13 @@ func (s scriptTools) Descriptions() []codemode.Tool {
 func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (toolset.ScriptToolCall, error) {
 	target, found := s.byName[call.Tool]
 	if !found {
-		return toolset.ScriptToolCall{Settlement: codemode.Settlement{Status: builtincontract.ScriptCallRejected,
+		return toolset.ScriptToolCall{Settlement: codemode.Settlement{Status: builtin.ScriptCallRejected,
 			Message: fmt.Sprintf("%q is not a read-only tool this script declared", call.Tool)}}, nil
 	}
 	var settled toolset.ScriptToolCall
 	arguments, err := tool.ParseArguments(call.Arguments)
 	if err != nil {
-		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallFailed, Message: "invalid arguments: " + run.Diagnostic(err)}
+		settled.Settlement = codemode.Settlement{Status: builtin.ScriptCallFailed, Message: "invalid arguments: " + run.Diagnostic(err)}
 		return settled, nil
 	}
 	id, err := scriptCallID(s.callID, index)
@@ -124,12 +124,12 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 		if admitted.forced {
 			message = fmt.Sprintf("a hook asks the user to approve this %s call; call it directly instead", call.Tool)
 		}
-		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected, Message: message}
+		settled.Settlement = codemode.Settlement{Status: builtin.ScriptCallRejected, Message: message}
 		return settled, nil
 	}
 	result, err := target.run(ctx, admitted.call.invocation)
 	if err == nil && result.InputRequest != nil {
-		settled.Settlement = codemode.Settlement{Status: builtincontract.ScriptCallRejected,
+		settled.Settlement = codemode.Settlement{Status: builtin.ScriptCallRejected,
 			Message: fmt.Sprintf("%s asks for input, which a script cannot give", call.Tool)}
 		return settled, nil
 	}
@@ -148,9 +148,9 @@ func (s scriptTools) Call(ctx context.Context, index int, call codemode.Call) (t
 // A script calls only Tools without effects, so every failure is definite.
 func scriptFailure(err error) (codemode.Settlement, toolcontract.Output, toolcontract.FailureKind) {
 	failure, _ := toolcontract.ClassifyFailure(err)
-	output, status := failure.Output(), builtincontract.ScriptCallFailed
+	output, status := failure.Output(), builtin.ScriptCallFailed
 	if failure.Kind() == toolcontract.FailureKindRejected {
-		status = builtincontract.ScriptCallRejected
+		status = builtin.ScriptCallRejected
 	}
 	message, _ := output.Text()
 	return codemode.Settlement{Status: status, Message: message}, output, failure.Kind()
@@ -168,9 +168,9 @@ func scriptSuccess(output toolcontract.Output) codemode.Settlement {
 		value, err = json.Marshal(output.Content)
 	}
 	if err != nil {
-		return codemode.Settlement{Status: builtincontract.ScriptCallFailed, Message: "the call ended, but a script cannot read its result: " + run.Diagnostic(err)}
+		return codemode.Settlement{Status: builtin.ScriptCallFailed, Message: "the call ended, but a script cannot read its result: " + run.Diagnostic(err)}
 	}
-	return codemode.Settlement{Status: builtincontract.ScriptCallSucceeded, Value: value}
+	return codemode.Settlement{Status: builtin.ScriptCallSucceeded, Value: value}
 }
 
 func scriptCallID(caller runs.InvocationID, index int) (runs.InvocationID, error) {

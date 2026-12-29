@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 // Every delegation adds to the path that names its caller, so the deepest Run
@@ -29,7 +29,7 @@ func TestDeepestSubagentRunsItsTools(t *testing.T) {
 			reply, _ = results[0].Output.Text()
 			return completedTextResponse(reply), nil
 		}
-		if slices.ContainsFunc(request.Tools, func(offered tool.Definition) bool {
+		if slices.ContainsFunc(request.Tools, func(offered toolcontract.Definition) bool {
 			return offered.Name == string(builtin.DelegateTask)
 		}) {
 			depth++

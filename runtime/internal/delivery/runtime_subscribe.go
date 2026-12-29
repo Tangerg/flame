@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -47,7 +47,7 @@ func (h *handler) WatchRuntime(ctx context.Context, request protocol.WatchRuntim
 		if closeErr := closeWatchers(watchers); closeErr != nil {
 			return nil, nil, errors.Join(err, closeErr)
 		}
-		if errors.Is(err, workspaceapp.ErrWatchLimit) || errors.Is(err, workspaceapp.ErrPathOutsideRoot) || errors.Is(err, workspaceapp.ErrCWDUnavailable) || errors.Is(err, fs.ErrNotExist) {
+		if errors.Is(err, workspace.ErrWatchLimit) || errors.Is(err, workspace.ErrPathOutsideRoot) || errors.Is(err, workspace.ErrCWDUnavailable) || errors.Is(err, fs.ErrNotExist) {
 			return nil, nil, protocol.ErrTopicInvalid
 		}
 		return nil, nil, wireWorkspaceError(err)
@@ -154,7 +154,7 @@ func matchesSessionScope(topic protocol.Topic, scope invalidation.SessionScope) 
 }
 
 func (h *handler) catalogWatchers(ctx context.Context, subscription *runtimeSubscription, fail func(error)) ([]io.Closer, error) {
-	var scopes []workspaceapp.WatchScope
+	var scopes []workspace.WatchScope
 	positions := make(map[string]int)
 	var watchers []io.Closer
 	for i, interest := range subscription.interests {
@@ -166,17 +166,17 @@ func (h *handler) catalogWatchers(ctx context.Context, subscription *runtimeSubs
 			if len(paths) == 0 {
 				paths = []string{"."}
 			}
-			scopes = append(scopes, workspaceapp.WatchScope{Key: key, Root: interest.root, Paths: paths})
+			scopes = append(scopes, workspace.WatchScope{Key: key, Root: interest.root, Paths: paths})
 		case protocol.TopicHooks, protocol.TopicSkills, protocol.TopicTools:
 			var roots []string
 			if interest.root != "" {
 				roots = []string{interest.root}
 			}
-			resource := workspaceapp.AuthoredSkills
+			resource := workspace.AuthoredSkills
 			if interest.topic.Name == protocol.TopicHooks {
-				resource = workspaceapp.AuthoredHooks
+				resource = workspace.AuthoredHooks
 			}
-			watcher, err := h.WorkspaceAuthoredWatch.Watch(roots, []workspaceapp.AuthoredResource{resource}, func(workspaceapp.AuthoredResource) {
+			watcher, err := h.WorkspaceAuthoredWatch.Watch(roots, []workspace.AuthoredResource{resource}, func(workspace.AuthoredResource) {
 				h.runtimeEvents.publishTo(subscription, i, nil)
 			}, fail)
 			if err != nil {
@@ -186,7 +186,7 @@ func (h *handler) catalogWatchers(ctx context.Context, subscription *runtimeSubs
 		}
 	}
 	if len(scopes) > 0 {
-		watcher, err := h.WorkspaceWatch.Watch(scopes, func(change workspaceapp.ObservationChange) {
+		watcher, err := h.WorkspaceWatch.Watch(scopes, func(change workspace.ObservationChange) {
 			if i, ok := positions[change.Key]; ok {
 				h.runtimeEvents.publishTo(subscription, i, change.Paths)
 			}

@@ -11,19 +11,19 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/compaction"
-	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
-	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skillauthoring"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
-	gitprocess "github.com/Tangerg/flame/runtime/internal/infra/git/process"
+	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
 type policyComposition struct {
@@ -111,7 +111,7 @@ func buildWorkspaceComposition(ctx context.Context, cfg assemblyConfig) (workspa
 	var backend git.Workspace
 	var writer string
 	if selection := cfg.distribution.WorkspaceGit; selection != nil {
-		command, err := gitprocess.Resolve(ctx, selection.Executable, cfg.userEnvironment())
+		command, err := process.Resolve(ctx, selection.Executable, cfg.userEnvironment())
 		if err != nil {
 			return workspaceComposition{}, err
 		}
@@ -140,13 +140,13 @@ type workspaceIsolation interface {
 }
 
 type executionComposition struct {
-	hooks             *apphooks.Catalog
+	hooks             *hooks.Catalog
 	models            modelEnvironment
 	tools             toolEnvironment
 	isolation         workspaceIsolation
-	workingContexts   *executionadapter.WorkingContextComposer
-	transientSessions *executionadapter.TransientSessionState
-	executor          *executionadapter.InteractionExecutor
+	workingContexts   *execution.WorkingContextComposer
+	transientSessions *execution.TransientSessionState
+	executor          *execution.InteractionExecutor
 	runMaintenance    *pluginservices.RunMaintenance
 }
 
@@ -191,12 +191,12 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build hook resolver: %w", err)
 	}
-	hooks, err := apphooks.NewCatalog(hookResolver, cfg.stores.Trust, policy.invalidations.publish)
+	hookCatalog, err := hooks.NewCatalog(hookResolver, cfg.stores.Trust, policy.invalidations.publish)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build hook management: %w", err)
 	}
 	modelServices := toolRuntime.models
-	workingContexts, err := executionadapter.NewWorkingContextComposer(executionadapter.WorkingContextConfig{
+	workingContexts, err := execution.NewWorkingContextComposer(execution.WorkingContextConfig{
 		DistributionInstructions: cfg.distribution.Instructions,
 		Now:                      time.Now,
 		Projects:                 cfg.stores.Projects,
@@ -210,14 +210,14 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build working context: %w", err)
 	}
-	transientSessions, err := executionadapter.NewTransientSessionState(
+	transientSessions, err := execution.NewTransientSessionState(
 		toolRuntime.tools.Resolver,
 		toolRuntime.tools.Shells,
 	)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build transient Session state: %w", err)
 	}
-	toolAuthorizer, err := executionadapter.NewToolAuthorizer(policy.approvals, modelServices.utilityModel)
+	toolAuthorizer, err := execution.NewToolAuthorizer(policy.approvals, modelServices.utilityModel)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Tool authorizer: %w", err)
 	}
@@ -233,7 +233,7 @@ func buildExecutionComposition(
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: build compactor: %w", err)
 	}
-	interactionConfig := executionadapter.InteractionExecutorConfig{
+	interactionConfig := execution.InteractionExecutorConfig{
 		Lifetime:               lifetime.context,
 		ExecutionTrees:         cfg.stores.ExecutorCheckpoints,
 		OriginalToolResults:    toolRuntime.toolResults,
@@ -247,7 +247,7 @@ func buildExecutionComposition(
 		ToolResolver:           toolRuntime.tools.Resolver,
 		ToolResultOffloadBytes: cfg.toolResultOffloadThreshold,
 	}
-	interactionExecutor, err := executionadapter.NewInteractionExecutor(interactionConfig)
+	interactionExecutor, err := execution.NewInteractionExecutor(interactionConfig)
 	if err != nil {
 		return executionComposition{}, fmt.Errorf("runtime: Interaction executor: %w", err)
 	}
@@ -256,7 +256,7 @@ func buildExecutionComposition(
 	}
 	lifetime.executor = interactionExecutor
 	return executionComposition{
-		hooks:             hooks,
+		hooks:             hookCatalog,
 		models:            modelServices,
 		tools:             toolRuntime,
 		isolation:         isolation,

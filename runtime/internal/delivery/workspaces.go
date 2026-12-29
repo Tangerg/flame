@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -17,7 +17,7 @@ func (e *Endpoint) CaptureRoots(paths []string) (*operation.ReadGrant, error) {
 
 func (h *handler) ResolveWorkspace(ctx context.Context, in protocol.ResolveWorkspaceRequest) (*protocol.Workspace, error) {
 	locator := in.Locator
-	var resolved workspaceapp.Summary
+	var resolved workspace.Summary
 	var err error
 	switch locator.Kind {
 	case protocol.LocatorDefault, protocol.LocatorRoot:
@@ -58,7 +58,7 @@ func (h *handler) ListWorkspaces(ctx context.Context, in protocol.ListWorkspaces
 	return protocol.NewPageWithCursor(out, h.pageCursor(ctx, page.NextCursor)), nil
 }
 
-func (h *handler) presentWorkspace(ctx context.Context, value workspaceapp.Summary) (protocol.Workspace, error) {
+func (h *handler) presentWorkspace(ctx context.Context, value workspace.Summary) (protocol.Workspace, error) {
 	id, path := value.Workspace.ID(), value.Workspace.Path()
 	name := filepath.Base(path)
 	out := protocol.Workspace{
@@ -85,9 +85,9 @@ func (h *handler) presentWorkspace(ctx context.Context, value workspaceapp.Summa
 		if state != 0 {
 			out.Kind = protocol.WorkspaceTask
 			switch state {
-			case workspaceapp.Released:
+			case workspace.Released:
 				out.State = protocol.WorkspaceReleased
-			case workspaceapp.Ready:
+			case workspace.Ready:
 			default:
 				out.State = protocol.WorkspaceUnavailable
 			}

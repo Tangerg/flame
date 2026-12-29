@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/application/pluginview"
 	"github.com/Tangerg/flame/apps/cli/internal/application/settings"
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
-	flameauthoring "github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
+	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -101,7 +101,7 @@ func startApp(
 	selected := prepared.opened.Snapshot.Session()
 	activated, err := prepared.workbench.ActivateSession(workbench.SessionActivation{
 		SessionID: selected.ID, WorkspacePath: selected.Workspace.Path,
-		InitialDraft: flameauthoring.Message{Text: cfg.InitialPrompt},
+		InitialDraft: authoring.Message{Text: cfg.InitialPrompt},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("activate session authoring state: %w", err)
@@ -161,7 +161,7 @@ type preparedSession struct {
 	settings    settings.Config
 	pluginViews pluginview.ViewCatalog
 
-	options   flameauthoring.RunOptions
+	options   authoring.RunOptions
 	workbench *workbench.Store
 	editor    *draftEditor
 }
@@ -171,13 +171,13 @@ func prepareSession(ctx context.Context, cfg Config) (preparedSession, error) {
 	if err != nil {
 		return preparedSession{}, err
 	}
-	authoring, err := cfg.OpenWorkbench()
+	store, err := cfg.OpenWorkbench()
 	if err != nil {
 		return preparedSession{}, err
 	}
-	prepared, err := openPreparedSession(ctx, cfg, configured, bindings, authoring)
+	prepared, err := openPreparedSession(ctx, cfg, configured, bindings, store)
 	if err != nil {
-		return preparedSession{}, errors.Join(err, authoring.Close())
+		return preparedSession{}, errors.Join(err, store.Close())
 	}
 	return prepared, nil
 }
@@ -202,13 +202,13 @@ func openPreparedSession(
 	cfg Config,
 	configured settings.Config,
 	bindings keyBindings,
-	authoring *workbench.Store,
+	store *workbench.Store,
 ) (preparedSession, error) {
 	options, err := configured.RunOptions()
 	if err != nil {
 		return preparedSession{}, fmt.Errorf("session run options: %w", err)
 	}
-	opened, err := openTerminalSession(ctx, cfg.Runtime, authoring, cfg.SessionID, cfg.Workspace)
+	opened, err := openTerminalSession(ctx, cfg.Runtime, store, cfg.SessionID, cfg.Workspace)
 	if err != nil {
 		return preparedSession{}, err
 	}
@@ -219,7 +219,7 @@ func openPreparedSession(
 	return preparedSession{
 		opened: opened, keyBindings: bindings,
 		settings: configured, options: options,
-		workbench: authoring, editor: editor,
+		workbench: store, editor: editor,
 	}, nil
 }
 

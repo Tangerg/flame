@@ -4,7 +4,7 @@ import (
 	"reflect"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 )
 
@@ -16,8 +16,8 @@ type resultProjectionContract struct {
 	enums      func() map[reflect.Type][]string
 }
 
-func resultContractFor(name builtincontract.Name) (resultProjectionContract, bool) {
-	if name == builtincontract.RunScript {
+func resultContractFor(name builtin.Name) (resultProjectionContract, bool) {
+	if name == builtin.RunScript {
 		return scriptResultContract(), true
 	}
 	switch name.ResultShape() {

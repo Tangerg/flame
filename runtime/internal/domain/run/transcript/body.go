@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/instant"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 type Body interface {
@@ -321,7 +321,7 @@ func (t ToolInvocation) clone() ToolInvocation {
 func (q Question) Clone() Question {
 	return Question{
 		Review:  q.Review.Clone(),
-		Fields:  questioncontract.CloneAll(q.Fields),
-		Answers: questioncontract.CloneAll(q.Answers),
+		Fields:  question.CloneAll(q.Fields),
+		Answers: question.CloneAll(q.Answers),
 	}
 }

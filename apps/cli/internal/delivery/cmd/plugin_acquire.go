@@ -5,7 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/apps/cli/internal/adapter/pluginarchive"
 
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/spf13/cobra"
 )
 
@@ -52,7 +52,7 @@ func newPluginAcquireCommand() *cobra.Command {
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{configIndependentAnnotation: annotationSet},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			expected, err := value.ParseDigest(checksum)
+			expected, err := framevalue.ParseDigest(checksum)
 			if err != nil {
 				return fmt.Errorf("plugin archive sha256: %w", err)
 			}

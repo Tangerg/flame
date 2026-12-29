@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
-	gitprocess "github.com/Tangerg/flame/runtime/internal/infra/git/process"
+	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
-	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/goals"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -132,11 +132,11 @@ func (w retirementWrites) ApplyDelete(ctx context.Context, value sessions.Delete
 
 type retirementTransient struct{}
 
-func (retirementTransient) QuiesceSession(identity.SessionID) error            { return nil }
-func (retirementTransient) QuiesceWorkspace(string) error                      { return nil }
-func (retirementTransient) ForgetSessionContext(identity.SessionID)            {}
-func (retirementTransient) ForgetWorkspace(string)                             {}
-func (retirementTransient) Release(context.Context, runsapp.ExecutorRef) error { return nil }
+func (retirementTransient) QuiesceSession(identity.SessionID) error         { return nil }
+func (retirementTransient) QuiesceWorkspace(string) error                   { return nil }
+func (retirementTransient) ForgetSessionContext(identity.SessionID)         {}
+func (retirementTransient) ForgetWorkspace(string)                          {}
+func (retirementTransient) Release(context.Context, runs.ExecutorRef) error { return nil }
 
 func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 	t.Helper()
@@ -491,7 +491,7 @@ func (acceptedModelSelections) AdmitSelection(context.Context, flamemodel.Select
 
 func retirementGit(t *testing.T) git.Workspace {
 	t.Helper()
-	executable, err := gitprocess.Resolve(t.Context(), "git", os.Environ())
+	executable, err := process.Resolve(t.Context(), "git", os.Environ())
 	if err != nil {
 		t.Fatal(err)
 	}

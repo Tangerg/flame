@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -115,8 +115,8 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 		return nil, err
 	}
 	open, hasInterrupt := r.pendingByRoot[root.ID()]
-	loss := rundomain.LossRestart
-	if root.State() == rundomain.Waiting && hasInterrupt {
+	loss := run.LossRestart
+	if root.State() == run.Waiting && hasInterrupt {
 		sess, sessionErr := r.session(root.SessionID())
 		if sessionErr != nil {
 			return nil, sessionErr
@@ -134,7 +134,7 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 	if err != nil {
 		return nil, fmt.Errorf("runs: load recovery conversation for Session %q: %w", root.SessionID(), err)
 	}
-	ending := rundomain.Lost{Loss: rundomain.Loss{Reason: loss}}
+	ending := run.Lost{Loss: run.Loss{Reason: loss}}
 	unanswered := make(map[string]tool.Failure)
 	for _, open := range r.commit.toolAttempts {
 		if open.RunID == root.ID() {

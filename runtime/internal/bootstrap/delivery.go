@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
@@ -22,7 +22,7 @@ type runtimeApplication struct {
 	admissions        *ownership.Gate
 	workers           runtimeWorkers
 	modelCalls        *persistence.ModelCallStore
-	hostUnits         *backend.Host
+	hostUnits         *backendadapter.Host
 	publishedServices []frame.Implementation
 	// recoverUncertainExecutions queries live backends, whose host units open
 	// only in publishHostServices, so its owner must invoke it only after that.

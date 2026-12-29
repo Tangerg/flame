@@ -12,7 +12,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/scope/core/chat"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -23,7 +23,7 @@ const (
 
 var policies = pluginstorage.NewState("policy", guardrail.NewPolicy(), guardrail.Restore)
 
-func newUnit(db sqlite.Database) (backend.Unit, error) {
+func newUnit(db framesqlite.Database) (backend.Unit, error) {
 	contracts, err := rpc.NewContracts()
 	if err != nil {
 		return backend.Unit{}, err
@@ -69,7 +69,7 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 	}, nil
 }
 
-func guard(ctx context.Context, db sqlite.Database, request pluginsdk.ModelInputRequest) (chat.Request, error) {
+func guard(ctx context.Context, db framesqlite.Database, request pluginsdk.ModelInputRequest) (chat.Request, error) {
 	if err := request.Validate(); err != nil {
 		return chat.Request{}, err
 	}

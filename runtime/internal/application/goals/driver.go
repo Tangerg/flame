@@ -70,7 +70,7 @@ func NewDriver(
 	store Store,
 	autonomousRuns AutonomousRuns,
 	cancellations RunCancellations,
-	sessions SessionAccess,
+	sessionAccess SessionAccess,
 	mutations *SessionMutations,
 	invalidations invalidation.Publish,
 	workflow Workflow, settle func(context.Context, identity.SessionID) error,
@@ -87,7 +87,7 @@ func NewDriver(
 	if lo.IsNil(cancellations) {
 		return nil, errors.New("goals: run cancellations are required")
 	}
-	if lo.IsNil(sessions) {
+	if lo.IsNil(sessionAccess) {
 		return nil, errors.New("goals: session policy reader is required")
 	}
 	if mutations == nil {
@@ -100,7 +100,7 @@ func NewDriver(
 		goals:          store,
 		runs:           autonomousRuns,
 		cancellations:  cancellations,
-		sessions:       sessions,
+		sessions:       sessionAccess,
 		invalidations:  invalidations,
 		tasks:          &taskgroup.Group{},
 		now:            time.Now,

@@ -403,21 +403,21 @@ func (i watchInputs) addPath(path string, parentKind watchInputKind) (isDirector
 }
 
 // referencePaths are the files that decide what these references name.
-func (w Workspace) referencePaths(ctx context.Context, root string, repository process.WorktreeRefs, refs []string) ([]string, error) {
+func (w Workspace) referencePaths(ctx context.Context, root string, directories process.WorktreeRefs, refs []string) ([]string, error) {
 	storage, err := w.runAllowingExitCode(ctx, root, 1, "config", "--local", "--get", "extensions.refStorage")
 	if err != nil {
 		return nil, err
 	}
 	paths := []string{
-		filepath.Join(repository.GitDir, "HEAD"), filepath.Join(repository.GitDir, "index"), filepath.Join(repository.GitDir, "commondir"),
-		filepath.Join(repository.GitDir, "config.worktree"), filepath.Join(repository.CommonDir, "config"), filepath.Join(repository.CommonDir, "packed-refs"),
+		filepath.Join(directories.GitDir, "HEAD"), filepath.Join(directories.GitDir, "index"), filepath.Join(directories.GitDir, "commondir"),
+		filepath.Join(directories.GitDir, "config.worktree"), filepath.Join(directories.CommonDir, "config"), filepath.Join(directories.CommonDir, "packed-refs"),
 	}
 	switch format := strings.TrimSpace(string(storage)); format {
 	case "", "files":
 		loose, err := w.looseReferencePaths(ctx, root, refs)
 		return append(paths, loose...), err
 	case "reftable":
-		return append(paths, filepath.Join(repository.GitDir, "reftable", "tables.list"), filepath.Join(repository.CommonDir, "reftable", "tables.list")), nil
+		return append(paths, filepath.Join(directories.GitDir, "reftable", "tables.list"), filepath.Join(directories.CommonDir, "reftable", "tables.list")), nil
 	default:
 		return nil, fmt.Errorf("git: unsupported reference storage %q", format)
 	}

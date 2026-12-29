@@ -7,9 +7,9 @@ import (
 	"io/fs"
 	"os"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -76,57 +76,57 @@ func (s *runtimeSkillOverlay) OpenResource(ctx context.Context, name, resource s
 	return reader.OpenResource(ctx, name, resource)
 }
 
-func (s *resolvedSkills) get(ctx context.Context, name string) (workspaceapp.SkillDetail, error) {
+func (s *resolvedSkills) get(ctx context.Context, name string) (workspace.SkillDetail, error) {
 	reader, err := s.find(ctx, name)
 	if err != nil {
-		return workspaceapp.SkillDetail{}, err
+		return workspace.SkillDetail{}, err
 	}
-	skill, content, err := reader.document(ctx, name)
+	parsed, content, err := reader.document(ctx, name)
 	if err != nil {
-		return workspaceapp.SkillDetail{}, err
+		return workspace.SkillDetail{}, err
 	}
 	path := reader.documentPath(name)
-	return workspaceapp.SkillDetail{
-		SkillSummary: workspaceapp.SkillSummary{Name: skill.Name, Description: skill.Description, Source: s.choices[name], Revision: skilldocument.Revision(content)},
-		Path:         path, Instructions: skill.Instructions,
+	return workspace.SkillDetail{
+		SkillSummary: workspace.SkillSummary{Name: parsed.Name, Description: parsed.Description, Source: s.choices[name], Revision: skilldocument.Revision(content)},
+		Path:         path, Instructions: parsed.Instructions,
 	}, nil
 }
 
-func (s *resolvedSkills) list(ctx context.Context) (workspaceapp.SkillDiscovery, error) {
+func (s *resolvedSkills) list(ctx context.Context) (workspace.SkillDiscovery, error) {
 	if err := skillSourceContextError(ctx, skillSourceList); err != nil {
-		return workspaceapp.SkillDiscovery{}, err
+		return workspace.SkillDiscovery{}, err
 	}
-	out := workspaceapp.SkillDiscovery{Skills: []workspaceapp.SkillSummary{}, Diagnostics: []workspaceapp.SkillDiagnostic{}}
-	counts := make(map[workspaceapp.SkillSource]int)
+	out := workspace.SkillDiscovery{Skills: []workspace.SkillSummary{}, Diagnostics: []workspace.SkillDiagnostic{}}
+	counts := make(map[workspace.SkillSource]int)
 	for _, name := range s.names() {
 		detail, err := s.get(ctx, name)
 		if cancelErr := skillSourceContextError(ctx, skillSourceList); cancelErr != nil {
-			return workspaceapp.SkillDiscovery{}, errors.Join(err, cancelErr)
+			return workspace.SkillDiscovery{}, errors.Join(err, cancelErr)
 		}
 		switch {
 		case errors.Is(err, errPackageSkillConflict):
-			out.Diagnostics = append(out.Diagnostics, workspaceapp.SkillDiagnostic{Name: name, Detail: "Multiple installations supply this Skill; disable a package copy or provide an explicit repository/user override."})
+			out.Diagnostics = append(out.Diagnostics, workspace.SkillDiagnostic{Name: name, Detail: "Multiple installations supply this Skill; disable a package copy or provide an explicit repository/user override."})
 			continue
 		case errors.Is(err, skillspec.ErrInvalid):
-			out.Diagnostics = append(out.Diagnostics, workspaceapp.SkillDiagnostic{Name: name, Detail: "Invalid SKILL.md; provide a regular document with valid frontmatter and the selected bundle's name."})
+			out.Diagnostics = append(out.Diagnostics, workspace.SkillDiagnostic{Name: name, Detail: "Invalid SKILL.md; provide a regular document with valid frontmatter and the selected bundle's name."})
 			continue
-		case errors.Is(err, domainskills.ErrDocumentTooLarge):
-			out.Diagnostics = append(out.Diagnostics, workspaceapp.SkillDiagnostic{Name: name, Detail: "SKILL.md exceeds the 1 MiB document limit; move supporting material into resource files."})
+		case errors.Is(err, skills.ErrDocumentTooLarge):
+			out.Diagnostics = append(out.Diagnostics, workspace.SkillDiagnostic{Name: name, Detail: "SKILL.md exceeds the 1 MiB document limit; move supporting material into resource files."})
 			continue
-		case errors.Is(err, workspaceapp.ErrSkillUnavailable):
-			out.Diagnostics = append(out.Diagnostics, workspaceapp.SkillDiagnostic{Name: name, Detail: "Installed Skill unavailable; verify its selected release and current installation approval."})
+		case errors.Is(err, workspace.ErrSkillUnavailable):
+			out.Diagnostics = append(out.Diagnostics, workspace.SkillDiagnostic{Name: name, Detail: "Installed Skill unavailable; verify its selected release and current installation approval."})
 			continue
 		case errors.Is(err, skillspec.ErrNotFound):
 			continue
 		case err != nil:
-			return workspaceapp.SkillDiscovery{}, err
+			return workspace.SkillDiscovery{}, err
 		}
 		if _, installed := detail.Source.Installation(); !installed && s.installedCopies[name] > 0 {
-			out.Diagnostics = append(out.Diagnostics, workspaceapp.SkillDiagnostic{Name: name, Detail: "An explicit repository/user Skill overrides the installed package copy."})
+			out.Diagnostics = append(out.Diagnostics, workspace.SkillDiagnostic{Name: name, Detail: "An explicit repository/user Skill overrides the installed package copy."})
 		}
 		counts[detail.Source]++
-		if counts[detail.Source] > domainskills.MaxSkillsPerSource {
-			return workspaceapp.SkillDiscovery{}, fmt.Errorf("%w: selected source exceeds %d Skills", domainskills.ErrLibraryCapacity, domainskills.MaxSkillsPerSource)
+		if counts[detail.Source] > skills.MaxSkillsPerSource {
+			return workspace.SkillDiscovery{}, fmt.Errorf("%w: selected source exceeds %d Skills", skills.ErrLibraryCapacity, skills.MaxSkillsPerSource)
 		}
 		out.Skills = append(out.Skills, detail.SkillSummary)
 	}
@@ -140,7 +140,7 @@ func openRuntimeSkillSource(root, boundary string) (*directory, error) {
 	}
 	physical, err := filesystem.ResolveInside(boundary, root)
 	if errors.Is(err, filesystem.ErrOutside) {
-		return nil, fmt.Errorf("skillcatalog: root %q resolves outside %q: %w", root, boundary, workspaceapp.ErrPathOutsideRoot)
+		return nil, fmt.Errorf("skillcatalog: root %q resolves outside %q: %w", root, boundary, workspace.ErrPathOutsideRoot)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("skillcatalog: resolve root %q: %w", root, err)

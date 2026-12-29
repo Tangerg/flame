@@ -19,7 +19,7 @@ import (
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	flameruntime "github.com/Tangerg/flame/runtime"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/question"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
@@ -476,7 +476,7 @@ func TestLiveDeepSeekLongContextCompaction(t *testing.T) {
 	// Only the combined request should require compaction. Leave a small turn
 	// between the documents so the first can be folded with the origin marker.
 	row := "sample " + strings.Repeat(".", 120) + "\n"
-	rowTokens := model.EstimateTextTokens(row)
+	rowTokens := flamemodel.EstimateTextTokens(row)
 	documents := map[int]int{10: window / 6, 12: window * 2 / 3}
 	compactionSeen := first.compactionSeen
 	for turn := 2; turn <= 12; turn++ {

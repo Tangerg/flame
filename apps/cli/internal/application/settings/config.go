@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/httpguard"
 )
 
@@ -189,11 +189,11 @@ func (c Config) validateModel() error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, model.ErrIncomplete) && c.Model == "":
+	case errors.Is(err, flamemodel.ErrIncomplete) && c.Model == "":
 		return Unusable("provider", "needs a model too")
-	case errors.Is(err, model.ErrIncomplete):
+	case errors.Is(err, flamemodel.ErrIncomplete):
 		return Unusable("model", "needs a provider too")
-	case errors.Is(err, model.ErrProviderIdentity):
+	case errors.Is(err, flamemodel.ErrProviderIdentity):
 		return Unusable("provider", "must be a name without spaces")
 	default:
 		return Unusable("model", "must be a name without spaces")

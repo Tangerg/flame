@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 
@@ -18,7 +18,7 @@ type ModelSelection struct {
 }
 
 func (s ModelSelection) Validate() error {
-	selection, err := model.NewWithReasoningEffort(s.Provider, s.Model, s.ReasoningEffort)
+	selection, err := flamemodel.NewWithReasoningEffort(s.Provider, s.Model, s.ReasoningEffort)
 	if err != nil {
 		return err
 	}
@@ -28,7 +28,7 @@ func (s ModelSelection) Validate() error {
 // ModelSelectionRequest shows a router the request it routes. Its size and its
 // output limit are facts of that request, not a separate claim about it.
 type ModelSelectionRequest struct {
-	Use      model.Use      `json:"use"`
+	Use      flamemodel.Use `json:"use"`
 	Proposed ModelSelection `json:"proposed"`
 	Request  chat.Request   `json:"request"`
 }

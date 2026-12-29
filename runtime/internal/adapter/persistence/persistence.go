@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 type Bundle struct {
@@ -136,7 +136,7 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 	return bundle, nil
 }
 
-func (b *Bundle) Frame() sqlite.Store { return b.db.store }
+func (b *Bundle) Frame() framesqlite.Store { return b.db.store }
 
 func (b *Bundle) Close() error { return b.db.store.Close() }
 

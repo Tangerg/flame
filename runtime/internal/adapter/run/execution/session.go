@@ -113,11 +113,11 @@ const (
 func (i *InteractionExecutor) newSession(
 	ref runs.ExecutorRef,
 	start runs.RootExecutionStart,
-	telemetry *otelagent.Observer,
+	observer *otelagent.Observer,
 ) *interactionSession {
 	config := i.config
 	return &interactionSession{
-		telemetry:       telemetry,
+		telemetry:       observer,
 		observations:    &i.observations,
 		deltaFlush:      make(chan chan struct{}),
 		steerAdmissions: keylock.NewSet(),

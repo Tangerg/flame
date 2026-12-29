@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -28,12 +28,12 @@ func (d *browserDiagnostics) text() string {
 	return strings.Join(d.lines, "\n")
 }
 
-func (d *browserDiagnostics) record(method string, data json.RawMessage) {
+func (d *browserDiagnostics) record(method string, data jsonv1.RawMessage) {
 	var message string
 	switch method {
 	case "Runtime.consoleAPICalled":
 		var entry proto.RuntimeConsoleAPICalled
-		if json.Unmarshal(data, &entry) != nil || (entry.Type != "error" && entry.Type != "warning") {
+		if jsonv1.Unmarshal(data, &entry) != nil || (entry.Type != "error" && entry.Type != "warning") {
 			return
 		}
 		parts := []string{string(entry.Type)}
@@ -52,7 +52,7 @@ func (d *browserDiagnostics) record(method string, data json.RawMessage) {
 		message = strings.Join(parts, " ")
 	case "Runtime.exceptionThrown":
 		var entry proto.RuntimeExceptionThrown
-		if json.Unmarshal(data, &entry) != nil || entry.ExceptionDetails == nil {
+		if jsonv1.Unmarshal(data, &entry) != nil || entry.ExceptionDetails == nil {
 			return
 		}
 		details := entry.ExceptionDetails
@@ -62,7 +62,7 @@ func (d *browserDiagnostics) record(method string, data json.RawMessage) {
 		}
 	case "Network.responseReceived":
 		var entry proto.NetworkResponseReceived
-		if json.Unmarshal(data, &entry) != nil || entry.Response == nil || entry.Response.Status < 400 {
+		if jsonv1.Unmarshal(data, &entry) != nil || entry.Response == nil || entry.Response.Status < 400 {
 			return
 		}
 		address, err := browserURL(entry.Response.URL)
@@ -72,7 +72,7 @@ func (d *browserDiagnostics) record(method string, data json.RawMessage) {
 		message = fmt.Sprintf("HTTP %d %s://%s%s", entry.Response.Status, address.Scheme, address.Host, address.EscapedPath())
 	case "Network.loadingFailed":
 		var entry proto.NetworkLoadingFailed
-		if json.Unmarshal(data, &entry) != nil || entry.Canceled {
+		if jsonv1.Unmarshal(data, &entry) != nil || entry.Canceled {
 			return
 		}
 		message = string(entry.Type) + " " + entry.ErrorText

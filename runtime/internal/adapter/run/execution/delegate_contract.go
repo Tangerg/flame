@@ -2,15 +2,15 @@ package execution
 
 import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 
 	"github.com/samber/lo"
 )
 
-const delegateToolName = string(builtincontract.DelegateTask)
+const delegateToolName = string(builtin.DelegateTask)
 
 // delegateTool starts a child Run instead of executing in this one.
-var delegateTool = tool.Identity{Ref: lo.Must(tool.BuiltIn(builtincontract.DelegateTask))}
+var delegateTool = tool.Identity{Ref: lo.Must(tool.BuiltIn(builtin.DelegateTask))}
 
 const delegateDescription = "Hand a self-contained task to a sub-agent that works in a fresh context and returns its final report.\n\n" +
 	"Use it for focused work that can be done separately, such as researching a question across many files or making an independent change, so your own context stays small. " +

@@ -18,7 +18,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+	"github.com/Tangerg/flame/sdk/go/question"
 )
 
 func testRuntimeConfig(t *testing.T) assemblyConfig {
@@ -144,11 +144,11 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	if err := cfg.stores.Runs.Suspend(ctx, parked, active.ActiveSegmentID(), runs.CommitID{}); err != nil {
 		t.Fatalf("suspend: %v", err)
 	}
-	question := testsupport.Must(transcript.NewQuestion(
+	asked := testsupport.Must(transcript.NewQuestion(
 		transcript.ItemIdentity{ItemID: testsupport.MustItemID("item_park"), RunID: active.ID(), SessionID: owner.ID(), OccurredAt: parkedAt},
-		transcript.Question{Fields: []questioncontract.Field{{Prompt: "Continue?", Kind: questioncontract.Text}}},
+		transcript.Question{Fields: []question.Field{{Prompt: "Continue?", Kind: question.Text}}},
 	))
-	if err := cfg.stores.Transcript.AppendItem(ctx, question); err != nil {
+	if err := cfg.stores.Transcript.AppendItem(ctx, asked); err != nil {
 		t.Fatalf("put transcript item: %v", err)
 	}
 	if err := cfg.stores.Interrupts.Open(ctx, bootstrapPending(runID, memberID, "item_park", parkedAt)); err != nil {
@@ -174,12 +174,12 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	if _, loadCheckpointErr := cfg.stores.ExecutorCheckpoints.LoadCheckpoint(ctx, memberID); !errors.Is(loadCheckpointErr, runs.ErrExecutorCheckpointNotFound) {
 		t.Fatalf("executor checkpoint after assemble = %v, want not found", loadCheckpointErr)
 	}
-	runs, err := cfg.stores.Runs.ListRuns(ctx, testsupport.MustSessionID(sessionID))
+	listed, err := cfg.stores.Runs.ListRuns(ctx, testsupport.MustSessionID(sessionID))
 	lost := false
-	if len(runs) == 1 {
-		_, lost = runs[0].Loss()
+	if len(listed) == 1 {
+		_, lost = listed[0].Loss()
 	}
-	if err != nil || len(runs) != 1 || !lost {
-		t.Fatalf("runs after assemble = (%+v, %v), want run_lost", runs, err)
+	if err != nil || len(listed) != 1 || !lost {
+		t.Fatalf("runs after assemble = (%+v, %v), want run_lost", listed, err)
 	}
 }

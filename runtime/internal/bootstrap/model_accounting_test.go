@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
@@ -98,7 +98,7 @@ func (m *knownThenUnknownModel) Call(context.Context, *chat.Request) (*chat.Resp
 		return nil, errors.New("response lost after provider dispatch")
 	}
 	message := chat.NewAssistantMessage(chat.NewToolCallPart(chat.ToolCall{
-		ID: "read_goal_before_failure", Name: string(builtincontract.GetGoal), Arguments: `{}`,
+		ID: "read_goal_before_failure", Name: string(builtin.GetGoal), Arguments: `{}`,
 	}))
 	return &chat.Response{
 		Message: &message, FinishReason: chat.FinishReasonToolCalls,

@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"regexp"
 
-	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-const MaximumResourceIdentityCharacters = flameidentity.MaximumResourceCharacters
+const MaximumResourceIdentityCharacters = identity.MaximumResourceCharacters
 
 const MaximumIdempotencyKeyCharacters = 128
 const MinimumIdempotencyKeyCharacters = 22
@@ -25,13 +25,13 @@ func ValidateIdempotencyKey(key string) error {
 }
 
 func ValidateSessionID(value string) error {
-	return flameidentity.ValidateResource("session", value, MaximumResourceIdentityCharacters)
+	return identity.ValidateResource("session", value, MaximumResourceIdentityCharacters)
 }
 
 func ValidateRunID(value string) error {
-	return flameidentity.ValidateResource("run", value, MaximumResourceIdentityCharacters)
+	return identity.ValidateResource("run", value, MaximumResourceIdentityCharacters)
 }
 
 func ValidateItemID(value string) error {
-	return flameidentity.ValidateResource("item", value, MaximumResourceIdentityCharacters)
+	return identity.ValidateResource("item", value, MaximumResourceIdentityCharacters)
 }

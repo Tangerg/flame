@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
@@ -35,7 +35,7 @@ var backstopExclude = map[string]bool{
 	".cache": true, "coverage": true, ".turbo": true, ".svn": true, ".hg": true,
 }
 
-func (b FileBrowser) SearchFiles(ctx context.Context, root session.Workspace, selected, glob string) (_ []workspaceapp.FileEntry, err error) {
+func (b FileBrowser) SearchFiles(ctx context.Context, root session.Workspace, selected, glob string) (_ []workspace.FileEntry, err error) {
 	scope, err := resolveFileSelection(root, selected)
 	if err != nil {
 		return nil, err
@@ -46,7 +46,7 @@ func (b FileBrowser) SearchFiles(ctx context.Context, root session.Workspace, se
 	}
 	defer func() { err = errors.Join(err, catalog.scope.directories.Close()) }()
 	slices.Sort(catalog.paths)
-	entries := make([]workspaceapp.FileEntry, 0, len(catalog.paths))
+	entries := make([]workspace.FileEntry, 0, len(catalog.paths))
 	for _, candidate := range catalog.paths {
 		if err := frame.ContextError(ctx); err != nil {
 			return nil, err
@@ -76,7 +76,7 @@ func (s fileSelection) openCatalog(ctx context.Context, backend git.Workspace, p
 	}
 	glob, err := compileGlob(pattern)
 	if err != nil {
-		return fileCatalog{}, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
+		return fileCatalog{}, fmt.Errorf("%w: %w", workspace.ErrInvalidFileGlob, err)
 	}
 	handle, err := openBoundRoot(s.root)
 	if err != nil {
@@ -96,7 +96,7 @@ func (s fileSelection) openCatalog(ctx context.Context, backend git.Workspace, p
 		return fileCatalog{}, err
 	}
 	if len(paths) > maxListEntries {
-		return fileCatalog{}, workspaceapp.ErrFileListTooLarge
+		return fileCatalog{}, workspace.ErrFileListTooLarge
 	}
 	closed := 0
 	if !tracked {
@@ -141,7 +141,7 @@ func (s fileSelection) trackedFiles(ctx context.Context, backend git.Workspace, 
 	case errors.Is(err, git.ErrNotRepo), errors.Is(err, git.ErrUnavailable):
 		return nil, false, nil
 	case errors.Is(err, git.ErrResultTooLarge):
-		return nil, false, workspaceapp.ErrFileListTooLarge
+		return nil, false, workspace.ErrFileListTooLarge
 	case err != nil:
 		return nil, false, err
 	}
@@ -186,11 +186,11 @@ func resolveFileSelection(root session.Workspace, sub string) (fileSelection, er
 		sub = ""
 	}
 	if path.IsAbs(sub) {
-		return fileSelection{}, workspaceapp.ErrPathOutsideRoot
+		return fileSelection{}, workspace.ErrPathOutsideRoot
 	}
 	selected, err := filesystem.ResolveInside(root.Path(), filepath.FromSlash(sub))
 	if errors.Is(err, filesystem.ErrOutside) {
-		return fileSelection{}, workspaceapp.ErrPathOutsideRoot
+		return fileSelection{}, workspace.ErrPathOutsideRoot
 	}
 	if err != nil {
 		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
@@ -200,7 +200,7 @@ func resolveFileSelection(root session.Workspace, sub string) (fileSelection, er
 		return fileSelection{}, fmt.Errorf("inspect listing path %q: %w", sub, err)
 	}
 	if !info.IsDir() && !info.Mode().IsRegular() {
-		return fileSelection{}, workspaceapp.ErrNotDirectory
+		return fileSelection{}, workspace.ErrNotDirectory
 	}
 	physical := selected.Relative
 	if physical == "." {
@@ -215,14 +215,14 @@ func (s fileSelection) selectedPath() string {
 	return filepath.Join(s.root.Path(), filepath.FromSlash(s.physical))
 }
 
-func (s fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool, error) {
+func (s fileSelection) inspect(logical string) (workspace.FileEntry, bool, error) {
 	found, exists, err := s.find(logical)
 	if errors.Is(err, fs.ErrPermission) {
 		// Git also lists the files of a folder that cannot be opened.
-		return workspaceapp.FileEntry{}, false, nil
+		return workspace.FileEntry{}, false, nil
 	}
 	if !exists || err != nil {
-		return workspaceapp.FileEntry{}, false, err
+		return workspace.FileEntry{}, false, err
 	}
 	entry, listed := found.entry(logical)
 	return entry, listed, nil
@@ -238,19 +238,19 @@ type foundEntry struct {
 func (e foundEntry) name() string { return path.Base(e.path) }
 
 // Pipes, sockets and devices are not entries of a workspace.
-func (e foundEntry) entry(logical string) (workspaceapp.FileEntry, bool) {
-	var kind workspaceapp.FileEntryKind
+func (e foundEntry) entry(logical string) (workspace.FileEntry, bool) {
+	var kind workspace.FileEntryKind
 	switch {
 	case e.info.Mode()&os.ModeSymlink != 0:
-		kind = workspaceapp.FileEntrySymlink
+		kind = workspace.FileEntrySymlink
 	case e.info.IsDir():
-		kind = workspaceapp.FileEntryDir
+		kind = workspace.FileEntryDir
 	case e.info.Mode().IsRegular():
-		kind = workspaceapp.FileEntryFile
+		kind = workspace.FileEntryFile
 	default:
-		return workspaceapp.FileEntry{}, false
+		return workspace.FileEntry{}, false
 	}
-	return workspaceapp.FileEntry{
+	return workspace.FileEntry{
 		Path: logical, Version: fileVersion(logical, e.info),
 		Kind:       kind,
 		SizeBytes:  e.info.Size(),
@@ -308,7 +308,7 @@ func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, ma
 			return nil, 0, err
 		}
 		if more {
-			return nil, 0, workspaceapp.ErrFileListTooLarge
+			return nil, 0, workspace.ErrFileListTooLarge
 		}
 		visitedEntries += len(children)
 		for _, child := range children {
@@ -414,9 +414,9 @@ func fileVersion(name string, info os.FileInfo) string {
 
 // Search and recursive listing use the same ordered set of entry versions.
 // A tracked deletion contributes its name to coverage without becoming a file.
-func (c fileCatalog) snapshot(ctx context.Context) (map[string]workspaceapp.FileEntry, string, error) {
+func (c fileCatalog) snapshot(ctx context.Context) (map[string]workspace.FileEntry, string, error) {
 	versions := sha256.New()
-	entries := make(map[string]workspaceapp.FileEntry, len(c.paths))
+	entries := make(map[string]workspace.FileEntry, len(c.paths))
 	slices.Sort(c.paths)
 	for _, name := range c.paths {
 		if err := ctx.Err(); err != nil {
@@ -434,10 +434,10 @@ func (c fileCatalog) snapshot(ctx context.Context) (map[string]workspaceapp.File
 	return entries, fmt.Sprintf("%x", versions.Sum(nil)), nil
 }
 
-func (c fileCatalog) listEntries(ctx context.Context, backend git.Workspace, plan workspaceapp.FileCatalogPlan) (workspaceapp.FilePage, error) {
+func (c fileCatalog) listEntries(ctx context.Context, backend git.Workspace, plan workspace.FileCatalogPlan) (workspace.FilePage, error) {
 	glob, err := compileGlob(plan.Glob)
 	if err != nil {
-		return workspaceapp.FilePage{}, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
+		return workspace.FilePage{}, fmt.Errorf("%w: %w", workspace.ErrInvalidFileGlob, err)
 	}
 	seen := make(map[string]bool)
 	for _, name := range c.paths {
@@ -448,7 +448,7 @@ func (c fileCatalog) listEntries(ctx context.Context, backend git.Workspace, pla
 	}
 	entries, revision, err := c.snapshot(ctx)
 	if err != nil {
-		return workspaceapp.FilePage{}, err
+		return workspace.FilePage{}, err
 	}
 	var ignored map[string]bool
 	if plan.IncludeIgnored && len(c.paths) > 0 {
@@ -457,7 +457,7 @@ func (c fileCatalog) listEntries(ctx context.Context, backend git.Workspace, pla
 			ignored = map[string]bool{}
 			for candidate, entry := range entries {
 				directory := candidate
-				if entry.Kind != workspaceapp.FileEntryDir {
+				if entry.Kind != workspace.FileEntryDir {
 					directory = path.Dir(candidate)
 				}
 				for _, part := range strings.Split(directory, "/") {
@@ -468,10 +468,10 @@ func (c fileCatalog) listEntries(ctx context.Context, backend git.Workspace, pla
 				}
 			}
 		} else if err != nil {
-			return workspaceapp.FilePage{}, err
+			return workspace.FilePage{}, err
 		}
 	}
-	values := make([]workspaceapp.FileEntry, 0, len(entries))
+	values := make([]workspace.FileEntry, 0, len(entries))
 	for name, entry := range entries {
 		if relative, ok := listingRelativePath(name, c.scope.logical); !ok || len(glob) != 0 && !glob.matches(relative) {
 			continue
@@ -482,10 +482,10 @@ func (c fileCatalog) listEntries(ctx context.Context, backend git.Workspace, pla
 	return plan.ReadPage(ctx, values, revision)
 }
 
-func openBoundRoot(workspace session.Workspace) (*os.Root, error) {
-	root, err := directoryid.OpenRoot(workspace)
+func openBoundRoot(bound session.Workspace) (*os.Root, error) {
+	root, err := directoryid.OpenRoot(bound)
 	if errors.Is(err, directoryid.ErrChanged) {
-		return nil, fmt.Errorf("%w: %w", workspaceapp.ErrPathOutsideRoot, err)
+		return nil, fmt.Errorf("%w: %w", workspace.ErrPathOutsideRoot, err)
 	}
 	return root, err
 }

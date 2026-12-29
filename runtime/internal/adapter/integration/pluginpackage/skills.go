@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/frame/sdk/go"
 	skillspec "github.com/Tangerg/scope/skills"
@@ -69,14 +69,14 @@ func (s *Skills) KeptBundles(ctx context.Context, dependencies []plugin.Dependen
 			return nil, err
 		}
 		if !found || snapshot.Installation.Dependency() != dependency {
-			return nil, errors.Join(workspaceapp.ErrSkillUnavailable, plugin.ErrStale)
+			return nil, errors.Join(workspace.ErrSkillUnavailable, plugin.ErrStale)
 		}
 		bundle, err := s.bundle(snapshot)
 		if err != nil {
 			return nil, err
 		}
 		if len(bundle.Skills) == 0 {
-			return nil, workspaceapp.ErrSkillUnavailable
+			return nil, workspace.ErrSkillUnavailable
 		}
 		bundles = append(bundles, bundle)
 	}
@@ -112,22 +112,22 @@ func (s *Skills) ReadResource(ctx context.Context, dependency plugin.Dependency,
 		return nil, err
 	}
 	if !found {
-		return nil, errors.Join(workspaceapp.ErrSkillUnavailable, plugin.ErrNotFound)
+		return nil, errors.Join(workspace.ErrSkillUnavailable, plugin.ErrNotFound)
 	}
 	installation, release := snapshot.Installation, snapshot.Selected
 	if installation.Dependency() != dependency {
-		return nil, errors.Join(workspaceapp.ErrSkillUnavailable, plugin.ErrStale)
+		return nil, errors.Join(workspace.ErrSkillUnavailable, plugin.ErrStale)
 	}
 	enabled, err := installation.EnabledSkills(release)
 	if err != nil {
 		return nil, err
 	}
 	if !slices.ContainsFunc(enabled, func(skill plugin.Skill) bool { return skill.Name == name }) {
-		return nil, workspaceapp.ErrSkillUnavailable
+		return nil, workspace.ErrSkillUnavailable
 	}
-	limit := int64(domainskills.MaxSkillResourceBytes)
+	limit := int64(skills.MaxSkillResourceBytes)
 	if resource == skillspec.FileName {
-		limit = domainskills.MaxAuthoredSkillDocumentBytes
+		limit = skills.MaxAuthoredSkillDocumentBytes
 	}
 	content, err := s.releases.readResource(ctx, installation, "skills/"+name+"/"+resource, limit)
 	if cause := frame.ContextError(ctx); cause != nil {
@@ -135,12 +135,12 @@ func (s *Skills) ReadResource(ctx context.Context, dependency plugin.Dependency,
 	}
 	if errors.Is(err, errResourceLimit) {
 		if resource == skillspec.FileName {
-			return nil, errors.Join(domainskills.ErrDocumentTooLarge, err)
+			return nil, errors.Join(skills.ErrDocumentTooLarge, err)
 		}
-		return nil, errors.Join(domainskills.ErrResourceTooLarge, err)
+		return nil, errors.Join(skills.ErrResourceTooLarge, err)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", workspaceapp.ErrSkillUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", workspace.ErrSkillUnavailable, err)
 	}
 	return content, nil
 }

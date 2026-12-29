@@ -17,7 +17,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	coretool "github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
@@ -160,7 +160,7 @@ func TestWaitingRunKeepsItsOriginalWorkflowTools(t *testing.T) {
 			return completedTextResponse("Workflow tools"), nil
 		}
 		hasTool := func(name builtin.Name) bool {
-			return slices.ContainsFunc(request.Tools, func(tool coretool.Definition) bool {
+			return slices.ContainsFunc(request.Tools, func(tool toolcontract.Definition) bool {
 				return tool.Name == string(name)
 			})
 		}

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -38,7 +38,7 @@ type CommandCalls struct {
 	installations  plugins.Store
 	selections     plugins.SelectionStore
 	compositions   plugins.CompositionStore
-	backends       *backend.Backends
+	backends       *backendadapter.Backends
 	routing        *plugins.Commands
 	running        runningCommands
 }
@@ -49,7 +49,7 @@ type CommandCallsConfig struct {
 	Installations  plugins.Store
 	Selections     plugins.SelectionStore
 	Compositions   plugins.CompositionStore
-	Backends       *backend.Backends
+	Backends       *backendadapter.Backends
 	Routing        *plugins.Commands
 	Running        runningCommands
 	Publish        invalidation.Publish
@@ -93,7 +93,7 @@ type openedCommand struct {
 	record   plugin.CommandRecord
 	method   frame.Method
 	input    framevalue.JSON
-	lease    *backend.Lease
+	lease    *backendadapter.Lease
 	finished func()
 }
 

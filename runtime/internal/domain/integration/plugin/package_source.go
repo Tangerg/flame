@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 var (
@@ -15,10 +15,10 @@ var (
 )
 
 type PackageSource struct {
-	CatalogID string       `json:"catalogId,omitempty"`
-	EntryID   string       `json:"entryId,omitempty"`
-	Ref       string       `json:"ref,omitempty"`
-	SHA256    value.Digest `json:"sha256"`
+	CatalogID string            `json:"catalogId,omitempty"`
+	EntryID   string            `json:"entryId,omitempty"`
+	Ref       string            `json:"ref,omitempty"`
+	SHA256    framevalue.Digest `json:"sha256"`
 }
 
 func (s PackageSource) Validate() error {

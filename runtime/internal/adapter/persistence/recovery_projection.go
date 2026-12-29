@@ -28,11 +28,11 @@ func (s *RecoveryStore) ListRecoveryCandidates(ctx context.Context) ([]run.Run, 
 		defer rows.Close()
 		var runs []run.Run
 		for rows.Next() {
-			run, err := scanRunForRecovery(rows)
+			scanned, err := scanRunForRecovery(rows)
 			if err != nil {
 				return nil, fmt.Errorf("sqlite: list non-terminal Runs: %w", err)
 			}
-			runs = append(runs, run)
+			runs = append(runs, scanned)
 		}
 		if err := rows.Err(); err != nil {
 			return nil, fmt.Errorf("sqlite: list non-terminal Runs: %w", err)

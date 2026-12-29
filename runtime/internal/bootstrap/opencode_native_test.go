@@ -6,7 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -73,7 +73,7 @@ func TestOpenCodeHostKeepsTheNativeSessionPermissionsAndCancellation(t *testing.
 		}},
 		"permission": map[string]string{"edit": "ask", "bash": "deny", "webfetch": "deny", "websearch": "deny"},
 	}
-	config, err := json.Marshal(opencodeConfig)
+	config, err := jsonv1.Marshal(opencodeConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,18 +217,18 @@ func seedOpenCodeSession(t *testing.T, executable, cwd string) string {
 	t.Cleanup(func() { _ = cmd.Process.Kill() })
 	reply := bufio.NewScanner(stdout)
 	reply.Buffer(make([]byte, 4096), 1<<20)
-	send := func(id int, method string, input any) json.RawMessage {
+	send := func(id int, method string, input any) jsonv1.RawMessage {
 		t.Helper()
-		if err := json.NewEncoder(stdin).Encode(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": input}); err != nil {
+		if err := jsonv1.NewEncoder(stdin).Encode(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": input}); err != nil {
 			t.Fatal(err)
 		}
 		for reply.Scan() {
 			var message struct {
 				ID     int
-				Result json.RawMessage
-				Error  json.RawMessage
+				Result jsonv1.RawMessage
+				Error  jsonv1.RawMessage
 			}
-			if err := json.Unmarshal(reply.Bytes(), &message); err != nil {
+			if err := jsonv1.Unmarshal(reply.Bytes(), &message); err != nil {
 				t.Fatal(err)
 			}
 			if message.ID != id {
@@ -244,7 +244,7 @@ func seedOpenCodeSession(t *testing.T, executable, cwd string) string {
 	}
 	send(1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}})
 	var created struct{ SessionID string }
-	if err := json.Unmarshal(send(2, "session/new", map[string]any{"cwd": cwd, "mcpServers": []any{}}), &created); err != nil || created.SessionID == "" {
+	if err := jsonv1.Unmarshal(send(2, "session/new", map[string]any{"cwd": cwd, "mcpServers": []any{}}), &created); err != nil || created.SessionID == "" {
 		t.Fatalf("could not seed an existing native session: %+v, %v", created, err)
 	}
 	_ = stdin.Close()
@@ -264,13 +264,13 @@ func (m nativeFixtureModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Messages []struct {
 			Role    string
-			Content json.RawMessage
+			Content jsonv1.RawMessage
 		}
 		Tools []struct {
 			Function struct{ Name string }
 		}
 	}
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+	if err := jsonv1.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -282,7 +282,7 @@ func (m nativeFixtureModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	alreadyWrote := slices.ContainsFunc(request.Messages[latestUser+1:], func(message struct {
 		Role    string
-		Content json.RawMessage
+		Content jsonv1.RawMessage
 	}) bool {
 		return message.Role == "tool"
 	})
@@ -291,7 +291,7 @@ func (m nativeFixtureModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	chunk := map[string]any{"role": "assistant", "content": "Applied the approved workspace edit."}
 	if hasWrite && !alreadyWrote {
 		finish = "tool_calls"
-		arguments, _ := json.Marshal(map[string]string{"path": m.path, "content": "OpenCode ACP acceptance\n"})
+		arguments, _ := jsonv1.Marshal(map[string]string{"path": m.path, "content": "OpenCode ACP acceptance\n"})
 		chunk = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{
 			"index": 0, "id": "call_" + strconv.Itoa(latestUser), "type": "function",
 			"function": map[string]any{"name": "write", "arguments": string(arguments)},
@@ -302,7 +302,7 @@ func (m nativeFixtureModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		{"index": 0, "delta": chunk, "finish_reason": nil},
 		{"index": 0, "delta": map[string]any{}, "finish_reason": finish},
 	} {
-		event, _ := json.Marshal(map[string]any{
+		event, _ := jsonv1.Marshal(map[string]any{
 			"id": "completion", "object": "chat.completion.chunk", "created": 1, "model": "synthetic", "choices": []any{choice},
 		})
 		_, _ = fmt.Fprintf(w, "data: %s\n\n", event)

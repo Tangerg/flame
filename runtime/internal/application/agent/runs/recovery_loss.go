@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
@@ -14,11 +14,11 @@ func recoverLostTree(
 	items []transcript.Item,
 	closure recoveryConversationClosure,
 	finishedAt time.Time,
-	ending rundomain.Lost,
+	ending run.Lost,
 	tools []OwnedToolAttempt,
 ) (LostTreeRecovery, error) {
 	lost := LostTreeRecovery{
-		runs:    make([]rundomain.Replacement, 0, len(tree.postorder)),
+		runs:    make([]run.Replacement, 0, len(tree.postorder)),
 		closure: closure,
 	}
 	messageMark := closure.previousCount + len(closure.messages)
@@ -41,7 +41,7 @@ func recoverLostTree(
 			lost.items = append(lost.items, itemReplacement)
 		}
 
-		replacement, err := active.Replace().Terminate(rundomain.Termination{
+		replacement, err := active.Replace().Terminate(run.Termination{
 			Ending: ending, FinishedAt: finishedAt, MessageMark: active.Lineage().MessageMark(messageMark),
 		})
 		if err != nil {
@@ -52,6 +52,6 @@ func recoverLostTree(
 	return lost, nil
 }
 
-func interruptedToolCall(ending rundomain.Lost, open OwnedToolAttempt) tool.Failure {
+func interruptedToolCall(ending run.Lost, open OwnedToolAttempt) tool.Failure {
 	return unansweredToolCall(ending, open.Effect, "the runtime stopped before the call returned")
 }

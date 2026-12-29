@@ -1,7 +1,7 @@
 package main
 
 import (
-	stderrors "errors"
+	"errors"
 	"fmt"
 	"go/types"
 	"slices"
@@ -73,10 +73,10 @@ func loadPublicGoAPI() (publicGoAPI, error) {
 	var loadErrors []error
 	for _, pkg := range loaded {
 		for _, packageError := range pkg.Errors {
-			loadErrors = append(loadErrors, stderrors.New(packageError.Error()))
+			loadErrors = append(loadErrors, errors.New(packageError.Error()))
 		}
 	}
-	if err := stderrors.Join(loadErrors...); err != nil {
+	if err := errors.Join(loadErrors...); err != nil {
 		return publicGoAPI{}, fmt.Errorf("load public Go packages: %w", err)
 	}
 

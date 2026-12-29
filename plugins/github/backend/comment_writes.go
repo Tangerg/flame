@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/plugins/github/internal/wire"
 )
 
 type commentCollection string
@@ -28,19 +28,19 @@ func newCommentBody(body string) (commentBody, error) {
 	return commentBody{body}, nil
 }
 
-func (c *connector) createComment(ctx context.Context, input contractwire.CreateCommentInput) (contractwire.Comment, error) {
+func (c *connector) createComment(ctx context.Context, input wire.CreateCommentInput) (wire.Comment, error) {
 	repository, err := targetRepository(input.IssueInput)
 	if err != nil {
-		return contractwire.Comment{}, err
+		return wire.Comment{}, err
 	}
 	body, err := newCommentBody(input.Body)
 	if err != nil {
-		return contractwire.Comment{}, err
+		return wire.Comment{}, err
 	}
 	return writeValue(ctx, c, http.MethodPost, fmt.Sprintf("%s/issues/%d/comments", repository.apiPath(), input.Number), body, http.StatusCreated, commentWire.admit)
 }
 
-func commentPath(input contractwire.CommentInput, collection commentCollection) (string, error) {
+func commentPath(input wire.CommentInput, collection commentCollection) (string, error) {
 	repository, err := newRepository(input.Repository)
 	if err != nil {
 		return "", err
@@ -51,43 +51,43 @@ func commentPath(input contractwire.CommentInput, collection commentCollection) 
 	return fmt.Sprintf("%s/%s/comments/%d", repository.apiPath(), collection, input.CommentID), nil
 }
 
-func (c *connector) updateComment(ctx context.Context, input contractwire.UpdateCommentInput) (contractwire.Comment, error) {
+func (c *connector) updateComment(ctx context.Context, input wire.UpdateCommentInput) (wire.Comment, error) {
 	path, err := commentPath(input.CommentInput, issueComments)
 	if err != nil {
-		return contractwire.Comment{}, err
+		return wire.Comment{}, err
 	}
 	body, err := newCommentBody(input.Body)
 	if err != nil {
-		return contractwire.Comment{}, err
+		return wire.Comment{}, err
 	}
-	return writeValue(ctx, c, http.MethodPatch, path, body, http.StatusOK, func(wire commentWire) (contractwire.Comment, error) {
-		if wire.ID != input.CommentID {
-			return contractwire.Comment{}, errors.New("github: updated comment ID differs from original target")
+	return writeValue(ctx, c, http.MethodPatch, path, body, http.StatusOK, func(w commentWire) (wire.Comment, error) {
+		if w.ID != input.CommentID {
+			return wire.Comment{}, errors.New("github: updated comment ID differs from original target")
 		}
-		return wire.admit()
+		return w.admit()
 	})
 }
 
-func (c *connector) deleteComment(ctx context.Context, input contractwire.CommentInput) (contractwire.DeletedComment, error) {
+func (c *connector) deleteComment(ctx context.Context, input wire.CommentInput) (wire.DeletedComment, error) {
 	return c.deleteCommentIn(ctx, input, issueComments)
 }
 
-func (c *connector) deleteReviewComment(ctx context.Context, input contractwire.CommentInput) (contractwire.DeletedComment, error) {
+func (c *connector) deleteReviewComment(ctx context.Context, input wire.CommentInput) (wire.DeletedComment, error) {
 	return c.deleteCommentIn(ctx, input, reviewComments)
 }
 
-func (c *connector) deleteCommentIn(ctx context.Context, input contractwire.CommentInput, collection commentCollection) (contractwire.DeletedComment, error) {
+func (c *connector) deleteCommentIn(ctx context.Context, input wire.CommentInput, collection commentCollection) (wire.DeletedComment, error) {
 	path, err := commentPath(input, collection)
 	if err != nil {
-		return contractwire.DeletedComment{}, err
+		return wire.DeletedComment{}, err
 	}
 	if _, err := c.sendWrite(ctx, http.MethodDelete, path, nil, http.StatusNoContent); err != nil {
-		return contractwire.DeletedComment{}, err
+		return wire.DeletedComment{}, err
 	}
-	return contractwire.DeletedComment{ID: input.CommentID}, nil
+	return wire.DeletedComment{ID: input.CommentID}, nil
 }
 
-func inlineComments(inputs []contractwire.InlineComment) ([]inlineCommentWire, error) {
+func inlineComments(inputs []wire.InlineComment) ([]inlineCommentWire, error) {
 	comments := make([]inlineCommentWire, len(inputs))
 	for i, input := range inputs {
 		comment, err := inlineComment(input)
@@ -99,7 +99,7 @@ func inlineComments(inputs []contractwire.InlineComment) ([]inlineCommentWire, e
 	return comments, nil
 }
 
-func inlineComment(input contractwire.InlineComment) (inlineCommentWire, error) {
+func inlineComment(input wire.InlineComment) (inlineCommentWire, error) {
 	if _, err := newFilePath(input.Path); err != nil {
 		return inlineCommentWire{}, err
 	}
@@ -116,71 +116,71 @@ func inlineComment(input contractwire.InlineComment) (inlineCommentWire, error) 
 }
 
 type inlineCommentWire struct {
-	Path      string                 `json:"path"`
-	Body      string                 `json:"body"`
-	Line      int64                  `json:"line"`
-	Side      contractwire.DiffSide  `json:"side"`
-	StartLine *int64                 `json:"start_line,omitzero"`
-	StartSide *contractwire.DiffSide `json:"start_side,omitzero"`
+	Path      string         `json:"path"`
+	Body      string         `json:"body"`
+	Line      int64          `json:"line"`
+	Side      wire.DiffSide  `json:"side"`
+	StartLine *int64         `json:"start_line,omitzero"`
+	StartSide *wire.DiffSide `json:"start_side,omitzero"`
 }
 
-func (c *connector) createReviewComment(ctx context.Context, input contractwire.CreateReviewCommentInput) (contractwire.ReviewComment, error) {
+func (c *connector) createReviewComment(ctx context.Context, input wire.CreateReviewCommentInput) (wire.ReviewComment, error) {
 	repository, err := targetRepository(input.IssueInput)
 	if err != nil {
-		return contractwire.ReviewComment{}, err
+		return wire.ReviewComment{}, err
 	}
 	if !commitSHA.MatchString(string(input.CommitID)) {
-		return contractwire.ReviewComment{}, invalidInput("an exact inspected commit SHA is required")
+		return wire.ReviewComment{}, invalidInput("an exact inspected commit SHA is required")
 	}
 	location, err := inlineComment(input.Comment)
 	if err != nil {
-		return contractwire.ReviewComment{}, err
+		return wire.ReviewComment{}, err
 	}
 	payload := struct {
 		CommitID string `json:"commit_id"`
 		inlineCommentWire
 	}{strings.ToLower(string(input.CommitID)), location}
-	return writeValue(ctx, c, http.MethodPost, fmt.Sprintf("%s/pulls/%d/comments", repository.apiPath(), input.Number), payload, http.StatusCreated, func(wire reviewCommentWire) (contractwire.ReviewComment, error) {
-		if !strings.EqualFold(wire.CommitID, string(input.CommitID)) || wire.Path != input.Comment.Path {
-			return contractwire.ReviewComment{}, errors.New("github: created review comment differs from inspected commit or path")
+	return writeValue(ctx, c, http.MethodPost, fmt.Sprintf("%s/pulls/%d/comments", repository.apiPath(), input.Number), payload, http.StatusCreated, func(w reviewCommentWire) (wire.ReviewComment, error) {
+		if !strings.EqualFold(w.CommitID, string(input.CommitID)) || w.Path != input.Comment.Path {
+			return wire.ReviewComment{}, errors.New("github: created review comment differs from inspected commit or path")
 		}
-		return wire.admit()
+		return w.admit()
 	})
 }
 
-func (c *connector) replyReviewComment(ctx context.Context, input contractwire.ReplyReviewCommentInput) (contractwire.ReviewComment, error) {
+func (c *connector) replyReviewComment(ctx context.Context, input wire.ReplyReviewCommentInput) (wire.ReviewComment, error) {
 	repository, err := targetRepository(input.IssueInput)
 	if err != nil {
-		return contractwire.ReviewComment{}, err
+		return wire.ReviewComment{}, err
 	}
 	if input.CommentID <= 0 {
-		return contractwire.ReviewComment{}, invalidInput("a positive parent comment ID is required")
+		return wire.ReviewComment{}, invalidInput("a positive parent comment ID is required")
 	}
 	body, err := newCommentBody(input.Body)
 	if err != nil {
-		return contractwire.ReviewComment{}, err
+		return wire.ReviewComment{}, err
 	}
-	return writeValue(ctx, c, http.MethodPost, fmt.Sprintf("%s/pulls/%d/comments/%d/replies", repository.apiPath(), input.Number, input.CommentID), body, http.StatusCreated, func(wire reviewCommentWire) (contractwire.ReviewComment, error) {
-		if wire.InReplyTo == nil || *wire.InReplyTo != input.CommentID {
-			return contractwire.ReviewComment{}, errors.New("github: reply belongs to a different comment thread")
+	return writeValue(ctx, c, http.MethodPost, fmt.Sprintf("%s/pulls/%d/comments/%d/replies", repository.apiPath(), input.Number, input.CommentID), body, http.StatusCreated, func(w reviewCommentWire) (wire.ReviewComment, error) {
+		if w.InReplyTo == nil || *w.InReplyTo != input.CommentID {
+			return wire.ReviewComment{}, errors.New("github: reply belongs to a different comment thread")
 		}
-		return wire.admit()
+		return w.admit()
 	})
 }
 
-func (c *connector) updateReviewComment(ctx context.Context, input contractwire.UpdateCommentInput) (contractwire.ReviewComment, error) {
+func (c *connector) updateReviewComment(ctx context.Context, input wire.UpdateCommentInput) (wire.ReviewComment, error) {
 	path, err := commentPath(input.CommentInput, reviewComments)
 	if err != nil {
-		return contractwire.ReviewComment{}, err
+		return wire.ReviewComment{}, err
 	}
 	body, err := newCommentBody(input.Body)
 	if err != nil {
-		return contractwire.ReviewComment{}, err
+		return wire.ReviewComment{}, err
 	}
-	return writeValue(ctx, c, http.MethodPatch, path, body, http.StatusOK, func(wire reviewCommentWire) (contractwire.ReviewComment, error) {
-		if wire.ID != input.CommentID {
-			return contractwire.ReviewComment{}, errors.New("github: updated comment ID differs from original target")
+	return writeValue(ctx, c, http.MethodPatch, path, body, http.StatusOK, func(w reviewCommentWire) (wire.ReviewComment, error) {
+		if w.ID != input.CommentID {
+			return wire.ReviewComment{}, errors.New("github: updated comment ID differs from original target")
 		}
-		return wire.admit()
+		return w.admit()
 	})
 }

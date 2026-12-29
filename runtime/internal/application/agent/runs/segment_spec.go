@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 type segmentSpec struct {
@@ -43,7 +43,7 @@ type rootOpening struct {
 	CreatedAt         time.Time
 	OpeningUserText   string
 	Input             []transcript.ContentBlock
-	ConversationInput *corechat.Message
+	ConversationInput *chat.Message
 	ModelOnlyInput    bool
 	Capabilities      run.Capabilities
 	MaxModelCalls     int64

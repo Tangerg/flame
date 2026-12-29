@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
@@ -87,7 +87,7 @@ func (t *ToolInvocationStore) start(ctx context.Context, sessionID identity.Sess
 		   call_id, source_call_id, effect, item_id, session_id, run_id, segment_id, state, started_at, finished_at)
 		 SELECT ?, ?, ?, ?, session_id, run_id, ?, ?, ?, NULL
 		   FROM runs
-		  WHERE run_id = ? AND session_id = ? AND state = ? AND active_segment_id = ?`, invocation.CallID, invocation.SourceCallID, invocation.Effect, invocation.ItemID, invocation.SegmentID, string(runs.ToolInvocationStarted), invocation.StartedAt.UTC().UnixNano(), runID, sessionID, string(rundomain.Running), invocation.SegmentID)
+		  WHERE run_id = ? AND session_id = ? AND state = ? AND active_segment_id = ?`, invocation.CallID, invocation.SourceCallID, invocation.Effect, invocation.ItemID, invocation.SegmentID, string(runs.ToolInvocationStarted), invocation.StartedAt.UTC().UnixNano(), runID, sessionID, string(run.Running), invocation.SegmentID)
 		if err != nil {
 			return fmt.Errorf("sqlite: start Tool invocation %q: %w", invocation.CallID, err)
 		}
@@ -117,7 +117,7 @@ func (t *ToolInvocationStore) complete(ctx context.Context, sessionID identity.S
 		   AND tool_invocations.call_id = ? AND tool_invocations.source_call_id = ? AND tool_invocations.effect = ?
 		   AND tool_invocations.item_id = ? AND tool_invocations.state = ? AND tool_invocations.started_at = ?`,
 			string(invocation.State), invocation.FinishedAt.UTC().UnixNano(), publication.Digest.String(), modelResult.Of(publication.ModelResult),
-			sessionID, runID, string(rundomain.Running), invocation.SegmentID,
+			sessionID, runID, string(run.Running), invocation.SegmentID,
 			invocation.CallID, invocation.SourceCallID, invocation.Effect,
 			invocation.ItemID, string(runs.ToolInvocationStarted), invocation.StartedAt.UTC().UnixNano())
 		if err != nil {
@@ -153,7 +153,7 @@ func (t *ToolInvocationStore) refuse(ctx context.Context, sessionID identity.Ses
 		  FROM runs WHERE `+owningRunSQL,
 			invocation.CallID, invocation.SourceCallID, invocation.Effect, invocation.ItemID, string(invocation.State),
 			invocation.FinishedAt.UTC().UnixNano(), publication.Digest.String(), modelResult.Of(publication.ModelResult),
-			sessionID, runID, string(rundomain.Running), invocation.SegmentID)
+			sessionID, runID, string(run.Running), invocation.SegmentID)
 		if err != nil {
 			return fmt.Errorf("sqlite: refuse Tool invocation %q: %w", invocation.CallID, err)
 		}

@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
@@ -94,33 +94,33 @@ type usageView struct {
 // Run coordinator.
 func NewCreate(starter goalStarter, transact func(context.Context, func(context.Context) error) error) (toolcontract.Tool, error) {
 	if lo.IsNil(starter) {
-		return nil, fmt.Errorf("%s: Goal starter is required", builtincontract.CreateGoal)
+		return nil, fmt.Errorf("%s: Goal starter is required", builtin.CreateGoal)
 	}
 	if transact == nil {
-		return nil, fmt.Errorf("%s: transactor is required", builtincontract.CreateGoal)
+		return nil, fmt.Errorf("%s: transactor is required", builtin.CreateGoal)
 	}
 	return toolcontract.NewFunc[createArgs, goalResult](
-		toolcontract.FuncConfig{Name: string(builtincontract.CreateGoal), Description: createDescription},
+		toolcontract.FuncConfig{Name: string(builtin.CreateGoal), Description: createDescription},
 		(&creator{goals: starter, transact: transact}).create,
 	)
 }
 
 func NewGet(reader GoalReader) (toolcontract.Tool, error) {
 	if lo.IsNil(reader) {
-		return nil, fmt.Errorf("%s: Goal reader is required", builtincontract.GetGoal)
+		return nil, fmt.Errorf("%s: Goal reader is required", builtin.GetGoal)
 	}
 	return toolcontract.NewFunc[getArgs, goalResult](
-		toolcontract.FuncConfig{Name: string(builtincontract.GetGoal), Description: getDescription, Effect: toolcontract.EffectSafe},
+		toolcontract.FuncConfig{Name: string(builtin.GetGoal), Description: getDescription, Effect: toolcontract.EffectSafe},
 		(&getter{goals: reader}).get,
 	)
 }
 
 func NewReport(reporter GoalOutcomeReporter) (toolcontract.Tool, error) {
 	if lo.IsNil(reporter) {
-		return nil, fmt.Errorf("%s: Goal outcome reporter is required", builtincontract.ReportGoalOutcome)
+		return nil, fmt.Errorf("%s: Goal outcome reporter is required", builtin.ReportGoalOutcome)
 	}
 	return toolcontract.NewFunc[reportArgs, string](
-		toolcontract.FuncConfig{Name: string(builtincontract.ReportGoalOutcome), Description: reportDescription},
+		toolcontract.FuncConfig{Name: string(builtin.ReportGoalOutcome), Description: reportDescription},
 		(&outcomeReporter{goals: reporter}).report,
 	)
 }
@@ -162,7 +162,7 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 	case errors.Is(err, goal.ErrStale):
 		return goalResult{Message: "The goal changed at the same time. Check it with get_goal before trying again."}, nil
 	default:
-		return goalResult{}, fmt.Errorf("%s: %w", builtincontract.CreateGoal, err)
+		return goalResult{}, fmt.Errorf("%s: %w", builtin.CreateGoal, err)
 	}
 }
 
@@ -173,7 +173,7 @@ func (g *getter) get(ctx context.Context, _ getArgs) (goalResult, error) {
 	}
 	current, ok, err := g.goals.Current(ctx, sessionID)
 	if err != nil {
-		return goalResult{}, fmt.Errorf("%s: %w", builtincontract.GetGoal, err)
+		return goalResult{}, fmt.Errorf("%s: %w", builtin.GetGoal, err)
 	}
 	if !ok {
 		return goalResult{Message: "This session has no goal."}, nil
@@ -204,13 +204,13 @@ func (o *outcomeReporter) report(ctx context.Context, args reportArgs) (string, 
 	case errors.Is(err, goals.ErrOutcomeReason):
 		return "Omit reason when reporting completed.", nil
 	default:
-		return "", fmt.Errorf("%s: %w", builtincontract.ReportGoalOutcome, err)
+		return "", fmt.Errorf("%s: %w", builtin.ReportGoalOutcome, err)
 	}
 	switch err := o.goals.Commit(ctx, decided); {
 	case errors.Is(err, goal.ErrStale):
 		return "The goal changed at the same time. Check it with get_goal before reporting again.", nil
 	case err != nil:
-		return "", fmt.Errorf("%s: %w", builtincontract.ReportGoalOutcome, err)
+		return "", fmt.Errorf("%s: %w", builtin.ReportGoalOutcome, err)
 	case args.Outcome == goals.OutcomeCompleted:
 		return "Reported the goal as completed. It stops after this turn.", nil
 	default:

@@ -16,7 +16,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/environment"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	pluginprocess "github.com/Tangerg/flame/sdk/go/plugin/process"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/sandbox"
 )
 
@@ -73,7 +73,7 @@ func (r *Releases) command(backend plugin.Backend, directory, data string) (stri
 		}
 		return node.Command(), node.Arguments(entry), nil
 	}
-	expand := strings.NewReplacer("${"+pluginprocess.RootVariable+"}", directory, "${"+pluginprocess.DataVariable+"}", data)
+	expand := strings.NewReplacer("${"+process.RootVariable+"}", directory, "${"+process.DataVariable+"}", data)
 	args := make([]string, len(backend.Args))
 	for index, arg := range backend.Args {
 		args[index] = expand.Replace(arg)
@@ -84,9 +84,9 @@ func (r *Releases) command(backend plugin.Backend, directory, data string) (stri
 // placement tells a process which plugin it runs and where its files are.
 func placement(release plugin.Release, directory, data string) []string {
 	return []string{
-		pluginprocess.NameVariable + "=" + release.Name(),
-		pluginprocess.RootVariable + "=" + directory,
-		pluginprocess.DataVariable + "=" + data,
+		process.NameVariable + "=" + release.Name(),
+		process.RootVariable + "=" + directory,
+		process.DataVariable + "=" + data,
 	}
 }
 

@@ -17,7 +17,7 @@ import (
 	framehost "github.com/Tangerg/frame/runtime/host"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/frame/sdk/go/wire"
+	framewire "github.com/Tangerg/frame/sdk/go/wire"
 )
 
 // Lease holds one Frame Use of a backend instance. Every call through it runs
@@ -128,7 +128,7 @@ type queryFailure struct {
 }
 
 func (f *queryFailure) Error() string {
-	if _, answered := errors.AsType[*wire.Problem](f.cause); answered {
+	if _, answered := errors.AsType[*framewire.Problem](f.cause); answered {
 		return f.name + " could not answer; plugins.log has the reason"
 	}
 	return f.name + " could not answer: " + f.cause.Error()

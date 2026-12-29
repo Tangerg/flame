@@ -4,7 +4,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 
-	corecontent "github.com/Tangerg/scope/core/content"
+	"github.com/Tangerg/scope/core/content"
 
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/media"
@@ -89,11 +89,11 @@ func modelContextEstimateToolResult(result *chat.ToolResult) *chat.ToolResult {
 	}
 	withoutContent.Output.Content = nil
 	normalized := withoutContent.Clone()
-	normalized.Output.Content = make([]corecontent.Block, len(result.Output.Content))
-	for index, content := range result.Output.Content {
-		value := content.Media
-		content.Media = nil
-		normalized.Output.Content[index] = content.Clone()
+	normalized.Output.Content = make([]content.Block, len(result.Output.Content))
+	for index, part := range result.Output.Content {
+		value := part.Media
+		part.Media = nil
+		normalized.Output.Content[index] = part.Clone()
 		normalized.Output.Content[index].Media = normalizedMedia(value)
 	}
 	return &normalized

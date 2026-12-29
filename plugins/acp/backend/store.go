@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/plugins/acp/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 var (
@@ -66,7 +66,7 @@ func scanSession(scan func(...any) error) (nativeSession, error) {
 
 func (c *connector) findSession(ctx context.Context, id string) (nativeSession, error) {
 	var value nativeSession
-	err := c.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := c.db.Read(ctx, func(reader framesqlite.Reader) error {
 		var err error
 		value, err = scanSession(reader.QueryRowContext(ctx, selectSessions+` WHERE id=?`, id).Scan)
 		return err
@@ -87,7 +87,7 @@ func (c *connector) stored(ctx context.Context, id string) (nativeSession, error
 
 func (c *connector) latestSessions(ctx context.Context) ([]nativeSession, error) {
 	var values []nativeSession
-	err := c.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := c.db.Read(ctx, func(reader framesqlite.Reader) error {
 		rows, err := reader.QueryContext(ctx, selectSessions)
 		if err != nil {
 			return err

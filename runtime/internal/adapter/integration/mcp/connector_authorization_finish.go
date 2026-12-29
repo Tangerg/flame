@@ -7,12 +7,12 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -100,11 +100,11 @@ func (c *Connector) settleAuthorizationFinish(ctx context.Context, u *connectorU
 	if err != nil {
 		return err
 	}
-	decision, err := command.Call(ctx, wire.Completion{ID: pending.ID.String(), Epoch: pending.Route.Epoch, Status: pending.Outcome})
+	decision, err := command.Call(ctx, mcpconnector.Completion{ID: pending.ID.String(), Epoch: pending.Route.Epoch, Status: pending.Outcome})
 	if !finishDecided(err) {
 		return err
 	}
-	if err != nil || decision != wire.Applied && decision != wire.Conflict {
+	if err != nil || decision != mcpconnector.Applied && decision != mcpconnector.Conflict {
 		slog.ErrorContext(ctx, "mcp: the connector refused an authorization outcome", slog.String("mcp.authorization_attempt", pending.ID.String()), telemetry.Error(err))
 	}
 	if err := c.vault.CompleteAuthorizationFinish(ctx, pending.ID); err != nil {
@@ -119,7 +119,7 @@ func (c *Connector) settleAuthorizationFinish(ctx context.Context, u *connectorU
 // still waits for one that failed there without a decision.
 func finishDecided(err error) bool {
 	refusal, refused := frame.RefusalOf(err)
-	return err == nil || backend.Stated(err) && !(refused && refusal.Code == pluginsdk.FailedCode)
+	return err == nil || backendadapter.Stated(err) && !(refused && refusal.Code == pluginsdk.FailedCode)
 }
 
 func (c *Connector) restoreAuthorizationEpochs(ctx context.Context) error {

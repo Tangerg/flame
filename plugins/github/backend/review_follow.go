@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -66,7 +66,7 @@ func (c *connector) followReviews(ctx context.Context, interval time.Duration, n
 
 func (c *connector) followedReviews(ctx context.Context) ([]followedReview, error) {
 	var targets []followedReview
-	err := c.store.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := c.store.db.Read(ctx, func(reader framesqlite.Reader) error {
 		rows, err := reader.QueryContext(ctx, `SELECT scope,json_extract(snapshot,'$.follow.repository'),json_extract(snapshot,'$.follow.number')
 			FROM review_work WHERE json_type(snapshot,'$.follow')='object' ORDER BY scope`)
 		if err != nil {

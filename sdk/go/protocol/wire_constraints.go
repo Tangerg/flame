@@ -84,7 +84,7 @@ func maxItemLength[Identity ~string](field string, values []Identity, maximum in
 	return FieldError{}
 }
 
-func identity(field, value string) FieldError {
+func identifier(field, value string) FieldError {
 	for _, character := range value {
 		if unicode.IsSpace(character) || !unicode.IsPrint(character) {
 			return FieldError{Field: WirePointer(field), Detail: "must contain only printable non-whitespace characters"}
@@ -93,9 +93,9 @@ func identity(field, value string) FieldError {
 	return FieldError{}
 }
 
-func identityItems[Identity ~string](field string, values []Identity) FieldError {
+func identifierItems[Identity ~string](field string, values []Identity) FieldError {
 	for index, value := range values {
-		if violation := identity(field, string(value)); violation.Field != "" {
+		if violation := identifier(field, string(value)); violation.Field != "" {
 			violation.Field = violation.Field.AppendToken(strconv.Itoa(index))
 			return violation
 		}

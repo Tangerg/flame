@@ -19,7 +19,7 @@ import (
 
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -207,7 +207,7 @@ func author(user *userWire) string {
 	return user.Login
 }
 
-func pageBounds(input contractwire.Pagination) (int64, int) {
+func pageBounds(input wire.Pagination) (int64, int) {
 	return cmp.Or(input.Page, 1), cmp.Or(input.Limit, 32)
 }
 
@@ -235,16 +235,16 @@ func admitRows[W, R any](rows []W, limit int, admit func(W) (R, error)) ([]R, er
 	return result, nil
 }
 
-func readPage[W, R any](ctx context.Context, c *connector, path string, filters url.Values, input contractwire.Pagination, admit func(W) (R, error)) (page[R], error) {
+func readPage[W, R any](ctx context.Context, c *connector, path string, filters url.Values, input wire.Pagination, admit func(W) (R, error)) (page[R], error) {
 	current, limit := pageBounds(input)
 	parameters := pagination(current, limit)
 	maps.Copy(parameters, filters)
 	return query(ctx, c, path, parameters, func(result response) (page[R], error) {
-		var wire []W
-		if err := json.Unmarshal(result.body, &wire); err != nil {
+		var listed []W
+		if err := json.Unmarshal(result.body, &listed); err != nil {
 			return page[R]{}, err
 		}
-		rows, err := admitRows(wire, limit, admit)
+		rows, err := admitRows(listed, limit, admit)
 		if err != nil {
 			return page[R]{}, err
 		}
@@ -254,15 +254,15 @@ func readPage[W, R any](ctx context.Context, c *connector, path string, filters 
 }
 
 type issueWire struct {
-	ID          int64              `json:"id"`
-	Number      int64              `json:"number"`
-	Title       string             `json:"title"`
-	Body        *string            `json:"body"`
-	State       contractwire.State `json:"state"`
-	URL         string             `json:"html_url"`
-	User        *userWire          `json:"user"`
-	PullRequest *struct{}          `json:"pull_request"`
-	UpdatedAt   time.Time          `json:"updated_at"`
+	ID          int64      `json:"id"`
+	Number      int64      `json:"number"`
+	Title       string     `json:"title"`
+	Body        *string    `json:"body"`
+	State       wire.State `json:"state"`
+	URL         string     `json:"html_url"`
+	User        *userWire  `json:"user"`
+	PullRequest *struct{}  `json:"pull_request"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 	Labels      []struct {
 		Name string `json:"name"`
 	} `json:"labels"`
@@ -270,24 +270,24 @@ type issueWire struct {
 	StateReason *string    `json:"state_reason"`
 }
 
-func (w issueWire) admit(repository repository) (contractwire.Issue, error) {
+func (w issueWire) admit(repository repository) (wire.Issue, error) {
 	if w.ID <= 0 || w.Number <= 0 || w.Title == "" || w.URL == "" || w.UpdatedAt.IsZero() || !w.State.Valid() {
-		return contractwire.Issue{}, errors.New("github: invalid issue representation")
+		return wire.Issue{}, errors.New("github: invalid issue representation")
 	}
 	if w.Labels == nil || w.Assignees == nil {
-		return contractwire.Issue{}, errors.New("github: issue metadata arrays are missing")
+		return wire.Issue{}, errors.New("github: issue metadata arrays are missing")
 	}
-	result := contractwire.Issue{ID: w.ID, Repository: repository.String(), Number: w.Number, Title: w.Title, State: w.State, URL: w.URL, Author: author(w.User), PullRequest: w.PullRequest != nil, UpdatedAt: w.UpdatedAt}
+	result := wire.Issue{ID: w.ID, Repository: repository.String(), Number: w.Number, Title: w.Title, State: w.State, URL: w.URL, Author: author(w.User), PullRequest: w.PullRequest != nil, UpdatedAt: w.UpdatedAt}
 	result.Labels, result.Assignees, result.StateReason = make([]string, len(w.Labels)), make([]string, len(w.Assignees)), w.StateReason
 	for i, label := range w.Labels {
 		if !textPresent(label.Name) {
-			return contractwire.Issue{}, errors.New("github: issue label name is missing")
+			return wire.Issue{}, errors.New("github: issue label name is missing")
 		}
 		result.Labels[i] = label.Name
 	}
 	for i, assignee := range w.Assignees {
 		if !textPresent(assignee.Login) {
-			return contractwire.Issue{}, errors.New("github: issue assignee login is missing")
+			return wire.Issue{}, errors.New("github: issue assignee login is missing")
 		}
 		result.Assignees[i] = assignee.Login
 	}
@@ -297,15 +297,15 @@ func (w issueWire) admit(repository repository) (contractwire.Issue, error) {
 	return result, nil
 }
 
-func (c *connector) listIssues(ctx context.Context, input contractwire.ListInput) (contractwire.IssuePage, error) {
+func (c *connector) listIssues(ctx context.Context, input wire.ListInput) (wire.IssuePage, error) {
 	repository, err := newRepository(input.Repository)
 	if err != nil {
-		return contractwire.IssuePage{}, err
+		return wire.IssuePage{}, err
 	}
 	filters := recentlyUpdated(input.State)
 	path := repository.apiPath() + "/issues"
-	page, err := readPage(ctx, c, path, filters, input.Pagination, func(wire issueWire) (contractwire.Issue, error) { return wire.admit(repository) })
-	return contractwire.IssuePage{Issues: page.rows, NextPage: page.next}, err
+	page, err := readPage(ctx, c, path, filters, input.Pagination, func(w issueWire) (wire.Issue, error) { return w.admit(repository) })
+	return wire.IssuePage{Issues: page.rows, NextPage: page.next}, err
 }
 
 func nextPage(header string, current int64) (*int64, error) {
@@ -339,49 +339,49 @@ func nextPage(header string, current int64) (*int64, error) {
 	return nil, nil
 }
 
-func (c *connector) getIssue(ctx context.Context, input contractwire.IssueInput) (contractwire.Issue, error) {
+func (c *connector) getIssue(ctx context.Context, input wire.IssueInput) (wire.Issue, error) {
 	repository, err := newRepository(input.Repository)
 	if err != nil {
-		return contractwire.Issue{}, err
+		return wire.Issue{}, err
 	}
-	return query(ctx, c, repository.apiPath()+"/issues/"+strconv.FormatInt(input.Number, 10), nil, func(result response) (contractwire.Issue, error) {
-		var wire issueWire
-		if err := json.Unmarshal(result.body, &wire); err != nil {
-			return contractwire.Issue{}, err
+	return query(ctx, c, repository.apiPath()+"/issues/"+strconv.FormatInt(input.Number, 10), nil, func(result response) (wire.Issue, error) {
+		var issue issueWire
+		if err := json.Unmarshal(result.body, &issue); err != nil {
+			return wire.Issue{}, err
 		}
-		if wire.Number != input.Number {
-			return contractwire.Issue{}, errors.New("github: returned issue number differs")
+		if issue.Number != input.Number {
+			return wire.Issue{}, errors.New("github: returned issue number differs")
 		}
-		return wire.admit(repository)
+		return issue.admit(repository)
 	})
 }
 
-func (c *connector) readFile(ctx context.Context, input contractwire.FileInput) (contractwire.File, error) {
+func (c *connector) readFile(ctx context.Context, input wire.FileInput) (wire.File, error) {
 	repository, err := newRepository(input.Repository)
 	if err != nil {
-		return contractwire.File{}, err
+		return wire.File{}, err
 	}
 	path, err := newFilePath(input.Path)
 	if err != nil {
-		return contractwire.File{}, err
+		return wire.File{}, err
 	}
 	parameters := url.Values{}
 	if input.Ref != nil {
 		parameters.Set("ref", *input.Ref)
 	}
-	return query(ctx, c, repository.apiPath()+"/contents/"+path.apiPath(), parameters, func(result response) (contractwire.File, error) {
+	return query(ctx, c, repository.apiPath()+"/contents/"+path.apiPath(), parameters, func(result response) (wire.File, error) {
 		if strings.HasPrefix(strings.TrimSpace(string(result.body)), "[") {
-			return contractwire.File{}, refused(refusalNotFile, "resource is a directory")
+			return wire.File{}, refused(refusalNotFile, "resource is a directory")
 		}
 		var content contentResponse
 		if err := json.Unmarshal(result.body, &content); err != nil {
-			return contractwire.File{}, err
+			return wire.File{}, err
 		}
 		text, err := content.text(input.Path)
 		if err != nil {
-			return contractwire.File{}, err
+			return wire.File{}, err
 		}
-		return contractwire.File{Repository: repository.String(), Path: content.Path, SHA: content.SHA, URL: content.URL, Text: text}, nil
+		return wire.File{Repository: repository.String(), Path: content.Path, SHA: content.SHA, URL: content.URL, Text: text}, nil
 	})
 }
 
@@ -425,8 +425,8 @@ func ordered(field, direction string) url.Values {
 	return url.Values{"sort": {field}, "direction": {direction}}
 }
 
-func recentlyUpdated(state contractwire.Filter) url.Values {
+func recentlyUpdated(state wire.Filter) url.Values {
 	filters := ordered("updated", "desc")
-	filters.Set("state", string(cmp.Or(state, contractwire.OpenOnly)))
+	filters.Set("state", string(cmp.Or(state, wire.OpenOnly)))
 	return filters
 }

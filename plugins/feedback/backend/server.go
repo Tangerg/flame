@@ -6,7 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/feedback/backend/observation"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
@@ -28,11 +28,11 @@ func prepareFeedback(in extension.FeedbackDraft) (framevalue.JSON, error) {
 }
 
 func newUnit(db framesqlite.Database) (backend.Unit, error) {
-	contract, err := plugin.FeedbackContract()
+	contract, err := pluginsdk.FeedbackContract()
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	prepareMethod, err := plugin.PrepareFeedbackMethod()
+	prepareMethod, err := pluginsdk.PrepareFeedbackMethod()
 	if err != nil {
 		return backend.Unit{}, err
 	}

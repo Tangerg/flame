@@ -3,18 +3,18 @@ package main
 import (
 	"os"
 
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 )
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "compaction" {
-		plugincontract.Publish(plugin.CompactionContract)
+		plugincontract.Publish(pluginsdk.CompactionContract)
 		return
 	}
 	if len(os.Args) == 2 && os.Args[1] == "title" {
-		plugincontract.Publish(plugin.SessionTitleContract)
+		plugincontract.Publish(pluginsdk.SessionTitleContract)
 		return
 	}
-	plugincontract.Publish(plugin.SessionMarkdownContract)
+	plugincontract.Publish(pluginsdk.SessionMarkdownContract)
 }

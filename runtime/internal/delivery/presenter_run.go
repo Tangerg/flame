@@ -2,19 +2,19 @@ package delivery
 
 import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-func presentRunStatus(status rundomain.State) protocol.RunStatus {
+func presentRunStatus(status run.State) protocol.RunStatus {
 	switch status {
-	case rundomain.Running:
+	case run.Running:
 		return protocol.RunStatusRunning
-	case rundomain.Waiting:
+	case run.Waiting:
 		return protocol.RunStatusWaiting
-	case rundomain.Finished:
+	case run.Finished:
 		return protocol.RunStatusFinished
 	default:
 		panic("delivery: unknown run status")
@@ -30,25 +30,25 @@ func cancelAdmission(record operation.CommandEvidence) (*protocol.Cancellation, 
 	return &protocol.Cancellation{RunID: id, State: protocol.CancellationRequested}, nil
 }
 
-func presentOutcome(run rundomain.Run) protocol.Outcome {
-	ending, terminal := run.Ending()
+func presentOutcome(r run.Run) protocol.Outcome {
+	ending, terminal := r.Ending()
 	if !terminal {
 		panic("delivery: terminal run has no outcome")
 	}
 	return presentEnding(ending)
 }
-func presentEnding(ending rundomain.Ending) protocol.Outcome {
+func presentEnding(ending run.Ending) protocol.Outcome {
 	var outcome protocol.Outcome
 	switch ending := ending.(type) {
-	case rundomain.Completed:
+	case run.Completed:
 		outcome.Kind = runoutcome.Completed
-	case rundomain.Canceled:
+	case run.Canceled:
 		outcome.Kind, outcome.Detail = runoutcome.Canceled, ending.Detail
-	case rundomain.TimedOut:
+	case run.TimedOut:
 		outcome.Kind = runoutcome.TimedOut
-	case rundomain.Failed:
+	case run.Failed:
 		outcome.Kind, outcome.Problem = runoutcome.Failed, presentRunFailure(ending.Failure)
-	case rundomain.Lost:
+	case run.Lost:
 		outcome.Kind, outcome.LossReason, outcome.Detail = runoutcome.Lost, lossReasons.mustWire(ending.Loss.Reason), ending.Loss.Detail
 	default:
 		panic("delivery: unknown run ending")
@@ -56,31 +56,31 @@ func presentEnding(ending rundomain.Ending) protocol.Outcome {
 	return outcome
 }
 
-var lossReasons = wireVocabulary[rundomain.LossReason, protocol.LossReason]{
-	{rundomain.LossRestart, protocol.LossRestart},
-	{rundomain.LossIsolatedWorkspace, protocol.LossIsolatedWorkspace},
-	{rundomain.LossWorkspaceUnavailable, protocol.LossWorkspaceUnavailable},
-	{rundomain.LossOtherBuild, protocol.LossOtherBuild},
-	{rundomain.LossWaitingStateUnavailable, protocol.LossWaitingStateUnavailable},
-	{rundomain.LossConfigurationChanged, protocol.LossConfigurationChanged},
-	{rundomain.LossUnresolvedEffects, protocol.LossUnresolvedEffects},
-	{rundomain.LossUnresolvedModelCall, protocol.LossUnresolvedModelCall},
+var lossReasons = wireVocabulary[run.LossReason, protocol.LossReason]{
+	{run.LossRestart, protocol.LossRestart},
+	{run.LossIsolatedWorkspace, protocol.LossIsolatedWorkspace},
+	{run.LossWorkspaceUnavailable, protocol.LossWorkspaceUnavailable},
+	{run.LossOtherBuild, protocol.LossOtherBuild},
+	{run.LossWaitingStateUnavailable, protocol.LossWaitingStateUnavailable},
+	{run.LossConfigurationChanged, protocol.LossConfigurationChanged},
+	{run.LossUnresolvedEffects, protocol.LossUnresolvedEffects},
+	{run.LossUnresolvedModelCall, protocol.LossUnresolvedModelCall},
 }
 
-var runFailureKinds = wireVocabulary[rundomain.FailureKind, string]{
-	{rundomain.FailureInternal, protocol.ProblemInternalError},
-	{rundomain.FailureAgentStuck, protocol.ProblemAgentStuck},
-	{rundomain.FailureRateLimited, protocol.ProblemRateLimited},
-	{rundomain.FailureInvalidCredentials, protocol.ProblemInvalidCredentials},
-	{rundomain.FailureInsufficientBalance, protocol.ProblemInsufficientBalance},
-	{rundomain.FailureTimeout, protocol.ProblemTimeout},
-	{rundomain.FailureModelUnavailable, protocol.ProblemModelUnavailable},
-	{rundomain.FailureProviderUnavailable, protocol.ProblemProviderUnavailable},
-	{rundomain.FailureProviderRejected, protocol.ProblemProviderRejected},
-	{rundomain.FailureReplyInterrupted, protocol.ProblemReplyInterrupted},
-	{rundomain.FailureModelCallLimit, protocol.ProblemModelCallLimit},
-	{rundomain.FailureModelInputTooLarge, protocol.ProblemModelInputTooLarge},
-	{rundomain.FailureIncompleteOutput, protocol.ProblemIncompleteOutput},
+var runFailureKinds = wireVocabulary[run.FailureKind, string]{
+	{run.FailureInternal, protocol.ProblemInternalError},
+	{run.FailureAgentStuck, protocol.ProblemAgentStuck},
+	{run.FailureRateLimited, protocol.ProblemRateLimited},
+	{run.FailureInvalidCredentials, protocol.ProblemInvalidCredentials},
+	{run.FailureInsufficientBalance, protocol.ProblemInsufficientBalance},
+	{run.FailureTimeout, protocol.ProblemTimeout},
+	{run.FailureModelUnavailable, protocol.ProblemModelUnavailable},
+	{run.FailureProviderUnavailable, protocol.ProblemProviderUnavailable},
+	{run.FailureProviderRejected, protocol.ProblemProviderRejected},
+	{run.FailureReplyInterrupted, protocol.ProblemReplyInterrupted},
+	{run.FailureModelCallLimit, protocol.ProblemModelCallLimit},
+	{run.FailureModelInputTooLarge, protocol.ProblemModelInputTooLarge},
+	{run.FailureIncompleteOutput, protocol.ProblemIncompleteOutput},
 }
 
 var toolFailureKinds = wireVocabulary[tool.FailureKind, string]{
@@ -95,13 +95,13 @@ func presentToolFailure(failure tool.Failure) *protocol.FailureData {
 	return &protocol.FailureData{Code: toolFailureKinds.mustWire(failure.Kind), Message: failure.Detail, Recovery: protocol.RecoverReview}
 }
 
-func presentRunFailure(problem rundomain.Failure) *protocol.FailureData {
+func presentRunFailure(problem run.Failure) *protocol.FailureData {
 	failure := &protocol.FailureData{
 		Code: runFailureKinds.mustWire(problem.Kind), Message: problem.Detail, Recovery: protocol.RecoverReview,
 		RetryAfterMS: int64(problem.RetryAfterSeconds()) * 1000,
 	}
 	switch {
-	case problem.Kind == rundomain.FailureInvalidCredentials:
+	case problem.Kind == run.FailureInvalidCredentials:
 		failure.Recovery = protocol.RecoverReauthorize
 	case failure.RetryAfterMS > 0:
 		failure.Recovery = protocol.RecoverWait

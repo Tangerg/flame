@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+	"github.com/Tangerg/flame/sdk/go/question"
 
 	"github.com/Tangerg/scope/core/content"
 )
@@ -132,8 +132,8 @@ func CloneContent(blocks []ContentBlock) []ContentBlock {
 
 type Question struct {
 	Review  *plan.Review
-	Fields  []questioncontract.Field
-	Answers []questioncontract.Value
+	Fields  []question.Field
+	Answers []question.Value
 }
 
 type ToolInvocation struct {
@@ -333,10 +333,10 @@ func (q Question) Validate() error {
 		}
 		return q.Review.Validate()
 	}
-	if err := questioncontract.Validate(q.Fields); err != nil || q.Answers == nil {
+	if err := question.Validate(q.Fields); err != nil || q.Answers == nil {
 		return err
 	}
-	return questioncontract.Accept(q.Fields, q.Answers)
+	return question.Accept(q.Fields, q.Answers)
 }
 
 func (q Question) Answer(answer run.QuestionAnswer) (Question, error) {
@@ -362,6 +362,6 @@ func (q Question) Answered() bool {
 
 func (q Question) Equal(other Question) bool {
 	return q.Review.Equal(other.Review) && q.Answered() == other.Answered() &&
-		slices.EqualFunc(q.Fields, other.Fields, questioncontract.Field.Equal) &&
-		slices.EqualFunc(q.Answers, other.Answers, questioncontract.Value.Equal)
+		slices.EqualFunc(q.Fields, other.Fields, question.Field.Equal) &&
+		slices.EqualFunc(q.Answers, other.Answers, question.Value.Equal)
 }

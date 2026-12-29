@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -93,7 +93,7 @@ func (s *commandAcceptanceStore) PendingCancellations(ctx context.Context) ([]ru
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]runs.CommandAcceptance, error) {
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT `+commandAcceptanceColumns+` FROM idempotency_records
 			WHERE operation = ? AND material_run_id IN (SELECT run_id FROM runs WHERE state <> ?) ORDER BY rowid`,
-			string(runs.CommandCancellation), string(rundomain.Finished))
+			string(runs.CommandCancellation), string(run.Finished))
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: list pending cancellations: %w", err)
 		}

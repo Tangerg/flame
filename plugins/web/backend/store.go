@@ -9,15 +9,15 @@ import (
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
-type store struct{ db sqlite.Database }
+type store struct{ db framesqlite.Database }
 
 var storedContent = sqljson.New[capture.Content]("content")
 
 func openStore(ctx context.Context, path string) (*store, error) {
-	db, err := sqlite.OpenSchema(ctx, path, []string{
+	db, err := framesqlite.OpenSchema(ctx, path, []string{
 		`CREATE TABLE IF NOT EXISTS snapshots (position INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, ` + storedContent.Definition() + `)`,
 	})
 	if err != nil {
@@ -28,7 +28,7 @@ func openStore(ctx context.Context, path string) (*store, error) {
 
 func (s *store) read(ctx context.Context, id string) (capture.Document, error) {
 	var content capture.Content
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		return reader.QueryRowContext(ctx, `SELECT content FROM snapshots WHERE id=?`, id).Scan(storedContent.Into(&content))
 	})
 	if errors.Is(err, sql.ErrNoRows) {

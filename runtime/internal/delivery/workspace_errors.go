@@ -5,7 +5,7 @@ import (
 	"io/fs"
 	"syscall"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -22,34 +22,34 @@ func workspaceFailure(err error) (error, bool) {
 	switch {
 	case err == nil:
 		return nil, false
-	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
+	case errors.Is(err, workspace.ErrCWDUnavailable):
 		return protocol.NewFailure(protocol.ErrWorkspaceUnavailable, folderProblem(err), err), true
-	case errors.Is(err, workspaceapp.ErrPathOutsideRoot):
+	case errors.Is(err, workspace.ErrPathOutsideRoot):
 		return protocol.ErrPathForbidden, true
-	case errors.Is(err, workspaceapp.ErrPageCursor):
+	case errors.Is(err, workspace.ErrPageCursor):
 		return protocol.ErrCursorInvalid, true
-	case errors.Is(err, workspaceapp.ErrUnsupportedFile), errors.Is(err, workspaceapp.ErrNotRegularFile):
+	case errors.Is(err, workspace.ErrUnsupportedFile), errors.Is(err, workspace.ErrNotRegularFile):
 		return protocol.NewFailure(protocol.ErrMediaUnsupported, err.Error(), err), true
-	case errors.Is(err, workspaceapp.ErrWorkspaceChanged):
+	case errors.Is(err, workspace.ErrWorkspaceChanged):
 		return protocol.ErrWorkspaceChanged, true
-	case errors.Is(err, workspaceapp.ErrVCSBaseUnknown):
+	case errors.Is(err, workspace.ErrVCSBaseUnknown):
 		return protocol.NewFailure(protocol.ErrVcsUnavailable, "git could not find a base commit for this comparison", err), true
 	case errors.Is(err, tool.ErrInvalidArguments),
-		errors.Is(err, workspaceapp.ErrPathRequired),
-		errors.Is(err, workspaceapp.ErrWatchLimit),
-		errors.Is(err, workspaceapp.ErrInvalidFileRange),
-		errors.Is(err, workspaceapp.ErrFileReadTooLarge),
-		errors.Is(err, workspaceapp.ErrNotDirectory),
-		errors.Is(err, workspaceapp.ErrInvalidFileGlob),
-		errors.Is(err, workspaceapp.ErrInvalidFileNameQuery),
-		errors.Is(err, workspaceapp.ErrInvalidGrepQuery),
-		errors.Is(err, workspaceapp.ErrGrepResultTooLarge),
-		errors.Is(err, workspaceapp.ErrInvalidFileReadLimit),
-		errors.Is(err, workspaceapp.ErrFileListTooLarge),
-		errors.Is(err, workspaceapp.ErrVCSResultTooLarge),
-		errors.Is(err, workspaceapp.ErrVCSUnpatchablePath):
+		errors.Is(err, workspace.ErrPathRequired),
+		errors.Is(err, workspace.ErrWatchLimit),
+		errors.Is(err, workspace.ErrInvalidFileRange),
+		errors.Is(err, workspace.ErrFileReadTooLarge),
+		errors.Is(err, workspace.ErrNotDirectory),
+		errors.Is(err, workspace.ErrInvalidFileGlob),
+		errors.Is(err, workspace.ErrInvalidFileNameQuery),
+		errors.Is(err, workspace.ErrInvalidGrepQuery),
+		errors.Is(err, workspace.ErrGrepResultTooLarge),
+		errors.Is(err, workspace.ErrInvalidFileReadLimit),
+		errors.Is(err, workspace.ErrFileListTooLarge),
+		errors.Is(err, workspace.ErrVCSResultTooLarge),
+		errors.Is(err, workspace.ErrVCSUnpatchablePath):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err), true
-	case errors.Is(err, workspaceapp.ErrVCSUnavailable):
+	case errors.Is(err, workspace.ErrVCSUnavailable):
 		return protocol.ErrVcsUnavailable, true
 	default:
 		return nil, false
@@ -59,7 +59,7 @@ func workspaceFailure(err error) (error, bool) {
 // folderProblem leaves out the path, which a restricted client must not see.
 func folderProblem(err error) string {
 	switch {
-	case errors.Is(err, workspaceapp.ErrCWDReplaced):
+	case errors.Is(err, workspace.ErrCWDReplaced):
 		return "another folder has taken its place"
 	case errors.Is(err, fs.ErrNotExist):
 		return "the folder does not exist"
@@ -76,9 +76,9 @@ func folderProblem(err error) string {
 // classify a failed address check, never an unrelated storage or I/O error.
 func workspaceTargetError(err, unavailable error) error {
 	switch {
-	case errors.Is(err, workspaceapp.ErrCWDUnavailable):
+	case errors.Is(err, workspace.ErrCWDUnavailable):
 		return protocol.NewFailure(unavailable, folderProblem(err))
-	case errors.Is(err, workspaceapp.ErrPathOutsideRoot):
+	case errors.Is(err, workspace.ErrPathOutsideRoot):
 		return unavailable
 	default:
 		return err

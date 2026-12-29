@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
-	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -53,9 +53,9 @@ func callArtifact[Input, Output any](ctx context.Context, l *library, installati
 }
 
 func (l *library) acceptWork(ctx context.Context, invocation frame.Invocation, input wire.WorkAccept) (wire.WorkReceipt, error) {
-	return storage.InvokeAfter(ctx, l.store.db, invocation, classify, func(ctx context.Context) (string, error) {
+	return pluginstorage.InvokeAfter(ctx, l.store.db, invocation, classify, func(ctx context.Context) (string, error) {
 		return l.reviewWorkArtifact(ctx, input)
-	}, func(ctx context.Context, digest string) (storage.CommandPlan[wire.WorkReceipt], error) {
+	}, func(ctx context.Context, digest string) (pluginstorage.CommandPlan[wire.WorkReceipt], error) {
 		return l.store.prepareWork(ctx, input, digest)
 	})
 }
@@ -84,8 +84,8 @@ func (l *library) reviewWorkArtifact(ctx context.Context, request wire.WorkAccep
 	return evidence.AcceptedSHA256, nil
 }
 
-func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, documentSHA string) (storage.CommandPlan[wire.WorkReceipt], error) {
-	var empty storage.CommandPlan[wire.WorkReceipt]
+func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, documentSHA string) (pluginstorage.CommandPlan[wire.WorkReceipt], error) {
+	var empty pluginstorage.CommandPlan[wire.WorkReceipt]
 	db := s.db.Executor(ctx)
 	var head, count int64
 	if err := db.QueryRowContext(ctx, `SELECT COALESCE(MAX(revision),0) FROM research_work WHERE project=? AND id=?`, input.Project, input.ID).Scan(&head); err != nil {
@@ -119,7 +119,7 @@ func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, document
 		return empty, err
 	}
 	version := method.Digest().String()
-	return storage.NewCommandPlan(wire.WorkReceipt{ID: input.ID, Revision: head + 1, MethodVersion: version}, func(tx context.Context) error {
+	return pluginstorage.NewCommandPlan(wire.WorkReceipt{ID: input.ID, Revision: head + 1, MethodVersion: version}, func(tx context.Context) error {
 		db := s.db.Executor(tx)
 		if _, err := db.ExecContext(tx, `INSERT INTO research_methods(project,version,method) VALUES(?,?,?)
 			ON CONFLICT(project,version) DO NOTHING`, input.Project, version, storedMethod.Of(input.Method)); err != nil {

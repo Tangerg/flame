@@ -6,11 +6,11 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
-	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
+	plancontract "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
 )
 
 func (c *CommandCalls) PlanAuthor(ctx context.Context) (plugin.BindingChoice, error) {
-	contract, err := planmcp.Contract()
+	contract, err := plancontract.Contract()
 	if err != nil {
 		return plugin.BindingChoice{}, err
 	}
@@ -18,7 +18,7 @@ func (c *CommandCalls) PlanAuthor(ctx context.Context) (plugin.BindingChoice, er
 }
 
 func (c *CommandCalls) PlanAvailable(ctx context.Context) (bool, error) {
-	contract, err := planmcp.Contract()
+	contract, err := plancontract.Contract()
 	if err != nil {
 		return false, err
 	}
@@ -26,7 +26,7 @@ func (c *CommandCalls) PlanAvailable(ctx context.Context) (bool, error) {
 }
 
 func (c *CommandCalls) AuthorPlan(ctx context.Context, author plugin.BindingChoice, proposal planworkflow.Proposal) (_ planworkflow.Document, returned error) {
-	contract, err := planmcp.Contract()
+	contract, err := plancontract.Contract()
 	if err != nil {
 		return planworkflow.Document{}, err
 	}
@@ -35,7 +35,7 @@ func (c *CommandCalls) AuthorPlan(ctx context.Context, author plugin.BindingChoi
 		return planworkflow.Document{}, err
 	}
 	defer func() { returned = errors.Join(returned, borrow.Close()) }()
-	method, err := planmcp.AuthorMethod()
+	method, err := plancontract.AuthorMethod()
 	if err != nil {
 		return planworkflow.Document{}, err
 	}

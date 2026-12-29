@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -14,7 +14,7 @@ import (
 
 type RollbackPlan struct {
 	sessionID         identity.SessionID
-	keepMessageMark   rundomain.MessageMark
+	keepMessageMark   run.MessageMark
 	dropRunIDs        []identity.RunID
 	checkpointRootIDs []runs.MemberID
 	planReplacement   *plan.Replacement

@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
-	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
+	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
 
@@ -66,8 +66,8 @@ func (s *store) renderClaim(ctx context.Context, project, id string, revision in
 	return view, nil
 }
 
-func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (storage.CommandPlan[wire.ClaimReceipt], error) {
-	var empty storage.CommandPlan[wire.ClaimReceipt]
+func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (pluginstorage.CommandPlan[wire.ClaimReceipt], error) {
+	var empty pluginstorage.CommandPlan[wire.ClaimReceipt]
 	if err := requireHuman(ctx); err != nil {
 		return empty, err
 	}
@@ -110,7 +110,7 @@ func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (s
 			return empty, errClaimInvalid
 		}
 	}
-	return storage.NewCommandPlan(wire.ClaimReceipt{ID: input.ID, Revision: head + 1, AcceptedAt: newVersion.AcceptedAt}, func(ctx context.Context) error {
+	return pluginstorage.NewCommandPlan(wire.ClaimReceipt{ID: input.ID, Revision: head + 1, AcceptedAt: newVersion.AcceptedAt}, func(ctx context.Context) error {
 		_, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO research_claims(project,id,revision,claim) VALUES(?,?,?,?)`,
 			input.Project, input.ID, head+1, storedClaim.Of(newVersion))
 		return err

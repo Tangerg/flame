@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
@@ -18,12 +18,12 @@ const (
 )
 
 func run(ctx context.Context, _ string) error {
-	markdown, markdownErr := plugin.SessionMarkdownContract()
-	title, titleErr := plugin.SessionTitleContract()
-	compaction, compactionErr := plugin.CompactionContract()
-	render, renderErr := plugin.RenderSessionMarkdownMethod()
-	titleMethod, titleMethodErr := plugin.SessionTitleMethod()
-	instructions, instructionsErr := plugin.CompactionInstructionsImplementation(compactionInstructions)
+	markdown, markdownErr := pluginsdk.SessionMarkdownContract()
+	title, titleErr := pluginsdk.SessionTitleContract()
+	compaction, compactionErr := pluginsdk.CompactionContract()
+	render, renderErr := pluginsdk.RenderSessionMarkdownMethod()
+	titleMethod, titleMethodErr := pluginsdk.SessionTitleMethod()
+	instructions, instructionsErr := pluginsdk.CompactionInstructionsImplementation(compactionInstructions)
 	if err := errors.Join(markdownErr, titleErr, compactionErr, renderErr, titleMethodErr, instructionsErr); err != nil {
 		return err
 	}
@@ -35,7 +35,7 @@ func run(ctx context.Context, _ string) error {
 			if !setup.Host.Valid() {
 				return backend.Prepared{}, errors.New("trajectory: the Runtime host is required")
 			}
-			rendering, err := render.ImplementQuery(func(ctx context.Context, id plugin.DocumentIdentity, send frame.Send[string]) (plugin.DocumentIdentity, error) {
+			rendering, err := render.ImplementQuery(func(ctx context.Context, id pluginsdk.DocumentIdentity, send frame.Send[string]) (pluginsdk.DocumentIdentity, error) {
 				return renderMarkdown(ctx, setup.Host, id, send)
 			})
 			if err != nil {

@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
@@ -74,7 +74,7 @@ func (s *InterruptStore) ListOpen(ctx context.Context) ([]runs.Pending, error) {
 	return s.ListPage(ctx, identity.SessionID{}, identity.RunID{}, nil, 0)
 }
 
-func (s *InterruptStore) ListPage(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID, after *rundomain.PageAnchor, limit int) ([]runs.Pending, error) {
+func (s *InterruptStore) ListPage(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID, after *run.PageAnchor, limit int) ([]runs.Pending, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]runs.Pending, error) {
 		query := `SELECT pending,version FROM interrupts`
 		var conditions []string

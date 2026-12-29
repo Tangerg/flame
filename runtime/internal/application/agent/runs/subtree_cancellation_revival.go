@@ -7,7 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
@@ -23,7 +23,7 @@ func (c *Cancellations) ReviveAcceptedSubtreeCancellations(ctx context.Context) 
 		}
 		err := c.reviveAcceptedSubtreeCancellation(ctx, value)
 		switch {
-		case err == nil, errors.Is(err, rundomain.ErrSessionBusy), errors.Is(err, ErrOriginalSourcePending):
+		case err == nil, errors.Is(err, run.ErrSessionBusy), errors.Is(err, ErrOriginalSourcePending):
 			continue
 		default:
 			return fmt.Errorf("runs: revive accepted cancellation of %q: %w", value.TargetRunID, err)
@@ -42,7 +42,7 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, a
 		return err
 	}
 	if !acquired {
-		return rundomain.ErrSessionBusy
+		return run.ErrSessionBusy
 	}
 	defer admission.Discard()
 	retained, err := c.acceptedSubtreeCancellations.SubtreeCancellations(ctx, accepted.RootRunID())
@@ -95,8 +95,8 @@ func (c *Cancellations) reviveAcceptedSubtreeCancellation(ctx context.Context, a
 type acceptedSubtreeRevival struct {
 	accepted AcceptedSubtreeCancellation
 	session  session.Session
-	tree     []rundomain.Run
-	root     rundomain.Run
+	tree     []run.Run
+	root     run.Run
 	request  WaitingSubtreeCancellationRequest
 }
 
@@ -120,7 +120,7 @@ func (c *Cancellations) prepareAcceptedSubtreeRevival(ctx context.Context, reviv
 	accepted := revival.accepted
 	target, found := runByID(revival.tree, accepted.TargetRunID)
 	ending, _ := target.Ending()
-	canceled, decided := ending.(rundomain.Canceled)
+	canceled, decided := ending.(run.Canceled)
 	if !found || !decided || target.Lineage().RootRunID() != revival.root.ID() {
 		return errors.New("runs: accepted cancellation target is missing its terminal decision")
 	}
@@ -174,7 +174,7 @@ func (c *Cancellations) reviveRunningSubtreeCancellation(
 	}
 	handoff := &treeContinuation{rootRunID: root.ID(), runs: parkedRunsByID(revival.tree), items: items}
 	for _, member := range accepted.Pending.Continuations {
-		if value, found := handoff.run(member.RunID); found && value.State() == rundomain.Running {
+		if value, found := handoff.run(member.RunID); found && value.State() == run.Running {
 			handoff.continuations = append(handoff.continuations, member)
 		}
 	}

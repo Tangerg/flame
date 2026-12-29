@@ -6,7 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/errkind"
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	"github.com/Tangerg/flame/sdk/go/model"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/jsonschema"
 )
@@ -22,9 +22,9 @@ const MaxRules = 3
 // Rule sends every request of one use to a model. With a ceiling it sends only
 // the requests that fit it.
 type Rule struct {
-	Use       model.Use       `json:"use"`
-	Selection model.Selection `json:"selection"`
-	Ceiling   *Ceiling        `json:"ceiling,omitzero"`
+	Use       flamemodel.Use       `json:"use"`
+	Selection flamemodel.Selection `json:"selection"`
+	Ceiling   *Ceiling             `json:"ceiling,omitzero"`
 }
 
 type Ceiling struct {
@@ -34,8 +34,8 @@ type Ceiling struct {
 
 // A conversation outgrows the request that opens it, so its first request says
 // nothing about the ones that follow.
-func (c Ceiling) validate(use model.Use) error {
-	if use == model.Interaction {
+func (c Ceiling) validate(use flamemodel.Use) error {
+	if use == flamemodel.Interaction {
 		return errors.New("model router: a conversation has no ceiling")
 	}
 	if c.MaxRequestBytes <= 0 || c.MaxOutputTokens <= 0 {
@@ -74,7 +74,7 @@ func Restore(snapshot Snapshot) (Policy, error) {
 	if snapshot.Revision < 1 || snapshot.Revision > exactint.Maximum || snapshot.Rules == nil || len(snapshot.Rules) > MaxRules {
 		return Policy{}, ErrInvalidPolicy
 	}
-	seen := make(map[model.Use]bool, len(snapshot.Rules))
+	seen := make(map[flamemodel.Use]bool, len(snapshot.Rules))
 	for _, rule := range snapshot.Rules {
 		if seen[rule.Use] {
 			return Policy{}, ErrInvalidPolicy
@@ -112,9 +112,9 @@ func (p Policy) Replace(expected int64, rules []Rule) (Policy, error) {
 	return Restore(Snapshot{Revision: p.revision + 1, Rules: rules})
 }
 
-func (p Policy) Select(use model.Use, proposed model.Selection, request *chat.Request) (model.Selection, error) {
+func (p Policy) Select(use flamemodel.Use, proposed flamemodel.Selection, request *chat.Request) (flamemodel.Selection, error) {
 	if p.revision < 1 {
-		return model.Selection{}, ErrInvalidPolicy
+		return flamemodel.Selection{}, ErrInvalidPolicy
 	}
 	for _, rule := range p.rules {
 		if rule.Use != use {
@@ -125,7 +125,7 @@ func (p Policy) Select(use model.Use, proposed model.Selection, request *chat.Re
 		}
 		admitted, err := rule.Ceiling.admits(request)
 		if err != nil {
-			return model.Selection{}, err
+			return flamemodel.Selection{}, err
 		}
 		if admitted {
 			return rule.Selection, nil

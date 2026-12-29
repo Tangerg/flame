@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/contract"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -22,15 +22,15 @@ type CompletedRun struct {
 	Compacted  bool      `json:"compacted"`
 }
 
-var completeMethod = contract.DeclareMethod(frame.NewTypedMethod[CompletedRun, struct{}], frame.MethodConfig{
+var completeMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[CompletedRun, struct{}], frame.MethodConfig{
 	Name: "flame.run-maintenance/complete.v2", Kind: frame.Command, Target: extension.ScopeInstallation,
 	Description: "Do the plugin's own work after a root Run completed. The user can already continue the conversation meanwhile.",
 })
 
 func CompleteMethod() (frame.TypedMethod[CompletedRun, struct{}], error) { return completeMethod() }
 
-var published = contract.DeclareCapability(contract.CapabilityConfig{
-	Reference: Reference, Composition: contract.Collection, Scope: extension.ScopeInstallation,
+var published = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{
+	Reference: Reference, Composition: plugincontract.Collection, Scope: extension.ScopeInstallation,
 }, completeMethod)
 
-func Contract() (*contract.Capability, error) { return published() }
+func Contract() (*plugincontract.Capability, error) { return published() }

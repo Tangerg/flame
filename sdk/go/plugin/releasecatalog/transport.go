@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/frame/runtime/distribution"
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/httpguard"
 )
 
@@ -91,7 +91,7 @@ func (d download) Read(buffer []byte) (int, error) {
 	return count, err
 }
 
-func (c Client) Download(ctx context.Context, source string, expected value.Digest, destination io.Writer) error {
+func (c Client) Download(ctx context.Context, source string, expected framevalue.Digest, destination io.Writer) error {
 	endpoint, err := httpsEndpoint(source)
 	if err != nil {
 		return err
@@ -102,7 +102,7 @@ func (c Client) Download(ctx context.Context, source string, expected value.Dige
 	}
 	defer body.Close()
 	limit := distribution.DefaultLimits().MaxArchiveBytes
-	hash := value.NewDigester()
+	hash := framevalue.NewDigester()
 	size, err := io.Copy(io.MultiWriter(destination, hash), io.LimitReader(body, limit+1))
 	if err != nil {
 		return err

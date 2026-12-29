@@ -10,7 +10,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"golang.org/x/mod/semver"
 )
 
@@ -27,9 +27,9 @@ type Entry struct {
 	LocalizedDescriptions map[string]string `json:"localizedDescriptions,omitempty"`
 	OS                    string            `json:"os,omitempty"`
 	Arch                  string            `json:"arch,omitempty"`
-	Digest                value.Digest      `json:"digest"`
+	Digest                framevalue.Digest `json:"digest"`
 	ArchiveURL            string            `json:"archiveUrl"`
-	ArchiveSHA256         value.Digest      `json:"archiveSha256"`
+	ArchiveSHA256         framevalue.Digest `json:"archiveSha256"`
 }
 
 type Index struct {

@@ -9,7 +9,7 @@ import (
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 const ToolsReference = "io.github.tangerg.flame/tools"
@@ -29,8 +29,8 @@ type ToolCall struct {
 // ToolCatalog is a backend's model Tools. Summary tells a model what the group
 // is for before it loads any of them.
 type ToolCatalog struct {
-	Summary string            `json:"summary,omitzero"`
-	Tools   []tool.Definition `json:"tools"`
+	Summary string                    `json:"summary,omitzero"`
+	Tools   []toolcontract.Definition `json:"tools"`
 }
 
 type ToolMethods struct {
@@ -64,16 +64,16 @@ func ToolsCapability() (frame.Capability, error) {
 // Tool is one model Tool a backend serves. A query changes nothing. A command
 // leaves a receipt, the only evidence of what an interrupted call did.
 type Tool struct {
-	binding tool.Binding
+	binding toolcontract.Binding
 	receipt commandReceipt
 }
 
 type commandReceipt struct {
 	method string
-	decode func([]byte) (tool.Result, error)
+	decode func([]byte) (toolcontract.Result, error)
 }
 
-func (t Tool) Definition() tool.Definition { return t.binding.Contract().Definition() }
+func (t Tool) Definition() toolcontract.Definition { return t.binding.Contract().Definition() }
 
 func (t Tool) command() bool { return t.receipt.decode != nil }
 
@@ -86,7 +86,7 @@ func (c *Commands) Tools(summary string, tools []Tool) (frame.Service, error) {
 		return frame.Service{}, err
 	}
 	server := toolServer{tools: make(map[string]Tool, len(tools)), commands: c}
-	catalog := ToolCatalog{Summary: summary, Tools: make([]tool.Definition, 0, len(tools))}
+	catalog := ToolCatalog{Summary: summary, Tools: make([]toolcontract.Definition, 0, len(tools))}
 	for _, served := range tools {
 		definition := served.Definition()
 		if err := definition.Validate(); err != nil {
@@ -128,26 +128,26 @@ func (s toolServer) call(ctx context.Context, id string, call ToolCall) (ToolRes
 	}
 	ctx, invocation, err := served.prepare(ctx, id, call)
 	if err != nil {
-		return servedResult(tool.Result{}, endedFailure(err))
+		return servedResult(toolcontract.Result{}, endedFailure(err))
 	}
 	if served.command() {
 		return s.callCommand(ctx, served, invocation)
 	}
 	result, err := served.binding.Call(ctx, invocation)
-	return servedResult(result, ToolFailure(tool.EffectSafe, err))
+	return servedResult(result, ToolFailure(toolcontract.EffectSafe, err))
 }
 
-func (s toolServer) callCommand(ctx context.Context, served Tool, invocation tool.Invocation) (ToolResult, error) {
+func (s toolServer) callCommand(ctx context.Context, served Tool, invocation toolcontract.Invocation) (ToolResult, error) {
 	input, err := framevalue.ParseJSON([]byte(invocation.Arguments()))
 	if err != nil {
-		return servedResult(tool.Result{}, endedFailure(err))
+		return servedResult(toolcontract.Result{}, endedFailure(err))
 	}
 	command, err := frame.NewCommandInvocation(string(invocation.IdempotencyKey()), served.receipt.method, input)
 	if err != nil {
-		return servedResult(tool.Result{}, endedFailure(err))
+		return servedResult(toolcontract.Result{}, endedFailure(err))
 	}
 	result, err := served.binding.Call(ctx, invocation)
-	if _, failed := tool.ClassifyFailure(err); err == nil || failed {
+	if _, failed := toolcontract.ClassifyFailure(err); err == nil || failed {
 		return servedResult(result, err)
 	}
 	reply, admitted, readErr := s.commands.end(ctx, command, err)
@@ -182,7 +182,7 @@ func (t Tool) ended(reply jsontext.Value, admitted bool, cause error) (*ToolResu
 	if admitted && len(reply) == 0 {
 		return nil, nil
 	}
-	var result tool.Result
+	var result toolcontract.Result
 	err := endedFailure(cause)
 	if admitted {
 		result, err = t.receipt.decode(reply)
@@ -190,27 +190,27 @@ func (t Tool) ended(reply jsontext.Value, admitted bool, cause error) (*ToolResu
 			err = t.binding.Contract().ValidateResult(result)
 		}
 	}
-	outcome, err := servedResult(result, ToolFailure(tool.EffectUnsafe, err))
+	outcome, err := servedResult(result, ToolFailure(toolcontract.EffectUnsafe, err))
 	if err != nil {
 		return nil, err
 	}
 	return &outcome, nil
 }
 
-func (t Tool) prepare(ctx context.Context, id string, call ToolCall) (context.Context, tool.Invocation, error) {
+func (t Tool) prepare(ctx context.Context, id string, call ToolCall) (context.Context, toolcontract.Invocation, error) {
 	ctx, err := WithExecution(ctx, call.Execution)
 	if err != nil {
-		return ctx, tool.Invocation{}, err
+		return ctx, toolcontract.Invocation{}, err
 	}
-	invocation, err := t.binding.Contract().Prepare(tool.Request{Name: call.Name, Arguments: string(call.Arguments)}, tool.Admission{IdempotencyKey: tool.IdempotencyKey(id)})
-	if rejection, public := tool.ClassifyInputRejection(err); public {
-		err = toolFailure(tool.FailureKindRejected, rejection.Message(), err)
+	invocation, err := t.binding.Contract().Prepare(toolcontract.Request{Name: call.Name, Arguments: string(call.Arguments)}, toolcontract.Admission{IdempotencyKey: toolcontract.IdempotencyKey(id)})
+	if rejection, public := toolcontract.ClassifyInputRejection(err); public {
+		err = toolFailure(toolcontract.FailureKindRejected, rejection.Message(), err)
 	}
 	return ctx, invocation, err
 }
 
-func servedResult(result tool.Result, err error) (ToolResult, error) {
-	if failure, definite := tool.ClassifyFailure(err); definite {
+func servedResult(result toolcontract.Result, err error) (ToolResult, error) {
+	if failure, definite := toolcontract.ClassifyFailure(err); definite {
 		return ToolResult{Output: failure.Output(), FailureKind: failure.Kind()}, nil
 	}
 	return ToolResult{Output: result.Output}, err

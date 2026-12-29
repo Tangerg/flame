@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"errors"
 	"fmt"
 
@@ -135,10 +135,10 @@ func projectTool(id acp.ToolCallID, tool *conversation.ToolCall, status acp.Tool
 		call.Name = acp.OptValue(tool.Name)
 	}
 	if len(tool.ArgumentsJSON) != 0 {
-		call.RawInput = acp.OptValue(json.RawMessage(tool.ArgumentsJSON))
+		call.RawInput = acp.OptValue(jsonv1.RawMessage(tool.ArgumentsJSON))
 	}
 	if len(tool.ResultJSON) != 0 {
-		call.RawOutput = acp.OptValue(json.RawMessage(tool.ResultJSON))
+		call.RawOutput = acp.OptValue(jsonv1.RawMessage(tool.ResultJSON))
 	}
 	if reply := tool.Reply(); reply != "" {
 		call.Content = []acp.ToolCallContent{textContent(reply)}

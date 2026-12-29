@@ -228,9 +228,9 @@ func (s *socketStream) SetWriteDeadline(deadline time.Time) error {
 	return nil
 }
 
-func (s *socketStream) grant(bytes int) {
+func (s *socketStream) grant(count int) {
 	s.mu.Lock()
-	s.window += bytes
+	s.window += count
 	s.mu.Unlock()
 	select {
 	case s.granted <- struct{}{}:

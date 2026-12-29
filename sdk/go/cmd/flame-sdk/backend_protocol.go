@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
@@ -72,7 +72,7 @@ func generateBackendProtocol(nodeReleasePath, directory string) error {
 		HostImport:       backend.HostImport,
 		ReceiptsExport:   backend.ReceiptsExport,
 		ToolsExport:      backend.ToolsExport,
-		FailedCode:       plugin.FailedCode,
+		FailedCode:       pluginsdk.FailedCode,
 		NameVariable:     process.NameVariable,
 		RootVariable:     process.RootVariable,
 		DataVariable:     process.DataVariable,

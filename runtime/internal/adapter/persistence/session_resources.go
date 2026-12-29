@@ -10,7 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 type ResourceRetirementStore struct{ db *database }
@@ -63,7 +63,7 @@ func (s *ResourceRetirementStore) pending(ctx context.Context, sessionID identit
 	})
 }
 
-func sessionResourceRetirementPending(ctx context.Context, connection sqlite.Executor, sessionID identity.SessionID) (bool, error) {
+func sessionResourceRetirementPending(ctx context.Context, connection framesqlite.Executor, sessionID identity.SessionID) (bool, error) {
 	var pending bool
 	err := connection.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM committed_session_resource_retirements WHERE session_id = ?)`, sessionID).Scan(&pending)
 	if err != nil {

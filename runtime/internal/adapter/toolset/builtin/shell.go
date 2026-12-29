@@ -15,23 +15,23 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/shell"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/content"
 )
 
-func validateShellArguments(s builtincontract.ShellArguments) error {
+func validateShellArguments(s builtin.ShellArguments) error {
 	if s.Command == "" {
-		return fmt.Errorf("%s: command is required", builtincontract.Shell)
+		return fmt.Errorf("%s: command is required", builtin.Shell)
 	}
 	if strings.TrimSpace(s.Description) == "" {
-		return fmt.Errorf("%s: description is required", builtincontract.Shell)
+		return fmt.Errorf("%s: description is required", builtin.Shell)
 	}
 	if strings.TrimSpace(s.Description) != s.Description {
-		return fmt.Errorf("%s: description must not have surrounding whitespace", builtincontract.Shell)
+		return fmt.Errorf("%s: description must not have surrounding whitespace", builtin.Shell)
 	}
 	if s.RunInBackground && s.AutoBackgroundAfterSeconds != nil {
-		return fmt.Errorf("%s: auto_background_after_seconds cannot be used when run_in_background=true", builtincontract.Shell)
+		return fmt.Errorf("%s: auto_background_after_seconds cannot be used when run_in_background=true", builtin.Shell)
 	}
 	return nil
 }
@@ -45,10 +45,10 @@ type shellOutputArgs struct {
 
 func (s shellOutputArgs) validate() error {
 	if s.ShellID == "" {
-		return fmt.Errorf("%s: shell_id is required", builtincontract.ReadShellOutput)
+		return fmt.Errorf("%s: shell_id is required", builtin.ReadShellOutput)
 	}
 	if !s.Wait && s.TimeoutMillis != nil {
-		return fmt.Errorf("%s: timeout_millis requires wait=true", builtincontract.ReadShellOutput)
+		return fmt.Errorf("%s: timeout_millis requires wait=true", builtin.ReadShellOutput)
 	}
 	return nil
 }
@@ -70,27 +70,27 @@ type commandTools struct {
 
 func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	if shells == nil {
-		return nil, fmt.Errorf("%s: shells is nil", builtincontract.Shell)
+		return nil, fmt.Errorf("%s: shells is nil", builtin.Shell)
 	}
 	t := &commandTools{shells: shells}
 
-	shellTool, err := toolcontract.NewFunc[builtincontract.ShellArguments, string](
+	shellTool, err := toolcontract.NewFunc[builtin.ShellArguments, string](
 		toolcontract.FuncConfig{
-			Name: string(builtincontract.Shell),
+			Name: string(builtin.Shell),
 			Description: "Run a shell command in the workspace and return its output, exit code and duration.\n\n" +
 				"Use shell for builds, tests, git, package managers and other programs. Read and search files with read, glob and grep rather than cat, head, tail, find, grep, sed or awk, and change files with edit or apply_patch rather than shell redirection.\n\n" +
 				"Each call starts a fresh shell in the workspace, so cd, variables and shell options do not carry over to the next call; chain dependent steps with && in one command. " +
 				"Output comes back in 256 KiB pages: while has_more_output is true, continue with read_shell_output using shell_id and next_offset, even after the command exits. A command that writes more than 8 MiB of output is stopped.\n\n" +
-				fmt.Sprintf("A command still running after auto_background_after_seconds (default %d) moves to the background and returns its shell_id; follow it with read_shell_output or end it with stop_shell. Set run_in_background to start servers and watchers in the background right away.", builtincontract.ShellAutoBackgroundSeconds),
+				fmt.Sprintf("A command still running after auto_background_after_seconds (default %d) moves to the background and returns its shell_id; follow it with read_shell_output or end it with stop_shell. Set run_in_background to start servers and watchers in the background right away.", builtin.ShellAutoBackgroundSeconds),
 		},
 		t.run,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("%s: build shell tool: %w", builtincontract.Shell, err)
+		return nil, fmt.Errorf("%s: build shell tool: %w", builtin.Shell, err)
 	}
 	outputTool, err := toolcontract.NewFunc[shellOutputArgs, string](
 		toolcontract.FuncConfig{
-			Name: string(builtincontract.ReadShellOutput), Effect: toolcontract.EffectSafe,
+			Name: string(builtin.ReadShellOutput), Effect: toolcontract.EffectSafe,
 			Description: "Read output from a command started with shell, one page at a time.\n\n" +
 				"Start at offset 0, or at the next_offset of the previous page, and continue while has_more_output is true. Set wait to block until the command exits instead of polling, bounded by timeout_millis. " +
 				"Call release_shell once a finished command's output is no longer needed.",
@@ -98,35 +98,35 @@ func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 		t.output,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("%s: build read_shell_output tool: %w", builtincontract.Shell, err)
+		return nil, fmt.Errorf("%s: build read_shell_output tool: %w", builtin.Shell, err)
 	}
 	killTool, err := toolcontract.NewFunc[shellIDArgs, string](
 		toolcontract.FuncConfig{
-			Name:        string(builtincontract.StopShell),
+			Name:        string(builtin.StopShell),
 			Description: "Stop a running background command started with shell.",
 		},
 		t.stop,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("%s: build stop_shell tool: %w", builtincontract.Shell, err)
+		return nil, fmt.Errorf("%s: build stop_shell tool: %w", builtin.Shell, err)
 	}
 	releaseTool, err := toolcontract.NewFunc[shellIDArgs, string](toolcontract.FuncConfig{
-		Name:        string(builtincontract.ReleaseShell),
+		Name:        string(builtin.ReleaseShell),
 		Description: "Discard the saved output of a finished shell command when you no longer need it.",
 	}, t.release)
 	if err != nil {
-		return nil, fmt.Errorf("%s: build release_shell tool: %w", builtincontract.ReleaseShell, err)
+		return nil, fmt.Errorf("%s: build release_shell tool: %w", builtin.ReleaseShell, err)
 	}
 	return []toolcontract.Tool{shellTool, outputTool, killTool, releaseTool}, nil
 }
 
-func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments) (string, error) {
+func (c *commandTools) run(ctx context.Context, a builtin.ShellArguments) (string, error) {
 	if err := validateShellArguments(a); err != nil {
 		return "", err
 	}
 	scope := executionctx.Scope(ctx)
 	if scope.Directory().Empty() {
-		return "", fmt.Errorf("%s: no attached Run workspace", builtincontract.Shell)
+		return "", fmt.Errorf("%s: no attached Run workspace", builtin.Shell)
 	}
 	runID, item := executionctx.RunID(ctx), executionctx.ToolItem(ctx)
 	if runID.IsZero() || item.IsZero() {
@@ -140,7 +140,7 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	if a.RunInBackground {
 		return shellPage(c.shells.Retain(sh))
 	}
-	after := builtincontract.ShellAutoBackgroundSeconds
+	after := builtin.ShellAutoBackgroundSeconds
 	if a.AutoBackgroundAfterSeconds != nil {
 		after = *a.AutoBackgroundAfterSeconds
 	}

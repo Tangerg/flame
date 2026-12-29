@@ -11,12 +11,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	otelagent "github.com/Tangerg/scope/otel/agent"
 	"github.com/samber/lo"
@@ -67,8 +67,8 @@ func (i *InteractionExecutor) StageRoot(
 	if err != nil {
 		return runs.ExecutorRef{}, err
 	}
-	messages := slices.Concat([]corechat.Message{start.SystemMessage()}, start.Conversation)
-	if err := deployments.toolGroups[domaintool.GroupRoot].manifest.RebindDisclosures(messages); err != nil {
+	messages := slices.Concat([]chat.Message{start.SystemMessage()}, start.Conversation)
+	if err := deployments.toolGroups[tool.GroupRoot].manifest.RebindDisclosures(messages); err != nil {
 		return runs.ExecutorRef{}, fmt.Errorf("execution: Interaction: %w", err)
 	}
 	input, err := scoperun.EncodePayload(interaction.Input{
@@ -148,7 +148,7 @@ func (i *InteractionExecutor) restoreInteraction(ctx context.Context, ref runs.E
 func restorationError(err error) error {
 	_, disconnected := errors.AsType[*mcpserver.NotConnectedError](err)
 	switch {
-	case errors.Is(err, plugin.ErrStale), errors.Is(err, domaintool.ErrWithdrawn):
+	case errors.Is(err, plugin.ErrStale), errors.Is(err, tool.ErrWithdrawn):
 		return fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
 	case errors.Is(err, plugin.ErrUnavailable), disconnected:
 		return fmt.Errorf("%w: %w", runs.ErrOriginalSourcePending, err)
@@ -159,17 +159,17 @@ func restorationError(err error) error {
 
 func (i *InteractionExecutor) interactionConfiguration(
 	session *interactionSession,
-	group domaintool.Group,
+	group tool.Group,
 	toolAuthority string,
 	depth uint32,
 ) ([]byte, error) {
 	configuration, err := scoperun.EncodePayload(struct {
 		Provider        string                 `json:"provider"`
 		Model           string                 `json:"model"`
-		Group           domaintool.Group       `json:"group"`
+		Group           tool.Group             `json:"group"`
 		ToolAuthority   string                 `json:"toolAuthority,omitempty"`
 		Depth           uint32                 `json:"depth"`
-		DelegateOptions corechat.Options       `json:"delegateOptions"`
+		DelegateOptions chat.Options           `json:"delegateOptions"`
 		Instructions    string                 `json:"instructions"`
 		Composition     interactionComposition `json:"composition"`
 	}{
@@ -184,7 +184,7 @@ func (i *InteractionExecutor) interactionConfiguration(
 	return configuration.JSON(), nil
 }
 
-func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Manifest, observed map[domaintool.Identity]*observedInteractionTool) ([]byte, error) {
+func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Manifest, observed map[tool.Identity]*observedInteractionTool) ([]byte, error) {
 	visible, err := toolConfigurations(manifest.Visible, observed)
 	if err != nil {
 		return nil, err
@@ -213,10 +213,10 @@ func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Mani
 
 type toolConfiguration struct {
 	Definition toolcontract.Definition `json:"definition"`
-	Identity   domaintool.Identity     `json:"identity"`
+	Identity   tool.Identity           `json:"identity"`
 }
 
-func toolConfigurations(tools []toolcontract.Tool, observed map[domaintool.Identity]*observedInteractionTool) ([]toolConfiguration, error) {
+func toolConfigurations(tools []toolcontract.Tool, observed map[tool.Identity]*observedInteractionTool) ([]toolConfiguration, error) {
 	configurations := make([]toolConfiguration, 0, len(tools))
 	for _, executable := range tools {
 		identity, err := toolset.Identify(executable)

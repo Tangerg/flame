@@ -13,7 +13,7 @@ import (
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/invocation"
+	coreinvocation "github.com/Tangerg/scope/core/invocation"
 )
 
 const (
@@ -32,7 +32,7 @@ func TestLaterStopOfARunningChildJoinsTheFirst(t *testing.T) {
 		<-ctx.Done()
 		close(modelCanceled)
 		<-modelReturn
-		return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
+		return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: ctx.Err()}
 	})
 	host, api, _ := openProtocolRuntime(t, model)
 	defer releaseModel()
@@ -79,7 +79,7 @@ func TestChildCancellationWaitsForAPauseThatIsStillSettling(t *testing.T) {
 				Arguments: `{"questions":[{"question":"Keep the child running?"}]}`,
 			}), nil
 		case <-ctx.Done():
-			return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
+			return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: ctx.Err()}
 		}
 	})
 	stores, parked, releasePark := holdCommitReply(t, home, parkCommit)
@@ -131,7 +131,7 @@ func cancelableActiveChildModel(entered chan<- struct{}) chat.Model {
 	return activeChildCancellationModel(func(ctx context.Context) (*chat.Response, error) {
 		close(entered)
 		<-ctx.Done()
-		return nil, &invocation.Failure{Kind: invocation.FailureNotExecuted, Cause: ctx.Err()}
+		return nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: ctx.Err()}
 	})
 }
 

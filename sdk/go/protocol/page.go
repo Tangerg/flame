@@ -1,8 +1,8 @@
 package protocol
 
-import flameidentity "github.com/Tangerg/flame/sdk/go/identity"
+import "github.com/Tangerg/flame/sdk/go/identity"
 
-const MaximumPaginationCursorCharacters = flameidentity.MaximumCursorCharacters
+const MaximumPaginationCursorCharacters = identity.MaximumCursorCharacters
 
 type PageQuery struct {
 	Limit  *int   `json:"limit,omitzero"`

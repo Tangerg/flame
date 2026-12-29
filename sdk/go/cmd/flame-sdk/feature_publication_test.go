@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -54,7 +54,7 @@ func TestFeatureDescriptorCannotBecomeAnArtifact(t *testing.T) {
 
 func publicationDescriptor(t *testing.T) framevalue.JSON {
 	t.Helper()
-	capability, err := plugin.ModelSelectionContract()
+	capability, err := pluginsdk.ModelSelectionContract()
 	if err != nil {
 		t.Fatal(err)
 	}

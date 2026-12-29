@@ -16,15 +16,15 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 // openHooks prepares the production unit in this process and returns its
 // contribution.
-func openHooks(t *testing.T, path string) (sqlite.Database, frame.Service, func()) {
+func openHooks(t *testing.T, path string) (framesqlite.Database, frame.Service, func()) {
 	t.Helper()
-	db, err := sqlite.OpenSchema(t.Context(), path, []string{pluginstorage.CommandsSchema})
+	db, err := framesqlite.OpenSchema(t.Context(), path, []string{pluginstorage.CommandsSchema})
 	if err != nil {
 		t.Fatal(err)
 	}

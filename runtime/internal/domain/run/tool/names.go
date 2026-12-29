@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"regexp"
 
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 )
 
 const modelNameDigestBytes = 8
@@ -27,7 +27,7 @@ func Names(catalog []Ref) map[Ref]string {
 		}
 	}
 	for ref, name := range names {
-		if ref.source.kind != BuiltInKind && (claims[name] > 1 || builtincontract.Name(name).Valid() || reservedModelSuffix.MatchString(name)) {
+		if ref.source.kind != BuiltInKind && (claims[name] > 1 || builtin.Name(name).Valid() || reservedModelSuffix.MatchString(name)) {
 			names[ref] = ref.qualifiedModelName()
 		}
 	}

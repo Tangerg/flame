@@ -11,13 +11,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
 var (
-	runCapabilities = sqljson.New[rundomain.Capabilities]("capabilities")
-	runGeneration   = sqljson.New[rundomain.Generation]("generation")
+	runCapabilities = sqljson.New[run.Capabilities]("capabilities")
+	runGeneration   = sqljson.New[run.Generation]("generation")
 	runEnding       = sqljson.New[runEndingRow]("ending").OrNull()
 	retiredEnding   = sqljson.New[runEndingRow]("retired_ending").OrNull()
 )
@@ -32,42 +32,42 @@ type runEndingRow struct {
 }
 
 type runProblemRow struct {
-	Kind              rundomain.FailureKind `json:"kind"`
-	Detail            string                `json:"detail,omitempty"`
-	RetryAfterSeconds int                   `json:"retryAfterSeconds,omitzero"`
+	Kind              run.FailureKind `json:"kind"`
+	Detail            string          `json:"detail,omitempty"`
+	RetryAfterSeconds int             `json:"retryAfterSeconds,omitzero"`
 }
 
 type runLossEvidenceRow struct {
-	Reason rundomain.LossReason `json:"reason"`
-	Detail string               `json:"detail,omitempty"`
+	Reason run.LossReason `json:"reason"`
+	Detail string         `json:"detail,omitempty"`
 }
 
-func newRunEndingRow(ending rundomain.Ending) runEndingRow {
+func newRunEndingRow(ending run.Ending) runEndingRow {
 	row := runEndingRow{Outcome: ending.Outcome()}
 	switch ending := ending.(type) {
-	case rundomain.Canceled:
+	case run.Canceled:
 		row.Detail = ending.Detail
-	case rundomain.Failed:
+	case run.Failed:
 		row.Failure = &runProblemRow{
 			Kind: ending.Failure.Kind, Detail: ending.Failure.Detail,
 			RetryAfterSeconds: ending.Failure.RetryAfterSeconds(),
 		}
-	case rundomain.Lost:
+	case run.Lost:
 		row.Loss = &runLossEvidenceRow{Reason: ending.Loss.Reason, Detail: ending.Loss.Detail}
 	}
 	return row
 }
 
-func (r runEndingRow) ending() (rundomain.Ending, error) {
+func (r runEndingRow) ending() (run.Ending, error) {
 	evidence := runEndingRow{Outcome: r.Outcome}
-	var ending rundomain.Ending
+	var ending run.Ending
 	switch r.Outcome {
 	case runoutcome.Completed:
-		ending = rundomain.Completed{}
+		ending = run.Completed{}
 	case runoutcome.TimedOut:
-		ending = rundomain.TimedOut{}
+		ending = run.TimedOut{}
 	case runoutcome.Canceled:
-		evidence.Detail, ending = r.Detail, rundomain.Canceled{Detail: r.Detail}
+		evidence.Detail, ending = r.Detail, run.Canceled{Detail: r.Detail}
 	case runoutcome.Failed:
 		if r.Failure == nil {
 			return nil, errors.New("a failed Run stores no failure")
@@ -76,12 +76,12 @@ func (r runEndingRow) ending() (rundomain.Ending, error) {
 		if err != nil {
 			return nil, err
 		}
-		evidence.Failure, ending = r.Failure, rundomain.Failed{Failure: failure}
+		evidence.Failure, ending = r.Failure, run.Failed{Failure: failure}
 	case runoutcome.Lost:
 		if r.Loss == nil {
 			return nil, errors.New("a lost Run stores no loss")
 		}
-		evidence.Loss, ending = r.Loss, rundomain.Lost{Loss: rundomain.Loss{Reason: r.Loss.Reason, Detail: r.Loss.Detail}}
+		evidence.Loss, ending = r.Loss, run.Lost{Loss: run.Loss{Reason: r.Loss.Reason, Detail: r.Loss.Detail}}
 	default:
 		return nil, fmt.Errorf("unknown outcome %q", r.Outcome)
 	}
@@ -100,22 +100,22 @@ const (
 	allowMissingPendingSet
 )
 
-func (p pendingReadPolicy) check(id identity.RunID, state rundomain.State, hasPending bool) error {
-	if p == requirePendingSet && state == rundomain.Waiting && !hasPending {
+func (p pendingReadPolicy) check(id identity.RunID, state run.State, hasPending bool) error {
+	if p == requirePendingSet && state == run.Waiting && !hasPending {
 		return fmt.Errorf("run %q is waiting with no root-owned Pending set", id)
 	}
 	return nil
 }
 
-func scanRun(row scanRow) (rundomain.Run, error) {
+func scanRun(row scanRow) (run.Run, error) {
 	return scanRunRow(row, requirePendingSet)
 }
 
-func scanRunForRecovery(row scanRow) (rundomain.Run, error) {
+func scanRunForRecovery(row scanRow) (run.Run, error) {
 	return scanRunRow(row, allowMissingPendingSet)
 }
 
-func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (rundomain.Run, error) {
+func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (run.Run, error) {
 	var r runRow
 	columns := []any{
 		&r.ID, &r.SessionID,
@@ -127,18 +127,18 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy, extra ...any) (run
 		&r.MessageMark, &r.CreatedAt, &r.FinishedAt, &r.UpdatedAt, &r.HasPending,
 	}
 	if err := row.Scan(append(columns, extra...)...); err != nil {
-		return rundomain.Run{}, fmt.Errorf("read run %q: %w", r.ID, err)
+		return run.Run{}, fmt.Errorf("read run %q: %w", r.ID, err)
 	}
 	snapshot, err := r.snapshot()
 	if err != nil {
-		return rundomain.Run{}, err
+		return run.Run{}, err
 	}
-	value, err := rundomain.Restore(snapshot)
+	value, err := run.Restore(snapshot)
 	if err != nil {
-		return rundomain.Run{}, fmt.Errorf("run %q: %w", r.ID, err)
+		return run.Run{}, fmt.Errorf("run %q: %w", r.ID, err)
 	}
 	if err := pendingPolicy.check(value.ID(), value.State(), r.HasPending); err != nil {
-		return rundomain.Run{}, err
+		return run.Run{}, err
 	}
 	return value, nil
 }
@@ -157,9 +157,9 @@ type runRow struct {
 	GoalIncarnationID string
 	Ending            *runEndingRow `json:",omitzero"`
 	ActiveDurationNS  int64
-	Capabilities      rundomain.Capabilities
+	Capabilities      run.Capabilities
 	MaxModelCalls     int64
-	Generation        rundomain.Generation
+	Generation        run.Generation
 	MessageMark       sql.NullInt64
 	CreatedAt         int64
 	FinishedAt        int64
@@ -167,7 +167,7 @@ type runRow struct {
 	HasPending        bool
 }
 
-func newTerminalRunRow(value rundomain.Run) (runRow, error) {
+func newTerminalRunRow(value run.Run) (runRow, error) {
 	ending, finished := value.Ending()
 	if !finished {
 		return runRow{}, fmt.Errorf("sqlite: restore run %q: state is %s, want terminal", value.ID(), value.State())
@@ -185,24 +185,24 @@ func newTerminalRunRow(value rundomain.Run) (runRow, error) {
 	}, nil
 }
 
-func (r runRow) snapshot() (rundomain.Snapshot, error) {
-	lineage, err := rundomain.NewLineage(r.SpawnedByItemID, r.ParentRunID, r.RootRunID)
+func (r runRow) snapshot() (run.Snapshot, error) {
+	lineage, err := run.NewLineage(r.SpawnedByItemID, r.ParentRunID, r.RootRunID)
 	if err != nil {
-		return rundomain.Snapshot{}, fmt.Errorf("run %q: %w", r.ID, err)
+		return run.Snapshot{}, fmt.Errorf("run %q: %w", r.ID, err)
 	}
 	selection, err := flamemodel.NewWithReasoningEffort(r.Provider, r.Model, r.ReasoningEffort)
 	if err != nil {
-		return rundomain.Snapshot{}, fmt.Errorf("decode run %q model selection: %w", r.ID, err)
+		return run.Snapshot{}, fmt.Errorf("decode run %q model selection: %w", r.ID, err)
 	}
 	goalIncarnationID, _, err := goalref.ParseOptionalIncarnation(r.GoalIncarnationID)
 	if err != nil {
-		return rundomain.Snapshot{}, fmt.Errorf("decode run %q goal incarnation: %w", r.ID, err)
+		return run.Snapshot{}, fmt.Errorf("decode run %q goal incarnation: %w", r.ID, err)
 	}
 	lifecycle, err := r.lifecycle()
 	if err != nil {
-		return rundomain.Snapshot{}, fmt.Errorf("decode run %q lifecycle: %w", r.ID, err)
+		return run.Snapshot{}, fmt.Errorf("decode run %q lifecycle: %w", r.ID, err)
 	}
-	return rundomain.Snapshot{
+	return run.Snapshot{
 		SessionID: r.SessionID, ID: r.ID, Lineage: lineage, ModelSelection: selection,
 		GoalIncarnationID: goalIncarnationID, Lifecycle: lifecycle,
 		ActiveDuration: time.Duration(r.ActiveDurationNS), Capabilities: r.Capabilities,
@@ -211,7 +211,7 @@ func (r runRow) snapshot() (rundomain.Snapshot, error) {
 	}, nil
 }
 
-func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
+func (r runRow) lifecycle() (run.Lifecycle, error) {
 	if r.Ending != nil {
 		if !r.ActiveSegmentID.IsZero() {
 			return nil, errors.New("a terminal Run stores an active Segment")
@@ -220,7 +220,7 @@ func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
 		if err != nil {
 			return nil, fmt.Errorf("decode ending: %w", err)
 		}
-		return rundomain.Termination{
+		return run.Termination{
 			Ending:     ending,
 			FinishedAt: time.Unix(0, r.FinishedAt).UTC(), MessageMark: decodeMessageMark(r.MessageMark),
 		}, nil
@@ -229,30 +229,30 @@ func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
 		return nil, errors.New("an open Run stores terminal facts")
 	}
 	if !r.ActiveSegmentID.IsZero() {
-		return rundomain.ActiveSegment{ID: r.ActiveSegmentID}, nil
+		return run.ActiveSegment{ID: r.ActiveSegmentID}, nil
 	}
-	return rundomain.Parked{}, nil
+	return run.Parked{}, nil
 }
 
-func (r runProblemRow) failure() (rundomain.Failure, error) {
+func (r runProblemRow) failure() (run.Failure, error) {
 	if !r.Kind.Valid() {
-		return rundomain.Failure{}, fmt.Errorf("unknown run failure kind %q", r.Kind)
+		return run.Failure{}, fmt.Errorf("unknown run failure kind %q", r.Kind)
 	}
-	retryAfter, err := rundomain.RetryAfterFromSeconds(r.RetryAfterSeconds)
+	retryAfter, err := run.RetryAfterFromSeconds(r.RetryAfterSeconds)
 	if err != nil {
-		return rundomain.Failure{}, fmt.Errorf("decode run failure: %w", err)
+		return run.Failure{}, fmt.Errorf("decode run failure: %w", err)
 	}
-	return rundomain.Failure{Kind: r.Kind, Detail: r.Detail, RetryAfter: retryAfter}, nil
+	return run.Failure{Kind: r.Kind, Detail: r.Detail, RetryAfter: retryAfter}, nil
 }
 
-func messageMarkValue(mark rundomain.MessageMark) sql.NullInt64 {
+func messageMarkValue(mark run.MessageMark) sql.NullInt64 {
 	count, known := mark.Count()
 	return sql.NullInt64{Int64: int64(count), Valid: known}
 }
 
-func decodeMessageMark(value sql.NullInt64) rundomain.MessageMark {
+func decodeMessageMark(value sql.NullInt64) run.MessageMark {
 	if !value.Valid {
-		return rundomain.UnknownMessageMark()
+		return run.UnknownMessageMark()
 	}
-	return rundomain.MessageMarkAt(int(value.Int64))
+	return run.MessageMarkAt(int(value.Int64))
 }

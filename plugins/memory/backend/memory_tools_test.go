@@ -19,7 +19,7 @@ import (
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func callMemoryModelTool(t *testing.T, b memoryBackend, project, id, name string, input any) (pluginsdk.ToolResult, framevalue.JSON) {
@@ -75,10 +75,10 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 		}
 		id := fmt.Sprintf("unsafe-delete-%v", revision)
 		result, input := callMemoryModelTool(t, owner, project, id, deleteMemoryTool, item)
-		if tool.FailureKind(result.FailureKind) != tool.FailureKindRejected {
+		if toolcontract.FailureKind(result.FailureKind) != toolcontract.FailureKindRejected {
 			t.Fatalf("delete without an exact revision (%v): %+v", revision, result)
 		}
-		if receipt, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], id, deleteMemoryTool, input); err != nil || receipt == nil || receipt.FailureKind != tool.FailureKindFailed {
+		if receipt, err := pluginsdk.ReadToolReceipt(t.Context(), owner.exports[backend.ToolsExport], id, deleteMemoryTool, input); err != nil || receipt == nil || receipt.FailureKind != toolcontract.FailureKindFailed {
 			t.Fatalf("invalid deletion reached the command store: %+v, %v", receipt, err)
 		}
 	}
@@ -93,7 +93,7 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	}
 	stale, staleInput := callMemoryModelTool(t, owner, project, "stale", updateMemoryTool, updateMemoryArgs{Item: memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: updated.Revision}, Content: new("stale replacement")})
 	_, staleErr := stale.ToolOutcome()
-	if failure, ok := tool.ClassifyFailure(staleErr); !ok || failure.Kind() != tool.FailureKindRejected {
+	if failure, ok := toolcontract.ClassifyFailure(staleErr); !ok || failure.Kind() != toolcontract.FailureKindRejected {
 		t.Fatalf("stale model correction must be rejected before execution: %v", staleErr)
 	}
 	listed, _ := callMemoryModelTool(t, owner, project, "list", listMemoriesTool, listMemoryArgs{Scope: agentmemory.ScopeProject})
@@ -224,7 +224,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 		{tool: reviewMemoryTool, input: reviewMemoryArgs{Item: item, Decision: agentmemory.ReviewReject}},
 	} {
 		result, _ := callMemoryModelTool(t, owner, project, "foreign-"+attempt.tool, attempt.tool, attempt.input)
-		if tool.FailureKind(result.FailureKind) != tool.FailureKindRejected {
+		if toolcontract.FailureKind(result.FailureKind) != toolcontract.FailureKindRejected {
 			t.Fatalf("%s escaped its captured project", attempt.tool)
 		}
 	}

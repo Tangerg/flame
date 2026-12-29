@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
-	"github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
+	builtinadapter "github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -31,18 +31,18 @@ type BuildConfig struct {
 	PlanAvailable     func(context.Context) (bool, error)
 	ProposalAvailable func(context.Context) (bool, error)
 	ResolveScript     ScriptResolver
-	Plan              builtin.PlanUseCases
-	PlanMode          builtin.PlanModePolicy
-	ToolResults       builtin.ToolResultStore
-	SkillUsage        builtin.SkillUsageRecorder
-	SkillProposals    builtin.SkillProposalSubmitter
-	GoalReader        builtin.GoalReader
-	GoalReporter      builtin.GoalOutcomeReporter
+	Plan              builtinadapter.PlanUseCases
+	PlanMode          builtinadapter.PlanModePolicy
+	ToolResults       builtinadapter.ToolResultStore
+	SkillUsage        builtinadapter.SkillUsageRecorder
+	SkillProposals    builtinadapter.SkillProposalSubmitter
+	GoalReader        builtinadapter.GoalReader
+	GoalReporter      builtinadapter.GoalOutcomeReporter
 
 	DisabledTools func(context.Context) (map[tool.Ref]bool, error)
 	// ReleaseTools and ServerTools list what a source offers while it still is
 	// that release or that connection.
-	ReleaseTools func(context.Context, plugin.Dependency) ([]backend.Tool, error)
+	ReleaseTools func(context.Context, plugin.Dependency) ([]backendadapter.Tool, error)
 	ServerTools  func(context.Context, mcpserver.Name, framevalue.Digest) ([]mcp.Tool, error)
 
 	SandboxShell         bool
@@ -51,7 +51,7 @@ type BuildConfig struct {
 	ShellEnvironment     []string
 	ShellBackend         string
 	ShellChanges         func(string)
-	Files                workspace.FileBrowser
+	Files                workspaceadapter.FileBrowser
 
 	CodingWorkspaceTools bool
 }
@@ -89,34 +89,34 @@ func Build(config BuildConfig) (_ Built, err error) {
 	}()
 	var shellTools []toolcontract.Tool
 	if config.ShellProgram != "" {
-		shellTools, err = builtin.BuildShell(shells)
+		shellTools, err = builtinadapter.BuildShell(shells)
 		if err != nil {
 			return Built{}, fmt.Errorf("toolset: build shell tools: %w", err)
 		}
 	}
 
-	askUserTool, err := builtin.NewAskUser()
+	askUserTool, err := builtinadapter.NewAskUser()
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build ask_user: %w", err)
 	}
 
-	planFamily, err := builtin.BuildPlan(config.PlanMode, config.Plan)
+	planFamily, err := builtinadapter.BuildPlan(config.PlanMode, config.Plan)
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build Plan family: %w", err)
 	}
-	toolResultTool, err := builtin.NewToolResultReader(config.ToolResults)
+	toolResultTool, err := builtinadapter.NewToolResultReader(config.ToolResults)
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build read_tool_result: %w", err)
 	}
-	goalGetTool, err := builtin.NewGet(config.GoalReader)
+	goalGetTool, err := builtinadapter.NewGet(config.GoalReader)
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build get_goal: %w", err)
 	}
-	goalReportTool, err := builtin.NewReport(config.GoalReporter)
+	goalReportTool, err := builtinadapter.NewReport(config.GoalReporter)
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build report_goal_outcome: %w", err)
 	}
-	proposeSkillTool, err := builtin.NewProposal(config.SkillProposals)
+	proposeSkillTool, err := builtinadapter.NewProposal(config.SkillProposals)
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build propose_skill: %w", err)
 	}

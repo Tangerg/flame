@@ -4,9 +4,9 @@ import (
 	"errors"
 	"flag"
 
-	"github.com/Tangerg/flame/sdk/go/plugin/contract"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/frame/sdk/go/contractgen"
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func runFeature(args []string) error {
@@ -30,12 +30,12 @@ func runFeature(args []string) error {
 }
 
 func decodeFeature(data []byte) (contractgen.Publication, error) {
-	capability, err := contract.ParseCapability(data)
+	capability, err := plugincontract.ParseCapability(data)
 	if err != nil {
 		return contractgen.Publication{}, err
 	}
 	descriptor := capability.Descriptor()
-	encoded, err := value.EncodeJSON(descriptor)
+	encoded, err := framevalue.EncodeJSON(descriptor)
 	if err != nil {
 		return contractgen.Publication{}, err
 	}

@@ -5,19 +5,19 @@ import (
 	"fmt"
 	"slices"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 // The Session claim holds this partition fixed from executor preparation through the durable commit.
 type waitingCancellationTree struct {
-	root, target           rundomain.Run
-	parkedRuns             []rundomain.Run
+	root, target           run.Run
+	parkedRuns             []run.Run
 	pending                Pending
-	targetSubtree          []rundomain.Run
+	targetSubtree          []run.Run
 	canceledMembers        map[string]identity.RunID
-	survivingRuns          map[identity.RunID]rundomain.Run
+	survivingRuns          map[identity.RunID]run.Run
 	survivingContinuations []Continuation
 	survivingInterrupts    []OpenInterrupt
 }
@@ -37,7 +37,7 @@ func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID 
 		return waitingCancellationPlan{}, err
 	}
 	target, found := runByID(values, runID)
-	if !found || target.State() != rundomain.Waiting {
+	if !found || target.State() != run.Waiting {
 		return waitingCancellationPlan{}, errRunMoved
 	}
 	rootID := target.Lineage().RootRunID()
@@ -58,7 +58,7 @@ func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID 
 	return plan, nil
 }
 
-func partitionWaitingCancellation(targetID identity.RunID, values []rundomain.Run, pending Pending) (waitingCancellationPlan, error) {
+func partitionWaitingCancellation(targetID identity.RunID, values []run.Run, pending Pending) (waitingCancellationPlan, error) {
 	pending = pending.Clone()
 	topology, active, err := pending.parkedTree(values)
 	if err != nil {

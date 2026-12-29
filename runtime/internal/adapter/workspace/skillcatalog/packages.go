@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	domainskills "github.com/Tangerg/flame/runtime/internal/domain/skills"
+	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/skilldocument"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	skillspec "github.com/Tangerg/scope/skills"
@@ -78,8 +78,8 @@ func (s *packageSkillSource) OpenResource(ctx context.Context, name, resource st
 	if err != nil {
 		return nil, err
 	}
-	if len(content) > domainskills.MaxSkillResourceBytes {
-		return nil, domainskills.ErrResourceTooLarge
+	if len(content) > skills.MaxSkillResourceBytes {
+		return nil, skills.ErrResourceTooLarge
 	}
 	return &skillResourceBytes{Reader: bytes.NewReader(content), name: resource}, nil
 }

@@ -5,7 +5,7 @@ import (
 	"maps"
 	"time"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
@@ -21,12 +21,12 @@ func (p waitingCancellationPlan) cancellation(
 	state := waitingSubtreeCancellationState{
 		partition:     p.waitingCancellationTree,
 		Checkpoint:    prepared.Checkpoint,
-		TerminalRuns:  make([]rundomain.Replacement, 0, len(p.targetSubtree)),
+		TerminalRuns:  make([]run.Replacement, 0, len(p.targetSubtree)),
 		TerminalItems: make([]transcript.Replacement, 0, len(p.withdrawn)+len(p.canceledTools)),
 	}
 	for _, member := range p.targetSubtree {
-		change, err := member.Replace().Terminate(rundomain.Termination{
-			Ending: rundomain.Canceled{Detail: reason}, FinishedAt: finishedAt,
+		change, err := member.Replace().Terminate(run.Termination{
+			Ending: run.Canceled{Detail: reason}, FinishedAt: finishedAt,
 		})
 		if err != nil {
 			return waitingSubtreeCancellationState{}, fmt.Errorf("runs: cancel waiting Run %q: %w", member.ID(), err)

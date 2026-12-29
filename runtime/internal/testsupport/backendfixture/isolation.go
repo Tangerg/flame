@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
-	pluginprocess "github.com/Tangerg/flame/sdk/go/plugin/process"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -70,7 +70,7 @@ func ServeIsolation(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	db, err := framesqlite.OpenSchema(ctx, filepath.Join(os.Getenv(pluginprocess.DataVariable), "isolation.db"), []string{
+	db, err := framesqlite.OpenSchema(ctx, filepath.Join(os.Getenv(process.DataVariable), "isolation.db"), []string{
 		pluginstorage.CommandsSchema,
 		`CREATE TABLE IF NOT EXISTS probe (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL)`,
 		`INSERT INTO probe(id,revision) VALUES(1,0) ON CONFLICT(id) DO NOTHING`,
@@ -122,8 +122,8 @@ func ServeIsolation(ctx context.Context) error {
 }
 
 func inspectIsolation(ctx context.Context, input IsolationProbe) IsolationResult {
-	root := os.Getenv(pluginprocess.RootVariable)
-	data := os.Getenv(pluginprocess.DataVariable)
+	root := os.Getenv(process.RootVariable)
+	data := os.Getenv(process.DataVariable)
 	body, readErr := os.ReadFile(filepath.Join(root, "input.txt"))
 	packageWriteErr := os.WriteFile(filepath.Join(root, "write.txt"), []byte("probe"), 0600)
 	_, outsideReadErr := os.ReadFile(input.Outside)

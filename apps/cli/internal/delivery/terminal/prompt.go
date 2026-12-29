@@ -410,14 +410,14 @@ func (p *promptView) drawSearchControls(query string, width int, below string, a
 	t := p.transcript
 	// Labels have two padding cells and share one intervening border cell.
 	const gap = 3
-	clear := "clear"
+	clearKey := "clear"
 	if p.escapeClearsSearch() {
-		clear = "esc"
+		clearKey = "esc"
 	}
 	// A one-row reading bar has no lower edge to carry the way back.
 	// Reserve it before offering optional keys, in either focus.
 	if below != "" {
-		minimum := t.search.countWidth() + text.Width(clear) + 2*gap - 1
+		minimum := t.search.countWidth() + text.Width(clearKey) + 2*gap - 1
 		width = min(width, max(minimum, width-text.Width(below)-gap))
 	}
 	position := p.theme.Glyphs.Ellipsis
@@ -427,12 +427,12 @@ func (p *promptView) drawSearchControls(query string, width int, below string, a
 	case t.search.problem != nil:
 		position = "Search failed"
 	default:
-		position, matches = t.search.display.position(width + 1 - text.Width(clear) - 2*gap)
+		position, matches = t.search.display.position(width + 1 - text.Width(clearKey) - 2*gap)
 	}
-	if clear == "esc" && width >= text.Width(position+"esc clear")+2*gap-1 {
-		clear = "esc clear"
+	if clearKey == "esc" && width >= text.Width(position+"esc clear")+2*gap-1 {
+		clearKey = "esc clear"
 	}
-	room := width + 1 - text.Width(clear) - 2*gap
+	room := width + 1 - text.Width(clearKey) - 2*gap
 	label := position
 	const prefix = "Find "
 	suffix := "  " + position
@@ -457,7 +457,7 @@ func (p *promptView) drawSearchControls(query string, width int, below string, a
 			add(nextMatch, next, p.theme.Muted)
 		}
 	}
-	add(clearSearch, clear, p.theme.Muted)
+	add(clearSearch, clearKey, p.theme.Muted)
 }
 
 func attachmentCount(count, width int) string {

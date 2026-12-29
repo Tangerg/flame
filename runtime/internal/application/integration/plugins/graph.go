@@ -90,15 +90,15 @@ func (g Graphs) Enabled() []identity.InstallationID {
 // Eager lists the enabled plugins whose backend runs before its first use. That
 // of an isolated release always waits for one.
 func (g Graphs) Eager() []identity.InstallationID {
-	return g.enabled(func(release plugin.Release, backend plugin.Backend) bool {
-		return !backend.OnDemand && !release.Isolated()
+	return g.enabled(func(release plugin.Release, declared plugin.Backend) bool {
+		return !declared.OnDemand && !release.Isolated()
 	})
 }
 
 func (g Graphs) enabled(which func(plugin.Release, plugin.Backend) bool) []identity.InstallationID {
 	var ids []identity.InstallationID
 	for id, snapshot := range g.catalog.installations {
-		if backend, serves := snapshot.Selected.Backend(); serves && snapshot.Installation.Enabled() && which(snapshot.Selected, backend) {
+		if declared, serves := snapshot.Selected.Backend(); serves && snapshot.Installation.Enabled() && which(snapshot.Selected, declared) {
 			ids = append(ids, id)
 		}
 	}

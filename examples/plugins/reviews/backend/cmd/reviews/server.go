@@ -17,7 +17,7 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/process"
-	"github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 const (
@@ -109,9 +109,9 @@ func updateFailure(result reviews.UpdateResult) error {
 	if err != nil {
 		return err
 	}
-	output := tool.NewTextOutput(string(encoded))
+	output := toolcontract.NewTextOutput(string(encoded))
 	output.Details = encoded
-	failure, err := tool.NewFailure(tool.FailureConfig{Kind: tool.FailureKindFailed, Output: output, Cause: fmt.Errorf("reviews: %s", result.Type)})
+	failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{Kind: toolcontract.FailureKindFailed, Output: output, Cause: fmt.Errorf("reviews: %s", result.Type)})
 	if err != nil {
 		return err
 	}

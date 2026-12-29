@@ -7,7 +7,7 @@ import (
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/agent/workflow"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 const defaultDelegateDepth = 4
@@ -16,18 +16,18 @@ func compileDelegatedInteraction(
 	build scoperun.Build,
 	name, revision string,
 	inner scoperun.Program[interaction.Input, interaction.Output],
-	instructions corechat.Message,
-	options corechat.Options,
+	instructions chat.Message,
+	options chat.Options,
 ) (scoperun.Program[delegateInput, delegateOutput], error) {
 	return workflow.Adapt(build, workflow.AdaptConfig{
 		Name: name, Description: delegateDescription, Revision: revision,
 		Configuration: struct {
-			Instructions corechat.Message
-			Options      corechat.Options
+			Instructions chat.Message
+			Options      chat.Options
 		}{instructions, options.Clone()},
 	}, inner, func(task delegateInput) (interaction.Input, error) {
 		return interaction.Input{
-			Messages: []corechat.Message{instructions.Clone(), corechat.NewUserMessage(corechat.NewTextPart(task.Instructions))},
+			Messages: []chat.Message{instructions.Clone(), chat.NewUserMessage(chat.NewTextPart(task.Instructions))},
 			Options:  options.Clone(),
 		}, nil
 	}, reportToCaller)
@@ -40,7 +40,7 @@ func reportToCaller(output interaction.Output) (delegateOutput, error) {
 	var reply strings.Builder
 	for _, part := range output.ModelResponse.Message.Parts {
 		switch part.Kind {
-		case corechat.PartText, corechat.PartRefusal:
+		case chat.PartText, chat.PartRefusal:
 			reply.WriteString(part.Text)
 		}
 	}

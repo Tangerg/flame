@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/skill"
 	"github.com/samber/lo"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/plugin/skillprovider"
 )
 
@@ -30,7 +30,7 @@ func (s Sources) Validate() error {
 
 func (s *resolvedSkills) discover(ctx context.Context, discover Discover) error {
 	var items []skillprovider.Candidate
-	offered := make(map[skillprovider.Choice]workspaceapp.SkillSource)
+	offered := make(map[skillprovider.Choice]workspace.SkillSource)
 	s.installedCopies = make(map[string]int)
 	for origin, reader := range s.readers {
 		names, err := reader.names(ctx)
@@ -62,7 +62,7 @@ func (s *resolvedSkills) discover(ctx context.Context, discover Discover) error 
 		conflict := choice.Source == "" && s.installedCopies[choice.Name] > 1
 		_, chosen := s.choices[choice.Name]
 		if chosen || !found && !conflict {
-			return fmt.Errorf("%w: the Skills provider chose %q from a source it was not offered", workspaceapp.ErrSkillUnavailable, choice.Name)
+			return fmt.Errorf("%w: the Skills provider chose %q from a source it was not offered", workspace.ErrSkillUnavailable, choice.Name)
 		}
 		s.choices[choice.Name] = origin
 	}

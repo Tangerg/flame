@@ -7,13 +7,13 @@ import (
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const dueOrder = "next_run_at, id"
 
-func Open(ctx context.Context, path string) (sqlite.Database, error) {
-	return sqlite.OpenSchema(ctx, path, []string{
+func Open(ctx context.Context, path string) (framesqlite.Database, error) {
+	return framesqlite.OpenSchema(ctx, path, []string{
 		pluginstorage.CommandsSchema,
 		pluginstorage.RuntimeTargetSchema,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS schedules (

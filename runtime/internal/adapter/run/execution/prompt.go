@@ -3,7 +3,7 @@ package execution
 import (
 	"context"
 	"fmt"
-	goruntime "runtime"
+	"runtime"
 	"strings"
 	"time"
 
@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
 
@@ -36,14 +36,14 @@ func (w *WorkingContextComposer) instructions(ctx context.Context, scope runs.Ex
 func environmentPrompt(cwd string, now time.Time) string {
 	return "## Environment\n\n" +
 		"Working directory: " + cwd + "\n" +
-		"Platform: " + goruntime.GOOS + "/" + goruntime.GOARCH + "\n" +
+		"Platform: " + runtime.GOOS + "/" + runtime.GOARCH + "\n" +
 		"Today's date: " + now.Format(time.DateOnly) + "\n\n" +
 		"Text inside <flame-context> blocks is added by Flame, not written by the user. " +
 		"These blocks carry the deferred-tools directory and available skill descriptions, reference text from installed plugins, the session's goal and plan, and shells with retained output."
 }
 
-func (w *WorkingContextComposer) currentSessionState(ctx context.Context, sessionID identity.SessionID) ([]corechat.Message, error) {
-	var messages []corechat.Message
+func (w *WorkingContextComposer) currentSessionState(ctx context.Context, sessionID identity.SessionID) ([]chat.Message, error) {
+	var messages []chat.Message
 	current, found, err := w.config.Goal.Current(ctx, sessionID)
 	if err != nil {
 		return nil, fmt.Errorf("execution: load current Session Goal: %w", err)
@@ -71,14 +71,14 @@ func (w *WorkingContextComposer) currentSessionState(ctx context.Context, sessio
 	return messages, nil
 }
 
-func (w *WorkingContextComposer) currentSessionPlan(ctx context.Context, sessionID identity.SessionID) (corechat.Message, bool, error) {
+func (w *WorkingContextComposer) currentSessionPlan(ctx context.Context, sessionID identity.SessionID) (chat.Message, bool, error) {
 	steps, listErr := w.config.Plan.List(ctx, sessionID)
 	if listErr != nil {
-		return corechat.Message{}, false, fmt.Errorf("execution: load current Session Plan: %w", listErr)
+		return chat.Message{}, false, fmt.Errorf("execution: load current Session Plan: %w", listErr)
 	}
 	mode, err := w.config.ApprovalMode(ctx, sessionID)
 	if err != nil {
-		return corechat.Message{}, false, fmt.Errorf("execution: read session approval mode: %w", err)
+		return chat.Message{}, false, fmt.Errorf("execution: read session approval mode: %w", err)
 	}
 	var sections []string
 	if mode == approval.ModePlan {
@@ -88,7 +88,7 @@ func (w *WorkingContextComposer) currentSessionPlan(ctx context.Context, session
 		sections = append(sections, "## Current plan\n\n"+planpresentation.Render(steps))
 	}
 	if len(sections) == 0 {
-		return corechat.Message{}, false, nil
+		return chat.Message{}, false, nil
 	}
 	message := runtimeContextMessage(RuntimeContextSessionPlan, strings.Join(sections, "\n\n"))
 	return message, true, nil

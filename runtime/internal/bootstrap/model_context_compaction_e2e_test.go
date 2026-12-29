@@ -15,10 +15,10 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -100,9 +100,9 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		)
 	}
 	catalogs := model.Catalogs()
-	for index, catalog := range catalogs {
-		if catalog == "" || catalog != catalogs[0] {
-			t.Fatalf("main call %d deferred catalog = %q, want the same frozen catalog before and after compaction", index+1, catalog)
+	for index, deferred := range catalogs {
+		if deferred == "" || deferred != catalogs[0] {
+			t.Fatalf("main call %d deferred catalog = %q, want the same frozen catalog before and after compaction", index+1, deferred)
 		}
 	}
 	history, err := stores.Conversations.Read(ctx, testsupport.MustSessionID(session.ID))
@@ -266,7 +266,7 @@ func TestReleasedShellDisappearsFromCompactedContext(t *testing.T) {
 		}
 		return page.Data[0]
 	}
-	marker := executionadapter.RuntimeContextOpening(executionadapter.RuntimeContextRetainedShells)
+	marker := execution.RuntimeContextOpening(execution.RuntimeContextRetainedShells)
 	runContextTurn(t, api, session.ID, "Build and give a detailed report.")
 	first := last.Load()
 	log := buildLog()
@@ -548,7 +548,7 @@ func (l *longContextModel) Call(_ context.Context, request *chat.Request) (*chat
 			}
 		}
 		transcript := request.Messages[len(request.Messages)-1].Text()
-		for _, fact := range []string{"call_goal_01", string(builtincontract.GetGoal), "arguments={}", "error=false"} {
+		for _, fact := range []string{"call_goal_01", string(builtin.GetGoal), "arguments={}", "error=false"} {
 			if !strings.Contains(transcript, fact) {
 				return nil, fmt.Errorf("compaction input lost tool execution fact %q", fact)
 			}
@@ -558,17 +558,17 @@ func (l *longContextModel) Call(_ context.Context, request *chat.Request) (*chat
 		return completedTextResponse(longContextCompactionSummary), nil
 	}
 	l.mainCalls++
-	catalog, err := deferredCatalogOf(request)
+	deferred, err := deferredCatalogOf(request)
 	if err != nil {
 		return nil, err
 	}
-	l.catalogs = append(l.catalogs, catalog)
+	l.catalogs = append(l.catalogs, deferred)
 	if l.mainCalls <= modelCallsBeforeMidRunCompaction {
-		if !hasToolDefinition(request.Tools, string(builtincontract.GetGoal)) {
-			return nil, fmt.Errorf("main model request does not expose %s", builtincontract.GetGoal)
+		if !hasToolDefinition(request.Tools, string(builtin.GetGoal)) {
+			return nil, fmt.Errorf("main model request does not expose %s", builtin.GetGoal)
 		}
 		call := chat.ToolCall{
-			ID: fmt.Sprintf("call_goal_%02d", l.mainCalls), Name: string(builtincontract.GetGoal), Arguments: `{}`,
+			ID: fmt.Sprintf("call_goal_%02d", l.mainCalls), Name: string(builtin.GetGoal), Arguments: `{}`,
 		}
 		message := chat.NewAssistantMessage(
 			chat.NewTextPart(modelContextPressurePayload),

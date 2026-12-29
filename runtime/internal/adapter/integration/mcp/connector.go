@@ -8,7 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -17,7 +17,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -56,7 +56,7 @@ type Connector struct {
 	authorizationMu   sync.Mutex
 	recovered         map[plugin.BindingChoice]string
 	host              framehost.Host
-	backends          *backend.Backends
+	backends          *backendadapter.Backends
 	installations     plugins.Store
 	selections        plugins.SelectionStore
 	vault             connectorStore
@@ -66,7 +66,7 @@ type Connector struct {
 	authorizationWork chan struct{}
 }
 
-func NewConnector(host framehost.Host, backends *backend.Backends, installations plugins.Store, selections plugins.SelectionStore, vault connectorStore, receipts ConnectorReceipts, publish invalidation.Publish) (*Connector, error) {
+func NewConnector(host framehost.Host, backends *backendadapter.Backends, installations plugins.Store, selections plugins.SelectionStore, vault connectorStore, receipts ConnectorReceipts, publish invalidation.Publish) (*Connector, error) {
 	if !host.Valid() || backends == nil || lo.IsNil(installations) || lo.IsNil(selections) || lo.IsNil(vault) || receipts.Directory == nil || receipts.Authorization == nil || publish == nil {
 		return nil, errors.New("mcp: the connector requires backends, stores, receipts and an invalidation publisher")
 	}
@@ -102,11 +102,11 @@ func (c *Connector) RestoreCommands(ctx context.Context) error {
 type connectorUse struct {
 	epoch  string
 	source plugin.ContributionSource
-	lease  *backend.Lease
+	lease  *backendadapter.Lease
 }
 
 func (c *Connector) resolve(ctx context.Context) (plugins.RoleResolution, error) {
-	return plugins.ResolveRole(ctx, c.host, c.installations, c.selections, c.methods.Contract, wire.Reference)
+	return plugins.ResolveRole(ctx, c.host, c.installations, c.selections, c.methods.Contract, mcpconnector.Reference)
 }
 
 func (c *Connector) acquire(ctx context.Context) (*connectorUse, error) {
@@ -155,32 +155,32 @@ func connectorQuery[P, R any](ctx context.Context, u *connectorUse, m frame.Type
 	if ctx, err = framecall.WithInvocation(ctx, invocation); err != nil {
 		return zero, err
 	}
-	return backend.Invoke(ctx, u.lease, u.source.Contribution, m, input)
+	return backendadapter.Invoke(ctx, u.lease, u.source.Contribution, m, input)
 }
 
-func (c *Connector) entries(ctx context.Context, u *connectorUse, name string) (wire.Directory, error) {
-	directory, err := connectorQuery(ctx, u, c.methods.List, wire.Selector{Name: name})
+func (c *Connector) entries(ctx context.Context, u *connectorUse, name string) (mcpconnector.Directory, error) {
+	directory, err := connectorQuery(ctx, u, c.methods.List, mcpconnector.Selector{Name: name})
 	if err != nil {
-		return wire.Directory{}, err
+		return mcpconnector.Directory{}, err
 	}
 	seen := make(map[mcpserver.Name]struct{}, len(directory.Entries))
 	for _, entry := range directory.Entries {
-		identity, err := mcpserver.ParseName(entry.Name)
+		serverName, err := mcpserver.ParseName(entry.Name)
 		if err != nil {
-			return wire.Directory{}, errors.Join(mcpapp.ErrInvalidServerConfiguration, err)
+			return mcpconnector.Directory{}, errors.Join(mcpapp.ErrInvalidServerConfiguration, err)
 		}
 		if entry.Revision == "" || entry.LaunchGrant == "" || name != "" && entry.Name != name {
-			return wire.Directory{}, mcpapp.ErrInvalidServerConfiguration
+			return mcpconnector.Directory{}, mcpapp.ErrInvalidServerConfiguration
 		}
-		if _, duplicate := seen[identity]; duplicate {
-			return wire.Directory{}, mcpapp.ErrInvalidServerConfiguration
+		if _, duplicate := seen[serverName]; duplicate {
+			return mcpconnector.Directory{}, mcpapp.ErrInvalidServerConfiguration
 		}
-		seen[identity] = struct{}{}
+		seen[serverName] = struct{}{}
 	}
 	return directory, nil
 }
 
-func (c *Connector) materialize(ctx context.Context, u *connectorUse, e wire.Entry) (mcpserver.Server, error) {
+func (c *Connector) materialize(ctx context.Context, u *connectorUse, e mcpconnector.Entry) (mcpserver.Server, error) {
 	name, err := mcpserver.ParseName(e.Name)
 	if err != nil {
 		return mcpserver.Server{}, err
@@ -259,17 +259,17 @@ func (c *Connector) Get(ctx context.Context, name mcpserver.Name) (mcpserver.Ser
 	return server, found && err == nil, err
 }
 
-func (c *Connector) find(ctx context.Context, u *connectorUse, name mcpserver.Name) (wire.Entry, bool, error) {
+func (c *Connector) find(ctx context.Context, u *connectorUse, name mcpserver.Name) (mcpconnector.Entry, bool, error) {
 	d, err := c.entries(ctx, u, name.String())
 	if err != nil || len(d.Entries) == 0 {
-		return wire.Entry{}, false, err
+		return mcpconnector.Entry{}, false, err
 	}
 	return d.Entries[0], true, nil
 }
 
 // Selected reports whether the user chose this plugin to keep the servers.
 func (c *Connector) Selected(ctx context.Context, installation identity.InstallationID) (bool, error) {
-	selection, configured, err := c.selections.Get(ctx, wire.Reference)
+	selection, configured, err := c.selections.Get(ctx, mcpconnector.Reference)
 	return configured && selection.Snapshot().Choice.Installation == installation, err
 }
 
@@ -292,11 +292,11 @@ func (c *Connector) recoverAuthorizationEpoch(ctx context.Context, u *connectorU
 	if err != nil {
 		return err
 	}
-	decision, err := recovery.Call(ctx, wire.Recovery{Epoch: u.epoch})
+	decision, err := recovery.Call(ctx, mcpconnector.Recovery{Epoch: u.epoch})
 	if err != nil {
 		return err
 	}
-	if decision != wire.Applied {
+	if decision != mcpconnector.Applied {
 		return mcpapp.ErrInvalidServerConfiguration
 	}
 	c.recovered[connector] = u.epoch

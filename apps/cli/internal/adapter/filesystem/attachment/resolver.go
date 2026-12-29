@@ -224,8 +224,8 @@ var namedFormats = map[string]attachmentFormat{
 	".svg":  {"image/svg+xml", protocol.InputImage},
 }
 
-func attachmentFormatFor(path string, header []byte) attachmentFormat {
-	ext := strings.ToLower(filepath.Ext(path))
+func attachmentFormatFor(name string, header []byte) attachmentFormat {
+	ext := strings.ToLower(filepath.Ext(name))
 	if format, ok := namedFormats[ext]; ok {
 		return format
 	}

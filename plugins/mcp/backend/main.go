@@ -6,18 +6,18 @@ import (
 	"path/filepath"
 	"time"
 
-	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	connectormcp "github.com/Tangerg/flame/sdk/go/plugin/mcpconnector"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func run(ctx context.Context, data string) (returned error) {
-	db, err := sqlite.OpenSchema(ctx, filepath.Join(data, "external-servers.db"), []string{entriesSchema, attemptsSchema, pluginstorage.CommandsSchema})
+	db, err := framesqlite.OpenSchema(ctx, filepath.Join(data, "external-servers.db"), []string{entriesSchema, attemptsSchema, pluginstorage.CommandsSchema})
 	if err != nil {
 		return err
 	}
@@ -29,7 +29,7 @@ func run(ctx context.Context, data string) (returned error) {
 	return backend.Serve(ctx, unit)
 }
 
-func newUnit(db sqlite.Database) (backend.Unit, error) {
+func newUnit(db framesqlite.Database) (backend.Unit, error) {
 	m, err := connectormcp.NewMethods()
 	if err != nil {
 		return backend.Unit{}, err
@@ -45,10 +45,10 @@ func newUnit(db sqlite.Database) (backend.Unit, error) {
 		return backend.Unit{}, err
 	}
 	return backend.Unit{
-		Contributions: map[string]*plugincontract.Capability{wire.Export: m.Contract},
+		Contributions: map[string]*plugincontract.Capability{mcpconnector.Export: m.Contract},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{
-				Contributions: map[string][]frame.Implementation{wire.Export: {list, recovery, change, start, finish, get}},
+				Contributions: map[string][]frame.Implementation{mcpconnector.Export: {list, recovery, change, start, finish, get}},
 				Receipts:      pluginstorage.Receipts(db),
 			}, nil
 		},

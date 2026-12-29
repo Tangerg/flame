@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sync/atomic"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -29,7 +29,7 @@ func sourced[T sourcedTool](tools []T) []sourcedTool {
 	return lo.Map(tools, func(offered T, _ int) sourcedTool { return offered })
 }
 
-func (r *Resolver) SetPluginTools(tools []backend.Tool) bool {
+func (r *Resolver) SetPluginTools(tools []backendadapter.Tool) bool {
 	return publish(&r.pluginTools, sourced(tools))
 }
 

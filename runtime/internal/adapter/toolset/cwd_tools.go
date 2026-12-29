@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/workspace"
+	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -19,7 +19,7 @@ type cwdTools struct {
 	close      func() error
 }
 
-func openCWDTools(cwd session.Workspace, files workspace.FileBrowser, ci CodeIntelligence, tracker *readTracker, locker *keylock.Set) (_ cwdTools, err error) {
+func openCWDTools(cwd session.Workspace, files workspaceadapter.FileBrowser, ci CodeIntelligence, tracker *readTracker, locker *keylock.Set) (_ cwdTools, err error) {
 	root, fsExec, release, err := openFilesystem(cwd)
 	if err != nil {
 		return cwdTools{}, fmt.Errorf("toolset: construct filesystem executor: %w", err)

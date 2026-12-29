@@ -10,12 +10,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 type store struct {
-	db sqlite.Database
+	db framesqlite.Database
 }
 
 func openStore(ctx context.Context, path string) (*store, error) {
@@ -25,7 +25,7 @@ func openStore(ctx context.Context, path string) (*store, error) {
  status TEXT NOT NULL CHECK (status IN ('%s', '%s')),
  revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND %d)
 )`, reviews.ExampleReviewID, reviews.Open, reviews.Resolved, int64(exactint.Maximum)), pluginstorage.CommandsSchema, fmt.Sprintf(`INSERT INTO reviews VALUES ('%s', 'Inspect the plugin ownership boundary', '%s', 1)`, reviews.ExampleReviewID, reviews.Open)}
-	db, err := sqlite.OpenSchema(ctx, path, statements)
+	db, err := framesqlite.OpenSchema(ctx, path, statements)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("reviews: open private database: %w", err), db.Close())
 	}
@@ -36,7 +36,7 @@ func (s *store) Close() error { return s.db.Close() }
 
 func (s *store) list(ctx context.Context) ([]reviews.Snapshot, error) {
 	var snapshot reviews.Snapshot
-	if err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	if err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		return reader.QueryRowContext(ctx, `SELECT id, title, status, revision FROM reviews`).Scan(&snapshot.ID, &snapshot.Title, &snapshot.Status, &snapshot.Revision)
 	}); err != nil {
 		return nil, err
@@ -51,7 +51,7 @@ func (s *store) list(ctx context.Context) ([]reviews.Snapshot, error) {
 func (s *store) update(ctx context.Context, command frame.Invocation, input reviews.Update) (reviews.UpdateResult, error) {
 	result, err := pluginstorage.Invoke(ctx, s.db, command, nil, func(ctx context.Context) (pluginstorage.CommandPlan[reviews.UpdateResult], error) {
 		var decision reviews.UpdateResult
-		if err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+		if err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 			var err error
 			decision, err = decideUpdate(ctx, reader, input)
 			return err
@@ -73,7 +73,7 @@ func (s *store) update(ctx context.Context, command frame.Invocation, input revi
 	return result, err
 }
 
-func decideUpdate(ctx context.Context, reader sqlite.Reader, input reviews.Update) (reviews.UpdateResult, error) {
+func decideUpdate(ctx context.Context, reader framesqlite.Reader, input reviews.Update) (reviews.UpdateResult, error) {
 	if !input.ValidChange() {
 		return reviews.UpdateResult{Type: reviews.Invalid}, nil
 	}

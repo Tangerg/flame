@@ -9,23 +9,23 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 type interactionDeploymentSet struct {
 	// Connection publication can occur between group resolutions. Recovery must
 	// retain each group's authority rather than reconstructing their union.
-	toolGroups          map[domaintool.Group]interactionToolGroup
+	toolGroups          map[tool.Group]interactionToolGroup
 	root                scoperun.Program[scoperun.Payload, scoperun.Payload]
 	delegates           map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]
 	managedChildren     map[scoperun.ProgramRef]struct{}
 	interactionChildren map[scoperun.ProgramRef]struct{}
 	interactions        map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]
-	observedTools       map[scoperun.ProgramRef]map[domaintool.Identity]*observedInteractionTool
+	observedTools       map[scoperun.ProgramRef]map[tool.Identity]*observedInteractionTool
 }
 
 func (i *interactionDeploymentSet) interactionRefs() []scoperun.ProgramRef {
@@ -58,8 +58,8 @@ func (i *interactionDeploymentSet) hasToolReceipts() bool {
 		return false
 	}
 	for _, tools := range i.observedTools {
-		for _, tool := range tools {
-			if tool.keepsReceipts() {
+		for _, observed := range tools {
+			if observed.keepsReceipts() {
 				return true
 			}
 		}
@@ -98,7 +98,7 @@ type interactionDeploymentBuilder struct {
 	executor     *InteractionExecutor
 	session      *interactionSession
 	maxDepth     uint32
-	instructions corechat.Message
+	instructions chat.Message
 	deployments  *interactionDeploymentSet
 }
 
@@ -112,10 +112,10 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 		executor: i, session: session,
 		instructions: start.SystemMessage(),
 		deployments: &interactionDeploymentSet{
-			toolGroups:          make(map[domaintool.Group]interactionToolGroup),
+			toolGroups:          make(map[tool.Group]interactionToolGroup),
 			interactionChildren: make(map[scoperun.ProgramRef]struct{}),
 			interactions:        make(map[scoperun.ProgramRef]scoperun.Program[interaction.Input, interaction.Output]),
-			observedTools:       make(map[scoperun.ProgramRef]map[domaintool.Identity]*observedInteractionTool),
+			observedTools:       make(map[scoperun.ProgramRef]map[tool.Identity]*observedInteractionTool),
 			delegates:           make(map[scoperun.ProgramRef]scoperun.Program[scoperun.Payload, scoperun.Payload]),
 			managedChildren:     make(map[scoperun.ProgramRef]struct{}),
 		},
@@ -125,13 +125,13 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 			err = errors.Join(err, builder.deployments.close())
 		}
 	}()
-	groups := []domaintool.Group{domaintool.GroupRoot}
+	groups := []tool.Group{tool.GroupRoot}
 	if start.ChildRunAdmissionEnabled {
 		builder.maxDepth = defaultDelegateDepth
 		if start.RestrictedTools != nil {
 			builder.maxDepth = 1
 		}
-		groups = append(groups, domaintool.GroupDelegated)
+		groups = append(groups, tool.GroupDelegated)
 	}
 	for _, group := range groups {
 		manifest, err := i.resolveInteractionManifest(ctx, group, checkpoint, start.RestrictedTools)
@@ -217,21 +217,21 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 
 // A User message because providers hoist System messages into the instruction
 // block ahead of the cached conversation prefix.
-func deferredCatalogMessage(manifest toolset.Manifest) []corechat.Message {
+func deferredCatalogMessage(manifest toolset.Manifest) []chat.Message {
 	catalog := manifest.DeferredCatalog()
 	if catalog == "" {
 		return nil
 	}
-	return []corechat.Message{runtimeContextMessage(RuntimeContextDeferredTools, catalog)}
+	return []chat.Message{runtimeContextMessage(RuntimeContextDeferredTools, catalog)}
 }
 
 func (i *interactionDeploymentBuilder) layerIdentity(
 	depth int,
-) (domaintool.Group, string, string) {
+) (tool.Group, string, string) {
 	if depth == 0 {
-		return domaintool.GroupRoot, interactionDefinitionName, interactionDefinitionDescription
+		return tool.GroupRoot, interactionDefinitionName, interactionDefinitionDescription
 	}
-	return domaintool.GroupDelegated, delegatedDefinitionName(depth), delegatedDefinitionDescription
+	return tool.GroupDelegated, delegatedDefinitionName(depth), delegatedDefinitionDescription
 }
 
 func delegatedDefinitionName(depth int) string {
@@ -250,7 +250,7 @@ func (i *interactionDeploymentBuilder) toolLayer(group interactionToolGroup, nex
 		if err != nil {
 			return interaction.ToolSet{}, err
 		}
-		entries = append(entries, interaction.ToolEntry{Delegate: delegate, Loading: corechat.ToolLoadingEager})
+		entries = append(entries, interaction.ToolEntry{Delegate: delegate, Loading: chat.ToolLoadingEager})
 	}
 	if len(entries) == 0 {
 		return interaction.ToolSet{}, nil
@@ -271,9 +271,9 @@ func interactionTreeLimits(start runs.RootExecutionStart) scoperun.TreeLimits {
 
 func (i *InteractionExecutor) resolveInteractionManifest(
 	ctx context.Context,
-	group domaintool.Group,
+	group tool.Group,
 	checkpoint *interactionCheckpointState,
-	restrictions *domaintool.Restrictions,
+	restrictions *tool.Restrictions,
 ) (toolset.Manifest, error) {
 	var retained *toolset.Retained
 	if checkpoint != nil {

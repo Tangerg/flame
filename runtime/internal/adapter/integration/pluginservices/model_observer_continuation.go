@@ -6,7 +6,7 @@ import (
 	"iter"
 	"sync"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -153,7 +153,7 @@ func (c *observedContinuation) acknowledgeChunk(chunk *observedChunk) {
 	close(chunk.acknowledged)
 }
 
-func (c *observedContinuation) forward(ctx context.Context, lease *backend.Lease, export string, invocation frame.Invocation, next frame.Implementation, sender *modelStreamSender) error {
+func (c *observedContinuation) forward(ctx context.Context, lease *backendadapter.Lease, export string, invocation frame.Invocation, next frame.Implementation, sender *modelStreamSender) error {
 	return lease.Call(ctx, export, func(ctx context.Context, service frame.Service) error {
 		_, err := service.Stream(ctx, invocation, func(_ context.Context, encoded framevalue.JSON) error {
 			chunk, err := c.matchChunk(encoded)

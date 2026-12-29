@@ -18,7 +18,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -109,7 +109,7 @@ type ModelCallStarted struct {
 type ModelCallCompleted struct {
 	executionFactBase
 	CallID  string
-	Message *corechat.Message
+	Message *chat.Message
 }
 
 type ModelObservation struct {
@@ -117,13 +117,13 @@ type ModelObservation struct {
 	Reasoning string
 }
 
-func ObserveModelOutput(parts iter.Seq[corechat.Part]) ModelObservation {
+func ObserveModelOutput(parts iter.Seq[chat.Part]) ModelObservation {
 	var text, reasoning strings.Builder
 	for part := range parts {
 		switch part.Kind {
-		case corechat.PartText, corechat.PartRefusal:
+		case chat.PartText, chat.PartRefusal:
 			text.WriteString(part.Text)
-		case corechat.PartReasoning:
+		case chat.PartReasoning:
 			reasoning.WriteString(part.Text)
 		}
 	}

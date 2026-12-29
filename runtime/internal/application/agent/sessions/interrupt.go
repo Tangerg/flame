@@ -9,7 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
 const turnCleanupTimeout = 5 * time.Second
@@ -31,7 +31,7 @@ func (c *Coordinator) CommitParkedTermination(
 	sessionID identity.SessionID,
 	pending runs.Pending,
 	finishedAt time.Time,
-	ending rundomain.Ending,
+	ending run.Ending,
 ) error {
 	snapshot, err := c.snapshots.ReadSnapshot(ctx, sessionID)
 	if err != nil {

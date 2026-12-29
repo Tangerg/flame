@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/sdk/go/plugin/releasecatalog"
-	"github.com/Tangerg/frame/sdk/go/value"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/spf13/fileflow"
 )
 
-func Acquire(ctx context.Context, source, destination string, expected value.Digest) (_ string, err error) {
+func Acquire(ctx context.Context, source, destination string, expected framevalue.Digest) (_ string, err error) {
 	if !filepath.IsAbs(destination) {
 		return "", errors.New("plugin archive output must be an absolute local path")
 	}

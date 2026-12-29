@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
-	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 
@@ -18,30 +18,30 @@ import (
 
 const forkCheckoutCommitted = "checkout_registered"
 
-func (w *TaskWorktrees) PreviewFork(ctx context.Context, source session.Workspace, id string) (work.WorktreeFork, error) {
+func (w *TaskWorktrees) PreviewFork(ctx context.Context, source session.Workspace, id string) (workspace.WorktreeFork, error) {
 	var err error
 	if id == "" {
 		id, err = newTaskID()
 		if err != nil {
-			return work.WorktreeFork{}, err
+			return workspace.WorktreeFork{}, err
 		}
 	}
 	if !isTaskID(id) {
-		return work.WorktreeFork{}, work.ErrTaskWorktreeInput
+		return workspace.WorktreeFork{}, workspace.ErrTaskWorktreeInput
 	}
 	common, err := w.taskRepository(ctx, source)
 	if err != nil {
-		return work.WorktreeFork{}, err
+		return workspace.WorktreeFork{}, err
 	}
 	head, err := w.git.value(ctx, source.Path(), "rev-parse", "--verify", "HEAD")
 	if err != nil {
-		return work.WorktreeFork{}, err
+		return workspace.WorktreeFork{}, err
 	}
 	patch, err := w.git.WorktreePatch(ctx, source.Path(), head, maxHandoffPatchBytes)
 	if err != nil {
-		return work.WorktreeFork{}, vcsError(err)
+		return workspace.WorktreeFork{}, vcsError(err)
 	}
-	return work.WorktreeFork{
+	return workspace.WorktreeFork{
 		ID: id, Source: source, Repository: common, Head: head, Path: w.checkoutPath(id), Patch: string(patch.Bytes),
 	}, nil
 }
@@ -49,7 +49,7 @@ func (w *TaskWorktrees) PreviewFork(ctx context.Context, source session.Workspac
 func (w *TaskWorktrees) RequireVacantCheckout(id string) error {
 	for _, path := range []string{w.checkoutPath(id), filepath.Join(w.root, taskRecordName(id))} {
 		if _, err := os.Lstat(path); err == nil {
-			return work.ErrTaskWorktreeChanged
+			return workspace.ErrTaskWorktreeChanged
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -57,7 +57,7 @@ func (w *TaskWorktrees) RequireVacantCheckout(id string) error {
 	return nil
 }
 
-func (w *TaskWorktrees) WriteFork(ctx context.Context, id uuid.UUID, fork work.WorktreeFork) (refusal []byte, err error) {
+func (w *TaskWorktrees) WriteFork(ctx context.Context, id uuid.UUID, fork workspace.WorktreeFork) (refusal []byte, err error) {
 	plan, err := encodeTaskPlan(writeFork, forkWrite{
 		ID: fork.ID, SourceID: fork.Source.ID(), Source: fork.Source.Path(),
 		Head: fork.Head, Path: fork.Path, Patch: fork.Patch, Repository: fork.Repository,
@@ -79,7 +79,7 @@ type forkWrite struct {
 func (w forkWrite) validate() error {
 	if w.SourceID == "" || !isTaskID(w.ID) || !validTaskSHA(w.Head) || filepath.Base(w.Path) != w.ID ||
 		!filepath.IsAbs(w.Path) || !filepath.IsAbs(w.Repository) || !filepath.IsAbs(w.Source) {
-		return work.ErrTaskWorktreeInput
+		return workspace.ErrTaskWorktreeInput
 	}
 	return nil
 }
@@ -100,15 +100,15 @@ func (w forkWrite) checkout(ctx context.Context, git taskGit, scratch string) er
 	defer root.Close()
 	if _, err := readTaskRecord(root, w.ID); err == nil {
 		return nil
-	} else if !errors.Is(err, work.ErrTaskWorktreeNotFound) {
+	} else if !errors.Is(err, workspace.ErrTaskWorktreeNotFound) {
 		return err
 	}
 	// An inapplicable patch must fail before Git registers a checkout.
 	tree, err := git.preparedTree(ctx, scratch, w.Repository, w.Head, w.Patch)
 	if err != nil {
-		return errors.Join(work.ErrTaskWorktreeChanged, err)
+		return errors.Join(workspace.ErrTaskWorktreeChanged, err)
 	}
-	record, err := git.addCheckout(ctx, w.Path, taskRecord{TaskTransition: work.Transition(work.Ready), SourceID: w.SourceID, ID: w.ID, Source: w.Source, CommonDir: w.Repository, Base: w.Head}, tree)
+	record, err := git.addCheckout(ctx, w.Path, taskRecord{TaskTransition: workspace.Transition(workspace.Ready), SourceID: w.SourceID, ID: w.ID, Source: w.Source, CommonDir: w.Repository, Base: w.Head}, tree)
 	if err != nil {
 		return err
 	}

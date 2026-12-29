@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -42,7 +42,7 @@ type nodeRelease struct {
 
 func nodeSelection() (nodeRelease, error) {
 	var release nodeRelease
-	if err := json.Unmarshal(nodeReleaseJSON, &release); err != nil {
+	if err := jsonv1.Unmarshal(nodeReleaseJSON, &release); err != nil {
 		return release, fmt.Errorf("node companion: distribution selection: %w", err)
 	}
 	return release, nil

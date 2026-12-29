@@ -9,9 +9,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
+	"github.com/Tangerg/flame/sdk/go/question"
 
 	"github.com/samber/lo"
 
@@ -37,13 +37,13 @@ type exiter struct {
 	plan  planReader
 }
 
-func newExit(modes planExitPolicy, plan planReader) (toolcontract.Tool, error) {
-	if lo.IsNil(modes) || lo.IsNil(plan) {
-		return nil, fmt.Errorf("%s: Plan mode policy and Plan state are required", builtincontract.ExitPlanMode)
+func newExit(modes planExitPolicy, plans planReader) (toolcontract.Tool, error) {
+	if lo.IsNil(modes) || lo.IsNil(plans) {
+		return nil, fmt.Errorf("%s: Plan mode policy and Plan state are required", builtin.ExitPlanMode)
 	}
 	return newQuestionTool[exitArgs](
-		toolcontract.FuncConfig{Name: string(builtincontract.ExitPlanMode), Description: exitDescription},
-		&exiter{modes: modes, plan: plan},
+		toolcontract.FuncConfig{Name: string(builtin.ExitPlanMode), Description: exitDescription},
+		&exiter{modes: modes, plan: plans},
 	)
 }
 
@@ -66,8 +66,8 @@ func (e *exiter) ask(ctx context.Context, args exitArgs) (transcript.Question, e
 	return transcript.Question{Review: &plan.Review{Proposal: committed.Snapshot()}}, nil
 }
 
-func (e *exiter) answered(ctx context.Context, question transcript.Question) (string, error) {
-	decision := question.Review.Decision
+func (e *exiter) answered(ctx context.Context, asked transcript.Question) (string, error) {
+	decision := asked.Review.Decision
 	if decision.Verdict != plan.Approve {
 		outcome := "The user rejected the plan."
 		if decision.Verdict == plan.RequestChanges {
@@ -78,7 +78,7 @@ func (e *exiter) answered(ctx context.Context, question transcript.Question) (st
 		}
 		return outcome + " The session stays in Plan mode: revise the plan with set_plan or keep investigating.", nil
 	}
-	restored, changed, err := e.modes.ExitPlanMode(ctx, executionctx.SessionID(ctx), question.Review.Proposal.Revision)
+	restored, changed, err := e.modes.ExitPlanMode(ctx, executionctx.SessionID(ctx), asked.Review.Proposal.Revision)
 	if err != nil {
 		return "", err
 	}
@@ -92,10 +92,10 @@ type unplannedExiter struct{ modes planExitPolicy }
 
 func newUnplannedExit(modes planExitPolicy) (toolcontract.Tool, error) {
 	if lo.IsNil(modes) {
-		return nil, fmt.Errorf("%s: Plan mode policy is required", builtincontract.ExitPlanMode)
+		return nil, fmt.Errorf("%s: Plan mode policy is required", builtin.ExitPlanMode)
 	}
 	return newQuestionTool[unplannedExitArgs](
-		toolcontract.FuncConfig{Name: string(builtincontract.ExitPlanMode), Description: unplannedExitDescription},
+		toolcontract.FuncConfig{Name: string(builtin.ExitPlanMode), Description: unplannedExitDescription},
 		&unplannedExiter{modes: modes},
 	)
 }
@@ -104,18 +104,18 @@ func (u *unplannedExiter) ask(ctx context.Context, _ unplannedExitArgs) (transcr
 	if err := requirePlanMode(ctx, u.modes, executionctx.SessionID(ctx)); err != nil {
 		return transcript.Question{}, err
 	}
-	return transcript.Question{Fields: []questioncontract.Field{{
-		Header: "Plan mode", Prompt: "Leave Plan mode so the agent can make changes?", Kind: questioncontract.Single,
-		Choices: []questioncontract.Choice{
+	return transcript.Question{Fields: []question.Field{{
+		Header: "Plan mode", Prompt: "Leave Plan mode so the agent can make changes?", Kind: question.Single,
+		Choices: []question.Choice{
 			{Label: "Leave Plan mode", Description: "Edits, commands and network access follow the approval mode again."},
 			{Label: "Stay in Plan mode", Description: "The agent keeps read-only access."},
 		},
 	}}}, nil
 }
 
-func (u *unplannedExiter) answered(ctx context.Context, question transcript.Question) (string, error) {
-	leave := question.Fields[0].Choices[0].Label
-	if !slices.Contains(question.Answers[0].Chosen, leave) {
+func (u *unplannedExiter) answered(ctx context.Context, asked transcript.Question) (string, error) {
+	leave := asked.Fields[0].Choices[0].Label
+	if !slices.Contains(asked.Answers[0].Chosen, leave) {
 		return "The user did not agree to end Plan mode. The session stays read-only: keep investigating with read-only tools.", nil
 	}
 	restored, _, err := u.modes.LeavePlanMode(ctx, executionctx.SessionID(ctx))

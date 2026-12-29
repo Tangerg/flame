@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 // A recovery commit applies all of its repairs in one transaction, so a crash
@@ -61,11 +61,11 @@ func (s *RecoveryStore) ListTranscript(ctx context.Context, sessionID identity.S
 	return s.transcript.List(ctx, sessionID)
 }
 
-func (s *RecoveryStore) UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]corechat.ToolResult, error) {
+func (s *RecoveryStore) UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]chat.ToolResult, error) {
 	return s.runs.UnpublishedToolResults(ctx, sessionID, runID)
 }
 
-func (s *RecoveryStore) ReadMessages(ctx context.Context, sessionID identity.SessionID) ([]corechat.Message, error) {
+func (s *RecoveryStore) ReadMessages(ctx context.Context, sessionID identity.SessionID) ([]chat.Message, error) {
 	return s.messages.Read(ctx, sessionID)
 }
 

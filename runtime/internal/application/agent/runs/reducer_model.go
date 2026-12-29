@@ -5,7 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/domain/modelcall"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 )
 
 // modelCall is the conversation's call in progress with what its answer has
@@ -69,7 +69,7 @@ func (r *reducer) completeModelCall(completed ModelCallCompleted) (reduction, er
 			return reduction{}, fmt.Errorf("%w: model call completion: %w", errExecutorContract, err)
 		}
 		if r.cfg.Opened.Lineage().IsRoot() {
-			out.commit.ConversationMessages = []corechat.Message{message.Clone()}
+			out.commit.ConversationMessages = []chat.Message{message.Clone()}
 		}
 	}
 	return out, r.endModelCall(&out, ModelObservation{})

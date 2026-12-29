@@ -10,7 +10,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 const (
@@ -26,10 +26,10 @@ var (
 	storedEvent    = sqljson.New[filewatch.Event]("event")
 )
 
-type store struct{ db sqlite.Database }
+type store struct{ db framesqlite.Database }
 
 func openStore(ctx context.Context, path string) (*store, error) {
-	db, err := sqlite.OpenSchema(ctx, path, []string{
+	db, err := framesqlite.OpenSchema(ctx, path, []string{
 		pluginstorage.CommandsSchema,
 		configurations.Schema(),
 		pluginstorage.RuntimeTargetSchema,
@@ -97,7 +97,7 @@ func (s *store) event(ctx context.Context, id string) (filewatch.Event, error) {
 
 func (s *store) observations(ctx context.Context, selection string, arguments ...any) ([]filewatch.Observation, error) {
 	var observations []filewatch.Observation
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := s.db.Read(ctx, func(reader framesqlite.Reader) error {
 		rows, err := reader.QueryContext(ctx, `SELECT event FROM events `+selection, arguments...)
 		if err != nil {
 			return err

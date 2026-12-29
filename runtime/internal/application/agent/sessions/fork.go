@@ -68,12 +68,12 @@ type ForkBoundary struct {
 }
 
 func resolveForkBoundary(msgs []chat.Message, runs []run.Run, fromRunID identity.RunID) (ForkBoundary, error) {
-	for _, run := range runs {
-		if !run.State().IsTerminal() || !run.Lineage().IsRoot() {
+	for _, r := range runs {
+		if !r.State().IsTerminal() || !r.Lineage().IsRoot() {
 			continue
 		}
-		if count, known := run.MessageMark().Count(); !known || count > len(msgs) {
-			return ForkBoundary{}, fmt.Errorf("sessions: terminal run %q has invalid message watermark %s", run.ID(), run.MessageMark())
+		if count, known := r.MessageMark().Count(); !known || count > len(msgs) {
+			return ForkBoundary{}, fmt.Errorf("sessions: terminal run %q has invalid message watermark %s", r.ID(), r.MessageMark())
 		}
 	}
 	timeline := transcript.TimelineFromRuns(runs)

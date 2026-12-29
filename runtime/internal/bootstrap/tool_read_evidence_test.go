@@ -17,7 +17,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	scopefs "github.com/Tangerg/scope/tools/fs"
+	"github.com/Tangerg/scope/tools/fs"
 )
 
 func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing.T) {
@@ -46,8 +46,8 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 		{call: chat.ToolCall{ID: "unread_edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"applied","new_string":"overwritten"}`}, refusal: "before changing it"},
 		{call: chat.ToolCall{ID: "read_after", Name: "read", Arguments: `{"path":"notes.txt"}`}},
 		// A patch that fails leaves the file as read, so the next change still holds that read.
-		{call: chat.ToolCall{ID: "stale_patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, scopefs.ApplyPatchRequest{Patch: stalePatch}).String()}, refusal: "no file was changed"},
-		{call: chat.ToolCall{ID: "patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, scopefs.ApplyPatchRequest{Patch: patch}).String()}},
+		{call: chat.ToolCall{ID: "stale_patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, fs.ApplyPatchRequest{Patch: stalePatch}).String()}, refusal: "no file was changed"},
+		{call: chat.ToolCall{ID: "patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, fs.ApplyPatchRequest{Patch: patch}).String()}},
 	}
 	run := runtime.runText(session.ID, "update notes", fixtureCommandKey("update"))
 	items := script.finishedItems(t, runtime, run)
@@ -96,7 +96,7 @@ func TestRuntimeFileMutationsRefuseProtectedAndExternalTargets(t *testing.T) {
 		return readEvidenceStep{call: chat.ToolCall{ID: id, Name: string(builtin.Edit), Arguments: fmt.Sprintf(`{"path":%q,"old_string":"old","new_string":"new"}`, path)}, refusal: refusal}
 	}
 	patch := func(id, body string) readEvidenceStep {
-		args := generatedJSON(t, scopefs.ApplyPatchRequest{Patch: body})
+		args := generatedJSON(t, fs.ApplyPatchRequest{Patch: body})
 		return readEvidenceStep{call: chat.ToolCall{ID: id, Name: string(builtin.ApplyPatch), Arguments: args.String()}, refusal: protected}
 	}
 	script := &readEvidenceScript{steps: []readEvidenceStep{

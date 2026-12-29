@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
 func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft, source project.BackgroundSource) error {
@@ -44,7 +44,7 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 	})
 }
 
-func backgroundAvailability(ctx context.Context, db sqlite.Executor, id identity.ProjectID, now time.Time) (project.BackgroundPolicy, int, int, error) {
+func backgroundAvailability(ctx context.Context, db framesqlite.Executor, id identity.ProjectID, now time.Time) (project.BackgroundPolicy, int, int, error) {
 	policy := project.DefaultBackgroundPolicy()
 	err := db.QueryRowContext(ctx, `SELECT revision, paused, max_active, max_daily_runs
 		FROM project_background_policy WHERE project_id = ?`, id).

@@ -12,14 +12,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
 	framehost "github.com/Tangerg/frame/runtime/host"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chat"
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 )
@@ -44,8 +44,8 @@ type executionJournal interface {
 }
 
 type originalToolResults interface {
-	ReachOriginalToolSource(ctx context.Context, called domaintool.Identity) error
-	OriginalToolResult(ctx context.Context, called domaintool.Identity, callID string, arguments domaintool.Arguments) (*pluginsdk.ToolResult, error)
+	ReachOriginalToolSource(ctx context.Context, called tool.Identity) error
+	OriginalToolResult(ctx context.Context, called tool.Identity, callID string, arguments tool.Arguments) (*pluginsdk.ToolResult, error)
 }
 
 type InteractionExecutorConfig struct {
@@ -115,15 +115,15 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 }
 
 func (i *InteractionExecutor) acceptsBuild(raw string) bool {
-	identity, err := runs.ParseBuild(raw)
-	return err == nil && identity == i.buildID
+	buildID, err := runs.ParseBuild(raw)
+	return err == nil && buildID == i.buildID
 }
 
-func interactionStartID(sessionID flameidentity.SessionID, runID flameidentity.RunID) scoperun.StartID {
+func interactionStartID(sessionID identity.SessionID, runID identity.RunID) scoperun.StartID {
 	return scoperun.StartID{Scope: sessionID.String(), Key: runID.String()}
 }
 
-func newExecutorRef(sessionID flameidentity.SessionID) runs.ExecutorRef {
+func newExecutorRef(sessionID identity.SessionID) runs.ExecutorRef {
 	return runs.ExecutorRef{SessionID: sessionID, ExecutorID: "exec_" + uuid.NewString()}
 }
 
@@ -279,16 +279,16 @@ func (i *InteractionExecutor) session(ref runs.ExecutorRef) (*interactionSession
 	return i.sessions.require(ref)
 }
 
-func clonedOptions(options *corechat.Options) corechat.Options {
+func clonedOptions(options *chat.Options) chat.Options {
 	if options == nil {
-		return corechat.Options{}
+		return chat.Options{}
 	}
 	return options.Clone()
 }
 
-func executionOptions(selection flamemodel.Selection, options *corechat.Options) corechat.Options {
+func executionOptions(selection flamemodel.Selection, options *chat.Options) chat.Options {
 	cloned := clonedOptions(options)
-	cloned.ReasoningEffort = corechat.ReasoningEffort(selection.ReasoningEffort())
+	cloned.ReasoningEffort = chat.ReasoningEffort(selection.ReasoningEffort())
 	return cloned
 }
 
@@ -301,7 +301,7 @@ var (
 	_ runs.RunningExecutionSteerer          = (*InteractionExecutor)(nil)
 )
 
-func delegatedExecutionOptions(start runs.RootExecutionStart) corechat.Options {
+func delegatedExecutionOptions(start runs.RootExecutionStart) chat.Options {
 	options := executionOptions(start.ModelSelection, start.Options)
 	options.OutputFormat = nil
 	options.Stop = nil

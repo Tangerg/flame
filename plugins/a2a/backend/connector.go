@@ -14,7 +14,7 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/httpguard"
@@ -22,7 +22,7 @@ import (
 )
 
 type connector struct {
-	db     sqlite.Database
+	db     framesqlite.Database
 	agents map[string]agent
 }
 
@@ -50,7 +50,7 @@ func openConnector(ctx context.Context, path string, specs []agentSpec) (*connec
 	if err != nil {
 		return nil, err
 	}
-	db, err := sqlite.OpenSchema(ctx, path, []string{
+	db, err := framesqlite.OpenSchema(ctx, path, []string{
 		pluginstorage.CommandsSchema,
 		`CREATE TABLE IF NOT EXISTS bindings (request_id TEXT PRIMARY KEY REFERENCES commands(id), ` + storedBinding.Definition() + `)`,
 	})
@@ -182,7 +182,7 @@ func (c *connector) binding(ctx context.Context, id string) (taskBinding, agent,
 		return taskBinding{}, agent{}, invalidRequest()
 	}
 	var binding taskBinding
-	err := c.db.Read(ctx, func(reader sqlite.Reader) error {
+	err := c.db.Read(ctx, func(reader framesqlite.Reader) error {
 		return reader.QueryRowContext(ctx, `SELECT binding FROM bindings WHERE request_id=?`, id).Scan(storedBinding.Into(&binding))
 	})
 	if errors.Is(err, sql.ErrNoRows) {

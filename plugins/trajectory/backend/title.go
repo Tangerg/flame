@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/Tangerg/flame/sdk/go/plugin"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
@@ -28,7 +28,7 @@ func generateTitle(ctx context.Context, host frame.Service, opening string) (str
 	if opening == "" {
 		return "", nil
 	}
-	model, err := chatclient.New(plugin.HostModel{Host: host})
+	model, err := chatclient.New(pluginsdk.HostModel{Host: host})
 	if err != nil {
 		return "", err
 	}

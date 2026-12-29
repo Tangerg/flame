@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -175,7 +175,7 @@ func answerQuery(ctx context.Context, query openedQuery, invocation frame.Invoca
 
 type openedQuery struct {
 	source plugin.ContributionSource
-	lease  *backend.Lease
+	lease  *backendadapter.Lease
 }
 
 func (c *installedCall) openQuery(ctx context.Context) (context.Context, openedQuery, error) {

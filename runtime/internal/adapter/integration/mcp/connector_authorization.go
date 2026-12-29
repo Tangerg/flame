@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
-	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 )
 
 func (c *Connector) AdmitProbe(ctx context.Context) (identity.InstallationID, func() error, error) {
@@ -72,7 +72,7 @@ func (c *Connector) prepareAuthorizationStart(ctx context.Context, u *connectorU
 	}
 	return mcpapp.AuthorizationIntent{
 		Connector: u.source.Choice(), Invocation: invocation,
-		Start:     wire.Start{Name: e.Name, Grant: e.LaunchGrant, Epoch: u.epoch, AttemptID: id.String()},
+		Start:     mcpconnector.Start{Name: e.Name, Grant: e.LaunchGrant, Epoch: u.epoch, AttemptID: id.String()},
 		Recipient: target.Fingerprint(), Owner: operation.ScopedKey(ctx, "mcp-authorization"),
 	}, nil
 }
@@ -94,7 +94,7 @@ func (c *Connector) ReadAuthorization(ctx context.Context, id mcpapp.Authorizati
 }
 
 func (c *Connector) readAuthorization(ctx context.Context, u *connectorUse, id mcpapp.AuthorizationAttemptID, name mcpserver.Name, epoch string) (mcpapp.AuthorizationAttempt, error) {
-	result, err := connectorQuery(ctx, u, c.methods.Get, wire.Request{ID: id.String(), Epoch: epoch})
+	result, err := connectorQuery(ctx, u, c.methods.Get, mcpconnector.Request{ID: id.String(), Epoch: epoch})
 	if err != nil {
 		return mcpapp.AuthorizationAttempt{}, err
 	}

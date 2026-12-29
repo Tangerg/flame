@@ -8,9 +8,9 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
@@ -75,7 +75,7 @@ func (s *SessionStore) CheckExecution(ctx context.Context, id identity.SessionID
 	return info.CheckExecution()
 }
 
-func (s *SessionStore) CheckOpening(ctx context.Context, id identity.SessionID, expected *runsapp.OpeningBasis) error {
+func (s *SessionStore) CheckOpening(ctx context.Context, id identity.SessionID, expected *runs.OpeningBasis) error {
 	var info sessions.Info
 	if err := s.readOpening(ctx, id, &info); err != nil {
 		return err
@@ -88,7 +88,7 @@ func (s *SessionStore) CheckOpening(ctx context.Context, id identity.SessionID, 
 		return err
 	}
 	if expected != nil && current != *expected {
-		return runsapp.ErrOpeningChanged
+		return runs.ErrOpeningChanged
 	}
 	return nil
 }
@@ -213,7 +213,7 @@ func (s *SessionStores) readHistory(ctx context.Context, sessionID identity.Sess
 	if err != nil {
 		return sessions.HistorySnapshot{}, err
 	}
-	runs, err := s.runs.History(ctx, sessionID)
+	history, err := s.runs.History(ctx, sessionID)
 	if err != nil {
 		return sessions.HistorySnapshot{}, err
 	}
@@ -222,7 +222,7 @@ func (s *SessionStores) readHistory(ctx context.Context, sessionID identity.Sess
 		return sessions.HistorySnapshot{}, err
 	}
 	return sessions.HistorySnapshot{
-		Session: ses, Messages: messages, Items: items, Runs: runs, ToolResults: toolResults,
+		Session: ses, Messages: messages, Items: items, Runs: history, ToolResults: toolResults,
 	}, nil
 }
 
@@ -371,8 +371,8 @@ func (s *SessionStores) savePlanReplacement(ctx context.Context, sessionID ident
 }
 
 func (s *SessionStores) restoreRuns(ctx context.Context, restored []sessions.HistoryRun) error {
-	for _, run := range restored {
-		if err := s.runs.Restore(ctx, run); err != nil {
+	for _, restoring := range restored {
+		if err := s.runs.Restore(ctx, restoring); err != nil {
 			return err
 		}
 	}
@@ -398,7 +398,7 @@ func (s *SessionStores) requireAvailableResources(ctx context.Context, sessionID
 		return err
 	}
 	if pending {
-		return rundomain.ErrSessionBusy
+		return run.ErrSessionBusy
 	}
 	return nil
 }
@@ -495,7 +495,7 @@ func (s *SessionStores) restoreTranscript(ctx context.Context, items []transcrip
 
 func (s *SessionStores) clearParkedRunState(
 	ctx context.Context,
-	root rundomain.Run,
+	root run.Run,
 	checkpointRootID string,
 ) error {
 	if checkpointRootID != "" {

@@ -2,7 +2,7 @@ package mcp
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,15 +11,15 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
-	domaintool "github.com/Tangerg/flame/runtime/internal/domain/run/tool"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	sdk "github.com/Tangerg/go-sdk/mcp"
-	"github.com/Tangerg/scope/core/tool"
+	toolcontract "github.com/Tangerg/scope/core/tool"
 	scopemcp "github.com/Tangerg/scope/mcp"
 )
 
 func TestProbeStopsAtFirstToolOverTheCatalogLimit(t *testing.T) {
-	const limit = domaintool.MaxPerSource
+	const limit = tool.MaxPerSource
 	server := sdk.NewServer(&sdk.Implementation{Name: "catalog", Version: "1"}, &sdk.ServerOptions{PageSize: limit + 1})
 	for i := range limit + 2 {
 		sdk.AddTool(server, &sdk.Tool{Name: fmt.Sprintf("tool%d", i)}, func(context.Context, *sdk.CallToolRequest, struct{}) (*sdk.CallToolResult, any, error) {
@@ -54,12 +54,12 @@ func TestProbeStopsAtFirstToolOverTheCatalogLimit(t *testing.T) {
 func TestExternalToolCannotReissueAnIncompleteCall(t *testing.T) {
 	for name, requests := range map[string]sdk.InputRequestMap{
 		"overload": {},
-		"form":     {"city": &sdk.ElicitParams{Mode: "form", Message: "Destination?", RequestedSchema: json.RawMessage(`{"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}`)}},
+		"form":     {"city": &sdk.ElicitParams{Mode: "form", Message: "Destination?", RequestedSchema: jsonv1.RawMessage(`{"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}`)}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var calls atomic.Int32
 			server := sdk.NewServer(&sdk.Implementation{Name: "remote", Version: "1"}, nil)
-			server.AddTool(&sdk.Tool{Name: "book", InputSchema: json.RawMessage(`{"type":"object"}`)}, func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+			server.AddTool(&sdk.Tool{Name: "book", InputSchema: jsonv1.RawMessage(`{"type":"object"}`)}, func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 				calls.Add(1)
 				return &sdk.CallToolResult{RequestState: "pending", InputRequests: requests}, nil
 			})
@@ -80,11 +80,11 @@ func TestExternalToolCannotReissueAnIncompleteCall(t *testing.T) {
 			if err != nil || len(tools) != 1 {
 				t.Fatalf("discover external tool: count = %d, error = %v", len(tools), err)
 			}
-			bound, err := tool.Bind(tools[0])
+			bound, err := toolcontract.Bind(tools[0])
 			if err != nil {
 				t.Fatal(err)
 			}
-			invocation, err := bound.Contract().Prepare(tool.Request{Name: bound.Contract().Definition().Name, Arguments: "{}"}, tool.Admission{})
+			invocation, err := bound.Contract().Prepare(toolcontract.Request{Name: bound.Contract().Definition().Name, Arguments: "{}"}, toolcontract.Admission{})
 			if err != nil {
 				t.Fatal(err)
 			}

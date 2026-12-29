@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 )
 
 func TestFileBrowserReadConfinesSymlinksToWorkspace(t *testing.T) {
@@ -25,7 +25,7 @@ func TestFileBrowserReadConfinesSymlinksToWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := (FileBrowser{}).Read(t.Context(), bound, workspaceapp.FileReadPlan{Path: "inside-link", MaxBytes: workspaceapp.DefaultFileReadBytes})
+	read, err := (FileBrowser{}).Read(t.Context(), bound, workspace.FileReadPlan{Path: "inside-link", MaxBytes: workspace.DefaultFileReadBytes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,8 +41,8 @@ func TestFileBrowserReadConfinesSymlinksToWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := (FileBrowser{}).Read(
-		t.Context(), bound, workspaceapp.FileReadPlan{Path: "outside-link", MaxBytes: workspaceapp.DefaultFileReadBytes},
-	); !errors.Is(err, workspaceapp.ErrPathOutsideRoot) {
+		t.Context(), bound, workspace.FileReadPlan{Path: "outside-link", MaxBytes: workspace.DefaultFileReadBytes},
+	); !errors.Is(err, workspace.ErrPathOutsideRoot) {
 		t.Fatalf("escaping symlink error = %v, want ErrPathOutsideRoot", err)
 	}
 }
@@ -66,8 +66,8 @@ func TestFileBrowserRejectsReplacedRootHandle(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "notes"), []byte("replacement"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err = (FileBrowser{}).Read(t.Context(), bound, workspaceapp.FileReadPlan{Path: "notes", MaxBytes: workspaceapp.DefaultFileReadBytes})
-	if !errors.Is(err, workspaceapp.ErrPathOutsideRoot) {
+	_, err = (FileBrowser{}).Read(t.Context(), bound, workspace.FileReadPlan{Path: "notes", MaxBytes: workspace.DefaultFileReadBytes})
+	if !errors.Is(err, workspace.ErrPathOutsideRoot) {
 		t.Fatalf("stale directory read = %v", err)
 	}
 }

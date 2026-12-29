@@ -8,12 +8,12 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	sdkbackend "github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/frame/sdk/go/wire"
+	framewire "github.com/Tangerg/frame/sdk/go/wire"
 )
 
 // receiptWait bounds how long a caller waits to learn how a command ended
@@ -49,7 +49,7 @@ func settle[T any](ctx context.Context, lease *Lease, export string, send func(c
 	if unread == nil {
 		return end, sent
 	}
-	if _, answered := errors.AsType[*wire.Problem](unread); !answered {
+	if _, answered := errors.AsType[*framewire.Problem](unread); !answered {
 		if end, unread = readSuccessor(waiting, lease, read); unread == nil {
 			return end, nil
 		}
@@ -161,7 +161,7 @@ func (l *Lease) End(ctx context.Context, method string, input framevalue.Digest)
 		return plugins.CommandEnd{}, err
 	}
 	var receipt pluginsdk.Receipt
-	err = l.read(ctx, sdkbackend.ReceiptsExport, func(ctx context.Context, receipts frame.Service) error {
+	err = l.read(ctx, backend.ReceiptsExport, func(ctx context.Context, receipts frame.Service) error {
 		var err error
 		receipt, err = get.Query(ctx, receipts, pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(caller.ID), Method: method, InputDigest: input})
 		return err

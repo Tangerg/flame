@@ -8,11 +8,11 @@ import (
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/runtime/sqlite"
+	framesqlite "github.com/Tangerg/frame/runtime/sqlite"
 )
 
-func Open(ctx context.Context, path string) (sqlite.Database, error) {
-	return sqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema,
+func Open(ctx context.Context, path string) (framesqlite.Database, error) {
+	return framesqlite.OpenSchema(ctx, path, []string{pluginstorage.CommandsSchema,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS agent_memory_ledger (
 			seq         INTEGER PRIMARY KEY AUTOINCREMENT,
 			project     TEXT    NOT NULL,

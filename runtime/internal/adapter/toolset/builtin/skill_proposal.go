@@ -7,7 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/builtin"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -46,10 +46,10 @@ type proposer struct {
 
 func NewProposal(proposals SkillProposalSubmitter) (toolcontract.Tool, error) {
 	if lo.IsNil(proposals) {
-		return nil, fmt.Errorf("%s: Skill proposal submitter is required", builtincontract.ProposeSkill)
+		return nil, fmt.Errorf("%s: Skill proposal submitter is required", builtin.ProposeSkill)
 	}
 	return toolcontract.NewFunc[proposalArgs, proposalResult](
-		toolcontract.FuncConfig{Name: string(builtincontract.ProposeSkill), Description: proposalDescription},
+		toolcontract.FuncConfig{Name: string(builtin.ProposeSkill), Description: proposalDescription},
 		(&proposer{proposals: proposals}).run,
 	)
 }
@@ -57,7 +57,7 @@ func NewProposal(proposals SkillProposalSubmitter) (toolcontract.Tool, error) {
 func (p *proposer) run(ctx context.Context, input proposalArgs) (proposalResult, error) {
 	scope := executionctx.Scope(ctx)
 	if scope.SessionID.IsZero() || scope.Workspace.Empty() {
-		return proposalResult{}, fmt.Errorf("%s: no active session workspace", builtincontract.ProposeSkill)
+		return proposalResult{}, fmt.Errorf("%s: no active session workspace", builtin.ProposeSkill)
 	}
 	proposal := skills.Proposal{
 		Scope:         input.Scope,
@@ -70,7 +70,7 @@ func (p *proposer) run(ctx context.Context, input proposalArgs) (proposalResult,
 	// A sent proposal is seen through: its provider would keep it anyway.
 	ref, err := p.proposals.SubmitProposal(context.WithoutCancel(ctx), scope.Workspace, proposal)
 	if err != nil {
-		return proposalResult{}, fmt.Errorf("%s: submit proposal: %w", builtincontract.ProposeSkill, err)
+		return proposalResult{}, fmt.Errorf("%s: submit proposal: %w", builtin.ProposeSkill, err)
 	}
 	return proposalResult{
 		Status:   proposalStatusPendingReview,

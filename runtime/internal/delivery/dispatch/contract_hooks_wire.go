@@ -1,7 +1,7 @@
 package dispatch
 
 import (
-	hookdata "github.com/Tangerg/flame/sdk/go/hook"
+	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -16,11 +16,11 @@ func registerHookConditions(s *Shapes) {
 		Forbidden: []string{"command", "matcher"},
 	}}
 	requiredHookEvents := make([]string, 0)
-	for _, event := range hookdata.RequiredFailureEvents() {
+	for _, event := range hook.RequiredFailureEvents() {
 		requiredHookEvents = append(requiredHookEvents, string(event))
 	}
 	hookRules = append(hookRules, ConditionalRule{
-		When:          whenEquals("failurePolicy", string(hookdata.FailureRequired)),
+		When:          whenEquals("failurePolicy", string(hook.FailureRequired)),
 		AllowedValues: []AllowedValueSet{{Field: "event", Values: requiredHookEvents}},
 	})
 	for _, event := range []protocol.HookEvent{protocol.HookEventUserPromptSubmit, protocol.HookEventSessionStart, protocol.HookEventPreCompact, protocol.HookEventStop, protocol.HookEventNotification} {
@@ -38,7 +38,7 @@ func registerHookValues(s *Shapes) {
 		Constraints: []FieldConstraint{
 			{Field: "id", Kind: ConstraintNonEmpty}, {Field: "source", Kind: ConstraintNonEmpty},
 			{Field: "timeoutMs", Kind: ConstraintNonNegative},
-			{Field: "timeoutMs", Kind: ConstraintMaximum, Limit: hookdata.MaxTimeoutMillis},
+			{Field: "timeoutMs", Kind: ConstraintMaximum, Limit: hook.MaxTimeoutMillis},
 		},
 	})
 	nonEmpty[protocol.SetHookTrustRequest](s, "workspaceId", "version")

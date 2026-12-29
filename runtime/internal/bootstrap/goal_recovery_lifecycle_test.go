@@ -70,21 +70,21 @@ func recoverUnsettledGoal(t *testing.T, attempted <-chan struct{}, cancelWaiting
 			SELECT RAISE(ABORT, 'test interrupted Goal pause');
 		END`)
 	ctx := t.Context()
-	session, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+	created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
 		WorkspaceID: testWorkspaceID(t, api, t.TempDir()),
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := api.command[*protocol.Goal](ctx, "goals.start", protocol.StartGoalRequest{
-		SessionKey: session.Key(), SlotVersion: emptyGoalSlot(t, api, session.Key()).Version, Objective: "Ask before proceeding.",
+		SessionKey: created.Key(), SlotVersion: emptyGoalSlot(t, api, created.Key()).Version, Objective: "Ask before proceeding.",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	waitForSignal(t, model.firstCallStarted, "the Goal model call")
 	close(model.releaseFirstCall)
 	waitForSignal(t, attempted, "the original Goal pause attempt")
-	request := protocol.GetSessionSnapshotRequest{SessionID: session.ID}
+	request := protocol.GetSessionSnapshotRequest{SessionID: created.ID}
 	before, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", request)
 	if err != nil || before.Info.Current.Goal == nil || before.Info.Current.Goal.Status != protocol.GoalActive ||
 		before.Info.Activity != protocol.SessionStatusWaiting ||

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/directoryid"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -33,7 +33,7 @@ func (Resolver) ResolveExistingDir(path string) (string, error) {
 }
 
 func unavailableWorkspace(path string, err error) error {
-	return fmt.Errorf("%w: %q: %w", workspaceapp.ErrCWDUnavailable, path, err)
+	return fmt.Errorf("%w: %q: %w", workspace.ErrCWDUnavailable, path, err)
 }
 
 func (Resolver) ResolveInRoot(root, path string) (string, error) {
@@ -41,7 +41,7 @@ func (Resolver) ResolveInRoot(root, path string) (string, error) {
 		return "", filesystem.ErrAbsolutePathRequired
 	}
 	if path == "" {
-		return "", workspaceapp.ErrPathRequired
+		return "", workspace.ErrPathRequired
 	}
 	abs := path
 	if !filepath.IsAbs(abs) {
@@ -49,7 +49,7 @@ func (Resolver) ResolveInRoot(root, path string) (string, error) {
 	}
 	rel, inside := filesystem.RelativeTo(root, abs)
 	if !inside {
-		return "", workspaceapp.ErrPathOutsideRoot
+		return "", workspace.ErrPathOutsideRoot
 	}
 	return rel, nil
 }
@@ -77,52 +77,52 @@ func (r Resolver) ResolveExistingInRoot(root, path string) (string, error) {
 	}
 	_, err = filesystem.ResolveInside(root, rel)
 	if errors.Is(err, filesystem.ErrOutside) {
-		return "", workspaceapp.ErrPathOutsideRoot
+		return "", workspace.ErrPathOutsideRoot
 	}
 	return rel, err
 }
 
-func (r Resolver) Inspect(path string) (workspaceapp.DirectoryInspection, error) {
+func (r Resolver) Inspect(path string) (workspace.DirectoryInspection, error) {
 	info, err := r.Resolve(path)
 	return info.DirectoryInspection, err
 }
 
-func (r Resolver) Resolve(path string) (workspaceapp.Info, error) {
+func (r Resolver) Resolve(path string) (workspace.Info, error) {
 	cwd, err := r.CanonicalPath(path)
 	if err != nil {
-		return workspaceapp.Info{}, err
+		return workspace.Info{}, err
 	}
-	workspace := workspaceapp.Info{Path: cwd, DirectoryInspection: workspaceapp.DirectoryInspection{RepositoryRoot: cwd}}
+	resolved := workspace.Info{Path: cwd, DirectoryInspection: workspace.DirectoryInspection{RepositoryRoot: cwd}}
 	info, err := os.Stat(cwd)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			workspace.Missing = true
-			return workspace, nil
+			resolved.Missing = true
+			return resolved, nil
 		}
-		return workspaceapp.Info{}, unavailableWorkspace(path, err)
+		return workspace.Info{}, unavailableWorkspace(path, err)
 	}
 	if !info.IsDir() {
-		workspace.Missing = true
-		return workspace, nil
+		resolved.Missing = true
+		return resolved, nil
 	}
 
-	workspace.ID, err = directoryid.Of(cwd)
+	resolved.ID, err = directoryid.Of(cwd)
 	if err != nil {
-		return workspaceapp.Info{}, unavailableWorkspace(path, err)
+		return workspace.Info{}, unavailableWorkspace(path, err)
 	}
 	marker, err := repository.Marker(cwd)
 	if err != nil {
-		return workspaceapp.Info{}, err
+		return workspace.Info{}, err
 	}
 	if marker == "" {
-		return workspace, nil
+		return resolved, nil
 	}
-	workspace.RepositoryRoot = filepath.Dir(marker)
-	workspace.RepositoryID, err = directoryid.Of(workspace.RepositoryRoot)
+	resolved.RepositoryRoot = filepath.Dir(marker)
+	resolved.RepositoryID, err = directoryid.Of(resolved.RepositoryRoot)
 	if err != nil {
-		return workspaceapp.Info{}, unavailableWorkspace(workspace.RepositoryRoot, err)
+		return workspace.Info{}, unavailableWorkspace(resolved.RepositoryRoot, err)
 	}
-	return workspace, nil
+	return resolved, nil
 }
 
 func (Resolver) Bind(path string) (session.Workspace, error) {

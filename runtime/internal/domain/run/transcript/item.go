@@ -9,14 +9,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/conversation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	flameidentity "github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
 type ItemIdentity struct {
-	SessionID  flameidentity.SessionID
-	RunID      flameidentity.RunID
-	ItemID     flameidentity.ItemID
+	SessionID  identity.SessionID
+	RunID      identity.RunID
+	ItemID     identity.ItemID
 	OccurredAt time.Time
 }
 
@@ -48,11 +48,11 @@ const (
 // One accepted continuation can answer multiple items. Its private identity
 // links a command receipt to the decisions that were committed with it.
 type DecisionStamp struct {
-	SegmentID      flameidentity.SegmentID `json:"segmentId,omitzero"`
-	By             ResolutionOwner         `json:"by"`
-	At             time.Time               `json:"at"`
-	RuleID         string                  `json:"ruleId,omitempty"`
-	ProposalDigest string                  `json:"proposalDigest,omitempty"`
+	SegmentID      identity.SegmentID `json:"segmentId,omitzero"`
+	By             ResolutionOwner    `json:"by"`
+	At             time.Time          `json:"at"`
+	RuleID         string             `json:"ruleId,omitempty"`
+	ProposalDigest string             `json:"proposalDigest,omitempty"`
 }
 
 type Item struct {
@@ -74,49 +74,49 @@ func (i Item) OpensRun() bool {
 	return ok && message.Origin == UserInputOpening
 }
 
-func NewUserMessage(identity ItemIdentity, origin UserInputOrigin, content []ContentBlock) (Item, error) {
-	return RestoreItem(ItemSnapshot{Identity: identity, Status: ItemCompleted, Body: UserMessageBody{Origin: origin, Content: content}})
+func NewUserMessage(id ItemIdentity, origin UserInputOrigin, content []ContentBlock) (Item, error) {
+	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemCompleted, Body: UserMessageBody{Origin: origin, Content: content}})
 }
 
-func NewAgentMessage(identity ItemIdentity, phase MessagePhase, content []ContentBlock) (Item, error) {
+func NewAgentMessage(id ItemIdentity, phase MessagePhase, content []ContentBlock) (Item, error) {
 	return RestoreItem(ItemSnapshot{
-		Identity: identity, Status: ItemCompleted,
+		Identity: id, Status: ItemCompleted,
 		Body: AgentMessageBody{Phase: phase, Content: content},
 	})
 }
 
-func NewReasoning(identity ItemIdentity, text string, redacted bool) (Item, error) {
+func NewReasoning(id ItemIdentity, text string, redacted bool) (Item, error) {
 	return RestoreItem(ItemSnapshot{
-		Identity: identity, Status: ItemCompleted,
+		Identity: id, Status: ItemCompleted,
 		Body: ReasoningBody{Text: text, Redacted: redacted},
 	})
 }
 
-func NewIncompleteAgentMessage(identity ItemIdentity, text string) (Item, error) {
+func NewIncompleteAgentMessage(id ItemIdentity, text string) (Item, error) {
 	return RestoreItem(ItemSnapshot{
-		Identity: identity, Status: ItemIncomplete,
+		Identity: id, Status: ItemIncomplete,
 		Body: AgentMessageBody{Phase: MessageCommentary, Content: []ContentBlock{{Kind: TextContent, Text: text}}},
 	})
 }
 
-func NewIncompleteReasoning(identity ItemIdentity, text string) (Item, error) {
-	return RestoreItem(ItemSnapshot{Identity: identity, Status: ItemIncomplete, Body: ReasoningBody{Text: text}})
+func NewIncompleteReasoning(id ItemIdentity, text string) (Item, error) {
+	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemIncomplete, Body: ReasoningBody{Text: text}})
 }
 
-func NewQuestion(identity ItemIdentity, question Question) (Item, error) {
-	return RestoreItem(ItemSnapshot{Identity: identity, Status: ItemCompleted, Body: QuestionBody{Question: question}})
+func NewQuestion(id ItemIdentity, question Question) (Item, error) {
+	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemCompleted, Body: QuestionBody{Question: question}})
 }
 
-func NewToolCall(identity ItemIdentity, invocation ToolInvocation) (Item, error) {
+func NewToolCall(id ItemIdentity, invocation ToolInvocation) (Item, error) {
 	return RestoreItem(ItemSnapshot{
-		Identity: identity, Status: ItemRunning,
+		Identity: id, Status: ItemRunning,
 		Body: ToolCallBody{Invocation: invocation},
 	})
 }
 
-func NewCompaction(identity ItemIdentity, summary conversation.Compaction) (Item, error) {
+func NewCompaction(id ItemIdentity, summary conversation.Compaction) (Item, error) {
 	return RestoreItem(ItemSnapshot{
-		Identity: identity, Status: ItemCompleted,
+		Identity: id, Status: ItemCompleted,
 		Body: CompactionBody{summary},
 	})
 }
@@ -141,12 +141,12 @@ func (i Item) Snapshot() ItemSnapshot {
 	return ItemSnapshot{Decision: i.decision, Identity: i.identity, Status: i.status, Body: i.Body()}
 }
 
-func (i Item) Fork(sessionID flameidentity.SessionID, runID flameidentity.RunID, itemID flameidentity.ItemID) (Item, error) {
+func (i Item) Fork(sessionID identity.SessionID, runID identity.RunID, itemID identity.ItemID) (Item, error) {
 	if i.status == ItemRunning {
 		return Item{}, errors.New("transcript: only a terminal Item can be forked")
 	}
 	snapshot := i.Snapshot()
-	snapshot.Decision.SegmentID = flameidentity.SegmentID{}
+	snapshot.Decision.SegmentID = identity.SegmentID{}
 	snapshot.Identity.SessionID = sessionID
 	snapshot.Identity.RunID = runID
 	snapshot.Identity.ItemID = itemID
@@ -348,7 +348,7 @@ func (i Item) validate() error {
 
 // ValidateSpawns enforces where a child Run's spawning call may live: a tool
 // call of the parent Run in the same Session.
-func (i Item) ValidateSpawns(sessionID flameidentity.SessionID, parentRunID flameidentity.RunID) error {
+func (i Item) ValidateSpawns(sessionID identity.SessionID, parentRunID identity.RunID) error {
 	switch {
 	case i.Kind() != ToolCall:
 		return fmt.Errorf("transcript: spawning Item %q is not a tool call", i.ID())
@@ -360,13 +360,13 @@ func (i Item) ValidateSpawns(sessionID flameidentity.SessionID, parentRunID flam
 	return nil
 }
 
-func (i Item) Identity() ItemIdentity             { return i.identity }
-func (i Item) SessionID() flameidentity.SessionID { return i.identity.SessionID }
-func (i Item) RunID() flameidentity.RunID         { return i.identity.RunID }
-func (i Item) ID() flameidentity.ItemID           { return i.identity.ItemID }
-func (i Item) Status() ItemStatus                 { return i.status }
-func (i Item) OccurredAt() time.Time              { return i.identity.OccurredAt }
-func (i Item) Kind() ItemKind                     { return i.body.Kind() }
+func (i Item) Identity() ItemIdentity        { return i.identity }
+func (i Item) SessionID() identity.SessionID { return i.identity.SessionID }
+func (i Item) RunID() identity.RunID         { return i.identity.RunID }
+func (i Item) ID() identity.ItemID           { return i.identity.ItemID }
+func (i Item) Status() ItemStatus            { return i.status }
+func (i Item) OccurredAt() time.Time         { return i.identity.OccurredAt }
+func (i Item) Kind() ItemKind                { return i.body.Kind() }
 
 func (i Item) Body() Body { return i.body.clone() }
 

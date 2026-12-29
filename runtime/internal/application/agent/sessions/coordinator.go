@@ -55,11 +55,11 @@ type RunStore interface {
 }
 
 type WriteSets interface {
-	ApplyFork(ctx context.Context, plan ForkPlan) (CatalogEntry, error)
-	ApplyRollback(ctx context.Context, plan RollbackPlan) error
-	ApplyRestore(ctx context.Context, plan RestorePlan) (Info, error)
-	ApplyDelete(ctx context.Context, plan DeletePlan) error
-	ApplyTerminal(ctx context.Context, plan TerminalPlan) error
+	ApplyFork(ctx context.Context, fork ForkPlan) (CatalogEntry, error)
+	ApplyRollback(ctx context.Context, rollback RollbackPlan) error
+	ApplyRestore(ctx context.Context, restore RestorePlan) (Info, error)
+	ApplyDelete(ctx context.Context, deletion DeletePlan) error
+	ApplyTerminal(ctx context.Context, terminal TerminalPlan) error
 }
 
 type SnapshotReader interface {

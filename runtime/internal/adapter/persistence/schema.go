@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/google/uuid"
@@ -504,7 +504,7 @@ func currentSchema() []string {
 			attempt TEXT PRIMARY KEY REFERENCES mcp_authorization_routes(attempt) ON DELETE RESTRICT,
 			outcome TEXT NOT NULL CHECK (outcome IN ('%s', '%s', '%s','%s','%s')),
 			`+storedInvocation.Definition()+`
-		)`, wire.Succeeded, wire.Failed, wire.Canceled, wire.Denied, wire.Expired),
+		)`, mcpconnector.Succeeded, mcpconnector.Failed, mcpconnector.Canceled, mcpconnector.Denied, mcpconnector.Expired),
 		`CREATE TABLE IF NOT EXISTS mcp_launch_grants (
 			grant_id TEXT NOT NULL PRIMARY KEY,
 			connector TEXT NOT NULL,

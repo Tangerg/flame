@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
-	executionadapter "github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
+	"github.com/Tangerg/flame/runtime/internal/adapter/run/execution"
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/segment"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
@@ -32,7 +32,7 @@ func assembleRuns(
 	lifetime *runtimeLifetime,
 	policy policyComposition,
 	workspaceServices workspaceComposition,
-	execution executionComposition,
+	composition executionComposition,
 	foundation runFoundation,
 ) (composedRuns, error) {
 	var err error
@@ -56,14 +56,14 @@ func assembleRuns(
 		ItemReplacer:        cfg.stores.Transcript,
 		ToolInvocations:     cfg.stores.ToolInvocations,
 		Conversation:        cfg.stores.Conversations,
-		ContextState:        execution.transientSessions,
+		ContextState:        composition.transientSessions,
 		State:               cfg.stores.Runs,
 		ExecutorCheckpoints: cfg.stores.ExecutorCheckpoints,
 		ExecutionTrees:      cfg.stores.ExecutorCheckpoints,
 		ChildRunStarts:      cfg.stores.ChildRunStarts,
 		Tx:                  segment.Transactor(cfg.stores.Transactor),
-		PluginBindings: func(ctx context.Context, identity string, checkpoint runs.ExecutorCheckpoint, apply func(context.Context) error) error {
-			return cfg.stores.CommitPluginReferences(ctx, policy.framework.host, identity, checkpoint, apply)
+		PluginBindings: func(ctx context.Context, checkpointID string, checkpoint runs.ExecutorCheckpoint, apply func(context.Context) error) error {
+			return cfg.stores.CommitPluginReferences(ctx, policy.framework.host, checkpointID, checkpoint, apply)
 		},
 	}
 	runSegmentConfig.CommandAcceptances = cfg.stores.CommandAcceptances
@@ -79,7 +79,7 @@ func assembleRuns(
 	}
 	runFinalizer, err := segment.NewFinalizer(segment.FinalizerConfig{
 		Checkpoints:   workspaceServices.checkpoints,
-		Notifications: execution.workingContexts,
+		Notifications: composition.workingContexts,
 		Tasks:         runEffectTasks,
 	})
 	if err != nil {
@@ -87,15 +87,15 @@ func assembleRuns(
 	}
 	sessionNamer, err := segment.NewSessionNamer(segment.SessionNamerConfig{
 		Titles:   foundation.sessions,
-		Generate: execution.tools.pluginCalls.GenerateSessionTitle,
+		Generate: composition.tools.pluginCalls.GenerateSessionTitle,
 		Tasks:    runEffectTasks,
 	})
 	if err != nil {
 		return composedRuns{}, fmt.Errorf("runtime: construct Session namer: %w", err)
 	}
 	runSegmentDependencies := runs.SegmentDependencies{
-		Observations: execution.executor,
-		Releases:     execution.executor,
+		Observations: composition.executor,
+		Releases:     composition.executor,
 		Publication: runs.PublicationPorts{
 			Openings: runSegmentEffects, Events: runSegmentEffects, Barriers: runSegmentEffects, FileChanges: foundation.fileChanges,
 		},
@@ -112,10 +112,10 @@ func assembleRuns(
 	}
 	runDependencies := runs.Dependencies{
 		CommandAcceptances:    cfg.stores.CommandAcceptances,
-		Continuation:          execution.executor,
+		Continuation:          composition.executor,
 		ApprovalRules:         policy.approvals,
 		AcceptedContinuations: cfg.stores.AcceptedContinuations,
-		Steering:              execution.executor,
+		Steering:              composition.executor,
 		Sessions:              foundation.sessions,
 		Interrupts:            cfg.stores.Interrupts,
 		Checkpoints:           runSegmentEffects,
@@ -125,35 +125,35 @@ func assembleRuns(
 	}
 	openingDependencies := runs.OpeningDependencies{
 		CommandAcceptances: cfg.stores.CommandAcceptances,
-		RootStarts:         execution.executor,
-		Releases:           execution.executor,
+		RootStarts:         composition.executor,
+		Releases:           composition.executor,
 		Conversation:       cfg.stores.Conversations,
-		WorkingContexts:    execution.workingContexts,
-		Models:             execution.models.coordinator,
-		ModelSelector:      execution.tools.callComposition,
+		WorkingContexts:    composition.workingContexts,
+		Models:             composition.models.coordinator,
+		ModelSelector:      composition.tools.callComposition,
 		Sessions:           foundation.sessions,
 		SessionCreator:     foundation.sessions,
 		RootRuns:           cfg.stores.Runs,
 		Admissions:         foundation.admissions,
 	}
 	cancellationDependencies := runs.CancellationDependencies{
-		RootCancellation:                   execution.executor,
-		RunningSubtreeCanceler:             execution.executor,
-		WaitingSubtreeCancellationPreparer: execution.executor,
+		RootCancellation:                   composition.executor,
+		RunningSubtreeCanceler:             composition.executor,
+		WaitingSubtreeCancellationPreparer: composition.executor,
 		WaitingSubtreeCancellations:        runSegmentEffects,
 		AcceptedSubtreeCancellations:       cfg.stores.AcceptedContinuations,
-		SubtreeCancellationRestorer:        execution.executor,
+		SubtreeCancellationRestorer:        composition.executor,
 		Terminations:                       foundation.sessions,
 		Acceptances:                        cfg.stores.CommandAcceptances,
 		Sessions:                           foundation.sessions,
 		Interrupts:                         cfg.stores.Interrupts,
 		Checkpoints:                        runSegmentEffects,
-		Releases:                           execution.executor,
+		Releases:                           composition.executor,
 		Runs:                               cfg.stores.Runs,
 		Items:                              cfg.stores.Transcript,
 		Admissions:                         foundation.admissions,
 	}
-	openingDependencies.Isolation = execution.isolation
+	openingDependencies.Isolation = composition.isolation
 	return composeRuns(runDependencies, openingDependencies, cancellationDependencies, runSegmentDependencies)
 }
 
@@ -198,7 +198,7 @@ const (
 	startupRunRecovered
 )
 
-func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(context.Context) error, runCoordinator *runs.Coordinator, recoveryPersistence *persistence.RecoveryStore, executor *executionadapter.InteractionExecutor, ownershipRecovery *ownership.RecoveryCoordinator) func(context.Context) error {
+func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(context.Context) error, runCoordinator *runs.Coordinator, recoveryPersistence *persistence.RecoveryStore, executor *execution.InteractionExecutor, ownershipRecovery *ownership.RecoveryCoordinator) func(context.Context) error {
 	var recoveryMu sync.Mutex
 	phase := startupRunPreparation
 	var uncertain runs.UncertainRevival

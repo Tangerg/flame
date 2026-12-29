@@ -226,11 +226,11 @@ func (c *QueryCoordinator) requireRoot(ctx context.Context, runID identity.RunID
 	if err := runID.Validate(); err != nil {
 		return fmt.Errorf("sessions: query root Run: %w", err)
 	}
-	run, found, err := c.runs.Run(ctx, runID)
+	stored, found, err := c.runs.Run(ctx, runID)
 	if err != nil || !found {
 		return err
 	}
-	if run.Lineage().IsChild() {
+	if stored.Lineage().IsChild() {
 		return fmt.Errorf("%w: run %q belongs to the tree rooted elsewhere", transcript.ErrNotRoot, runID)
 	}
 	return nil

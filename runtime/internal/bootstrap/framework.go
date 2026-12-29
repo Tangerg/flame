@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
-	mcpadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
 	browseradapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginpackage"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/pluginservices"
@@ -46,10 +46,10 @@ type frameworkComposition struct {
 	catalogs    plugins.Catalogs
 	host        framehost.Host
 	owner       frame.Lifetime
-	pool        *mcpadapter.Pool
-	backends    *backend.Backends
-	hostUnits   *backend.Host
-	connector   *mcpadapter.Connector
+	pool        *mcp.Pool
+	backends    *backendadapter.Backends
+	hostUnits   *backendadapter.Host
+	connector   *mcp.Connector
 	browser     *browseradapter.Service
 	control     http.Handler
 	commands    *plugins.Commands
@@ -153,7 +153,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
-	source, err := backend.NewPrograms(cfg.stores.Installations, packages)
+	source, err := backendadapter.NewPrograms(cfg.stores.Installations, packages)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +179,7 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 			return nil, err
 		}
 	}
-	processes, err := backend.NewProcesses(profile)
+	processes, err := backendadapter.NewProcesses(profile)
 	if err != nil {
 		return nil, err
 	}
@@ -194,8 +194,8 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 	if err != nil {
 		return nil, err
 	}
-	grants := backend.NewGrants()
-	framework.hostUnits, err = backend.NewHost(cfg.stores.Installations, grants, callers)
+	grants := backendadapter.NewGrants()
+	framework.hostUnits, err = backendadapter.NewHost(cfg.stores.Installations, grants, callers)
 	if err != nil {
 		return nil, err
 	}
@@ -212,14 +212,14 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 		return nil, err
 	}
 	framework.catalogs = packages.Catalogs(cfg.releaseCatalog, cfg.pluginCatalogs, bundled)
-	framework.backends, err = backend.NewBackends(backend.Config{
+	framework.backends, err = backendadapter.NewBackends(backendadapter.Config{
 		Host: host, Catalog: registry, Processes: processes, Grants: grants, Lifetime: owner, Ready: recovery.ready,
 		SelectionResources: pluginservices.SelectionResources, Publish: publish,
 	})
 	if err != nil {
 		return nil, err
 	}
-	framework.connector, err = mcpadapter.NewConnector(host, framework.backends, cfg.stores.Installations, cfg.stores.ProviderSelections, cfg.stores.MCPServers, mcpadapter.ConnectorReceipts{
+	framework.connector, err = mcp.NewConnector(host, framework.backends, cfg.stores.Installations, cfg.stores.ProviderSelections, cfg.stores.MCPServers, mcp.ConnectorReceipts{
 		Directory: delivery.EncodeMCPDirectoryReceipt, Authorization: delivery.EncodeMCPAuthorizationReceipt,
 	}, publish)
 	if err != nil {

@@ -46,8 +46,8 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	}
 	source.ContractDigest = installed.Selected.Digest
 	r.mustFail(delivery.BindingsResolve, requirements, "", protocol.ErrSourceChanged)
-	clear := r.compose(request.Contract)
-	cleared := r.must(delivery.BindingsCompose, clear, "clear-after-original-composition").(*protocol.Composition)
+	clearing := r.compose(request.Contract)
+	cleared := r.must(delivery.BindingsCompose, clearing, "clear-after-original-composition").(*protocol.Composition)
 	if cleared.Version == first.Version {
 		t.Fatal("clear did not change composition version")
 	}

@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
+	backendadapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/backend"
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
+	"github.com/Tangerg/flame/sdk/go/mcpconnector"
 )
 
 func (c *Connector) RecoverAuthorizationStart(ctx context.Context, receipt operation.ReplayClaim) (*mcpapp.AuthorizationStartSettlement, error) {
@@ -70,7 +70,7 @@ func (c *Connector) settleAuthorizationStart(ctx context.Context, u *connectorUs
 		send = command.End
 	}
 	decision, refusal := send(ctx, intent.Start)
-	if refusal != nil && !backend.Stated(refusal) {
+	if refusal != nil && !backendadapter.Stated(refusal) {
 		return nil, errors.Join(operation.ErrOutcomePending, refusal)
 	}
 	if refusal != nil && intent.Start.Epoch != u.epoch {
@@ -98,7 +98,7 @@ func (c *Connector) settleAuthorizationStart(ctx context.Context, u *connectorUs
 	return settlement, nil
 }
 
-func (c *Connector) authorizationStartSettlement(ctx context.Context, u *connectorUse, intent mcpapp.AuthorizationIntent, decision wire.StartDecision, refusal error, replay bool) (*mcpapp.AuthorizationStartSettlement, error) {
+func (c *Connector) authorizationStartSettlement(ctx context.Context, u *connectorUse, intent mcpapp.AuthorizationIntent, decision mcpconnector.StartDecision, refusal error, replay bool) (*mcpapp.AuthorizationStartSettlement, error) {
 	name, err := mcpserver.ParseName(intent.Start.Name)
 	if err != nil {
 		return nil, err
@@ -107,7 +107,7 @@ func (c *Connector) authorizationStartSettlement(ctx context.Context, u *connect
 	settlement := &mcpapp.AuthorizationStartSettlement{Refusal: refusal, Attempt: mcpapp.AuthorizationAttempt{Server: name, CreatedAt: created, Status: mcpapp.AuthorizationAttemptPending}}
 	switch {
 	case refusal != nil:
-	case decision == wire.StartUnavailable:
+	case decision == mcpconnector.StartUnavailable:
 		settlement.Refusal = mcpapp.ErrUnknownServer
 	case decision.Active() != "":
 		id, err := mcpapp.ParseAuthorizationAttemptID(decision.Active())
@@ -148,7 +148,7 @@ func (c *Connector) authorizationStartSettlement(ctx context.Context, u *connect
 	settlement.Transport = &mcpapp.AuthorizationTransport{
 		Grant: mcpapp.AuthorizationGrant{ID: id, Recipient: intent.Recipient, Owner: intent.Owner, ExpiresAt: settlement.Attempt.ExpiresAt()},
 		Report: func(ctx context.Context, status mcpapp.AuthorizationAttemptStatus) error {
-			return c.recordAuthorizationFinish(ctx, mcpapp.AuthorizationFinish{ID: id, Invocation: invocation, Outcome: wire.Outcome(status)})
+			return c.recordAuthorizationFinish(ctx, mcpapp.AuthorizationFinish{ID: id, Invocation: invocation, Outcome: mcpconnector.Outcome(status)})
 		},
 	}
 	return settlement, nil

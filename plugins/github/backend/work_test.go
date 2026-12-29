@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -166,7 +166,7 @@ func (s *reviewFixtureSource) ServeHTTP(w http.ResponseWriter, request *http.Req
 		var body struct {
 			Commit string `json:"commit_id"`
 		}
-		if json.NewDecoder(request.Body).Decode(&body) != nil || (body.Commit != after && body.Commit != s.heads[2]) {
+		if jsonv1.NewDecoder(request.Body).Decode(&body) != nil || (body.Commit != after && body.Commit != s.heads[2]) {
 			http.Error(w, "expected exact reviewed SHA", http.StatusBadRequest)
 			return
 		}

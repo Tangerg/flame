@@ -173,10 +173,10 @@ func (t *transcriptView) mount(pane *scene.Group) {
 
 // The centered column leaves part of the terminal outside its pointer
 // targets. Let the same transcript consume wheel reports from that space.
-func scrollFromMargin(event scene.Event, content *base.Transcript) scene.EventResult {
+func scrollFromMargin(event scene.Event, transcript *base.Transcript) scene.EventResult {
 	mouse, ok := event.Input().(input.Mouse)
 	if ok && (mouse.Action == input.WheelUp || mouse.Action == input.WheelDown) {
-		return event.Result(content.Scroll().HandleWheel(mouse))
+		return event.Result(transcript.Scroll().HandleWheel(mouse))
 	}
 	return event.Result(false)
 }
@@ -504,8 +504,8 @@ func (t *transcriptView) leadAt(entry *transcriptEntry, index int) entryLead {
 	return leadAfter(t.entries[t.content.ItemAt(index-1).ID()], entry)
 }
 
-func (t *transcriptView) newEntry(content grid.Drawable, origin entryOrigin) *transcriptEntry {
-	entry := &transcriptEntry{content: content, origin: origin, root: t.history.rootOf(origin.run)}
+func (t *transcriptView) newEntry(body grid.Drawable, origin entryOrigin) *transcriptEntry {
+	entry := &transcriptEntry{content: body, origin: origin, root: t.history.rootOf(origin.run)}
 	switch depth := t.history.depth(origin.run); {
 	case depth > 0:
 		task := t.history.task(origin.run)

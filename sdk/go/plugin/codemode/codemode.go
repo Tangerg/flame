@@ -7,7 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/plugin/contract"
+	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
@@ -63,20 +63,20 @@ type Outcome struct {
 	Calls  []Observation        `json:"calls"`
 }
 
-var runMethod = contract.DeclareMethod(frame.NewTypedMethod[Request, Outcome], frame.MethodConfig{
+var runMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[Request, Outcome], frame.MethodConfig{
 	Name: "flame.code-mode/run.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
 	Description: "Run JavaScript with the tools captured for the original Run call.",
 })
 
 func RunMethod() (frame.TypedMethod[Request, Outcome], error) { return runMethod() }
 
-var published = contract.DeclareCapability(contract.CapabilityConfig{
-	Reference: Reference, Composition: contract.Selection, Scope: string(extension.ComponentScopeSession),
+var published = plugincontract.DeclareCapability(plugincontract.CapabilityConfig{
+	Reference: Reference, Composition: plugincontract.Selection, Scope: string(extension.ComponentScopeSession),
 }, runMethod)
 
-func Contract() (*contract.Capability, error) { return published() }
+func Contract() (*plugincontract.Capability, error) { return published() }
 
-var toolMethod = contract.DeclareMethod(frame.NewTypedMethod[ToolRequest, Settlement], frame.MethodConfig{
+var toolMethod = plugincontract.DeclareMethod(frame.NewTypedMethod[ToolRequest, Settlement], frame.MethodConfig{
 	Name: "flame.code-mode/call-tool.v1", Kind: frame.Query, Target: string(extension.ComponentScopeSession),
 	Description: "Call a read-only Tool declared by the approved script.",
 })

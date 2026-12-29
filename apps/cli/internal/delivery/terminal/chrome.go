@@ -127,11 +127,11 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 		title = append(title, text.Of("  "+name, s.theme.Text)...)
 		title = title.Truncate(min(available, max(headerMinWidth, available/2)), s.theme.Glyphs.Ellipsis)
 	}
-	workspace := fitWorkspace(s.session.Workspace, available-title.Width()-text.Width(gap), s.theme.Glyphs.Ellipsis)
+	location := fitWorkspace(s.session.Workspace, available-title.Width()-text.Width(gap), s.theme.Glyphs.Ellipsis)
 	used := title.Draw(view, 0, 0)
 	if remaining := available - used - text.Width(gap); remaining > text.Width(s.theme.Glyphs.Ellipsis) {
 		used += view.Text(used, 0, gap, s.theme.Subtle)
-		text.Of(workspace, s.theme.Muted).Truncate(remaining, s.theme.Glyphs.Ellipsis).Draw(view, used, 0)
+		text.Of(location, s.theme.Muted).Truncate(remaining, s.theme.Glyphs.Ellipsis).Draw(view, used, 0)
 	}
 	return shown
 }
@@ -192,14 +192,14 @@ func goalUsageLabel(used protocol.GoalUsage, amount func(protocol.Money) string)
 }
 
 func displayWorkspace(value workspace.Binding) string {
-	path := value.Path
-	if path == "." || path == "" {
+	directory := value.Path
+	if directory == "." || directory == "" {
 		return "workspace"
 	}
 	if !value.IsAvailable() {
-		return path + "  ·  missing"
+		return directory + "  ·  missing"
 	}
-	return path
+	return directory
 }
 
 // fitWorkspace keeps the directory's own name when the whole path has no room.
