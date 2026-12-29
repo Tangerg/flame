@@ -13,6 +13,7 @@ business implementation.
 | `backend`          | `github.com/Tangerg/flame/sdk/go/plugin/backend`          | Process entry, backend activation and resource cleanup                  |
 | `backendtest`      | `github.com/Tangerg/flame/sdk/go/plugin/backendtest`      | Isolated activations for Go tests                                       |
 | `plugincontract`   | `github.com/Tangerg/flame/sdk/go/plugin/contract`         | Flame capability composition, scope and value points                    |
+| `process`          | `github.com/Tangerg/flame/sdk/go/plugin/process`          | Backend unit ID, import and export slots, environment variables         |
 | `researchartifact` | `github.com/Tangerg/flame/sdk/go/plugin/researchartifact` | Read an accessible Project document revision or retained PDF extraction |
 | `pluginstorage`    | `github.com/Tangerg/flame/sdk/go/plugin/sqlite`           | [Commands, receipts and state in a private database](sqlite/README.md)  |
 | `frame`            | `github.com/Tangerg/frame/sdk/go`                         | Typed methods, capabilities, implementations and lifetimes              |
@@ -77,8 +78,8 @@ and holds the lease on the absolute data directory Runtime passes in
 `PLUGIN_DATA`, puts the package name from `PLUGIN_NAME` on every log line, and
 cancels on interrupt or termination. Each contribution ID is the declaration's
 contribution ID. `Requirements` declares a requirement slot named by
-`RequirementSlot(contribution, requirement)`; its planned providers arrive in
-`Setup.Requirements`.
+`process.RequirementSlot(contribution, requirement)`. Its planned providers
+arrive in `Setup.Requirements`.
 
 The process sees the variables of the user's account and its configured inputs.
 Start another program with `environment.Account(os.Environ())` from

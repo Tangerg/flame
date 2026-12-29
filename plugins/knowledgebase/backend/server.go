@@ -13,6 +13,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/plugin/researchartifact"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -71,7 +72,7 @@ func newUnit(data string) (backend.Unit, error) {
 	if err != nil {
 		return backend.Unit{}, err
 	}
-	artifactSlot := backend.RequirementSlot(contribution, "research-artifacts")
+	artifactSlot := process.RequirementSlot(contribution, "research-artifacts")
 	return backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{
 			contribution:        contracts.Capability,

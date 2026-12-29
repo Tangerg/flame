@@ -18,6 +18,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -187,7 +188,7 @@ func githubReceipt[P, R any](t *testing.T, b *githubBackend, method frame.TypedM
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipt, err := read.Query(t.Context(), b.exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
+	receipt, err := read.Query(t.Context(), b.exports[process.ReceiptsExport], pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: method.Method().Name(), InputDigest: admitted.Digest()})
 	if err != nil {
 		t.Fatal(err)
 	}

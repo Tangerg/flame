@@ -36,6 +36,7 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
@@ -202,7 +203,7 @@ func TestPublicBackendAnswersARepeatedCommandFromItsStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipt, err := receipts.Query(ctx, served.Exports[backend.ReceiptsExport], pluginsdk.ReceiptRequest{ID: "original", Method: "records/update", InputDigest: input.Digest()})
+	receipt, err := receipts.Query(ctx, served.Exports[process.ReceiptsExport], pluginsdk.ReceiptRequest{ID: "original", Method: "records/update", InputDigest: input.Digest()})
 	if err != nil {
 		t.Fatal(err)
 	}

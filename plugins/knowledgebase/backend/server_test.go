@@ -15,8 +15,8 @@ import (
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	"github.com/Tangerg/flame/sdk/go/plugin/backendtest"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -34,7 +34,7 @@ func openKnowledge(t *testing.T, data string, embed embed) map[string]frame.Serv
 	if err != nil {
 		t.Fatal(err)
 	}
-	contract, err := frame.NewCapability(backend.HostReference, method.Method())
+	contract, err := frame.NewCapability(process.HostReference, method.Method())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 		}
 		return pluginsdk.TextEmbeddings{Space: space.Load().(string), Vectors: vectors}, nil
 	})
-	knowledgebase, tools := exports[contribution], exports[backend.ToolsExport]
+	knowledgebase, tools := exports[contribution], exports[process.ToolsExport]
 	owner, err := framecall.WithInvocation(t.Context(), framecall.Invocation{ID: "knowledge-entry", Origin: extension.Human, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: "knowledge"}})
 	if err != nil {
 		t.Fatal(err)

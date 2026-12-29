@@ -57,11 +57,17 @@ export const InvocationScope = {
   Installation: "installation",
 } as const;
 
-const fixedImports = Object.entries(wire.imports).map(
-  ([slot, descriptor]) => [slot, new PortableCapability(descriptor)] as const,
-);
-const receiptsContract = new PortableCapability(wire.exports.receipts);
-const toolsContract = new PortableCapability(wire.exports.tools);
+function capabilities(descriptors: Record<string, string>) {
+  return new Map(
+    Object.entries(descriptors).map(
+      ([slot, descriptor]) =>
+        [slot, new PortableCapability(descriptor)] as const,
+    ),
+  );
+}
+
+const fixedImports = capabilities(wire.imports);
+const fixedExports = capabilities(wire.exports);
 
 export type RuntimeClient = Client<PortableCapability>;
 
@@ -335,12 +341,7 @@ export class Backend {
 
   contribute(id: string, contract: Capability): void {
     this.#assertOpen();
-    if (
-      !validName(id) ||
-      id === wire.constants.receiptsExport ||
-      id === wire.constants.toolsExport ||
-      this.#contributions.has(id)
-    ) {
+    if (!validName(id) || fixedExports.has(id) || this.#contributions.has(id)) {
       throw new Error("plugin: invalid or duplicate contribution");
     }
     this.#contributions.set(id, contract);
@@ -381,10 +382,7 @@ export class Backend {
     for (const [slot, contract] of this.#requirements) {
       imports[slot] = collection(contract.portable);
     }
-    const exports: Record<string, PortableCapability> = {
-      [wire.constants.receiptsExport]: receiptsContract,
-      [wire.constants.toolsExport]: toolsContract,
-    };
+    const exports = Object.fromEntries(fixedExports);
     for (const [id, contract] of this.#contributions) {
       exports[id] = contract.portable;
     }
@@ -701,7 +699,7 @@ class BackendHandlers {
       ...(toolSummary === undefined ? {} : { summary: toolSummary }),
       tools: tools.map((tool) => tool.definition),
     });
-    return toolsContract.implement({
+    return fixedExports.get(wire.constants.toolsExport)!.implement({
       list: () => catalog,
       call: (input, frame) => this.#callTool(input, frame),
       receipt: (request) => this.#toolReceipt(request),
@@ -709,7 +707,7 @@ class BackendHandlers {
   }
 
   #receiptHandlers() {
-    return receiptsContract.implement({
+    return fixedExports.get(wire.constants.receiptsExport)!.implement({
       get: async (request) => {
         const { reply } = await this.#receipt(request);
         return { reply: reply ?? interrupted };

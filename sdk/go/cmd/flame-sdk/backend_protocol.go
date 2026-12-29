@@ -11,7 +11,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -66,17 +65,17 @@ func generateBackendProtocol(nodeReleasePath, directory string) error {
 		ContractProtocol: plugincontract.Protocol,
 		PortableProtocol: frame.CapabilityProtocol,
 		NodeTarget:       "node" + strings.Split(node.Version, ".")[0],
-		UnitID:           string(backend.UnitID),
-		HostImport:       backend.HostImport,
-		ReceiptsExport:   backend.ReceiptsExport,
-		ToolsExport:      backend.ToolsExport,
+		UnitID:           string(process.UnitID),
+		HostImport:       process.HostImport,
+		ReceiptsExport:   process.ReceiptsExport,
+		ToolsExport:      process.ToolsExport,
 		FailedCode:       pluginsdk.FailedCode,
 		NameVariable:     process.NameVariable,
 		RootVariable:     process.RootVariable,
 		DataVariable:     process.DataVariable,
 	}
-	imports, importErr := backend.FixedImports()
-	exports, exportErr := backend.FixedExports()
+	imports, importErr := process.FixedImports()
+	exports, exportErr := process.FixedExports()
 	if err := errors.Join(importErr, exportErr); err != nil {
 		return err
 	}
@@ -96,7 +95,7 @@ func generateBackendProtocol(nodeReleasePath, directory string) error {
 	if err != nil {
 		return err
 	}
-	declarations, err := contractgen.TypeScriptDeclarations(exports[backend.ToolsExport])
+	declarations, err := contractgen.TypeScriptDeclarations(exports[process.ToolsExport])
 	if err != nil {
 		return err
 	}

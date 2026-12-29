@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -45,7 +45,7 @@ func (r *ToolResults) OriginalToolResult(ctx context.Context, called tool.Identi
 		return nil, err
 	}
 	var result *pluginsdk.ToolResult
-	err = lease.Query(ctx, backend.ToolsExport, func(ctx context.Context, tools frame.Service) error {
+	err = lease.Query(ctx, process.ToolsExport, func(ctx context.Context, tools frame.Service) error {
 		var err error
 		result, err = pluginsdk.ReadToolReceipt(ctx, tools, callID, called.Ref.Name(), admitted)
 		return err

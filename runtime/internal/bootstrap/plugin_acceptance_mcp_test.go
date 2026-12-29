@@ -26,6 +26,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/plugin/packagefile"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/question"
 	framehost "github.com/Tangerg/frame/runtime/host"
@@ -48,7 +49,7 @@ func (r *poMCPRuntime) reserveConnectedBackend(installation string) (framehost.U
 	t.Helper()
 	// The backend's host unit is a separate instance serving its imports.
 	instances := slices.DeleteFunc(r.framework.Observations(), func(instance framehost.InstanceObservation) bool {
-		return instance.Source.UnitID != backend.UnitID
+		return instance.Source.UnitID != process.UnitID
 	})
 	if len(instances) != 1 || instances[0].Source.InstallationID.String() != installation || instances[0].State != framehost.Ready {
 		t.Fatalf("backend instances = %+v, want one ready instance of %s", instances, installation)

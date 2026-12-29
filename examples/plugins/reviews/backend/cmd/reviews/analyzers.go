@@ -9,12 +9,12 @@ import (
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/frame/sdk/go/process"
+	frameprocess "github.com/Tangerg/frame/sdk/go/process"
 )
 
 // Runtime resolves which analyzers apply to the review; the backend reaches each
 // through the import Runtime planned for that same contribution.
-func analyzeReview(ctx context.Context, resolver runtimeclient.PointResolver, owner protocol.ReleaseID, importedAnalyzers []process.Import, target framecall.Target, review reviews.Snapshot) (reviews.Analysis, error) {
+func analyzeReview(ctx context.Context, resolver runtimeclient.PointResolver, owner protocol.ReleaseID, importedAnalyzers []frameprocess.Import, target framecall.Target, review reviews.Snapshot) (reviews.Analysis, error) {
 	contract, err := reviews.NewAnalyzerPoint()
 	if err != nil {
 		return reviews.Analysis{}, err
@@ -29,7 +29,7 @@ func analyzeReview(ctx context.Context, resolver runtimeclient.PointResolver, ow
 	}
 	findings := make([]reviews.Finding, 0)
 	for _, value := range values {
-		planned := slices.IndexFunc(importedAnalyzers, func(imported process.Import) bool {
+		planned := slices.IndexFunc(importedAnalyzers, func(imported frameprocess.Import) bool {
 			return string(imported.Source.InstallationID) == value.Source.InstallationID && imported.Source.Release.String() == value.Source.Release && imported.Source.Export == value.Value.Contribution
 		})
 		if planned < 0 {

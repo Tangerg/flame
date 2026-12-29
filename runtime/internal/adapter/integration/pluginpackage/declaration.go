@@ -7,8 +7,8 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
-	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/frame/runtime/distribution"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -196,9 +196,13 @@ func checkFiles(ctx context.Context, files packageFiles, declaration plugin.Decl
 
 // checkHost refuses what this Runtime does not have, or uses itself.
 func checkHost(declaration plugin.Declaration, hasQuery func(string) bool) error {
+	fixed, err := process.FixedExports()
+	if err != nil {
+		return err
+	}
 	for _, contribution := range declaration.Contributions {
-		if id := contribution.ID.String(); id == backend.ReceiptsExport || id == backend.ToolsExport {
-			return fmt.Errorf("contribution %q: every backend has an export of this name already", id)
+		if _, reserved := fixed[contribution.ID.String()]; reserved {
+			return fmt.Errorf("contribution %q: every backend has an export of this name already", contribution.ID)
 		}
 	}
 	for _, view := range declaration.TerminalViews {
@@ -217,7 +221,7 @@ func checkHost(declaration plugin.Declaration, hasQuery func(string) bool) error
 
 func (c contents) release(built distribution.Release) (plugin.Release, error) {
 	inventory := plugin.Inventory{Modules: c.modules, Files: make(map[string]plugin.File)}
-	unit, _ := built.Manifest.Unit(backend.UnitID)
+	unit, _ := built.Manifest.Unit(process.UnitID)
 	for _, variant := range unit.Variants {
 		inventory.Targets = append(inventory.Targets, plugin.Target{OS: variant.OS, Arch: variant.Arch})
 	}

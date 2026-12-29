@@ -12,6 +12,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/plugin/backend"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
+	"github.com/Tangerg/flame/sdk/go/plugin/process"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	frame "github.com/Tangerg/frame/sdk/go"
@@ -73,7 +74,7 @@ func TestPluginOffersItsToolsAgainAfterThePluginItNeedsRestarted(t *testing.T) {
 	r.awaitBackend(provider, protocol.BackendRunning)
 	consumer := install("reader", map[string]any{"requires": []any{map[string]any{"id": "catalog", "contract": contracts + "needed.json"}}}, catalog, backend.Unit{
 		Contributions: map[string]*plugincontract.Capability{"reader": reader},
-		Requirements:  map[string]*plugincontract.Capability{backend.RequirementSlot("reader", "catalog"): catalog},
+		Requirements:  map[string]*plugincontract.Capability{process.RequirementSlot("reader", "catalog"): catalog},
 		Prepare: func(context.Context, backend.Setup) (backend.Prepared, error) {
 			return backend.Prepared{
 				Contributions: map[string][]frame.Implementation{"reader": {serveReader}},
