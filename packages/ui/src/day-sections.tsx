@@ -1,11 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
-import {
-  type ClockPrecision,
-  dayKey,
-  formatClock,
-  formatDayHeading,
-} from "./date-time";
+import { type ClockPrecision, dayKey, formatDayHeading } from "./date-time";
 import { PanelSection } from "./panel";
+import { RecordTime } from "./record-time";
 import { RecordGroup } from "./records";
 
 export function DaySections<T>({
@@ -34,9 +30,12 @@ export function DaySections<T>({
         {entries.map(({ record, instant }) =>
           children(
             record,
-            <time dateTime={instant}>
-              {formatClock(locale, instant, precision) || instant}
-            </time>,
+            <RecordTime
+              at={instant}
+              locale={locale}
+              variant="clock"
+              precision={precision}
+            />,
           ),
         )}
       </RecordGroup>

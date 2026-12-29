@@ -1,4 +1,4 @@
-import { Facts, formatMoment } from "@flame/ui";
+import { Facts, RecordTime } from "@flame/ui";
 import { TechnicalDetails } from "./result";
 import type { Snapshot } from "./types";
 import type { View } from "./useComputer";
@@ -12,7 +12,7 @@ export function ControlDetails({
   view: View;
 }) {
   const time = (at: string | undefined) =>
-    at && <time dateTime={at}>{formatMoment(locale, at, "second")}</time>;
+    at && <RecordTime at={at} locale={locale} precision="second" />;
   return (
     <TechnicalDetails t={t}>
       <Facts

@@ -224,6 +224,8 @@ promise settles.
 | Show how things stand without leaving the page       | `Glance` with `GlanceSection` and `GlanceRow`                                                         | What each row says, where it leads and what can be done from it                         |
 | Follow a text that grows at its end                  | `ReadingList` with a `LatestButton`                                                                   | The lines, and whether the reader is at the end                                         |
 | Look back on what happened                           | `DaySections` with `RecordEntry` or `RecordDisclosure`                                                | The records in their order and how earlier ones are reached                             |
+| Read one item's activity                             | `EventHistory`                                                                                       | Events in reading order, each with optional text, a destination or expandable detail     |
+| Show when a record changed                           | `RecordTime`                                                                                         | An ISO timestamp, locale and the precision the reader needs                              |
 | Edit numbers by row and column                       | `NumberMatrix` with `useNumberMatrix`                                                                 | The initial values, names, label limits and where to apply the edit                     |
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Copy a reading with its context                      | `Readout`                                                                                             | Formatted figures, units, comparison or sentence parts                                  |
@@ -1025,7 +1027,17 @@ or to a focusable read-only row. The first newly visible record takes
 focus when more appear, even across day headings. Omit `step` to show
 everything on the first press.
 
-In a history, `DaySections` lists the records under the days they happened on.
+Use `EventHistory` for the short history of one item. Pass the events in
+reading order with stable ids and an ISO timestamp in `at`. A plain event
+has no button. Use `onOpen` to visit its source or `details` to expand it in
+place. Keep notes in `body` so the reader can select them outside the button.
+
+Use `RecordTime` for a record's timestamp. The default follows `formatMoment`.
+Use `variant="clock"` under a date heading, `"day"` for a date or
+`"relative"` for recent activity. The original instant stays in `dateTime`
+and the full local timestamp is available on hover.
+
+In a longer history, `DaySections` lists the records under the days they happened on.
 The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordDisclosure`
 to show the clock at the end of the title line. The day and clock both come
 from `at`. Set `precision="second"` for events close together. Elsewhere

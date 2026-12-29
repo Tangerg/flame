@@ -1,3 +1,4 @@
+import type { Translate } from "@flame/component-sdk";
 import { pageRanges } from "@flame/ui";
 import type { JSONNumber } from "@frame/sdk/json";
 import {
@@ -11,6 +12,20 @@ export type ReviewHeader = Extract<
   DocumentRead["assessments"][number],
   { kind: "review" }
 >;
+
+export function reviewSummary(
+  review: ReviewHeader["review"],
+  locale: string,
+  t: Translate,
+) {
+  return {
+    title: t(`review.${review.verdict}`),
+    status: t(`origin.${review.reviewer.origin}`),
+    description: t("review.range", {
+      pages: pageRanges(review.pages.map(Number), locale),
+    }),
+  };
+}
 
 export function revisionAssessments({ assessments, revision }: DocumentRead) {
   return assessments.filter(

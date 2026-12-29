@@ -1,24 +1,18 @@
 import type { Translate } from "@flame/component-sdk";
 import {
-  Button,
   Disclosure,
+  EventHistory,
+  type HistoryEvent,
   Metadata,
-  pageRanges,
-  RecordBody,
-  RecordGroup,
 } from "@flame/ui";
-import { choiceRanges, revisionAssessments } from "./assessments";
-import { formatTimestamp } from "./archive";
+import {
+  choiceRanges,
+  reviewSummary,
+  revisionAssessments,
+} from "./assessments";
+import { assessmentChoices } from "./evidence";
 import type { DocumentRead } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
-
-type Entry = {
-  key: string;
-  at: string;
-  title: string;
-  body?: string;
-  open?: () => void;
-};
 
 type Props = {
   document: DocumentRead;
@@ -43,32 +37,32 @@ function Entries({ document, state, dateTime, t }: Props) {
       ? () => state.open({ ...selected, changes: true })
       : undefined;
   const locale = dateTime.resolvedOptions().locale;
-  const records: Entry[] = [
+  const records: HistoryEvent[] = [
     {
-      key: revision.id,
+      id: revision.id,
       at: revision.createdAt,
       title: t("operation." + revision.operation),
-      open: compare,
+      onOpen: compare,
     },
   ];
-  for (const evidence of revisionAssessments(document)) {
+  const assessments = revisionAssessments(document);
+  const codes = new Map(
+    assessmentChoices(
+      assessments.filter((entry) => entry.kind === "render"),
+      dateTime,
+    ).map(({ value, code }) => [value, code]),
+  );
+  for (const evidence of assessments) {
     const review = evidence.kind === "review" ? evidence.review : undefined;
     const id = review?.renderId ?? evidence.id;
     const page = Number(review?.pages[0] ?? 1);
     records.push({
-      key: evidence.id,
+      id: evidence.id,
       at: evidence.createdAt,
-      title: review
-        ? [
-            t("origin." + review.reviewer.origin),
-            t("review." + review.verdict),
-            t("review.range", {
-              pages: pageRanges(review.pages.map(Number), locale),
-            }),
-          ].join(" · ")
-        : t("preview.renderChoice"),
-      body: id.slice(0, 12),
-      open: () => state.open({ ...selected, render: { id, page } }),
+      ...(review
+        ? reviewSummary(review, locale, t)
+        : { title: t("preview.ready"), status: codes.get(id) }),
+      onOpen: () => state.open({ ...selected, render: { id, page } }),
     });
   }
   for (const thread of state.threads?.value?.entries ?? []) {
@@ -78,14 +72,12 @@ function Entries({ document, state, dateTime, t }: Props) {
       if (!anchored && message.revision !== revision.id) continue;
       const object = thread.anchor.object;
       records.push({
-        key: message.id,
+        id: message.id,
         at: message.createdAt,
-        title: [
-          t("comments.title"),
-          t("comments.author." + message.author.origin),
-        ].join(" · "),
+        title: t("comments.title"),
+        status: t("comments.author." + message.author.origin),
         body: message.body,
-        open:
+        onOpen:
           anchored && object
             ? () => state.open({ ...selected, object })
             : compare,
@@ -96,14 +88,14 @@ function Entries({ document, state, dateTime, t }: Props) {
     if (proposal.documentId !== selected.id) continue;
     if (proposal.revision === revision.id) {
       records.push({
-        key: proposal.id,
+        id: proposal.id,
         at: proposal.createdAt,
         title: t("timeline.proposed"),
         body: proposal.note,
       });
       if (proposal.status !== "pending") {
         records.push({
-          key: proposal.id + "-decision",
+          id: proposal.id + "-decision",
           at: proposal.settledAt,
           title:
             proposal.status === "dismissed"
@@ -119,13 +111,13 @@ function Entries({ document, state, dateTime, t }: Props) {
       proposal.publication?.revision === revision.id
     ) {
       records.push({
-        key: proposal.id,
+        id: proposal.id,
         at: revision.createdAt,
         title: t("timeline.saved", {
           items: choiceRanges(proposal.publication.choices, locale),
         }),
         body: proposal.note,
-        open: compare,
+        onOpen: compare,
       });
     }
   }
@@ -134,21 +126,12 @@ function Entries({ document, state, dateTime, t }: Props) {
       {(state.threads?.error || state.suggestions?.error) && (
         <Metadata>{t("annotations.incomplete")}</Metadata>
       )}
-      {records
-        .sort((a, b) => a.at.localeCompare(b.at))
-        .map((entry) => (
-          <RecordGroup key={entry.key}>
-            <Metadata>{formatTimestamp(entry.at, dateTime)}</Metadata>
-            {entry.open ? (
-              <Button variant="ghost" onClick={entry.open}>
-                {entry.title}
-              </Button>
-            ) : (
-              <bdi>{entry.title}</bdi>
-            )}
-            {entry.body && <RecordBody>{entry.body}</RecordBody>}
-          </RecordGroup>
-        ))}
+      <EventHistory
+        label={t("timeline.title")}
+        locale={locale}
+        precision="second"
+        events={records.sort((a, b) => a.at.localeCompare(b.at))}
+      />
     </>
   );
 }

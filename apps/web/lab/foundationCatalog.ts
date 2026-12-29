@@ -1623,6 +1623,40 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationHistory").then((module) => ({ default: module.RecordEntryExample })),
   },
   {
+    id: "record-time",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "RecordTime", "zh-CN": "记录时间 RecordTime" },
+    summary: {
+      en: "Compare short dates, clocks and relative times. Hover for the full timestamp.",
+      "zh-CN": "比较日期、时刻与相对时间，悬停可看完整时间。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/record-time.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.minutes, views.seconds],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.RecordTimeExample })),
+  },
+  {
+    id: "event-history",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "EventHistory", "zh-CN": "活动记录 EventHistory" },
+    summary: {
+      en: "Read an event, expand a note or open the original entry.",
+      "zh-CN": "直接阅读记录，展开备注或打开原文。",
+    },
+    group: groups.lists,
+    source: "packages/ui/src/event-history.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.minutes, views.seconds],
+    load: () =>
+      import("./foundationHistory").then((module) => ({ default: module.EventHistoryExample })),
+  },
+  {
     id: "day-sections",
     kind: "component",
     panel: "foundation",

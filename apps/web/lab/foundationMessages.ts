@@ -153,6 +153,10 @@ const en = {
   chooseImage: "Use image",
   imageRefused: "Couldn’t add this image. Try again.",
   readerTitle: "Field notes",
+  recordStamp: "In a list",
+  recordDay: "Date only",
+  recordClock: "Under a date",
+  recordAge: "Relative time",
   readerBody:
     "The first ferry arrived before sunrise.\nAs the mist lifted, the whole eastern bank came into view.",
   readerFailure: "Couldn’t save this note. Try again.",
@@ -820,6 +824,10 @@ const zh: Record<keyof typeof en, string> = {
   chooseImage: "使用图片",
   imageRefused: "未能加入这张图片，请重试。",
   readerTitle: "观察笔记",
+  recordStamp: "列表时间",
+  recordDay: "仅日期",
+  recordClock: "按日分组",
+  recordAge: "相对时间",
   readerBody: "日出之前，第一班渡船靠了岸。\n雾气散去，东岸的轮廓渐渐清晰起来。",
   readerFailure: "未能保存笔记，请重试。",
   readerJournal: [

@@ -416,6 +416,12 @@ export {
 } from "./request-card";
 export { DaySections } from "./day-sections";
 export {
+  EventHistory,
+  type EventHistoryProps,
+  type HistoryEvent,
+} from "./event-history";
+export { RecordTime, type RecordTimeProps } from "./record-time";
+export {
   RecordDisclosure,
   type RecordDisclosureProps,
 } from "./record-disclosure";

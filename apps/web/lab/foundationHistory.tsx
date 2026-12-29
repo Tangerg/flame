@@ -4,7 +4,9 @@ import { Trash } from "@flame/icons/react";
 import {
   Button,
   DaySections,
-  formatClock,
+  EventHistory,
+  Facts,
+  RecordTime,
   ListRow,
   Notice,
   MoreMenu,
@@ -75,6 +77,63 @@ export function TextIndexExample({ locale, variant }: LabExampleProps) {
         next: copy.nextPage,
       }}
     />
+  );
+}
+
+export function RecordTimeExample({ locale, variant }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [recent] = useState(() => new Date(Date.now() - 12 * 60_000).toISOString());
+  const at = fieldNotes(locale)[0]!.at;
+  const precision = variant === views.seconds.id ? "second" : "minute";
+  return (
+    <Facts
+      layout="rows"
+      values={[
+        [copy.recordStamp, <RecordTime locale={locale} at={at} precision={precision} />],
+        [
+          copy.recordClock,
+          <RecordTime locale={locale} at={at} variant="clock" precision={precision} />,
+        ],
+        [copy.recordDay, <RecordTime locale={locale} at={at} variant="day" />],
+        [copy.recordAge, <RecordTime locale={locale} at={recent} variant="relative" />],
+      ]}
+    />
+  );
+}
+
+export function EventHistoryExample(props: LabExampleProps) {
+  const { copy, notes, note, open, close } = useNotes(props);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <EventHistory
+        label={copy.readerTitle}
+        locale={props.locale}
+        precision={props.variant === views.seconds.id ? "second" : "minute"}
+        events={notes.map(({ id, at, title, body }) => {
+          if (id === "birds") return { id, at, title, body };
+          if (id === "pier") return { id, at, title, details: <RecordBody>{body}</RecordBody> };
+          return {
+            id,
+            at,
+            title,
+            onOpen: (row) => {
+              trigger.current = row;
+              open(id, row);
+            },
+          };
+        })}
+      />
+      <ReaderDialog
+        open={!!note}
+        title={note?.title ?? copy.readerTitle}
+        closeLabel={copy.close}
+        finalFocus={trigger}
+        onClose={close}
+      >
+        {note?.body}
+      </ReaderDialog>
+    </>
   );
 }
 
@@ -160,7 +219,7 @@ export function RecordDisclosureExample(props: LabExampleProps) {
           <ListRow key={id}>
             <RecordDisclosure
               title={title}
-              time={!withActions && <time dateTime={at}>{formatClock(props.locale, at)}</time>}
+              time={!withActions && <RecordTime at={at} locale={props.locale} variant="clock" />}
               onOpenChange={(open) => props.observe(open ? "open" : "close", id)}
               actions={
                 withActions && (

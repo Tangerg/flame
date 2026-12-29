@@ -20,7 +20,7 @@ import {
   Disclosure,
   EvidenceImage,
   Facts,
-  formatMoment,
+  RecordTime,
   imageSizeFromBase64,
   Notice,
   RecordBody,
@@ -347,9 +347,12 @@ function OperationRecordView({
             [t("tech.method"), record.method],
             [
               t("tech.time"),
-              <time key="time" dateTime={record.admittedAt}>
-                {formatMoment(locale, record.admittedAt, "second")}
-              </time>,
+              <RecordTime
+                at={record.admittedAt}
+                locale={locale}
+                key="time"
+                precision="second"
+              />,
             ],
           ]}
         />

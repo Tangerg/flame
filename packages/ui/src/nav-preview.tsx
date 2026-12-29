@@ -1,7 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
-import { formatClock, formatDay, formatRelative } from "./date-time";
+import { formatClock, formatDay } from "./date-time";
 import { Icon, type IconGlyph } from "./font-scale";
 import { color, leading, space, type, weight } from "./tokens.stylex";
+import { RecordTime } from "./record-time";
 import { vocab } from "./vocabulary";
 
 export interface NavRowPreview {
@@ -64,24 +65,24 @@ export function NavPreview({
   title?: string;
   preview: NavRowPreview;
 }) {
-  const when = time && formatRelative(time.locale, time.value);
   return (
     <span
       aria-hidden="true"
       {...stylex.props(styles.card, !!title && styles.titled)}
     >
-      {(title || when) && (
+      {(title || time?.value) && (
         <span {...stylex.props(styles.heading)}>
           {title && (
             <bdi {...stylex.props(styles.title, type.uiSm)}>{title}</bdi>
           )}
-          {time && when && (
-            <time
-              dateTime={time.value}
-              {...stylex.props(styles.time, type.uiXs)}
-            >
-              {when}
-            </time>
+          {time?.value && (
+            <span {...stylex.props(styles.time, type.uiXs)}>
+              <RecordTime
+                at={time.value}
+                locale={time.locale}
+                variant="relative"
+              />
+            </span>
           )}
         </span>
       )}

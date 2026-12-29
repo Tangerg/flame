@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { ComposerReference, Translate } from "@flame/component-sdk";
 import {
   Link,
-  formatMoment,
+  RecordTime,
   CommentList,
   Markdown,
   Metadata,
@@ -60,9 +60,7 @@ export function Discussion({
             time: (
               <>
                 <Link.External href={comment.url} quiet>
-                  <time dateTime={comment.createdAt}>
-                    {formatMoment(locale, comment.createdAt)}
-                  </time>
+                  <RecordTime at={comment.createdAt} locale={locale} />
                 </Link.External>
                 {comment.updatedAt !== comment.createdAt && (
                   <span>{t("comment.edited")}</span>

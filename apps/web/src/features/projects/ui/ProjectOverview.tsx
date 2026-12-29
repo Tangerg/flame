@@ -2,7 +2,7 @@ import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import { compareRuntimeInstants } from "@flame/runtime-client";
-import { NavRow, PanelSection, RecordGroup, SkeletonList, vocab } from "@flame/ui";
+import { NavRow, PanelSection, RecordGroup, RecordTime, SkeletonList, vocab } from "@flame/ui";
 import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
   type AgentSessionRootOutcome,
@@ -20,8 +20,7 @@ import {
 import { selectWorkspaceChat } from "@/features/workspace/public/navigation";
 import { describeWorkspaceViews, useWorkspaceViews } from "@/features/workspace/public/views";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useLocale, useT } from "@/lib/i18n/index";
-import { formatRelative } from "@/lib/i18n/relativeTime";
+import { localeToBcp47, useLocale, useT } from "@/lib/i18n/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { DataError, Icon } from "@/ui/index";
 
@@ -89,6 +88,7 @@ function ProjectTools({ projectId }: { projectId: string }) {
 
 function ProjectActivity({ projectId }: { projectId: string }) {
   const t = useT();
+  const locale = localeToBcp47(useLocale());
   const workspace = useWorkspace();
   const actions = useWorkIndexActions();
   const [, setReveal] = useTranscriptReveal();
@@ -142,7 +142,7 @@ function ProjectActivity({ projectId }: { projectId: string }) {
           icon={iconGlyph(run ? "circle-check" : "chat")}
           trailing={
             <span {...stylex.props(styles.stamp, typeStep.uiXs)}>
-              {status ?? <time dateTime={time}>{formatRelative(time)}</time>}
+              {status ?? <RecordTime at={time} locale={locale} variant="relative" />}
             </span>
           }
           onClick={() => open(session.id, run?.runId)}

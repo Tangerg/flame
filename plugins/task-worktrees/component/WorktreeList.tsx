@@ -3,7 +3,7 @@ import type { Translate } from "@flame/component-sdk";
 import { GitBranch } from "@flame/icons/react";
 import {
   EmptyState,
-  formatRelative,
+  RecordTime,
   Hang,
   RecordEntry,
   RecordGroup,
@@ -155,7 +155,7 @@ function WorktreeRow({
           <span>{t("basedOn", { commit: shortCommit(worktree) })}</span>
         </RecordMeta>
       }
-      time={time && <time dateTime={time}>{formatRelative(locale, time)}</time>}
+      time={time && <RecordTime at={time} locale={locale} variant="relative" />}
     />
   );
 }
