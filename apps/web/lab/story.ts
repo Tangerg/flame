@@ -9,6 +9,8 @@ import type { VisualSettingsPane, VisualWorkspaceState } from "./scenarios/works
 export type LabLocale = "zh-CN" | "en";
 export type LabText = Readonly<Record<LabLocale, string>>;
 export type LabPanel = "foundation" | "business";
+export const LAB_LEVELS = ["all", "basic", "advanced"] as const;
+export type LabLevel = (typeof LAB_LEVELS)[number];
 export type LabMotion = "off" | "full";
 export type ObservationValue = string | number | boolean | null;
 
@@ -42,7 +44,6 @@ export type LabFixtureTarget =
 
 interface StoryDescription<V extends LabVariant> {
   readonly id: string;
-  readonly panel: LabPanel;
   readonly title: LabText;
   readonly summary: LabText;
   readonly group: LabText;
@@ -63,9 +64,20 @@ export interface FixtureVariant extends LabVariant {
 
 interface FixtureStory extends StoryDescription<FixtureVariant> {
   readonly kind: "fixture";
+  readonly panel: LabPanel;
 }
 
-export type LabStory = ComponentStory | FixtureStory;
+export type LabStory =
+  | (ComponentStory & { readonly panel: "foundation"; readonly level: Exclude<LabLevel, "all"> })
+  | (ComponentStory & { readonly panel: "business" })
+  | FixtureStory;
+
+export function matchesLevel(story: LabStory, level: LabLevel) {
+  return (
+    level === "all" ||
+    (story.kind === "component" && story.panel === "foundation" && story.level === level)
+  );
+}
 
 export function localize(text: LabText, locale: LabLocale): string {
   return text[locale];

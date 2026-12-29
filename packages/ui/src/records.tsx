@@ -156,12 +156,15 @@ const styles = stylex.create({
   summaryLine: {
     display: "flex",
     alignItems: "baseline",
-    gap: layout.contentGap,
+    flexWrap: "wrap",
+    columnGap: layout.contentGap,
+    rowGap: space.s1,
     minWidth: 0,
   },
-  summaryHead: { flex: 1, minWidth: 0 },
+  summaryHead: { flex: "1 1 9em", minWidth: 0 },
   summaryTime: {
-    flexShrink: 0,
+    minWidth: 0,
+    overflowWrap: "anywhere",
     color: color.muted,
     fontWeight: weight.regular,
     fontVariantNumeric: "tabular-nums",
@@ -476,7 +479,7 @@ export function RecordSummary({
   title: ReactNode;
   description?: ReactNode;
   status?: ReactNode;
-  /** When it happened, at the end of the title's line. */
+  /** When it happened, beside the title when space permits. */
   time?: ReactNode;
   icon?: IconGlyph;
   size?: "sm" | "md";
@@ -542,6 +545,7 @@ export function RecordButton({
       ref={row}
       data-slot="record-button"
       data-record-id={recordId}
+      data-focus-inset=""
       {...stylex.props(styles.recordButton, extra)}
     >
       {children}

@@ -327,7 +327,8 @@ to the editor for review before saving it.
 `SegmentedControl` takes an array of `options` with a value, a short label
 and an optional `detail` such as a count. Give an option an `aria-label` when
 the count needs a name. Use `null` until a choice is made. A `selectedRef`
-follows the chosen button as the selection changes.
+follows the chosen button as the selection changes. Use `fullWidth` to
+share the available space after each option's label has room.
 
 `ChoiceField` gives a form's options one label and room for a hint or error.
 Use `multiple` for independent choices and supply `empty` when the set may
@@ -872,6 +873,7 @@ Use `ArrivingText` for the same title in a heading.
 An empty group shows only its action, if provided.
 
 A record too long for its row opens in the place of the list with `RecordPanel`.
+Give its flex column a bounded height so the list has a viewport.
 It keeps the list behind the record, shows the record's name, its commands and
 the way back in one bar, and returns the focus to the row. The record takes the
 focus when `initialFocus` is absent, hidden or disabled. Otherwise the
@@ -1036,7 +1038,8 @@ place. Keep notes in `body` so the reader can select them outside the button.
 Use `RecordTime` for a record's timestamp. The default follows `formatMoment`.
 Use `variant="clock"` under a date heading, `"day"` for a date or
 `"relative"` for recent activity. The original instant stays in `dateTime`
-and the full local timestamp is available on hover.
+and the full local timestamp is available on hover. Pass it as `time` on a
+record row so it can move below the title in a narrow pane.
 
 In a longer history, `DaySections` lists the records under the days they happened on.
 The child receives `(record, time)`. Pass `time` to `RecordEntry` or `RecordDisclosure`

@@ -309,7 +309,7 @@ export function RecordEntryExample(props: LabExampleProps) {
 export function RecordPanelExample(props: LabExampleProps) {
   const { copy, notes, note, row, open, close, remove, reset } = useNotes(props);
   return (
-    <div {...stylex.props(styles.stack)}>
+    <div {...stylex.props(styles.stack, styles.panel)}>
       <RecordPanel
         label={copy.readerTitle}
         header={<PanelHeader title={copy.readerTitle} />}
@@ -333,16 +333,29 @@ export function RecordPanelExample(props: LabExampleProps) {
           }
         }
       >
-        <RecordGroup variant="list">
-          {notes.map(({ id, title }) => (
-            <RecordEntry
-              key={id}
-              recordId={id}
-              title={title}
-              onOpen={(button) => open(id, button)}
-            />
-          ))}
-        </RecordGroup>
+        {props.variant === views.eventList.id ? (
+          <EventHistory
+            label={copy.readerTitle}
+            locale={props.locale}
+            events={notes.map(({ id, at, title }) => ({
+              id,
+              at,
+              title,
+              onOpen: (button) => open(id, button),
+            }))}
+          />
+        ) : (
+          <RecordGroup variant="list">
+            {notes.map(({ id, title }) => (
+              <RecordEntry
+                key={id}
+                recordId={id}
+                title={title}
+                onOpen={(button) => open(id, button)}
+              />
+            ))}
+          </RecordGroup>
+        )}
         {reset}
       </RecordPanel>
     </div>

@@ -42,6 +42,7 @@ export function SegmentedControlExample({ variant, locale, observe }: LabExample
       {sizes.map((size) => (
         <SegmentedControl
           key={size}
+          fullWidth={variant === views.fullWidth.id}
           size={size}
           disabled={variant === views.disabled.id}
           aria-label={copy.diagnostics}

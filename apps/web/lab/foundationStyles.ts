@@ -15,6 +15,7 @@ export const foundationStyles = stylex.create({
   label: { color: color.muted },
   value: { color: color.muted, fontVariantNumeric: "tabular-nums" },
   popup: { padding: space.s5, maxWidth: "24rem" },
+  panel: { height: "min(23rem, 84dvh)", maxHeight: "100%" },
   scroll: { maxHeight: "24rem", overflowY: "auto", minWidth: 0 },
   listInset: { paddingBlockEnd: space.s2, paddingInline: space.s3 },
   image: { display: "flex", minHeight: "22rem", height: "22rem" },

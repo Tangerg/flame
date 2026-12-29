@@ -148,6 +148,19 @@ export const foundationViews = {
   matches: { id: "matches", title: { en: "Matches", "zh-CN": "匹配项" } },
   forward: { id: "forward", title: { en: "Next only", "zh-CN": "只查下一个" } },
   withDetails: { id: "details", title: { en: "With details", "zh-CN": "附带信息" } },
+  fullWidth: { id: "full-width", title: { en: "Full width", "zh-CN": "占满行宽" } },
+  eventList: {
+    id: "history",
+    title: { en: "With EventHistory", "zh-CN": "活动记录 EventHistory" },
+  },
+  replyActions: {
+    id: "actions",
+    title: { en: "With MessageActions", "zh-CN": "回复操作 MessageActions" },
+  },
+  withRecords: {
+    id: "records",
+    title: { en: "With RecordPanel", "zh-CN": "列表与详情 RecordPanel" },
+  },
   withActions: { id: "actions", title: { en: "With actions", "zh-CN": "带操作" } },
   range: { id: "range", title: { en: "Several lines", "zh-CN": "多行" } },
   characters: { id: "characters", title: { en: "Part of a line", "zh-CN": "行内选段" } },

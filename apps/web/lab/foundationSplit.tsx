@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Button, PaneSplit, SplitView, TextArea, type SplitSelection } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { useState } from "react";
+import { RecordPanelExample } from "./foundationHistory";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -29,6 +30,7 @@ const styles = stylex.create({
 
 export function PaneSplitExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
+  const withRecords = variant === views.withRecords.id;
   const [open, setOpen] = useState(variant !== views.collapsed.id);
   const [first = "", second = ""] = copy.readerJournal.split("\n\n");
   const editor = (label: string, text: string) => (
@@ -55,10 +57,14 @@ export function PaneSplitExample({ locale, variant, observe }: LabExampleProps) 
         onLayoutCommit={({ ferry }) => observe("firstPanePercent", ferry)}
       >
         <PaneSplit.Pane id="ferry" minSize={92}>
-          {editor(copy.bankFerry, first)}
+          {withRecords ? (
+            <RecordPanelExample locale={locale} variant={views.eventList.id} observe={observe} />
+          ) : (
+            editor(copy.bankFerry, first)
+          )}
         </PaneSplit.Pane>
         <PaneSplit.Pane id="pier" minSize={92} defaultSize="40%" collapsed={!open}>
-          {editor(copy.bankPier, second)}
+          {withRecords ? editor(copy.note, "") : editor(copy.bankPier, second)}
         </PaneSplit.Pane>
       </PaneSplit>
     </div>
