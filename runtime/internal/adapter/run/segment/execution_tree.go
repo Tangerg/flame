@@ -34,8 +34,8 @@ func (e *Effects) applyExecutionTree(ctx context.Context, tree runs.ExecutionTre
 	if err := e.executionTrees.SaveExecutionTree(ctx, tree.Update); err != nil {
 		return err
 	}
-	for _, acceptance := range tree.InputAcceptances {
-		if err := e.commandAcceptances.Save(ctx, acceptance); err != nil {
+	for _, steer := range tree.Steers {
+		if err := e.commandAcceptances.SaveSteer(ctx, steer); err != nil {
 			return err
 		}
 	}
@@ -68,7 +68,8 @@ func (e *Effects) reconcileExecutionTree(readCtx context.Context, tree runs.Exec
 	if readErr != nil || !found || head != expected {
 		return errors.Join(err, readErr)
 	}
-	for _, acceptance := range tree.InputAcceptances {
+	for _, steer := range tree.Steers {
+		acceptance := steer.Acceptance()
 		record, lookupErr := e.commandAcceptances.Lookup(readCtx, acceptance.Key)
 		accepted, found := record.Accepted()
 		if lookupErr != nil || !found || !accepted.Equal(acceptance) {

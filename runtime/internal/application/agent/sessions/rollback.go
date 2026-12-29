@@ -78,7 +78,7 @@ func (c *Coordinator) completeRollback(ctx context.Context, op Maintenance, boun
 			}
 			var opening *InputRecord
 			for _, input := range records {
-				if drop[input.RootRunID] && input.Origin == transcript.UserInputOpening {
+				if drop[input.RootRunID] && input.Body.Origin == transcript.UserInputOpening {
 					opening = &input
 					break
 				}

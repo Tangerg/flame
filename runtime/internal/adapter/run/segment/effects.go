@@ -27,6 +27,7 @@ type actorAuthority interface {
 
 type commandAcceptanceStore interface {
 	Save(context.Context, runs.CommandAcceptance) error
+	SaveSteer(context.Context, runs.PreparedSteer) error
 	Lookup(context.Context, string) (runs.CommandAcceptanceRecord, error)
 }
 

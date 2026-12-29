@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -60,7 +58,6 @@ type CommandAcceptance struct {
 	RunID        identity.RunID
 	SegmentID    identity.SegmentID
 	UserItemID   identity.ItemID
-	SteerInput   []transcript.ContentBlock
 	CancelReason string
 }
 
@@ -85,7 +82,7 @@ func (a CommandAcceptance) Validate() error {
 	}
 	// A cancellation addresses the Run whichever Segment executes it.
 	if a.Operation == CommandCancellation {
-		if !a.SegmentID.IsZero() || !a.UserItemID.IsZero() || len(a.SteerInput) != 0 {
+		if !a.SegmentID.IsZero() || !a.UserItemID.IsZero() {
 			return errors.New("cancellation acceptance names more than its run")
 		}
 		return nil
@@ -101,25 +98,13 @@ func (a CommandAcceptance) Validate() error {
 			return err
 		}
 	}
-	if a.Operation == CommandSteerInput {
-		_, err := MaterializeUserMessage(a.SteerInput)
-		return err
-	}
-	if len(a.SteerInput) != 0 {
-		return errors.New("opening acceptance contains steer input")
-	}
 	return nil
 }
 
-func (a CommandAcceptance) Clone() CommandAcceptance {
-	a.SteerInput = transcript.CloneContent(a.SteerInput)
-	return a
-}
-
 func (a CommandAcceptance) Equal(b CommandAcceptance) bool {
-	return a.Key == b.Key && a.Fingerprint == b.Fingerprint && a.Operation == b.Operation &&
-		a.SessionID == b.SessionID && a.RunID == b.RunID && a.SegmentID == b.SegmentID && a.UserItemID == b.UserItemID &&
-		a.CancelReason == b.CancelReason && slices.EqualFunc(a.SteerInput, b.SteerInput, transcript.ContentBlock.Equal)
+	// A retry has its own request ID but must name the same admission.
+	a.RequestID = b.RequestID
+	return a == b
 }
 
 type CommandIdentity struct {
@@ -143,8 +128,7 @@ type commandAcceptanceState uint8
 const (
 	commandAcceptanceAbsent commandAcceptanceState = iota
 	commandAcceptanceForeign
-	commandAcceptanceRetained
-	commandAcceptanceRetired
+	commandAcceptanceRecorded
 )
 
 type CommandAcceptanceRecord struct {
@@ -156,20 +140,12 @@ func OccupiedCommandKey() CommandAcceptanceRecord {
 	return CommandAcceptanceRecord{state: commandAcceptanceForeign}
 }
 
-func RecordedCommandAcceptance(acceptance CommandAcceptance, materialRetained bool) CommandAcceptanceRecord {
-	state := commandAcceptanceRetired
-	if materialRetained {
-		state = commandAcceptanceRetained
-	}
-	return CommandAcceptanceRecord{state: state, acceptance: acceptance}
+func RecordedCommandAcceptance(acceptance CommandAcceptance) CommandAcceptanceRecord {
+	return CommandAcceptanceRecord{state: commandAcceptanceRecorded, acceptance: acceptance}
 }
 
 func (r CommandAcceptanceRecord) Accepted() (CommandAcceptance, bool) {
-	return r.acceptance, r.state == commandAcceptanceRetained || r.state == commandAcceptanceRetired
-}
-
-func (r CommandAcceptanceRecord) RetainsMaterial() bool {
-	return r.state == commandAcceptanceRetained
+	return r.acceptance, r.state == commandAcceptanceRecorded
 }
 
 func (r CommandAcceptanceRecord) Foreign() bool {

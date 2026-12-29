@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"bytes"
 	"context"
 	json "encoding/json/v2"
 	"errors"
@@ -19,6 +20,7 @@ import (
 )
 
 const steerCrashKey = "test-command-original-steer-crash"
+const steerCrashText = "retain this original steer"
 
 // steerCrashStep is the helper process's role, passed through FLAME_TEST_STEER_CRASH:
 // the first process dies after committing the steer, the second reads it cold.
@@ -84,7 +86,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 			t.Fatal(err)
 		}
 		input := []protocol.InputBlock{
-			{Kind: protocol.InputText, Text: "retain this original steer"},
+			{Kind: protocol.InputText, Text: steerCrashText},
 			{Kind: protocol.InputImage, Ref: upload.Value.Ref, SHA256: upload.Value.SHA256, Alt: "captured reference"},
 		}
 		session, err := api.command[*protocol.SessionInfo](t.Context(), "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, api, home)}})
@@ -148,17 +150,36 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	changed, err := db.ExecContext(t.Context(), `UPDATE idempotency_records
-		SET steer_input = json_set(steer_input, '$[1].bytes', 'damaged')
-		WHERE key=? AND steer_input ->> '$[1].bytes'='Zg=='`, steerCrashKey)
+	changed, err := db.ExecContext(t.Context(), `UPDATE session_inputs
+		SET blocks = json_set(blocks, '$[1].bytes', 'damaged')
+		WHERE item_id=? AND blocks ->> '$[1].bytes'='Zg=='`, receipt.UserItemID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if rows, err := changed.RowsAffected(); err != nil || rows != 1 {
-		t.Fatalf("damaged receipt rows=%d, %v", rows, err)
+		t.Fatalf("damaged input rows=%d, %v", rows, err)
 	}
 	if received, err := api.query[*protocol.InputRecord](t.Context(), "inputs.get", query); err == nil {
 		t.Fatalf("corrupt original input was reported as readable: %+v", received)
+	}
+	if _, err := api.command[*protocol.Removed](t.Context(), "sessions.delete", deletionRequest(t, api, request.SessionID)); err != nil {
+		t.Fatal(err)
+	}
+	lookup, err := endpoint.Call[protocol.GetCommandRequest, *protocol.CommandLookup](t.Context(), delivery.CommandsGet, protocol.GetCommandRequest{Key: steerCrashKey}, protocol.CommandOptions{})
+	if err != nil || lookup.State != protocol.LookupAccepted || lookup.Receipt == nil || lookup.Body == nil || lookup.Body.State != protocol.BodyExpired || lookup.Decision != nil {
+		t.Fatalf("deleted input receipt: %+v, %v", lookup, err)
+	}
+	// A compacted copy contains live records, without bytes left on freed pages.
+	live := filepath.Join(t.TempDir(), "live.sqlite")
+	if _, err := db.ExecContext(t.Context(), "VACUUM INTO ?", live); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte(steerCrashText)) {
+		t.Fatal("deleting the session left the private steer text in the database")
 	}
 }
 

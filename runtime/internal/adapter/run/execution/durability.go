@@ -134,7 +134,7 @@ func (i *interactionSession) commitTree(ctx context.Context, update runs.Executi
 	if err != nil {
 		return err
 	}
-	settled.fact.InputAcceptances, err = i.admittedSteers(change)
+	settled.fact.Steers, err = i.admittedSteers(change)
 	if err != nil {
 		return err
 	}

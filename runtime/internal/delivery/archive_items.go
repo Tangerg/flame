@@ -300,7 +300,7 @@ func (a *archiveItems) row(value protocol.ArchiveItem) (sessions.ItemRecord, err
 func (a *archiveItems) restoreBody(snapshot *transcript.ItemSnapshot, value protocol.ArchiveItem, delivery *sessions.InputRecord) error {
 	switch value.Kind {
 	case protocol.ItemUser:
-		snapshot.Body = transcript.UserMessageBody{Origin: delivery.Origin, Content: delivery.Blocks}
+		snapshot.Body = delivery.Body
 		return nil
 	case protocol.ItemAssistant:
 		blocks, err := a.blobs.assistantBlocks(value)
@@ -373,11 +373,11 @@ func (b blobReader) input(value protocol.InputRecord, r run.Run) (sessions.Input
 	}
 	switch d.Origin {
 	case protocol.DeliveryOpening:
-		rec.Origin = transcript.UserInputOpening
+		rec.Body.Origin = transcript.UserInputOpening
 	case protocol.DeliveryResponse:
-		rec.Origin = transcript.UserInputResume
+		rec.Body.Origin = transcript.UserInputResume
 	case protocol.DeliverySteer:
-		rec.Origin = transcript.UserInputSteer
+		rec.Body.Origin = transcript.UserInputSteer
 	default:
 		return rec, errors.New("invalid origin")
 	}
@@ -393,14 +393,12 @@ func (b blobReader) input(value protocol.InputRecord, r run.Run) (sessions.Input
 	if !equivalentJSON(d, presentDelivery(rec)) {
 		return rec, errors.New("invalid disposition")
 	}
-	rec.Blocks, err = b.blocks(value.Blocks)
-	if err != nil || len(rec.Blocks) == 0 {
-		return rec, errors.New("invalid content")
+	rec.Body.Content, err = b.blocks(value.Blocks)
+	if err != nil {
+		return rec, err
 	}
-	for _, block := range rec.Blocks {
-		if err := block.ValidateUserInput(); err != nil {
-			return rec, err
-		}
+	if err := rec.Body.Validate(); err != nil {
+		return rec, err
 	}
 	return rec, nil
 }

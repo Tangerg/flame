@@ -18,7 +18,6 @@ import (
 
 type SessionStores struct {
 	db                  *database
-	commandAcceptances  *commandAcceptanceStore
 	resourceRetirements *ResourceRetirementStore
 	sessions            *SessionStore
 	transcript          *TranscriptStore
@@ -40,7 +39,6 @@ type SessionStores struct {
 func (b *Bundle) SessionStores() *SessionStores {
 	return &SessionStores{
 		db:                  b.db,
-		commandAcceptances:  b.CommandAcceptances,
 		resourceRetirements: b.ResourceRetirements,
 		sessions:            b.Sessions,
 		transcript:          b.Transcript,
@@ -485,7 +483,10 @@ func (s *SessionStores) restoreTranscript(ctx context.Context, items []transcrip
 		if ref, ok := item.ToolResultRef(); ok {
 			body = byID[ref.ID]
 		}
-		if err := s.transcript.writeItem(ctx, item, appendPrecondition(), body); err != nil {
+		if err := s.transcript.insertItem(ctx, item); err != nil {
+			return err
+		}
+		if err := s.transcript.writeToolResult(ctx, item, body); err != nil {
 			return err
 		}
 	}

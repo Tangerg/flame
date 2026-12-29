@@ -82,6 +82,10 @@ func (b UserMessageBody) validate(status ItemStatus, _ time.Time) error {
 	if status != ItemCompleted {
 		return errors.New("transcript: userMessage must be complete")
 	}
+	return b.Validate()
+}
+
+func (b UserMessageBody) Validate() error {
 	switch b.Origin {
 	case UserInputOpening, UserInputResume, UserInputSteer:
 	default:
@@ -213,7 +217,9 @@ func validateMessageContent(content []ContentBlock, validate func(ContentBlock) 
 	return nil
 }
 
-func (b UserMessageBody) clone() Body {
+func (b UserMessageBody) clone() Body { return b.Clone() }
+
+func (b UserMessageBody) Clone() UserMessageBody {
 	return UserMessageBody{Origin: b.Origin, Content: CloneContent(b.Content)}
 }
 

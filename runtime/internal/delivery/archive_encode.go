@@ -45,7 +45,7 @@ func makeArchive(ctx context.Context, snapshot sessions.ExportSnapshot, includeC
 		if delivery.Origin == protocol.DeliveryOpening {
 			opening[delivery.RootRunID] = delivery.UserItemID
 		}
-		blocks, err := projection.blocks(ctx, protocol.SessionKey{}, delivery.UserItemID, input.Blocks)
+		blocks, err := projection.blocks(ctx, protocol.SessionKey{}, delivery.UserItemID, input.Body.Content)
 		if err != nil {
 			return nil, err
 		}
