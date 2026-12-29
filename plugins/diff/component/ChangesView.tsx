@@ -26,52 +26,27 @@ import {
   PanelHeader,
   ReviewBody,
   ReviewLoading,
-  ReviewNote,
-  ReviewNoteEditor,
   Tooltip,
   isFindKey,
   useContentVisible,
-  type DiffLineRange,
   type ReviewFile,
-  type ReviewNotePlace,
   type ReviewBookmark,
   useReviewView,
 } from "@flame/ui";
 import { motion } from "@flame/ui/tokens.stylex";
 import { ChangesToolbar } from "./ChangesToolbar";
-import {
-  commentsText,
-  commentSubject,
-  placeComment,
-  type CommentPlace,
-  type CommentSubject,
-  type ReviewComment,
-} from "./comments";
 import { useDiffRead, viewedPaths, type diffWorkspace } from "./diffRead";
+import { useComments, type Review, type UnsavedComment } from "./useComments";
 import type { ViewedFileStore } from "./viewedFiles";
 import type { VisualDiff } from "./visualDiff";
 
-/** Comments wait in the draft as one reference. They last as long as it does. */
-export interface Review {
-  readonly id: string;
-  readonly comments: readonly ReviewComment[];
-}
-
-interface Editing extends CommentSubject {
-  readonly id: string;
-}
-
 /** Where the reader left the page. */
-export interface Bookmark extends ReviewBookmark {
+export interface Bookmark extends ReviewBookmark, UnsavedComment {
   readonly mode: ComparisonMode;
   readonly focusRevision: bigint;
-  readonly editing?: Editing;
-  readonly written: string;
 }
 
 const NO_FILES: readonly ReviewFile[] = [];
-const NO_COMMENTS: readonly ReviewComment[] = [];
-const unobserved = () => () => undefined;
 
 export function ChangesView({
   context,
@@ -79,7 +54,7 @@ export function ChangesView({
   workspace,
   bookmark,
   onLeave,
-  review: heldReview,
+  review,
   onReview,
   scope,
   viewedFiles,
@@ -98,16 +73,12 @@ export function ChangesView({
 }) {
   const { runtime, signal, track, workspaceFiles } = context;
   const { workspaceId, hostPath, focusPath, focusRevision } = workspace;
-  const references = context.composer?.references;
   const visible = useContentVisible();
   const [mode, setMode] = useState<ComparisonMode>(bookmark?.mode ?? "all");
   const view = useReviewView({ initial: bookmark });
   const { fold, reader } = view;
-  const [review, setReview] = useState(heldReview);
-  const [editing, setEditing] = useState(bookmark?.editing);
   const [refreshing, setRefreshing] = useState(false);
   const [problem, setProblem] = useState<"comment" | "terminal">();
-  const written = useRef(bookmark?.written ?? "");
   const { read, refresh, observationFailed } = useDiffRead({
     runtime,
     signal,
@@ -140,33 +111,17 @@ export function ChangesView({
     [accepted, viewed],
   );
 
-  const attached = useSyncExternalStore(
-    references?.subscribe ?? unobserved,
-    () => review !== undefined && references?.has(review.id) === true,
-  );
-  const comments = attached && review ? review.comments : NO_COMMENTS;
-
-  const { places, notes, subject } = useMemo(() => {
-    const places = new Map<string, CommentPlace>();
-    const notes = new Map<string, ReviewNotePlace[]>();
-    let subject: { path: string; lines: DiffLineRange } | undefined;
-    if (accepted) {
-      const written = comments.filter(({ id }) => id !== editing?.id);
-      for (const comment of [...written, ...(editing ? [editing] : [])]) {
-        if (comment.mode !== accepted.comparison.mode) continue;
-        const place = placeComment(accepted, comment);
-        if (!place) continue;
-        places.set(comment.id, place);
-        const { path, lines } = place;
-        notes.set(path, [
-          ...(notes.get(path) ?? []),
-          { id: comment.id, lines },
-        ]);
-        if (comment === editing && lines) subject = { path, lines };
-      }
-    }
-    return { places, notes, subject };
-  }, [accepted, comments, editing]);
+  const { comment, notes, subject, renderNote, unsaved } = useComments({
+    references: context.composer?.references,
+    hostPath,
+    accepted,
+    view,
+    review,
+    onReview,
+    unsaved: bookmark,
+    onRefusal: (refused) => setProblem(refused ? "comment" : undefined),
+    t,
+  });
 
   const files = useMemo(
     () =>
@@ -193,8 +148,7 @@ export function ChangesView({
       mode,
       ...view.bookmark(),
       focusRevision,
-      editing,
-      written: written.current,
+      ...unsaved(),
     });
   });
   const leave = useRef(onLeave);
@@ -220,139 +174,6 @@ export function ChangesView({
     reader.current?.reveal(file.path);
   }, [wanted, accepted, read.loading, fold, reader]);
 
-  const put = useCallback(
-    (id: string, comments: readonly ReviewComment[]) =>
-      accepted !== undefined &&
-      references?.put(id, {
-        label: t("comment.count", { count: comments.length }),
-        text: commentsText(hostPath, comments, accepted),
-      }) === true,
-    [accepted, hostPath, references, t],
-  );
-  // The draft says where the comments are now, so it follows lines that move.
-  useEffect(() => {
-    if (attached && review) put(review.id, review.comments);
-  }, [attached, review, put]);
-
-  function keepComments(next: readonly ReviewComment[]): boolean {
-    const id = attached && review ? review.id : crypto.randomUUID();
-    if (next.length === 0) references?.remove(id);
-    else if (!put(id, next)) {
-      setProblem("comment");
-      return false;
-    }
-    setProblem(undefined);
-    const kept = next.length === 0 ? undefined : { id, comments: next };
-    setReview(kept);
-    onReview(kept);
-    return true;
-  }
-
-  function save(comment: Editing, text: string): boolean {
-    const next = { ...comment, text };
-    return keepComments(
-      comments.some(({ id }) => id === comment.id)
-        ? comments.map((kept) => (kept.id === comment.id ? next : kept))
-        : [...comments, next],
-    );
-  }
-
-  function edit(next: Editing, text = "") {
-    // Starting elsewhere keeps what was being written.
-    if (editing && written.current.trim())
-      if (!save(editing, written.current.trim())) return;
-    written.current = text;
-    view.focusNote(next.id);
-    setEditing(next);
-  }
-
-  function closeEditor(id: string, kept: boolean) {
-    written.current = "";
-    view.focusNote(kept ? id : undefined);
-    setEditing(undefined);
-    if (!kept) reader.current?.focus();
-  }
-
-  const latest = useRef({ edit, accepted });
-  useLayoutEffect(() => {
-    latest.current = { edit, accepted };
-  });
-  const commentOn = useCallback((path: string, lines?: DiffLineRange) => {
-    const { accepted, edit } = latest.current;
-    if (!accepted) return;
-    // A comment on a whole file is written above its lines, which may have
-    // passed while its header stayed.
-    if (!lines) reader.current?.showStart(path);
-    edit({
-      id: crypto.randomUUID(),
-      ...commentSubject(accepted, path, lines),
-    });
-  }, []);
-  const canComment = references !== undefined;
-  const comment = useMemo(
-    () =>
-      canComment ? { label: t("comment.add"), select: commentOn } : undefined,
-    [canComment, commentOn, t],
-  );
-
-  const noteDetail = ({ lines, outdated }: CommentPlace) =>
-    outdated
-      ? t("comment.outdated")
-      : lines && lines.start < lines.end
-        ? t("comment.lines", { start: lines.start, end: lines.end })
-        : undefined;
-
-  function renderNote(id: string) {
-    const place = places.get(id);
-    if (!place) return null;
-    const kept = comments.find((comment) => comment.id === id);
-    if (editing?.id === id)
-      return (
-        <ReviewNoteEditor
-          key={id}
-          detail={noteDetail(place)}
-          text={written.current}
-          savedText={kept?.text}
-          labels={{
-            field: t("comment.add"),
-            placeholder: t("comment.placeholder"),
-            save: t(kept ? "common.save" : "comment.add"),
-            cancel: t("common.cancel"),
-          }}
-          takesFocus={view.takesFocus(id)}
-          onTextChange={(text) => {
-            written.current = text;
-          }}
-          onSave={(text) => {
-            if (save(editing, text)) closeEditor(id, true);
-          }}
-          onCancel={() => closeEditor(id, kept !== undefined)}
-        />
-      );
-    return (
-      kept && (
-        <ReviewNote
-          key={id}
-          detail={noteDetail(place)}
-          removal={{
-            label: t("comment.remove"),
-            remove() {
-              keepComments(comments.filter((comment) => comment !== kept));
-              reader.current?.focus();
-            },
-          }}
-          takesFocus={view.takesFocus(id)}
-          onEdit={() => {
-            const { text, ...subject } = kept;
-            edit(subject, text);
-          }}
-        >
-          {kept.text}
-        </ReviewNote>
-      )
-    );
-  }
-
   const openFile = workspaceFiles?.open;
   const actions = useCallback(
     ({ path, patch }: ReviewFile) => {
@@ -372,7 +193,7 @@ export function ChangesView({
               <Icon glyph={PanelRight} />
             </Tooltip.Button>
           )}
-          {canComment && patch !== undefined && (
+          {comment && patch !== undefined && (
             <Tooltip.Button
               aria-label={t("comment.file")}
               variant="ghost"
@@ -380,7 +201,7 @@ export function ChangesView({
               isIconOnly
               onClick={() => {
                 fold(path, false);
-                commentOn(path);
+                comment.select(path);
               }}
             >
               <Icon glyph={MessagePlus} />
@@ -389,7 +210,7 @@ export function ChangesView({
         </>
       );
     },
-    [accepted, openFile, canComment, commentOn, fold, t],
+    [accepted, openFile, comment, fold, t],
   );
 
   const mark = useCallback(

@@ -8,7 +8,7 @@ import {
   useTranslator,
 } from "@flame/component-sdk";
 import { DiffStat, GlanceRow } from "@flame/ui";
-import { ChangesView, type Bookmark, type Review } from "./ChangesView";
+import { ChangesView, type Bookmark } from "./ChangesView";
 import { diffWorkspace } from "./diffRead";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -18,6 +18,7 @@ import { ko } from "./locales/ko";
 import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
+import type { Review } from "./useComments";
 import { captureViewedFiles, viewedFilesScope } from "./viewedFiles";
 import type { VisualDiff } from "./visualDiff";
 import { summarizeWorkingTreeChanges } from "./workingTreeChanges";
