@@ -10,12 +10,23 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-func (s *Store) checkStorageBoundary(ctx context.Context, root session.Workspace) error {
+var errNoWorktree = fmt.Errorf("%w: workspace has no Git worktree", ErrUnavailable)
+
+func (s *Store) checkWorkspace(ctx context.Context, root session.Workspace) error {
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	if err := directoryid.Verify(root); err != nil {
 		return err
+	}
+	// Only a Git worktree bounds the candidate set. A plain workspace such
+	// as the user's home may contain the checkpoint store itself.
+	inWorktree, err := s.backend.IsRepo(ctx, root.Path())
+	if err != nil {
+		return fmt.Errorf("checkpoint: inspect workspace: %w", err)
+	}
+	if !inWorktree {
+		return errNoWorktree
 	}
 	storage, err := filesystem.CanonicalPath(s.root)
 	if err != nil {

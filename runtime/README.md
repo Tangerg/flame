@@ -779,8 +779,12 @@ An interrupted write settles before the next start serves requests.
 See [Task worktrees](../plugins/task-worktrees/README.md) and
 [workspace ownership](docs/ARCHITECTURE.md#composition-and-lifecycle).
 
-History rollback restores the captured opening input. A workspace rollback
-also retains a file intent until its receipt commits. The intent and file
+History rollback restores the captured opening input, even in a plain
+directory. File checkpoints require a Git worktree that does not overlap
+checkpoint storage. If the worktree disappears, Runtime refuses file rollback
+and leaves the files untouched.
+
+A file rollback retains its intent until the receipt commits. The intent and
 checkpoints belong to the captured workspace ID. Startup finishes a retained
 intent before admitting affected writes. If the directory was replaced or a
 file now differs from both the reviewed and target versions, the rollback ends

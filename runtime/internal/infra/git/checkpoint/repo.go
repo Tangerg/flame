@@ -13,8 +13,6 @@ import (
 	frame "github.com/Tangerg/frame/sdk/go"
 )
 
-const commonExcludes = "node_modules/\n.venv/\nvenv/\n__pycache__/\ndist/\nbuild/\ntarget/\n.next/\n.DS_Store\n"
-
 const (
 	maxSourceAlternatesBytes = 64 << 10
 	maxSourceAlternates      = 256
@@ -47,12 +45,11 @@ func (s *Store) ensureRepo(ctx context.Context, gitDir, cwd string) error {
 	if err := s.git(ctx, stagingDir, cwd, "init", "-q"); err != nil {
 		return err
 	}
-	if err := s.seedFrom(ctx, stagingDir, cwd); err != nil {
+	seed := sourceRepositorySeed{command: s.backend.Command, ctx: ctx, gitDir: stagingDir, cwd: cwd}
+	if err := seed.apply(); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(stagingDir, "info", "exclude"), []byte(commonExcludes), filesystem.SharedFileMode); err != nil {
-		return fmt.Errorf("checkpoint: write excludes: %w", err)
-	}
+
 	if err := publishRepo(stagingDir, gitDir); err != nil {
 		return err
 	}
@@ -72,18 +69,6 @@ func publishRepo(stagingDir, dst string) error {
 		return fmt.Errorf("checkpoint: publish repository: %w", err)
 	}
 	return nil
-}
-
-func (s *Store) seedFrom(ctx context.Context, gitDir, cwd string) error {
-	repository, err := s.backend.IsRepo(ctx, cwd)
-	if err != nil {
-		return fmt.Errorf("checkpoint: discover source repository: %w", err)
-	}
-	if !repository {
-		return nil
-	}
-	seed := sourceRepositorySeed{command: s.backend.Command, ctx: ctx, gitDir: gitDir, cwd: cwd}
-	return seed.apply()
 }
 
 type sourceRepositorySeed struct {

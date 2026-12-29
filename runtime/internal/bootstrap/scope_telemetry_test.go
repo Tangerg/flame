@@ -78,6 +78,30 @@ func TestRunTelemetryRetainsTheCommittedScopeExit(t *testing.T) {
 	}
 }
 
+func TestNonGitWorkspaceMayContainItsCheckpointDirectory(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	observeSpans(t, recorder)
+	cfg := testRuntimeConfig(t)
+	cfg.checkpointDir = filepath.Join(cfg.defaultWorkspacePath, ".flame", "checkpoints")
+	host := poMCPOpen(t, cfg)
+	session := host.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{
+		WorkspaceID: testWorkspaceID(t, host.api, cfg.defaultWorkspacePath),
+	}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
+	host.runText(session.ID, "Finish the run.", fixtureCommandKey("start"))
+	host.close()
+
+	for _, span := range recorder.Ended() {
+		if !slices.Contains(span.Attributes(), attribute.String("maintenance.operation", "checkpoint")) {
+			continue
+		}
+		if span.Status().Code == codes.Error {
+			t.Fatalf("a plain workspace failed checkpoint maintenance: %v", span.Status())
+		}
+		return
+	}
+	t.Fatal("the Run did not finish checkpoint maintenance")
+}
+
 func TestModelCallThroughAPluginIsTracedByRuntime(t *testing.T) {
 	recorder := tracetest.NewSpanRecorder()
 	observeSpans(t, recorder)

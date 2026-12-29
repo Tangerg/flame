@@ -57,6 +57,26 @@ func TestFileRollbackEndsWithARefusal(t *testing.T) {
 	if got, err := os.ReadFile(material); err != nil || string(got) != "workspace edit" {
 		t.Fatalf("unkeyed rollback changed the working tree: %q, %v", got, err)
 	}
+	marker := filepath.Join(workspace, ".git")
+	moved := filepath.Join(t.TempDir(), "removed-repository")
+	if err := os.Rename(marker, moved); err != nil {
+		t.Fatal(err)
+	}
+	files := historyProposal(t, endpoint, session.ID, runIDs[0], protocol.HistoryRollback)
+	files.Scope = protocol.RollbackHistoryAndFiles
+	preview, err := endpoint.Call[protocol.HistoryProposal, *protocol.HistoryPreview](ctx, "history.preview", files, protocol.CommandOptions{})
+	if !errors.Is(err, protocol.ErrBoundaryInvalid) {
+		t.Fatalf("review after Git removal returned a preview=%v, error=%v", preview != nil, err)
+	}
+	if _, err := callSessionRollback(ctx, endpoint, request, fixtureCommandKey("removed-repository")); !errors.Is(err, protocol.ErrWorkspaceChanged) {
+		t.Fatalf("confirmation after Git removal: %v", err)
+	}
+	if got, err := os.ReadFile(material); err != nil || string(got) != "workspace edit" {
+		t.Fatalf("file changed after its repository disappeared: %q, %v", got, err)
+	}
+	if err := os.Rename(moved, marker); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(material, []byte("later edit"), 0o600); err != nil {
 		t.Fatal(err)
 	}

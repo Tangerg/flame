@@ -52,7 +52,7 @@ func (s *Store) acquireWorkspace(ctx context.Context, sessionID string, root ses
 		return "", nil, err
 	}
 	release := func() { repo(); tree() }
-	if err := s.checkStorageBoundary(ctx, root); err != nil {
+	if err := s.checkWorkspace(ctx, root); err != nil {
 		release()
 		return "", nil, err
 	}

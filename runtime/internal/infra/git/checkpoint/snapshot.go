@@ -24,20 +24,14 @@ const (
 
 func (s *Store) Snapshot(ctx context.Context, sessionID string, root session.Workspace, runID string) error {
 	gitDir, release, err := s.acquireWorkspace(ctx, sessionID, root)
+	if errors.Is(err, errNoWorktree) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 	defer release()
-	// Only a Git repository has a .gitignore to bound the whole-tree add.
-	// A plain directory such as home could stage millions of files.
 	cwd := root.Path()
-	repository, err := s.backend.IsRepo(ctx, cwd)
-	if err != nil {
-		return fmt.Errorf("checkpoint: inspect workspace: %w", err)
-	}
-	if !repository {
-		return nil
-	}
 	if err := s.ensureRepo(ctx, gitDir, cwd); err != nil {
 		return err
 	}
@@ -47,10 +41,7 @@ func (s *Store) Snapshot(ctx context.Context, sessionID string, root session.Wor
 	if err := s.materializeAlternates(ctx, gitDir); err != nil {
 		return err
 	}
-	if err := s.git(ctx, gitDir, cwd, "tag", "-f", tagFor(runID)); err != nil {
-		return err
-	}
-	return nil
+	return s.git(ctx, gitDir, cwd, "tag", "-f", tagFor(runID))
 }
 
 func (s *Store) archiveWorkspace(ctx context.Context, gitDir, cwd, message string) error {
@@ -61,8 +52,7 @@ func (s *Store) archiveWorkspace(ctx context.Context, gitDir, cwd, message strin
 	if err != nil || !shouldCommit {
 		return err
 	}
-	err = s.git(ctx, gitDir, cwd, "commit", "-q", "--allow-empty", "-m", message)
-	return err
+	return s.git(ctx, gitDir, cwd, "commit", "-q", "--allow-empty", "-m", message)
 }
 
 func (s *Store) shouldCommit(ctx context.Context, gitDir, cwd string) (bool, error) {
@@ -98,7 +88,7 @@ func (s *Store) hasHead(ctx context.Context, gitDir string) (bool, error) {
 }
 
 func (s *Store) stageChanges(ctx context.Context, gitDir, cwd string) error {
-	output, err := s.snapshotCandidates(ctx, gitDir, cwd)
+	output, err := s.snapshotCandidates(ctx, cwd)
 	if err != nil {
 		return err
 	}
@@ -131,20 +121,14 @@ func (s *Store) stageChanges(ctx context.Context, gitDir, cwd string) error {
 	return s.updateIndex(ctx, gitDir, cwd, []string{"add", "--force", "--"}, stage)
 }
 
-func (s *Store) snapshotCandidates(ctx context.Context, gitDir, cwd string) ([]byte, error) {
-	repository, err := s.backend.IsRepo(ctx, cwd)
-	if err != nil {
-		return nil, err
-	}
-	args := []string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}
-	if repository {
-		for pattern := range strings.SplitSeq(strings.TrimSpace(commonExcludes), "\n") {
-			args = append(args, "--exclude="+pattern)
-		}
+func (s *Store) snapshotCandidates(ctx context.Context, cwd string) ([]byte, error) {
+	return gitInOutput(ctx, s.backend.Command, cwd,
+		"ls-files", "-z", "--cached", "--others", "--exclude-standard",
+		"--exclude=node_modules/", "--exclude=.venv/", "--exclude=venv/", "--exclude=__pycache__/",
+		"--exclude=dist/", "--exclude=build/", "--exclude=target/", "--exclude=.next/", "--exclude=.DS_Store",
 		// Without the pathspec Git also emits ancestor/sibling index entries.
-		return gitInOutput(ctx, s.backend.Command, cwd, append(args, "--", ".")...)
-	}
-	return s.gitOutput(ctx, gitDir, cwd, args...)
+		"--", ".",
+	)
 }
 
 func checkpointCandidates(ctx context.Context, cwd string, output []byte) ([]string, error) {
