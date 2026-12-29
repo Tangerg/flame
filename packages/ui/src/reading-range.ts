@@ -114,6 +114,7 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
     (clip) => clip !== scrollport && clip.hasAttribute("data-reading-scroll"),
   );
   const cell = source?.closest("td, th");
+  const table = cell?.closest("table");
   const label = cell?.parentElement?.firstElementChild;
   // A pinned row label can appear or disappear as the reading pane resizes.
   const readingClip = (element: Element, visible = false) => {
@@ -150,6 +151,7 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
   };
   return {
     clips,
+    table,
     visiblePosition(
       previous?: ReadingRangePosition,
     ): ReadingRangePosition | undefined {
@@ -166,23 +168,31 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
           return;
       }
       const centerY = (word.top + word.bottom) / 2;
-      // Native scrolling can place a fractional target up to one CSS pixel
-      // away. Recapturing that rounding error on each split accumulates drift.
       const innerOffset = inner
         ? Math.round(centerY - inner.getBoundingClientRect().top)
         : undefined;
-      return {
-        centerY:
-          previous && Math.abs(previous.centerY - centerY) <= 1
-            ? previous.centerY
-            : centerY,
-        innerOffset,
-      };
+      if (previous) {
+        // Recapturing native scroll rounding on each split accumulates drift.
+        const delta = centerY - previous.centerY;
+        if (Math.abs(delta) <= 1)
+          return { centerY: previous.centerY, innerOffset };
+        // A shorter conversation can run out of room in the direction
+        // needed to restore the hit. Keep its height until the split returns.
+        if (innerOffset === previous.innerOffset) {
+          const { scrollTop, scrollHeight, clientHeight } = scrollport;
+          const room =
+            delta < 0 ? scrollTop : scrollHeight - clientHeight - scrollTop;
+          if (room <= 1) return previous;
+        }
+      }
+      return { centerY, innerOffset };
     },
-    // Relative clip edges stay the same when the reader scrolls deliberately.
     frame() {
-      return clips.flatMap((element) => {
+      const frame = clips.flatMap((element) => {
         const box = element.getBoundingClientRect();
+        // The jump button changes outer scroll padding during a Find jump.
+        // It changes visibility without resizing the conversation.
+        if (element === scrollport) return [box.width, box.height];
         const clip = readingClip(element);
         return [
           box.width,
@@ -193,6 +203,10 @@ export function readingRangeLayout(range: Range, scrollport: HTMLElement) {
           clip.bottom - box.top,
         ];
       });
+      // Column sizing can snap the hit behind the pinned label after
+      // the viewport has already reached its new width.
+      if (table) frame.push(table.getBoundingClientRect().width);
+      return frame;
     },
     // Only the owner of the outer scrollport can reposition a virtual row.
     reveal(

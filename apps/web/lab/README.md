@@ -713,6 +713,19 @@ captured link:
   and Tab to a file. The link must stay clear
   of the first column. Repeat at 14 px and check that a table that fits has
   no pinned column or horizontal scrollbar.
+- In a new conversation, ask for a table with one column for each year from
+  2020 through 2032 and one row of figures. Follow up with a short code
+  example. Adjust the Dock so the conversation just overflows vertically.
+  From the end, scroll to 2032 and find `2022`. Let the jump finish.
+  Nudge the divider. The highlighted year should stay at the same height
+  even if the return button appeared during the jump. Close the Dock so
+  both replies fit. Reopen it and check the height again. With the
+  table about 624 px wide, scroll horizontally to the last column.
+  The highlighted year should sit beside the pinned label. Quickly
+  narrow the table to about 496 px. Check that the label never covers
+  the year, including on the next close and reopen. Scroll the
+  conversation a few lines while keeping the year in view, resize and
+  check that it stays at the new height.
 - In a conversation, ask for a wide table with an Arabic header and times
   including seconds. The row label should stay on the right as Left advances
   to the next column. Check the thumb, Find, the expanded table and a table

@@ -208,6 +208,7 @@ function Search({
         );
     };
     const observer = new ResizeObserver(onResize);
+    if (layout.table) observer.observe(layout.table);
     if (scroller.firstElementChild)
       observer.observe(scroller.firstElementChild);
     for (const element of layout.clips) {

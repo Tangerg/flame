@@ -251,10 +251,9 @@ function useEndHeldThroughLayout(list: ReadingListHandle | null) {
       height: viewport.clientHeight,
       content: viewport.scrollHeight,
     });
-    let end = measure();
+    let previous = measure();
     const read = () => {
-      const now = measure();
-      if (now.content - now.top - now.height <= 1) end = now;
+      previous = measure();
     };
     viewport.addEventListener("scroll", read, { passive: true });
     const { listen } = list.getState();
@@ -265,10 +264,14 @@ function useEndHeldThroughLayout(list: ReadingListHandle | null) {
       frame = requestAnimationFrame(read);
     });
     const stopFollowing = listen("isFollowingEnd", (following) => {
-      if (following) return;
+      // Once the reader leaves the end, its old position cannot prove
+      // that a later resize interrupted end following.
+      if (following || previous.content - previous.top - previous.height > 1)
+        return;
       const now = measure();
-      const moved = now.height > end.height || now.content < end.content;
-      if (!moved || now.top >= end.top) return;
+      const moved =
+        now.height > previous.height || now.content < previous.content;
+      if (!moved || now.top >= previous.top) return;
       queueMicrotask(() => {
         // Each scroll to the end interrupts the following that it then resumes.
         if (!list.getState().isFollowingEnd)
