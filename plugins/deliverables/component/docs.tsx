@@ -3,7 +3,7 @@ import type { Translate } from "@flame/component-sdk";
 import {
   BlockEditor,
   Button,
-  isImeKey,
+  EditorSurface,
   Metadata,
   PanelSection,
   type BlockSelection,
@@ -40,7 +40,6 @@ import { BlockChanges, RevisionChanges, blockTitle } from "./changes";
 import { Comments } from "./comments";
 import { DraftReview } from "./draft-review";
 import { Suggestions } from "./suggestions";
-import { editableTarget } from "./slides-inspector";
 
 function blockReference(block: BlockView, t: Translate): ReferenceSource {
   const runs = block.kind === "paragraph" ? block.runs : undefined;
@@ -243,20 +242,7 @@ export function DocumentStudio({
         />
       )}
       {layout && (
-        <div
-          onKeyDown={(event) => {
-            if (
-              !event.defaultPrevented &&
-              !isImeKey(event.nativeEvent) &&
-              (event.metaKey || event.ctrlKey) &&
-              event.key.toLowerCase() === "z" &&
-              !editableTarget(event)
-            ) {
-              event.preventDefault();
-              live.undo();
-            }
-          }}
-        >
+        <EditorSurface label={t("docs.title")} onUndo={live.undo}>
           {live.viewed === live.head && (
             <Button
               disabled={!live.editable}
@@ -291,7 +277,7 @@ export function DocumentStudio({
           {live.dirty && <Metadata>{t("handoff.unsaved")}</Metadata>}
           {handoff.status}
           <CopyLink state={state} live={live} object={object} pinned t={t} />
-        </div>
+        </EditorSurface>
       )}
     </PanelSection>
   );

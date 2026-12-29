@@ -247,7 +247,7 @@ function SuggestionRow<T, Operation>(props: RowProps<T, Operation>) {
   }, [pending]);
   const [decision, decide] = useState<Decision<Operation>>();
   const { openedFrom, finalFocus } = useFocusReturn();
-  const disabled = state.blocked || live.saving || live.switching;
+  const disabled = live.locked;
   const changed =
     decision &&
     (decision.pending !== pending ||

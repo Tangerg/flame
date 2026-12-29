@@ -2844,6 +2844,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationSelection").then((module) => ({ default: module.SelectionBarExample })),
   },
   {
+    id: "editor-surface",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "EditorSurface", "zh-CN": "编辑区 EditorSurface" },
+    summary: {
+      en: "Undo an edit from the document or its inspector. Escape clears the selection.",
+      "zh-CN": "在正文和属性栏中都能撤销编辑。按 Escape 取消选择。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/editor-surface.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.inspector, views.editorOnly],
+    load: () =>
+      import("./foundationBlocks").then((module) => ({ default: module.EditorSurfaceExample })),
+  },
+  {
     id: "block-editor",
     kind: "component",
     panel: "foundation",

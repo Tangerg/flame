@@ -348,8 +348,8 @@ export function RecordGroup({
   );
   return (
     <section
-      {...props}
       data-slot={variant === "list" ? "record-list" : undefined}
+      {...props}
       {...styled}
       className={clsx(styled.className, className)}
     >

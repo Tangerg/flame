@@ -5,6 +5,15 @@ export function isImeKey(event: {
   return event.isComposing === true || event.keyCode === 229;
 }
 
+export function isUndoKey(event: KeyboardEvent): boolean {
+  return (
+    event.metaKey !== event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === "z"
+  );
+}
+
 const FOCUS_KEYS = new Set([
   "Tab",
   "ArrowUp",

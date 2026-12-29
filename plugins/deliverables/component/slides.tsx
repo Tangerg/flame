@@ -2,10 +2,9 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
 import {
   FrameCanvas,
-  isImeKey,
+  EditorSurface,
   ItemStepper,
   PanelSection,
-  RecordGroup,
   Select,
 } from "@flame/ui";
 import { type Frame } from "../contracts/content";
@@ -16,7 +15,6 @@ import {
   type SlideView,
 } from "../contracts/layouts";
 import { METHODS } from "../contracts/methods";
-import * as token from "@flame/ui/tokens.stylex";
 import type { DocumentRead } from "./types";
 import type { Draft, DraftUpdate } from "./live-draft";
 import {
@@ -55,7 +53,6 @@ import type { Focus } from "./targets";
 import {
   ElementInspector,
   SlideInspector,
-  editableTarget,
   selectionReference,
 } from "./slides-inspector";
 
@@ -257,147 +254,127 @@ export function SlideStudio({
         />
       )}
       {layout && slide && (
-        <div
+        <EditorSurface
           ref={editor}
-          tabIndex={-1}
-          role="group"
-          aria-label={t("slides.title")}
-          onKeyDown={(event) => {
-            if (
-              event.defaultPrevented ||
-              isImeKey(event.nativeEvent) ||
-              !event.currentTarget.contains(event.target as Node)
-            )
-              return;
-            if (event.key === "Escape" && element) {
-              event.preventDefault();
-              if (!event.repeat) locate({ slide: slide.id });
-              return;
-            }
-            if (
-              (event.metaKey || event.ctrlKey) &&
-              event.key.toLowerCase() === "z" &&
-              !editableTarget(event)
-            ) {
-              event.preventDefault();
-              undo();
-            }
-          }}
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: token.layout.contentGap,
-            alignItems: "flex-start",
-          }}
+          label={t("slides.title")}
+          onUndo={undo}
+          onClearSelection={
+            element ? () => locate({ slide: slide.id }) : undefined
+          }
+          inspector={
+            <>
+              {slide.elements.length > 0 && (
+                <Select
+                  ref={element ? selectedControl : undefined}
+                  aria-label={t("slides.elements")}
+                  value={element?.id ?? slide.id}
+                  onValueChange={(id) =>
+                    select({
+                      slide: slide.id,
+                      element: id === slide.id ? undefined : id,
+                    })
+                  }
+                  search={{
+                    label: t("slides.findElement"),
+                    empty: t("common.noMatches"),
+                  }}
+                  options={[
+                    { value: slide.id, label: t("slides.whole") },
+                    ...slide.elements.map((entry) =>
+                      elementChoice(entry, changed(entry), t),
+                    ),
+                  ]}
+                />
+              )}
+              {element ? (
+                <ElementInspector
+                  key={element.id}
+                  t={t}
+                  element={element}
+                  original={original}
+                  editable={editable}
+                  revertible={!!editedDraft && changed(element) && !!original}
+                  dirty={dirty}
+                  reference={reference}
+                  onFrame={(frame) => setFrame(element.id, frame)}
+                  onText={setText}
+                  onChart={(expect, data) =>
+                    change({
+                      type: "setChartData",
+                      id: element.id,
+                      expect,
+                      data,
+                    })
+                  }
+                  onLegend={(expect, position) =>
+                    change({
+                      type: "setChartLegend",
+                      id: element.id,
+                      expect,
+                      position,
+                    })
+                  }
+                  onDelete={() => remove(element)}
+                  onRevert={() => {
+                    if (original)
+                      setDraft((current) =>
+                        current?.base === live.viewed
+                          ? revert(current, original)
+                          : current,
+                      );
+                  }}
+                />
+              ) : (
+                <SlideInspector
+                  key={slide.id}
+                  t={t}
+                  slide={slide}
+                  saved={savedSlide}
+                  slideCount={layout.slides.length}
+                  revision={live.document.revision.id}
+                  editable={editable}
+                  dirty={dirty}
+                  reference={reference}
+                  additions={additions}
+                  onText={setText}
+                  onMove={move}
+                  onRestructure={restructure}
+                />
+              )}
+              {handoff.status}
+            </>
+          }
         >
-          <RecordGroup style={{ flex: "3 1 22rem", minWidth: 0 }}>
-            <ItemStepper
-              ref={element ? undefined : selectedControl}
-              items={layout.slides.map((entry) => slideChoice(entry, t))}
-              value={slide.id}
-              onValueChange={(id) => select({ slide: id })}
-              labels={{
-                current: t("slides.list"),
-                previous: t("slides.previous"),
-                next: t("slides.next"),
-              }}
-              search={{ label: t("slides.find"), empty: t("common.noMatches") }}
-            />
-            <FrameCanvas
-              key={slide.id}
-              label={t("slides.canvas", { number: slide.number })}
-              description={editable ? t("slides.keyboard") : undefined}
-              width={layout.width}
-              height={layout.height}
-              items={slide.elements.map((entry) => canvasItem(entry, t))}
-              selectedKey={element?.id}
-              onSelectionChange={(id) =>
-                id === null
-                  ? locate({ slide: slide.id })
-                  : select({ slide: slide.id, element: id })
-              }
-              step={EMU_PER_INCH / 10}
-              onFrameChange={editable ? setFrame : undefined}
-              onDelete={editable && element ? () => remove(element) : undefined}
-            />
-          </RecordGroup>
-          <RecordGroup style={{ flex: "2 1 16rem", minWidth: 0 }}>
-            {slide.elements.length > 0 && (
-              <Select
-                ref={element ? selectedControl : undefined}
-                aria-label={t("slides.elements")}
-                value={element?.id ?? slide.id}
-                onValueChange={(id) =>
-                  select({
-                    slide: slide.id,
-                    element: id === slide.id ? undefined : id,
-                  })
-                }
-                search={{
-                  label: t("slides.findElement"),
-                  empty: t("common.noMatches"),
-                }}
-                options={[
-                  { value: slide.id, label: t("slides.whole") },
-                  ...slide.elements.map((entry) =>
-                    elementChoice(entry, changed(entry), t),
-                  ),
-                ]}
-              />
-            )}
-            {element ? (
-              <ElementInspector
-                key={element.id}
-                t={t}
-                element={element}
-                original={original}
-                editable={editable}
-                revertible={!!editedDraft && changed(element) && !!original}
-                dirty={dirty}
-                reference={reference}
-                onFrame={(frame) => setFrame(element.id, frame)}
-                onText={setText}
-                onChart={(expect, data) =>
-                  change({ type: "setChartData", id: element.id, expect, data })
-                }
-                onLegend={(expect, position) =>
-                  change({
-                    type: "setChartLegend",
-                    id: element.id,
-                    expect,
-                    position,
-                  })
-                }
-                onDelete={() => remove(element)}
-                onRevert={() => {
-                  if (original)
-                    setDraft((current) =>
-                      current?.base === live.viewed
-                        ? revert(current, original)
-                        : current,
-                    );
-                }}
-              />
-            ) : (
-              <SlideInspector
-                key={slide.id}
-                t={t}
-                slide={slide}
-                saved={savedSlide}
-                slideCount={layout.slides.length}
-                revision={live.document.revision.id}
-                editable={editable}
-                dirty={dirty}
-                reference={reference}
-                additions={additions}
-                onText={setText}
-                onMove={move}
-                onRestructure={restructure}
-              />
-            )}
-            {handoff.status}
-          </RecordGroup>
-        </div>
+          <ItemStepper
+            ref={element ? undefined : selectedControl}
+            items={layout.slides.map((entry) => slideChoice(entry, t))}
+            value={slide.id}
+            onValueChange={(id) => select({ slide: id })}
+            labels={{
+              current: t("slides.list"),
+              previous: t("slides.previous"),
+              next: t("slides.next"),
+            }}
+            search={{ label: t("slides.find"), empty: t("common.noMatches") }}
+          />
+          <FrameCanvas
+            key={slide.id}
+            label={t("slides.canvas", { number: slide.number })}
+            description={editable ? t("slides.keyboard") : undefined}
+            width={layout.width}
+            height={layout.height}
+            items={slide.elements.map((entry) => canvasItem(entry, t))}
+            selectedKey={element?.id}
+            onSelectionChange={(id) =>
+              id === null
+                ? locate({ slide: slide.id })
+                : select({ slide: slide.id, element: id })
+            }
+            step={EMU_PER_INCH / 10}
+            onFrameChange={editable ? setFrame : undefined}
+            onDelete={editable && element ? () => remove(element) : undefined}
+          />
+        </EditorSurface>
       )}
     </PanelSection>
   );

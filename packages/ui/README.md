@@ -190,6 +190,7 @@ promise settles.
 | Expand a table while reading                         | `TableReader`                                                                                         | Table markup, source text, labels and navigation                                        |
 | Compare records                                      | `Table`, or `Facts` for one record's values                                                           | Row order, units, missing values and accessible labels                                  |
 | Show a note or reply within a record                 | `ReadingBlock`                                                                                        | A short accessible name and plain text or a rendered body                               |
+| Edit a document with optional properties             | `EditorSurface` around the editing controls                                                           | Name, optional inspector, available undo and clear-selection actions                    |
 | Edit text one paragraph at a time                    | `BlockEditor`                                                                                         | Ordered blocks, a selection, translated editing cues and per-block actions              |
 | Read long content                                    | `DocumentBody` or `ReadingList`                                                                       | Stable row IDs, source material and navigation                                          |
 | Cite from an exact text                              | `PassageReader`, and a `SelectionBar` for what can be done with the passage                           | The text, the passage and how its place is called                                       |
@@ -1363,6 +1364,13 @@ Pass the original text to `copy.material`. A custom `copy.write` receives that
 text and the rendered table HTML. Wrap the preview with `renderPreview` when
 a link can move to another view. Pass its `origin` along and call `onOpen`
 when that view takes focus. Use `Table` for sorting and row controls.
+
+Wrap editing controls in `EditorSurface` to share keyboard commands with
+their inspector. The inspector moves below the editor when the two no
+longer fit. Give `onUndo` the same available action as the undo button.
+Control or Command with Z leaves native text editing alone. Supply
+`onClearSelection` while a selection can be cleared. A child control may
+handle Escape first. The root ref is a focus destination.
 
 Use `BlockEditor` for an ordered document with individually editable
 paragraphs. Supply a stable key and either a paragraph or static content

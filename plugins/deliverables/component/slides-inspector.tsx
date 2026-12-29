@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -42,14 +42,6 @@ export function selectionReference(
       "Read this exact revision with deliverables_read_slides. The current field values are its expect values.",
     ],
   };
-}
-
-export function editableTarget(event: KeyboardEvent): boolean {
-  const target = event.target as HTMLElement;
-  return (
-    target.isContentEditable ||
-    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
-  );
 }
 
 export function ElementInspector({

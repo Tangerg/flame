@@ -86,6 +86,8 @@ export const foundationViews = {
   unframed: { id: "unframed", title: { en: "Unframed", "zh-CN": "无底色" } },
   copyable: { id: "copyable", title: { en: "With copy action", "zh-CN": "可复制" } },
   columns: { id: "columns", title: { en: "Columns", "zh-CN": "多列" } },
+  inspector: { id: "inspector", title: { en: "With inspector", "zh-CN": "带属性栏" } },
+  editorOnly: { id: "editor-only", title: { en: "Editor only", "zh-CN": "仅编辑区" } },
   twoColumns: { id: "two-columns", title: { en: "Up to two columns", "zh-CN": "最多两列" } },
   rows: { id: "rows", title: { en: "Aligned rows", "zh-CN": "对齐行" } },
   partialCapacity: { id: "partial", title: { en: "Partly used", "zh-CN": "部分使用" } },

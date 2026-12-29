@@ -17,7 +17,7 @@ import {
   type useCellGrid,
 } from "./cell-selection";
 import { caretToEnd } from "./focus";
-import { isImeKey } from "./keyboard";
+import { isImeKey, isUndoKey } from "./keyboard";
 import { Metadata } from "./panel";
 import { Input } from "./text-field";
 import {
@@ -301,7 +301,7 @@ export function CellGrid({
     if (entry || event.defaultPrevented || isImeKey(event.nativeEvent)) return;
     const { key, shiftKey } = event;
     if (event.metaKey || event.ctrlKey) {
-      if (canEdit && onUndo && !shiftKey && key.toLowerCase() === "z") {
+      if (canEdit && onUndo && isUndoKey(event.nativeEvent)) {
         event.preventDefault();
         onUndo();
       }

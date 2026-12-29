@@ -55,12 +55,20 @@ export function DraftReview<T, Operation>({
   reconcile,
   describe,
 }: Props<T, Operation>) {
-  const { viewed, head, draft, editedDraft, pending, read, baseRead, saving } =
-    live;
+  const {
+    viewed,
+    head,
+    draft,
+    editedDraft,
+    pending,
+    read,
+    baseRead,
+    saving,
+    locked,
+  } = live;
   const failure = read?.error ?? baseRead?.error;
   const base = baseRead?.value;
   const layout = read?.value;
-  const locked = saving || live.switching || live.blocked;
   const results = useMemo(
     () =>
       pending && draft && viewed === head && base && layout
@@ -197,7 +205,6 @@ export function DraftReview<T, Operation>({
         live={live}
         editor={editor}
         review={review}
-        locked={locked}
         compare={() => {
           comparing.current = true;
           live.open(head);
@@ -212,14 +219,12 @@ function DraftActions<T, Operation>({
   live,
   editor,
   review,
-  locked,
   compare,
 }: Pick<Props<T, Operation>, "t" | "live" | "editor"> & {
   review?: ReturnType<typeof reviewDraft<Operation>>;
-  locked: boolean;
   compare(): void;
 }) {
-  const { draft, editedDraft, saving } = live;
+  const { draft, editedDraft, saving, locked } = live;
   const [discarding, setDiscarding] = useState<Draft<Operation>>();
   const { openedFrom, finalFocus } = useFocusReturn();
   const status = () => {
@@ -307,7 +312,7 @@ function DraftActions<T, Operation>({
                   variant="ghost"
                   isIconOnly
                   aria-label={t("draft.undo")}
-                  disabled={locked || !editedDraft.undo.length}
+                  disabled={!live.undo}
                   onClick={live.undo}
                 >
                   <Icon glyph={Undo} size="sm" />

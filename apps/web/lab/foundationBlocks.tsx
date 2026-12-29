@@ -1,15 +1,96 @@
 import {
   BlockEditor,
   Button,
+  EditorSurface,
+  FormField,
+  Select,
   Toolbar,
   type BlockSelection,
   type EditorBlock,
   type EditorParagraph,
 } from "@flame/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
+
+export function EditorSurfaceExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const surface = useRef<HTMLDivElement>(null);
+  const [selection, select] = useState<BlockSelection | undefined>({ key: 0 });
+  const [history, setHistory] = useState<EditorParagraph[][]>([
+    [{ text: copy.editNotice, heading: "title" }, { text: copy.originalSentence }],
+  ]);
+  const paragraphs = history.at(-1)!;
+  const active = selection && paragraphs[Number(selection.key)];
+  function change(index: number, update: Partial<EditorParagraph>) {
+    const next = paragraphs.map((paragraph, i) =>
+      i === index ? { ...paragraph, ...update } : paragraph,
+    );
+    setHistory([...history, next]);
+    observe("edits", history.length);
+  }
+  const undo =
+    history.length > 1
+      ? () => {
+          setHistory(history.slice(0, -1));
+          observe("edits", history.length - 2);
+        }
+      : undefined;
+  return (
+    <EditorSurface
+      ref={surface}
+      label={copy.editorTitle}
+      onUndo={undo}
+      onClearSelection={
+        active
+          ? () => {
+              select(undefined);
+              surface.current?.focus();
+            }
+          : undefined
+      }
+      inspector={
+        variant === views.inspector.id && (
+          <FormField label={copy.paragraphAlignment}>
+            <Select<"start" | "center" | "end">
+              disabled={!active}
+              value={active?.align === "center" || active?.align === "end" ? active.align : "start"}
+              onValueChange={(align) => {
+                if (selection)
+                  change(Number(selection.key), { align: align === "start" ? undefined : align });
+              }}
+              options={[
+                { value: "start", label: copy.alignStart },
+                { value: "center", label: copy.alignCenter },
+                { value: "end", label: copy.alignEnd },
+              ]}
+            />
+          </FormField>
+        )
+      }
+    >
+      <BlockEditor
+        label={copy.editNotice}
+        description={copy.blockMove}
+        emptyLabel={copy.blockEmpty}
+        editLabel={copy.blockText}
+        editDescription={copy.blockEdit}
+        blocks={paragraphs.map((paragraph, key) => ({
+          key,
+          paragraph: { ...paragraph, onCommit: (text: string) => change(key, { text }) },
+        }))}
+        selection={selection}
+        onSelectionChange={select}
+      />
+      <Toolbar label={copy.actions}>
+        <Button variant="ghost" disabled={!undo} onClick={undo}>
+          {copy.undoEdit}
+        </Button>
+      </Toolbar>
+    </EditorSurface>
+  );
+}
 
 export function BlockEditorExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];

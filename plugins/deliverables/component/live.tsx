@@ -255,12 +255,9 @@ export function useLiveEditor<T, Operation>(
   if (settled && settled.base !== viewed) setSettled(undefined);
   const settling = settled?.base === viewed ? settled : undefined;
   const editedDraft = draft?.base === viewed ? draft : settling;
-  const editable =
-    viewed === head &&
-    !switching &&
-    !state.blocked &&
-    !saving &&
-    pending === undefined;
+  const committing = saving || settling !== undefined;
+  const locked = committing || switching || state.blocked;
+  const editable = viewed === head && !locked && pending === undefined;
   const dirty = !!draft?.operations.length;
   useFollowHead(state, documentId, viewed, head, dirty || holding);
 
@@ -301,13 +298,13 @@ export function useLiveEditor<T, Operation>(
 
   return {
     document,
-    blocked: state.blocked,
+    locked,
     documentId,
     head,
     viewed,
     draft,
     setDraft,
-    saving: saving || settling !== undefined,
+    saving: committing,
     pending,
     switching,
     editedDraft,
@@ -335,10 +332,13 @@ export function useLiveEditor<T, Operation>(
         return change({ base: viewed, operations: [], undo: [] });
       });
     },
-    undo: () =>
-      setDraft((current) =>
-        current?.base === viewed ? undone(current) : current,
-      ),
+    undo:
+      !locked && editedDraft?.undo.length
+        ? () =>
+            setDraft((current) =>
+              current?.base === viewed ? undone(current) : current,
+            )
+        : undefined,
     save,
     // Structural edits form their own revision, so they need an empty draft.
     restructure: (operations: unknown[]) => {
