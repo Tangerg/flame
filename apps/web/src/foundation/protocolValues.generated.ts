@@ -97,8 +97,8 @@ export const BUILTIN_TOOLS: Readonly<
 export const CHANGE_STATUSES = ["added", "deleted", "modified", "moved"] as const;
 
 export type PluginRendererSelector =
-  | { kind: "builtInTool"; name: string }
-  | { kind: "pluginTool"; name: string }
-  | { kind: "resultShape"; shape: ResultShape }
-  | { kind: "fileExtension"; name: string }
-  | { kind: "markdownFence"; name: string };
+  | { kind: "builtInTool"; name: string; shape?: never }
+  | { kind: "pluginTool"; name: string; shape?: never }
+  | { kind: "resultShape"; name?: never; shape: ResultShape }
+  | { kind: "fileExtension"; name: string; shape?: never }
+  | { kind: "markdownFence"; name: string; shape?: never };

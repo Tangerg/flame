@@ -36,6 +36,12 @@ func registerItemUnions(s *Shapes) {
 }
 
 func registerItemConditions(s *Shapes) {
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ItemBody](), Rules: []ConditionalRule{
+		{When: whenPresent("resultRef"), Forbidden: []string{"structured"}},
+	}})
+	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.ResultRecord](), Rules: []ConditionalRule{
+		{When: whenPresent("content"), Forbidden: []string{"structured"}},
+	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ItemReadWindow](), Constraints: []FieldConstraint{{Field: "itemBytes", Kind: ConstraintPositive}}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListItemsRequest](), Constraints: resourceIDs("runId")})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ListResultsRequest](), Constraints: resourceIDs("sessionId", "historyId", "runId")})

@@ -36,7 +36,11 @@ func newValidators(registry *delivery.Registry, shapes *dispatch.Shapes, walked 
 
 	for _, target := range validatorTargets(registry, shapes, walked) {
 		fields, rules := walked.rulesFor(target)
-		writeValidator(&out, target, validatorChecks(target, fields, walked.unions[target], rules, patterns))
+		checks := validatorChecks(target, fields, walked.unions[target], rules, patterns)
+		if walked.isEvent(target) {
+			checks = append(checks, validatorCheck{expression: wireObjectParameter + ".eventVariant()"})
+		}
+		writeValidator(&out, target, checks)
 	}
 	return out.String()
 }

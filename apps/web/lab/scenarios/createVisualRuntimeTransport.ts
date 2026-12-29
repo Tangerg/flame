@@ -2,7 +2,7 @@ import { createMemoryTransport } from "@flame/runtime-client/testing";
 import { RUNTIME_WATCH_METHOD, type Transport, type TransportRequest } from "@flame/runtime-client";
 import {
   type Policy,
-  CATALOG_INVALIDATE,
+  RUNTIME_WATCH_EVENT,
   type WatchRuntimeRequest,
   type FailureData,
   type ResolveWorkspaceRequest,
@@ -542,7 +542,7 @@ export function createVisualRuntimeTransport(
           at: new Date().toISOString(),
           ...(name === "workspace" ? { changedPaths: [VISUAL_DIRECTORY_PATH] } : {}),
         };
-        transport.inject({ jsonrpc: "2.0", method: CATALOG_INVALIDATE, params }, undefined, rpcId);
+        transport.inject({ jsonrpc: "2.0", method: RUNTIME_WATCH_EVENT, params: { invalidate: params } }, undefined, rpcId);
       }
     }
   };

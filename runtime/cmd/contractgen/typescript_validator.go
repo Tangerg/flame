@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
@@ -23,7 +22,7 @@ type checkEmitter struct {
 	used map[string]bool
 }
 
-func newWireChecks(registry *delivery.Registry, shapes *dispatch.Shapes, set *schemaSet) string {
+func newWireChecks(registry *delivery.Registry, set *schemaSet) string {
 	emitter := &checkEmitter{set: set, used: make(map[string]bool)}
 	names := slices.Sorted(maps.Keys(set.defs))
 
@@ -36,7 +35,7 @@ func newWireChecks(registry *delivery.Registry, shapes *dispatch.Shapes, set *sc
 	methodParams := emitter.methodParams(registry)
 	methodResults := emitter.methodResults(registry)
 	httpResponses := emitter.httpResponses()
-	notifications := emitter.notifications(shapes)
+	notifications := emitter.notifications()
 
 	var out strings.Builder
 	out.WriteString(checksHeader)
@@ -46,9 +45,7 @@ func newWireChecks(registry *delivery.Registry, shapes *dispatch.Shapes, set *sc
 	fmt.Fprintf(&out, "import { %s } from \"../validation/wireCheck\";\n", strings.Join(imports, ", "))
 	out.WriteString("import type { WireCheck, WireViolation } from \"../validation/wireCheck\";\n\n")
 	out.WriteString("import type { WireMethodName } from \"./wire.methods.generated\";\n\n")
-	if len(shapes.Notifications()) > 0 || len(runtimehttp.Contract().Endpoints) > 0 {
-		out.WriteString("import type * as Wire from \"./wire.generated\";\n\n")
-	}
+	out.WriteString("import type * as Wire from \"./wire.generated\";\n\n")
 	out.WriteString("/** Every shape the protocol publishes. */\nexport type WireTypeName =\n")
 	for _, name := range names {
 		fmt.Fprintf(&out, "  | %s\n", wiregen.Literal(name))
@@ -168,8 +165,8 @@ export function projectMethodResult(method: WireMethodName, value: unknown): unk
 	return out.String()
 }
 
-func (c *checkEmitter) notifications(shapes *dispatch.Shapes) string {
-	notifications := shapes.Notifications()
+func (c *checkEmitter) notifications() string {
+	notifications := c.set.notifications()
 	var out strings.Builder
 	out.WriteString("\n/** The validated params carried by each downstream notification. */\n")
 	out.WriteString("export interface WireNotificationParams {\n")

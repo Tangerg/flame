@@ -11,7 +11,6 @@ var shapes = buildShapes()
 
 func buildShapes() *Shapes {
 	s := &Shapes{}
-	registerNotifications(s)
 	registerShellConstraints(s)
 	registerRunUnions(s)
 	registerRequestUnions(s)
@@ -25,20 +24,6 @@ func buildShapes() *Shapes {
 	registerCarriedShapes(s)
 	registerValueConstraints(s)
 	return s
-}
-
-func registerNotifications(s *Shapes) {
-	s.notification(NotificationSpec{Name: NotificationStreamError, ParamsType: typeOf[protocol.StreamError]()})
-	s.notification(NotificationSpec{Name: NotificationSessionPreview, ParamsType: typeOf[protocol.PreviewDelta]()})
-	s.notification(NotificationSpec{Name: NotificationSessionPreviewEnd, ParamsType: typeOf[protocol.PreviewEnd]()})
-	s.notification(NotificationSpec{Name: NotificationSessionChange, ParamsType: typeOf[protocol.ViewChange]()})
-	s.notification(NotificationSpec{Name: NotificationSessionReset, ParamsType: typeOf[protocol.SessionReset]()})
-	s.notification(NotificationSpec{Name: NotificationShellData, ParamsType: typeOf[protocol.ShellData]()})
-	s.notification(NotificationSpec{Name: NotificationShellExit, ParamsType: typeOf[protocol.ShellExit]()})
-	s.notification(NotificationSpec{Name: NotificationPluginChunk, ParamsType: typeOf[protocol.PluginChunk]()})
-	s.notification(NotificationSpec{Name: NotificationPluginResult, ParamsType: typeOf[protocol.PluginReply]()})
-	s.notification(NotificationSpec{Name: NotificationCatalogInvalidate, ParamsType: typeOf[protocol.Invalidation]()})
-	s.notification(NotificationSpec{Name: NotificationCatalogResync, ParamsType: typeOf[protocol.CatalogResync]()})
 }
 
 func typeOf[T any]() reflect.Type { return reflect.TypeFor[T]() }

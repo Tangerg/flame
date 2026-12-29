@@ -20,7 +20,8 @@ type bundle struct {
 
 func walkWireTypes(registry *delivery.Registry, shapes *dispatch.Shapes) *schemaSet {
 	contracts := toolset.PresentationContracts()
-	set := newSchemaSet(shapes)
+	methods := registry.Metas()
+	set := newSchemaSet(shapes, methods)
 	set.walk(reflect.TypeFor[protocol.CommandIn]())
 	httpContract := runtimehttp.Contract()
 	for _, enum := range httpContract.Enums {
@@ -37,14 +38,11 @@ func walkWireTypes(registry *delivery.Registry, shapes *dispatch.Shapes) *schema
 		}
 		set.walk(contract.ResultType)
 	}
-	for _, meta := range registry.Metas() {
+	for _, meta := range methods {
 		set.walk(meta.Params)
 		set.walk(meta.Result)
-		if meta.Event != nil {
-			set.walk(meta.Event)
-		}
 	}
-	for _, notification := range shapes.Notifications() {
+	for _, notification := range set.notifications() {
 		set.walk(notification.ParamsType)
 	}
 	// Walked again so a spec for an unreachable type fails loudly instead of silently

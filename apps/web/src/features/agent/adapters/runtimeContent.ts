@@ -1,13 +1,11 @@
-import { parseJSON } from "@frame/sdk/json";
-import { validateWire } from "@flame/runtime-client/validation";
 import {
-  RpcProtocolError,
-  type Item,
+  readItemBody,
+  readToolResult,
   type Block,
   type Content,
-  type ItemBody,
   type FlameClient,
   type InputBlock,
+  type Item,
 } from "@flame/runtime-client";
 import type { DraftPart } from "@/features/agent/public/contentBlock";
 
@@ -19,6 +17,7 @@ function attachmentName(label: string) {
   return clean.slice(0, length);
 }
 
+/** Stage draft attachments and return the blocks submitted to the Runtime. */
 export async function stageInput(
   client: FlameClient,
   draft: readonly DraftPart[],
@@ -60,6 +59,7 @@ export async function stageInput(
   return input;
 }
 
+/** Present staged input while the submitted message is pending. */
 export function pendingInput(input: InputBlock[]): DraftPart[] {
   return input.map((block) =>
     block.kind === "text"
@@ -79,16 +79,10 @@ async function readText(client: FlameClient, content: Content, signal?: AbortSig
 }
 
 async function resolveBody(client: FlameClient, item: Item, signal?: AbortSignal): Promise<Item> {
-  let body = item.body;
-  if (body.type === "deferred") {
-    const raw = parseJSON(await readText(client, body.content, signal));
-    const errors = validateWire("ItemBody", raw);
-    if (errors.length) throw new RpcProtocolError("deferred item", errors);
-    body = raw as ItemBody;
-    if (body.type === "deferred") throw new Error("deferred item did not resolve");
-  }
+  let body = await readItemBody(client, item.body, signal);
   if (body.type === "tool" && body.resultRef) {
-    body = { ...body, structured: parseJSON(await readText(client, body.resultRef, signal)) };
+    const { resultRef, ...tool } = body;
+    body = { ...tool, structured: await readToolResult(client, body, signal) };
   }
   if (body.type === "message" || body.type === "tool") {
     const blocks = body.type === "message" ? body.blocks : body.result;
@@ -107,6 +101,7 @@ async function resolveBody(client: FlameClient, item: Item, signal?: AbortSignal
   return body === item.body ? item : { ...item, body };
 }
 
+/** A draft part backed by retained content. */
 export type MediaPart = Exclude<DraftPart, { kind: "text" }>;
 
 async function readMedia(
@@ -188,6 +183,7 @@ async function draftPart(
   }
 }
 
+/** Read the original input into an editable draft, including its attachment bytes. */
 export async function openingDraft(client: FlameClient, blocks: Block[], signal?: AbortSignal) {
   const parts: DraftPart[] = [];
   for (const block of blocks) {

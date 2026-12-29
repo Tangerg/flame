@@ -1,27 +1,5 @@
 import type { SessionComponentContext } from "@flame/component-sdk";
-import type { Content, ItemBody } from "@flame/runtime-client/wire";
-import { validateWire } from "@flame/runtime-client/validation";
-import { RpcProtocolError } from "@flame/runtime-client";
-import { parseJSON } from "@frame/sdk/json";
-
-async function jsonContent(
-  context: SessionComponentContext,
-  content: Content,
-  signal: AbortSignal,
-) {
-  const bytes = await context.runtime.content.read(content, signal);
-  return parseJSON(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-}
-
-export async function toolDetails(
-  context: SessionComponentContext,
-  body: Extract<ItemBody, { type: "tool" }>,
-  signal: AbortSignal,
-) {
-  return body.resultRef
-    ? jsonContent(context, body.resultRef, signal)
-    : body.structured;
-}
+import { readItemBody } from "@flame/runtime-client";
 
 /**
  * The captured message bounds both image references and operation evidence.
@@ -64,16 +42,6 @@ export async function* earlierItems(
     ) {
       continue;
     }
-    let body = item.body;
-    if (body.type === "deferred") {
-      const raw = await jsonContent(context, body.content, signal);
-      const errors = validateWire("ItemBody", raw);
-      if (errors.length) throw new RpcProtocolError("deferred item", errors);
-      body = raw as ItemBody;
-      if (body.type === "deferred") {
-        throw new Error("genui: unresolved item body");
-      }
-    }
-    yield body;
+    yield await readItemBody(runtime, item.body, signal);
   }
 }

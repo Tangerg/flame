@@ -1,5 +1,6 @@
 import type { SessionComponentContext } from "@flame/component-sdk";
-import { earlierItems, toolDetails } from "./recordedItems";
+import { readToolResult } from "@flame/runtime-client";
+import { earlierItems } from "./recordedItems";
 import { isJSONObject } from "@frame/sdk/json";
 import {
   OPERATIONS_TOOL,
@@ -27,7 +28,7 @@ export async function recordedOperations(
     ) {
       continue;
     }
-    const details = await toolDetails(context, body, signal);
+    const details = await readToolResult(context.runtime, body, signal);
     if (!isJSONObject(details) || !Object.hasOwn(details, "operation")) {
       continue;
     }

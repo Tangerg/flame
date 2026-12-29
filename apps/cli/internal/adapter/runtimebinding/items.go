@@ -310,8 +310,9 @@ func (c *Connection) projectTool(ctx context.Context, item protocol.Item) (conve
 		return tool, runtimeContractViolation("unknown tool state %q", item.State)
 	}
 	summarizeToolArguments(&tool, *body.Target)
-	tool.ResultJSON = bytes.Clone(body.Structured)
-	if body.ResultRef != nil {
+	if body.ResultRef == nil {
+		tool.ResultJSON = bytes.Clone(body.Structured)
+	} else {
 		data, err := c.readContent(ctx, body.ResultRef)
 		if err != nil {
 			return tool, err

@@ -211,6 +211,19 @@ Keep the original scope across reconnects. A different store requires a
 new connection and cannot establish the outcome of a previous command.
 Streaming calls also accept `text/event-stream` and consume `event: rpc`
 records. A stream can fail with a JSON response before the first record.
+After the acknowledgement, each JSON-RPC notification uses the requested
+method with `.event` appended. Its `params` is the same event object delivered
+through the Go and Frame bindings. Exactly one member identifies each event.
+
+| Method | Notification | Event members |
+| --- | --- | --- |
+| `sessions.watch` | `sessions.watch.event` | `preview`, `previewEnd`, `change`, `reset` |
+| `runtime.watch` | `runtime.watch.event` | `invalidate`, `resync` |
+| `shells.watch` | `shells.watch.event` | `data`, `exit` |
+| `plugins.stream` | `plugins.stream.event` | `chunk`, `result` |
+
+For example, `{"jsonrpc":"2.0","method":"sessions.watch.event","params":{"reset":{"reason":"deleted"}}}`
+ends a watch on a deleted Session. A terminal failure uses `stream.error`.
 
 A browser opens at most six HTTP/1.1 connections to one host, and every open
 stream keeps one of them. The WebSocket at `GET /rpc/streams` carries any

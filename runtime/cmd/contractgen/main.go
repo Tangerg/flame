@@ -51,7 +51,7 @@ func run(dir, validator, tsDir, sampleDir, clientValuesFile, manifestFile string
 		return err
 	}
 	wire := newBundle(walked)
-	rpc := newOpenRPC(registry, shapes, walked, built.RuntimeTopics)
+	rpc := newOpenRPC(registry, walked, built.RuntimeTopics)
 	revision, err := wireRevision(built, wire, rpc)
 	if err != nil {
 		return err
@@ -61,7 +61,7 @@ func run(dir, validator, tsDir, sampleDir, clientValuesFile, manifestFile string
 		return err
 	}
 	if validator != "" {
-		if err := os.WriteFile(validator, []byte(newValidators(registry, shapes, walked)), filesystem.SharedFileMode); err != nil {
+		if err := writeGoProjection(validator, newValidators(registry, shapes, walked)); err != nil {
 			return fmt.Errorf("write %s: %w", validator, err)
 		}
 	}
@@ -83,7 +83,7 @@ func run(dir, validator, tsDir, sampleDir, clientValuesFile, manifestFile string
 	if tsDir == "" {
 		return nil
 	}
-	return writeTypeScriptBinding(tsDir, sampleDir, registry, shapes, walked, built)
+	return writeTypeScriptBinding(tsDir, sampleDir, registry, walked, built)
 }
 
 func writeContractArtifacts(dir string, wire bundle, rpc openrpcDocument, built manifest) error {
@@ -122,7 +122,7 @@ func writeClientValues(file string, walked *schemaSet) error {
 	return nil
 }
 
-func writeTypeScriptBinding(tsDir, sampleDir string, registry *delivery.Registry, shapes *dispatch.Shapes, walked *schemaSet, built manifest) error {
+func writeTypeScriptBinding(tsDir, sampleDir string, registry *delivery.Registry, walked *schemaSet, built manifest) error {
 	generated := filepath.Join(tsDir, "src", "generated")
 	testing := filepath.Join(tsDir, "testing", "generated")
 	for _, directory := range []string{generated, filepath.Join(testing, samplesDirectory)} {
@@ -132,7 +132,7 @@ func writeTypeScriptBinding(tsDir, sampleDir string, registry *delivery.Registry
 	}
 	for _, artifact := range []struct{ name, content string }{
 		{tsFileName, newTypeScript(walked, built.Notifications, built.ProtocolVersion)},
-		{tsValidatorFileName, newWireChecks(registry, shapes, walked)},
+		{tsValidatorFileName, newWireChecks(registry, walked)},
 		{tsMethodsFileName, newWireMethods(registry, walked)},
 		{tsSamplesFileName, newWireSamples()},
 	} {

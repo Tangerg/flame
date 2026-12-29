@@ -1,6 +1,7 @@
 export { getWorkspace, readTaskCatalog, type TaskListing } from "./workspaces";
 
 export { readDiff } from "./diff";
+export { readItemBody, readToolResult } from "./itemBody";
 
 export { compareRuntimeInstants } from "./instant";
 export { readConfiguredModelCatalog, type ModelCatalog } from "./modelCatalog";
@@ -262,4 +263,4 @@ export type { StreamSocket } from "./transports/streamSocket";
 
 export { mutationSettlementIsUnknown } from "./mutation";
 
-export type { ShellEvent, SessionEvent, CatalogEvent } from "./stream";
+export type { ShellEvent, SessionEvent, CatalogEvent } from "@flame/runtime-client/wire";

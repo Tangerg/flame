@@ -956,10 +956,20 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     title: allOf([text(), minLength(1)]),
     version: text(),
   }, ["catalogId", "description", "entryId", "localizedDescriptions", "localizedTitles", "name", "sha256", "title", "version"]),
-  CatalogEvent: object({
-    invalidate: ref(() => CHECKS.Invalidation),
-    resync: ref(() => CHECKS.CatalogResync),
-  }, []),
+  CatalogEvent: allOf([
+    object({
+      invalidate: ref(() => CHECKS.Invalidation),
+      resync: ref(() => CHECKS.CatalogResync),
+    }, []),
+    oneOf([
+      fields({
+        resync: absent(),
+      }, ["invalidate"]),
+      fields({
+        invalidate: absent(),
+      }, ["resync"]),
+    ]),
+  ]),
   CatalogResync: object({
     reason: ref(() => CHECKS.ResyncReason),
     topics: maxItems(32, allOf([array(ref(() => CHECKS.Topic)), minItems(1), uniqueItems()])),
@@ -2296,6 +2306,12 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
         type: literal("restricted"),
       }, ["type"]),
     ]),
+    ifThen(
+      fields({}, ["resultRef"]),
+      fields({
+        structured: absent(),
+      }, []),
+    ),
   ]),
   ItemBodyType: enumOf(["message", "tool", "question", "planReview", "compaction", "deferred", "restricted"]),
   ItemKind: enumOf(["user", "assistant", "tool", "question", "planReview", "compaction"]),
@@ -3492,13 +3508,14 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       chunk: ref(() => CHECKS.PluginChunk),
       result: ref(() => CHECKS.PluginReply),
     }, []),
-    anyOf([fields({}, ["chunk"]), fields({}, ["result"])]),
-    ifThen(
-      fields({}, ["chunk"]),
+    oneOf([
       fields({
         result: absent(),
-      }, []),
-    ),
+      }, ["chunk"]),
+      fields({
+        chunk: absent(),
+      }, ["result"]),
+    ]),
   ]),
   PluginTerminalAction: object({
     confirm: flag(),
@@ -4255,15 +4272,23 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     readOnly: flag(),
     tools: array(ref(() => CHECKS.ToolID)),
   }, []),
-  ResultRecord: object({
-    blocks: array(ref(() => CHECKS.Block)),
-    content: ref(() => CHECKS.Content),
-    historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    itemId: text(),
-    sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
-    structured: anything(),
-    tool: ref(() => CHECKS.ToolID),
-  }, ["blocks", "historyId", "itemId", "sessionId", "tool"]),
+  ResultRecord: allOf([
+    object({
+      blocks: array(ref(() => CHECKS.Block)),
+      content: ref(() => CHECKS.Content),
+      historyId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      itemId: text(),
+      sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      structured: anything(),
+      tool: ref(() => CHECKS.ToolID),
+    }, ["blocks", "historyId", "itemId", "sessionId", "tool"]),
+    ifThen(
+      fields({}, ["content"]),
+      fields({
+        structured: absent(),
+      }, []),
+    ),
+  ]),
   ResultShape: enumOf(["search", "patch", "command"]),
   ResyncReason: enumOf(["gap", "overload"]),
   Retention: object({
@@ -4703,12 +4728,36 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     title: text(),
     workspaceId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, []),
-  SessionEvent: object({
-    change: ref(() => CHECKS.ViewChange),
-    preview: ref(() => CHECKS.PreviewDelta),
-    previewEnd: ref(() => CHECKS.PreviewEnd),
-    reset: ref(() => CHECKS.SessionReset),
-  }, []),
+  SessionEvent: allOf([
+    object({
+      change: ref(() => CHECKS.ViewChange),
+      preview: ref(() => CHECKS.PreviewDelta),
+      previewEnd: ref(() => CHECKS.PreviewEnd),
+      reset: ref(() => CHECKS.SessionReset),
+    }, []),
+    oneOf([
+      fields({
+        change: absent(),
+        previewEnd: absent(),
+        reset: absent(),
+      }, ["preview"]),
+      fields({
+        change: absent(),
+        preview: absent(),
+        reset: absent(),
+      }, ["previewEnd"]),
+      fields({
+        preview: absent(),
+        previewEnd: absent(),
+        reset: absent(),
+      }, ["change"]),
+      fields({
+        change: absent(),
+        preview: absent(),
+        previewEnd: absent(),
+      }, ["reset"]),
+    ]),
+  ]),
   SessionInfo: object({
     annotationCount: text(),
     card: ref(() => CHECKS.SessionCard),
@@ -4810,10 +4859,20 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     offset: allOf([text(), pattern("^(0|[1-9][0-9]*)$")]),
     shellId: allOf([text(), minLength(1)]),
   }, ["bytes", "hasMore", "next", "offset", "shellId"]),
-  ShellEvent: object({
-    data: ref(() => CHECKS.ShellData),
-    exit: ref(() => CHECKS.ShellExit),
-  }, []),
+  ShellEvent: allOf([
+    object({
+      data: ref(() => CHECKS.ShellData),
+      exit: ref(() => CHECKS.ShellExit),
+    }, []),
+    oneOf([
+      fields({
+        exit: absent(),
+      }, ["data"]),
+      fields({
+        data: absent(),
+      }, ["exit"]),
+    ]),
+  ]),
   ShellExit: allOf([
     object({
       endedAt: text(),
@@ -5737,32 +5796,20 @@ export function projectHTTPSidecarResponse(endpoint: Wire.HTTPSidecarEndpointNam
 /** The validated params carried by each downstream notification. */
 export interface WireNotificationParams {
   "stream.error": Wire.StreamError;
-  "session.preview": Wire.PreviewDelta;
-  "session.previewEnd": Wire.PreviewEnd;
-  "session.change": Wire.ViewChange;
-  "session.reset": Wire.SessionReset;
-  "shell.data": Wire.ShellData;
-  "shell.exit": Wire.ShellExit;
-  "plugin.chunk": Wire.PluginChunk;
-  "plugin.result": Wire.PluginReply;
-  "catalog.invalidate": Wire.Invalidation;
-  "catalog.resync": Wire.CatalogResync;
+  "shells.watch.event": Wire.ShellEvent;
+  "sessions.watch.event": Wire.SessionEvent;
+  "runtime.watch.event": Wire.CatalogEvent;
+  "plugins.stream.event": Wire.PluginStreamEvent;
 }
 
 export type WireNotificationName = keyof WireNotificationParams;
 
 const NOTIFICATION_PARAMS: Record<WireNotificationName, WireCheck> = {
   "stream.error": ref(() => CHECKS.StreamError),
-  "session.preview": ref(() => CHECKS.PreviewDelta),
-  "session.previewEnd": ref(() => CHECKS.PreviewEnd),
-  "session.change": ref(() => CHECKS.ViewChange),
-  "session.reset": ref(() => CHECKS.SessionReset),
-  "shell.data": ref(() => CHECKS.ShellData),
-  "shell.exit": ref(() => CHECKS.ShellExit),
-  "plugin.chunk": ref(() => CHECKS.PluginChunk),
-  "plugin.result": ref(() => CHECKS.PluginReply),
-  "catalog.invalidate": ref(() => CHECKS.Invalidation),
-  "catalog.resync": ref(() => CHECKS.CatalogResync),
+  "shells.watch.event": ref(() => CHECKS.ShellEvent),
+  "sessions.watch.event": ref(() => CHECKS.SessionEvent),
+  "runtime.watch.event": ref(() => CHECKS.CatalogEvent),
+  "plugins.stream.event": ref(() => CHECKS.PluginStreamEvent),
 };
 
 /** Validate the params carried by one published downstream notification. */

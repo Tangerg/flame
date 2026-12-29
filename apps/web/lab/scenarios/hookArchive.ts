@@ -13,8 +13,10 @@ const VISUAL_HOOK_STATES = [
   "broken",
   "empty",
 ] as const;
+/** Initial file state or trust outcome for the hooks lab. */
 export type VisualHookState = (typeof VISUAL_HOOK_STATES)[number];
 
+/** Recognize a hook scenario selected by the lab URL. */
 export const isVisualHookState = (value: string | null): value is VisualHookState =>
   VISUAL_HOOK_STATES.includes(value as VisualHookState);
 
@@ -22,8 +24,9 @@ const GLOBAL = "/Users/visual/.flame/hooks.json";
 const REPOSITORY = "/Users/visual/scope/.flame/hooks.json";
 const NESTED = "/Users/visual/scope/apps/web/.flame/hooks.json";
 
-type Rule = Pick<Hook, "event" | "matcher" | "command" | "inject"> &
-  Partial<Pick<Hook, "failurePolicy">>;
+type Rule<H = Hook> = H extends Hook
+  ? Pick<H, "event" | "matcher" | "command" | "inject"> & Partial<Pick<H, "failurePolicy">>
+  : never;
 
 const FILES: readonly (readonly [source: string, rules: readonly Rule[]])[] = [
   [
@@ -59,6 +62,7 @@ const FILES: readonly (readonly [source: string, rules: readonly Rule[]])[] = [
   ],
 ];
 
+/** Keep hook files and trust changes together for one lab session. */
 export class VisualHooks {
   #state: VisualHookState | undefined;
   #files = FILES;

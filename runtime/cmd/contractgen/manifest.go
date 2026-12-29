@@ -164,7 +164,7 @@ func build(walked *schemaSet) (manifest, error) {
 	return manifest{
 		Features:            protocol.FeatureKeys(),
 		Methods:             projectedMethods,
-		Notifications:       notificationNames(shapes),
+		Notifications:       notificationNames(walked.notifications()),
 		StreamingMethods:    registry.StreamMethods(),
 		HTTPEndpoints:       httpEndpoints(walked),
 		Errors:              manifestErrors(registry),
@@ -202,8 +202,7 @@ func httpEndpoints(walked *schemaSet) []httpEndpointEntry {
 	return out
 }
 
-func notificationNames(shapes *dispatch.Shapes) []string {
-	notifications := shapes.Notifications()
+func notificationNames(notifications []notification) []string {
 	out := make([]string, 0, len(notifications))
 	for _, notification := range notifications {
 		out = append(out, notification.Name)

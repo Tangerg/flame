@@ -95,11 +95,12 @@ the subscription again after it was lost. It reports a failure only when Runtime
 did not ask to wait, and stops at a refusal or when the client closes.
 Leave optional scope IDs unset to omit the filter. The client checks every
 catalog event against the scopes acknowledged when the stream opened.
-The caller owns each acknowledgement and event. An iterator can be
+Each event has one populated variant. HTTP carries the same object under
+`params` in a `<method>.event` notification. The caller owns each
+acknowledgement and event. An iterator can be
 consumed once. Cancel its context or close the client to release an
 unstarted stream, including one opened through a Frame import.
-A `stream.error` ends any other
-stream with a `*protocol.StreamError`. A plugin command on an interrupted stream
+A `stream.error` ends any other stream with a `*protocol.StreamError`. A plugin command on an interrupted stream
 still requires a receipt lookup.
 
 Backend implementations use `sdk/go/plugin`. Add this client only when

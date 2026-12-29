@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.5120ccda16136dfc38e90da101528d778c72765d46b02ade163b8278d36c3f20",
+  "protocolVersion": "flame.rpc.e446927125345e5729ca7bec4b207d507efba52d26b11f830a1601d0c734ee8a",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -1432,7 +1432,25 @@
           "$ref": "#/$defs/CatalogResync"
         }
       },
-      "unevaluatedProperties": false
+      "unevaluatedProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "resync": false
+          },
+          "required": [
+            "invalidate"
+          ]
+        },
+        {
+          "properties": {
+            "invalidate": false
+          },
+          "required": [
+            "resync"
+          ]
+        }
+      ]
     },
     "CatalogResync": {
       "type": "object",
@@ -5853,6 +5871,20 @@
             "type"
           ]
         }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "resultRef"
+            ]
+          },
+          "then": {
+            "properties": {
+              "structured": false
+            }
+          }
+        }
       ]
     },
     "ItemBodyType": {
@@ -10033,32 +10065,22 @@
         }
       },
       "unevaluatedProperties": false,
-      "allOf": [
+      "oneOf": [
         {
-          "anyOf": [
-            {
-              "required": [
-                "chunk"
-              ]
-            },
-            {
-              "required": [
-                "result"
-              ]
-            }
+          "properties": {
+            "result": false
+          },
+          "required": [
+            "chunk"
           ]
         },
         {
-          "if": {
-            "required": [
-              "chunk"
-            ]
+          "properties": {
+            "chunk": false
           },
-          "then": {
-            "properties": {
-              "result": false
-            }
-          }
+          "required": [
+            "result"
+          ]
         }
       ]
     },
@@ -12745,6 +12767,20 @@
         "itemId",
         "sessionId",
         "tool"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "content"
+            ]
+          },
+          "then": {
+            "properties": {
+              "structured": false
+            }
+          }
+        }
       ]
     },
     "ResultShape": {
@@ -14400,7 +14436,49 @@
           "$ref": "#/$defs/SessionReset"
         }
       },
-      "unevaluatedProperties": false
+      "unevaluatedProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "change": false,
+            "previewEnd": false,
+            "reset": false
+          },
+          "required": [
+            "preview"
+          ]
+        },
+        {
+          "properties": {
+            "change": false,
+            "preview": false,
+            "reset": false
+          },
+          "required": [
+            "previewEnd"
+          ]
+        },
+        {
+          "properties": {
+            "preview": false,
+            "previewEnd": false,
+            "reset": false
+          },
+          "required": [
+            "change"
+          ]
+        },
+        {
+          "properties": {
+            "change": false,
+            "preview": false,
+            "previewEnd": false
+          },
+          "required": [
+            "reset"
+          ]
+        }
+      ]
     },
     "SessionInfo": {
       "type": "object",
@@ -14905,7 +14983,25 @@
           "$ref": "#/$defs/ShellExit"
         }
       },
-      "unevaluatedProperties": false
+      "unevaluatedProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "exit": false
+          },
+          "required": [
+            "data"
+          ]
+        },
+        {
+          "properties": {
+            "data": false
+          },
+          "required": [
+            "exit"
+          ]
+        }
+      ]
     },
     "ShellExit": {
       "type": "object",

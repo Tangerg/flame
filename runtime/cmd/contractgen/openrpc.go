@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/delivery/dispatch"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/wiregen"
 )
@@ -72,7 +71,7 @@ type openrpcError struct {
 	Recovery protocol.Recovery `json:"x-flame-recovery"`
 }
 
-func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schemaSet, topics []topicEntry) openrpcDocument {
+func newOpenRPC(registry *delivery.Registry, set *schemaSet, topics []topicEntry) openrpcDocument {
 	document := openrpcDocument{
 		OpenRPC: openrpcVersion,
 		Info: openrpcInfo{
@@ -92,7 +91,7 @@ func newOpenRPC(registry *delivery.Registry, shapes *dispatch.Shapes, set *schem
 		}
 		document.Methods = append(document.Methods, method)
 	}
-	for _, notification := range shapes.Notifications() {
+	for _, notification := range set.notifications() {
 		document.Notifications = append(document.Notifications, openrpcNotification{
 			Name:   notification.Name,
 			Params: external(set.walk(notification.ParamsType)),

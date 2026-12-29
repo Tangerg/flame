@@ -7,6 +7,10 @@ import (
 	"github.com/Tangerg/go-sdk/jsonrpc"
 )
 
+const StreamErrorMethod = "stream.error"
+
+func StreamEventMethod(method string) string { return method + ".event" }
+
 func NewRPCNotification(method string, params any) (*jsonrpc.Request, error) {
 	if params == nil {
 		return &jsonrpc.Request{Method: method}, nil

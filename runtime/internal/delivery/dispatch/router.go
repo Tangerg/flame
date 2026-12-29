@@ -34,11 +34,10 @@ func (r *Router) Call(ctx context.Context, request *jsonrpc.Request) Reply {
 		return errorReply(request.ID, Error(requestID, protocol.WithRegistration(protocol.ProjectError(err), false)))
 	}
 	name := delivery.Name(request.Method)
-	return adaptResult(requestID, request.ID, r.endpoint.InvokeWire(ctx, name, parameters, options))
+	return adaptResult(requestID, request.ID, request.Method, r.endpoint.InvokeWire(ctx, name, parameters, options))
 }
 
-func adaptResult(requestID string, id jsonrpc.ID, result protocol.OperationResult) Reply {
-
+func adaptResult(requestID string, id jsonrpc.ID, method string, result protocol.OperationResult) Reply {
 	var value any = result.Value
 	if receipt := result.Receipt; receipt != nil {
 		decision, err := delivery.CommandDecision(*receipt, result.Value, result.Failure)
@@ -55,7 +54,7 @@ func adaptResult(requestID string, id jsonrpc.ID, result protocol.OperationResul
 	}
 	reply := Reply{Response: *response}
 	if result.Events != nil {
-		reply.EventStream = adaptOperationEvents(requestID, result.Events)
+		reply.EventStream = adaptOperationEvents(requestID, protocol.StreamEventMethod(method), result.Events)
 	}
 	return reply
 }
@@ -64,11 +63,11 @@ func errorReply(id jsonrpc.ID, failure *jsonrpc.Error) Reply {
 	return Reply{Response: *protocol.NewRPCErrorResponse(id, failure)}
 }
 
-func adaptOperationEvents(requestID string, events iter.Seq2[any, error]) iter.Seq[jsonrpc.Message] {
+func adaptOperationEvents(requestID, method string, events iter.Seq2[any, error]) iter.Seq[jsonrpc.Message] {
 	return func(yield func(jsonrpc.Message) bool) {
 		for event, err := range events {
 			if err == nil {
-				if notification, ok := eventNotification(event); ok {
+				if notification, encodeErr := protocol.NewRPCNotification(method, event); encodeErr == nil {
 					if !yield(notification) {
 						return
 					}
@@ -80,7 +79,7 @@ func adaptOperationEvents(requestID string, events iter.Seq2[any, error]) iter.S
 			if !ok {
 				failure = protocol.NewStreamError(protocol.ProjectError(err), requestID, false)
 			}
-			notification, err := protocol.NewRPCNotification(NotificationStreamError, failure)
+			notification, err := protocol.NewRPCNotification(protocol.StreamErrorMethod, failure)
 			if err == nil {
 				yield(notification)
 			}

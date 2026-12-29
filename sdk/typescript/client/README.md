@@ -89,6 +89,10 @@ acknowledgement, notifications and refusals against the dispatched request.
   `items.list`. Both keep the object of every record that did not change. Open
   a new watch after a lost stream or a `historyChanged` reset. Clear the view
   on deletion or loss of access.
+- A transport sends each event as the `params` of a `<method>.event`
+  notification. For example, `sessions.watch.event` carries exactly one of
+  `change`, `reset`, `preview` or `previewEnd`. The generated event types
+  narrow on the populated member.
 - A `stream.error` frame rejects iteration with `RpcStreamError`. Honor
   `reconnect` and `data.retryAfterMs` for observations. Resolve an interrupted
   plugin command by its original key.
@@ -123,6 +127,12 @@ receipt. Set `includeResult` to false for metadata or use `waitMs` for a bounded
 wait. A lookup can return `absent` before a late delivery reaches Runtime.
 `client.commands.retire({ key })` uses its own journal entry to prevent a
 future dispatch only where Runtime can prove no dispatch has occurred.
+
+`readItemBody(client, item.body, signal)` resolves and validates a deferred
+body with the same projection as an inline item. It leaves excerpts, media and
+structured tool output on demand. For a tool body, use
+`readToolResult(client, body, signal)` to read its structured output after
+checking any application limits on `body.resultRef`.
 
 Use `client.content.stage(upload, signal)` and
 `client.content.read(ref, signal)` after discovery. The SDK reserves an upload key

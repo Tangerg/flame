@@ -1,3 +1,4 @@
+import { isJSONObject } from "@frame/sdk/json";
 import { installationTarget } from "@/features/plugins/adapters/packages";
 import { mkdtemp, rename } from "node:fs/promises";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
@@ -28,8 +29,7 @@ import {
   HTTP_HEADERS,
   MAXIMUM_IDEMPOTENCY_KEY_CHARACTERS,
   MINIMUM_IDEMPOTENCY_KEY_CHARACTERS,
-  CATALOG_INVALIDATE,
-  CATALOG_RESYNC,
+  RUNTIME_WATCH_EVENT,
   PROTOCOL_VERSION,
   RPC_HTTP,
   type WatchRuntimeRequest,
@@ -942,8 +942,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     ]);
   });
 
-  it.each(["gap", "unrequested"] as const)(
-    "handles a %s catalog scope without inventing a sequence",
+  it.each(["gap", "unrequested", "mixed", "empty"] as const)(
+    "handles a %s catalog notification on an active subscription",
     async (mode) => {
       const upstream = createHttpTransport({
         baseUrl: fixture.baseUrl,
@@ -960,16 +960,21 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
                 !replaced &&
                 event.type === "message" &&
                 "method" in event.message &&
-                event.message.method === CATALOG_INVALIDATE
+                event.message.method === RUNTIME_WATCH_EVENT &&
+                "params" in event.message &&
+                isJSONObject(event.message.params) &&
+                "invalidate" in event.message.params
               ) {
                 replaced = true;
-                const topics = mode === "gap" ? request.topics : [{ name: "models" }];
+                const topics = mode === "unrequested" ? [{ name: "models" }] : request.topics;
+                const params = mode === "mixed" ? event.message.params : {};
                 yield {
                   ...event,
                   message: {
                     jsonrpc: JSONRPC_VERSION,
-                    method: CATALOG_RESYNC,
-                    params: { topics, reason: "gap" },
+                    method: RUNTIME_WATCH_EVENT,
+                    params:
+                      mode === "empty" ? {} : { ...params, resync: { topics, reason: "gap" } },
                   },
                 };
               } else {
@@ -990,7 +995,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
             .id,
         );
         const result = within(events.next(), "catalog resync");
-        if (mode === "unrequested") {
+        if (mode !== "gap") {
           await expect(result).rejects.toBeInstanceOf(RpcProtocolError);
           return;
         }

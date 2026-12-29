@@ -391,7 +391,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         handshakeMs: 30000,
         connection: {
           ...(await fixture.stdio(["first value"])),
-          env: { OLD_NAME: { op: "set", value: "saved value" } },
+          env: { OLD_NAME: { op: "set" as const, value: "saved value" } },
         },
       });
 

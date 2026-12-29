@@ -3,8 +3,9 @@ package client
 
 import (
 	"context"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"iter"
+
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 func (c *Client) Discover(ctx context.Context) (*protocol.DiscoverResponse, error) {

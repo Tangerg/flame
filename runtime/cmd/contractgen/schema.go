@@ -21,11 +21,17 @@ var (
 	rawMessageType = reflect.TypeFor[jsontext.Value]()
 )
 
+type notification struct {
+	Name       string
+	ParamsType reflect.Type
+}
+
 type schemaSet struct {
-	walked map[reflect.Type]*wiregen.Schema
-	defs   map[string]*wiregen.Schema
-	origin map[string]reflect.Type
-	enums  map[reflect.Type][]string
+	streams []notification
+	walked  map[reflect.Type]*wiregen.Schema
+	defs    map[string]*wiregen.Schema
+	origin  map[string]reflect.Type
+	enums   map[reflect.Type][]string
 
 	// encoding/json inlines an embedded owner's fields into its carrier, so an owner
 	// reached only through embedding is never a standalone frame and is withheld from
@@ -38,7 +44,16 @@ type schemaSet struct {
 	values      map[reflect.Type][]dispatch.FieldConstraint
 }
 
-func newSchemaSet(shapes *dispatch.Shapes) *schemaSet {
+func (s *schemaSet) notifications() []notification {
+	failure := notification{Name: protocol.StreamErrorMethod, ParamsType: reflect.TypeFor[protocol.StreamError]()}
+	return append([]notification{failure}, s.streams...)
+}
+
+func (s *schemaSet) isEvent(t reflect.Type) bool {
+	return slices.ContainsFunc(s.streams, func(n notification) bool { return n.ParamsType == t })
+}
+
+func newSchemaSet(shapes *dispatch.Shapes, methods []delivery.MethodMeta) *schemaSet {
 	set := &schemaSet{
 		defs:        make(map[string]*wiregen.Schema),
 		origin:      make(map[string]reflect.Type),
@@ -48,6 +63,11 @@ func newSchemaSet(shapes *dispatch.Shapes) *schemaSet {
 		unions:      make(map[reflect.Type]dispatch.UnionSpec),
 		constraints: make(map[reflect.Type][]dispatch.ConditionalRule),
 		values:      make(map[reflect.Type][]dispatch.FieldConstraint),
+	}
+	for _, method := range methods {
+		if method.Event != nil {
+			set.streams = append(set.streams, notification{Name: protocol.StreamEventMethod(method.Name.String()), ParamsType: method.Event})
+		}
 	}
 	for _, union := range shapes.Unions() {
 		set.unions[union.GoType] = union
@@ -242,7 +262,14 @@ func (s *schemaSet) object(t reflect.Type, collections map[reflect.Type]bool) *w
 		}
 	}
 	out.AllOf = append(out.AllOf, nestedConstraintBranches(t, constraints)...)
-	if union, ok := s.unions[t]; ok {
+	if s.isEvent(t) {
+		fields := protocol.WireFieldNames(t)
+		for _, name := range fields {
+			branch := &wiregen.Schema{}
+			constrain(branch, t, []string{name}, forbidden(t, name, fields, nil))
+			out.OneOf = append(out.OneOf, branch)
+		}
+	} else if union, ok := s.unions[t]; ok {
 		out.Required = nil
 		out.OneOf = s.variants(t, union)
 	}

@@ -209,6 +209,9 @@ import type {
   ListTasksRequest,
   Handoff,
   ListWorkspacesRequest,
+  ShellEvent,
+  SessionEvent,
+  CatalogEvent,
 } from "@flame/runtime-client/wire";
 import type { MutationPromise } from "./mutation";
 import type { WireCallPath, WireCallPathOptions } from "./wireCallPath";
@@ -217,9 +220,6 @@ import {
   streamCatalog,
   streamShellOutput,
   streamSession,
-  type ShellEvent,
-  type SessionEvent,
-  type CatalogEvent,
   openWatch,
   type StreamingResult,
 } from "./stream";
@@ -269,6 +269,7 @@ interface ControlCommand {
   signal?: AbortSignal;
 }
 
+/** Runtime operations grouped by the resource they act on. */
 export interface Methods {
   commands: {
     subscribePending(notify: () => void): () => void;
@@ -580,6 +581,7 @@ export interface Methods {
 function goalTarget({ sessionId, historyId, goalId, version }: GoalTarget): GoalTarget {
   return { sessionId, historyId, goalId, version };
 }
+/** Bind Runtime operations to one client and its command journal. */
 export function createMethods(
   wire: WireCallPath,
   mutationJournal: WireCallPathOptions["mutationJournal"],

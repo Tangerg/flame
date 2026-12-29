@@ -72,6 +72,13 @@ func (o wireObject) validate(nested []FieldError) []FieldError {
 	return append(own, nested...)
 }
 
+func (o wireObject) eventVariant() FieldError {
+	if len(o.members.objects[o.path].fields) != 1 {
+		return FieldError{Detail: "must contain exactly one event variant"}
+	}
+	return FieldError{}
+}
+
 func (o wireObject) lookup(field string) jsontext.Value {
 	if strings.Contains(field, ".") {
 		return o.members.lookup(o.path + WirePointer(field))

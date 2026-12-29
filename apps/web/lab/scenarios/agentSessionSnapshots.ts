@@ -17,8 +17,7 @@ import type {
 } from "@flame/runtime-client/wire";
 import { runtimeRun } from "@/features/agent/adapters/runtimeAgentFacts";
 import { type AgentSessionSnapshot } from "@/features/agent/application/runtimeGateway";
-import type { BuiltinToolName } from "@/foundation/protocolValues.generated";
-import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
+import { BUILTIN_TOOLS, type BuiltinToolName } from "@/foundation/protocolValues.generated";
 import { type GoalReadModel } from "@/features/goal/application/goalReadModel";
 import {
   VISUAL_COMPONENT_INSTALLATION,
@@ -983,7 +982,7 @@ export function evidenceTimeline(searchArrivesLater: boolean) {
     ...RUNNING_TOOL,
     state: "settled",
     finishedAt: CREATED_AT,
-    body: { ...RUNNING_TOOL.body, structured: { matches: [] } },
+    body: { ...RUNNING_TOOL.body, resultRef: undefined, structured: { matches: [] } },
   };
   const answer = "The recorded source confirms where the session store commits.";
   const reply = message("assistant", OPENING_RESPONSE.id, answer);
@@ -1757,7 +1756,7 @@ function handOver(
         state: "canceled",
         body: {
           ...toolBody("delegate_task", { arguments: task }),
-          problem: { code: "child_run_canceled", recovery: "review" },
+          problem: { code: "child_run_canceled", recovery: "review" as const },
         },
       };
     default:
@@ -2583,16 +2582,18 @@ export function arrivingApprovalSnapshot(): RuntimeAgentSessionSnapshot {
   });
 }
 
+/** Finish the delegated work while leaving the parent waiting for approval. */
 export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
   const snapshot = structuredClone(RUNTIME_AGENT_SESSION_SNAPSHOTS.delegated);
   snapshot.runs = snapshot.runs.map((value) => {
     if (value.id === ROOT_RUN_ID) return run("waiting", value);
-    if (value.id === "run_nested")
+    if (value.id === "run_nested") {
       return run("finished", {
         ...value,
         finishedAt: "2026-07-31T08:00:07.000Z",
         outcome: { kind: "completed" },
       });
+    }
     return value;
   });
   const results: Record<string, unknown> = {
@@ -2605,7 +2606,7 @@ export function delegatedApprovalSnapshot(): RuntimeAgentSessionSnapshot {
           ...value,
           state: "settled",
           finishedAt: "2026-07-31T08:00:07.000Z",
-          body: { ...value.body, structured: results[value.id] },
+          body: { ...value.body, resultRef: undefined, structured: results[value.id] },
         }
       : value,
   );

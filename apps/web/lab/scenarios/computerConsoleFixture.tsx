@@ -5,7 +5,11 @@ import type { PluginComponent, WorkbenchContext } from "@flame/component-sdk";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollArea } from "@/ui/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
-import { HTTP_HEADERS, PLUGIN_CHUNK, type CallPluginRequest } from "@flame/runtime-client/wire";
+import {
+  HTTP_HEADERS,
+  PLUGINS_STREAM_EVENT,
+  type CallPluginRequest,
+} from "@flame/runtime-client/wire";
 import { PROTOCOL_VERSION, createFlameClient, createHttpTransport } from "@flame/runtime-client";
 import { canonicalJSON, parseJSON, stringifyJSON } from "@frame/sdk/json";
 import { CAPABILITY } from "../../../../plugins/computer/component/methods.generated";
@@ -330,6 +334,7 @@ const source = {
   contractDigest: CAPABILITY.contract,
 };
 
+/** Connect the built Computer component to a visual session and its console stream. */
 export async function createComputerConsoleFixture(requestedState: string | null) {
   const state = COMPUTER_FIXTURE_VARIANTS.find(({ id }) => id === requestedState)?.id ?? "default";
   const load = Object.values(modules);
@@ -471,8 +476,8 @@ export async function createComputerConsoleFixture(requestedState: string | null
     for (const [subscriber, next] of subscribers) {
       const notification = frame({
         jsonrpc: "2.0",
-        method: PLUGIN_CHUNK,
-        params: { seq: String(next), data: current },
+        method: PLUGINS_STREAM_EVENT,
+        params: { chunk: { seq: String(next), data: current } },
       });
       subscriber.enqueue(encoder.encode(notification));
       subscribers.set(subscriber, next + 1);

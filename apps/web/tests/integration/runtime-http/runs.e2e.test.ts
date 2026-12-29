@@ -311,8 +311,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     let original: Response | undefined;
     let replayMediaType: string | null = null;
     const client = fixture.createRuntimeClient(async (input, init) => {
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.start")
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.start") {
         return fetch(input, init);
+      }
       original = await fetch(input, { ...init, signal: null });
       await within(gate.arrived.promise, "the original Run to reach the provider");
       const replay = await fetch(input, init);
@@ -372,8 +373,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       const win = results.findIndex((result) => result.status === "fulfilled");
       const winner = results[win],
         loser = results[1 - win];
-      if (winner?.status !== "fulfilled" || loser?.status !== "rejected")
+      if (winner?.status !== "fulfilled" || loser?.status !== "rejected") {
         throw new Error("expected exactly one admission");
+      }
       await within(gate.arrived.promise, "the winning model call");
       expect(loser.reason).toMatchObject({ data: { code: "session_busy" } });
       const accepted = win === 0 ? first : second,
@@ -491,6 +493,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       fault: "an undeclared JSON-RPC field",
       path: "$",
       change: (frame: string) => patchSSEEnvelope(frame, { undeclared: true }),
+    },
+    {
+      fault: "no event",
+      path: "sessions.watch.event.params",
+      change: (frame: string) => patchSSEEnvelope(frame, { params: {} }),
+    },
+    {
+      fault: "a change and a reset together",
+      path: "sessions.watch.event.params",
+      change: (frame: string) =>
+        frame.replace('"change":', '"reset":{"reason":"deleted"},"change":'),
     },
     {
       fault: "an unknown notification method",
@@ -932,8 +945,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       const item = await read();
       const { evidenceDigest } = item;
       const [role] = await client.bindings.roles({ role: "flame.feedback.v2" }).autoPagingToArray();
-      if (!evidenceDigest || !role?.resolved)
+      if (!evidenceDigest || !role?.resolved) {
         throw new Error("missing settled evidence or feedback selection");
+      }
       const evidence = {
         ...key,
         target: { type: "Item", id: item.id },
@@ -1250,8 +1264,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       ["usage", "trajectory"],
       session.card.session.id,
     );
-    for (const signal of signals)
+    for (const signal of signals) {
       expect(signal.ref).toEqual({ type: "Session", id: session.card.session.id });
+    }
     const assessment = {
       criteria: { completeness: "partiallyMet", traceability: "met" },
       text: " HTTP feedback marker ",

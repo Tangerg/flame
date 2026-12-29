@@ -7,31 +7,22 @@ import type {
   WireStreamingMethodName,
 } from "@flame/runtime-client/methods";
 import {
-  type Invalidation,
-  type CatalogResync,
+  RUNTIME_WATCH_EVENT,
+  SHELLS_WATCH_EVENT,
+  SESSIONS_WATCH_EVENT,
+  type CatalogEvent,
   type WatchRuntimeRequest,
   type CatalogStart,
   type WatchSessionRequest,
-  type ViewChange,
+  type SessionEvent,
   type SessionView,
-  type SessionReset,
-  type PreviewDelta,
-  type PreviewEnd,
   type WatchShellRequest,
+  type ShellEvent,
   type ShellStart,
-  type ShellData,
-  type ShellExit,
-  CATALOG_INVALIDATE,
-  CATALOG_RESYNC,
-  SHELL_DATA,
-  SHELL_EXIT,
-  SESSION_CHANGE,
-  SESSION_RESET,
-  SESSION_PREVIEW,
-  SESSION_PREVIEW_END,
 } from "@flame/runtime-client/wire";
 import { protocolViolation, RpcConnectionError } from "./errors";
 
+/** Release the channel when its reader exits early, fails or cancels. */
 export function iterableOf<T>(
   channel: PushPullChannel<T>,
   cleanup: () => void,
@@ -98,8 +89,7 @@ function eventStream<T>(channel: PushPullChannel<T>, parent?: AbortSignal) {
   };
 }
 
-export type ShellEvent = { data: ShellData; exit?: never } | { exit: ShellExit; data?: never };
-
+/** Require a continuous byte range from the acknowledged offset through process exit. */
 export function streamShellOutput(signal?: AbortSignal) {
   const channel = createPushPullChannel<ShellEvent>({ capacity: 0 });
   const stream = eventStream(channel, signal);
@@ -120,8 +110,17 @@ export function streamShellOutput(signal?: AbortSignal) {
       let more = true;
       const end = (error?: Error) =>
         stream.fail(error ?? new RpcConnectionError("shell stream ended without an exit"));
-      const data = observeNotifications(SHELL_DATA, {
-        async next(page) {
+      return observeNotifications(SHELLS_WATCH_EVENT, {
+        async next(event) {
+          if (event.exit) {
+            if (more || event.exit.shellId !== shellId || event.exit.next !== at) {
+              stream.fail(mismatch());
+              return;
+            }
+            if (await channel.send(event)) stream.finish();
+            return;
+          }
+          const page = event.data;
           let bytes;
           try {
             bytes = atob(page.bytes);
@@ -141,38 +140,16 @@ export function streamShellOutput(signal?: AbortSignal) {
           }
           at = page.next;
           more = page.hasMore;
-          await channel.send({ data: page });
+          await channel.send(event);
         },
         fail: stream.fail,
         end,
       });
-      const exit = observeNotifications(SHELL_EXIT, {
-        async next(value) {
-          if (more || value.shellId !== shellId || value.next !== at) {
-            stream.fail(mismatch());
-            return;
-          }
-          if (await channel.send({ exit: value })) stream.finish();
-        },
-        fail: stream.fail,
-        end,
-      });
-      return {
-        deliver(...args: Parameters<typeof data.deliver>) {
-          return (args[0].method === SHELL_EXIT ? exit : data).deliver(...args);
-        },
-        end,
-      };
     },
   };
 }
 
-export type SessionEvent =
-  | { change: ViewChange; reset?: never; preview?: never; previewEnd?: never }
-  | { reset: SessionReset; change?: never; preview?: never; previewEnd?: never }
-  | { preview: PreviewDelta; previewEnd?: never; change?: never; reset?: never }
-  | { previewEnd: PreviewEnd; preview?: never; change?: never; reset?: never };
-
+/** Follow one session history until the Runtime asks the reader to reset. */
 export function streamSession(signal?: AbortSignal) {
   const channel = createPushPullChannel<SessionEvent>({ capacity: 0 });
   const stream = eventStream(channel, signal);
@@ -189,70 +166,33 @@ export function streamSession(signal?: AbortSignal) {
       }
       const end = (error?: Error) =>
         stream.fail(error ?? new RpcConnectionError("session subscription ended unexpectedly"));
-      const changes = observeNotifications(SESSION_CHANGE, {
-        async next(change, metadata) {
-          const { session } = change.info.card;
-          if (session.id !== id || session.historyId !== historyId) {
+      return observeNotifications(SESSIONS_WATCH_EVENT, {
+        async next(event, metadata) {
+          const session = event.change?.info.card.session;
+          if (session && (session.id !== id || session.historyId !== historyId)) {
             stream.fail(
               protocolViolation(
                 "session change",
-                "$.info.card.session",
+                "$.change.info.card.session",
                 "does not match the watched session",
                 metadata?.requestId,
               ),
             );
             return;
           }
-          await channel.send({ change });
+          if ((await channel.send(event)) && event.reset) stream.finish();
         },
         fail: stream.fail,
         end,
       });
-      const previews = observeNotifications(SESSION_PREVIEW, {
-        async next(preview) {
-          await channel.send({ preview });
-        },
-        fail: stream.fail,
-        end,
-      });
-      const boundaries = observeNotifications(SESSION_PREVIEW_END, {
-        async next(previewEnd) {
-          await channel.send({ previewEnd });
-        },
-        fail: stream.fail,
-        end,
-      });
-      const resets = observeNotifications(SESSION_RESET, {
-        async next(reset) {
-          if (await channel.send({ reset })) stream.finish();
-        },
-        fail: stream.fail,
-        end,
-      });
-      return {
-        deliver(...args: Parameters<typeof changes.deliver>) {
-          switch (args[0].method) {
-            case SESSION_PREVIEW:
-              return previews.deliver(...args);
-            case SESSION_PREVIEW_END:
-              return boundaries.deliver(...args);
-            case SESSION_RESET:
-              return resets.deliver(...args);
-            default:
-              return changes.deliver(...args);
-          }
-        },
-        end,
-      };
     },
   };
 }
 
+/** Pending catalog events allowed per reader before it must resubscribe. */
 export const MAXIMUM_BUFFERED_CATALOG_EVENTS = 64;
 
-export type CatalogEvent =
-  { invalidate: Invalidation; resync?: never } | { resync: CatalogResync; invalidate?: never };
-
+/** Accept events only for the topics acknowledged by this subscription. */
 export function streamCatalog(signal?: AbortSignal) {
   const channel = createPushPullChannel<CatalogEvent>({
     capacity: MAXIMUM_BUFFERED_CATALOG_EVENTS,
@@ -267,43 +207,35 @@ export function streamCatalog(signal?: AbortSignal) {
       }
       const end = (error?: Error) =>
         stream.fail(error ?? new RpcConnectionError("catalog subscription ended unexpectedly"));
-      const enqueue = (event: CatalogEvent) => {
-        const scopes = event.invalidate ? [event.invalidate.topic] : event.resync.topics;
-        if (scopes.some((topic) => !topics.has(canonicalJSON(topic)))) {
-          stream.fail(
-            protocolViolation("catalog event", "$", "outside the acknowledged subscription"),
-          );
-          return;
-        }
-        if (!channel.tryPush(event)) {
-          stream.fail(new RpcConnectionError("catalog event consumer exceeded its bounded inbox"));
-        }
-      };
-      const invalidate = observeNotifications(CATALOG_INVALIDATE, {
-        next: (invalidate) => enqueue({ invalidate }),
-        fail: stream.fail,
-        end,
-      });
-      const resync = observeNotifications(CATALOG_RESYNC, {
-        next: (resync) => enqueue({ resync }),
-        fail: stream.fail,
-        end,
-      });
-      return {
-        deliver(...args: Parameters<typeof invalidate.deliver>) {
-          return (args[0].method === CATALOG_RESYNC ? resync : invalidate).deliver(...args);
+      return observeNotifications(RUNTIME_WATCH_EVENT, {
+        next(event) {
+          const scopes = event.invalidate ? [event.invalidate.topic] : event.resync.topics;
+          if (scopes.some((topic) => !topics.has(canonicalJSON(topic)))) {
+            stream.fail(
+              protocolViolation("catalog event", "$", "outside the acknowledged subscription"),
+            );
+            return;
+          }
+          if (!channel.tryPush(event)) {
+            stream.fail(
+              new RpcConnectionError("catalog event consumer exceeded its bounded inbox"),
+            );
+          }
         },
+        fail: stream.fail,
         end,
-      };
+      });
     },
   };
 }
 
+/** The initial response and the events that follow it on the same call. */
 export interface StreamingResult<R, E> {
   result: R;
   events: AsyncIterable<E>;
 }
 
+/** Bind the event reader to the acknowledgement and release it if setup fails. */
 export async function openWatch<M extends WireStreamingMethodName, E>(
   call: RpcClient["call"],
   method: M,

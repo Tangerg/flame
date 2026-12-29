@@ -5,16 +5,16 @@ package protocol
 import "regexp"
 
 var (
-	wirePattern0 = regexp.MustCompile("[1-9a-f]")
-	wirePattern1 = regexp.MustCompile("\\S")
-	wirePattern2 = regexp.MustCompile("^#[0-9a-fA-F]{6}$")
-	wirePattern3 = regexp.MustCompile("^(/([^~/]|~[01])*)+$")
-	wirePattern4 = regexp.MustCompile("^(0|[1-9][0-9]*)$")
-	wirePattern5 = regexp.MustCompile("^[0-9a-f]{64}$")
-	wirePattern6 = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-	wirePattern7 = regexp.MustCompile("^[A-Za-z0-9_-][A-Za-z0-9._-]*$")
-	wirePattern8 = regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$")
-	wirePattern9 = regexp.MustCompile("^[a-z0-9][a-z0-9._-]{0,31}$")
+	wirePattern0  = regexp.MustCompile("[1-9a-f]")
+	wirePattern1  = regexp.MustCompile("\\S")
+	wirePattern2  = regexp.MustCompile("^#[0-9a-fA-F]{6}$")
+	wirePattern3  = regexp.MustCompile("^(/([^~/]|~[01])*)+$")
+	wirePattern4  = regexp.MustCompile("^(0|[1-9][0-9]*)$")
+	wirePattern5  = regexp.MustCompile("^[0-9a-f]{64}$")
+	wirePattern6  = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+	wirePattern7  = regexp.MustCompile("^[A-Za-z0-9_-][A-Za-z0-9._-]*$")
+	wirePattern8  = regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$")
+	wirePattern9  = regexp.MustCompile("^[a-z0-9][a-z0-9._-]{0,31}$")
 	wirePattern10 = regexp.MustCompile("^[a-z][a-z0-9._-]{0,63}$")
 	wirePattern11 = regexp.MustCompile("^flame\\.session$")
 	wirePattern12 = regexp.MustCompile("^flame\\.trajectory$")
@@ -2189,6 +2189,7 @@ func (i ItemBody) validateWire(object wireObject) []FieldError {
 		forbiddenWhen(object.equals("type", "restricted"), "throughItemId", object),
 		forbiddenWhen(object.equals("type", "restricted"), "summary", object),
 		forbiddenWhen(object.equals("type", "restricted"), "content", object),
+		forbiddenWhen(object.present("resultRef"), "structured", object),
 	)
 	return violations
 }
@@ -2919,6 +2920,20 @@ func (g GoalReason) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (r ResultRecord) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("sessionId", r.SessionID),
+		identifier("sessionId", r.SessionID),
+		maxLength("sessionId", r.SessionID, 256),
+		nonEmptyText("historyId", r.HistoryID),
+		identifier("historyId", r.HistoryID),
+		maxLength("historyId", r.HistoryID, 256),
+		forbiddenWhen(object.present("content"), "structured", object),
+	)
+	return violations
+}
+
 func (i Item) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -3110,15 +3125,6 @@ func (p Publication) validateWire(object wireObject) []FieldError {
 		allowedValuesWhen(object.equals("decision", "approved"), "state", object, []string{"published", "failed"}),
 		forbiddenWhen(object.equals("state", "published"), "problem", object),
 		requiredWhen(object.equals("state", "failed"), "problem", object),
-	)
-	return violations
-}
-
-func (p PluginStreamEvent) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		requiredAnyWhen(true, []string{"chunk", "result"}, object),
-		forbiddenWhen(object.present("chunk"), "result", object),
 	)
 	return violations
 }
@@ -4377,6 +4383,14 @@ func (c CatalogEntry) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (c CatalogEvent) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		object.eventVariant(),
+	)
+	return violations
+}
+
 func (c Changes) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("next") {
@@ -4448,6 +4462,14 @@ func (p PluginInput) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (p PluginStreamEvent) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		object.eventVariant(),
+	)
+	return violations
+}
+
 func (r Release) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -4505,19 +4527,6 @@ func (r RestorePreview) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (r ResultRecord) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("sessionId", r.SessionID),
-		identifier("sessionId", r.SessionID),
-		maxLength("sessionId", r.SessionID, 256),
-		nonEmptyText("historyId", r.HistoryID),
-		identifier("historyId", r.HistoryID),
-		maxLength("historyId", r.HistoryID, 256),
-	)
-	return violations
-}
-
 func (r RunOptions) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("maxModelCalls") {
@@ -4548,6 +4557,22 @@ func (r RunOptions) validateWire(object wireObject) []FieldError {
 			uniqueItems("stop", r.Stop),
 		)
 	}
+	return violations
+}
+
+func (s SessionEvent) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		object.eventVariant(),
+	)
+	return violations
+}
+
+func (s ShellEvent) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		object.eventVariant(),
+	)
 	return violations
 }
 

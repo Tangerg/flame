@@ -17,48 +17,12 @@ func NewTypeScript(definitions Definitions) *TypeScript {
 }
 
 func (t *TypeScript) Definition(name string, node *Schema) string {
-	writer := &typeScriptWriter{TypeScript: t}
-	writer.define(name, node)
-	return writer.out.String()
-}
-
-type typeScriptWriter struct {
-	*TypeScript
-	out strings.Builder
-}
-
-func (t *typeScriptWriter) line(format string, arguments ...any) {
-	fmt.Fprintf(&t.out, format+"\n", arguments...)
-}
-
-func (t *typeScriptWriter) define(name string, node *Schema) {
-	if len(node.AllOf) > 0 {
-		base := *node
-		base.AllOf = nil
-		if expression := t.TypeOf(node); expression != t.TypeOf(&base) {
-			t.line("export type %s = %s;", name, expression)
-			t.line("")
-			return
-		}
+	if node.Type == SchemaTypeObject && node.Ref == "" && node.AdditionalProps == nil &&
+		len(node.Enum) == 0 && len(node.OneOf) == 0 && len(node.AnyOf) == 0 &&
+		!slices.ContainsFunc(node.AllOf, func(rule *Schema) bool { return t.TypeOf(rule) != tsUnknown }) {
+		return fmt.Sprintf("export interface %s {\n%s}\n\n", name, t.ObjectBody(node, ""))
 	}
-	switch {
-	case len(node.Enum) > 0:
-		t.line("export type %s = %s;", name, unionOf(QuoteAll(node.Enum)))
-	case len(node.OneOf) > 0 && len(node.Properties) > 0:
-		t.line("export type %s =", name)
-		for _, branch := range node.OneOf {
-			t.line("  | %s", t.branch(node, branch))
-		}
-		t.trimTrailingNewline()
-		t.out.WriteString(";\n")
-	case node.Type != SchemaTypeObject || len(node.AnyOf) > 0 || len(node.OneOf) > 0 || node.Ref != "" || node.AdditionalProps != nil:
-		t.line("export type %s = %s;", name, t.TypeOf(node))
-	default:
-		t.line("export interface %s {", name)
-		t.out.WriteString(t.ObjectBody(node, ""))
-		t.line("}")
-	}
-	t.line("")
+	return fmt.Sprintf("export type %s = %s;\n\n", name, t.TypeOf(node))
 }
 
 func (t *TypeScript) ObjectBody(node *Schema, substitute string) string {
@@ -84,15 +48,20 @@ func (t *TypeScript) branch(unionSchema, variantSchema *Schema) string {
 		if !ok {
 			continue
 		}
-		override, mentioned := variantSchema.Properties[name]
-		if excluded, ok := override.(bool); mentioned && ok && !excluded {
+		override := variantSchema.Properties[name]
+		if override == false {
+			fields = append(fields, PropertyKey(name)+"?: never")
 			continue
 		}
 		rendered := t.TypeOf(unionField)
-		if narrowing, ok := override.(*Schema); mentioned && ok {
+		if narrowing, ok := override.(*Schema); ok {
 			rendered = t.narrow(unionField, narrowing)
 		}
-		fields = append(fields, fmt.Sprintf("%s%s: %s", PropertyKey(name), optionalMark(variantSchema, name), rendered))
+		optional := "?"
+		if slices.Contains(unionSchema.Required, name) || slices.Contains(variantSchema.Required, name) {
+			optional = ""
+		}
+		fields = append(fields, fmt.Sprintf("%s%s: %s", PropertyKey(name), optional, rendered))
 	}
 	return "{ " + strings.Join(fields, "; ") + " }"
 }
@@ -108,27 +77,7 @@ func (t *TypeScript) narrow(baseChild, narrowing *Schema) string {
 	if frame == nil {
 		return t.TypeOf(baseChild)
 	}
-	var fields []string
-	for _, name := range slices.Sorted(maps.Keys(frame.Properties)) {
-		child, ok := frame.Properties[name].(*Schema)
-		if !ok {
-			continue
-		}
-		override, mentioned := narrowing.Properties[name]
-		if excluded, ok := override.(bool); mentioned && ok && !excluded {
-			continue
-		}
-		rendered := t.TypeOf(child)
-		if narrowed, ok := override.(*Schema); mentioned && ok {
-			rendered = t.narrow(child, narrowed)
-		}
-		optional := "?"
-		if slices.Contains(frame.Required, name) || slices.Contains(narrowing.Required, name) {
-			optional = ""
-		}
-		fields = append(fields, fmt.Sprintf("%s%s: %s", PropertyKey(name), optional, rendered))
-	}
-	return "{ " + strings.Join(fields, "; ") + " }"
+	return t.branch(frame, narrowing)
 }
 
 func (t *TypeScript) resolve(node *Schema) *Schema {
@@ -139,7 +88,28 @@ func (t *TypeScript) resolve(node *Schema) *Schema {
 	return t.defs[name]
 }
 
+// A present field that rules out other fields is the union of two
+// shapes: either the first is absent, or the others must be absent.
+func excludedFields(condition, consequence *Schema) string {
+	if len(condition.Required) != 1 || len(condition.Properties) > 0 || consequence == nil {
+		return tsUnknown
+	}
+	var absent []string
+	for _, name := range slices.Sorted(maps.Keys(consequence.Properties)) {
+		if consequence.Properties[name] == false {
+			absent = append(absent, PropertyKey(name)+"?: never")
+		}
+	}
+	if len(absent) == 0 {
+		return tsUnknown
+	}
+	return fmt.Sprintf("{ %s?: never } | { %s }", PropertyKey(condition.Required[0]), strings.Join(absent, "; "))
+}
+
 func (t *TypeScript) TypeOf(node *Schema) string {
+	if node.If != nil {
+		return excludedFields(node.If, node.Then)
+	}
 	if len(node.AllOf) > 0 {
 		base := *node
 		base.AllOf = nil
@@ -166,26 +136,24 @@ func (t *TypeScript) TypeOf(node *Schema) string {
 	if len(node.OneOf) > 0 {
 		parts := make([]string, 0, len(node.OneOf))
 		for _, member := range node.OneOf {
-			parts = append(parts, t.TypeOf(member))
+			if len(node.Properties) > 0 {
+				parts = append(parts, t.branch(node, member))
+			} else {
+				parts = append(parts, t.TypeOf(member))
+			}
 		}
 		return unionOf(parts)
 	}
 	if len(node.Enum) > 0 {
 		return unionOf(QuoteAll(node.Enum))
 	}
-	names := typeKeywords(node.Type)
-	if len(names) == 0 {
-		return tsUnknown
-	}
-	parts := make([]string, 0, len(names))
-	for _, name := range names {
-		parts = append(parts, t.keyword(name, node))
-	}
-	return unionOf(parts)
+	return t.keyword(node)
 }
 
-func (t *TypeScript) keyword(name SchemaType, node *Schema) string {
-	switch name {
+func (t *TypeScript) keyword(node *Schema) string {
+	switch node.Type {
+	case "":
+		return tsUnknown
 	case SchemaTypeString:
 		return "string"
 	case SchemaTypeInteger, SchemaTypeNumber:
@@ -224,7 +192,7 @@ func (t *TypeScript) keyword(name SchemaType, node *Schema) string {
 		}
 		return object
 	default:
-		panic("wiregen: no TypeScript type for JSON type " + string(name))
+		panic("wiregen: no TypeScript type for JSON type " + string(node.Type))
 	}
 }
 
@@ -237,13 +205,6 @@ func optionalMark(owner *Schema, property string) string {
 		return ""
 	}
 	return "?"
-}
-
-func typeKeywords(value SchemaType) []SchemaType {
-	if value == "" {
-		return nil
-	}
-	return []SchemaType{value}
 }
 
 const (
@@ -339,10 +300,4 @@ func boolCompare(a, b bool) int {
 	default:
 		return -1
 	}
-}
-
-func (t *typeScriptWriter) trimTrailingNewline() {
-	text := strings.TrimSuffix(t.out.String(), "\n")
-	t.out.Reset()
-	t.out.WriteString(text)
 }

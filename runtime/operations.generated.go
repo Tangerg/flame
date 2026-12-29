@@ -3,9 +3,10 @@ package runtime
 
 import (
 	"context"
+	"iter"
+
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"iter"
 )
 
 func (r *Runtime) Discover(ctx context.Context) (*protocol.DiscoverResponse, error) {

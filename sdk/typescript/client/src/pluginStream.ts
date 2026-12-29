@@ -13,8 +13,7 @@ import type { MutationAttempt, PluginCommandInput, PluginCommandBinding } from "
 import type { WireCallPath } from "./wireCallPath";
 import { lookupPluginCommand, pluginDecision, pluginRefusal } from "./pluginResult";
 import {
-  PLUGIN_CHUNK,
-  PLUGIN_RESULT,
+  PLUGINS_STREAM_EVENT,
   type CallPluginRequest,
   type PluginStart,
   type PluginOutput,
@@ -76,21 +75,19 @@ async function receiveStream(
     let next = 0n;
     const end = (error?: Error) =>
       fail(error ?? new RpcConnectionError("plugin stream ended without a result"));
-    const chunks = observeNotifications(PLUGIN_CHUNK, {
-      async next({ seq, data }) {
-        try {
-          if (seq !== String(next)) mismatch("seq");
-          await consume(data, signal);
-          next++;
-        } catch (error) {
-          fail(error);
+    return observeNotifications(PLUGINS_STREAM_EVENT, {
+      async next(event) {
+        if (event.chunk) {
+          try {
+            if (event.chunk.seq !== String(next)) mismatch("seq");
+            await consume(event.chunk.data, signal);
+            next++;
+          } catch (error) {
+            fail(error);
+          }
+          return;
         }
-      },
-      fail,
-      end,
-    });
-    const results = observeNotifications(PLUGIN_RESULT, {
-      next(result) {
+        const result = event.result;
         try {
           if (receipt) {
             if (
@@ -120,14 +117,6 @@ async function receiveStream(
       fail,
       end,
     });
-    return {
-      deliver(...args: Parameters<typeof chunks.deliver>) {
-        return args[0].method === PLUGIN_RESULT
-          ? results.deliver(...args)
-          : chunks.deliver(...args);
-      },
-      end,
-    };
   };
   try {
     if (attempt) {
@@ -144,6 +133,7 @@ async function receiveStream(
   }
 }
 
+/** Stream a plugin command, looking up a retained receipt when retrying an uncertain outcome. */
 export async function callPluginStream<T>(
   wire: WireCallPath,
   intent: string,
@@ -170,6 +160,7 @@ export async function callPluginStream<T>(
   return decode(result.output);
 }
 
+/** Deliver query chunks in order and decode the final reply. */
 export async function queryPluginStream<T>(
   wire: WireCallPath,
   request: CallPluginRequest,

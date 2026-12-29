@@ -151,9 +151,6 @@ func registerPluginValues(s *Shapes) {
 		{Field: "code", Kind: ConstraintMaxLength, Limit: protocol.MaximumPluginFailureCodeCharacters},
 	}})
 
-	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.PluginStreamEvent](), Rules: []ConditionalRule{
-		{RequiredAny: []string{"chunk", "result"}}, {When: whenPresent("chunk"), Forbidden: []string{"result"}},
-	}})
 	s.constraint(ObjectConstraintSpec{GoType: typeOf[protocol.PluginReply](), Rules: []ConditionalRule{
 		{RequiredAny: []string{"value", "failure", "decision"}},
 		{When: whenEquals("kind", "query"), Forbidden: []string{"decision"}},

@@ -3,7 +3,7 @@ import { readArchive, restoreArchive } from "./transfer";
 import { lstat, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { RpcError, asRunId, asSessionId } from "@flame/runtime-client";
+import { RpcError, asRunId, asSessionId, readItemBody } from "@flame/runtime-client";
 import { createProviderGate } from "./fakeProvider";
 import { awaitRun, within, answerText, sessionKey, waitingSet } from "./observation";
 import { useRuntimeFixture } from "./fixture";
@@ -155,6 +155,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: CLI", () => {
     expect(recent.items.next).toBeDefined();
     expect(recent.items.items).toMatchObject([{ runId: newest, body: { type: "deferred" } }]);
     expect(recent.info.card.lastRootId).toEqual(newest);
+    expect(await readItemBody(fixture.client, recent.items.items[0]!.body)).toMatchObject({
+      type: "message",
+      blocks: [{ kind: "text", text: largeReply }],
+    });
 
     const command = fixture.startCLI(["sessions", "show", "--json", sessionId]);
     try {

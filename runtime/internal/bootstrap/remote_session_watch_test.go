@@ -151,7 +151,7 @@ func TestRemoteSessionStreamDropsBufferedEventsWhenObservationStops(t *testing.T
 	}
 }
 
-func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
+func TestRemoteSessionWatchRejectsInvalidChanges(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
 	host, api, _ := openProtocolRuntime(t, newReplyStub("completed"))
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -166,6 +166,9 @@ func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
 		damage func(string, string) string
 	}{
 		{"wrong-session", protocol.ErrInvalidResponse, func(frame, id string) string { return strings.ReplaceAll(frame, id, "ses_different") }},
+		{"change-and-reset", protocol.ErrInvalidResponse, func(frame, _ string) string {
+			return strings.Replace(frame, `"change":`, `"reset":{"reason":"historyChanged"},"change":`, 1)
+		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{Title: test.name}})
@@ -173,7 +176,7 @@ func TestRemoteSessionWatchRejectsMisroutedChanges(t *testing.T) {
 				t.Fatal(err)
 			}
 			client := connectSessionObserver(t, host, 0, func(frame string) string {
-				if strings.Contains(frame, `"session.change"`) {
+				if strings.Contains(frame, `"sessions.watch.event"`) && strings.Contains(frame, `"change":`) {
 					return test.damage(frame, created.ID)
 				}
 				return frame

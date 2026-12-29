@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Flame Runtime Protocol",
-    "version": "flame.rpc.5120ccda16136dfc38e90da101528d778c72765d46b02ade163b8278d36c3f20",
+    "version": "flame.rpc.e446927125345e5729ca7bec4b207d507efba52d26b11f830a1601d0c734ee8a",
     "description": "Generated from the Runtime registry. Shapes live in schema.json. All operations inherit common failures. Keyed operations also inherit command failures. Method failure codes cover RPC refusals and failures inside an accepted command decision."
   },
   "methods": [
@@ -15568,63 +15568,27 @@
       }
     },
     {
-      "name": "session.preview",
+      "name": "shells.watch.event",
       "params": {
-        "$ref": "schema.json#/$defs/PreviewDelta"
+        "$ref": "schema.json#/$defs/ShellEvent"
       }
     },
     {
-      "name": "session.previewEnd",
+      "name": "sessions.watch.event",
       "params": {
-        "$ref": "schema.json#/$defs/PreviewEnd"
+        "$ref": "schema.json#/$defs/SessionEvent"
       }
     },
     {
-      "name": "session.change",
+      "name": "runtime.watch.event",
       "params": {
-        "$ref": "schema.json#/$defs/ViewChange"
+        "$ref": "schema.json#/$defs/CatalogEvent"
       }
     },
     {
-      "name": "session.reset",
+      "name": "plugins.stream.event",
       "params": {
-        "$ref": "schema.json#/$defs/SessionReset"
-      }
-    },
-    {
-      "name": "shell.data",
-      "params": {
-        "$ref": "schema.json#/$defs/ShellData"
-      }
-    },
-    {
-      "name": "shell.exit",
-      "params": {
-        "$ref": "schema.json#/$defs/ShellExit"
-      }
-    },
-    {
-      "name": "plugin.chunk",
-      "params": {
-        "$ref": "schema.json#/$defs/PluginChunk"
-      }
-    },
-    {
-      "name": "plugin.result",
-      "params": {
-        "$ref": "schema.json#/$defs/PluginReply"
-      }
-    },
-    {
-      "name": "catalog.invalidate",
-      "params": {
-        "$ref": "schema.json#/$defs/Invalidation"
-      }
-    },
-    {
-      "name": "catalog.resync",
-      "params": {
-        "$ref": "schema.json#/$defs/CatalogResync"
+        "$ref": "schema.json#/$defs/PluginStreamEvent"
       }
     }
   ],

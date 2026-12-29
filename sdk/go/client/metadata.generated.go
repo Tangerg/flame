@@ -2,8 +2,9 @@
 package client
 
 import (
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"reflect"
+
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 var methodMetadata = map[string]methodMeta{
@@ -176,28 +177,17 @@ func acknowledgementMismatchSteerRun(parameters, value any) string {
 }
 
 const (
-	stageContentPath              = "/content"
-	readContentPath               = "/content/{ref}"
-	rpcPath                       = "/rpc"
-	headerRealmCredential         = "Flame-Realm-Credential"
-	headerUse                     = "Flame-Use"
-	headerFilename                = "Flame-Filename"
-	headerPurpose                 = "Flame-Purpose"
-	headerSHA256                  = "Flame-SHA256"
-	headerIdempotencyKey          = "Idempotency-Key"
-	headerScope                   = "Flame-Scope"
-	headerRevision                = "Flame-Revision"
-	headerRequestID               = "X-Request-Id"
-	headerMethod                  = "X-Method"
-	notificationStreamError       = "stream.error"
-	notificationSessionPreview    = "session.preview"
-	notificationSessionPreviewEnd = "session.previewEnd"
-	notificationSessionChange     = "session.change"
-	notificationSessionReset      = "session.reset"
-	notificationShellData         = "shell.data"
-	notificationShellExit         = "shell.exit"
-	notificationPluginChunk       = "plugin.chunk"
-	notificationPluginResult      = "plugin.result"
-	notificationCatalogInvalidate = "catalog.invalidate"
-	notificationCatalogResync     = "catalog.resync"
+	stageContentPath      = "/content"
+	readContentPath       = "/content/{ref}"
+	rpcPath               = "/rpc"
+	headerRealmCredential = "Flame-Realm-Credential"
+	headerUse             = "Flame-Use"
+	headerFilename        = "Flame-Filename"
+	headerPurpose         = "Flame-Purpose"
+	headerSHA256          = "Flame-SHA256"
+	headerIdempotencyKey  = "Idempotency-Key"
+	headerScope           = "Flame-Scope"
+	headerRevision        = "Flame-Revision"
+	headerRequestID       = "X-Request-Id"
+	headerMethod          = "X-Method"
 )

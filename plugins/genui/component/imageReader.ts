@@ -1,4 +1,5 @@
 import {
+  readToolResult,
   RpcError,
   RpcTransportError,
   OperationFailure,
@@ -6,7 +7,7 @@ import {
 import type { SessionComponentContext } from "@flame/component-sdk";
 import { imageSizeFromBytes } from "@flame/ui";
 import { isJSONObject } from "@frame/sdk/json";
-import { earlierItems, toolDetails } from "./recordedItems";
+import { earlierItems } from "./recordedItems";
 
 const sourcePattern = /^(input|output|tool:([a-zA-Z0-9_.-]+)):([1-9][0-9]*)$/;
 const raster = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -47,7 +48,7 @@ async function readBytes(
       continue;
     }
     if (body.resultRef && Number(body.resultRef.bytes) > imageBytes) return;
-    const result = await toolDetails(context, body, signal);
+    const result = await readToolResult(context.runtime, body, signal);
     if (!isJSONObject(result) || !Array.isArray(result.content)) return;
     const media = result.content.flatMap((part) =>
       isJSONObject(part) &&
@@ -82,6 +83,7 @@ async function readBytes(
   }
 }
 
+/** Resolve an image from earlier session items within the component lifetime. */
 export function imageReader(context: SessionComponentContext) {
   return (source: string, signal: AbortSignal) =>
     context

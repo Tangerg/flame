@@ -237,7 +237,7 @@ func (c *Client) readStreamAcknowledgement(call *remoteCall, response *http.Resp
 		if err != nil || result.Failure != nil {
 			return result, err
 		}
-		result.Events = remoteEvents(call, body, reader, response.Header.Get(headerRequestID), meta.Event)
+		result.Events = remoteEvents(call, body, reader, response.Header.Get(headerRequestID), meta)
 		return result, nil
 	}
 	return protocol.OperationResult{}, call.readError(io.ErrUnexpectedEOF)

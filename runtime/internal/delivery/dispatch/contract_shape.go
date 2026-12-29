@@ -50,17 +50,11 @@ type CarriedSpec struct {
 	GoType  reflect.Type
 }
 
-type NotificationSpec struct {
-	Name       string
-	ParamsType reflect.Type
-}
-
 type Shapes struct {
-	unions        []UnionSpec
-	constraints   []ObjectConstraintSpec
-	carried       []CarriedSpec
-	notifications []NotificationSpec
-	values        []FieldConstraintSpec
+	unions      []UnionSpec
+	constraints []ObjectConstraintSpec
+	carried     []CarriedSpec
+	values      []FieldConstraintSpec
 }
 
 func (s *Shapes) Unions() []UnionSpec {
@@ -80,10 +74,6 @@ func (s *Shapes) Constraints() []ObjectConstraintSpec {
 }
 
 func (s *Shapes) Carried() []CarriedSpec { return slices.Clone(s.carried) }
-
-func (s *Shapes) Notifications() []NotificationSpec {
-	return slices.Clone(s.notifications)
-}
 
 func (s *Shapes) ValueConstraints() []FieldConstraintSpec {
 	out := make([]FieldConstraintSpec, len(s.values))
@@ -187,38 +177,12 @@ func (s *Shapes) carriedShape(spec CarriedSpec) {
 	s.carried = append(s.carried, spec)
 }
 
-func (s *Shapes) notification(spec NotificationSpec) {
-	if err := spec.validate(); err != nil {
-		panic("dispatch: invalid notification spec: " + err.Error())
-	}
-	if slices.ContainsFunc(s.notifications, func(existing NotificationSpec) bool {
-		return existing.Name == spec.Name
-	}) {
-		panic(fmt.Sprintf("dispatch: notification %q is registered twice", spec.Name))
-	}
-	s.notifications = append(s.notifications, spec)
-}
-
 func (c CarriedSpec) validate() error {
 	switch {
 	case c.Carrier == "":
 		return errors.New("carried shape spec needs the wire member it rides in")
 	case c.GoType == nil:
 		return fmt.Errorf("carrier %q has no type", c.Carrier)
-	}
-	return nil
-}
-
-func (n NotificationSpec) validate() error {
-	switch {
-	case n.Name == "":
-		return errors.New("notification spec needs a method name")
-	case n.ParamsType == nil:
-		return fmt.Errorf("notification %q has no params type", n.Name)
-	case n.ParamsType.Kind() != reflect.Struct || n.ParamsType.Name() == "":
-		return fmt.Errorf("notification %q params must be a named struct, got %v", n.Name, n.ParamsType)
-	case !delivery.Name(n.Name).Valid():
-		return fmt.Errorf("notification %q requires a qualified name", n.Name)
 	}
 	return nil
 }
