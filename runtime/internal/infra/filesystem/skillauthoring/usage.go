@@ -2,7 +2,6 @@ package skillauthoring
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -173,20 +172,5 @@ func writeUsage(ctx context.Context, root *os.Root, usage map[string]usageRecord
 	if len(data) > maxUsageMetadataBytes {
 		return fmt.Errorf("%w: encoded usage is %d bytes; limit is %d", skills.ErrUsageTooLarge, len(data), maxUsageMetadataBytes)
 	}
-	temporary := usageFile + ".tmp-" + rand.Text()
-	if err := contextError(ctx, "write skill usage"); err != nil {
-		return err
-	}
-	if err := writeFile(root, temporary, data, filesystem.SharedFileMode); err != nil {
-		return err
-	}
-	if err := contextError(ctx, "commit skill usage"); err != nil {
-		_ = root.Remove(temporary)
-		return err
-	}
-	if err := root.Rename(temporary, usageFile); err != nil {
-		_ = root.Remove(temporary)
-		return fmt.Errorf("skillauthoring: commit usage: %w", err)
-	}
-	return nil
+	return replaceFile(ctx, root, usageFile, data, filesystem.SharedFileMode)
 }

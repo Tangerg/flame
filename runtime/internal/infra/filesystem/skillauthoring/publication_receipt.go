@@ -72,5 +72,6 @@ func (r publicationReceipt) save(record publicationRecord) error {
 	if err != nil {
 		return fmt.Errorf("skill publication: encode receipt: %w", err)
 	}
-	return replaceFile(r.root, r.review, data, filesystem.PrivateFileMode)
+	// A publication must record its outcome even if the request has ended.
+	return replaceFile(context.Background(), r.root, r.review, data, filesystem.PrivateFileMode)
 }

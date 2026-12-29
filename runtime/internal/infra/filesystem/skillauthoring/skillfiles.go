@@ -32,7 +32,12 @@ func writeFile(root *os.Root, path string, content []byte, mode fs.FileMode) (er
 	if err != nil {
 		return fmt.Errorf("skillauthoring: create %q: %w", path, err)
 	}
-	defer func() { err = errors.Join(err, file.Close()) }()
+	defer func() {
+		err = errors.Join(err, file.Close())
+		if err != nil {
+			err = errors.Join(err, root.Remove(path))
+		}
+	}()
 	if _, err := file.Write(content); err != nil {
 		return fmt.Errorf("skillauthoring: write %q: %w", path, err)
 	}
@@ -45,17 +50,20 @@ func writeFile(root *os.Root, path string, content []byte, mode fs.FileMode) (er
 	return nil
 }
 
-const replacementPrefix = ".skill-replace-"
-
-func replaceFile(root *os.Root, destination string, content []byte, mode fs.FileMode) (err error) {
-	temporary := filepath.Join(filepath.Dir(destination), replacementPrefix+rand.Text())
-	defer func() {
-		if cleanupErr := root.Remove(temporary); cleanupErr != nil && !errors.Is(cleanupErr, fs.ErrNotExist) {
-			err = errors.Join(err, cleanupErr)
-		}
-	}()
+func replaceFile(ctx context.Context, root *os.Root, destination string, content []byte, mode fs.FileMode) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	temporary := filepath.Join(filepath.Dir(destination), ".skill-replace-"+rand.Text())
 	if err := writeFile(root, temporary, content, mode); err != nil {
 		return err
 	}
-	return root.Rename(temporary, destination)
+	err := ctx.Err()
+	if err == nil {
+		err = root.Rename(temporary, destination)
+	}
+	if err != nil {
+		return errors.Join(err, root.Remove(temporary))
+	}
+	return nil
 }
