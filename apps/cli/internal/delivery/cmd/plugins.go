@@ -10,32 +10,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type pluginRuntime interface {
-	ListPlugins(context.Context) ([]protocol.PluginInstallation, error)
-	ListBackends(context.Context) ([]protocol.BackendStatus, error)
-	RestartBackend(context.Context, protocol.RestartBackendRequest) (*protocol.BackendStatus, error)
-	ListPluginCatalog(context.Context, string, string) ([]protocol.CatalogEntry, error)
-	ListRoles(context.Context) ([]protocol.Role, error)
-	ListCompositions(context.Context) ([]protocol.Composition, error)
-	UploadPackage(context.Context, string) (protocol.PackageSource, error)
-	GetPluginRelease(context.Context, protocol.ReleaseID) (*protocol.Release, error)
-	GetPluginContract(context.Context, protocol.GetPluginContractRequest) (*protocol.ContractDoc, error)
-	ResolveBindings(context.Context, protocol.ResolveBindingsRequest) (*protocol.Resolved, error)
-	ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest) (*protocol.PointResult, error)
-	QueryPlugin(context.Context, protocol.CallPluginRequest) (*protocol.PluginOutput, error)
-	CallPlugin(context.Context, protocol.CallPluginRequest, mutation.CommandID) (*protocol.PluginOutput, error)
-	ChooseRole(context.Context, protocol.ChooseRoleRequest) (*protocol.Role, error)
-	Compose(context.Context, protocol.ComposeRequest) (*protocol.Composition, error)
-	InstallPlugin(context.Context, protocol.InstallPluginRequest) (*protocol.PluginInstallation, error)
-	StagePlugin(context.Context, protocol.StagePluginRequest) (*protocol.PluginInstallation, error)
-	SelectPlugin(context.Context, protocol.SelectPluginRequest) (*protocol.PluginInstallation, error)
-	SetPluginManagement(context.Context, protocol.SetPluginManagementRequest) (*protocol.PluginInstallation, error)
-	SetPluginReleaseTracking(context.Context, protocol.SetPluginReleaseTrackingRequest) (*protocol.PluginInstallation, error)
-	ConfigurePlugin(context.Context, protocol.ConfigurePluginRequest) (*protocol.PluginInstallation, error)
-	SetPluginEnablement(context.Context, protocol.SetPluginEnablementRequest) (*protocol.PluginInstallation, error)
-	UninstallPlugin(context.Context, protocol.UninstallPluginRequest) (*protocol.Removed, error)
-}
-
 func requirePluginRuntime(cmd *cobra.Command, provider runtimeProvider) (pluginRuntime, error) {
 	runtime, err := provider.Open(cmd)
 	if err != nil {

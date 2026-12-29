@@ -15,7 +15,7 @@ import (
 )
 
 type steerDesk struct {
-	runtime   Runtime
+	runtime   Runs
 	workbench *workbench.Store
 	composer  *promptComposer
 	session   *sessionState
@@ -186,7 +186,7 @@ func (s *steerDesk) reconcile(found map[string]protocol.Delivery) bool {
 	return false
 }
 
-func readSteerDeliveries(ctx context.Context, runtime Runtime, missing []protocol.GetInputRequest) (map[string]protocol.Delivery, error) {
+func readSteerDeliveries(ctx context.Context, runtime Runs, missing []protocol.GetInputRequest) (map[string]protocol.Delivery, error) {
 	deliveries := make(map[string]protocol.Delivery, len(missing))
 	for _, request := range missing {
 		delivery, err := retry.UntilReached(func(ctx context.Context) (protocol.Delivery, error) {

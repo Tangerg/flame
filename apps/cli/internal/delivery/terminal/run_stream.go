@@ -60,7 +60,7 @@ type preparedStart struct {
 
 // Capture the destination before any attachment or workspace I/O. Another
 // client may have replaced the history by the time the command gets there.
-func prepareStart(runtime Runtime, session conversation.Session, prompt authoring.Prompt) func(context.Context) (preparedStart, error) {
+func prepareStart(runtime Runs, session conversation.Session, prompt authoring.Prompt) func(context.Context) (preparedStart, error) {
 	return func(ctx context.Context) (preparedStart, error) {
 		var target protocol.StartTarget
 		var err error

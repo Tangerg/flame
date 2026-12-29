@@ -23,7 +23,7 @@ type runSession interface {
 type runs struct {
 	execution executionState
 
-	runtime     Runtime
+	runtime     Runs
 	workbench   *workbench.Store
 	queue       *workbench.Queue
 	session     *sessionState

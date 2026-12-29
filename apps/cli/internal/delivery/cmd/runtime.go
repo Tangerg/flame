@@ -1,55 +1,14 @@
 package cmd
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"strings"
 	"text/tabwriter"
 	"time"
 
-	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
-	"github.com/Tangerg/flame/apps/cli/internal/application/mutation"
-	"github.com/Tangerg/flame/apps/cli/internal/application/retry"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
-	"github.com/Tangerg/flame/apps/cli/internal/domain/workspace"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/spf13/cobra"
 )
-
-type RuntimeProfile interface {
-	Discovery() protocol.DiscoverResponse
-	SupportsFeature(string) bool
-}
-
-type Runtime interface {
-	runworkflow.Runtime
-	GetCommand(context.Context, protocol.GetCommandRequest) (protocol.CommandLookup, error)
-	RetireCommand(context.Context, protocol.RetireCommandRequest, mutation.CommandID) (*protocol.Retirement, error)
-	RuntimeProfile
-	pluginRuntime
-	Resolve(context.Context, string) (workspace.Binding, error)
-	CaptureAttachments(context.Context, authoring.Message, retry.Mode) ([]protocol.InputBlock, error)
-	ReadSessionInfo(context.Context, string) (conversation.Session, error)
-	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
-	CreateSession(context.Context, string) (protocol.Session, error)
-	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error)
-	SetFavorite(context.Context, protocol.SetFavoriteRequest) (protocol.Preferences, error)
-	AcknowledgeEffects(context.Context, conversation.Session) error
-	UpdateSession(context.Context, conversation.UpdateSession) (protocol.Session, error)
-	ForkSession(context.Context, conversation.ForkSession) (protocol.Session, error)
-	DeleteSession(context.Context, conversation.DeleteSession) error
-	SettleDeletion(context.Context, string) (bool, error)
-	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
-	ListRuns(context.Context, protocol.ListRunsRequest) (protocol.Page[protocol.Run], error)
-	ListRules(context.Context, string) ([]protocol.Rule, error)
-	RemoveRule(context.Context, protocol.RuleTarget) error
-	GetApprovalMode(context.Context) (protocol.Policy, error)
-	GetSessionApprovalMode(context.Context, string) (protocol.EffectiveMode, error)
-	SetApprovalMode(context.Context, protocol.SetApprovalModeRequest) (protocol.Policy, error)
-	SetPlanMode(context.Context, protocol.SetPlanModeRequest) (protocol.EffectiveMode, error)
-}
 
 func newRuntimeCommand(provider runtimeProvider) *cobra.Command {
 	command := &cobra.Command{

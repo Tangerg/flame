@@ -66,7 +66,7 @@ func (l *sessionLifecycle) chooseWorkspaceChoice(choice workspaceChoice) {
 
 // hostPath reads the path of a folder that the user typed while looking at
 // another one. A Runtime elsewhere can use a different path syntax.
-func hostPath(runtime Runtime, folder, typed string) (string, error) {
+func hostPath(runtime RuntimeProfile, folder, typed string) (string, error) {
 	if runtime.OnThisMachine() {
 		expanded, err := localfile.ExpandHome(typed)
 		if err != nil || filepath.IsAbs(expanded) {

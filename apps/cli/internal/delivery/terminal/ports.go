@@ -19,63 +19,62 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-type CatalogChanges interface {
-	Subscribe(context.Context, protocol.WatchRuntimeRequest) (iter.Seq2[protocol.CatalogEvent, error], error)
-}
-
 type Runtime interface {
-	runworkflow.Commands
-	runworkflow.Observer
-	ReadEarlier(context.Context, protocol.SessionKey, string) (conversation.HistoryPage, error)
-	PrepareStart(context.Context, authoring.Destination) (protocol.StartTarget, error)
-	// NewCommand identifies a change that the workbench keeps until its end is
-	// known. The others are kept in the Journal.
-	NewCommand() mutation.Command
-	PreviewApproval(context.Context, conversation.Approval, conversation.ApprovalAnswer) (*protocol.ApprovalPreview, error)
 	RuntimeProfile
-	Workspaces
 	CatalogChanges
+	Workspaces
+	TaskWorktrees
+	Sessions
 	session.TransferService
-	Usage
+	Shells
+	Runs
 	ModelConfiguration
+	ApprovalPolicy
 	Goals
 	Skills
 	MCPManagement
 	Plugins
 	Tools
 	Hooks
+	Usage
 	RecordLatestFeedback(context.Context, protocol.SessionKey, protocol.Source, jsontext.Value) (string, error)
-	CaptureAttachments(context.Context, authoring.Message, retry.Mode) ([]protocol.InputBlock, error)
-	ListTaskWorktrees(context.Context, string) (workspace.TaskCatalog, error)
-	CreateTaskWorktree(context.Context, protocol.CreateTaskRequest) (workspace.TaskDirectory, error)
-	ListSessions(context.Context, conversation.SessionQuery) (conversation.SessionPage, error)
-	ReadSessionCard(context.Context, string) (protocol.SessionCard, error)
+}
+
+type CatalogChanges interface {
+	Subscribe(context.Context, protocol.WatchRuntimeRequest) (iter.Seq2[protocol.CatalogEvent, error], error)
+}
+
+type Sessions interface {
+	session.Catalog
 	GetSession(context.Context, string) (conversation.View, error)
-	RecentAssistantReplies(context.Context, protocol.SessionKey) iter.Seq2[conversation.Block, error]
+	ReadSessionCard(context.Context, string) (protocol.SessionCard, error)
+	ReadEarlier(context.Context, protocol.SessionKey, string) (conversation.HistoryPage, error)
 	ReadSessionRuns(context.Context, protocol.SessionKey) ([]protocol.Run, error)
 	ReadOpeningPrompts(context.Context, protocol.SessionKey) (map[string]string, error)
+	RecentAssistantReplies(context.Context, protocol.SessionKey) iter.Seq2[conversation.Block, error]
+	ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (protocol.Session, error)
+	ReviewRollback(ctx context.Context, key protocol.SessionKey, through string, scope protocol.RollbackScope) (conversation.RollbackSession, error)
+	RollbackSession(conversation.RollbackSession) mutation.Delivery[conversation.RollbackRestoration]
+}
+
+type Shells interface {
 	ListSessionShells(context.Context, string) ([]protocol.Shell, error)
 	FollowSessionShell(context.Context, protocol.WatchShellRequest) iter.Seq2[conversation.ShellOutput, error]
 	StopSessionShell(context.Context, protocol.ShellKey) error
 	ReleaseSessionShell(context.Context, protocol.ReleaseShellRequest) error
 	ReadShellCommand(context.Context, protocol.SessionKey, protocol.Shell) (string, error)
-	ReadRunTranscript(context.Context, protocol.SessionKey, string) ([]conversation.Block, error)
-	CreateSession(context.Context, string) (protocol.Session, error)
-	SetSessionDefaults(context.Context, protocol.SetSessionDefaultsRequest) (protocol.SessionDefaults, error)
-	SetFavorite(context.Context, protocol.SetFavoriteRequest) (protocol.Preferences, error)
-	AcknowledgeEffects(context.Context, conversation.Session) error
-	UpdateSession(context.Context, conversation.UpdateSession) (protocol.Session, error)
-	ForkFromSession(ctx context.Context, source protocol.Session, through, title string) (protocol.Session, error)
-	ReviewRollback(ctx context.Context, key protocol.SessionKey, through string, scope protocol.RollbackScope) (conversation.RollbackSession, error)
-	RollbackSession(conversation.RollbackSession) mutation.Delivery[conversation.RollbackRestoration]
-	DeleteSession(context.Context, conversation.DeleteSession) error
-	SettleDeletion(context.Context, string) (bool, error)
+}
+
+type Runs interface {
+	runworkflow.Lifecycle
+	// NewCommand identifies a change that the workbench keeps until its end is
+	// known. The others are kept in the Journal.
+	NewCommand() mutation.Command
+	CaptureAttachments(context.Context, authoring.Message, retry.Mode) ([]protocol.InputBlock, error)
 	ReadInputDelivery(context.Context, protocol.GetInputRequest) (protocol.Delivery, error)
-	GetRun(context.Context, protocol.GetRunRequest) (*protocol.RunDetail, error)
-	CancelRun(context.Context, protocol.CancelRunRequest) (protocol.Cancellation, error)
 	CancelOpeningRun(context.Context, protocol.CancelRunRequest, mutation.Command) (protocol.Cancellation, error)
-	ListModels(context.Context) (models.Catalog, error)
-	ApprovalPolicy
+	PreviewApproval(context.Context, conversation.Approval, conversation.ApprovalAnswer) (*protocol.ApprovalPreview, error)
+	ReadRunTranscript(context.Context, protocol.SessionKey, string) ([]conversation.Block, error)
 }
 
 type ApprovalPolicy interface {
@@ -100,11 +99,17 @@ type Workspaces interface {
 	Changes(context.Context, string) ([]workspace.Change, error)
 }
 
+type TaskWorktrees interface {
+	ListTaskWorktrees(context.Context, string) (workspace.TaskCatalog, error)
+	CreateTaskWorktree(context.Context, protocol.CreateTaskRequest) (workspace.TaskDirectory, error)
+}
+
 type Usage interface {
 	ReportUsage(context.Context, protocol.UsageReportRequest) (protocol.UsageReport, error)
 }
 
 type ModelConfiguration interface {
+	ListModels(context.Context) (models.Catalog, error)
 	Roles(context.Context) (models.Roles, error)
 	SetRole(context.Context, models.Role) (models.Role, error)
 	UpdateProvider(context.Context, protocol.UpdateProviderRequest) (protocol.Provider, error)

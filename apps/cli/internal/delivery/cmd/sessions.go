@@ -64,7 +64,7 @@ func newSessionsFavoriteCommand(provider runtimeProvider) *cobra.Command {
 	return cmd
 }
 
-func writeSavedSession(cmd *cobra.Command, runtime Runtime, id string) error {
+func writeSavedSession(cmd *cobra.Command, runtime sessionRuntime, id string) error {
 	current, err := runtime.ReadSessionInfo(cmd.Context(), id)
 	if err != nil {
 		return fmt.Errorf("change saved, read session %s: %w", id, err)
@@ -392,7 +392,7 @@ func newSessionsDeleteCommand(provider runtimeProvider) *cobra.Command {
 
 // deleteSession first settles an earlier deletion without an answer, because
 // the session cannot be read any more if that took effect.
-func deleteSession(ctx context.Context, runtime Runtime, id string) error {
+func deleteSession(ctx context.Context, runtime sessionRuntime, id string) error {
 	deleted, err := runtime.SettleDeletion(ctx, id)
 	if err != nil || deleted {
 		return err
