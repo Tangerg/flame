@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "flame.rpc.5120ccda16136dfc38e90da101528d778c72765d46b02ade163b8278d36c3f20",
+  "protocolVersion": "flame.rpc.c8b84c1e691b56a179825bd93bd73f271dedd6ea17d010241560b3c8dd1ddf7f",
   "$defs": {
     "AccessMode": {
       "type": "string",
@@ -5606,6 +5606,7 @@
         "delivery": {
           "$ref": "#/$defs/Delivery"
         },
+        "editedArguments": {},
         "effects": {
           "type": "array",
           "items": {
@@ -5666,6 +5667,7 @@
             "arguments": false,
             "childIds": false,
             "content": false,
+            "editedArguments": false,
             "effects": false,
             "fields": false,
             "plan": false,
@@ -5717,6 +5719,7 @@
             "childIds": false,
             "content": false,
             "delivery": false,
+            "editedArguments": false,
             "effects": false,
             "phase": false,
             "plan": false,
@@ -5745,6 +5748,7 @@
             "childIds": false,
             "content": false,
             "delivery": false,
+            "editedArguments": false,
             "effects": false,
             "fields": false,
             "phase": false,
@@ -5773,6 +5777,7 @@
             "childIds": false,
             "content": false,
             "delivery": false,
+            "editedArguments": false,
             "effects": false,
             "fields": false,
             "phase": false,
@@ -5801,6 +5806,7 @@
             "blocks": false,
             "childIds": false,
             "delivery": false,
+            "editedArguments": false,
             "effects": false,
             "fields": false,
             "phase": false,
@@ -5831,6 +5837,7 @@
             "childIds": false,
             "content": false,
             "delivery": false,
+            "editedArguments": false,
             "effects": false,
             "fields": false,
             "phase": false,

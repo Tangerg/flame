@@ -15,12 +15,13 @@ import { CopyButton } from "./copy-button";
 import { Icon } from "./font-scale";
 import { LightboxDialog } from "./lightbox-dialog";
 import { ScrollFrame } from "./scroll-frame";
-import { useScrollReach } from "./scroll-reach";
+import { hasScrollRange, useScrollReach } from "./scroll-reach";
 import {
-  headerFitsActions,
+  handleTableKeyDown,
+  headerActionInset,
+  numericColumnWidth,
   restoreTablePosition,
   tablePosition,
-  tabToVisibleBodyAction,
   trackTableScroll,
   type RowRange,
   type TablePosition,
@@ -31,11 +32,7 @@ import { Tooltip } from "./tooltip";
 const styles = stylex.create({
   frame: {
     display: "grid",
-    gridTemplateColumns: {
-      default: "minmax(0, max-content)",
-      ':is([data-table-actions="beside"])':
-        "minmax(0, max-content) max-content",
-    },
+    gridTemplateColumns: "minmax(0, 1fr)",
     gridTemplateRows: {
       default: "auto minmax(0, 1fr)",
       ":is([data-table-actions])": "minmax(0, 1fr)",
@@ -43,7 +40,6 @@ const styles = stylex.create({
     alignItems: "start",
     rowGap:
       "var(--table-row-gap, var(--prose-space, calc(var(--fs-prose) / 4)))",
-    columnGap: space.s2,
     width: "calc(100% + 2 * var(--table-bleed, 0px))",
     minWidth: 0,
     minHeight: "var(--table-min-height, 0px)",
@@ -55,14 +51,17 @@ const styles = stylex.create({
     display: "flex",
     justifySelf: "end",
     gap: space.s0_5,
-    paddingTop: "var(--table-actions-offset, calc(var(--spacing) * 0.5))",
     userSelect: "none",
     transitionProperty: "opacity",
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeOut,
-    gridColumn: { ':is([data-table-actions="beside"] > *)': "2" },
-    gridRow: { ':is([data-table-actions="beside"] > *)': "1" },
-    zIndex: { ':is([data-table-actions="header"] > *)': 2 },
+    marginBlockStart: {
+      ":is([data-table-actions] > *)": "var(--table-actions-offset)",
+    },
+    marginInlineEnd: {
+      ":is([data-table-actions] > *)": "var(--table-action-inset)",
+    },
+    zIndex: { ":is([data-table-actions] > *)": 2 },
   },
   clipped: {
     justifySelf: "stretch",
@@ -80,24 +79,123 @@ const styles = stylex.create({
     },
   },
   count: {
+    marginInlineStart: "var(--table-bleed, 0px)",
     marginInlineEnd: "auto",
     color: color.muted,
     fontSize: fontSize.uiSm,
     fontVariantNumeric: "tabular-nums",
   },
   viewport: {
-    "--table-column-limit": "clamp(12em, 100cqi - 14em, 40ch)",
+    containerType: "inline-size",
+    "--table-column-limit": "clamp(12em, 100cqi - 18em, 40ch)",
     alignSelf: "stretch",
     minWidth: 0,
     minHeight: 0,
     maxWidth: "100%",
     maxHeight: "min(32rem, 66dvh)",
-    overflow: "auto",
     clipPath: "inset(0)",
-    overscrollBehavior: "contain auto",
+    overscrollBehaviorX: {
+      default: "auto",
+      ":is([data-column-range])": "contain",
+    },
   },
-  preview: { width: "max-content" },
+  preview: {
+    "--cell-inset": "var(--document-inset)",
+    width: "max-content",
+    minWidth: "calc(100% + 2 * var(--cell-inset))",
+    marginInline: "calc(-1 * var(--cell-inset))",
+  },
 });
+
+function useRowLabels(
+  tableRef: RefObject<HTMLTableElement | null>,
+  children: ReactNode,
+  enabled = true,
+) {
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const table = tableRef.current;
+    const frame = table?.parentElement;
+    const port = frame?.closest<HTMLElement>('[role="region"]');
+    const columns = Array.from(table?.tHead?.rows[0]?.cells ?? []);
+    const first = columns[0];
+    if (!table || !frame || !port || !first || columns.length < 3) return;
+    // Don't leave links or a whole column behind the row labels.
+    if (table.querySelector("a, button, input, [tabindex]")) return;
+    // Use sizes from before distributing spare space. Reusing the widened
+    // values would keep a scrollbar after the table fits again.
+    const natural = table.offsetWidth;
+    const values = columns.slice(1);
+    const unit = hasScrollRange(natural, port.clientWidth)
+      ? numericColumnWidth(values)
+      : 0;
+    const release = () => {
+      frame.style.removeProperty("--table-value-width");
+      delete frame.dataset.pinnedColumn;
+      frame.removeAttribute("data-whole-columns");
+    };
+    const measure = () => {
+      const width = port.clientWidth;
+      const label = first.offsetWidth;
+      const available = width - label;
+      const fits =
+        hasScrollRange(unit ? natural : table.offsetWidth, width) &&
+        label > 0 &&
+        label <= Math.round(width / 3) &&
+        (unit
+          ? unit <= available
+          : columns.every((cell) => cell.offsetWidth <= available));
+      if (!fits) return release();
+      frame.toggleAttribute("data-pinned-column", true);
+      if (unit) {
+        // Preserve fractional space. Rounding both widths independently
+        // can make WebKit snap the first column a pixel past the edge.
+        const exactWidth =
+          parseFloat(getComputedStyle(port).width) -
+          parseFloat(getComputedStyle(first).width);
+        const step = exactWidth / Math.floor(available / unit);
+        frame.style.setProperty("--table-value-width", step + "px");
+      }
+      // A mixed-width table must be free to reveal any part of a cell.
+      const step = width / Math.round(width / label);
+      frame.toggleAttribute(
+        "data-whole-columns",
+        frame === port &&
+          (unit > 0 ||
+            columns.every((cell) => Math.abs(cell.offsetWidth - step) < 1)),
+      );
+    };
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(port);
+    for (const cell of columns) resize.observe(cell);
+    return () => {
+      resize.disconnect();
+      release();
+    };
+  }, [enabled, tableRef, children]);
+}
+
+function TablePreview({
+  tableRef,
+  children,
+}: {
+  tableRef: RefObject<HTMLTableElement | null>;
+  children: ReactNode;
+}) {
+  useRowLabels(tableRef, children);
+  return (
+    <div
+      data-slot="table-reader-preview"
+      data-prose=""
+      {...stylex.props(styles.preview)}
+    >
+      <table ref={tableRef} dir="auto" data-slot="prose-table">
+        {children}
+      </table>
+    </div>
+  );
+}
 
 export interface TableReaderProps {
   children: ReactNode;
@@ -134,23 +232,37 @@ export function TableReader({
   renderPreview,
 }: TableReaderProps) {
   const visible = useContentVisible();
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [direction, setDirection] = useState<"ltr" | "rtl">("ltr");
+  // The table resolves the header's first strong character. Both viewports
+  // must start at that edge even in a message written the other way.
+  useLayoutEffect(() => {
+    setDirection(tableRef.current?.matches(":dir(rtl)") ? "rtl" : "ltr");
+  }, [children]);
   const { write } = copy;
   const [shown, setShown] = useState<RowRange | null>(null);
   const track = useCallback(
     (node: HTMLElement) =>
-      trackTableScroll(node, (next) => {
-        setShown((prev) =>
-          prev?.count === next?.count && prev?.range === next?.range
-            ? prev
-            : next,
-        );
-      }),
-    [],
+      trackTableScroll(
+        node,
+        (next) => {
+          setShown((prev) =>
+            prev?.count === next?.count && prev?.range === next?.range
+              ? prev
+              : next,
+          );
+        },
+        direction === "rtl" ? -1 : 1,
+      ),
+    [direction],
   );
-  const { props: scroll, vertical } = useScrollReach(
-    visible ? track : undefined,
-  );
+  const {
+    props: scroll,
+    horizontal,
+    vertical,
+  } = useScrollReach(visible ? track : undefined, "content");
   const reachable = scroll.tabIndex === 0;
+  useRowLabels(tableRef, children, visible && horizontal);
   const rows = vertical ? shown : null;
   const rowCountId = useId();
   const expandLabel = reachable ? labels.viewFull : labels.expand;
@@ -159,7 +271,6 @@ export function TableReader({
   );
   const previewOpen = preview === "open";
   const expandRef = useRef<HTMLButtonElement>(null);
-  const tableRef = useRef<HTMLTableElement>(null);
   const previewTableRef = useRef<HTMLTableElement>(null);
   const pendingPreview = useRef<TablePosition | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -174,21 +285,29 @@ export function TableReader({
       const cell = table.querySelector(":scope > tbody > tr > :is(td, th)");
       const toolbar = actions.getBoundingClientRect();
       const header = head?.getBoundingClientRect();
+      root.style.setProperty(
+        "--frame-header-height",
+        `${header?.height ?? 0}px`,
+      );
       const style = getComputedStyle(root);
-      // Measure the intrinsic table, so placing the controls never forces a horizontal scroll.
-      const space = toolbar.width + parseFloat(style.columnGap);
-      const compact = !reachable && header && header.height >= toolbar.height;
-      if (compact && header.width + space <= root.getBoundingClientRect().width)
-        root.dataset.tableActions = "beside";
-      else if (compact && headerFitsActions(table, style.direction, space))
-        root.dataset.tableActions = "header";
-      else delete root.dataset.tableActions;
+      // Overlay only empty space in the last heading. Moving the buttons
+      // must not change the width of any column.
+      const inset =
+        !reachable && header && header.height >= toolbar.height
+          ? headerActionInset(table, style.direction, toolbar.width)
+          : undefined;
+      root.toggleAttribute("data-table-actions", inset !== undefined);
+      if (inset !== undefined && header) {
+        root.style.setProperty("--table-action-inset", `${inset}px`);
+        root.style.setProperty(
+          "--table-actions-offset",
+          `${(header.height - toolbar.height) / 2}px`,
+        );
+      }
       // Keep one body line visible below the sticky header in a short reading viewport.
       let height =
         (header?.height ?? 0) +
-        (root.dataset.tableActions
-          ? 0
-          : toolbar.height + parseFloat(style.rowGap));
+        (inset !== undefined ? 0 : toolbar.height + parseFloat(style.rowGap));
       if (cell) {
         const line = getComputedStyle(cell);
         height +=
@@ -213,11 +332,16 @@ export function TableReader({
     // The table resizes with its header and rows, so streamed cells are measured after
     // layout instead of on every render.
     resize.observe(table);
+    const end = table.tHead?.rows.item(0)?.lastElementChild;
+    if (end) resize.observe(end);
     return () => {
       resize.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
       delete root.dataset.tableActions;
       root.style.removeProperty("--table-min-height");
+      root.style.removeProperty("--table-action-inset");
+      root.style.removeProperty("--table-actions-offset");
+      root.style.removeProperty("--frame-header-height");
     };
   }, [visible, reachable]);
 
@@ -235,21 +359,14 @@ export function TableReader({
   }
 
   const previewContent = (
-    <div
-      data-prose=""
-      data-slot="table-reader-preview"
-      {...stylex.props(styles.preview)}
-    >
-      <table ref={previewTableRef} dir="auto" data-slot="prose-table">
-        {children}
-      </table>
-    </div>
+    <TablePreview tableRef={previewTableRef}>{children}</TablePreview>
   );
 
   return (
     <div
       ref={frameRef}
       data-slot="table-reader"
+      data-reading-focus="passage"
       data-clipped={reachable ? "" : undefined}
       tabIndex={-1}
       {...stylex.props(styles.frame)}
@@ -277,7 +394,7 @@ export function TableReader({
           open={previewOpen}
           onOpenChange={handlePreviewOpenChange}
           onKeyDown={(event) =>
-            tabToVisibleBodyAction(event, previewTableRef.current)
+            handleTableKeyDown(event, previewTableRef.current)
           }
           prepareDocument={preparePreview}
           finalFocus={preview !== "navigated"}
@@ -285,6 +402,7 @@ export function TableReader({
           kind="document"
           closeLabel={labels.close}
           contentLabel={labels.content}
+          contentDirection={direction}
           renderEntry={(trigger) =>
             trigger && (
               <Tooltip disabled={reachable}>
@@ -331,17 +449,23 @@ export function TableReader({
       </div>
       <ScrollFrame
         {...scroll}
+        dir={direction}
         pinnedHeader
         contentElement={
           <table ref={tableRef} dir="auto" data-slot="prose-table" />
         }
         data-slot="table-reader-viewport"
         {...stylex.props(styles.viewport)}
+        style={{
+          overflow: `${horizontal ? "auto" : "hidden"} ${vertical ? "auto" : "hidden"}`,
+        }}
         role={reachable ? "region" : undefined}
         aria-label={reachable ? labels.content : undefined}
         aria-describedby={rows ? rowCountId : undefined}
+        data-column-range={horizontal ? "" : undefined}
+        data-row-range={rows ? "" : undefined}
         data-focus-inset={reachable ? "" : undefined}
-        onKeyDown={(event) => tabToVisibleBodyAction(event, tableRef.current)}
+        onKeyDown={(event) => handleTableKeyDown(event, tableRef.current)}
       >
         {children}
       </ScrollFrame>

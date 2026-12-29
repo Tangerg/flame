@@ -24,7 +24,7 @@ import {
 } from "@flame/ui";
 import type { ObservationRow } from "./evidence";
 import type { Formatters } from "./format";
-import { answerText, blockText, itemText } from "./recordedText";
+import { answerText, blockText, itemText, toolInput } from "./recordedText";
 
 function RecordedImage({
   context,
@@ -263,15 +263,12 @@ export function RecordedContent({
       );
     }
     case "tool": {
+      const input = toolInput(body);
       const output = t("evidence.output");
       return (
         <>
-          {body.arguments !== undefined && (
-            <RecordedValue
-              title={t("evidence.input")}
-              value={body.arguments}
-              t={t}
-            />
+          {input !== undefined && (
+            <RecordedValue title={t("evidence.input")} value={input} t={t} />
           )}
           {body.structured !== undefined ? (
             <RecordedValue title={output} value={body.structured} t={t} />

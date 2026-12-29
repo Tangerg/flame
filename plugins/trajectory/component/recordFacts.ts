@@ -55,8 +55,16 @@ const VERDICTS: Partial<Record<AnswerDecision, string>> = {
 
 function approval(row: ObservationRow) {
   const { decision, at } = resolution(row) ?? {};
-  const key = decision && VERDICTS[decision];
-  if (key && at) return { key, at };
+  if (!at || !decision) return;
+  if (
+    decision === "allow" &&
+    row.kind === "item" &&
+    row.item.body.type === "tool" &&
+    row.item.body.editedArguments !== undefined
+  )
+    return { key: "edited", at };
+  const key = VERDICTS[decision];
+  if (key) return { key, at };
 }
 
 const denied = (row: ObservationRow) => approval(row)?.key === "deny";

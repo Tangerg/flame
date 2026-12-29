@@ -1,9 +1,7 @@
 import { ChevronDown } from "@flame/icons/react";
 import { Select as BaseSelect } from "@base-ui/react/select";
-import { useRef, type ReactNode, type RefObject } from "react";
 import { composeClassName } from "./class-name";
 import { Icon } from "./font-scale";
-import { useHiddenRootRetirement } from "./popup-visibility";
 import {
   useSelectOption,
   useSelectPopup,
@@ -52,14 +50,10 @@ function PlainSelect<Value extends string | number>({
   ...props
 }: SelectChoiceProps<Value>) {
   const slots = selectVariants({ variant: useFieldVariant(variant) });
-  const retirement = useHiddenRootRetirement<
-    BaseSelect.Root.Actions,
-    BaseSelect.Root.ChangeEventDetails
-  >({});
-  const trigger = useRef<HTMLButtonElement>(null);
+  const { root, trigger, portalRef, positioner, finalFocus } = useSelectPopup();
   return (
     <BaseSelect.Root
-      {...retirement}
+      {...root}
       disabled={disabled}
       items={options}
       value={value}
@@ -98,11 +92,21 @@ function PlainSelect<Value extends string | number>({
           <Icon glyph={ChevronDown} size="sm" />
         </BaseSelect.Icon>
       </BaseSelect.Trigger>
-      <SelectPopup trigger={trigger} actions={retirement.actionsRef}>
-        {options.map((option) => (
-          <Option key={option.value} {...option} />
-        ))}
-      </SelectPopup>
+      <BaseSelect.Portal ref={portalRef}>
+        <BaseSelect.Positioner {...positioner} alignItemWithTrigger={false}>
+          <BaseSelect.Popup
+            data-slot="select-popover"
+            finalFocus={finalFocus}
+            className={(state) => selectListClasses.popup(state)}
+          >
+            <BaseSelect.List className={selectListClasses.list}>
+              {options.map((option) => (
+                <Option key={option.value} {...option} />
+              ))}
+            </BaseSelect.List>
+          </BaseSelect.Popup>
+        </BaseSelect.Positioner>
+      </BaseSelect.Portal>
     </BaseSelect.Root>
   );
 }
@@ -114,35 +118,5 @@ function Option(option: SelectOption<string | number>) {
       label={option.label}
       {...useSelectOption(option)}
     />
-  );
-}
-
-function SelectPopup({
-  trigger,
-  actions,
-  children,
-}: {
-  trigger: RefObject<HTMLButtonElement | null>;
-  actions: RefObject<BaseSelect.Root.Actions | null>;
-  children: ReactNode;
-}) {
-  const { portalRef, positioner, finalFocus } = useSelectPopup(
-    trigger,
-    actions,
-  );
-  return (
-    <BaseSelect.Portal ref={portalRef}>
-      <BaseSelect.Positioner {...positioner} alignItemWithTrigger={false}>
-        <BaseSelect.Popup
-          data-slot="select-popover"
-          finalFocus={finalFocus}
-          className={(state) => selectListClasses.popup(state)}
-        >
-          <BaseSelect.List className={selectListClasses.list}>
-            {children}
-          </BaseSelect.List>
-        </BaseSelect.Popup>
-      </BaseSelect.Positioner>
-    </BaseSelect.Portal>
   );
 }

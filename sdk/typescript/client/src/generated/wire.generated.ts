@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "flame.rpc.5120ccda16136dfc38e90da101528d778c72765d46b02ade163b8278d36c3f20";
+export const PROTOCOL_VERSION = "flame.rpc.c8b84c1e691b56a179825bd93bd73f271dedd6ea17d010241560b3c8dd1ddf7f";
 
 // The maximum length of one opaque pagination cursor on the public wire.
 export const MAXIMUM_PAGINATION_CURSOR_CHARACTERS = 65536;
@@ -1483,7 +1483,7 @@ export interface Item {
 
 export type ItemBody =
   | { type: "message"; blocks: Block[]; delivery?: Delivery; phase?: MessagePhase }
-  | { type: "tool"; arguments?: unknown; childIds: string[]; effects: Effect[]; problem?: FailureData; resolution?: Resolution; result?: Block[]; resultRef?: Content; structured?: unknown; target: string; title?: string; tool: ToolID }
+  | { type: "tool"; arguments?: unknown; childIds: string[]; editedArguments?: unknown; effects: Effect[]; problem?: FailureData; resolution?: Resolution; result?: Block[]; resultRef?: Content; structured?: unknown; target: string; title?: string; tool: ToolID }
   | { type: "question"; fields: Field[]; resolution?: Resolution }
   | { type: "planReview"; plan: Plan; resolution?: Resolution }
   | { type: "compaction"; summary: string; throughItemId: string }

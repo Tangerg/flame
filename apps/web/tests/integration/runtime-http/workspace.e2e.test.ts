@@ -10,7 +10,13 @@ import {
 import { sessionPlace } from "@/features/agent/application/session/sessionPlace";
 import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
 import { t } from "@/lib/i18n/index";
-import { changedFiles, changedLines } from "@/features/agent/public/messagePresentation";
+import { buildTranscriptRows } from "@/features/agent/application/conversation/transcriptRows";
+import {
+  changedFiles,
+  changedLines,
+  settledApproval,
+} from "@/features/agent/public/messagePresentation";
+import { changesByMessage } from "@/features/chat/message/application/turnChanges";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
 import { QueryObserver } from "@tanstack/react-query";
 import { startWorkspaceEventSubscription } from "@/features/workspace/application/workspaceEventLoop";
@@ -22,7 +28,7 @@ import {
   retireWorkspaceReadModels,
 } from "@/features/workspace/adapters/queryInvalidation";
 
-import { reviewNewTree } from "./transfer";
+import { readArchive, restoreArchive, reviewNewTree, reviewRestore } from "./transfer";
 import {
   readDiff,
   JSONRPC_VERSION,
@@ -80,6 +86,10 @@ import {
   awaitRun,
   nextInvalidation,
   observeInvalidation,
+  onlyApproval,
+  response,
+  sessionKey,
+  waitingSet,
   watchCatalog,
   within,
   runKey,
@@ -313,6 +323,77 @@ describe("Go Runtime ↔ HTTP: Git command receipts", () => {
     await expect(
       send(create[0], await taskOpening(fixture, source), crypto.randomUUID()),
     ).resolves.toHaveProperty("result.value.workspaceId");
+  }, 30_000);
+});
+
+describe("Approved file history", () => {
+  const fixture = useRuntimeFixture("approved-file", { packages: ["providers"] });
+
+  it("reopens the approved lines after a restart even when the original patch named the same file and hunk", async () => {
+    const { client } = fixture;
+    const path = join(fixture.root, "agent-write.txt");
+    await writeFile(path, "before\n");
+    const { version } = await client.approval.getMode();
+    await client.approval.setMode({ mode: "safe", version });
+    const workspaceId = await fixture.resolveWorkspaceId(fixture.root);
+    const session = await client.sessions.create({ workspaceId });
+    const sessionId = asSessionId(session.card.session.id);
+    const started = await client.runs.start({
+      target: await fixture.startTarget(sessionId),
+      input: [{ kind: "text", text: "E2E_FILE_WRITE revise the proposal." }],
+    });
+    const set = await waitingSet(client, started);
+    const approval = onlyApproval(set);
+    expect(approval.options.proposal.tool.name).toBe("apply_patch");
+    const patch = "--- a/agent-write.txt\n+++ b/agent-write.txt\n@@ -1 +1 @@\n-before\n+reviewed\n";
+    const { preview } = await client.requests.preview({
+      ...sessionKey(started),
+      condition: set.condition,
+      requestId: approval.id,
+      decision: "allow",
+      arguments: { patch },
+    });
+    await client.runs.respond(
+      response(set, { requestId: approval.id, decision: "allow", preview }),
+    );
+    await expect(awaitRun(client, started)).resolves.toMatchObject({
+      outcome: { kind: "completed" },
+    });
+    expect(await readFile(path, "utf8")).toBe("reviewed\n");
+
+    const archive = await readArchive(client, sessionId);
+    const body = archive.items.find((item) => item.id === approval.itemId)?.body;
+    if (body?.type !== "tool") throw new Error("missing archived file edit");
+    expect(body.editedArguments).toEqual({ patch });
+    body.editedArguments = body.arguments;
+    await expect(reviewRestore(client, workspaceId, archive)).rejects.toMatchObject({
+      data: { code: "archive_invalid" },
+    });
+    // An archive can carry the revision on the invocation alone.
+    delete body.editedArguments;
+    await restoreArchive(client, workspaceId, archive);
+
+    await fixture.stopRuntimeProcess();
+    await writeFile(path, "later\n");
+    await fixture.startRuntimeProcess();
+    const web = openWebSession(fixture.client, sessionId);
+    try {
+      expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
+      const view = web.agent.dependencies.view.getCurrentView();
+      const tool = view.toolCalls[approval.itemId]!;
+      expect(tool.args).toContain("+after");
+      expect(settledApproval(tool)).toBe("edited");
+      const changes = changesByMessage(buildTranscriptRows(view), fixture.root);
+      expect([...changes.values()].flat()).toMatchObject([
+        {
+          path: "agent-write.txt",
+          revised: true,
+          patches: [{ patch: expect.stringContaining("+reviewed") }],
+        },
+      ]);
+    } finally {
+      web.dispose();
+    }
   }, 30_000);
 });
 

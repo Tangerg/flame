@@ -108,6 +108,12 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		body.Title, body.Target = inv.Title, new(callTarget(stored))
 		if _, rejected := inv.Input.Rejected(); !rejected {
 			body.Arguments = jsontext.Value(inv.Input.Arguments().Canonical())
+			// The receipt names files and counts changes but cannot reconstruct the reviewed lines.
+			if stored.Approval != nil && inv.Tool.Ref.IsFileEdit() {
+				if edited := stored.Approval.EditedArguments(); edited != nil {
+					body.EditedArguments = jsontext.Value(edited.Canonical())
+				}
+			}
 		}
 		body.ChildIDs = []string{}
 		if p.children {
@@ -186,6 +192,8 @@ func itemEvidenceDigest(item protocol.Item) (string, error) {
 	case protocol.BodyMessage:
 		body.Blocks, body.Phase = blocks(b.Blocks), b.Phase
 	case protocol.BodyTool:
+		// Resolution already binds the reviewed proposal by digest. Showing
+		// its edited arguments must leave existing feedback attached.
 		body.Tool, body.Arguments, body.Resolution = b.Tool, b.Arguments, b.Resolution
 		body.Result, body.Structured, body.ResultRef = blocks(b.Result), b.Structured, stable(b.ResultRef)
 		body.Problem = b.Problem

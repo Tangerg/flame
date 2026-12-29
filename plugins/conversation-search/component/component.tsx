@@ -5,7 +5,13 @@ import {
   type SessionComponentProps,
   type TranscriptSearchInput,
 } from "@flame/component-sdk";
-import { FindBar, isConcealed, useFindBar } from "@flame/ui";
+import {
+  FindBar,
+  isConcealed,
+  readingRangeLayout,
+  useFindBar,
+  type ReadingRangePosition,
+} from "@flame/ui";
 import {
   useEffect,
   useEffectEvent,
@@ -71,11 +77,18 @@ function Search({
     bar: { ref: barRef },
   } = finder;
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH);
+  const currentRange = search.matches[search.activeIndex]?.range;
+  const readingWitness = useRef<{
+    position?: ReadingRangePosition;
+    frame: number[];
+  }>({ frame: [] });
   useLayoutEffect(
-    () => (open ? requestComplete() : undefined),
+    () =>
+      open
+        ? requestComplete(() => !!readingWitness.current.position)
+        : undefined,
     [open, requestComplete],
   );
-  const readingWitness = useRef({ visible: false, frame: [] as number[] });
 
   const requestOpen = useEffectEvent((initial?: ClientCommandInput) => {
     if (isConcealed(scrollport)) return;
@@ -142,14 +155,14 @@ function Search({
       reader.isDiagramText,
     );
     const range = matches[activeIndex]?.range;
-    const frame = range ? readingFrame(range, root) : [];
+    const layout = range && readingRangeLayout(range, root);
+    const frame = layout?.frame() ?? [];
     // Host geometry publication also refreshes ranges; keep a pending reflow's visible witness.
     if (retained < 0 || sameFrame(readingWitness.current.frame, frame)) {
       readingWitness.current = {
-        visible:
-          !!range &&
-          !!barRef.current?.contains(document.activeElement) &&
-          isReadable(range, root),
+        position: layout?.visiblePosition(
+          retained >= 0 ? readingWitness.current.position : undefined,
+        ),
         frame,
       };
     }
@@ -164,69 +177,56 @@ function Search({
     return stop;
   }, [observing, reader]);
 
-  const currentRange = search.matches[search.activeIndex]?.range;
-
   useEffect(() => {
     const bar = barRef.current;
     const scroller = scrollport;
     if (!open || !currentRange || !bar) return;
     if (reader.indexOf(currentRange.startContainer) === undefined) return;
     const document = bar.ownerDocument;
+    const layout = readingRangeLayout(currentRange, scroller);
     let live = true;
     const onResize = () => {
       if (!live) return;
-      const frame = readingFrame(currentRange, scroller);
-      if (!bar.contains(document.activeElement))
-        readingWitness.current.visible = false;
-      if (readingWitness.current.visible)
-        reader.hold(currentRange.startContainer);
+      const frame = layout.frame();
+      // The observer's initial delivery must not cancel an explicit Find jump.
       if (sameFrame(readingWitness.current.frame, frame)) return;
-      if (readingWitness.current.visible)
-        revealMatch(reader, currentRange, "reflow", false);
-      readingWitness.current.frame = readingFrame(currentRange, scroller);
+      // A keyboard toggle can move focus into the Dock. Preserve a visible
+      // hit through layout, but only hold the transcript while Find owns focus.
+      const { position } = readingWitness.current;
+      if (position) {
+        if (bar.contains(document.activeElement))
+          reader.hold(currentRange.startContainer);
+        revealMatch(reader, currentRange, position, false);
+      }
+      readingWitness.current.frame = layout.frame();
     };
     const onScroll = () => {
-      // Native reflow can deliver a clamped scroll before ResizeObserver; that is not reading.
-      if (
-        !live ||
-        !sameFrame(
-          readingWitness.current.frame,
-          readingFrame(currentRange, scroller),
-        )
-      )
-        return;
-      readingWitness.current.visible =
-        bar.contains(document.activeElement) &&
-        isReadable(currentRange, scroller);
-    };
-    const onFocus = () => {
-      if (live)
-        readingWitness.current.visible =
-          bar.contains(document.activeElement) &&
-          isReadable(currentRange, scroller);
+      // A resize can clamp the scroll position before ResizeObserver runs.
+      if (live && sameFrame(readingWitness.current.frame, layout.frame()))
+        readingWitness.current.position = layout.visiblePosition(
+          readingWitness.current.position,
+        );
     };
     const observer = new ResizeObserver(onResize);
+    if (layout.table) observer.observe(layout.table);
     if (scroller.firstElementChild)
       observer.observe(scroller.firstElementChild);
-    const clips = clippingAncestors(currentRange, scroller);
-    for (const element of clips) {
+    for (const element of layout.clips) {
       observer.observe(element);
       // An inner reader's scroll event does not cross its shadow boundary.
       element.addEventListener("scroll", onScroll, { passive: true });
     }
-    document.addEventListener("focusin", onFocus);
     return () => {
       live = false;
       observer.disconnect();
-      for (const element of clips)
+      for (const element of layout.clips)
         element.removeEventListener("scroll", onScroll);
-      document.removeEventListener("focusin", onFocus);
     };
   }, [open, currentRange, reader, scrollport]);
 
   const close = () => {
     highlights.clear();
-    readingWitness.current = { visible: false, frame: [] };
+    readingWitness.current = { frame: [] };
     setSearch(EMPTY_SEARCH);
     finder.close();
   };
@@ -234,9 +234,10 @@ function Search({
   const present = (range: Range | undefined) => {
     if (range)
       revealMatch(reader, range, "explicit", reader.prefersAnimatedReveal());
+    const layout = range && readingRangeLayout(range, scrollport);
     readingWitness.current = {
-      visible: !!range && isReadable(range, scrollport),
-      frame: range ? readingFrame(range, scrollport) : [],
+      position: layout?.visiblePosition(),
+      frame: layout?.frame() ?? [],
     };
   };
 
@@ -254,6 +255,18 @@ function Search({
   const move = (delta: number) => {
     const { matches, activeIndex } = search;
     if (matches.length === 0) return;
+    // Wrapping the composer can shift the viewport center within the same
+    // line. Stepping to that same hit should leave the page still.
+    if (
+      matches.length === 1 &&
+      currentRange &&
+      readingWitness.current.position
+    ) {
+      const hit = currentRange.getBoundingClientRect();
+      const center =
+        scrollport.getBoundingClientRect().top + scrollport.clientHeight / 2;
+      if (hit.top <= center && hit.bottom >= center) return;
+    }
     const nextIndex = (activeIndex + delta + matches.length) % matches.length;
     setSearch({ ...search, activeIndex: nextIndex });
     highlights.paint(
@@ -291,100 +304,6 @@ function Search({
   );
 }
 
-type Edges = { left: number; right: number; top: number; bottom: number };
-
-const CLIPPING_OVERFLOW = new Set(["auto", "scroll", "hidden", "clip"]);
-
-function composedParent(node: Node): Element | null {
-  if ((node instanceof Element || node instanceof Text) && node.assignedSlot)
-    return node.assignedSlot;
-  const parent = node.parentNode;
-  return parent instanceof ShadowRoot ? parent.host : node.parentElement;
-}
-
-// Innermost first, ending with the reader's own scrollport.
-function clippingAncestors(range: Range, scroller: HTMLElement): Element[] {
-  const clips: Element[] = [];
-  for (
-    let at = composedParent(range.startContainer);
-    at;
-    at = composedParent(at)
-  ) {
-    if (at === scroller) {
-      clips.push(at);
-      break;
-    }
-    const style = getComputedStyle(at);
-    if (
-      CLIPPING_OVERFLOW.has(style.overflowX) ||
-      CLIPPING_OVERFLOW.has(style.overflowY)
-    ) {
-      clips.push(at);
-    }
-  }
-  return clips;
-}
-
-function clipEdges(element: Element): Edges {
-  const box = element.getBoundingClientRect();
-  const style = getComputedStyle(element);
-  const left = box.left + element.clientLeft;
-  const top = box.top + element.clientTop;
-  return {
-    left: left + (parseFloat(style.scrollPaddingLeft) || 0),
-    right:
-      left + element.clientWidth - (parseFloat(style.scrollPaddingRight) || 0),
-    top: top + (parseFloat(style.scrollPaddingTop) || 0),
-    bottom:
-      top + element.clientHeight - (parseFloat(style.scrollPaddingBottom) || 0),
-  };
-}
-
-function rangeEdges(range: Range): Edges | null {
-  const boxes = [...range.getClientRects()].filter(
-    (box) => box.width > 0 && box.height > 0,
-  );
-  if (boxes.length === 0) return null;
-  return {
-    left: Math.min(...boxes.map((box) => box.left)),
-    right: Math.max(...boxes.map((box) => box.right)),
-    top: Math.min(...boxes.map((box) => box.top)),
-    bottom: Math.max(...boxes.map((box) => box.bottom)),
-  };
-}
-
-function isReadable(range: Range, scroller: HTMLElement): boolean {
-  const word = rangeEdges(range);
-  return (
-    !!word &&
-    clippingAncestors(range, scroller).every((element) => {
-      const clip = clipEdges(element);
-      return (
-        word.left >= clip.left - 0.5 &&
-        word.right <= clip.right + 0.5 &&
-        word.top >= clip.top - 0.5 &&
-        word.bottom <= clip.bottom + 0.5
-      );
-    })
-  );
-}
-
-function readingFrame(range: Range, scroller: HTMLElement): number[] {
-  return clippingAncestors(range, scroller).flatMap((element) => {
-    const box = element.getBoundingClientRect();
-    const clip = clipEdges(element);
-    // Relative clip edges stay unchanged when a reader deliberately scrolls its ancestors.
-    return [
-      box.width,
-      box.height,
-      clip.left - box.left,
-      clip.right - box.left,
-      clip.top - box.top,
-      clip.bottom - box.top,
-    ];
-  });
-}
-
 function sameFrame(previous: number[], next: number[]): boolean {
   return (
     previous.length === next.length &&
@@ -392,62 +311,23 @@ function sameFrame(previous: number[], next: number[]): boolean {
   );
 }
 
-function edgeDelta(
-  start: number,
-  end: number,
-  min: number,
-  max: number,
-): number {
-  if (start >= min - 0.5 && end <= max + 0.5) return 0;
-  return start < min || end - start > max - min
-    ? Math.floor(start - min)
-    : Math.ceil(end - max);
-}
-
-// Scrolls each clipping reader inside the row until the match is visible;
-// false when the match has no layout to reveal.
-function revealWithinRow(
-  range: Range,
-  scroller: HTMLElement,
-  reason: "explicit" | "reflow",
-  expandFold: TranscriptSearchInput["expandFold"],
-): boolean {
-  for (const element of clippingAncestors(range, scroller)) {
-    if (element === scroller) break;
-    if (
-      element instanceof HTMLElement &&
-      expandFold(element, reason === "explicit" ? range : undefined)
-    )
-      continue;
-    const word = rangeEdges(range);
-    if (!word) return false;
-    const clip = clipEdges(element);
-    const left = edgeDelta(word.left, word.right, clip.left, clip.right);
-    const top = edgeDelta(word.top, word.bottom, clip.top, clip.bottom);
-    if (left === 0 && top === 0) continue;
-    element.scrollTo({
-      left: element.scrollLeft + left,
-      top: element.scrollTop + top,
-      behavior: "instant",
-    });
-  }
-  return true;
-}
-
 // The plugin reveals nested text. The transcript alone moves its outer scrollport.
 function revealMatch(
   reader: TranscriptSearchInput,
   range: Range,
-  reason: "explicit" | "reflow",
+  reason: "explicit" | ReadingRangePosition,
   animated: boolean,
 ): void {
   if (reader.indexOf(range.startContainer) === undefined) return;
-  if (!revealWithinRow(range, reader.scrollport, reason, reader.expandFold))
-    return;
-  const word = rangeEdges(range);
-  if (word)
-    reader.reveal(range.startContainer, word, {
-      center: reason === "explicit",
-      animated,
-    });
+  const word = readingRangeLayout(range, reader.scrollport).reveal(
+    (element, words) =>
+      reader.expandFold(element, reason === "explicit" ? words : undefined),
+    reason === "explicit" ? "center" : reason,
+  );
+  if (!word) return;
+  reader.reveal(range.startContainer, word, {
+    center: reason === "explicit",
+    animated,
+    targetY: reason === "explicit" ? undefined : reason.centerY,
+  });
 }

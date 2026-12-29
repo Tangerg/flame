@@ -12,7 +12,7 @@ import { selectionDurationMs } from "./selection-motion";
 import { color, space, type as typeStep } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { Icon } from "./font-scale";
-import type { ImageSource, ImageViewportLabels } from "./image-viewport";
+import type { ImageSource, ImageViewportLabels } from "./image-view";
 
 const styles = stylex.create({
   pan: { cursor: { default: "grab", ":active": "grabbing" } },

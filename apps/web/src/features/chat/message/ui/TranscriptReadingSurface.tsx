@@ -3,6 +3,7 @@ import { readingRow, readingViewport, type ReadingListHandle } from "@flame/ui";
 
 interface Props extends ComponentPropsWithoutRef<"div"> {
   reader: ReadingListHandle | null;
+  hasSearchAnchor?: () => boolean;
   containerRef?: Ref<HTMLDivElement>;
   visible: boolean;
   fullWidth: boolean;
@@ -30,7 +31,7 @@ function captureAnchor(reader: ReadingListHandle, viewport: HTMLElement): Readin
   // Anchor the first readable line, outside the transcript's fading edge.
   const start = view.top + (parseFloat(getComputedStyle(viewport).scrollPaddingTop) || 0);
   const blocks = viewport.querySelectorAll<HTMLElement>(
-    ".md :is(p,h1,h2,h3,h4,h5,h6,li,pre,figure,table)",
+    ".md :is(p,h1,h2,h3,h4,h5,h6,li,pre,figure,table,[data-reading-scroll]):not([data-reading-scroll] *)",
   );
   for (const node of blocks) {
     const bounds = node.getBoundingClientRect();
@@ -44,7 +45,9 @@ function captureAnchor(reader: ReadingListHandle, viewport: HTMLElement): Readin
 
     let top = Math.max(bounds.top, start);
     let line: BlockAnchor["line"] = null;
-    if (bounds.top < start) {
+    // A table above the reading line can extend through the rest of a turn
+    // behind its clip. Its own reader keeps the row, the transcript keeps the frame.
+    if (bounds.top < start && !node.hasAttribute("data-reading-scroll")) {
       const caret = node.ownerDocument.caretRangeFromPoint?.(
         Math.max(bounds.left, view.left) + 2,
         Math.min(bounds.bottom - 1, start + 3),
@@ -164,7 +167,10 @@ export class TranscriptReadingSurface extends Component<
       !previous.visible ||
       !reader ||
       reader !== previous.reader ||
-      fullWidth === previous.fullWidth
+      fullWidth === previous.fullWidth ||
+      // Find already anchors its visible hit. Moving the top paragraph
+      // as well would override it when earlier rows finish wrapping.
+      this.props.hasSearchAnchor?.()
     )
       return null;
     const viewport = readingViewport(reader);
@@ -281,6 +287,7 @@ export class TranscriptReadingSurface extends Component<
   override render() {
     const {
       reader: _reader,
+      hasSearchAnchor: _hasSearchAnchor,
       visible: _visible,
       fullWidth: _fullWidth,
       containerRef,

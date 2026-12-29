@@ -4,15 +4,16 @@ import rehypeKatex from "rehype-katex";
 import /* @flame-lazy:math-styles */ "katex/dist/katex.min.css";
 import { remarkSyntax } from "./remarkSyntax";
 import { remarkTableColumns } from "./remarkTableColumns";
+import { remarkDataTables } from "./remarkDataTables";
 import { MarkdownStream, markdownComponents, type AssistantMarkdown } from "./markdownComponents";
 import { rehypeAssistantFences, rehypeStreamText, streamingMarkdown } from "./streamMarkdown";
 import type { RevealedText } from "@/ui/atoms/stream-reveal";
 import type { PluggableList } from "unified";
-import { MARKDOWN_COPY_ROOT } from "./markdownSelectionCopy";
+import { ReplyWait } from "../ReplyWait";
+import { MarkdownProse } from "./MarkdownProse";
 import { rehypeFileRefs } from "./rehypeFileRefs";
 import { isInlineImage } from "@/lib/inlineImage";
 import {
-  isHanText,
   isMarkdownFragment,
   rehypeFootnoteLabels,
   rehypeTypesetting,
@@ -54,18 +55,18 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
     return plugins;
   }, [footnotePrefix, first, text, hasFences]);
 
+  // A table header or a fence may arrive well before anything we can draw.
+  if (pending && render && text && !markdown.trim()) return <ReplyWait waiting />;
   return (
-    <div
-      {...MARKDOWN_COPY_ROOT}
-      className="md"
-      data-prose=""
-      data-han={isHanText(text) ? "" : undefined}
-      dir="auto"
-      aria-busy={pending || undefined}
-    >
+    <MarkdownProse text={text} pending={pending}>
       <MarkdownStream value={{ view: { text, arrivals }, codeStart, render }}>
         <ReactMarkdown
-          remarkPlugins={[[remarkTableColumns, { pending }], ...remarkSyntax, remarkCallouts]}
+          remarkPlugins={[
+            [remarkTableColumns, { pending }],
+            ...remarkSyntax,
+            [remarkDataTables, render ? { pending } : false],
+            remarkCallouts,
+          ]}
           remarkRehypeOptions={{
             clobberPrefix: footnotePrefix,
             footnoteLabel: t("message.markdown.footnotes"),
@@ -81,6 +82,6 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
           {markdown}
         </ReactMarkdown>
       </MarkdownStream>
-    </div>
+    </MarkdownProse>
   );
 });

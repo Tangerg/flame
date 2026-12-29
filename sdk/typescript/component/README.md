@@ -133,6 +133,10 @@ operations. `PluginComponentProps` defaults to the workbench context for
 client and installation components. A component never receives the host's
 transport or permission to manage its installation.
 
+For a captured built-in file edit, read `toolResult.editedArgs` when present
+to display the approved version. `toolResult.args` preserves the proposal.
+Read the result and status to find out what was applied.
+
 Workspace declarations list distinct `resources`. Use
 `WorkspaceComponentProps<"changes">` for a diff viewer. Compose independent
 resources for a wider workflow. For example, a task view can use
@@ -198,6 +202,12 @@ through `context.interaction`. Use `context.message` for the original message.
   For continuous pointer movement, use `navigation.reveal(id, { instant: true })`
   to keep the transcript under the pointer. Leave ordinary jumps to the Host.
   The Host hides the margin when the conversation narrows.
+- A transcript search calls `requestComplete` while open and releases it on
+  close. If the search keeps a visible hit in place during reflow, pass a
+  predicate reporting when it does so. The Host then leaves that passage
+  to the search. Give `reveal` the bounds of the passage that should fit
+  and the `centerY` of the matched words, in client coordinates. Use
+  `center` for an explicit jump or `targetY` to retain a position on resize.
 - Start I/O inside `context.track(signal => ...)`. Honor cancellation and
   return the whole promise. `context.signal` ends local observation when
   the mount retires. Runtime still owns previously accepted commands.
@@ -340,7 +350,10 @@ refusal can invalidate the confirmation before the updated list arrives.
   submit or recover. Never submit a second input for an unknown receipt.
 - Client effects register commands, composer hints, text-selection actions
   and Session reviews through the context. Return the unregister functions
-  on cleanup. `subscribeRootRunSettlements` observes settled Runs.
+  on cleanup. Commands receive the Session ID at dispatch or, on the new
+  Session page, the selected `draftWorkspaceId` if there is one. Use that
+  target even if the user navigates while choosing a file.
+  `subscribeRootRunSettlements` observes settled Runs.
   `notifications` owns system authorization and delivery.
 
 ## Compose installed components

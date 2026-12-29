@@ -1,11 +1,19 @@
+import { PanelRight } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
+import { useState, type ReactNode, type RefCallback } from "react";
 import { Button } from "./button";
+import { ButtonPrimitive } from "./button-primitive";
 import { CARD_SURFACE } from "./control-surface";
+import { DiffFileTooltip } from "./diff-files";
 import { DiffStat } from "./diff-stat";
-import { FileRow, type FileSummary } from "./file-row";
+import { Disclosure } from "./disclosure";
+import { FileLabel, FileRow, fileRow, type FileSummary } from "./file-row";
+import { Icon } from "./font-scale";
 import { useHeadingTag } from "./heading-level";
-import { useMoreRows } from "./more-rows";
-import { color, space, type, weight } from "./tokens.stylex";
+import { useNewRowFocus } from "./more-rows";
+import { color, motion, space, type, weight } from "./tokens.stylex";
+import { Tooltip } from "./tooltip";
+import { vocab } from "./vocabulary";
 
 const SHOWN = 4;
 
@@ -36,18 +44,107 @@ const styles = stylex.create({
     marginInlineEnd: `calc(-1 * ${space.s1})`,
   },
   files: { margin: 0, padding: 0, listStyle: "none" },
+  caret: {
+    marginInlineStart: 0,
+    width: "var(--icon-md)",
+    height: "var(--icon-md)",
+  },
+  heading: {
+    display: "flex",
+    alignItems: "center",
+    minWidth: 0,
+    "--show-file-action": {
+      "@media (hover: hover)": { ":not(:hover, :has(:focus-visible))": 0 },
+    },
+  },
+  name: { flex: 1, minWidth: 0 },
+  open: {
+    opacity: "var(--show-file-action, 1)",
+    transitionProperty: "opacity",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
+  },
+  pending: { visibility: "hidden" },
 });
 
-export interface ChangedFile extends FileSummary {
-  onOpen?(origin: HTMLButtonElement): void;
+interface FileAction {
+  label: string;
+  pending?: boolean;
+  onOpen(origin: HTMLButtonElement): void;
 }
+
+export type ChangedFile = FileSummary &
+  (
+    | { onOpen?: FileAction["onOpen"]; preview?: never }
+    | {
+        onOpen?: never;
+        preview: {
+          content: ReactNode;
+          defaultOpen?: boolean;
+          action?: FileAction;
+        };
+      }
+  );
 
 export interface FileChangesProps {
   files: readonly ChangedFile[];
   title: string;
   totals?: { added: number; removed: number };
   moreLabel(count: number): string;
-  review?: { label: string; onOpen(origin: HTMLButtonElement): void };
+  lessLabel?: string;
+  review?: FileAction;
+}
+
+function ChangeRow({
+  file,
+  ref,
+}: {
+  file: ChangedFile;
+  ref?: RefCallback<HTMLElement>;
+}) {
+  const { preview } = file;
+  if (!preview) return <FileRow ref={ref} file={file} onOpen={file.onOpen} />;
+  const { action } = preview;
+  return (
+    <Disclosure defaultOpen={preview.defaultOpen}>
+      <div {...stylex.props(styles.heading)}>
+        <Disclosure.Heading className={stylex.props(styles.name).className}>
+          <DiffFileTooltip file={file}>
+            <Disclosure.Trigger
+              ref={ref}
+              render={<ButtonPrimitive />}
+              type="button"
+              data-focus-inset=""
+              className={
+                stylex.props(fileRow.row, fileRow.action, type.uiMd).className
+              }
+            >
+              <FileLabel file={file} />
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </DiffFileTooltip>
+        </Disclosure.Heading>
+        {action && (
+          <Tooltip.Button
+            aria-label={action.label}
+            aria-description={file.path}
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            disabled={action.pending}
+            className={
+              stylex.props(styles.open, action.pending && styles.pending)
+                .className
+            }
+            onClick={({ currentTarget }) => action.onOpen(currentTarget)}
+          >
+            <Icon glyph={PanelRight} size="sm" />
+          </Tooltip.Button>
+        )}
+      </div>
+      <Disclosure.Content>{preview.content}</Disclosure.Content>
+    </Disclosure>
+  );
 }
 
 export function FileChanges({
@@ -55,15 +152,24 @@ export function FileChanges({
   title,
   totals,
   moreLabel,
+  lessLabel,
   review,
 }: FileChangesProps) {
   const Tag = useHeadingTag();
-  const { rows, refFor, more } = useMoreRows(files, {
-    initial: files.length === SHOWN + 1 ? files.length : SHOWN,
-    label: moreLabel,
-  });
+  const [expanded, setExpanded] = useState(false);
+  const remaining = files.length - SHOWN;
+  const refFor = useNewRowFocus(files, expanded ? SHOWN : undefined);
 
   if (!files.length) return null;
+  const list = (items: readonly ChangedFile[]) => (
+    <ul role="list" aria-label={title} {...stylex.props(styles.files)}>
+      {items.map((file) => (
+        <li key={file.path}>
+          <ChangeRow ref={refFor(file)} file={file} />
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div
       data-slot="file-changes"
@@ -77,7 +183,11 @@ export function FileChanges({
             <Button
               variant="ghost"
               size="sm"
-              className={stylex.props(styles.review).className}
+              disabled={review.pending}
+              className={
+                stylex.props(styles.review, review.pending && styles.pending)
+                  .className
+              }
               onClick={({ currentTarget }) => review.onOpen(currentTarget)}
             >
               {review.label}
@@ -85,14 +195,33 @@ export function FileChanges({
           )}
         </div>
       )}
-      <ul role="list" aria-label={title} {...stylex.props(styles.files)}>
-        {rows.map((file) => (
-          <li key={file.path}>
-            <FileRow ref={refFor(file)} file={file} onOpen={file.onOpen} />
-          </li>
-        ))}
-      </ul>
-      {more}
+      {list(remaining > 1 ? files.slice(0, SHOWN) : files)}
+      {remaining > 1 && (
+        <Disclosure open={expanded} onOpenChange={setExpanded}>
+          <Disclosure.Content>{list(files.slice(SHOWN))}</Disclosure.Content>
+          {(!expanded || lessLabel) && (
+            <Disclosure.Heading>
+              <Disclosure.Trigger
+                render={<ButtonPrimitive />}
+                data-focus-inset=""
+                className={
+                  stylex.props(
+                    fileRow.row,
+                    fileRow.action,
+                    type.uiMd,
+                    vocab.muted,
+                  ).className
+                }
+              >
+                <Disclosure.Indicator
+                  className={stylex.props(styles.caret).className}
+                />
+                {expanded ? lessLabel : moreLabel(remaining)}
+              </Disclosure.Trigger>
+            </Disclosure.Heading>
+          )}
+        </Disclosure>
+      )}
     </div>
   );
 }

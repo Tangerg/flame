@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { ButtonPrimitive } from "./button-primitive";
 import { ImageNotice } from "./image-notice";
-import { type ImageSource } from "./image-viewport";
+import type { ImageSource } from "./image-view";
 import { ImagePreview, type ImagePreviewLabels } from "./image-preview";
 
 export interface EvidenceImageLabels extends ImagePreviewLabels {

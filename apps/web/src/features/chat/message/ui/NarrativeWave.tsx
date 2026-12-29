@@ -8,7 +8,11 @@ import {
   waveToolCalls,
 } from "@/features/agent/public/messagePresentation";
 import { iconGlyph } from "@/ui/icons/index";
-import { ToolGroupRows, ToolStatusMarks } from "@/features/chat/public/tools/rendering";
+import {
+  foldedApprovals,
+  ToolGroupRows,
+  ToolStatusMarks,
+} from "@/features/chat/public/tools/rendering";
 import { useT } from "@/lib/i18n/index";
 import { ActivityGroup, vocab } from "@flame/ui";
 import { type TurnFacts } from "@/features/agent/public/conversation";
@@ -38,10 +42,12 @@ export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Prop
   const revealing =
     ctx.quoteToolId !== undefined && tools.some((tool) => tool.id === ctx.quoteToolId);
   const failed = failedDelegations(tools);
+  const summary = summarizeActivity(t, tools);
   return (
     <ActivityGroup
       icon={iconGlyph(toolGroupIconFor(tools))}
-      label={summarizeActivity(t, tools)}
+      label={summary}
+      closedProps={foldedApprovals(tools, summary)}
       autoOpen={showActivitySteps}
       reveal={revealing}
       status={

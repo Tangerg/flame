@@ -1,12 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 import { Activity, type ReactNode } from "react";
 import type { Proposal, Risk } from "@flame/runtime-client/wire";
-import { isJSONObject, prettyJSON } from "@frame/sdk/json";
+import { equalJSON, isJSONObject, prettyJSON } from "@frame/sdk/json";
 import { approvalHeadline, builtinToolName } from "@/features/agent/public/messagePresentation";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
 import { useToolSource } from "@/features/plugins/public/tools";
 import { BUILTIN_TOOLS } from "@/foundation/protocolValues.generated";
 import { isMessageKey, useT, type Translate } from "@/lib/i18n/index";
+import {
+  InspectorSection,
+  originalFileProposal,
+  readReplacement,
+  changeLabels,
+} from "@/features/chat/public/tools/rendering";
 import { Icon } from "@/ui/index";
 import { useStepResize } from "@/ui/atoms/use-step-resize";
 import { Disclosure, LiteralBlock, LiteralChange, vocab } from "@flame/ui";
@@ -19,6 +25,8 @@ const styles = stylex.create({
   head: { flexWrap: "wrap", justifyContent: "space-between" },
   wrap: { flexWrap: "wrap", overflowWrap: "anywhere", rowGap: space.s1 },
   timing: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
+  comparison: { "--literal-max-height": "27dvh" },
+  revised: { marginBlockStart: space.s2_5 },
   editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
@@ -73,23 +81,12 @@ export function ApprovalProposal({
     preview && command && typeof submitted?.command === "string" && submitted.command !== command
       ? submitted.command
       : undefined;
-  const changeLabels = {
-    original: t("approval.edit.before"),
-    revised: t("approval.edit.after"),
-    empty: t("approval.edit.empty"),
-  };
   const oldPurpose = previousCommand && args.description === submitted?.description;
   const patch =
     builtin === "apply_patch" && typeof args.patch === "string" ? args.patch : undefined;
-  const replacement =
-    builtin === "edit" &&
-    path &&
-    typeof args.old_string === "string" &&
-    args.old_string &&
-    typeof args.new_string === "string" &&
-    (args.replace_all === undefined || typeof args.replace_all === "boolean")
-      ? { before: args.old_string, after: args.new_string, all: args.replace_all === true }
-      : undefined;
+  const previous =
+    preview && !equalJSON(submitted, args) && originalFileProposal(builtin, submitted, t);
+  const replacement = builtin === "edit" && path ? readReplacement(args) : undefined;
   const remaining = shell?.remaining ?? { ...args };
   if (path) delete remaining.path;
   if (patch) delete remaining.patch;
@@ -153,7 +150,7 @@ export function ApprovalProposal({
           </span>
         </div>
       </div>
-      <div ref={body} {...stylex.props(ms.cardBody)}>
+      <div ref={body} {...stylex.props(ms.cardBody, previous && styles.comparison)}>
         {origin && (
           <bdi dir="ltr" {...stylex.props(vocab.wrapText, typeStep.uiSm, vocab.muted)}>
             {origin}
@@ -168,9 +165,20 @@ export function ApprovalProposal({
             {target}
           </bdi>
         )}
+        {previous && (
+          <InspectorSection
+            label={t("approval.args.original")}
+            collapsedLabel={t("approval.args.showOriginal")}
+          >
+            {previous}
+            <div {...stylex.props(styles.revised, typeStep.uiSm, vocab.muted)}>
+              {t("approval.args.revised")}
+            </div>
+          </InspectorSection>
+        )}
         {replacement && step !== "json" && (
           <LiteralChange
-            labels={changeLabels}
+            labels={changeLabels(t)}
             original={replacement.before}
             revised={step === "new_string" ? undefined : replacement.after}
           />
@@ -187,7 +195,11 @@ export function ApprovalProposal({
               </p>
             )}
             {command && previousCommand ? (
-              <LiteralChange labels={changeLabels} original={previousCommand} revised={command} />
+              <LiteralChange
+                labels={changeLabels(t)}
+                original={previousCommand}
+                revised={command}
+              />
             ) : (
               command && <LiteralBlock label={t("approval.args.command")} text={command} />
             )}
@@ -198,7 +210,7 @@ export function ApprovalProposal({
                 ))}
               </div>
             )}
-            {patch && <LiteralBlock label={t("approval.args.patch")} text={patch} wrap={false} />}
+            {patch && <LiteralBlock diff text={patch} label={t("approval.args.patch")} />}
             {extra !== undefined &&
               (command || patch || replacement ? (
                 <Disclosure defaultOpen summary={t("approval.args.additional")}>

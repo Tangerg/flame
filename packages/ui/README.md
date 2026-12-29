@@ -66,6 +66,9 @@ projects, the wording of a `search`. Its trigger shows up to two lines and
 the open list shows the entire option name. A long list opens with a search field
 above it, which also finds an option by its `keywords`. An option that is known
 by its looks brings a `preview`, or the `fontFamily` its name is set in.
+Choosing an option or pressing Escape returns focus to the trigger as the
+list begins to close. The next shortcut works during the fade. Focus moved
+to another control, including another open list, stays there.
 
 A `SuggestField` offers known values and accepts any text. Use a suggestion's
 `content` to format its value inside the list. A `TimeField` offers half hours.
@@ -163,7 +166,7 @@ promise settles.
 | Browse folders and reopen a file                     | `FileTree` from `@flame/ui/virtual-tree`                                                              | Directory pages, expanded folders, current path, file marks and open actions            |
 | Find a file by its name                              | `FileFilter` around the files it looks through                                                        | Query, results and what stands in for them                                              |
 | Open a page and navigate                             | `AddressBar` with an optional second opening action                                                   | Address policy, active page, history and page tools                                     |
-| Find text on a page                                  | `FindBar`, floating over the page's top corner                                                        | Matches, the one that is shown and where focus returns                                  |
+| Find text on a page                                  | `FindBar` in a toolbar or over the page's top corner                                                  | Matches, the one that is shown and where focus returns                                  |
 | Go somewhere or run something by its name            | `SearchOverlay`                                                                                       | Results for a query, what each does and what stands in for them                         |
 | Keep a change when the reader leaves a field         | `CommitField`                                                                                         | The last committed text, validation and applying the change                             |
 | Adjust a quantity                                    | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds        | Bounds, precision and names for the step buttons                                        |
@@ -426,8 +429,9 @@ while reconnecting. All messages are polite and describe their own action.
 For several recoveries, give `List` stable IDs and mark only the active
 action pending. A `Row` can hold related controls with their own semantics.
 Let `shown` fold it away. The tray takes focus when a focused row leaves
-and yields it to `finalFocus` or the enclosing region when empty. A custom
-row can use `onFocusExit` to return directly to its editor.
+and yields it to `finalFocus` or the enclosing region when empty. Use
+`onFocusExit` on an `Item` or `Row` to return directly to the editor
+when the focused notice closes.
 
 Pass `AsyncContent` an `undefined` value until the first read completes. An
 empty list is a result. Render its empty state in the child function. Keep
@@ -649,9 +653,17 @@ Home and End move between the files and lines in one tab stop. Opening a
 file goes to its first match. Return to the supplied button on close.
 
 Use `FileChanges` to summarize a finished change. Leave `totals` out when
-the counts are incomplete and omit a file's `onOpen` when there is no
-destination. The list reveals the first four files if at least two more
-would remain. For a full directory-aware picker use `DiffFileList`.
+the counts are incomplete. Use `onOpen` for a file destination or
+`preview.content` for an inline review. In the latter case, `preview.action`
+opens a separate destination and `preview.defaultOpen` starts the file
+expanded. Omit `onOpen` and `preview` for a read-only summary. Mark an
+action `pending` while resolving its destination to reserve its place
+without offering a different action there.
+
+The list shows four files first when at least two more would remain.
+Opening the remaining rows moves focus to the first of them. Supply
+`lessLabel` to let readers fold them again. Use `DiffFileList` for a full
+directory-aware picker.
 
 Use `FolderName` for the shortest suffix that distinguishes a location.
 Pass `workspaceLabels` the paths in the collection, then give each row
@@ -1001,6 +1013,8 @@ Use `ActivityGroup` when several steps share a summary. The group follows
 `autoOpen` until the reader toggles the group or focuses a step. Set `reveal`
 while locating a particular step. Its group stays open afterwards. A closed
 group keeps its opened steps and hides them from focus and assistive technology.
+Pass `closedProps` when the summary takes the place of a hidden step as a
+focus destination. The step regains that role when the group opens.
 Use `ActivityLink` for work with a separate view. Its `onOpen` receives the
 button that should regain focus when that view closes. `actionVisibility.shown`
 on a secondary control reveals it on hover, keyboard focus and touch.
@@ -1013,7 +1027,9 @@ destination. A match already above the fade keeps the fold closed.
 
 Compose `SentMessage.Bubble` and `SentMessage.Body` for rich messages. Keep
 attachments outside the body so they stay visible. Pass the active `editor`
-to the bubble for a full-width draft.
+to the bubble for a full-width draft. If a row can leave the render window,
+record each message's expansion in `onExpandedChange` and restore it with
+`defaultExpanded` when the row returns.
 
 Use `AttachmentChip` for a named file, link or excerpt. Pass its name as
 children and a short count or size as `detail` to keep that part visible.
@@ -1087,10 +1103,12 @@ click cannot apply its second click to the next question. Use `isPending` on the
 chosen answer or `pendingLabel` on the card for a shared progress indicator.
 
 Pass `disclosure` for a question that starts folded. Escape returns to its
-heading and keeps the draft. Its optional ref can `open()` the question from
-elsewhere. For several questions supply `progress` with a zero-based index and a
-different `questionId` per prompt. Use that ID to label the controls. Returning
-to a question focuses its choice or the first available field.
+heading and keeps the draft. Reopening the same question resumes editing at
+the caret or selection left in a text field. Its optional ref can `open()` the
+question from elsewhere. For several questions supply `progress` with a
+zero-based index and a different `questionId` per prompt. Use that ID to
+label the controls. Returning to a question focuses its choice or the
+first available field.
 
 ## Tables
 
@@ -1285,14 +1303,19 @@ input visible in a `CodeBlock` when it is the only evidence for approval.
 
 Use `LiteralBlock` for exact text without a code toolbar. Supply `copy` to
 offer the full text, including spaces and line breaks. Use `wrap={false}`
-when columns need to stay aligned. Only an overflowing block joins the tab
-order. Its label names the scrollable region.
+when columns need to stay aligned. For a unified patch, set `diff` to tint
+changed lines and keep file headers, context and line endings intact.
+Patches default to unwrapped lines. Only an overflowing block joins the
+tab order. Its label names the scrollable region. Inside a focused reader,
+Select All selects that value. Copying a whole value keeps its final newline.
 
 Use `LiteralChange` for a proposed command or exact replacement. Give it
 the complete original and revised values. Omitting `revised` keeps only the
 original visible while an editor supplies the replacement. An empty string
 means deletion. Each value scrolls independently so the proposed text
-remains visible below a long original.
+remains visible below a long original. In a bounded comparison, set
+`--literal-max-height` on the parent to limit each block or pair of values.
+Short values take only the space they need.
 
 `TextDiff` computes a word comparison in the reader's locale. When most
 words on both sides change, it shows the two versions on separate lines. For code it
@@ -1368,6 +1391,11 @@ in place of such content stands in a `PanelCenter`.
 [ReadingList](src/reading-list.tsx) delegates virtualization, anchor correction
 and end following to Legend. Use its handle for navigation. Stable keys let
 the list retain selected rows and rows with focus, composition or open portals.
+While `renderAll` makes every row available to a search, keep the list
+mounted. Both directions of the switch preserve the visible row and its
+nested `ScrollFrame` positions, even when the search is reopened before
+the first measurement. Keep disclosure state that should
+survive virtualization with the owner of the rows.
 User scrolling releases automatic reveal. An expanded disclosure keeps
 its focused trigger and as much of its content as fits in view. A focused
 invalid field stays visible with its feedback when both fit.
@@ -1460,9 +1488,17 @@ layout leaves out unused link definitions, and comments where `html` is set, so
 show the source where somebody has to approve all of a text.
 
 Use `TableReader` for an authored table that can open at a larger scale.
-Supply native table sections once. Mark numeric cells with `data-numeric` to
-keep the figure and its unit together. The reader measures the visible body
-rows and carries the first visible row and trailing column into the preview.
+Supply native table sections once. The table fills the reading width.
+The actions share the last heading when there is room on either side of its
+label. Mark numeric cells with `data-numeric` to keep the figure and its
+unit together. Mark matching numeric headings too for evenly spaced series,
+such as hours. For a series with row labels, give the first column a heading
+so the reader can reserve its width. Mark phrases with `data-words` to
+give them room to wrap between numbers. A wide table can show whole columns
+beside a short row label. Left and Right move one column at a time. Tables
+with uneven columns, links or controls scroll freely. The reader measures
+the visible body rows and carries the first visible row and trailing column
+into the preview.
 Pass the original text to `copy.material`. A custom `copy.write` receives that
 text and the rendered table HTML. Wrap the preview with `renderPreview` when
 a link can move to another view. Pass its `origin` along and call `onOpen`
@@ -1505,6 +1541,9 @@ its line breaks and wraps to the reading measure. Supply children for an
 already formatted reply. Tab reaches the block when its contents overflow,
 and Select All on the block selects just its contents. Use `focusMode="always"`
 for a focus destination or a reply that should be selectable even when short.
+For formatted source, pass `source` with the content ref and its exact text.
+Select All then targets that element. Copy keeps the final newline even when
+the browser drops it from the visible selection.
 
 Use `ScrollRegion` to keep a wide formula or a row of controls within the
 page. Set `focusMode="overflow"` to skip it in the tab order while it fits.
@@ -1514,6 +1553,23 @@ The region keeps a focused child in view as the window changes size.
 Use `ScrollFrame` for independently scrolling code and tables. Its ref and
 focus props address the native viewport. Supply a `contentElement` when the
 measured content must keep its semantics, such as a table with a sticky header.
+For a pinned header, set `--frame-header-height` to its measured height.
+Pass the reading direction as `dir` when it differs from the interface.
+This keeps the scroll thumb and viewport moving in the same direction.
+Use [`readingRangeLayout`](src/reading-range.ts) to reveal a selection or
+search hit inside nested readers. It respects scroll padding and returns the
+passage bounds to the owner of the outer scrollport for final positioning.
+Inside a table it leaves room for a sticky row label beside the match.
+When following a match, observe the returned `table` as well as the
+clipping elements. Column widths can change after the viewport resizes.
+`centerY` follows the words even if a neighboring table cell wraps.
+`reveal` moves the minimum distance by default. Pass `"center"` for an
+explicit search jump or the result of `visiblePosition` to retain a
+visible hit within a table or code block through reflow. Give
+`visiblePosition` the previous position only while tracking the same hit.
+If the page reaches an edge before the hit can return to its height,
+the previous position remains the target. Scrolling within the page or
+its nested reader sets a new position.
 
 For a compact navigation strip, use `ScrollShadow` with `hideScrollBar` to
 fade only the edges with more items. Keep keyboard navigation and scroll the

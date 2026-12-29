@@ -217,7 +217,13 @@ export function createComposer(
       return (reference) => {
         if (disposed || source !== inputScope) return false;
         useComposerStore.getState().addReference(reference);
-        presentFocus(focus, "reference");
+        // Selecting the passage took the document selection out of the draft.
+        const restore = editor && access.captureEditorFocusReturn(editor.element);
+        presentFocus(() => {
+          if (editor && editor.element === editor.element.ownerDocument.activeElement) return;
+          if (restore) restore();
+          else focus();
+        }, "reference");
         return true;
       };
     },

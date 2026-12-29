@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import type { ReactNode, Ref } from "react";
-import { selectAllInReader } from "./reader-selection";
+import type { ReactNode, Ref, RefObject } from "react";
+import { copyReaderSelection, selectAllInReader } from "./reader-selection";
 import { RecordBody } from "./records";
 import { ScrollFrame } from "./scroll-frame";
 import { space } from "./tokens.stylex";
@@ -14,6 +14,8 @@ const styles = stylex.create({
 export interface ReadingBlockProps {
   label: string;
   children: ReactNode;
+  /** Preserve the original text when selecting a formatted source in full. */
+  source?: { content: RefObject<Element | null>; text: string };
   focusMode?: "overflow" | "always";
   ref?: Ref<HTMLDivElement>;
   styles?: stylex.StyleXArray<stylex.StyleXStyles | null | false>;
@@ -22,6 +24,7 @@ export interface ReadingBlockProps {
 export function ReadingBlock({
   label,
   children,
+  source,
   focusMode = "overflow",
   ref,
   styles: extra,
@@ -49,8 +52,16 @@ export function ReadingBlock({
           />
         );
       }}
+      onCopy={(event) => {
+        if (source?.content.current)
+          copyReaderSelection(event, source.text, source.content.current);
+      }}
       onKeyDown={(event) => {
-        if (event.target === event.currentTarget) selectAllInReader(event);
+        if (event.target === event.currentTarget)
+          selectAllInReader(
+            event,
+            source?.content.current ?? event.currentTarget,
+          );
       }}
     >
       {text ? <RecordBody>{children}</RecordBody> : children}

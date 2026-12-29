@@ -2,7 +2,7 @@ import { Hand, Maximize, X } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon } from "./font-scale";
-import type { ImageViewportLabels } from "./image-viewport";
+import type { ImageViewportLabels } from "./image-view";
 import { LightboxDialog } from "./lightbox-dialog";
 import { ToggleButton } from "./toggle-button";
 import { space } from "./tokens.stylex";

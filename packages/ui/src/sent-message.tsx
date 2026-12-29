@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import {
   type ReactNode,
   type Ref,
+  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -162,10 +163,14 @@ function MessageBody({
   children,
   labels,
   preview,
+  defaultExpanded = false,
+  onExpandedChange,
 }: {
   children: ReactNode;
   labels: FoldLabels;
   preview?: ReactNode;
+  defaultExpanded?: boolean;
+  onExpandedChange?(expanded: boolean): void;
 }) {
   const frameId = useId();
   const frame = useRef<FoldFrame>(null);
@@ -175,8 +180,15 @@ function MessageBody({
   const [long, setLong] = useState(false);
   const hasPreview = preview != null;
   const overflows = hasPreview || long;
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, updateExpanded] = useState(defaultExpanded);
   const wasExpanded = useRef(expanded);
+  const setExpanded = useCallback(
+    (next: boolean) => {
+      updateExpanded(next);
+      onExpandedChange?.(next);
+    },
+    [onExpandedChange],
+  );
 
   function toggleMessage() {
     const element = frame.current;
@@ -265,7 +277,7 @@ function MessageBody({
     return () => {
       delete element[revealFold];
     };
-  }, [expanded, overflows, hasPreview]);
+  }, [expanded, overflows, hasPreview, setExpanded]);
 
   const folded = !expanded;
   return (

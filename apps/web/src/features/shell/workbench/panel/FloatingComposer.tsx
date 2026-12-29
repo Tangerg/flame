@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { NoticeTray, handoffFocus } from "@flame/ui";
-import { useCallback, type ReactNode, type RefObject } from "react";
+import { useCallback, useRef, type ReactNode, type RefObject } from "react";
+import { retainDraftFocus } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { ClosedSessionRow } from "@/features/shell/workbench/panel/ClosedSessionRow";
@@ -8,9 +9,11 @@ import { ComposerEnvironment } from "@/features/shell/workbench/panel/ComposerEn
 import { ConnectionRow } from "@/features/shell/workbench/panel/ConnectionRow";
 import { SessionProblemRow } from "@/features/shell/workbench/panel/SessionProblemRow";
 import { UnknownOutcomesRow } from "@/features/shell/workbench/panel/UnknownOutcomesRow";
+import { useComposer } from "@/features/composer/public/composer";
 import { UnansweredInputRows, UnfinishedHistoryRows } from "@/features/composer/public/ui";
 import { space } from "@flame/ui/tokens.stylex";
-import { readingColumn as rc } from "@/features/chat/public/message/rendering";
+import { MarkdownNotice, readingColumn as rc } from "@/features/chat/public/message/rendering";
+
 const fc = stylex.create({
   overlay: {
     "--notice-tray-limit":
@@ -75,6 +78,8 @@ function ComposerNotices({
   waitingForInput: boolean;
 }) {
   const t = useT();
+  const { captureEditorFocusReturn } = useComposer();
+  const draftReturn = useRef<(() => boolean) | null>(null);
   const retainStatusFocus = useCallback((status: HTMLDivElement | null) => {
     if (!status) return;
     const conversation = status.closest<HTMLElement>(
@@ -90,6 +95,18 @@ function ComposerNotices({
       <ClosedSessionRow />
       <UnknownOutcomesRow />
       <SessionProblemRow />
+      <div
+        onMouseDown={retainDraftFocus}
+        onBlurCapture={() => {
+          draftReturn.current = null;
+        }}
+        onFocusCapture={({ relatedTarget }) => {
+          draftReturn.current =
+            relatedTarget instanceof HTMLElement ? captureEditorFocusReturn(relatedTarget) : null;
+        }}
+      >
+        <MarkdownNotice active={!newSession} onFocusExit={() => draftReturn.current?.()} />
+      </div>
       <UnfinishedHistoryRows />
       <UnansweredInputRows />
       <Slot name="composer.overlay.top" />

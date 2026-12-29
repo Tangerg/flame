@@ -107,7 +107,6 @@
 .md > [data-prose-level] + [data-slot="table-reader"]:not([data-clipped], [data-table-actions]) {
   margin-block-start: 0;
   --table-row-gap: calc(2 * var(--prose-space));
-  --table-actions-offset: 0px;
 }
 .md
   > [data-prose-level]

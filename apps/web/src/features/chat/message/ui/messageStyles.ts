@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, leading, motion, space } from "@flame/ui/tokens.stylex";
+import { color, leading, motion, space, surface } from "@flame/ui/tokens.stylex";
 export const seamStep = stylex.create({
   none: {},
   tight: { marginTop: space.s1 },
@@ -9,6 +9,8 @@ export const seamStep = stylex.create({
 });
 
 const roomForPromptActions = "@container message (min-width: 18rem)";
+const columnGap = space.s2;
+const focusedPassage = ':is(:focus-visible, :has([data-reading-focus="passage"]:focus-visible))';
 
 export const messageStyles = stylex.create({
   cardClip: { overflow: "hidden" },
@@ -54,7 +56,28 @@ export const messageStyles = stylex.create({
     display: "flex",
     minWidth: 0,
     flexDirection: "column",
-    gap: space.s2,
+    gap: columnGap,
+    // A reply can be taller than the viewport and its tables extend past the text.
+    [focusedPassage]: {
+      outline: "none",
+      "::before": {
+        content: '""',
+        position: "sticky",
+        insetBlockStart: `var(--transcript-fade, ${space.s4})`,
+        inlineSize: 2,
+        pointerEvents: "none",
+        blockSize: "var(--control-height-sm)",
+        marginBlockEnd: `calc(-1 * (var(--control-height-sm) + ${columnGap}))`,
+        marginInlineStart: `calc(-1 * ${space.s4})`,
+        borderInlineStartWidth: 2,
+        borderInlineStartStyle: "solid",
+        borderInlineStartColor: {
+          default: surface.controlEdge,
+          "@media (forced-colors: active)": "Highlight",
+        },
+        borderRadius: "var(--shape-pill)",
+      },
+    },
   },
   // Where the reply would have started.
   unanswered: { marginTop: space.s4 },
@@ -69,6 +92,12 @@ export const messageStyles = stylex.create({
     alignItems: "flex-end",
     containerType: "inline-size",
     containerName: "message",
+    [focusedPassage]: {
+      "::before": {
+        marginInlineEnd: `calc(-1 * ${space.s2_5})`,
+        translate: `0 ${space.s2}`,
+      },
+    },
   },
   prompt: {
     display: { default: "flex", [roomForPromptActions]: "grid" },

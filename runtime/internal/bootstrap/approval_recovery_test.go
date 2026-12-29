@@ -274,7 +274,7 @@ func TestEditedWorkspaceApprovalAppliesOnlyToTheReviewedFile(t *testing.T) {
 		{call: chat.ToolCall{ID: "read", Name: "read", Arguments: `{"path":"notes.txt"}`}},
 		{call: chat.ToolCall{ID: "edit", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"before","new_string":"suggested"}`}},
 		{call: chat.ToolCall{ID: "reread", Name: "read", Arguments: `{"path":"notes.txt"}`}},
-		{call: chat.ToolCall{ID: "repeat", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"approved","new_string":"second"}`}},
+		{call: chat.ToolCall{ID: "repeat", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"owner-only-text","new_string":"second"}`}},
 		{call: chat.ToolCall{ID: "read_other", Name: "read", Arguments: `{"path":"other.txt"}`}},
 		{call: chat.ToolCall{ID: "other", Name: "edit", Arguments: `{"path":"other.txt","old_string":"before","new_string":"changed"}`}},
 	}}
@@ -310,7 +310,7 @@ func TestEditedWorkspaceApprovalAppliesOnlyToTheReviewedFile(t *testing.T) {
 	}
 	awaitBoundary(t, events, "review first edit")
 	first, choice := pendingFile("notes.txt")
-	review := previewApprovalRequest(t, first, protocol.DecisionAllow, map[string]any{"path": "notes.txt", "old_string": "before", "new_string": "approved"}, false)
+	review := previewApprovalRequest(t, first, protocol.DecisionAllow, map[string]any{"path": "notes.txt", "old_string": "before", "new_string": "owner-only-text"}, false)
 	review.RememberID = choice
 	preview, err := api.query[*protocol.ApprovalPreview](ctx, "requests.preview", review)
 	if err != nil || preview.Rule == nil || preview.Rule.Tool != reviewedBuiltin(t, api, builtin.Edit) {
@@ -324,6 +324,32 @@ func TestEditedWorkspaceApprovalAppliesOnlyToTheReviewedFile(t *testing.T) {
 	}
 	awaitBoundary(t, events, "review other file")
 	pendingFile("other.txt")
+	snapshot, err := api.query[*protocol.SessionView](ctx, "sessions.snapshot", protocol.GetSessionSnapshotRequest{SessionID: session.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := slices.IndexFunc(snapshot.Items.Data, func(item protocol.Item) bool { return item.ID == first.ItemID })
+	if index < 0 {
+		t.Fatal("the reviewed edit is missing from history")
+	}
+	body := snapshot.Items.Data[index].Body
+	var submitted, applied map[string]string
+	if json.Unmarshal(body.Arguments, &submitted) != nil || submitted["new_string"] != "suggested" ||
+		json.Unmarshal(body.EditedArguments, &applied) != nil || applied["new_string"] != "owner-only-text" {
+		t.Fatalf("edit history lost the proposal or its revision: %s, %s", body.Arguments, body.EditedArguments)
+	}
+	// The next edit uses the remembered rule. Only the first one was revised.
+	if len(script.results) < 4 || script.results[1].ID != "edit" || script.results[3].ID != "repeat" {
+		t.Fatal("the model did not receive both edit results")
+	}
+	edited, _ := script.results[1].Output.Text()
+	if !strings.Contains(edited, "revised") || strings.Contains(edited, "owner-only-text") {
+		t.Fatalf("the model needs a revision notice without the replacement text: %q", edited)
+	}
+	repeated, _ := script.results[3].Output.Text()
+	if strings.Contains(repeated, "revised") {
+		t.Fatalf("a standing rule alone did not revise the edit: %q", repeated)
+	}
 	for name, want := range map[string]string{"notes.txt": "second", "other.txt": "before"} {
 		if data, err := os.ReadFile(filepath.Join(workspace, name)); err != nil || string(data) != want {
 			t.Fatalf("%s = %q, %v, want %q", name, data, err, want)

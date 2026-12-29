@@ -60,6 +60,37 @@ func TestSessionIsNamedWhileItsFirstRunStillWorks(t *testing.T) {
 	awaitBoundary(t, events, "first Run to finish")
 }
 
+func TestSessionTitleDoesNotAdoptTheFirstRowOfAnAnswer(t *testing.T) {
+	const opening = "Compare hourly visits"
+	const table = "| Date | 06:00 | 07:00 |\n| --- | ---: | ---: |\n| May 1 | 14 | 31 |"
+	t.Setenv("FLAME_HOME", disttest.TempDirectory(t))
+	// The title model can follow the opening request instead of naming it.
+	model := chat.ModelFunc(func(context.Context, *chat.Request) (*chat.Response, error) {
+		return completedTextResponse(table), nil
+	})
+	host, api, _ := openProtocolRuntime(t, model)
+	activateSessionTitles(&poMCPRuntime{t: t, Instance: host, api: api})
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
+	defer cancel()
+	created, err := api.command[*protocol.SessionInfo](ctx, "sessions.create", protocol.CreateSessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := []protocol.InputBlock{{Kind: protocol.InputText, Text: opening + ".\nReturn only a table."}}
+	_, events, err := api.startObserved(ctx, created.ID, input, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitBoundary(t, events, "table reply")
+	if err := host.lifetime.runEffectTasks.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	named, err := api.query[*protocol.SessionInfo](ctx, "sessions.get", protocol.GetSessionRequest{SessionID: created.ID})
+	if err != nil || named.Title != opening {
+		t.Fatalf("Session after table reply = %+v, %v, want title %q", named, err, opening)
+	}
+}
+
 func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 	const generatedTitle = "Title From Original History"
 	const manualTitle = "My chosen title"

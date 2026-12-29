@@ -257,6 +257,11 @@ func (a *archiveItems) restore(value protocol.ArchiveItem) error {
 	if err != nil {
 		return err
 	}
+	// The archived invocation owns the edit. Its optional copy on the
+	// public Item must agree whenever the archive includes it.
+	if len(value.Body.EditedArguments) == 0 {
+		check.Body.EditedArguments = nil
+	}
 	if !equivalentJSON(check.Body, value.Body) || check.State != value.State || check.Kind != value.Kind || !check.FinishedAt.Equal(value.FinishedAt) {
 		return errors.New("does not match the recorded evidence")
 	}

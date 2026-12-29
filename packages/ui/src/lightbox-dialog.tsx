@@ -18,8 +18,6 @@ import { useContentVisible } from "./content-visibility";
 import { MODAL_SCRIM, modalPanel } from "./floating-surface";
 import { CloseButton } from "./close-button";
 
-const focusEdge = "var(--focus-inset-edge)";
-
 const styles = stylex.create({
   figure: {
     width: "fit-content",
@@ -32,13 +30,14 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     width: "fit-content",
-    minWidth: "min(408px, 80vw)",
-    maxWidth: "80vw",
+    minWidth: `min(calc(${layout.readingWidth} + 2 * ${layout.cardPadding}), 80vw)`,
+    maxWidth: `min(1400px, 100vw - 2 * ${layout.pageGutter})`,
     maxHeight: "90vh",
     overflow: "hidden",
     padding: 0,
   },
   documentHeader: {
+    position: "relative",
     display: "flex",
     alignItems: "center",
     gap: layout.contentGap,
@@ -47,6 +46,21 @@ const styles = stylex.create({
     paddingInline: layout.cardPadding,
     paddingBlockStart: layout.cardPadding,
     paddingBlockEnd: layout.fieldGap,
+    // Keep the reader focus mark clear of sticky headers and horizontal scroll.
+    ":has(+ [role='region']:focus-visible)": {
+      "::after": {
+        content: '""',
+        position: "absolute",
+        insetInlineStart: space.s1,
+        insetBlockStart: `calc(100% + ${space.s2})`,
+        height: "var(--control-height-sm)",
+        borderInlineStartWidth: 2,
+        borderInlineStartStyle: "solid",
+        borderInlineStartColor: surface.controlEdge,
+        borderRadius: "var(--shape-pill)",
+        pointerEvents: "none",
+      },
+    },
   },
   documentTitle: {
     flex: 1,
@@ -59,12 +73,11 @@ const styles = stylex.create({
   documentBody: {
     minHeight: 0,
     overscrollBehavior: "contain",
-    borderWidth: focusEdge,
-    borderStyle: "solid",
-    borderColor: "transparent",
-    paddingInline: `calc(${layout.cardPadding} - ${focusEdge})`,
+    marginInline: layout.controlGap,
+    "--document-inset": `calc(${layout.cardPadding} - ${layout.controlGap})`,
+    paddingInline: "var(--document-inset)",
     paddingBlockStart: 0,
-    paddingBlockEnd: `calc(${layout.cardPadding} - ${focusEdge})`,
+    paddingBlockEnd: layout.cardPadding,
     scrollPaddingBlock: layout.controlGap,
   },
   media: {
@@ -106,6 +119,7 @@ export type LightboxDialogProps = LightboxBaseProps &
         kind: "document";
         closeLabel: string;
         contentLabel: string;
+        contentDirection?: "ltr" | "rtl";
         prepareDocument?: (viewport: HTMLDivElement | null) => void;
       }
   );
@@ -191,7 +205,9 @@ export function LightboxDialog(props: LightboxDialogProps) {
               </div>
               <ScrollRegion
                 ref={documentRef}
+                dir={props.contentDirection}
                 label={props.contentLabel}
+                data-chrome-focus=""
                 data-focus-inset=""
                 styles={styles.documentBody}
                 onKeyDown={(event) => {
