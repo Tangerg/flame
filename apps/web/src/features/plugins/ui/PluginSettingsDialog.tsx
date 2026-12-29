@@ -1,6 +1,6 @@
 import { installationTarget, type InstalledPackage } from "@/features/plugins/adapters/packages";
 import { type CommandState } from "@/features/plugins/adapters/trackedCommands";
-import { useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { parseJSON } from "@frame/sdk/json";
 import { checkRequest, RpcProtocolError } from "@flame/runtime-client";
@@ -14,15 +14,11 @@ import type {
 } from "@flame/runtime-client/wire";
 import {
   CodeField,
-  Button,
   FormDialog,
   type FormDialogProps,
-  FormField,
   FormSection,
-  SecretField,
+  SavedValueField,
   Switch,
-  TextArea,
-  vocab,
 } from "@flame/ui";
 import { layout, type } from "@flame/ui/tokens.stylex";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
@@ -31,7 +27,6 @@ import { labelIn } from "./pluginPresentation";
 
 const styles = stylex.create({
   sections: { display: "grid", gap: layout.sectionGap },
-  multiline: { maxHeight: "6lh" },
   toggle: {
     display: "flex",
     alignItems: "center",
@@ -283,65 +278,34 @@ function ConfigurationInput({
 }) {
   const t = useT();
   const { name, description } = labelIn(useLocale(), input);
-  const original = !input.secret && initial?.state === "value" ? initial.value : undefined;
-  const stored = original !== undefined || initial?.state === "configured";
-  const clearing = change?.op === "clear";
-  const value = (change?.op === "set" ? change.value : clearing ? "" : original) ?? "";
-  const label = input.required ? t("plugins.configuration.requiredInput", { name }) : name;
-  const placeholder = clearing
-    ? t("plugins.configuration.clearedOnSave")
-    : input.secret && stored
-      ? t("plugins.configuration.replaceSecret")
-      : undefined;
-  const field = {
-    name: input.id,
-    value,
-    placeholder,
-    disabled: busy,
-    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      const text = event.target.value;
-      onChange(text === (original ?? "") ? undefined : { op: "set", value: text });
-    },
-  };
+  const configured = initial?.state === "configured";
   return (
-    <FormField
-      label={label}
+    <SavedValueField
+      name={input.id}
+      label={input.required ? t("plugins.configuration.requiredInput", { name }) : name}
       hint={description}
       error={invalid && t("plugins.configuration.valueTooLong")}
-      action={
-        stored && (
-          <Button
-            type="button"
-            disabled={busy}
-            aria-label={t(
-              clearing
-                ? "plugins.configuration.keepValueFor"
-                : "plugins.configuration.clearValueFor",
-              { name },
-            )}
-            onClick={() => onChange(clearing ? undefined : { op: "clear" })}
-            variant="ghost"
-          >
-            {t(clearing ? "plugins.configuration.keepValue" : "plugins.configuration.clear")}
-          </Button>
-        )
-      }
-    >
-      {input.secret ? (
-        <SecretField
-          {...field}
-          showLabel={t("common.secret.show")}
-          hideLabel={t("common.secret.hide")}
-        />
-      ) : (
-        <TextArea
-          {...field}
-          autoComplete="off"
-          rows={1}
-          {...stylex.props(vocab.mono, styles.multiline)}
-        />
-      )}
-    </FormField>
+      disabled={busy}
+      labels={{
+        clear: t("plugins.configuration.clear"),
+        keep: t("plugins.configuration.keepValue"),
+        cleared: t("plugins.configuration.clearedOnSave"),
+        clearLabel: t("plugins.configuration.clearValueFor", { name }),
+        keepLabel: t("plugins.configuration.keepValueFor", { name }),
+      }}
+      {...(input.secret
+        ? {
+            saved: configured,
+            secret: {
+              showLabel: t("common.secret.show"),
+              hideLabel: t("common.secret.hide"),
+            },
+            placeholder: configured ? t("plugins.configuration.replaceSecret") : undefined,
+          }
+        : { saved: initial?.state === "value" ? initial.value : configured ? "" : undefined })}
+      change={change?.op === "reference" ? undefined : change}
+      onChange={onChange}
+    />
   );
 }
 

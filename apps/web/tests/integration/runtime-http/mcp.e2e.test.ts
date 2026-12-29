@@ -223,7 +223,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         handshakeMs: 5000,
       });
       const edit = MCPServerEdit.of(created).with({
-        authorization: "Bearer local-fixture",
+        authorization: { op: "set", value: "Bearer local-fixture" },
         headers: [{ name: "X-Example", id: 0, value: "local-header" }],
       });
       settings.edit(context, key, edit);
@@ -328,7 +328,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       });
       const key = serverKey(name);
       const opened = MCPServerEdit.of(created);
-      const edit = opened.with({
+      const blank = opened.with({ authorization: { op: "set", value: "   " } });
+      expect(blank.toUpdate()).toBeUndefined();
+      expect(blank.with({ url: "https://example.org/mcp" }).problems.authorization).toEqual({
+        kind: "retargeted",
+      });
+      const edit = blank.with({
         headers: opened.fields.headers.map((row) =>
           row.name === "x-second" ? { ...row, value: "changed" } : row,
         ),
@@ -352,7 +357,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       const saved = (await client.mcp.servers({ server: name })).items[0]!;
       const reopened = MCPServerEdit.of(saved);
       const removal = reopened.with({
-        authorization: "",
+        authorization: { op: "clear" },
         headers: reopened.fields.headers.filter((row) => row.name !== "x-first"),
       });
       await expect(settings.save(context, removal)).resolves.toBe(true);

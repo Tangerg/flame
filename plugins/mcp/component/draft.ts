@@ -8,6 +8,7 @@ import type {
   TestMCPServerRequest,
   UpdateMCPServerRequest,
 } from "@flame/runtime-client/wire";
+import type { SavedValueChange } from "@flame/ui";
 import { directoryTarget, executableRef, storedSecrets } from "./model";
 import { defaultHandshakeMs } from "./timeout";
 
@@ -36,8 +37,7 @@ export interface MCPServerFields {
   args: readonly ArgumentRow[] | undefined;
   environment: readonly PairRow[];
   url: string;
-  /** The `Authorization` header as it is sent. Undefined keeps the stored one. */
-  authorization: string | undefined;
+  authorization: SavedValueChange | undefined;
   headers: readonly PairRow[];
   handshakeMs: number | null;
 }
@@ -69,6 +69,14 @@ const isServerName = (name: string) =>
 
 const isWebAddress = (url: string) =>
   /^https?:/iu.test(url) && URL.canParse(url);
+
+function enteredAuthorization(
+  edit: SavedValueChange | undefined,
+): SavedValueChange | undefined {
+  if (edit?.op !== "set") return edit;
+  const value = edit.value.trim();
+  return value ? { op: "set", value } : undefined;
+}
 
 const writtenRows = (rows: readonly PairRow[]) =>
   rows
@@ -102,7 +110,7 @@ export class MCPServerEdit {
         args: process ? undefined : [],
         environment: kept(stored.environment),
         url: connection?.transport === "http" ? connection.url : "",
-        authorization: stored.authorization ? undefined : "",
+        authorization: undefined,
         headers: kept(stored.headers),
         handshakeMs: server?.handshakeMs ?? defaultHandshakeMs,
       },
@@ -160,7 +168,7 @@ export class MCPServerEdit {
       description: f.description.trim(),
       environment: writtenRows(f.environment),
       url: f.url.trim(),
-      authorization: f.authorization?.trim(),
+      authorization: enteredAuthorization(f.authorization),
       headers: writtenRows(f.headers),
     };
   }
@@ -186,6 +194,10 @@ export class MCPServerEdit {
     return saved?.transport === "http" ? url === saved.url : args === undefined;
   }
 
+  #keepsAuthorization(edit: SavedValueChange | undefined) {
+    return !edit && storedSecrets(this.original).authorization;
+  }
+
   /** By the field that settles it. */
   get problems(): Partial<Record<Field, Problem>> {
     const f = this.#entered;
@@ -195,7 +207,7 @@ export class MCPServerEdit {
     if (f.handshakeMs === null) problems.handshakeMs = { kind: "missing" };
     if (f.transport === "http") {
       if (!isWebAddress(f.url)) problems.url = { kind: "missing" };
-      if (f.authorization === undefined && !this.keepsStored)
+      if (this.#keepsAuthorization(f.authorization) && !this.keepsStored)
         problems.authorization = { kind: "retargeted" };
       Object.assign(problems, this.#rowProblem("headers"));
     } else if (f.args) {
@@ -259,18 +271,13 @@ export class MCPServerEdit {
         workspaceId: f.workspaceId || undefined,
       };
     }
-    const removesToken =
-      clearsRemoved &&
-      f.authorization === "" &&
-      storedSecrets(this.original).authorization;
     return {
       transport: f.transport,
       url: f.url,
       headers: this.#slots("headers", clearsRemoved),
-      authorization: f.authorization
-        ? { op: "set", value: f.authorization }
-        : removesToken
-          ? { op: "clear" }
+      authorization:
+        clearsRemoved || f.authorization?.op === "set"
+          ? f.authorization
           : undefined,
     };
   }
@@ -295,7 +302,7 @@ export class MCPServerEdit {
     const { transport, authorization, headers, environment } = this.#entered;
     const lacksStored =
       transport === "http"
-        ? authorization === undefined || headers.some(isKept)
+        ? this.#keepsAuthorization(authorization) || headers.some(isKept)
         : environment.some(isKept);
     return lacksStored ? undefined : { draft: this.toDraft() };
   }

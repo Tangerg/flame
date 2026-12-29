@@ -12,6 +12,8 @@ import {
   FileField,
   FolderField,
   FormField,
+  SavedValueField,
+  type SavedValueChange,
   SearchField,
   SecretField,
   Select,
@@ -402,6 +404,32 @@ export function SecretFieldExample({ variant, locale, observe }: LabExampleProps
         }}
       />
     </FormField>
+  );
+}
+
+export function SavedValueFieldExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [change, setChange] = useState<SavedValueChange | undefined>(
+    variant === views.removeSaved.id ? { op: "clear" } : undefined,
+  );
+  return (
+    <SavedValueField
+      {...(variant === views.savedText.id
+        ? { label: copy.address, saved: "https://example.org/archive" }
+        : {
+            label: copy.secretKey,
+            saved: true,
+            secret: { showLabel: copy.showEntered, hideLabel: copy.hideEntered },
+            placeholder: copy.secretSaved,
+          })}
+      labels={{ clear: copy.clearSaved, keep: copy.keepSaved, cleared: copy.removedOnSave }}
+      disabled={variant === views.disabled.id}
+      change={change}
+      onChange={(next) => {
+        setChange(next);
+        observe("change", next?.op ?? "keep");
+      }}
+    />
   );
 }
 

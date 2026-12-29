@@ -368,6 +368,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.SecretFieldExample })),
   },
   {
+    id: "saved-value-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SavedValueField", "zh-CN": "已保存值编辑 SavedValueField" },
+    summary: {
+      en: "Replace a saved value or mark it for removal. Keep restores the original.",
+      "zh-CN": "替换已保存的值，或标记为待移除。选择保留可撤销移除。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/saved-value-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.stored, views.removeSaved, views.savedText, views.disabled],
+    load: () =>
+      import("./foundationControls").then((module) => ({ default: module.SavedValueFieldExample })),
+  },
+  {
     id: "folder-field",
     kind: "component",
     panel: "foundation",

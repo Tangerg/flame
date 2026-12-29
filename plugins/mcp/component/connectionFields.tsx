@@ -7,6 +7,7 @@ import {
   FormField,
   FormGroup,
   Input,
+  SavedValueField,
   SecretField,
   TextArea,
   vocab,
@@ -131,12 +132,6 @@ export function HttpFields(props: ConnectionFieldsProps) {
   const { t, edit, disabled, messageOf, enter } = props;
   const { url, authorization } = edit.fields;
   const isStored = storedSecrets(edit.original).authorization;
-  const isRemoved = isStored && authorization === "";
-  const placeholder = isRemoved
-    ? t("mcp.form.secret.removed")
-    : isStored && edit.keepsStored
-      ? t("mcp.form.secret.stored")
-      : "Bearer …";
   return (
     <>
       <FormField label={t("mcp.form.url")} {...messageOf("url")}>
@@ -150,37 +145,28 @@ export function HttpFields(props: ConnectionFieldsProps) {
           {...stylex.props(vocab.mono)}
         />
       </FormField>
-      <FormField
+      <SavedValueField
         label={t("mcp.form.authorization")}
         {...messageOf("authorization")}
-        action={
-          isStored && (
-            <Button
-              variant="ghost"
-              disabled={disabled}
-              onClick={() =>
-                enter({ authorization: isRemoved ? undefined : "" })
-              }
-            >
-              {t(isRemoved ? "mcp.form.secret.keep" : "mcp.form.secret.remove")}
-            </Button>
-          )
+        disabled={disabled}
+        saved={isStored}
+        secret={{
+          showLabel: t("common.secret.show"),
+          hideLabel: t("common.secret.hide"),
+        }}
+        labels={{
+          clear: t("mcp.form.secret.remove"),
+          keep: t("mcp.form.secret.keep"),
+          cleared: t("mcp.form.secret.removed"),
+        }}
+        placeholder={
+          isStored && edit.keepsStored
+            ? t("mcp.form.secret.stored")
+            : "Bearer …"
         }
-      >
-        <SecretField
-          showLabel={t("common.secret.show")}
-          hideLabel={t("common.secret.hide")}
-          value={authorization ?? ""}
-          onChange={(event) =>
-            enter({
-              authorization:
-                event.currentTarget.value || (isStored ? undefined : ""),
-            })
-          }
-          placeholder={placeholder}
-          disabled={disabled}
-        />
-      </FormField>
+        change={authorization}
+        onChange={(authorization) => enter({ authorization })}
+      />
       <PairRows field="headers" {...props} />
     </>
   );

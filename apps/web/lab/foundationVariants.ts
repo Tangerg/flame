@@ -10,6 +10,8 @@ export const foundationViews = {
   editable: { id: "editable", title: { en: "Editable", "zh-CN": "可编辑" } },
   rotated: { id: "rotated", title: { en: "Rotated", "zh-CN": "已旋转" } },
   stored: { id: "stored", title: { en: "Already saved", "zh-CN": "已有保存值" } },
+  removeSaved: { id: "remove-saved", title: { en: "Pending removal", "zh-CN": "待移除" } },
+  savedText: { id: "saved-text", title: { en: "Saved text", "zh-CN": "已保存的文本" } },
   disabled: { id: "disabled", title: { en: "Disabled", "zh-CN": "禁用" } },
   sharing: { id: "sharing", title: { en: "Sharing", "zh-CN": "共享中" } },
   pending: { id: "pending", title: { en: "Pending", "zh-CN": "处理中" } },

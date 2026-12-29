@@ -71,6 +71,13 @@ A `SuggestField` offers known values and accepts any text. Use a suggestion's
 `content` to format its value inside the list. A `TimeField` offers half hours.
 It reads typed text as a clock time, so its `value` is always one.
 
+Use `SavedValueField` when removing a stored value is a separate edit.
+Pass `saved` as a string for literal text or a boolean for a secret. Keep
+the pending `change` in the form. Returning to the original text or erasing
+a draft key emits `undefined` to keep the saved value. Only the remove
+button emits `{ op: "clear" }`. An empty replacement for nonempty plain
+text remains a `set` edit.
+
 Pass only the current draft to `SecretField`. For a saved key, leave the
 value empty and use the placeholder or field hint. A nonempty, editable
 draft has a button for checking it. Escape masks it first, before a
@@ -140,6 +147,7 @@ promise settles.
 | Enter a number a form must accept exactly            | `QuantityField` with a label and `invalidMessage`                                                     | Bounds, allowed decimal places and what to do with an incomplete entry                  |
 | Enter a local date or time within limits             | `DateTimeField` with `useDateTimeField`                                                               |
 | Adjust a value with a slider and exact input         | `RangeField` with `useRangeField`                                                                     | The scale, locale, labels and last accepted value                                       |
+| Replace a saved value or undo its removal            | `SavedValueField`                                                                                     | Saved text or a flag for a saved secret, current edit and action labels                 |
 | Check a newly entered key or token                   | `SecretField` inside `FormField`                                                                      | Draft only, show and hide labels, hint for an existing value                            |
 | Enter a folder or choose a known one                 | `FolderField`                                                                                         | Field label, exact paths, editable value and any validation error                       |
 | Write what is often the same                         | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |

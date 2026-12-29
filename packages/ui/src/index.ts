@@ -114,6 +114,11 @@ export {
 } from "./date-time-field";
 export { FolderField, type FolderFieldProps } from "./folder-field";
 export { SecretField, type SecretFieldProps } from "./secret-field";
+export {
+  SavedValueField,
+  type SavedValueChange,
+  type SavedValueFieldProps,
+} from "./saved-value-field";
 export { shortName } from "./short-name";
 export { FileField, type FileFieldProps } from "./file-field";
 export {
