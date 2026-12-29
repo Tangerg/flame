@@ -25,7 +25,7 @@ func (s modelCallSource) valid() bool {
 func dispatchedModelCall(ctx context.Context) (modelCallSource, interaction.ModelInvocation, error) {
 	dispatched, ok := interaction.ModelInvocationFromContext(ctx)
 	if !ok {
-		return modelCallSource{}, interaction.ModelInvocation{}, errors.New("execution: model call requires its committed Interaction dispatch")
+		return modelCallSource{}, interaction.ModelInvocation{}, errors.New("execution: model call requires its committed interaction dispatch")
 	}
 	return modelSource(dispatched.Effect, dispatched.Intent().Sequence), dispatched, nil
 }

@@ -140,7 +140,7 @@ func Perform[R any](ctx context.Context, db framesqlite.Database, command frame.
 
 func CommandTool[P, R any](db framesqlite.Database, config pluginsdk.ToolConfig, method string, classify pluginsdk.Classifier, prepare func(context.Context, P) (CommandPlan[R], error)) (pluginsdk.Tool, error) {
 	if !db.Valid() || prepare == nil {
-		return pluginsdk.Tool{}, errors.New("managed plugin: command Tool requires a database and preparation")
+		return pluginsdk.Tool{}, errors.New("managed plugin: command tool requires a database and preparation")
 	}
 	return pluginsdk.NewCommandTool(config, pluginsdk.ToolCommand[P, R]{
 		Method: method,

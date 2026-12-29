@@ -92,9 +92,9 @@ func (d *Driver) launchLocked(
 		}()
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				slog.ErrorContext(ctx, "goals: Goal drive panicked",
+				slog.ErrorContext(ctx, "goals: goal drive panicked",
 					telemetry.SessionID(sessionID), telemetry.Panic(recovered))
-				drive.err = fmt.Errorf("goals: Goal drive for Session %q panicked: %v", sessionID, recovered)
+				drive.err = fmt.Errorf("goals: goal drive for session %q panicked: %v", sessionID, recovered)
 			}
 		}()
 		// The next owner inherits the join so cancellation of the command or
@@ -118,7 +118,7 @@ func (d *Driver) retireDrive(ctx context.Context, sessionID identity.SessionID) 
 func (d *Driver) joinRetiredDrive(ctx context.Context, sessionID identity.SessionID, drive *goalDrive) {
 	if err := d.mutations.joinDrive(ctx, sessionID, drive); err != nil {
 		trace.SpanFromContext(ctx).RecordError(err)
-		slog.ErrorContext(ctx, "goals: committed Goal drive retirement did not settle", telemetry.SessionID(sessionID), telemetry.Error(err))
+		slog.ErrorContext(ctx, "goals: committed goal drive retirement did not settle", telemetry.SessionID(sessionID), telemetry.Error(err))
 	}
 }
 

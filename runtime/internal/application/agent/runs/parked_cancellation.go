@@ -34,7 +34,7 @@ func (c *Cancellations) cancelParkedRoot(ctx context.Context, root run.Run, reas
 		return err
 	}
 	if !found {
-		return fmt.Errorf("runs: waiting root Run %q has no open interrupt", root.ID())
+		return fmt.Errorf("runs: waiting root run %q has no open interrupt", root.ID())
 	}
 	if err := c.terminations.CommitParkedTermination(
 		ctx, root.SessionID(), pending, c.segments.publications.nowUTC(), run.Canceled{Detail: reason},
@@ -42,7 +42,7 @@ func (c *Cancellations) cancelParkedRoot(ctx context.Context, root run.Run, reas
 		return err
 	}
 	if err := c.releaseExecutor(ctx, ExecutorRef{SessionID: root.SessionID(), ExecutorID: pending.ExecutorID}); err != nil {
-		slog.ErrorContext(ctx, "runs: canceled Run keeps its executor", telemetry.RunID(root.ID()), telemetry.Error(err))
+		slog.ErrorContext(ctx, "runs: canceled run keeps its executor", telemetry.RunID(root.ID()), telemetry.Error(err))
 	}
 	return nil
 }

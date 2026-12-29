@@ -36,10 +36,10 @@ func (i *interactionSession) commitRejectedToolFeedback(ctx context.Context, pre
 		var answered bool
 		call.entry.Result, answered = results[proposed.ID]
 		if !answered || call.entry.Result.Name != proposed.Name {
-			return errors.New("execution: canonical context lost a proposed Tool's feedback")
+			return errors.New("execution: canonical context lost a proposed tool's feedback")
 		}
 		if !call.entry.Result.IsError {
-			return errors.New("execution: unexecuted Tool proposal has successful feedback")
+			return errors.New("execution: unexecuted tool proposal has successful feedback")
 		}
 		member, result, err := i.toolResult(call)
 		if err != nil {

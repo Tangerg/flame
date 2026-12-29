@@ -39,7 +39,7 @@ type setter struct{ plans planWriter }
 
 func newSet(plans planWriter) (toolcontract.Tool, error) {
 	if lo.IsNil(plans) {
-		return nil, fmt.Errorf("%s: Plan use cases are required", builtin.SetPlan)
+		return nil, fmt.Errorf("%s: plan use cases are required", builtin.SetPlan)
 	}
 	return toolcontract.NewFunc[setArgs, string](
 		toolcontract.FuncConfig{Name: string(builtin.SetPlan), Description: setDescription},

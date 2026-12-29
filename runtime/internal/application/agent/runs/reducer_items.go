@@ -166,7 +166,7 @@ func (r *reducer) admitToolStart(e ToolCallStarted) error {
 	}
 	position := toolPosition{modelCallSequence: e.ModelCallSequence, toolCallIndex: e.ToolCallIndex}
 	if existing, duplicate := r.toolPositions[position]; duplicate {
-		return fmt.Errorf("tool call %q repeats model call %d ToolCall index %d already owned by %q", e.CallID, e.ModelCallSequence, e.ToolCallIndex, existing)
+		return fmt.Errorf("tool call %q repeats model call %d tool call index %d already owned by %q", e.CallID, e.ModelCallSequence, e.ToolCallIndex, existing)
 	}
 	return nil
 }

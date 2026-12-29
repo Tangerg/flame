@@ -37,10 +37,10 @@ type RecoveryCoordinator struct {
 
 func NewRecovery(runs RunRecovery, goals GoalRecovery, gate *Gate) (*RecoveryCoordinator, error) {
 	if lo.IsNil(runs) {
-		return nil, errors.New("ownership recovery: Run reconciler is required")
+		return nil, errors.New("ownership recovery: run reconciler is required")
 	}
 	if lo.IsNil(goals) {
-		return nil, errors.New("ownership recovery: Goal reconciler is required")
+		return nil, errors.New("ownership recovery: goal reconciler is required")
 	}
 	if gate == nil {
 		return nil, errors.New("ownership recovery: admission gate is required")
@@ -63,13 +63,13 @@ func (c *RecoveryCoordinator) Reconcile(ctx context.Context) error {
 		return err
 	}
 	if err := c.runs.Reconcile(ctx); err != nil {
-		return fmt.Errorf("ownership recovery: reconcile Runs: %w", errors.Join(err, frame.ContextError(ctx)))
+		return fmt.Errorf("ownership recovery: reconcile runs: %w", errors.Join(err, frame.ContextError(ctx)))
 	}
 	if err := frame.ContextError(ctx); err != nil {
 		return err
 	}
 	if err := c.goals.Reconcile(ctx); err != nil {
-		return fmt.Errorf("ownership recovery: reconcile Goals: %w", errors.Join(err, frame.ContextError(ctx)))
+		return fmt.Errorf("ownership recovery: reconcile goals: %w", errors.Join(err, frame.ContextError(ctx)))
 	}
 	return nil
 }

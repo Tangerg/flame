@@ -102,10 +102,10 @@ func (s *Skills) bundle(snapshot plugin.Snapshot) (skillcatalog.Bundle, error) {
 
 func (s *Skills) ReadResource(ctx context.Context, dependency plugin.Dependency, name, resource string) ([]byte, error) {
 	if err := skillspec.ValidateName(name); err != nil {
-		return nil, fmt.Errorf("%w: Skill name: %w", plugin.ErrInvalid, err)
+		return nil, fmt.Errorf("%w: skill name: %w", plugin.ErrInvalid, err)
 	}
 	if !fs.ValidPath(resource) || strings.ContainsRune(resource, '\\') {
-		return nil, fmt.Errorf("%w: Skill resource identity", plugin.ErrInvalid)
+		return nil, fmt.Errorf("%w: skill resource identity", plugin.ErrInvalid)
 	}
 	snapshot, found, err := s.installations.Get(ctx, dependency.InstallationID)
 	if err != nil {

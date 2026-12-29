@@ -294,7 +294,7 @@ func (i Installation) Configure(release Release, configuration Configuration) (I
 	disabledSkills := slices.Clone(i.record.DisabledSkills)
 	for name, enabled := range configuration.SkillEnablement {
 		if !release.declaresSkill(name) {
-			return Installation{}, Refuse(fmt.Errorf("the plugin has no Skill %q", name))
+			return Installation{}, Refuse(fmt.Errorf("the plugin has no skill %q", name))
 		}
 		disabledSkills = slices.DeleteFunc(disabledSkills, func(existing string) bool { return existing == name })
 		if !enabled {

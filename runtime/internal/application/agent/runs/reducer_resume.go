@@ -20,7 +20,7 @@ func resumeBindingFrom(continuation *treeContinuation, member Continuation) (res
 		item := continuation.items[answer.ItemID]
 		call, ok := item.ToolCall()
 		if !ok || call.Approval == nil {
-			return resumeBinding{}, fmt.Errorf("resume Tool approval %q has no accepted resolution", item.ID())
+			return resumeBinding{}, fmt.Errorf("resume tool approval %q has no accepted resolution", item.ID())
 		}
 		binding.order = append(binding.order, DrainedTool{ItemID: item.ID(), CallID: answer.Approval.ToolCallID})
 	}
@@ -35,7 +35,7 @@ func resumeBindingFrom(continuation *treeContinuation, member Continuation) (res
 			return resumeBinding{}, err
 		}
 		if _, claimed := binding.callItems[ref.CallID]; claimed {
-			return resumeBinding{}, fmt.Errorf("resume Tool call %q already claimed", ref.CallID)
+			return resumeBinding{}, fmt.Errorf("resume tool call %q already claimed", ref.CallID)
 		}
 		binding.callItems[ref.CallID] = item
 	}
@@ -46,7 +46,7 @@ func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.Too
 	if item, ok := r.resume.callItems[callID]; ok {
 		original, _ := item.ToolCall()
 		if !original.Invocation.SameTool(invocation) {
-			return transcript.Item{}, fmt.Errorf("resumed Tool call %q changes its identity", callID)
+			return transcript.Item{}, fmt.Errorf("resumed tool call %q changes its identity", callID)
 		}
 		delete(r.resume.callItems, callID)
 		return item, nil

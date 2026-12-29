@@ -35,7 +35,7 @@ func (s *ResourceRetirementStore) record(ctx context.Context, retirement session
 		}
 		_, err = s.db.connection(ctx).ExecContext(ctx, `INSERT INTO committed_session_resource_retirements (retirement_id, session_id) VALUES (?, ?)`, retirement.ID(), retirement.SessionID())
 		if err != nil {
-			return fmt.Errorf("sqlite: record committed Session resource retirement: %w", err)
+			return fmt.Errorf("sqlite: record committed session resource retirement: %w", err)
 		}
 		return nil
 	})
@@ -49,7 +49,7 @@ func (s *ResourceRetirementStore) Lookup(ctx context.Context, sessionID identity
 			return sessions.ResourceRetirement{}, false, nil
 		}
 		if err != nil {
-			return sessions.ResourceRetirement{}, false, fmt.Errorf("sqlite: read Session resource retirement: %w", err)
+			return sessions.ResourceRetirement{}, false, fmt.Errorf("sqlite: read session resource retirement: %w", err)
 		}
 		retirement, err := sessions.RestoreResourceRetirement(id, sessionID)
 		return retirement, err == nil, err
@@ -66,7 +66,7 @@ func sessionResourceRetirementPending(ctx context.Context, connection framesqlit
 	var pending bool
 	err := connection.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM committed_session_resource_retirements WHERE session_id = ?)`, sessionID).Scan(&pending)
 	if err != nil {
-		return false, fmt.Errorf("sqlite: inspect Session resource retirement: %w", err)
+		return false, fmt.Errorf("sqlite: inspect session resource retirement: %w", err)
 	}
 	return pending, nil
 }
@@ -75,19 +75,19 @@ func (s *ResourceRetirementStore) ListPendingSessions(ctx context.Context) ([]id
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]identity.SessionID, error) {
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT session_id FROM committed_session_resource_retirements ORDER BY session_id`)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: list Session resource retirements: %w", err)
+			return nil, fmt.Errorf("sqlite: list session resource retirements: %w", err)
 		}
 		defer rows.Close()
 		var pending []identity.SessionID
 		for rows.Next() {
 			var sessionID identity.SessionID
 			if err := rows.Scan(&sessionID); err != nil {
-				return nil, fmt.Errorf("sqlite: scan Session with a pending resource retirement: %w", err)
+				return nil, fmt.Errorf("sqlite: scan session with a pending resource retirement: %w", err)
 			}
 			pending = append(pending, sessionID)
 		}
 		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: iterate Session resource retirements: %w", err)
+			return nil, fmt.Errorf("sqlite: iterate session resource retirements: %w", err)
 		}
 		return pending, nil
 	})
@@ -100,7 +100,7 @@ func (s *ResourceRetirementStore) Complete(ctx context.Context, retirement sessi
 		}
 		_, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM committed_session_resource_retirements WHERE retirement_id = ? AND session_id = ?`, retirement.ID(), retirement.SessionID())
 		if err != nil {
-			return fmt.Errorf("sqlite: complete Session resource retirement: %w", err)
+			return fmt.Errorf("sqlite: complete session resource retirement: %w", err)
 		}
 		return nil
 	})

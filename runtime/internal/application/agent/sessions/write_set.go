@@ -86,7 +86,7 @@ func (t TerminalPlan) CheckpointRootID() string { return t.checkpointRootID.Stri
 func (t TerminalPlan) validate() error {
 	root, ok := t.RootRun()
 	if !ok {
-		return errors.New("sessions: terminal plan must end with one root Run")
+		return errors.New("sessions: terminal plan must end with one root run")
 	}
 	ownedRuns, err := t.validateRuns(root)
 	if err != nil {
@@ -97,16 +97,16 @@ func (t TerminalPlan) validate() error {
 		item := replacement.State()
 		_, owned := ownedRuns[item.RunID()]
 		if item.ID().IsZero() || item.SessionID() != root.SessionID() || !owned || (item.Status() != transcript.ItemIncomplete && !replacement.WithdrawsQuestion()) {
-			return fmt.Errorf("sessions: terminal plan Item[%d] is not an abandoned Item or withdrawn question owned by its Run tree", index)
+			return fmt.Errorf("sessions: terminal plan item[%d] is not an abandoned item or withdrawn question owned by its run tree", index)
 		}
 		if _, duplicate := seenItems[item.ID()]; duplicate {
-			return fmt.Errorf("sessions: terminal plan repeats Item %q", item.ID())
+			return fmt.Errorf("sessions: terminal plan repeats item %q", item.ID())
 		}
 		seenItems[item.ID()] = struct{}{}
 	}
 	for index, message := range t.messages {
 		if err := message.Validate(); err != nil {
-			return fmt.Errorf("sessions: terminal plan Message[%d]: %w", index, err)
+			return fmt.Errorf("sessions: terminal plan message[%d]: %w", index, err)
 		}
 	}
 	return nil
@@ -119,17 +119,17 @@ func (t TerminalPlan) validateRuns(root run.Run) (map[identity.RunID]struct{}, e
 	actualOrder := make([]identity.RunID, 0, len(t.runs))
 	for index, replacement := range t.runs {
 		if err := validateTerminalRunReplacement(replacement); err != nil {
-			return nil, fmt.Errorf("sessions: terminal plan Run[%d]: %w", index, err)
+			return nil, fmt.Errorf("sessions: terminal plan run[%d]: %w", index, err)
 		}
 		settled := replacement.State()
 		if settled.SessionID() != root.SessionID() {
-			return nil, fmt.Errorf("sessions: terminal plan Run %q belongs to Session %q, want %q", settled.ID(), settled.SessionID(), root.SessionID())
+			return nil, fmt.Errorf("sessions: terminal plan run %q belongs to session %q, want %q", settled.ID(), settled.SessionID(), root.SessionID())
 		}
 		if outcome, terminal := settled.Outcome(); !terminal || !rootTerminal || outcome != rootOutcome {
-			return nil, fmt.Errorf("sessions: terminal plan Run %q has a different terminal outcome", settled.ID())
+			return nil, fmt.Errorf("sessions: terminal plan run %q has a different terminal outcome", settled.ID())
 		}
 		if _, duplicate := ownedRuns[settled.ID()]; duplicate {
-			return nil, fmt.Errorf("sessions: terminal plan repeats Run %q", settled.ID())
+			return nil, fmt.Errorf("sessions: terminal plan repeats run %q", settled.ID())
 		}
 		ownedRuns[settled.ID()] = struct{}{}
 		actualOrder = append(actualOrder, settled.ID())
@@ -137,10 +137,10 @@ func (t TerminalPlan) validateRuns(root run.Run) (map[identity.RunID]struct{}, e
 	}
 	tree, err := run.NewTree(root.ID(), members)
 	if err != nil {
-		return nil, fmt.Errorf("sessions: terminal plan Run tree: %w", err)
+		return nil, fmt.Errorf("sessions: terminal plan run tree: %w", err)
 	}
 	if !slices.Equal(actualOrder, tree.Postorder()) {
-		return nil, errors.New("sessions: terminal plan Runs are not in canonical postorder")
+		return nil, errors.New("sessions: terminal plan runs are not in canonical postorder")
 	}
 	return ownedRuns, nil
 }
@@ -155,6 +155,6 @@ func validateTerminalRunReplacement(replacement run.Replacement) error {
 	case runoutcome.Canceled, runoutcome.Lost:
 		return nil
 	default:
-		return fmt.Errorf("terminal Run replacement has unsupported outcome %q", outcome)
+		return fmt.Errorf("terminal run replacement has unsupported outcome %q", outcome)
 	}
 }

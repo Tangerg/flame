@@ -45,6 +45,6 @@ func (l *SkillLibraries) store(scope skills.Scope, root session.Workspace) (*ski
 	case skills.ScopeRepository:
 		return skillauthoring.NewRepositoryStore(root)
 	default:
-		return nil, errors.New("workspace Skill libraries: invalid Skill scope")
+		return nil, errors.New("workspace skill libraries: invalid skill scope")
 	}
 }

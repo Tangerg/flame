@@ -78,7 +78,7 @@ type interactionState struct {
 	delegateChildren      map[scoperun.ProcessID]*managedDelegateCall
 }
 
-var errDeploymentsUnbound = errors.New("execution: Interaction deployments are unavailable")
+var errDeploymentsUnbound = errors.New("execution: interaction deployments are unavailable")
 
 func (i *interactionState) boundDeployments() (*interactionDeploymentSet, error) {
 	i.mu.Lock()
@@ -186,10 +186,10 @@ func (i *interactionState) begin(boundary interactionBoundary) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if i.phase != interactionPending {
-		return errors.New("execution: Interaction execution was already begun")
+		return errors.New("execution: interaction execution was already begun")
 	}
 	if i.boundary != boundary || i.observer == nil {
-		return errors.New("execution: Interaction must be staged for this boundary and observed before begin")
+		return errors.New("execution: interaction must be staged for this boundary and observed before begin")
 	}
 	i.phase = interactionBegun
 	return nil
@@ -365,7 +365,7 @@ func (i *interactionSession) release(ctx context.Context) error {
 	}
 	if i.engine != nil {
 		if err := i.engine.Close(ctx); err != nil {
-			return fmt.Errorf("execution: close Interaction Runtime: %w", err)
+			return fmt.Errorf("execution: close interaction runtime: %w", err)
 		}
 	}
 	if workersStarted {

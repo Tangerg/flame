@@ -63,7 +63,7 @@ func (c Capture) Validate() error {
 			return errors.New("toolset: a captured shell requires coding workspace tools")
 		}
 		if _, err := framevalue.ParseDigest(c.ShellBackend); err != nil {
-			return fmt.Errorf("toolset: captured Shell backend: %w", err)
+			return fmt.Errorf("toolset: captured shell backend: %w", err)
 		}
 	}
 	if c.ScriptEngine != (extension.ContributionSource{}) {
@@ -72,14 +72,14 @@ func (c Capture) Validate() error {
 		}
 	}
 	if err := c.Skills.Validate(); err != nil {
-		return fmt.Errorf("toolset: captured Skills: %w", err)
+		return fmt.Errorf("toolset: captured skills: %w", err)
 	}
 	for index, captured := range c.Tools {
 		if err := captured.Validate(); err != nil {
-			return fmt.Errorf("toolset: captured Tool: %w", err)
+			return fmt.Errorf("toolset: captured tool: %w", err)
 		}
 		if captured.Ref.Source().Kind() == tool.BuiltInKind || index > 0 && byReference(c.Tools[index-1], captured) >= 0 {
-			return errors.New("toolset: a capture requires distinct Tools of plugins and MCP servers in order")
+			return errors.New("toolset: a capture requires distinct tools of plugins and MCP servers in order")
 		}
 	}
 	return nil

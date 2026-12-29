@@ -40,12 +40,12 @@ func (r Replacement) State() Session { return r.state }
 
 func (r Replacement) Validate() error {
 	if r.state.ID().IsZero() {
-		return fmt.Errorf("%w: replacement carries no Session", ErrInvalid)
+		return fmt.Errorf("%w: replacement carries no session", ErrInvalid)
 	}
 	if r.initial {
 		firstRevision := exactint.First().Value()
 		if !r.expected.ID().IsZero() || r.expected.Revision() != 0 {
-			return fmt.Errorf("%w: initial replacement has an expected Session", ErrInvalid)
+			return fmt.Errorf("%w: initial replacement has an expected session", ErrInvalid)
 		}
 		if r.state.Revision() != firstRevision {
 			return fmt.Errorf(
@@ -59,14 +59,14 @@ func (r Replacement) Validate() error {
 	}
 	if r.expected.ID() != r.state.ID() {
 		return fmt.Errorf(
-			"%w: replacement changes Session identity from %q to %q",
+			"%w: replacement changes session identity from %q to %q",
 			ErrInvalid,
 			r.expected.ID(),
 			r.state.ID(),
 		)
 	}
 	if r.state.UpdatedAt().Before(r.expected.UpdatedAt()) {
-		return fmt.Errorf("%w: replacement moves Session update time backwards", ErrInvalid)
+		return fmt.Errorf("%w: replacement moves session update time backwards", ErrInvalid)
 	}
 	if err := exactint.Follows(r.expected.Revision(), r.state.Revision()); err != nil {
 		return fmt.Errorf(

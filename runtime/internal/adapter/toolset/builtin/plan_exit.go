@@ -37,7 +37,7 @@ type exiter struct {
 
 func newExit(modes planExitPolicy, plans planReader) (toolcontract.Tool, error) {
 	if lo.IsNil(modes) || lo.IsNil(plans) {
-		return nil, fmt.Errorf("%s: Plan mode policy and Plan state are required", builtin.ExitPlanMode)
+		return nil, fmt.Errorf("%s: plan mode policy and plan state are required", builtin.ExitPlanMode)
 	}
 	return newQuestionTool[exitArgs](
 		toolcontract.FuncConfig{Name: string(builtin.ExitPlanMode), Description: exitDescription},
@@ -81,7 +81,7 @@ func (e *exiter) answered(ctx context.Context, asked transcript.Question) (strin
 		return "", err
 	}
 	if !changed {
-		return "", errors.New("the plan or Plan mode changed before the approval took effect")
+		return "", errors.New("the plan or plan mode changed before the approval took effect")
 	}
 	return fmt.Sprintf("The user approved the plan and Plan mode is off; approval mode is %s again. Carry out the plan.", restored), nil
 }
@@ -90,7 +90,7 @@ type unplannedExiter struct{ modes planExitPolicy }
 
 func newUnplannedExit(modes planExitPolicy) (toolcontract.Tool, error) {
 	if lo.IsNil(modes) {
-		return nil, fmt.Errorf("%s: Plan mode policy is required", builtin.ExitPlanMode)
+		return nil, fmt.Errorf("%s: plan mode policy is required", builtin.ExitPlanMode)
 	}
 	return newQuestionTool[unplannedExitArgs](
 		toolcontract.FuncConfig{Name: string(builtin.ExitPlanMode), Description: unplannedExitDescription},
@@ -126,7 +126,7 @@ func (u *unplannedExiter) answered(ctx context.Context, asked transcript.Questio
 func requirePlanMode(ctx context.Context, modes planExitPolicy, sessionID identity.SessionID) error {
 	held, err := modes.InPlanMode(ctx, sessionID)
 	if err == nil && !held {
-		err = errors.New("the session is not in Plan mode")
+		err = errors.New("the session is not in plan mode")
 	}
 	return err
 }

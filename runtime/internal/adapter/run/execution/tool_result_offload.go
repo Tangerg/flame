@@ -32,7 +32,7 @@ func newToolResultOffloadPolicy(threshold *int) (toolResultOffloadPolicy, error)
 		return toolResultOffloadPolicy{}, nil
 	}
 	if *threshold <= 0 {
-		return toolResultOffloadPolicy{}, errors.New("execution: Tool-result offload threshold must be positive")
+		return toolResultOffloadPolicy{}, errors.New("execution: tool-result offload threshold must be positive")
 	}
 	return toolResultOffloadPolicy{threshold: *threshold}, nil
 }

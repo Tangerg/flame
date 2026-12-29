@@ -102,7 +102,7 @@ func Build(config BuildConfig) (_ Built, err error) {
 
 	planFamily, err := builtinadapter.BuildPlan(config.PlanMode, config.Plan)
 	if err != nil {
-		return Built{}, fmt.Errorf("toolset: build Plan family: %w", err)
+		return Built{}, fmt.Errorf("toolset: build plan family: %w", err)
 	}
 	toolResultTool, err := builtinadapter.NewToolResultReader(config.ToolResults)
 	if err != nil {

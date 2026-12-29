@@ -35,7 +35,7 @@ func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
 		return reduction{}, nil
 	}
 	if !r.cfg.Opened.Lineage().IsRoot() {
-		return reduction{}, fmt.Errorf("%w: only the root Run receives user input", errExecutorContract)
+		return reduction{}, fmt.Errorf("%w: only the root run receives user input", errExecutorContract)
 	}
 	out := r.durable()
 	dispatch := InputDispatch{CallID: started.CallID, Opening: started.Opening}
@@ -44,7 +44,7 @@ func (r *reducer) startModelCall(started ModelCallStarted) (reduction, error) {
 		if steer, ok := input.(PreparedSteer); ok {
 			item, err := transcript.NewUserMessage(r.itemIdentity(steer.itemID, r.now()), transcript.UserInputSteer, steer.input)
 			if err != nil {
-				return reduction{}, fmt.Errorf("%w: applied steer Item: %w", errExecutorContract, err)
+				return reduction{}, fmt.Errorf("%w: applied steer item: %w", errExecutorContract, err)
 			}
 			out.completeItem(ItemWrite{item: item})
 		}

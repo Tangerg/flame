@@ -47,13 +47,13 @@ func (s *Segments) openingRoutes(spec segmentSpec) (*executorRoutes, error) {
 	case treeResumption:
 		return s.resumedExecutorRoutes(spec, opening)
 	default:
-		return nil, fmt.Errorf("runs: unknown Segment opening %T", spec.Opening)
+		return nil, fmt.Errorf("runs: unknown segment opening %T", spec.Opening)
 	}
 }
 
 func (s *Segments) rootExecutorRoutes(spec segmentSpec, opening rootOpening) (*executorRoutes, error) {
 	if opening.ModelOnlyInput && opening.GoalIncarnationID.IsZero() {
-		return nil, errors.New("runs: model-only opening input requires a Goal root")
+		return nil, errors.New("runs: model-only opening input requires a goal root")
 	}
 	if (len(opening.Input) > 0 || opening.ConversationInput != nil) && (opening.ConversationInput == nil ||
 		opening.ConversationInput.Role != chat.RoleUser || opening.ConversationInput.Validate() != nil) {
@@ -163,7 +163,7 @@ func (e *executorRoutes) resolveChild(member ExecutorMember) (*executorRoute, er
 		return nil, fmt.Errorf("runs: child executor member %q has no admitted child run", member.MemberID)
 	}
 	if !route.lineage.IsChild() {
-		return nil, fmt.Errorf("runs: root Run %q emitted a child executor member", route.runID)
+		return nil, fmt.Errorf("runs: root run %q emitted a child executor member", route.runID)
 	}
 	if err := e.bindChildMember(route, member); err != nil {
 		return nil, err
@@ -186,14 +186,14 @@ func (e *executorRoutes) bindChildMember(route *executorRoute, member ExecutorMe
 	parent := e.byRunID[route.lineage.ParentRunID()]
 	if parent == nil || parent.member.MemberID == "" {
 		return fmt.Errorf(
-			"runs: resumed child Run %q has no bound parent Run %q",
+			"runs: resumed child run %q has no bound parent run %q",
 			route.runID,
 			route.lineage.ParentRunID(),
 		)
 	}
 	if member.ParentID != parent.member.MemberID {
 		return fmt.Errorf(
-			"runs: resumed child executor member %q names parent %q, want Run %q member %q",
+			"runs: resumed child executor member %q names parent %q, want run %q member %q",
 			member.MemberID,
 			member.ParentID,
 			parent.runID,

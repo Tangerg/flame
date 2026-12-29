@@ -27,10 +27,10 @@ func WithCapabilities(ctx context.Context, allowed []run.InterruptType) context.
 func Request(ctx context.Context, prompt runs.Interrupt) (*toolcontract.InputRequest, error) {
 	policy, ok := capabilityPolicyFrom(ctx)
 	if !ok {
-		return nil, errors.New("run input: Run capabilities are unavailable")
+		return nil, errors.New("run input: run capabilities are unavailable")
 	}
 	if !slices.Contains(policy.allowed, prompt.Type()) {
-		return nil, fmt.Errorf("run input: %s is outside the Run capability set", prompt.Type())
+		return nil, fmt.Errorf("run input: %s is outside the run capability set", prompt.Type())
 	}
 	body, err := encodePrompt(prompt)
 	if err != nil {

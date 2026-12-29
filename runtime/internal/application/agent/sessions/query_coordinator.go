@@ -195,7 +195,7 @@ func (c *QueryCoordinator) ListRunPage(ctx context.Context, filter RunPageFilter
 func (f RunPageFilter) validate() error {
 	for _, status := range f.Statuses {
 		if !status.Valid() {
-			return fmt.Errorf("sessions: query Runs page has invalid status %q", status)
+			return fmt.Errorf("sessions: query runs page has invalid status %q", status)
 		}
 	}
 	return nil
@@ -223,7 +223,7 @@ func (c *QueryCoordinator) requireRoot(ctx context.Context, runID identity.RunID
 		return nil
 	}
 	if err := runID.Validate(); err != nil {
-		return fmt.Errorf("sessions: query root Run: %w", err)
+		return fmt.Errorf("sessions: query root run: %w", err)
 	}
 	stored, found, err := c.runs.Run(ctx, runID)
 	if err != nil || !found {

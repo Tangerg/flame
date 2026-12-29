@@ -64,7 +64,7 @@ func (s *ModelCallStore) Start(ctx context.Context, call modelcall.Call, request
 		if admitted, err := rowsAffected(result); err != nil {
 			return err
 		} else if !admitted {
-			return fmt.Errorf("sqlite: model call %q needs its Session and a running Run", call.ID)
+			return fmt.Errorf("sqlite: model call %q needs its session and a running run", call.ID)
 		}
 		if call.RunID.IsZero() {
 			return nil
@@ -79,7 +79,7 @@ func (s *ModelCallStore) Start(ctx context.Context, call modelcall.Call, request
 			return fmt.Errorf("sqlite: read the model call limit: %w", err)
 		}
 		if made > limit {
-			return &run.FailureError{Kind: run.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this Run tree", limit)}
+			return &run.FailureError{Kind: run.FailureModelCallLimit, Err: fmt.Errorf("model call limit of %d reached for this run tree", limit)}
 		}
 		return nil
 	})

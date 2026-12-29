@@ -32,10 +32,10 @@ func (i *InteractionExecutor) StageRoot(
 	defer finishAssembly()
 	start = start.Clone()
 	if err := start.SessionID.Validate(); err != nil {
-		return runs.ExecutorRef{}, fmt.Errorf("execution: Interaction: %w", err)
+		return runs.ExecutorRef{}, fmt.Errorf("execution: interaction: %w", err)
 	}
 	if err := start.RunID.Validate(); err != nil {
-		return runs.ExecutorRef{}, fmt.Errorf("execution: Interaction: %w", err)
+		return runs.ExecutorRef{}, fmt.Errorf("execution: interaction: %w", err)
 	}
 	if !interactionStartID(start.SessionID, start.RunID).Valid() {
 		return runs.ExecutorRef{}, fmt.Errorf("%w: invalid Scope start identity", runs.ErrInvalidStart)
@@ -46,7 +46,7 @@ func (i *InteractionExecutor) StageRoot(
 	if start.Options != nil && start.Options.MaxOutputTokens != nil {
 		selected, err := i.config.ChatResolver.ResolveChat(ctx, flamemodel.Interaction, start.ModelSelection)
 		if err != nil {
-			return runs.ExecutorRef{}, fmt.Errorf("execution: resolve Interaction chat: %w", err)
+			return runs.ExecutorRef{}, fmt.Errorf("execution: resolve interaction chat: %w", err)
 		}
 		if _, err := selected.TokenLimits().InputCeiling(start.Options.MaxOutputTokens); err != nil {
 			return runs.ExecutorRef{}, fmt.Errorf("%w: %w", runs.ErrInvalidRunOptions, err)
@@ -68,13 +68,13 @@ func (i *InteractionExecutor) StageRoot(
 	}
 	messages := slices.Concat([]chat.Message{start.SystemMessage()}, start.Conversation)
 	if err := deployments.toolGroups[tool.GroupRoot].manifest.RebindDisclosures(messages); err != nil {
-		return runs.ExecutorRef{}, fmt.Errorf("execution: Interaction: %w", err)
+		return runs.ExecutorRef{}, fmt.Errorf("execution: interaction: %w", err)
 	}
 	input, err := scoperun.EncodePayload(interaction.Input{
 		Messages: messages, Options: executionOptions(start.ModelSelection, start.Options),
 	})
 	if err != nil {
-		return runs.ExecutorRef{}, fmt.Errorf("execution: encode Interaction input: %w", err)
+		return runs.ExecutorRef{}, fmt.Errorf("execution: encode interaction input: %w", err)
 	}
 	session.input = input
 	if err := i.publishInteraction(ctx, session); err != nil {
@@ -91,7 +91,7 @@ func (i *InteractionExecutor) assembleInteraction(
 ) (_ *interactionSession, err error) {
 	telemetry, err := otelagent.NewObserver(otelagent.ObserverConfig{})
 	if err != nil {
-		return nil, fmt.Errorf("execution: observe Interaction execution: %w", err)
+		return nil, fmt.Errorf("execution: observe interaction execution: %w", err)
 	}
 	composition, err := i.reachComposition(ctx, checkpoint)
 	if err != nil {
@@ -107,7 +107,7 @@ func (i *InteractionExecutor) assembleInteraction(
 	}()
 	storeTelemetry, err := otelagent.NewMiddleware(otelagent.MiddlewareConfig{})
 	if err != nil {
-		return nil, fmt.Errorf("execution: observe Interaction store: %w", err)
+		return nil, fmt.Errorf("execution: observe interaction store: %w", err)
 	}
 	session.deltas = make(chan scoperun.Delta, i.policy.deltaBufferCapacity)
 	session.engine, err = scoperun.New(session.lifetime.execution, scoperun.Config{
@@ -116,7 +116,7 @@ func (i *InteractionExecutor) assembleInteraction(
 		Deltas:          session.deltas, TreeLimits: interactionTreeLimits(start),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("execution: build Interaction Runtime: %w", err)
+		return nil, fmt.Errorf("execution: build interaction runtime: %w", err)
 	}
 	deployments, err := i.buildInteractionDeployments(
 		runExecutionContext(ctx, start), session, checkpoint,
@@ -178,7 +178,7 @@ func (i *InteractionExecutor) interactionConfiguration(
 		Composition: session.composition,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("execution: encode Interaction configuration identity: %w", err)
+		return nil, fmt.Errorf("execution: encode interaction configuration identity: %w", err)
 	}
 	return configuration.JSON(), nil
 }
@@ -205,7 +205,7 @@ func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Mani
 		DeferredTools     []toolConfiguration        `json:"deferredTools,omitempty"`
 	}{releases, i.policy.toolResultOffload.identity(), visible, deferred})
 	if err != nil {
-		return nil, fmt.Errorf("execution: encode Interaction Tool configuration identity: %w", err)
+		return nil, fmt.Errorf("execution: encode interaction tool configuration identity: %w", err)
 	}
 	return configuration.JSON(), nil
 }
@@ -224,7 +224,7 @@ func toolConfigurations(tools []toolcontract.Tool, observed map[tool.Identity]*o
 		}
 		owner := observed[identity]
 		if owner == nil {
-			return nil, fmt.Errorf("execution: Tool %s has no admitted contract", identity.Ref)
+			return nil, fmt.Errorf("execution: tool %s has no admitted contract", identity.Ref)
 		}
 		configurations = append(configurations, toolConfiguration{Definition: owner.Definition(), Identity: identity})
 	}
@@ -238,7 +238,7 @@ func (i *InteractionExecutor) discardInteraction(session *interactionSession) er
 	)
 	defer cancel()
 	if err := session.release(cleanupCtx); err != nil {
-		return fmt.Errorf("execution: discard Interaction %q: %w", session.ref.ExecutorID, err)
+		return fmt.Errorf("execution: discard interaction %q: %w", session.ref.ExecutorID, err)
 	}
 	i.sessions.remove(session)
 	return nil

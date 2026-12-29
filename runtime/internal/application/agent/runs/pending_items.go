@@ -20,13 +20,13 @@ func (p Pending) ProjectInterrupts(itemsByID map[identity.ItemID]transcript.Item
 		item, found := itemsByID[open.ItemID]
 		if !found || item.ID() != open.ItemID || item.RunID() != continuation.RunID {
 			return nil, fmt.Errorf(
-				"interrupts: interrupt Item %q is not an Item of Run %q",
+				"interrupts: interrupt item %q is not an item of run %q",
 				open.ItemID, continuation.RunID,
 			)
 		}
 		value, err := open.project(item)
 		if err != nil {
-			return nil, fmt.Errorf("interrupts: interrupt Item %q: %w", open.ItemID, err)
+			return nil, fmt.Errorf("interrupts: interrupt item %q: %w", open.ItemID, err)
 		}
 		projected[index] = value
 	}
@@ -42,7 +42,7 @@ func (o OpenInterrupt) project(item transcript.Item) (transcript.Interrupt, erro
 	case run.InterruptApproval:
 		call, present := item.ToolCall()
 		if !present || item.Status() != transcript.ItemRunning || call.Approval != nil {
-			return transcript.Interrupt{}, fmt.Errorf("is not a ToolCall awaiting a verdict")
+			return transcript.Interrupt{}, fmt.Errorf("is not a tool call awaiting a verdict")
 		}
 		projected.Prompt = transcript.Approval{
 			Tool: call.Invocation, Cause: o.Approval.Cause,
@@ -50,7 +50,7 @@ func (o OpenInterrupt) project(item transcript.Item) (transcript.Interrupt, erro
 	case run.InterruptQuestion:
 		question, present := item.Question()
 		if !present || question.Answered() {
-			return transcript.Interrupt{}, fmt.Errorf("is not a Question awaiting answers")
+			return transcript.Interrupt{}, fmt.Errorf("is not a question awaiting answers")
 		}
 		projected.Prompt = question
 	}
@@ -65,7 +65,7 @@ func drainedToolItem(
 	item, found := itemsByID[drained.ItemID]
 	_, isToolCall := item.ToolCall()
 	if !found || item.RunID() != runID || !isToolCall || item.Status() != transcript.ItemRunning {
-		return transcript.Item{}, fmt.Errorf("drained Tool Item %q is not an open ToolCall of Run %q", drained.ItemID, runID)
+		return transcript.Item{}, fmt.Errorf("drained tool item %q is not an open tool call of run %q", drained.ItemID, runID)
 	}
 	return item, nil
 }

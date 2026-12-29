@@ -17,7 +17,7 @@ type SkillSource struct {
 
 func DirectorySkillSource(scope skill.Scope, rootID string) (SkillSource, error) {
 	if (scope != skill.User && scope != skill.Repository) || rootID == "" {
-		return SkillSource{}, fmt.Errorf("workspace: invalid Skill library %q", scope)
+		return SkillSource{}, fmt.Errorf("workspace: invalid skill library %q", scope)
 	}
 	return SkillSource{scope: scope, rootID: rootID}, nil
 }

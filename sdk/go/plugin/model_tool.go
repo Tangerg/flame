@@ -29,7 +29,7 @@ type ToolConfig struct {
 // and opaque values keep their spelling.
 func NewQueryTool[P, R any](config ToolConfig, query func(context.Context, P) (R, error)) (Tool, error) {
 	if query == nil {
-		return Tool{}, fmt.Errorf("plugin: Tool %q requires a query", config.Name)
+		return Tool{}, fmt.Errorf("plugin: tool %q requires a query", config.Name)
 	}
 	model, err := newModelTool[P, R](config, toolcontract.EffectSafe)
 	if err != nil {
@@ -54,7 +54,7 @@ type ToolCommand[P, R any] struct {
 // decides whether the command took effect.
 func NewCommandTool[P, R any](config ToolConfig, command ToolCommand[P, R]) (Tool, error) {
 	if !frame.ValidName(command.Method) || command.Execute == nil {
-		return Tool{}, fmt.Errorf("plugin: Tool %q requires a command method and handler", config.Name)
+		return Tool{}, fmt.Errorf("plugin: tool %q requires a command method and handler", config.Name)
 	}
 	model, err := newModelTool[P, R](config, toolcontract.EffectUnsafe)
 	if err != nil {
@@ -69,11 +69,11 @@ func NewCommandTool[P, R any](config ToolConfig, command ToolCommand[P, R]) (Too
 
 func newModelTool[P, R any](config ToolConfig, effect toolcontract.Effect) (*modelTool[P, R], error) {
 	if strings.TrimSpace(config.Title) == "" || strings.TrimSpace(config.Description) == "" {
-		return nil, fmt.Errorf("plugin: Tool %q requires a title and description", config.Name)
+		return nil, fmt.Errorf("plugin: tool %q requires a title and description", config.Name)
 	}
 	signature, err := toolcontract.NewSignature[P, R]()
 	if err != nil {
-		return nil, fmt.Errorf("plugin: Tool %q signature: %w", config.Name, err)
+		return nil, fmt.Errorf("plugin: tool %q signature: %w", config.Name, err)
 	}
 	definition := toolcontract.Definition{
 		Name: config.Name, Title: config.Title, Description: config.Description, Effect: effect,
@@ -81,13 +81,13 @@ func newModelTool[P, R any](config ToolConfig, effect toolcontract.Effect) (*mod
 	}
 	var input, output *projection
 	if definition.InputSchema, input, err = modelSchema(definition.InputSchema); err != nil {
-		return nil, fmt.Errorf("plugin: Tool %q input: %w", config.Name, err)
+		return nil, fmt.Errorf("plugin: tool %q input: %w", config.Name, err)
 	}
 	if definition.OutputSchema, output, err = modelSchema(definition.OutputSchema); err != nil {
-		return nil, fmt.Errorf("plugin: Tool %q output: %w", config.Name, err)
+		return nil, fmt.Errorf("plugin: tool %q output: %w", config.Name, err)
 	}
 	if err := definition.Validate(); err != nil {
-		return nil, fmt.Errorf("plugin: Tool %q: %w", config.Name, err)
+		return nil, fmt.Errorf("plugin: tool %q: %w", config.Name, err)
 	}
 	return &modelTool[P, R]{
 		definition: definition,
@@ -161,7 +161,7 @@ func (t modelTool[P, R]) decode(invocation toolcontract.Invocation) (P, error) {
 		return input, err
 	}
 	if err := json.Unmarshal(wire, &input, json.RejectUnknownMembers(true)); err != nil {
-		return input, fmt.Errorf("plugin: decode Tool arguments: %w", err)
+		return input, fmt.Errorf("plugin: decode tool arguments: %w", err)
 	}
 	return input, nil
 }
@@ -204,7 +204,7 @@ func (t modelTool[P, R]) result(value R, err error) (toolcontract.Result, error)
 	}
 	output, err := t.signature.Encode(value)
 	if err != nil {
-		return toolcontract.Result{}, fmt.Errorf("plugin: encode Tool result: %w", err)
+		return toolcontract.Result{}, fmt.Errorf("plugin: encode tool result: %w", err)
 	}
 	if output, err = t.output.modelOutput(output); err != nil {
 		return toolcontract.Result{}, err

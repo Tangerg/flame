@@ -92,7 +92,7 @@ func (i *interactionSession) submitSteer(
 		return identity.ItemID{}, runs.ErrExecutorNotLive
 	}
 	if command := prepared.Command(); command.SessionID != i.start.SessionID || command.RunID != i.start.RunID {
-		return identity.ItemID{}, errors.New("execution: steer command addresses another Run")
+		return identity.ItemID{}, errors.New("execution: steer command addresses another run")
 	}
 	signal, err := steerSignal(prepared)
 	if err != nil {
@@ -114,7 +114,7 @@ func (i *interactionSession) submitSteer(
 func steerSignal(input runs.AppliedUserInput) (scoperun.Signal, error) {
 	signalID, err := steerSignalID(input.ItemID())
 	if err != nil {
-		return scoperun.Signal{}, fmt.Errorf("execution: construct Interaction steer identity: %w", err)
+		return scoperun.Signal{}, fmt.Errorf("execution: construct interaction steer identity: %w", err)
 	}
 	message, err := runs.MaterializeUserMessage(input.Input())
 	if err != nil {
@@ -122,7 +122,7 @@ func steerSignal(input runs.AppliedUserInput) (scoperun.Signal, error) {
 	}
 	signal, err := interaction.NewSteerSignal(signalID, message)
 	if err != nil {
-		return scoperun.Signal{}, fmt.Errorf("execution: construct Interaction steer Signal: %w", err)
+		return scoperun.Signal{}, fmt.Errorf("execution: construct interaction steer signal: %w", err)
 	}
 	return signal, nil
 }
@@ -156,7 +156,7 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 		if errors.Is(deliverErr, scoperun.ErrSignalConflict) {
 			return fmt.Errorf("%w: %w", runs.ErrCommandKeyConflict, deliverErr)
 		}
-		return fmt.Errorf("execution: deliver Interaction steer Signal: %w", deliverErr)
+		return fmt.Errorf("execution: deliver interaction steer signal: %w", deliverErr)
 	}
 	// An exact duplicate was admitted earlier; its own delivery owns the mapping.
 	if !accepted && !present {
@@ -185,7 +185,7 @@ func (i *interactionSession) queueResumeInput(ctx context.Context, input runs.Re
 	i.state.pendingInputs[signal.ID()] = input
 	i.state.mu.Unlock()
 	if _, err := i.engine.Process(i.rootID).DeliverSignals(runExecutionContext(ctx, i.start), signal); err != nil {
-		return fmt.Errorf("execution: deliver Resume input Signal: %w", err)
+		return fmt.Errorf("execution: deliver resume input signal: %w", err)
 	}
 	return nil
 }

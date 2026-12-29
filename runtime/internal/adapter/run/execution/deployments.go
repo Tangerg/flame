@@ -139,7 +139,7 @@ func (i *InteractionExecutor) newInteractionDeploymentBuilder(
 		}
 		bound, err := i.bindInteractionToolGroup(manifest, session, start)
 		if err != nil {
-			return nil, errors.Join(fmt.Errorf("execution: bind Interaction tool group %s: %w", group, err), manifest.Close())
+			return nil, errors.Join(fmt.Errorf("execution: bind interaction tool group %s: %w", group, err), manifest.Close())
 		}
 		builder.deployments.toolGroups[group] = bound
 	}
@@ -170,7 +170,7 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	bound := i.deployments.toolGroups[group]
 	tools, err := i.toolLayer(bound, next)
 	if err != nil {
-		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: offer Tools at depth %d: %w", depth, err)
+		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: offer tools at depth %d: %w", depth, err)
 	}
 	configuration, err := i.executor.interactionConfiguration(i.session, group, bound.authority, uint32(depth))
 	if err != nil {
@@ -191,7 +191,7 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	build := i.session.engine.Build()
 	program, err := interaction.Compile(build, config)
 	if err != nil {
-		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: compile Interaction at depth %d: %w", depth, err)
+		return scoperun.Program[scoperun.Payload, scoperun.Payload]{}, fmt.Errorf("execution: compile interaction at depth %d: %w", depth, err)
 	}
 	reference := program.Ref()
 	i.deployments.interactions[reference] = program
@@ -278,13 +278,13 @@ func (i *InteractionExecutor) resolveInteractionManifest(
 	if checkpoint != nil {
 		captured, found := checkpoint.toolGroups[group]
 		if !found {
-			return toolset.Manifest{}, errors.New("execution: captured Tool group is missing")
+			return toolset.Manifest{}, errors.New("execution: captured tool group is missing")
 		}
 		retained = &toolset.Retained{Capture: captured, Plugins: checkpoint.plugins}
 	}
 	manifest, err := i.config.ToolResolver.Manifest(ctx, group, retained, restrictions)
 	if err != nil {
-		return toolset.Manifest{}, fmt.Errorf("execution: resolve Interaction %s Tools: %w", group, err)
+		return toolset.Manifest{}, fmt.Errorf("execution: resolve interaction %s tools: %w", group, err)
 	}
 	return manifest.Clone(), nil
 }

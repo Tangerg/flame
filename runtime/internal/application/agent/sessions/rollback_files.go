@@ -21,7 +21,7 @@ type RollbackReceiptEncoder func(ctx context.Context, owner string, result Rollb
 
 func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollbackSpec, basis HistoryBasis, dispatch operation.Dispatch) error {
 	if spec.ToRunID.IsZero() {
-		return errors.New("sessions: file restore requires target Run")
+		return errors.New("sessions: file restore requires target run")
 	}
 	release, claimed, err := c.admissions.AcquireWorkspaceRollback(ctx, spec.SessionID)
 	if err != nil {
@@ -42,7 +42,7 @@ func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollb
 		return err
 	}
 	if !claimed {
-		return fmt.Errorf("%w: working tree %q has a Run in flight", run.ErrSessionBusy, cwd)
+		return fmt.Errorf("%w: working tree %q has a run in flight", run.ErrSessionBusy, cwd)
 	}
 	defer releaseTree()
 
@@ -115,7 +115,7 @@ func (c *Coordinator) quiesceRollbackWorkspace(sessionID identity.SessionID, cwd
 	// Session shells can live in an isolated copy. Other Sessions can own
 	// shells in the shared tree, so both scopes must stop before checkout.
 	if err := c.transientState.QuiesceSession(sessionID); err != nil {
-		return fmt.Errorf("sessions: quiesce process-local Session state before file rollback: %w", err)
+		return fmt.Errorf("sessions: quiesce process-local session state before file rollback: %w", err)
 	}
 	if err := c.transientState.QuiesceWorkspace(cwd); err != nil {
 		return fmt.Errorf("sessions: quiesce working tree before file rollback: %w", err)

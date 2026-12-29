@@ -182,10 +182,10 @@ func (s State) Validate() error {
 		return err
 	}
 	if s.revision.IsZero() {
-		return fmt.Errorf("%w: committed Plan revision must be positive", ErrInvalid)
+		return fmt.Errorf("%w: committed plan revision must be positive", ErrInvalid)
 	}
 	if s.updatedAt.IsZero() {
-		return fmt.Errorf("%w: committed Plan has no update time", ErrInvalid)
+		return fmt.Errorf("%w: committed plan has no update time", ErrInvalid)
 	}
 	if err := instant.Validate(s.updatedAt); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)

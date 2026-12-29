@@ -15,7 +15,7 @@ import (
 
 func (i *InteractionExecutor) StageUncertainExecution(ctx context.Context, active runs.ActiveExecution) (runs.UncertainRecovery, error) {
 	if active.Run.SessionID() != active.Session.ID() {
-		return nil, errors.New("execution: recovery Run belongs to a different Session")
+		return nil, errors.New("execution: recovery run belongs to a different session")
 	}
 	if active.Run.State() != run.Running || !active.Run.Lineage().IsRoot() {
 		return runs.RecoveryUnavailable{}, nil
@@ -164,11 +164,11 @@ func recoverSegmentTools(active runs.ActiveExecution, checkpoint interactionChec
 		}
 		item, found := active.Items[invocation.ItemID]
 		if !found || item.RunID() != active.Run.ID() || item.SessionID() != active.Run.SessionID() || item.Status() != transcript.ItemRunning {
-			return nil, false, errors.New("execution: captured Tool Item is unavailable")
+			return nil, false, errors.New("execution: captured tool item is unavailable")
 		}
 		original, found := item.ToolCall()
 		if !found || original.Invocation.Name != metadata.Start.ToolName || original.Invocation.Tool != metadata.Start.Tool {
-			return nil, false, errors.New("execution: captured Tool attribution differs from the original Item")
+			return nil, false, errors.New("execution: captured tool attribution differs from the original item")
 		}
 		tools = append(tools, runs.RecoveredTool{Start: metadata.Start, Invocation: invocation})
 	}
@@ -204,7 +204,7 @@ func (i interactionCheckpointState) recoverableReceipts() (map[scoperun.EffectID
 		}
 		id := *metadata.Receipt
 		if _, duplicate := proofs[id]; duplicate {
-			return nil, errors.New("execution: duplicate retained Tool effect identity")
+			return nil, errors.New("execution: duplicate retained tool effect identity")
 		}
 		proofs[id] = metadata
 	}
@@ -253,7 +253,7 @@ func (i *interactionSession) verifySettledTools(ctx context.Context, proofs map[
 			return err
 		}
 		if !published {
-			return errors.New("execution: captured Tool has neither its original attempt nor a published result")
+			return errors.New("execution: captured tool has neither its original attempt nor a published result")
 		}
 	}
 	return nil
@@ -262,7 +262,7 @@ func (i *interactionSession) verifySettledTools(ctx context.Context, proofs map[
 func (i *InteractionExecutor) reachOriginalSources(ctx context.Context, checkpoint interactionCheckpointState, proofs map[scoperun.EffectID]toolCallCapture) error {
 	for id, metadata := range proofs {
 		if _, found := checkpoint.tree.inspection.Process(id.Process); !found {
-			return errors.New("execution: retained Tool process is missing")
+			return errors.New("execution: retained tool process is missing")
 		}
 		if err := i.config.OriginalToolResults.ReachOriginalToolSource(ctx, metadata.Start.Tool); err != nil {
 			return restorationError(err)
@@ -278,7 +278,7 @@ func (i *interactionSession) validateCapturedTools(inspection scoperun.TreeInspe
 	for id, metadata := range proofs {
 		process, found := inspection.Process(id.Process)
 		if !found {
-			return errors.New("execution: retained Tool process is missing")
+			return errors.New("execution: retained tool process is missing")
 		}
 		for _, pending := range process.PendingEffects {
 			if pending.Request.ID() != id {
@@ -298,7 +298,7 @@ func (i *interactionSession) validateCapturedTools(inspection scoperun.TreeInspe
 		}
 		owner := i.state.deployments.observedTools[process.Program][metadata.Start.Tool]
 		if owner == nil {
-			return errors.New("execution: captured Tool owner is unavailable")
+			return errors.New("execution: captured tool owner is unavailable")
 		}
 		if _, err := owner.contract.Prepare(toolcontract.Request{Name: metadata.Start.ToolName, Arguments: metadata.Start.Input.Arguments().Canonical()}, toolcontract.Admission{}); err != nil {
 			return fmt.Errorf("execution: validate captured effective arguments: %w", err)

@@ -28,7 +28,7 @@ func (i *interactionSession) bindContinuationTree(ctx context.Context, continuat
 	}
 	calls, children, err := i.restoreDelegateCalls(checkpoint.history, snapshots, members)
 	if err != nil {
-		return fmt.Errorf("%w: waiting Delegate bindings: %w", runs.ErrExecutorStateLost, err)
+		return fmt.Errorf("%w: waiting delegate bindings: %w", runs.ErrExecutorStateLost, err)
 	}
 	if accepted {
 		if err := acceptedReleaseBoundary(checkpoint.handoff, inspection, projectedSubtrees(children)); err != nil {
@@ -67,7 +67,7 @@ func (i *interactionSession) stageRecovery(checkpoint interactionCheckpointState
 func (i *interactionSession) recoverTree() error {
 	process, err := i.engine.Recover(runExecutionContext(i.lifetime.execution, i.start), i.deployment, i.rootID)
 	if err != nil {
-		return fmt.Errorf("execution: recover acknowledged Interaction tree: %w", err)
+		return fmt.Errorf("execution: recover acknowledged interaction tree: %w", err)
 	}
 	i.state.mu.Lock()
 	i.state.process = process
@@ -82,10 +82,10 @@ func (i *interactionSession) recoverInputHandoff(ctx context.Context) error {
 	}
 	loss, unresolved, err := i.unresolvedLoss(ctx)
 	if err != nil {
-		return fmt.Errorf("execution: inspect restored Interaction tree: %w", err)
+		return fmt.Errorf("execution: inspect restored interaction tree: %w", err)
 	}
 	if unresolved {
-		return fmt.Errorf("%w: restored Interaction has unresolved effects: %s", runs.ErrExecutorStateLost, loss.Detail)
+		return fmt.Errorf("%w: restored interaction has unresolved effects: %s", runs.ErrExecutorStateLost, loss.Detail)
 	}
 	return nil
 }
@@ -113,7 +113,7 @@ func (i *interactionSession) restoredExecutionMembers(
 	}
 	rootMember, found := members[rootID]
 	if !found || rootMember.RunID != continuation.RootRunID || !rootMember.ParentRunID.IsZero() {
-		return nil, errors.New("restored root Process differs from the product root member")
+		return nil, errors.New("restored root process differs from the product root member")
 	}
 	if err := validateRestoredLineage(deployments, members, snapshots, rootID); err != nil {
 		return nil, err
@@ -123,7 +123,7 @@ func (i *interactionSession) restoredExecutionMembers(
 			continue
 		}
 		if _, survives := members[processID]; !survives {
-			return nil, fmt.Errorf("active Process %s has no surviving product member", processID)
+			return nil, fmt.Errorf("active process %s has no surviving product member", processID)
 		}
 	}
 	return members, nil
@@ -134,7 +134,7 @@ func validateRestoredLineage(deployments *interactionDeploymentSet, members map[
 		relation := snapshots[processID].ID
 		if processID == rootID {
 			if relation.Depth() != 0 {
-				return errors.New("restored product root has a child Process relation")
+				return errors.New("restored product root has a child process relation")
 			}
 			continue
 		}
@@ -183,7 +183,7 @@ func (i *interactionSession) restoreDelegateCalls(
 			continue
 		}
 		if children[processID] == nil {
-			return nil, nil, fmt.Errorf("surviving child %s has no Delegate attribution", processID)
+			return nil, nil, fmt.Errorf("surviving child %s has no delegate attribution", processID)
 		}
 	}
 	return calls, children, nil
@@ -220,7 +220,7 @@ func restoreManagedDelegateCall(
 	}
 	arguments, err := decodeDelegateCall(call, target.Descriptor())
 	if err != nil {
-		return nil, fmt.Errorf("decode Delegate child %s input: %w", child.ID, err)
+		return nil, fmt.Errorf("decode delegate child %s input: %w", child.ID, err)
 	}
 	var binding runs.ChildRunBinding
 	if survives {

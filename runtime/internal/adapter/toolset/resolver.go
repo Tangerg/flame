@@ -293,11 +293,11 @@ func (r *Resolver) workflowOffers(ctx context.Context, restrictions *tool.Restri
 
 func (r *Resolver) resolve(ctx context.Context, group tool.Group, retained *Retained, restrictions *tool.Restrictions) (_ manifestBuilder, err error) {
 	if !group.Valid() {
-		return manifestBuilder{}, fmt.Errorf("toolset: unsupported Tool group %q", group)
+		return manifestBuilder{}, fmt.Errorf("toolset: unsupported tool group %q", group)
 	}
 	cwd := executionctx.Scope(ctx).Directory()
 	if cwd.Empty() {
-		return manifestBuilder{}, errors.New("toolset: resolve Tools without an attached Run workspace")
+		return manifestBuilder{}, errors.New("toolset: resolve tools without an attached run workspace")
 	}
 	var createGoal toolcontract.Tool
 	var offers workflowOffers
@@ -357,7 +357,7 @@ func (r *Resolver) resolve(ctx context.Context, group tool.Group, retained *Reta
 		return manifestBuilder{}, err
 	}
 	if retained != nil && retained.ShellBackend != "" && retained.ShellBackend != r.shellBackend {
-		return manifestBuilder{}, fmt.Errorf("%w: the captured Shell backend is unavailable", plugin.ErrStale)
+		return manifestBuilder{}, fmt.Errorf("%w: the captured shell backend is unavailable", plugin.ErrStale)
 	}
 	if codingWorkspaceTools && (retained == nil || retained.ShellBackend != "") {
 		tools.shellBackend = r.shellBackend

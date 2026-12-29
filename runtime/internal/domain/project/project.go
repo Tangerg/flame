@@ -105,7 +105,7 @@ func (p Project) Edit(expectedRevision uint64, patch Patch, updatedAt time.Time)
 	}
 	updatedAt = updatedAt.UTC()
 	if updatedAt.Before(p.updatedAt) {
-		return Project{}, false, fmt.Errorf("%w: update time precedes Project history", ErrInvalid)
+		return Project{}, false, fmt.Errorf("%w: update time precedes project history", ErrInvalid)
 	}
 	revision, err := p.revision.Next()
 	if err != nil {

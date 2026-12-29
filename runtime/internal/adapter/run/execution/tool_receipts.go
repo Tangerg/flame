@@ -46,7 +46,7 @@ func (i *interactionSession) retainedToolReceipt(request scoperun.EffectRequest)
 	}
 	owner := deployments.observedTools[request.ProgramRef()][metadata.Start.Tool]
 	if owner == nil || request.ID() != *metadata.Receipt {
-		return toolCallCapture{}, nil, errors.New("execution: Tool receipt source differs from the captured Tool")
+		return toolCallCapture{}, nil, errors.New("execution: tool receipt source differs from the captured tool")
 	}
 	return metadata.toolCallCapture, owner, nil
 }
@@ -65,7 +65,7 @@ func (i *interactionSession) investigateToolReceipt(ctx context.Context, request
 	// An unavailable, absent, conflicting, or malformed receipt proves nothing
 	// about the original mutation. The Effect remains Unknown.
 	if queryErr != nil {
-		slog.WarnContext(ctx, "execution: original Tool result is inconclusive", telemetry.ToolCallID(metadata.Start.CallID), telemetry.Error(queryErr))
+		slog.WarnContext(ctx, "execution: original tool result is inconclusive", telemetry.ToolCallID(metadata.Start.CallID), telemetry.Error(queryErr))
 		return nil
 	}
 	if result == nil {
@@ -94,7 +94,7 @@ func (i *interactionSession) publishToolReceipt(ctx context.Context, request sco
 	}
 	err = i.engine.Process(request.ID().Process).ResolveUnknownEffect(ctx, request.ID(), settlement)
 	if err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
-		return fmt.Errorf("execution: publish original Tool result: %w", err)
+		return fmt.Errorf("execution: publish original tool result: %w", err)
 	}
 	return nil
 }

@@ -42,7 +42,7 @@ type toolResultReader struct {
 
 func NewToolResultReader(store ToolResultStore) (toolcontract.Tool, error) {
 	if lo.IsNil(store) {
-		return nil, fmt.Errorf("%s: Tool-result store is required", builtin.ReadToolResult)
+		return nil, fmt.Errorf("%s: tool-result store is required", builtin.ReadToolResult)
 	}
 	return toolcontract.NewFunc[toolResultReadArgs, string](
 		toolcontract.FuncConfig{

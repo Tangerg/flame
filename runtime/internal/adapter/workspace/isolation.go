@@ -140,7 +140,7 @@ func (i *Isolator) discardLocked(sessionID identity.SessionID) error {
 		}
 	}
 	if err := os.RemoveAll(i.sessionDir(sessionID)); err != nil {
-		return fmt.Errorf("isolation: remove Session scratch namespace: %w", err)
+		return fmt.Errorf("isolation: remove session scratch namespace: %w", err)
 	}
 	delete(i.workspaces, sessionID)
 	return nil

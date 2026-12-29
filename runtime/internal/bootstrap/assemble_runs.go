@@ -75,7 +75,7 @@ func assembleRuns(
 	runSegmentConfig.AcceptedContinuations = cfg.stores.AcceptedContinuations
 	runSegmentEffects, err := segment.New(runSegmentConfig)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct Run-segment effects: %w", err)
+		return composedRuns{}, fmt.Errorf("runtime: construct run-segment effects: %w", err)
 	}
 	runFinalizer, err := segment.NewFinalizer(segment.FinalizerConfig{
 		Checkpoints:   workspaceServices.checkpoints,
@@ -83,7 +83,7 @@ func assembleRuns(
 		Tasks:         runEffectTasks,
 	})
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct Run finalizer: %w", err)
+		return composedRuns{}, fmt.Errorf("runtime: construct run finalizer: %w", err)
 	}
 	sessionNamer, err := segment.NewSessionNamer(segment.SessionNamerConfig{
 		Titles:   foundation.sessions,
@@ -91,7 +91,7 @@ func assembleRuns(
 		Tasks:    runEffectTasks,
 	})
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct Session namer: %w", err)
+		return composedRuns{}, fmt.Errorf("runtime: construct session namer: %w", err)
 	}
 	runSegmentDependencies := runs.SegmentDependencies{
 		Observations: composition.executor,
@@ -172,20 +172,20 @@ func composeRuns(
 ) (composedRuns, error) {
 	segments, err := runs.NewSegments(segmentDeps)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct Run segments: %w", err)
+		return composedRuns{}, fmt.Errorf("runtime: construct run segments: %w", err)
 	}
 	deps.Segments, openingDeps.Segments, cancellationDeps.Segments = segments, segments, segments
 	coordinator, err := runs.NewCoordinator(deps)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct Run coordinator: %w", err)
+		return composedRuns{}, fmt.Errorf("runtime: construct run coordinator: %w", err)
 	}
 	openings, err := runs.NewOpenings(openingDeps)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct Run openings: %w", err)
+		return composedRuns{}, fmt.Errorf("runtime: construct run openings: %w", err)
 	}
 	cancellations, err := runs.NewCancellations(cancellationDeps)
 	if err != nil {
-		return composedRuns{}, fmt.Errorf("runtime: construct Run cancellations: %w", err)
+		return composedRuns{}, fmt.Errorf("runtime: construct run cancellations: %w", err)
 	}
 	return composedRuns{coordinator: coordinator, openings: openings, cancellations: cancellations, segments: segments}, nil
 }

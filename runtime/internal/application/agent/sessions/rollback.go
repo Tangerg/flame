@@ -118,7 +118,7 @@ func (c *Coordinator) applyRollback(ctx context.Context, sessionID identity.Sess
 		[]identity.SessionID{sessionID},
 		func(ctx context.Context) error {
 			if err := c.transientState.QuiesceSession(sessionID); err != nil {
-				return fmt.Errorf("sessions: quiesce process-local Session state before rollback: %w", err)
+				return fmt.Errorf("sessions: quiesce process-local session state before rollback: %w", err)
 			}
 			// Discarded before commit so a successful rollback never exposes the old copy; a
 			// failed commit only costs scratch files the next Run re-copies.

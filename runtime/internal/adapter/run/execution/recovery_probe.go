@@ -96,7 +96,7 @@ func (i *InteractionExecutor) probeWaiting(ctx context.Context, continuation run
 	ref := runs.ExecutorRef{SessionID: continuation.Session.ID(), ExecutorID: continuation.ExecutorID}
 	probe, err := i.restoreInteraction(ctx, ref, continuation, &checkpoint)
 	if err != nil {
-		return fmt.Errorf("execution: assemble Interaction checkpoint probe: %w", err)
+		return fmt.Errorf("execution: assemble interaction checkpoint probe: %w", err)
 	}
 	defer func() { err = errors.Join(err, i.discardInteraction(probe)) }()
 	return probe.bindContinuationTree(ctx, continuation, checkpoint, false)

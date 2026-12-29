@@ -512,7 +512,7 @@ func (s *SessionStores) clearParkedRunState(
 
 func (s *SessionStores) deleteChildRunStarts(ctx context.Context, sessionID identity.SessionID) error {
 	if err := s.childRunStarts.DeleteSession(ctx, sessionID); err != nil {
-		return fmt.Errorf("persistence: delete child Run start reservations for Session %q: %w", sessionID, err)
+		return fmt.Errorf("persistence: delete child run start reservations for session %q: %w", sessionID, err)
 	}
 	return nil
 }

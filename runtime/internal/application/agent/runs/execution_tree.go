@@ -147,12 +147,12 @@ func (e ExecutionTreeSettled) validateFor(rootID identity.RunID) error {
 func (c ExecutionTreeCommit) validatePublications() error {
 	for _, started := range c.StartedChildren {
 		if started.Reservation().SessionID != c.Update.head.SessionID {
-			return errors.New("runs: foreign child Run publication")
+			return errors.New("runs: foreign child run publication")
 		}
 	}
 	for _, aborted := range c.AbortedChildren {
 		if aborted.SessionID != c.Update.head.SessionID {
-			return errors.New("runs: foreign child Run withdrawal")
+			return errors.New("runs: foreign child run withdrawal")
 		}
 	}
 	for index, commit := range c.Events {

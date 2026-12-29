@@ -35,7 +35,7 @@ func (db *database) toolPublication(ctx context.Context, sessionID identity.Sess
 		publication.digest, err = scoperun.ParseDigest(digest)
 	}
 	if err != nil {
-		return toolPublication{}, false, fmt.Errorf("sqlite: read Tool publication: %w", err)
+		return toolPublication{}, false, fmt.Errorf("sqlite: read tool publication: %w", err)
 	}
 	return publication, true, nil
 }
@@ -58,7 +58,7 @@ func (r *RunStore) ResultPublicationCommitted(ctx context.Context, sessionID ide
 			return false, err
 		}
 		if publication != (toolPublication{runID: runID, segmentID: segmentID, digest: receipt.Digest}) {
-			return false, errors.New("sqlite: Tool publication belongs to another Run, Segment or content")
+			return false, errors.New("sqlite: tool publication belongs to another run, segment or content")
 		}
 		return true, nil
 	})
@@ -70,17 +70,17 @@ func (r *RunStore) UnpublishedToolResults(ctx context.Context, sessionID identit
 			WHERE session_id = ?1 AND run_id = ?2 AND source_message_seq = (SELECT max(seq) FROM messages WHERE session_id = ?1)
 			ORDER BY call_id`, sessionID, runID)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: read unpublished Tool results: %w", err)
+			return nil, fmt.Errorf("sqlite: read unpublished tool results: %w", err)
 		}
 		defer rows.Close()
 		var results []chat.ToolResult
 		for rows.Next() {
 			var result chat.ToolResult
 			if err := rows.Scan(modelResult.Into(&result)); err != nil {
-				return nil, fmt.Errorf("sqlite: read unpublished Tool result: %w", err)
+				return nil, fmt.Errorf("sqlite: read unpublished tool result: %w", err)
 			}
 			if err := result.Validate(); err != nil {
-				return nil, fmt.Errorf("sqlite: stored unpublished Tool result: %w", err)
+				return nil, fmt.Errorf("sqlite: stored unpublished tool result: %w", err)
 			}
 			results = append(results, result)
 		}

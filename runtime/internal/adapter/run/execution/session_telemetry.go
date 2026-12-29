@@ -26,7 +26,7 @@ func (i *interactionSession) consumeTelemetry(ctx context.Context) {
 		inspection, err := i.engine.Inspect(observing, i.rootID)
 		if err != nil {
 			if observing.Err() == nil && !errors.Is(err, scoperun.ErrTreeNotFound) {
-				slog.ErrorContext(observing, "execution: inspect retired Interaction", telemetry.Error(err))
+				slog.ErrorContext(observing, "execution: inspect retired interaction", telemetry.Error(err))
 			}
 			stop()
 			return
@@ -40,10 +40,10 @@ func (i *interactionSession) consumeTelemetry(ctx context.Context) {
 		stop()
 		<-retired
 		if err := i.telemetry.Close(ctx); err != nil {
-			slog.ErrorContext(ctx, "execution: close Interaction log observer", telemetry.Error(err))
+			slog.ErrorContext(ctx, "execution: close interaction log observer", telemetry.Error(err))
 		}
 	}()
 	if _, err := i.telemetry.Consume(observing, i.engine, i.rootID, 0); err != nil && observing.Err() == nil {
-		slog.ErrorContext(observing, "execution: observe Interaction log", telemetry.Error(err))
+		slog.ErrorContext(observing, "execution: observe interaction log", telemetry.Error(err))
 	}
 }

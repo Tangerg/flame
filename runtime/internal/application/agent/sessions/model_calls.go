@@ -33,13 +33,13 @@ type HistoryRun struct {
 
 func (r HistoryRun) validateFinished() error {
 	if !r.State().IsTerminal() {
-		return fmt.Errorf("sessions: Run %q is %s, want terminal", r.ID(), r.State())
+		return fmt.Errorf("sessions: run %q is %s, want terminal", r.ID(), r.State())
 	}
 	if err := r.Usage.Validate(); err != nil {
-		return fmt.Errorf("sessions: Run %q: %w", r.ID(), err)
+		return fmt.Errorf("sessions: run %q: %w", r.ID(), err)
 	}
 	if !r.Usage.Settled() {
-		return fmt.Errorf("sessions: finished Run %q has open model calls", r.ID())
+		return fmt.Errorf("sessions: finished run %q has open model calls", r.ID())
 	}
 	return nil
 }

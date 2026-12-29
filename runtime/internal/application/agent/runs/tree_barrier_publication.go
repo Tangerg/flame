@@ -91,7 +91,7 @@ func (t treePublisher) reduceTreeBarrier(
 		memberID := route.member.MemberID
 		parked, err := next.park(interruptionsByMemberID[memberID], route.activeDuration(boundaryAt))
 		if err != nil {
-			return treeBarrierProjection{}, fmt.Errorf("runs: park Run %q: %w", route.runID, err)
+			return treeBarrierProjection{}, fmt.Errorf("runs: park run %q: %w", route.runID, err)
 		}
 		if err := parked.validateRoute(route, t.rootSpec.SessionID); err != nil {
 			return treeBarrierProjection{}, err
@@ -120,7 +120,7 @@ func activeInterruptionsByMemberID(
 		route := routes.byMember[interruption.MemberID]
 		if route == nil || route.boundary.closed() {
 			return nil, fmt.Errorf(
-				"runs: request source member %q has no active Run",
+				"runs: request source member %q has no active run",
 				interruption.MemberID,
 			)
 		}

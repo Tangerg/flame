@@ -77,12 +77,12 @@ func (i interactionCheckpointState) restoredStart(continuation runs.ExecutionCon
 
 func (w interactionCheckpointPayloadWire) encode() ([]byte, error) {
 	if _, err := w.restore(); err != nil {
-		return nil, fmt.Errorf("execution: capture Interaction checkpoint: %w", err)
+		return nil, fmt.Errorf("execution: capture interaction checkpoint: %w", err)
 	}
 	// Map iteration must not change the identity of the same captured checkpoint.
 	payload, err := json.Marshal(w, json.Deterministic(true))
 	if err != nil {
-		return nil, fmt.Errorf("execution: encode Interaction checkpoint: %w", err)
+		return nil, fmt.Errorf("execution: encode interaction checkpoint: %w", err)
 	}
 	return payload, nil
 }
@@ -112,7 +112,7 @@ func encodeInteractionPendingInputs(
 func decodeInteractionCheckpointPayload(payload []byte) (interactionCheckpointState, error) {
 	var wire interactionCheckpointPayloadWire
 	if err := json.Unmarshal(payload, &wire, json.RejectUnknownMembers(true)); err != nil {
-		return interactionCheckpointState{}, fmt.Errorf("execution: decode Interaction checkpoint: %w", err)
+		return interactionCheckpointState{}, fmt.Errorf("execution: decode interaction checkpoint: %w", err)
 	}
 	return wire.restore()
 }
@@ -132,11 +132,11 @@ func (w interactionCheckpointPayloadWire) restore() (interactionCheckpointState,
 	}
 	handoff, err := decodeInteractionHandoff(w.Handoff)
 	if err != nil {
-		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint handoff: %w", err)
+		return interactionCheckpointState{}, fmt.Errorf("execution: interaction checkpoint handoff: %w", err)
 	}
 	pendingInputs, err := decodeInteractionPendingInputs(w.PendingInputs)
 	if err != nil {
-		return interactionCheckpointState{}, fmt.Errorf("execution: Interaction checkpoint pending inputs: %w", err)
+		return interactionCheckpointState{}, fmt.Errorf("execution: interaction checkpoint pending inputs: %w", err)
 	}
 	recoverableCalls, err := decodeRecoverableToolCalls(w.ToolCalls, handoff.progress)
 	if err != nil {
@@ -164,7 +164,7 @@ func decodeInteractionPendingInputs(
 	var previous identity.ItemID
 	for _, value := range values {
 		if value.ItemID.Compare(previous) <= 0 {
-			return nil, errors.New("pending input Items are not in canonical order")
+			return nil, errors.New("pending input items are not in canonical order")
 		}
 		input, err := value.decode()
 		if err != nil {
@@ -198,7 +198,7 @@ func (w interactionPendingInputWire) decode() (runs.AppliedUserInput, error) {
 		return nil, err
 	}
 	if steer.ItemID() != w.ItemID {
-		return nil, errors.New("pending steer command nominates another Item")
+		return nil, errors.New("pending steer command nominates another item")
 	}
 	return steer, nil
 }

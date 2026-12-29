@@ -61,7 +61,7 @@ func scanCatalogEntry(row scanRow) (sessions.CatalogEntry, error) {
 	if ending != nil {
 		evidence, err := ending.ending()
 		if err != nil {
-			return sessions.CatalogEntry{}, fmt.Errorf("decode ending for Run %q: %w", last, err)
+			return sessions.CatalogEntry{}, fmt.Errorf("decode ending for run %q: %w", last, err)
 		}
 		entry.LastRoot = &sessions.SettledRoot{ID: last, Ending: evidence}
 	}

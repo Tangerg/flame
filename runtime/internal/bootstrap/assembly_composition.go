@@ -214,15 +214,15 @@ func buildExecutionComposition(
 		toolRuntime.tools.Shells,
 	)
 	if err != nil {
-		return executionComposition{}, fmt.Errorf("runtime: build transient Session state: %w", err)
+		return executionComposition{}, fmt.Errorf("runtime: build transient session state: %w", err)
 	}
 	toolAuthorizer, err := execution.NewToolAuthorizer(policy.approvals, modelServices.utilityModel)
 	if err != nil {
-		return executionComposition{}, fmt.Errorf("runtime: Tool authorizer: %w", err)
+		return executionComposition{}, fmt.Errorf("runtime: tool authorizer: %w", err)
 	}
 	runMaintenance, err := pluginservices.NewRunMaintenance(toolRuntime.pluginCalls, cfg.stores.Runs)
 	if err != nil {
-		return executionComposition{}, fmt.Errorf("runtime: build the maintenance of completed Runs: %w", err)
+		return executionComposition{}, fmt.Errorf("runtime: build the maintenance of completed runs: %w", err)
 	}
 	compactor, err := compaction.New(
 		cfg.stores.Conversations,
@@ -248,7 +248,7 @@ func buildExecutionComposition(
 	}
 	interactionExecutor, err := execution.NewInteractionExecutor(interactionConfig)
 	if err != nil {
-		return executionComposition{}, fmt.Errorf("runtime: Interaction executor: %w", err)
+		return executionComposition{}, fmt.Errorf("runtime: interaction executor: %w", err)
 	}
 	if err := policy.framework.host.Admission().RegisterUseOwner(interactionExecutor.UseOwner()); err != nil {
 		return executionComposition{}, err

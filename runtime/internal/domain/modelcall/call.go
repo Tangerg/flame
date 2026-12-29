@@ -68,7 +68,7 @@ func (c Call) Validate() error {
 		return err
 	}
 	if c.SessionID.IsZero() && !c.RunID.IsZero() {
-		return errors.New("modelcall: a Run's call needs its Session")
+		return errors.New("modelcall: a run's call needs its session")
 	}
 	if c.StartedAt.IsZero() {
 		return errors.New("modelcall: start time is required")

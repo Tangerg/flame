@@ -213,7 +213,7 @@ func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch P
 	}
 	replacement, err := session.NextReplacement(current, updated)
 	if err != nil {
-		return fmt.Errorf("sessions: prepare Session replacement: %w", err)
+		return fmt.Errorf("sessions: prepare session replacement: %w", err)
 	}
 	if replacement.ChangesBinding() {
 		if err := c.sessions.CheckBinding(ctx, id); err != nil {
@@ -241,7 +241,7 @@ func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch P
 // persistence exposes the replacement.
 func (c *Coordinator) retireExecutionPolicy(id identity.SessionID) error {
 	if err := c.transientState.QuiesceSession(id); err != nil {
-		return fmt.Errorf("sessions: quiesce process-local Session state before execution policy change: %w", err)
+		return fmt.Errorf("sessions: quiesce process-local session state before execution policy change: %w", err)
 	}
 	if err := c.sandbox.Discard(id); err != nil {
 		return fmt.Errorf("sessions: discard sandbox copy before execution policy change: %w", err)

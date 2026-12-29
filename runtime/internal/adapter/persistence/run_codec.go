@@ -69,7 +69,7 @@ func (r runEndingRow) ending() (run.Ending, error) {
 		evidence.Detail, ending = r.Detail, run.Canceled{Detail: r.Detail}
 	case runoutcome.Failed:
 		if r.Failure == nil {
-			return nil, errors.New("a failed Run stores no failure")
+			return nil, errors.New("a failed run stores no failure")
 		}
 		failure, err := r.Failure.failure()
 		if err != nil {
@@ -78,14 +78,14 @@ func (r runEndingRow) ending() (run.Ending, error) {
 		evidence.Failure, ending = r.Failure, run.Failed{Failure: failure}
 	case runoutcome.Lost:
 		if r.Loss == nil {
-			return nil, errors.New("a lost Run stores no loss")
+			return nil, errors.New("a lost run stores no loss")
 		}
 		evidence.Loss, ending = r.Loss, run.Lost{Loss: run.Loss{Reason: r.Loss.Reason, Detail: r.Loss.Detail}}
 	default:
 		return nil, fmt.Errorf("unknown outcome %q", r.Outcome)
 	}
 	if r != evidence {
-		return nil, fmt.Errorf("a %s Run stores the evidence of another outcome", r.Outcome)
+		return nil, fmt.Errorf("a %s run stores the evidence of another outcome", r.Outcome)
 	}
 	return ending, nil
 }
@@ -101,7 +101,7 @@ const (
 
 func (p pendingReadPolicy) check(id identity.RunID, state run.State, hasPending bool) error {
 	if p == requirePendingSet && state == run.Waiting && !hasPending {
-		return fmt.Errorf("run %q is waiting with no root-owned Pending set", id)
+		return fmt.Errorf("run %q is waiting with no root-owned pending set", id)
 	}
 	return nil
 }
@@ -213,7 +213,7 @@ func (r runRow) snapshot() (run.Snapshot, error) {
 func (r runRow) lifecycle() (run.Lifecycle, error) {
 	if r.Ending != nil {
 		if !r.ActiveSegmentID.IsZero() {
-			return nil, errors.New("a terminal Run stores an active Segment")
+			return nil, errors.New("a terminal run stores an active segment")
 		}
 		ending, err := r.Ending.ending()
 		if err != nil {
@@ -225,7 +225,7 @@ func (r runRow) lifecycle() (run.Lifecycle, error) {
 		}, nil
 	}
 	if r.FinishedAt != 0 || r.MessageMark.Valid {
-		return nil, errors.New("an open Run stores terminal facts")
+		return nil, errors.New("an open run stores terminal facts")
 	}
 	if !r.ActiveSegmentID.IsZero() {
 		return run.ActiveSegment{ID: r.ActiveSegmentID}, nil

@@ -45,7 +45,7 @@ type proposer struct {
 
 func NewProposal(proposals SkillProposalSubmitter) (toolcontract.Tool, error) {
 	if lo.IsNil(proposals) {
-		return nil, fmt.Errorf("%s: Skill proposal submitter is required", builtin.ProposeSkill)
+		return nil, fmt.Errorf("%s: skill proposal submitter is required", builtin.ProposeSkill)
 	}
 	return toolcontract.NewFunc[proposalArgs, proposalResult](
 		toolcontract.FuncConfig{Name: string(builtin.ProposeSkill), Description: proposalDescription},

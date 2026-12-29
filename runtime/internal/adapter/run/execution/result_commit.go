@@ -73,28 +73,28 @@ func (t toolCallCapture) validate() error {
 		return err
 	}
 	if err := t.Start.Tool.Validate(); err != nil {
-		return fmt.Errorf("execution: captured Tool: %w", err)
+		return fmt.Errorf("execution: captured tool: %w", err)
 	}
 	if !t.Start.Tool.Ref.CalledAs(t.Start.ToolName) {
 		return errors.New("execution: captured tool name changed")
 	}
 	if !t.ProcessID.Valid() || t.Start.ModelCallSequence == 0 || t.Start.SourceCallID == "" {
-		return errors.New("execution: invalid Tool metadata attribution")
+		return errors.New("execution: invalid tool metadata attribution")
 	}
 	identity, err := logicalToolCallID(t.ProcessID, t.Start.ModelCallSequence, t.Start.ToolCallIndex, t.Start.SourceCallID, t.Start.ToolName)
 	if err != nil || identity.String() != t.Start.CallID {
-		return errors.New("execution: Tool metadata logical identity changed")
+		return errors.New("execution: tool metadata logical identity changed")
 	}
 	if t.Receipt != nil {
 		if _, installed := plugin.ToolRelease(t.Start.Tool); !installed || !t.Receipt.Valid() || t.Receipt.Process != t.ProcessID {
-			return errors.New("execution: a Tool receipt requires the Effect of a call to a plugin")
+			return errors.New("execution: a tool receipt requires the effect of a call to a plugin")
 		}
 	}
 	if !t.Start.Effect.Valid() {
-		return errors.New("execution: invalid captured Tool effect")
+		return errors.New("execution: invalid captured tool effect")
 	}
 	if _, rejected := t.Start.Input.Rejected(); rejected {
-		return errors.New("execution: captured Tool input was never admitted")
+		return errors.New("execution: captured tool input was never admitted")
 	}
 	return nil
 }
@@ -108,7 +108,7 @@ func (i *interactionSession) captureToolCall(capture toolCallCapture) error {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
 	if _, duplicate := i.state.toolMetadata[capture.Start.CallID]; duplicate {
-		return errors.New("execution: Tool call has already started")
+		return errors.New("execution: tool call has already started")
 	}
 	if i.state.toolMetadata == nil {
 		i.state.toolMetadata = make(map[string]toolCallMetadata)
@@ -157,7 +157,7 @@ func (i *interactionSession) toolResult(call settledCall) (runs.ExecutorMember, 
 	}
 	encoded, err := json.Marshal(entry, json.Deterministic(true))
 	if err != nil {
-		return runs.ExecutorMember{}, runs.ToolResultCommitted{}, fmt.Errorf("execution: encode Tool result: %w", err)
+		return runs.ExecutorMember{}, runs.ToolResultCommitted{}, fmt.Errorf("execution: encode tool result: %w", err)
 	}
 	return member, runs.ToolResultCommitted{
 		Start:        start,
@@ -187,7 +187,7 @@ func (i *interactionSession) settledStart(call settledCall, member runs.Executor
 	}
 	proposed := call.entry.Call
 	if call.entry.Disposition == interaction.ResultSucceeded {
-		return runs.ToolCallStarted{}, nil, fmt.Errorf("execution: successful Tool call %q never started", proposed.ID)
+		return runs.ToolCallStarted{}, nil, fmt.Errorf("execution: successful tool call %q never started", proposed.ID)
 	}
 	start := runs.ToolCallStarted{
 		CallID: identity.String(), SourceCallID: proposed.ID, ModelCallSequence: call.sequence,
@@ -264,7 +264,7 @@ func decodeRecoverableToolCalls(values []recoverableToolCallWire, processes hand
 	for _, encoded := range values {
 		member, found := processes.member(encoded.Receipt.Process)
 		if !found || encoded.CallID <= previous {
-			return nil, errors.New("execution: noncanonical or foreign Tool call")
+			return nil, errors.New("execution: noncanonical or foreign tool call")
 		}
 		capture := encoded.capture(member)
 		if err := capture.validate(); err != nil {

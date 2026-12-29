@@ -41,7 +41,7 @@ func (c interactionComposition) validate() error {
 	return errors.Join(
 		validateLayers("model observer", c.Observers, pluginsdk.ModelObserverContract),
 		validateLayers("model input", c.Inputs, pluginsdk.ModelInputContract),
-		validateLayers("Tool proposal", c.Proposals, pluginsdk.ToolProposalContract),
+		validateLayers("tool proposal", c.Proposals, pluginsdk.ToolProposalContract),
 	)
 }
 

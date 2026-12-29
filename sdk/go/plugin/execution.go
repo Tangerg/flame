@@ -42,7 +42,7 @@ func WithExecution(ctx context.Context, execution Execution) (context.Context, e
 func ExecutionFrom(ctx context.Context) (Execution, error) {
 	execution, found := ctx.Value(executionKey{}).(Execution)
 	if !found {
-		return Execution{}, errors.New("plugin: the execution of a Tool call is required")
+		return Execution{}, errors.New("plugin: the execution of a tool call is required")
 	}
 	return execution, nil
 }

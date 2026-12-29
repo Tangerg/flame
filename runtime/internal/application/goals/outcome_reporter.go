@@ -36,7 +36,7 @@ var (
 	ErrInvalidOutcome    = errors.New("goals: outcome must be completed or blocked")
 	ErrOutcomeReason     = errors.New("goals: a completed outcome has no reason")
 	ErrNoActiveGoal      = errors.New("goals: the session has no active goal")
-	ErrOutcomeSuperseded = errors.New("goals: the reporting Run pursued a replaced goal")
+	ErrOutcomeSuperseded = errors.New("goals: the reporting run pursued a replaced goal")
 )
 
 // OutcomeReporter separates what the Goal's author decides from the write that

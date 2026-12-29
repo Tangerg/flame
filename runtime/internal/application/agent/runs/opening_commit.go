@@ -135,7 +135,7 @@ func (a admissionOpening) validate() error {
 		return errors.New("runs: start condition addresses a different session")
 	}
 	if a.initial != nil && (a.initial.ID() != a.draft.SessionID || a.initial.Revision() != 1) {
-		return errors.New("runs: opening initial Session differs from admitted Run")
+		return errors.New("runs: opening initial session differs from admitted run")
 	}
 	return nil
 }
@@ -148,7 +148,7 @@ func (r resumeOpening) validate() error {
 		return nil
 	}
 	if len(r.acceptance.itemChanges) == 0 {
-		return errors.New("runs: resume acceptance has no settled Items")
+		return errors.New("runs: resume acceptance has no settled items")
 	}
 	_, rootID, _, err := r.owner()
 	if err != nil {
@@ -210,11 +210,11 @@ func validateOpeningProjection(commit EventCommit) error {
 
 func (a admissionOpening) ownsEvent(commit EventCommit) error {
 	if commit.SessionID != a.draft.SessionID {
-		return errors.New("event Session differs from admitted Run")
+		return errors.New("event session differs from admitted run")
 	}
 	if commit.RunID == a.draft.RunID {
 		if commit.SegmentID != a.draft.SegmentID {
-			return errors.New("admitted Run event belongs to another Segment")
+			return errors.New("admitted run event belongs to another segment")
 		}
 		return nil
 	}
@@ -222,22 +222,22 @@ func (a admissionOpening) ownsEvent(commit EventCommit) error {
 	if lineage.IsChild() && commit.RunID == lineage.ParentRunID() {
 		return nil
 	}
-	return errors.New("event belongs to a Run outside the admission")
+	return errors.New("event belongs to a run outside the admission")
 }
 
 func (r resumeOpening) ownsEvent(commit EventCommit) error {
 	if commit.SessionID != r.draft.SessionID() {
-		return errors.New("event Session differs from resumed tree")
+		return errors.New("event session differs from resumed tree")
 	}
 	for _, resumed := range r.draft.Runs {
 		if commit.RunID == resumed.State().ID() {
 			if commit.SegmentID != resumed.State().ActiveSegmentID() {
-				return errors.New("resumed Run event belongs to another Segment")
+				return errors.New("resumed run event belongs to another segment")
 			}
 			return nil
 		}
 	}
-	return errors.New("event belongs to a Run outside the resumed tree")
+	return errors.New("event belongs to a run outside the resumed tree")
 }
 
 func (o OpeningCommit) CommitID() CommitID { return o.commitID }
@@ -310,7 +310,7 @@ func (a admissionOpening) owner() (identity.SessionID, identity.RunID, identity.
 
 func (r resumeOpening) owner() (identity.SessionID, identity.RunID, identity.SegmentID, error) {
 	if len(r.draft.Runs) == 0 {
-		return identity.SessionID{}, identity.RunID{}, identity.SegmentID{}, errors.New("runs: resumed opening has no Runs")
+		return identity.SessionID{}, identity.RunID{}, identity.SegmentID{}, errors.New("runs: resumed opening has no runs")
 	}
 	root := r.draft.Runs[len(r.draft.Runs)-1].State()
 	return root.SessionID(), root.ID(), root.ActiveSegmentID(), nil

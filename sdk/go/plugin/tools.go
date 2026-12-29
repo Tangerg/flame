@@ -93,10 +93,10 @@ func (c *Commands) Tools(summary string, tools []Tool) (frame.Service, error) {
 			return frame.Service{}, err
 		}
 		if _, exists := server.tools[definition.Name]; exists {
-			return frame.Service{}, fmt.Errorf("plugin: duplicate Tool %q", definition.Name)
+			return frame.Service{}, fmt.Errorf("plugin: duplicate tool %q", definition.Name)
 		}
 		if served.command() && c.store == nil {
-			return frame.Service{}, fmt.Errorf("plugin: command Tool %q requires a receipt store", definition.Name)
+			return frame.Service{}, fmt.Errorf("plugin: command tool %q requires a receipt store", definition.Name)
 		}
 		server.tools[definition.Name] = served
 		catalog.Tools = append(catalog.Tools, definition)

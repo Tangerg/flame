@@ -34,7 +34,7 @@ func (t treePublisher) prepareFact(p routedProjection) error {
 		return fmt.Errorf("%w: execution fact has no commit identity", errReducerInvariant)
 	}
 	if commit.SuspendsRun() {
-		return fmt.Errorf("%w: only the tree barrier can suspend a Run", errReducerInvariant)
+		return fmt.Errorf("%w: only the tree barrier can suspend a run", errReducerInvariant)
 	}
 	if err := commit.Validate(); err != nil {
 		return fmt.Errorf("runs: validate execution fact: %w", err)
@@ -52,7 +52,7 @@ func (t treePublisher) publishFact(ctx context.Context, p routedProjection) erro
 		}
 		write := func() error { return t.publications.events.CommitEvent(ctx, *commit) }
 		if err := commitRunBoundary(ctx, commit.SessionID, commit.RunID, write, commit.durability()); err != nil {
-			return fmt.Errorf("runs: commit execution fact for Run %q: %w", commit.RunID, err)
+			return fmt.Errorf("runs: commit execution fact for run %q: %w", commit.RunID, err)
 		}
 	}
 	t.publishCommitted(p)

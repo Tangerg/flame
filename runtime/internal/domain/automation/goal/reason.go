@@ -28,12 +28,12 @@ func (r Reason) Explanation() (string, bool) {
 func (r Reason) validateFor(status Status) error {
 	if status == StatusActive || status == StatusComplete {
 		if r != (Reason{}) {
-			return fmt.Errorf("%w: %s Goal must not carry a stop reason", ErrInvalid, status)
+			return fmt.Errorf("%w: %s goal must not carry a stop reason", ErrInvalid, status)
 		}
 		return nil
 	}
 	if r.code != goalworkflow.GoalReasonRunNotCompleted && r.runOutcome != "" {
-		return fmt.Errorf("%w: reason %q must not carry a Run outcome", ErrInvalid, r.code)
+		return fmt.Errorf("%w: reason %q must not carry a run outcome", ErrInvalid, r.code)
 	}
 	if r.code != goalworkflow.GoalReasonBlockedByModel && r.explanation != "" {
 		return fmt.Errorf("%w: reason %q must not carry an explanation", ErrInvalid, r.code)
@@ -44,14 +44,14 @@ func (r Reason) validateFor(status Status) error {
 			return nil
 		}
 		if r.code != goalworkflow.GoalReasonRunNotCompleted {
-			return fmt.Errorf("%w: reason %q cannot pause a Goal", ErrInvalid, r.code)
+			return fmt.Errorf("%w: reason %q cannot pause a goal", ErrInvalid, r.code)
 		}
 		if !r.runOutcome.Unsuccessful() {
-			return fmt.Errorf("%w: reason %q requires an unsuccessful Run outcome", ErrInvalid, r.code)
+			return fmt.Errorf("%w: reason %q requires an unsuccessful run outcome", ErrInvalid, r.code)
 		}
 	case StatusBlocked:
 		if r.code != goalworkflow.GoalReasonBlockedByModel {
-			return fmt.Errorf("%w: reason %q cannot block a Goal", ErrInvalid, r.code)
+			return fmt.Errorf("%w: reason %q cannot block a goal", ErrInvalid, r.code)
 		}
 		if r.explanation == "" {
 			return ErrBlockExplanationRequired

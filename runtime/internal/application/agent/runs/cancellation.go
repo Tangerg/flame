@@ -17,7 +17,7 @@ import (
 var ErrCancellationTargetChanged = errors.New("runs: cancellation history changed")
 
 // errRunMoved reports a Run that left the state its cancellation found it in.
-var errRunMoved = errors.New("runs: Run moved on")
+var errRunMoved = errors.New("runs: run moved on")
 
 type CancellationTarget struct {
 	HistoryID string
@@ -245,7 +245,7 @@ func (c *Cancellations) target(ctx context.Context, runID identity.RunID) (Cance
 	}
 	if !target.Run.State().IsTerminal() && target.Run.State() != target.Root.State() {
 		return CancellationTarget{}, fmt.Errorf(
-			"runs: Run %q is %s while root Run %q is %s",
+			"runs: run %q is %s while root run %q is %s",
 			runID, target.Run.State(), target.Root.ID(), target.Root.State(),
 		)
 	}

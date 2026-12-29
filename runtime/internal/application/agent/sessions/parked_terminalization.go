@@ -43,7 +43,7 @@ func (p parkedRunTerminalization) build() (TerminalPlan, error) {
 	rootRun, _ := plan.RootRun()
 	if rootRun.ID() != p.pending.Root().RunID {
 		return TerminalPlan{}, fmt.Errorf(
-			"sessions: terminalize parked Run tree %q: root admission differs from Pending",
+			"sessions: terminalize parked run tree %q: root admission differs from pending",
 			p.pending.Root().RunID,
 		)
 	}
@@ -55,7 +55,7 @@ func (p parkedRunTerminalization) indexRuns() (map[identity.RunID]run.Run, error
 	for _, r := range p.snapshot.Runs {
 		if _, duplicate := runsByID[r.ID()]; duplicate {
 			return nil, fmt.Errorf(
-				"sessions: terminalize parked Run tree %q: duplicate Run %q",
+				"sessions: terminalize parked run tree %q: duplicate run %q",
 				p.pending.Root().RunID,
 				r.ID(),
 			)
@@ -65,7 +65,7 @@ func (p parkedRunTerminalization) indexRuns() (map[identity.RunID]run.Run, error
 	root, found := runsByID[p.pending.Root().RunID]
 	if !found || !root.Lineage().IsRoot() {
 		return nil, fmt.Errorf(
-			"sessions: terminalize parked Run tree %q: root Run is missing",
+			"sessions: terminalize parked run tree %q: root run is missing",
 			p.pending.Root().RunID,
 		)
 	}
@@ -79,7 +79,7 @@ func (p parkedRunTerminalization) indexRuns() (map[identity.RunID]run.Run, error
 		}
 		if _, covered := pendingRunIDs[r.ID()]; !covered {
 			return nil, fmt.Errorf(
-				"sessions: terminalize parked Run tree %q: non-terminal Run %q has no Pending continuation",
+				"sessions: terminalize parked run tree %q: non-terminal run %q has no pending continuation",
 				p.pending.Root().RunID,
 				r.ID(),
 			)
@@ -97,14 +97,14 @@ func (p parkedRunTerminalization) terminalRuns(
 		parked, found := runsByID[continuation.RunID]
 		if !found {
 			return nil, fmt.Errorf(
-				"sessions: terminalize parked Run tree %q: Run %q is missing",
+				"sessions: terminalize parked run tree %q: run %q is missing",
 				p.pending.Root().RunID,
 				continuation.RunID,
 			)
 		}
 		if parked.SessionID() != p.sessionID || parked.State() != run.Waiting {
 			return nil, fmt.Errorf(
-				"sessions: terminalize parked Run tree %q: Run %q differs from its continuation",
+				"sessions: terminalize parked run tree %q: run %q differs from its continuation",
 				p.pending.Root().RunID,
 				parked.ID(),
 			)
@@ -113,7 +113,7 @@ func (p parkedRunTerminalization) terminalRuns(
 			Ending: p.ending, FinishedAt: p.finishedAt, MessageMark: parked.Lineage().MessageMark(messageMark),
 		})
 		if err != nil {
-			return nil, fmt.Errorf("sessions: terminalize parked Run %q: %w", parked.ID(), err)
+			return nil, fmt.Errorf("sessions: terminalize parked run %q: %w", parked.ID(), err)
 		}
 		terminalRuns = append(terminalRuns, replacement)
 	}
@@ -183,7 +183,7 @@ func (p *parkedTerminalItemProjection) project(item transcript.Item) error {
 	}
 	if _, pending := p.pendingRunIDs[item.RunID()]; pending && item.Status() == transcript.ItemRunning {
 		return fmt.Errorf(
-			"sessions: terminalize parked Run tree %q: Running Item %q has no matching interrupt",
+			"sessions: terminalize parked run tree %q: running item %q has no matching interrupt",
 			p.owner.pending.Root().RunID,
 			item.ID(),
 		)
@@ -208,7 +208,7 @@ func (p *parkedTerminalItemProjection) projectInterrupt(
 	owner := p.owner
 	if item.SessionID() != owner.sessionID || item.RunID() != request.runID {
 		return fmt.Errorf(
-			"sessions: terminalize parked Run tree %q: interrupt Item %q is not owned by Run %q",
+			"sessions: terminalize parked run tree %q: interrupt item %q is not owned by run %q",
 			owner.pending.Root().RunID,
 			item.ID(),
 			request.runID,
@@ -236,13 +236,13 @@ func (p *parkedTerminalItemProjection) projectInterrupt(
 func (p *parkedTerminalItemProjection) validateComplete() error {
 	if len(p.interrupts) != 0 {
 		return fmt.Errorf(
-			"sessions: terminalize parked Run tree %q: transcript is missing an interrupt Item",
+			"sessions: terminalize parked run tree %q: transcript is missing an interrupt item",
 			p.owner.pending.Root().RunID,
 		)
 	}
 	if len(p.drained) != 0 {
 		return fmt.Errorf(
-			"sessions: terminalize parked Run tree %q: transcript is missing %d drained Tool Items",
+			"sessions: terminalize parked run tree %q: transcript is missing %d drained tool items",
 			p.owner.pending.Root().RunID,
 			len(p.drained),
 		)
@@ -253,7 +253,7 @@ func (p *parkedTerminalItemProjection) validateComplete() error {
 func (p parkedRunTerminalization) terminalDrainedItem(item transcript.Item) (transcript.Replacement, error) {
 	if _, present := item.ToolCall(); item.SessionID() != p.sessionID || !present {
 		return transcript.Replacement{}, fmt.Errorf(
-			"sessions: terminalize parked Run tree %q: drained Tool Item %q is not a ToolCall of this Session",
+			"sessions: terminalize parked run tree %q: drained tool item %q is not a tool call of this session",
 			p.pending.Root().RunID,
 			item.ID(),
 		)
@@ -263,7 +263,7 @@ func (p parkedRunTerminalization) terminalDrainedItem(item transcript.Item) (tra
 		settled, err := item.AbandonToolCall(tool.Failure{Kind: tool.FailureCanceled}, p.finishedAt)
 		if err != nil {
 			return transcript.Replacement{}, fmt.Errorf(
-				"sessions: terminalize parked ToolCall %q: %w",
+				"sessions: terminalize parked tool call %q: %w",
 				item.ID(),
 				err,
 			)
@@ -271,7 +271,7 @@ func (p parkedRunTerminalization) terminalDrainedItem(item transcript.Item) (tra
 		return settled, nil
 	default:
 		return transcript.Replacement{}, fmt.Errorf(
-			"sessions: terminalize parked Run tree %q: drained Tool Item %q is %s",
+			"sessions: terminalize parked run tree %q: drained tool item %q is %s",
 			p.pending.Root().RunID,
 			item.ID(),
 			item.Status(),

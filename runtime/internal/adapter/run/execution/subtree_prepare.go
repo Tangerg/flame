@@ -49,7 +49,7 @@ func (i *interactionSession) claimSubtree(checkpoint runs.ExecutorCheckpoint, co
 	case i.state.boundary != interactionBoundaryWaiting || i.state.observer != nil:
 		return nil, runs.ErrExecutionClaimed
 	case !i.state.waitingCheckpoint.Equal(checkpoint):
-		return nil, fmt.Errorf("%w: live Interaction checkpoint differs from the waiting subtree request", runs.ErrInvalidExecutorCheckpoint)
+		return nil, fmt.Errorf("%w: live interaction checkpoint differs from the waiting subtree request", runs.ErrInvalidExecutorCheckpoint)
 	case i.state.delegateChildren[control.Target] == nil:
 		return nil, errors.New("execution: waiting subtree target has no delegate binding")
 	}
@@ -63,7 +63,7 @@ func (c *subtreeClaim) prepare(ctx context.Context) (runs.PreparedWaitingSubtree
 	session := c.session
 	inspection, err := session.inspectCommittedTree(ctx)
 	if err != nil {
-		return runs.PreparedWaitingSubtreeCancellation{}, fmt.Errorf("execution: capture waiting Interaction subtree: %w", err)
+		return runs.PreparedWaitingSubtreeCancellation{}, fmt.Errorf("execution: capture waiting interaction subtree: %w", err)
 	}
 	if target, held := inspection.Process(c.control.Target); !held || target.Status.Terminal() {
 		return runs.PreparedWaitingSubtreeCancellation{}, errors.New("execution: waiting subtree target is unavailable")
@@ -113,7 +113,7 @@ func (i *interactionSession) subtreeMembers(inspection scoperun.TreeInspection, 
 		managed := i.state.delegateChildren[process.ID]
 		i.state.mu.Unlock()
 		if managed == nil {
-			return nil, fmt.Errorf("execution: canceled Interaction member %s has no Delegate binding", process.ID)
+			return nil, fmt.Errorf("execution: canceled interaction member %s has no delegate binding", process.ID)
 		}
 		managed.mu.Lock()
 		members[process.ID.String()] = managed.binding.RunID

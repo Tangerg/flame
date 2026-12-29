@@ -168,10 +168,10 @@ func (d *Declaration) admitPlacementMembers(c *ClientComponent) error {
 			return err
 		}
 		if c.Selector.Kind == extension.RendererPluginTool && d.Backend == nil {
-			return fmt.Errorf("the plugin has no backend that offers the Tool %q", c.Selector.Name)
+			return fmt.Errorf("the plugin has no backend that offers the tool %q", c.Selector.Name)
 		}
 		if c.InlineResult && c.Selector.Kind == extension.RendererResultShape {
-			return errors.New("inlineResult needs a selector that names a Tool")
+			return errors.New("inlineResult needs a selector that names a tool")
 		}
 	}
 	for _, id := range []string{c.Material, c.SettingsIntent} {

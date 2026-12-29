@@ -123,7 +123,7 @@ func (s *segmentPump) settleMaintenanceFence() {
 	if boundary != boundaryParked {
 		terminal := s.owner.terminalRun(s.spec.RunID)
 		if terminal == nil {
-			recordRunCleanupError(ctx, fmt.Errorf("runs: finished root Run %q has no committed outcome", s.spec.RunID))
+			recordRunCleanupError(ctx, fmt.Errorf("runs: finished root run %q has no committed outcome", s.spec.RunID))
 			return
 		}
 		finish.ending, _ = terminal.Ending()
@@ -137,6 +137,6 @@ func recordRunCleanupError(ctx context.Context, err error) {
 	if err == nil {
 		return
 	}
-	slog.ErrorContext(ctx, "runs: Run cleanup failed", telemetry.Error(err))
+	slog.ErrorContext(ctx, "runs: run cleanup failed", telemetry.Error(err))
 	trace.SpanFromContext(ctx).RecordError(err)
 }

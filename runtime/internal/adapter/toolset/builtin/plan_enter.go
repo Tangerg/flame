@@ -23,7 +23,7 @@ type enterer struct {
 
 func newEnter(modes planEnterPolicy, plans planAuthority) (toolcontract.Tool, error) {
 	if lo.IsNil(modes) || lo.IsNil(plans) {
-		return nil, fmt.Errorf("%s: Plan mode policy and Plan authority are required", builtin.EnterPlanMode)
+		return nil, fmt.Errorf("%s: plan mode policy and plan authority are required", builtin.EnterPlanMode)
 	}
 	return toolcontract.NewFunc[enterArgs, string](
 		toolcontract.FuncConfig{Name: string(builtin.EnterPlanMode), Description: enterDescription},

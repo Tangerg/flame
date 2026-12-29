@@ -41,12 +41,12 @@ func rowToSession(scanner interface {
 	}
 	expectedTitleSearch, err := session.NormalizeCatalogText(snapshot.Title)
 	if err != nil || titleSearch != expectedTitleSearch {
-		return session.Session{}, fmt.Errorf("sqlite: Session %q has invalid title search material", snapshot.ID)
+		return session.Session{}, fmt.Errorf("sqlite: session %q has invalid title search material", snapshot.ID)
 	}
 	if workspaceID.Valid {
 		expectedWorkspaceSearch, err := session.NormalizeCatalogText(workspacePath.String)
 		if err != nil || !workspaceSearch.Valid || workspaceSearch.String != expectedWorkspaceSearch {
-			return session.Session{}, fmt.Errorf("sqlite: Session %q has invalid workspace search material", snapshot.ID)
+			return session.Session{}, fmt.Errorf("sqlite: session %q has invalid workspace search material", snapshot.ID)
 		}
 		snapshot.Workspace, err = session.NewWorkspace(workspaceID.String, workspacePath.String)
 		if err != nil {
@@ -57,7 +57,7 @@ func rowToSession(scanner interface {
 	snapshot.UpdatedAt = time.Unix(0, updatedAtNanos).UTC()
 	snapshot.Isolated, err = boolFromInt(isolatedInt)
 	if err != nil {
-		return session.Session{}, fmt.Errorf("sqlite: Session isolation: %w", err)
+		return session.Session{}, fmt.Errorf("sqlite: session isolation: %w", err)
 	}
 	selection, err := flamemodel.NewWithReasoningEffort(provider, model, reasoningEffort)
 	if err != nil {

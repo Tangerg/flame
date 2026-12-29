@@ -24,7 +24,7 @@ func validateRouteCommit(route *executorRoute, sessionID identity.SessionID, com
 	}
 	if commit.RunID != route.runID || commit.SessionID != sessionID || commit.SegmentID != route.segmentID {
 		return fmt.Errorf(
-			"%w: route %q Segment %q commit targets Run %q Segment %q in session %q",
+			"%w: route %q segment %q commit targets run %q segment %q in session %q",
 			errReducerInvariant,
 			route.runID,
 			route.segmentID,

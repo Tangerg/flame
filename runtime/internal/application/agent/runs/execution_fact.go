@@ -176,7 +176,7 @@ func (t ToolCallPrepared) validate() error {
 	release, installed := plugin.ToolRelease(t.Start.Tool)
 	if !installed || t.Caller.ID != t.Start.CallID || t.Caller.Origin != extension.Model || t.Caller.Parent == "" ||
 		t.Caller.Target != plugin.InstallationTarget(release.InstallationID) {
-		return errors.New("runs: the caller of a prepared Tool call must be the member that makes it")
+		return errors.New("runs: the caller of a prepared tool call must be the member that makes it")
 	}
 	return extension.ValidateInvocation(t.Caller)
 }

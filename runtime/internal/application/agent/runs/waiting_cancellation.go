@@ -29,7 +29,7 @@ func (p waitingCancellationPlan) cancellation(
 			Ending: run.Canceled{Detail: reason}, FinishedAt: finishedAt,
 		})
 		if err != nil {
-			return waitingSubtreeCancellationState{}, fmt.Errorf("runs: cancel waiting Run %q: %w", member.ID(), err)
+			return waitingSubtreeCancellationState{}, fmt.Errorf("runs: cancel waiting run %q: %w", member.ID(), err)
 		}
 		state.TerminalRuns = append(state.TerminalRuns, change)
 	}
@@ -43,7 +43,7 @@ func (p waitingCancellationPlan) cancellation(
 	for _, item := range p.canceledTools {
 		change, err := item.AbandonToolCall(tool.Failure{Kind: tool.FailureCanceled}, finishedAt)
 		if err != nil {
-			return waitingSubtreeCancellationState{}, fmt.Errorf("runs: settle waiting Item %q: %w", item.ID(), err)
+			return waitingSubtreeCancellationState{}, fmt.Errorf("runs: settle waiting item %q: %w", item.ID(), err)
 		}
 		state.TerminalItems = append(state.TerminalItems, change)
 	}
@@ -54,7 +54,7 @@ func (p waitingCancellationPlan) cancellation(
 // the same members and surviving requests before either side can advance.
 func (p waitingCancellationPlan) matchSubtree(prepared PreparedWaitingSubtreeCancellation) error {
 	if !maps.Equal(prepared.CanceledMembers, p.canceledMembers) {
-		return fmt.Errorf("runs: executor's canceled members differ from the subtree of Run %q", p.target.ID())
+		return fmt.Errorf("runs: executor's canceled members differ from the subtree of run %q", p.target.ID())
 	}
 	expected := make(map[inputRequestKey]OpenInterrupt, len(p.survivingInterrupts))
 	for _, request := range p.survivingInterrupts {

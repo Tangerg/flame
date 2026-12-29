@@ -23,7 +23,7 @@ type RunSettler struct {
 
 func NewRunSettler(evidence RunEvidence, publish invalidation.Publish) (*RunSettler, error) {
 	if lo.IsNil(evidence) || publish == nil {
-		return nil, errors.New("goals: Run boundary evidence and invalidations are required")
+		return nil, errors.New("goals: run boundary evidence and invalidations are required")
 	}
 	return &RunSettler{evidence: evidence, publish: publish}, nil
 }

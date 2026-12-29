@@ -23,7 +23,7 @@ var itemIDPattern = fmt.Sprintf(
 	itemIDHexCharacters,
 )
 
-var errInvalidItemID = errkind.New("agentmemory: invalid Item identity")
+var errInvalidItemID = errkind.New("agentmemory: invalid item identity")
 
 type ItemID struct{ text string }
 

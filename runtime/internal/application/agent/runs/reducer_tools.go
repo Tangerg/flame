@@ -54,7 +54,7 @@ func (r *reducer) adoptToolAttempt(started ToolCallStarted, attempt OwnedToolAtt
 	if attempt.CallID != started.CallID || r.resume.callItems[started.CallID].ID() != attempt.ItemID ||
 		attempt.SourceCallID != started.SourceCallID || attempt.Effect != started.Effect ||
 		attempt.SessionID != r.cfg.Opened.SessionID() {
-		return fmt.Errorf("%w: restored Tool attempt %q differs from its durable Item", errExecutorContract, started.CallID)
+		return fmt.Errorf("%w: restored tool attempt %q differs from its durable item", errExecutorContract, started.CallID)
 	}
 	ref, err := r.openToolCall(started)
 	if err != nil {
@@ -130,7 +130,7 @@ func (r *reducer) finishToolResult(result ToolResultCommitted) (reduction, error
 	}
 	exact := result.Publication.ModelResult
 	if exact.ID != start.SourceCallID || exact.Name != start.ToolName {
-		return reduction{}, errors.New("runs: model-attributed Tool result differs from its source call")
+		return reduction{}, errors.New("runs: model-attributed tool result differs from its source call")
 	}
 
 	out := r.durable()

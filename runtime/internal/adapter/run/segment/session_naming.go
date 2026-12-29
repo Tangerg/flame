@@ -59,7 +59,7 @@ func (n *SessionNamer) NameSession(ctx context.Context, opened runs.Opened) {
 	claim, err := n.titles.PrepareGeneratedTitle(ctx, opened.SessionID, opened.RunID)
 	if err != nil {
 		n.report(ctx, opened, func(context.Context) error {
-			return fmt.Errorf("segment: prepare generated title for Session %q: %w", opened.SessionID, err)
+			return fmt.Errorf("segment: prepare generated title for session %q: %w", opened.SessionID, err)
 		})
 		return
 	}
@@ -84,7 +84,7 @@ func (n *SessionNamer) name(ctx context.Context, claim *sessions.GeneratedTitle,
 		return generationErr
 	}
 	if err := claim.Apply(ctx, title); err != nil {
-		return errors.Join(generationErr, fmt.Errorf("segment: apply generated title to Session %q: %w", opened.SessionID, err))
+		return errors.Join(generationErr, fmt.Errorf("segment: apply generated title to session %q: %w", opened.SessionID, err))
 	}
 	return generationErr
 }

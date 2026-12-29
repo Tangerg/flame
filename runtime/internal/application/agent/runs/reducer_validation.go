@@ -9,12 +9,12 @@ import (
 func (r reduction) validate(expected run.State) error {
 	if r.commit == nil || r.commit.Run == nil {
 		if expected != run.Running {
-			return fmt.Errorf("%w: missing %q Run boundary", errReducerInvariant, expected)
+			return fmt.Errorf("%w: missing %q run boundary", errReducerInvariant, expected)
 		}
 		return nil
 	}
 	if r.commit.Run.State() != expected {
-		return fmt.Errorf("%w: Run state %q, want %q", errReducerInvariant, r.commit.Run.State(), expected)
+		return fmt.Errorf("%w: run state %q, want %q", errReducerInvariant, r.commit.Run.State(), expected)
 	}
 	return nil
 }

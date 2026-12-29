@@ -92,7 +92,7 @@ type usageView struct {
 // Run coordinator.
 func NewCreate(starter goalStarter, transact func(context.Context, func(context.Context) error) error) (toolcontract.Tool, error) {
 	if lo.IsNil(starter) {
-		return nil, fmt.Errorf("%s: Goal starter is required", builtin.CreateGoal)
+		return nil, fmt.Errorf("%s: goal starter is required", builtin.CreateGoal)
 	}
 	if transact == nil {
 		return nil, fmt.Errorf("%s: transactor is required", builtin.CreateGoal)
@@ -105,7 +105,7 @@ func NewCreate(starter goalStarter, transact func(context.Context, func(context.
 
 func NewGet(reader GoalReader) (toolcontract.Tool, error) {
 	if lo.IsNil(reader) {
-		return nil, fmt.Errorf("%s: Goal reader is required", builtin.GetGoal)
+		return nil, fmt.Errorf("%s: goal reader is required", builtin.GetGoal)
 	}
 	return toolcontract.NewFunc[getArgs, goalResult](
 		toolcontract.FuncConfig{Name: string(builtin.GetGoal), Description: getDescription, Effect: toolcontract.EffectSafe},
@@ -115,7 +115,7 @@ func NewGet(reader GoalReader) (toolcontract.Tool, error) {
 
 func NewReport(reporter GoalOutcomeReporter) (toolcontract.Tool, error) {
 	if lo.IsNil(reporter) {
-		return nil, fmt.Errorf("%s: Goal outcome reporter is required", builtin.ReportGoalOutcome)
+		return nil, fmt.Errorf("%s: goal outcome reporter is required", builtin.ReportGoalOutcome)
 	}
 	return toolcontract.NewFunc[reportArgs, string](
 		toolcontract.FuncConfig{Name: string(builtin.ReportGoalOutcome), Description: reportDescription},

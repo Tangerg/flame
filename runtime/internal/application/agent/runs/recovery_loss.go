@@ -36,7 +36,7 @@ func recoverLostTree(
 			}
 			itemReplacement, err := item.AbandonToolCall(failure, finishedAt)
 			if err != nil {
-				return LostTreeRecovery{}, fmt.Errorf("runs: recover lost Item %q: %w", item.ID(), err)
+				return LostTreeRecovery{}, fmt.Errorf("runs: recover lost item %q: %w", item.ID(), err)
 			}
 			lost.items = append(lost.items, itemReplacement)
 		}
@@ -45,7 +45,7 @@ func recoverLostTree(
 			Ending: ending, FinishedAt: finishedAt, MessageMark: active.Lineage().MessageMark(messageMark),
 		})
 		if err != nil {
-			return LostTreeRecovery{}, fmt.Errorf("runs: recover lost Run %q: %w", active.ID(), err)
+			return LostTreeRecovery{}, fmt.Errorf("runs: recover lost run %q: %w", active.ID(), err)
 		}
 		lost.runs = append(lost.runs, replacement)
 	}

@@ -146,7 +146,7 @@ func (i *interactionSession) delegateAnswers(ctx context.Context, change treeCha
 	for index, managed := range delegates {
 		answer, found := managed.answerIn(rounds)
 		if !found {
-			return nil, fmt.Errorf("execution: ended Delegate call %s has no result", managed.callID)
+			return nil, fmt.Errorf("execution: ended delegate call %s has no result", managed.callID)
 		}
 		managed.mu.Lock()
 		answer.child = exits[managed.childProcessID]

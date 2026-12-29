@@ -52,7 +52,7 @@ func (o *observedInteractionTool) prepare(ctx context.Context, bound toolcontrac
 		return admitted.call, err
 	}
 	if !slices.Contains(o.start.InterruptTypes, run.InterruptApproval) {
-		return refuseCall(admitted.call.arguments, "approval input is unavailable for this Run"), nil
+		return refuseCall(admitted.call.arguments, "approval input is unavailable for this run"), nil
 	}
 	input, err := runinput.Request(ctx, *admitted.prompt)
 	return preparedCall{input: input}, err
@@ -81,7 +81,7 @@ func (o *observedInteractionTool) resumePreparedTool(callID string, continued to
 	}
 	storedName, arguments := interrupt.ToolCall()
 	if storedName != o.contract.Name() {
-		return preparedCall{}, errors.New("execution: continued Tool input belongs to another Tool")
+		return preparedCall{}, errors.New("execution: continued tool input belongs to another tool")
 	}
 	switch prompt := interrupt.(type) {
 	case runs.QuestionPrompt:
@@ -93,14 +93,14 @@ func (o *observedInteractionTool) resumePreparedTool(callID string, continued to
 		}
 		return o.resolveToolApproval(arguments, resolution, admission)
 	default:
-		return preparedCall{}, errors.New("execution: continued Tool input has an unsupported kind")
+		return preparedCall{}, errors.New("execution: continued tool input has an unsupported kind")
 	}
 }
 
 func (o *observedInteractionTool) resolveToolApproval(arguments tool.Arguments, resolution run.InterruptResolution, admission toolcontract.Admission) (preparedCall, error) {
 	verdict := resolution.Approval()
 	if verdict == nil {
-		return preparedCall{}, errors.New("execution: expected Tool approval answer")
+		return preparedCall{}, errors.New("execution: expected tool approval answer")
 	}
 	if verdict.Decision() != approval.Allow {
 		return refuseCall(arguments, refusalReason(verdict.Reason(), userRefusal)), nil

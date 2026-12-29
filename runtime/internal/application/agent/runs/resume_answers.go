@@ -68,18 +68,18 @@ func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity
 	for _, open := range p.Interrupts {
 		item, found := items[open.ItemID]
 		if !found {
-			return nil, fmt.Errorf("runs: accepted continuation Item %q is missing", open.ItemID)
+			return nil, fmt.Errorf("runs: accepted continuation item %q is missing", open.ItemID)
 		}
 		member, _ := continuationForMember(p.Continuations, open.MemberID)
 		if item.ID() != open.ItemID || item.SessionID() != sessionID || item.RunID() != member.RunID {
-			return nil, fmt.Errorf("runs: accepted continuation Item %q belongs to another owner", open.ItemID)
+			return nil, fmt.Errorf("runs: accepted continuation item %q belongs to another owner", open.ItemID)
 		}
 		resolution, err := settledItemResolution(item)
 		if err != nil {
-			return nil, fmt.Errorf("runs: accepted continuation Item %q: %w", open.ItemID, err)
+			return nil, fmt.Errorf("runs: accepted continuation item %q: %w", open.ItemID, err)
 		}
 		if resolution.Type() != open.Type() {
-			return nil, fmt.Errorf("runs: accepted continuation Item %q has a resolution of another kind", open.ItemID)
+			return nil, fmt.Errorf("runs: accepted continuation item %q has a resolution of another kind", open.ItemID)
 		}
 		var approval *ApprovalPrompt
 		if open.Approval != nil {
@@ -103,7 +103,7 @@ func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity
 func settledItemResolution(item transcript.Item) (run.InterruptResolution, error) {
 	if question, ok := item.Question(); ok {
 		if !question.Answered() {
-			return run.InterruptResolution{}, errors.New("question Item is not answered")
+			return run.InterruptResolution{}, errors.New("question item is not answered")
 		}
 		if question.Review != nil {
 			return run.NewPlanReviewAnswer(*question.Review.Decision)
@@ -112,7 +112,7 @@ func settledItemResolution(item transcript.Item) (run.InterruptResolution, error
 	}
 	call, ok := item.ToolCall()
 	if !ok || call.Approval == nil {
-		return run.InterruptResolution{}, errors.New("approval Item has no accepted resolution")
+		return run.InterruptResolution{}, errors.New("approval item has no accepted resolution")
 	}
 	return run.NewApprovalAnswer(*call.Approval)
 }

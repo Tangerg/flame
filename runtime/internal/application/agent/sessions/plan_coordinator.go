@@ -42,23 +42,23 @@ type PlanDependencies struct {
 
 func NewPlanCoordinator(deps PlanDependencies) (*PlanCoordinator, error) {
 	if lo.IsNil(deps.Store) {
-		return nil, errors.New("sessions: Plan store is required")
+		return nil, errors.New("sessions: plan store is required")
 	}
 	if deps.Now == nil {
-		return nil, errors.New("sessions: Plan clock is required")
+		return nil, errors.New("sessions: plan clock is required")
 	}
 	if lo.IsNil(deps.Workflow) {
-		return nil, errors.New("sessions: Plan workflow is required")
+		return nil, errors.New("sessions: plan workflow is required")
 	}
 	if deps.Invalidations == nil {
-		return nil, errors.New("sessions: Plan invalidations are required")
+		return nil, errors.New("sessions: plan invalidations are required")
 	}
 	return &PlanCoordinator{store: deps.Store, workflow: deps.Workflow, now: deps.Now, invalidations: deps.Invalidations}, nil
 }
 
 func (c *PlanCoordinator) State(ctx context.Context, sessionID identity.SessionID) (plan.Current, error) {
 	if err := sessionID.Validate(); err != nil {
-		return plan.Current{}, fmt.Errorf("sessions: Plan: %w", err)
+		return plan.Current{}, fmt.Errorf("sessions: plan: %w", err)
 	}
 	return c.store.State(ctx, sessionID)
 }

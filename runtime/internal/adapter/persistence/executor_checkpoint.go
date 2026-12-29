@@ -59,7 +59,7 @@ func (s *ExecutorCheckpointStore) insertCheckpoint(ctx context.Context, checkpoi
 func (s *ExecutorCheckpointStore) advanceCheckpoint(ctx context.Context, checkpoint runs.ExecutorCheckpoint, owner identity.SessionID, buildID string) error {
 	switch {
 	case owner != checkpoint.SessionID:
-		return fmt.Errorf("sqlite: executor checkpoint %q belongs to Session %q, not %q: %w", checkpoint.RootMemberID, owner, checkpoint.SessionID, runs.ErrInvalidExecutorCheckpoint)
+		return fmt.Errorf("sqlite: executor checkpoint %q belongs to session %q, not %q: %w", checkpoint.RootMemberID, owner, checkpoint.SessionID, runs.ErrInvalidExecutorCheckpoint)
 	case buildID != checkpoint.BuildID:
 		return fmt.Errorf("sqlite: executor checkpoint %q build is immutable: stored %q, replacement %q: %w", checkpoint.RootMemberID, buildID, checkpoint.BuildID, runs.ErrInvalidExecutorCheckpoint)
 	}
@@ -142,7 +142,7 @@ func (s *ExecutorCheckpointStore) DeleteSessionCheckpoints(ctx context.Context, 
 	return s.db.write(ctx, func(ctx context.Context) error {
 		q := s.db.connection(ctx)
 		if _, err := q.ExecContext(ctx, `DELETE FROM executor_checkpoints WHERE session_id = ?`, sessionID); err != nil {
-			return fmt.Errorf("sqlite: delete executor checkpoints for Session %q: %w", sessionID, err)
+			return fmt.Errorf("sqlite: delete executor checkpoints for session %q: %w", sessionID, err)
 		}
 		_, err := q.ExecContext(ctx, `DELETE FROM execution_trees WHERE session_id = ?`, sessionID)
 		return err
@@ -153,7 +153,7 @@ func (s *ExecutorCheckpointStore) deleteOwnedCheckpoint(ctx context.Context, ses
 	return s.db.write(ctx, func(ctx context.Context) error {
 		result, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM executor_checkpoints WHERE root_member_id = ? AND session_id = ?`, rootMemberID, sessionID)
 		if err != nil {
-			return fmt.Errorf("sqlite: delete executor checkpoint %q for Session %q: %w", rootMemberID, sessionID, err)
+			return fmt.Errorf("sqlite: delete executor checkpoint %q for session %q: %w", rootMemberID, sessionID, err)
 		}
 		deleted, err := result.RowsAffected()
 		if err != nil {
@@ -170,6 +170,6 @@ func (s *ExecutorCheckpointStore) deleteOwnedCheckpoint(ctx context.Context, ses
 		if err != nil {
 			return fmt.Errorf("sqlite: inspect executor checkpoint %q owner: %w", rootMemberID, err)
 		}
-		return fmt.Errorf("sqlite: executor checkpoint %q belongs to Session %q, not %q: %w", rootMemberID, owner, sessionID, runs.ErrInvalidExecutorCheckpoint)
+		return fmt.Errorf("sqlite: executor checkpoint %q belongs to session %q, not %q: %w", rootMemberID, owner, sessionID, runs.ErrInvalidExecutorCheckpoint)
 	})
 }

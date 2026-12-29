@@ -27,7 +27,7 @@ func (i *InteractionExecutor) CancelRunningSubtree(
 	}
 	processID, err := scoperun.ParseProcessID(memberID)
 	if err != nil {
-		return fmt.Errorf("execution: parse running Interaction member: %w", err)
+		return fmt.Errorf("execution: parse running interaction member: %w", err)
 	}
 	root, err := session.claimSubtreeCancellation(ctx, processID)
 	if err != nil {
@@ -35,7 +35,7 @@ func (i *InteractionExecutor) CancelRunningSubtree(
 	}
 	defer session.releaseSubtreeCancellation()
 	if err := root.Cancel(runExecutionContext(ctx, session.start), stopCancellation(processID, reason)); err != nil {
-		return fmt.Errorf("execution: cancel running Interaction member %s: %w", processID, err)
+		return fmt.Errorf("execution: cancel running interaction member %s: %w", processID, err)
 	}
 	return nil
 }
@@ -144,7 +144,7 @@ func (i *interactionSession) memberInterruptions(inspection scoperun.TreeInspect
 		}
 		prompt, err := runinput.DecodePrompt(pending.Prompt().JSON())
 		if err != nil {
-			return nil, fmt.Errorf("decode Interaction member %s prompt: %w", member.MemberID, err)
+			return nil, fmt.Errorf("decode interaction member %s prompt: %w", member.MemberID, err)
 		}
 		interruptions = append(interruptions, runs.MemberInterruption{
 			MemberID: member.MemberID, RequestID: inputRequestID(wait), Interrupt: prompt,
@@ -174,7 +174,7 @@ func (i *interactionSession) resumeTree(ctx context.Context) error {
 		return nil
 	}
 	if err := root.Resume(ctx); err != nil {
-		return fmt.Errorf("execution: resume Interaction tree: %w", err)
+		return fmt.Errorf("execution: resume interaction tree: %w", err)
 	}
 	return nil
 }

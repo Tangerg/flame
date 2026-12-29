@@ -105,7 +105,7 @@ func Restore(snapshot Snapshot) (Run, error) {
 	switch lifecycle := snapshot.Lifecycle.(type) {
 	case ActiveSegment:
 		if err := lifecycle.ID.Validate(); err != nil {
-			return Run{}, fmt.Errorf("run: active Segment: %w", err)
+			return Run{}, fmt.Errorf("run: active segment: %w", err)
 		}
 	case Parked:
 	case Termination:
@@ -119,7 +119,7 @@ func Restore(snapshot Snapshot) (Run, error) {
 
 func (r Run) Fork(sessionID identity.SessionID, id identity.RunID, lineage Lineage) (Run, error) {
 	if !r.State().IsTerminal() {
-		return Run{}, errors.New("run: only a terminal Run can be forked")
+		return Run{}, errors.New("run: only a terminal run can be forked")
 	}
 	if r.lineage.IsRoot() != lineage.IsRoot() {
 		return Run{}, errors.New("run: fork changes root/child lineage kind")
@@ -193,7 +193,7 @@ func validateRootOwnership(lineage Lineage, goalIncarnationID goalref.Incarnatio
 	}
 	switch {
 	case !goalIncarnationID.IsZero():
-		return errors.New("run: child carries a root Goal incarnation")
+		return errors.New("run: child carries a root goal incarnation")
 	case !capabilities.IsEmpty():
 		return errors.New("run: child carries capabilities its root owns")
 	case maxModelCalls != 0:
@@ -208,13 +208,13 @@ func (r Run) withTermination(t Termination) (Run, error) {
 	}
 	switch {
 	case t.FinishedAt.IsZero():
-		return Run{}, errors.New("run: terminal Run has no finish time")
+		return Run{}, errors.New("run: terminal run has no finish time")
 	case t.FinishedAt.Before(r.createdAt):
 		return Run{}, errors.New("run: finish time precedes creation")
 	case r.updatedAt.Before(t.FinishedAt):
 		return Run{}, errors.New("run: update time precedes finish")
 	case t.MessageMark.known && t.MessageMark.count < 0:
-		return Run{}, fmt.Errorf("run: terminal Run has message watermark %s", t.MessageMark)
+		return Run{}, fmt.Errorf("run: terminal run has message watermark %s", t.MessageMark)
 	case t.MessageMark.known && r.lineage.IsChild():
 		return Run{}, errors.New("run: child carries the conversation watermark its root owns")
 	}
@@ -229,7 +229,7 @@ func (r Run) withTermination(t Termination) (Run, error) {
 // Worked adds the time its active Segment worked, before the Run parks or ends.
 func (r Run) Worked(segment time.Duration) (Run, error) {
 	if r.State() != Running {
-		return Run{}, fmt.Errorf("run: %s Run has no active Segment", r.State())
+		return Run{}, fmt.Errorf("run: %s run has no active segment", r.State())
 	}
 	if segment < 0 || segment > math.MaxInt64-r.activeDuration {
 		return Run{}, errors.New("run: active duration is out of range")
@@ -240,7 +240,7 @@ func (r Run) Worked(segment time.Duration) (Run, error) {
 
 func (r Run) Suspend(updatedAt time.Time) (Run, error) {
 	if r.State() != Running {
-		return Run{}, fmt.Errorf("run: cannot suspend %s Run", r.State())
+		return Run{}, fmt.Errorf("run: cannot suspend %s run", r.State())
 	}
 	if err := r.validateTransitionTime(updatedAt); err != nil {
 		return Run{}, err
@@ -251,10 +251,10 @@ func (r Run) Suspend(updatedAt time.Time) (Run, error) {
 
 func (r Run) Resume(segmentID identity.SegmentID, resumedAt time.Time) (Run, error) {
 	if r.State() != Waiting {
-		return Run{}, fmt.Errorf("run: cannot resume %s Run", r.State())
+		return Run{}, fmt.Errorf("run: cannot resume %s run", r.State())
 	}
 	if err := segmentID.Validate(); err != nil {
-		return Run{}, fmt.Errorf("run: continuation Segment: %w", err)
+		return Run{}, fmt.Errorf("run: continuation segment: %w", err)
 	}
 	if err := r.validateTransitionTime(resumedAt); err != nil {
 		return Run{}, err
@@ -270,10 +270,10 @@ func (r Run) Terminate(termination Termination) (Run, error) {
 		switch termination.Ending.(type) {
 		case Canceled, Lost:
 		default:
-			return Run{}, fmt.Errorf("run: %T cannot terminate a waiting Run", termination.Ending)
+			return Run{}, fmt.Errorf("run: %T cannot terminate a waiting run", termination.Ending)
 		}
 	default:
-		return Run{}, fmt.Errorf("run: cannot terminate %s Run", state)
+		return Run{}, fmt.Errorf("run: cannot terminate %s run", state)
 	}
 	if !termination.FinishedAt.IsZero() && termination.FinishedAt.Before(r.updatedAt) {
 		return Run{}, errors.New("run: finish time precedes last update")
@@ -284,11 +284,11 @@ func (r Run) Terminate(termination Termination) (Run, error) {
 
 func (r Run) WithMessageMark(messageMark int) (Run, error) {
 	if r.lineage.IsChild() {
-		return Run{}, errors.New("run: a child Run has no conversation watermark of its own")
+		return Run{}, errors.New("run: a child run has no conversation watermark of its own")
 	}
 	terminal, ok := r.lifecycle.(Termination)
 	if !ok {
-		return Run{}, errors.New("run: only terminal Run can resolve message watermark")
+		return Run{}, errors.New("run: only terminal run can resolve message watermark")
 	}
 	if messageMark < 0 {
 		return Run{}, errors.New("run: message watermark must not be negative")

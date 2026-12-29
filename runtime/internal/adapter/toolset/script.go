@@ -79,7 +79,7 @@ var errScriptDeadline = errors.New("toolset: script deadline exceeded")
 func runScript(ctx context.Context, run ScriptRunner, input builtin.ScriptArguments) (toolcontract.Output, error) {
 	tools, ok := ctx.Value(scriptToolsKey{}).(ScriptTools)
 	if !ok {
-		return toolcontract.Output{}, errors.New("toolset: run_script has no Run Tool catalog")
+		return toolcontract.Output{}, errors.New("toolset: run_script has no run tool catalog")
 	}
 	calling, cancel := context.WithTimeoutCause(ctx, codemode.Deadline, errScriptDeadline)
 	defer cancel()

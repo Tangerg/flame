@@ -29,7 +29,7 @@ type ToolAuthorizer struct {
 
 func NewToolAuthorizer(policy interactionApprovalPolicy, reviewer *modeladapter.UtilityWriter) (*ToolAuthorizer, error) {
 	if lo.IsNil(policy) {
-		return nil, errors.New("execution: Tool approval policy is required")
+		return nil, errors.New("execution: tool approval policy is required")
 	}
 	if reviewer == nil {
 		return nil, errors.New("execution: approval reviewer is required")
@@ -79,7 +79,7 @@ func (t *ToolAuthorizer) AuthorizeTool(
 		}
 		return ToolAuthorizationDecision{approval: &prompt}, nil
 	default:
-		return ToolAuthorizationDecision{}, errors.New("execution: Tool approval policy returned an unknown action")
+		return ToolAuthorizationDecision{}, errors.New("execution: tool approval policy returned an unknown action")
 	}
 }
 
@@ -113,7 +113,7 @@ func (t *ToolAuthorizer) plan(ctx context.Context, request ToolAuthorizationRequ
 func (t *ToolAuthorizer) AsksForTool(ctx context.Context, sessionID identity.SessionID, offered tool.Identity) (bool, error) {
 	mode, err := t.policy.Mode(ctx, sessionID)
 	if err != nil {
-		return false, fmt.Errorf("execution: read Tool approval mode: %w", err)
+		return false, fmt.Errorf("execution: read tool approval mode: %w", err)
 	}
 	plan := (approval.ToolCallInput{Mode: mode, Tool: offered.Ref, FileMutation: tool.FileMutationNone}).Plan()
 	if plan.Action() != approval.GatePrompt {
@@ -129,14 +129,14 @@ func (t *ToolAuthorizer) AsksForTool(ctx context.Context, sessionID identity.Ses
 func (t *ToolAuthorizer) remembered(ctx context.Context, plan approval.ToolCallPlan, query approval.Query) (approval.ToolCallPlan, error) {
 	decision, matched, err := t.policy.Decide(ctx, query)
 	if err != nil {
-		return approval.ToolCallPlan{}, fmt.Errorf("execution: evaluate remembered Tool approval: %w", err)
+		return approval.ToolCallPlan{}, fmt.Errorf("execution: evaluate remembered tool approval: %w", err)
 	}
 	if !matched {
 		return plan, nil
 	}
 	plan, err = plan.ApplyRule(decision)
 	if err != nil {
-		return approval.ToolCallPlan{}, fmt.Errorf("execution: evaluate remembered Tool approval: %w", err)
+		return approval.ToolCallPlan{}, fmt.Errorf("execution: evaluate remembered tool approval: %w", err)
 	}
 	return plan, nil
 }
@@ -149,10 +149,10 @@ func validateToolAuthorizationRequest(request ToolAuthorizationRequest) error {
 		return err
 	}
 	if request.CallID == "" || request.CallID != strings.TrimSpace(request.CallID) {
-		return errors.New("execution: Tool authorization CallID is required without surrounding whitespace")
+		return errors.New("execution: tool authorization call id is required without surrounding whitespace")
 	}
 	if !request.FileMutation.Valid() {
-		return fmt.Errorf("execution: Tool authorization has invalid file mutation scope %q", request.FileMutation)
+		return fmt.Errorf("execution: tool authorization has invalid file mutation scope %q", request.FileMutation)
 	}
 	return nil
 }

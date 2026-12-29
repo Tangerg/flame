@@ -96,7 +96,7 @@ func (c *Coordinator) releaseExecution(ctx context.Context, r RunExecutionBindin
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), turnCleanupTimeout)
 	defer cancel()
 	if err := c.executionReleaser.Release(cleanupCtx, r.executorRef()); err != nil {
-		return fmt.Errorf("sessions: release executor %q for Run %q: %w", r.ExecutorID, r.RunID, err)
+		return fmt.Errorf("sessions: release executor %q for run %q: %w", r.ExecutorID, r.RunID, err)
 	}
 	return nil
 }

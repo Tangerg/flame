@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	ErrPDFProject      = errors.New("knowledge base: a PDF material must remain bound to a native PDF in its Project")
+	ErrPDFProject      = errors.New("knowledge base: a PDF material must remain bound to a native PDF in its project")
 	ErrPDFTextRequired = errors.New("knowledge base: enter text for the first page of this PDF")
 )
 

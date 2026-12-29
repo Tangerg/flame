@@ -55,7 +55,7 @@ const (
 
 func ValidateCount(offered int) error {
 	if offered > MaxPerSource {
-		return fmt.Errorf("tool: a source offers more than %d Tools", MaxPerSource)
+		return fmt.Errorf("tool: a source offers more than %d tools", MaxPerSource)
 	}
 	return nil
 }

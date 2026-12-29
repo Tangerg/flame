@@ -136,7 +136,7 @@ func (i *interactionSession) continuedDelegateTools() []runs.ExecutorEvent {
 
 func (i *interactionSession) installDeployments(deployments *interactionDeploymentSet) error {
 	if deployments == nil || !deployments.root.Valid() {
-		return errors.New("execution: install invalid Interaction deployments")
+		return errors.New("execution: install invalid interaction deployments")
 	}
 	i.state.mu.Lock()
 	i.state.deployments = deployments
@@ -150,7 +150,7 @@ func (i *interactionSession) registerDelegateCalls(
 	message *chat.Message,
 ) error {
 	if !invocation.valid() || message == nil {
-		return errors.New("execution: cannot register unattributed Delegate calls")
+		return errors.New("execution: cannot register unattributed delegate calls")
 	}
 	deployments, err := i.state.boundDeployments()
 	if err != nil {
@@ -190,7 +190,7 @@ func (i *interactionSession) registerDelegateCalls(
 		if prior := i.state.delegateCalls[callIdentity]; prior != nil {
 			i.state.mu.Unlock()
 			return fmt.Errorf(
-				"execution: Delegate child %q was registered more than once for parent %s",
+				"execution: delegate child %q was registered more than once for parent %s",
 				childKey, invocation.effect.Process,
 			)
 		}
@@ -244,7 +244,7 @@ func (i *interactionSession) memberOwner(processID scoperun.ProcessID) (scoperun
 func (i *interactionSession) memberRun(processID scoperun.ProcessID) (identity.RunID, error) {
 	owner, found := i.memberOwner(processID)
 	if !found {
-		return identity.RunID{}, fmt.Errorf("execution: Process %s belongs to no Run", processID)
+		return identity.RunID{}, fmt.Errorf("execution: process %s belongs to no run", processID)
 	}
 	if owner == i.rootID {
 		return i.start.RunID, nil

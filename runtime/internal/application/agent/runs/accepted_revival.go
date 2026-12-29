@@ -154,11 +154,11 @@ func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContin
 		return nil, err
 	}
 	if !found {
-		return nil, unrestorableError{errors.New("runs: accepted input Item is missing")}
+		return nil, unrestorableError{errors.New("runs: accepted input item is missing")}
 	}
 	message, isUserMessage := item.Body().(transcript.UserMessageBody)
 	if !isUserMessage || message.Origin != transcript.UserInputResume || item.SessionID() != accepted.SessionID || item.RunID() != rootRunID {
-		return nil, unrestorableError{errors.New("runs: accepted input Item has another kind or owner")}
+		return nil, unrestorableError{errors.New("runs: accepted input item has another kind or owner")}
 	}
 	input, err := NewResumeInput(item.ID(), message.Content)
 	if err != nil {

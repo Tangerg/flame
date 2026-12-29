@@ -24,7 +24,7 @@ func (i Identity) Validate() error {
 	}
 	if i.Ref.source.kind == BuiltInKind {
 		if !i.Authority.IsZero() {
-			return errors.New("tool: a built-in Tool has no authority of its own")
+			return errors.New("tool: a built-in tool has no authority of its own")
 		}
 		return nil
 	}

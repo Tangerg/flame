@@ -95,7 +95,7 @@ func (b AgentMessageBody) validate(status ItemStatus, _ time.Time) error {
 		return errors.New("transcript: agentMessage must be complete or incomplete")
 	}
 	if !b.Phase.Valid() {
-		return fmt.Errorf("transcript: unknown AgentMessage phase %q", b.Phase)
+		return fmt.Errorf("transcript: unknown agent message phase %q", b.Phase)
 	}
 	return validateMessageContent(b.Content, ContentBlock.Validate)
 }
@@ -122,11 +122,11 @@ func (b ToolCallBody) validate(status ItemStatus, occurredAt time.Time) error {
 		return err
 	}
 	if b.Approval != nil && !b.Approval.Decision().Valid() {
-		return errors.New("transcript: Tool approval requires a decision")
+		return errors.New("transcript: tool approval requires a decision")
 	}
 	if b.Failure != nil {
 		if err := b.Failure.Validate(); err != nil {
-			return fmt.Errorf("transcript: Tool failure: %w", err)
+			return fmt.Errorf("transcript: tool failure: %w", err)
 		}
 	}
 	if err := b.validateTerminalFacts(status); err != nil {
@@ -143,10 +143,10 @@ func (b ToolCallBody) validateAcknowledgement() error {
 		return nil
 	}
 	if !b.OutcomeUnknown() {
-		return errors.New("transcript: only an unknown ToolCall outcome can be acknowledged")
+		return errors.New("transcript: only an unknown tool call outcome can be acknowledged")
 	}
 	if b.AcknowledgedAt.Before(b.FinishedAt) {
-		return errors.New("transcript: ToolCall acknowledgement precedes its end")
+		return errors.New("transcript: tool call acknowledgement precedes its end")
 	}
 	return instant.Validate(b.AcknowledgedAt)
 }
@@ -155,21 +155,21 @@ func (b ToolCallBody) validateTerminalFacts(status ItemStatus) error {
 	switch status {
 	case ItemRunning:
 		if !b.FinishedAt.IsZero() || b.ExecutionDuration != nil || b.Failure != nil {
-			return errors.New("transcript: running ToolCall carries terminal facts")
+			return errors.New("transcript: running tool call carries terminal facts")
 		}
 	case ItemCompleted:
 		if b.FinishedAt.IsZero() || b.ExecutionDuration == nil || b.Failure != nil || b.Denied() {
-			return errors.New("transcript: completed ToolCall has invalid terminal facts")
+			return errors.New("transcript: completed tool call has invalid terminal facts")
 		}
 	case ItemIncomplete:
 		if b.FinishedAt.IsZero() || b.Failure == nil {
-			return errors.New("transcript: incomplete ToolCall has invalid terminal facts")
+			return errors.New("transcript: incomplete tool call has invalid terminal facts")
 		}
 		if b.Denied() && (b.Failure.Kind != tool.FailureRejected || b.ExecutionDuration != nil || b.Invocation.Result != nil) {
-			return errors.New("transcript: denied ToolCall ran")
+			return errors.New("transcript: denied tool call ran")
 		}
 		if b.OutcomeUnknown() && b.Invocation.Result != nil {
-			return errors.New("transcript: ToolCall has a result and an unknown outcome")
+			return errors.New("transcript: tool call has a result and an unknown outcome")
 		}
 	}
 	return nil
@@ -180,16 +180,16 @@ func (b ToolCallBody) validateTiming(occurredAt time.Time) error {
 		return fmt.Errorf("transcript: %w", err)
 	}
 	if !b.FinishedAt.IsZero() && b.FinishedAt.Before(occurredAt) {
-		return errors.New("transcript: ToolCall finish time precedes its occurrence")
+		return errors.New("transcript: tool call finish time precedes its occurrence")
 	}
 	if b.ExecutionDuration == nil {
 		return nil
 	}
 	if *b.ExecutionDuration < 0 {
-		return errors.New("transcript: ToolCall execution duration is negative")
+		return errors.New("transcript: tool call execution duration is negative")
 	}
 	if *b.ExecutionDuration > b.FinishedAt.Sub(occurredAt) {
-		return errors.New("transcript: ToolCall execution duration exceeds its lifecycle")
+		return errors.New("transcript: tool call execution duration exceeds its lifecycle")
 	}
 	return nil
 }
@@ -287,22 +287,22 @@ func equalPointers[T comparable](left, right *T) bool {
 
 func (t ToolInvocation) Validate(pending bool) error {
 	if strings.TrimSpace(t.Name) == "" || t.Name != strings.TrimSpace(t.Name) {
-		return errors.New("transcript: Tool name is required without surrounding whitespace")
+		return errors.New("transcript: tool name is required without surrounding whitespace")
 	}
 	if !t.Tool.IsZero() {
 		if err := t.Tool.Validate(); err != nil {
 			return err
 		}
 		if !t.Tool.Ref.CalledAs(t.Name) {
-			return errors.New("transcript: a call names another Tool than its source")
+			return errors.New("transcript: a call names another tool than its source")
 		}
 	}
 	if pending && (t.Result != nil || t.Offload != nil) {
-		return errors.New("transcript: pending Tool invocation carries a result")
+		return errors.New("transcript: pending tool invocation carries a result")
 	}
 	if t.Offload != nil {
 		if err := t.Offload.ValidateResult(t.Result); err != nil {
-			return fmt.Errorf("transcript: Tool offload: %w", err)
+			return fmt.Errorf("transcript: tool offload: %w", err)
 		}
 	}
 	return nil

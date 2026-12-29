@@ -75,7 +75,7 @@ func (a CommandAcceptance) Validate() error {
 		return errors.New("runs: command key cannot claim another opening namespace")
 	}
 	if a.Operation == CommandGoalRoundOpening && !a.UserItemID.IsZero() {
-		return errors.New("runs: autonomous opening cannot claim a user Item")
+		return errors.New("runs: autonomous opening cannot claim a user item")
 	}
 	if !a.Operation.Valid() {
 		return fmt.Errorf("runs: command acceptance has unknown operation %q", a.Operation)
@@ -86,7 +86,7 @@ func (a CommandAcceptance) Validate() error {
 	// A cancellation addresses the Run whichever Segment executes it.
 	if a.Operation == CommandCancellation {
 		if !a.SegmentID.IsZero() || !a.UserItemID.IsZero() || len(a.SteerInput) != 0 {
-			return errors.New("runs: cancellation acceptance names more than its Run")
+			return errors.New("runs: cancellation acceptance names more than its run")
 		}
 		return nil
 	}

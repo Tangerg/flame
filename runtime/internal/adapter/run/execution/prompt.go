@@ -20,7 +20,7 @@ func (w *WorkingContextComposer) instructions(ctx context.Context, scope runs.Ex
 	if !scope.Project.IsZero() {
 		current, err := w.config.Projects.Get(ctx, scope.Project)
 		if err != nil {
-			return "", fmt.Errorf("execution: load Project instructions: %w", err)
+			return "", fmt.Errorf("execution: load project instructions: %w", err)
 		}
 		if instructions := current.Instructions(); instructions != "" {
 			sections = append(sections, "## Project instructions: "+current.Name()+"\n\n"+instructions)
@@ -45,7 +45,7 @@ func (w *WorkingContextComposer) currentSessionState(ctx context.Context, sessio
 	var messages []chat.Message
 	current, found, err := w.config.Goal.Current(ctx, sessionID)
 	if err != nil {
-		return nil, fmt.Errorf("execution: load current Session Goal: %w", err)
+		return nil, fmt.Errorf("execution: load current session goal: %w", err)
 	}
 	if found {
 		body := "## Autonomous goal\n\nStatus: " + string(current.Status()) + "\nObjective:\n" + current.Objective()
@@ -73,7 +73,7 @@ func (w *WorkingContextComposer) currentSessionState(ctx context.Context, sessio
 func (w *WorkingContextComposer) currentSessionPlan(ctx context.Context, sessionID identity.SessionID) (chat.Message, bool, error) {
 	steps, listErr := w.config.Plan.List(ctx, sessionID)
 	if listErr != nil {
-		return chat.Message{}, false, fmt.Errorf("execution: load current Session Plan: %w", listErr)
+		return chat.Message{}, false, fmt.Errorf("execution: load current session plan: %w", listErr)
 	}
 	mode, err := w.config.ApprovalMode(ctx, sessionID)
 	if err != nil {

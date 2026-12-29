@@ -27,7 +27,7 @@ func ValidateToolProposal(original, transformed chat.ToolCall) error {
 		return err
 	}
 	if original.ID != transformed.ID || original.Name != transformed.Name {
-		return errors.New("tool proposal: transformation cannot replace call identity or Tool name")
+		return errors.New("tool proposal: transformation cannot replace call identity or tool name")
 	}
 	return nil
 }

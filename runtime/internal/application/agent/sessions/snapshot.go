@@ -14,7 +14,7 @@ import (
 
 func (s Snapshot) Validate() error {
 	if err := s.Plan.Validate(); err != nil {
-		return fmt.Errorf("sessions: snapshot Plan: %w", err)
+		return fmt.Errorf("sessions: snapshot plan: %w", err)
 	}
 	return s.validateHistory()
 }
@@ -23,7 +23,7 @@ func (s HistorySnapshot) validateHistory() error {
 	// The Session anchors every ownership comparison below, so an unbuilt one
 	// would make an all-zero snapshot self-consistent.
 	if s.Session.ID().IsZero() {
-		return errors.New("sessions: snapshot carries no Session")
+		return errors.New("sessions: snapshot carries no session")
 	}
 	if err := conversation.ValidateMessages(s.Messages); err != nil {
 		return fmt.Errorf("sessions: snapshot conversation: %w", err)
@@ -79,7 +79,7 @@ func (s HistorySnapshot) validateItems(runs map[identity.RunID]run.MessageMark) 
 		}
 		if item.Kind() == transcript.Compaction {
 			if limit, root := mark.Count(); root && item.Body().(transcript.CompactionBody).CoveredMessages > limit {
-				return nil, fmt.Errorf("sessions: summary %q reaches past its Run", item.ID())
+				return nil, fmt.Errorf("sessions: summary %q reaches past its run", item.ID())
 			}
 		}
 		if _, seen := started[item.RunID()]; seen && item.OpensRun() {

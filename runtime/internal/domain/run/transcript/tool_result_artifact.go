@@ -51,10 +51,10 @@ func (r ToolResultRef) ValidateResult(result *tool.Result) error {
 		return err
 	}
 	if result == nil {
-		return errors.New("transcript: offloaded Tool result is absent")
+		return errors.New("transcript: offloaded tool result is absent")
 	}
 	if !r.ModelOnly && !result.IsText() {
-		return errors.New("transcript: offloaded Tool result preview is not text")
+		return errors.New("transcript: offloaded tool result preview is not text")
 	}
 	return nil
 }

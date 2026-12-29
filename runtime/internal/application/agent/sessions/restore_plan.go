@@ -23,7 +23,7 @@ func newRestorePlan(
 	planReplacement *plan.Replacement,
 ) (RestorePlan, error) {
 	if err := sessionReplacement.Validate(); err != nil {
-		return RestorePlan{}, fmt.Errorf("sessions: restore plan Session replacement: %w", err)
+		return RestorePlan{}, fmt.Errorf("sessions: restore plan session replacement: %w", err)
 	}
 	owned, err := ownHistory(snapshot.HistorySnapshot)
 	if err != nil {
@@ -31,7 +31,7 @@ func newRestorePlan(
 	}
 	restoredSession := sessionReplacement.State()
 	if owned.Session.ID() != restoredSession.ID() {
-		return RestorePlan{}, errors.New("sessions: restore plan Session replacement has a different identity")
+		return RestorePlan{}, errors.New("sessions: restore plan session replacement has a different identity")
 	}
 	replacement, err := ownRestorePlanReplacement(snapshot.Plan, planReplacement)
 	if err != nil {
@@ -76,15 +76,15 @@ func ownRestorePlanReplacement(document plan.Document, replacement *plan.Replace
 func validateRestorePlanReplacement(document plan.Document, replacement *plan.Replacement) error {
 	if replacement == nil {
 		if document.Authored() {
-			return errors.New("sessions: restore plan has a document without a Plan replacement")
+			return errors.New("sessions: restore plan has a document without a plan replacement")
 		}
 		return nil
 	}
 	if err := replacement.Validate(); err != nil {
-		return fmt.Errorf("sessions: restore plan Plan replacement: %w", err)
+		return fmt.Errorf("sessions: restore plan: plan replacement: %w", err)
 	}
 	if !replacement.State().Document().Equal(document) {
-		return errors.New("sessions: restore plan Plan replacement differs from the restored document")
+		return errors.New("sessions: restore plan: plan replacement differs from the restored document")
 	}
 	return nil
 }

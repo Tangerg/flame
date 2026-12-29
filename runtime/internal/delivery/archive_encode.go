@@ -131,7 +131,7 @@ func archiveRun(value sessions.HistoryRun, opening string) (protocol.ArchiveRun,
 	lineage := value.Lineage()
 	out := protocol.ArchiveRun{ID: value.ID().String(), RootRunID: lineage.TreeRootID(value.ID()).String(), ParentRunID: lineage.ParentRunID().String(), SpawnedByItemID: lineage.SpawnedByItemID().String(), OpeningItemID: opening, Model: presentSessionModel(value.ModelSelection()), Options: protocol.RunSettings{GenerationParams: protocol.GenerationParams(value.Generation())}, StartedAt: value.CreatedAt(), EndedAt: value.FinishedAt(), Usage: presentUsage(value.Usage.Summary), RequiredFeatures: requiredRunFeatures(value.Capabilities())}
 	if !value.State().IsTerminal() {
-		return out, errors.New("nonterminal Run")
+		return out, errors.New("nonterminal run")
 	}
 	out.Outcome = presentOutcome(value.Run)
 	if ms := value.ActiveDuration().Milliseconds(); ms > 0 {

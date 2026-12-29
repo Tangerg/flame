@@ -56,7 +56,7 @@ func (r SkillReview) Validate() error {
 	switch r.Status {
 	case skill.Open, skill.Approved, skill.Rejected:
 	default:
-		return fmt.Errorf("workspace: invalid Skill review status %q", r.Status)
+		return fmt.Errorf("workspace: invalid skill review status %q", r.Status)
 	}
 	return errors.Join(r.Author.Validate(), r.Ref().Validate(), r.Proposal.Validate())
 }

@@ -38,7 +38,7 @@ func (r *registry) reserve(root identity.RunID, segment identity.SegmentID, canc
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.owners[root] != nil {
-		return nil, fmt.Errorf("runs: Run %q already has an active Segment", root)
+		return nil, fmt.Errorf("runs: run %q already has an active segment", root)
 	}
 	owner := &runTreeOwner{
 		registry: r, rootRunID: root, segmentID: segment, cancel: cancel,

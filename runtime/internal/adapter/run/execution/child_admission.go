@@ -15,7 +15,7 @@ func (i *interactionSession) admitProcess(
 	admission scoperun.ProcessAdmission,
 ) error {
 	if !admission.Valid() {
-		return errors.New("execution: Interaction received an invalid Process admission")
+		return errors.New("execution: interaction received an invalid process admission")
 	}
 	relation := admission.ProcessID()
 	deployments, err := i.state.boundDeployments()
@@ -24,15 +24,15 @@ func (i *interactionSession) admitProcess(
 	}
 	if relation.Depth() == 0 {
 		if admission.ProgramRef() != deployments.root.Ref() {
-			return errors.New("execution: Interaction root admission changed Deployment")
+			return errors.New("execution: interaction root admission changed deployment")
 		}
 		if relation != i.rootID {
-			return errors.New("execution: Interaction root differs from the Run's start identity")
+			return errors.New("execution: interaction root differs from the run's start identity")
 		}
 		return nil
 	}
 	if !deployments.managedChild(admission.ProgramRef()) {
-		return errors.New("execution: unmanaged child Process is outside the Runtime projection contract")
+		return errors.New("execution: unmanaged child process is outside the Runtime projection contract")
 	}
 	if deployments.interactionChild(admission.ProgramRef()) {
 		return nil
@@ -46,12 +46,12 @@ func (i *interactionSession) admitDelegateChild(ctx context.Context, admission s
 	childKey, _ := relation.Key()
 	managed := i.delegateCall(parentID, childKey)
 	if managed == nil {
-		return errors.New("execution: child admission has no durably observed Delegate call")
+		return errors.New("execution: child admission has no durably observed delegate call")
 	}
 	managed.mu.Lock()
 	defer managed.mu.Unlock()
 	if managed.target != admission.ProgramRef() {
-		return errors.New("execution: child admission differs from its Delegate binding")
+		return errors.New("execution: child admission differs from its delegate binding")
 	}
 	if managed.admission.Valid() {
 		if !sameManagedAdmission(managed.admission, admission) ||
@@ -72,7 +72,7 @@ func (i *interactionSession) admitDelegateChild(ctx context.Context, admission s
 func (i *interactionSession) reserveChildRun(ctx context.Context, managed *managedDelegateCall, relation scoperun.ProcessID) (runs.ChildRunBinding, error) {
 	parent := i.executorMember(managed.identity.parentID)
 	if _, err := i.commitToolStart(ctx, parent, managed.toolStart()); err != nil {
-		return runs.ChildRunBinding{}, fmt.Errorf("execution: commit Delegate call start: %w", err)
+		return runs.ChildRunBinding{}, fmt.Errorf("execution: commit delegate call start: %w", err)
 	}
 	member := runs.ExecutorMember{
 		MemberID: relation.String(), ParentID: parent.MemberID,
@@ -90,7 +90,7 @@ func (i *interactionSession) reserveChildRun(ctx context.Context, managed *manag
 		return runs.ChildRunBinding{}, err
 	}
 	if binding.MemberID != member.MemberID || binding.ParentRunID.IsZero() {
-		return runs.ChildRunBinding{}, errors.New("child Run reservation returned a different executor member")
+		return runs.ChildRunBinding{}, errors.New("child run reservation returned a different executor member")
 	}
 	return binding, nil
 }

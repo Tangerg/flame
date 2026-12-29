@@ -40,7 +40,7 @@ const activeRoots = `SELECT session_id, run_id, active_segment_id FROM runs INDE
     WHERE ` + activeRootRunPredicate
 
 func (r *RunStore) HasRootRun(ctx context.Context, sessionID identity.SessionID) (bool, error) {
-	if err := validateResource("check Session for root Runs", sessionID); err != nil {
+	if err := validateResource("check session for root runs", sessionID); err != nil {
 		return false, err
 	}
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) (bool, error) {
@@ -50,7 +50,7 @@ func (r *RunStore) HasRootRun(ctx context.Context, sessionID identity.SessionID)
 			sessionID,
 		).Scan(&found)
 		if err != nil {
-			return false, fmt.Errorf("sqlite: check Session %q for root Runs: %w", sessionID, err)
+			return false, fmt.Errorf("sqlite: check session %q for root runs: %w", sessionID, err)
 		}
 		return found, nil
 	})
@@ -70,7 +70,7 @@ func (r *RunStore) ActiveRoot(ctx context.Context, sessionID identity.SessionID)
 			return nil, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: %s in Session %q: %w", operation, sessionID, err)
+			return nil, fmt.Errorf("sqlite: %s in session %q: %w", operation, sessionID, err)
 		}
 		return &active, nil
 	})
@@ -99,7 +99,7 @@ func (db *database) runRecords(ctx context.Context, clause string, args ...any) 
 		records = append(records, record)
 		return err
 	}); err != nil {
-		return nil, fmt.Errorf("sqlite: read Runs: %w", err)
+		return nil, fmt.Errorf("sqlite: read runs: %w", err)
 	}
 	ids := make([]identity.RunID, len(records))
 	for i, record := range records {
@@ -155,7 +155,7 @@ func (r *RunStore) RunDetail(ctx context.Context, id identity.RunID) (sessions.R
 		if err := r.db.connection(ctx).QueryRowContext(ctx, `SELECT `+treeModelCalls+`, root.max_model_calls
 			FROM runs AS r JOIN runs AS root ON root.run_id=coalesce(nullif(r.root_run_id,''),r.run_id)
 			WHERE r.run_id=?`, id).Scan(&detail.LocalCallsUsed, &detail.CallLimit); err != nil {
-			return sessions.RunDetail{}, fmt.Errorf("sqlite: read the model calls of a Run tree: %w", err)
+			return sessions.RunDetail{}, fmt.Errorf("sqlite: read the model calls of a run tree: %w", err)
 		}
 		detail.UnknownOutcomes, err = newTranscriptStore(r.db).UnknownOutcomes(ctx, detail.SessionID(), id)
 		return detail, err
@@ -234,7 +234,7 @@ func (r *RunStore) readRun(ctx context.Context, operation string, runID identity
 }
 
 func (r *RunStore) Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error) {
-	return r.readRun(ctx, "read Run", runID, scanRun)
+	return r.readRun(ctx, "read run", runID, scanRun)
 }
 
 func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID) (runs.CancellationTarget, bool, error) {
@@ -255,7 +255,7 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 			return runs.CancellationTarget{}, false, err
 		}
 		if !found {
-			return runs.CancellationTarget{}, false, fmt.Errorf("sqlite: Run %q has no root Run %q", runID, target.Lineage().RootRunID())
+			return runs.CancellationTarget{}, false, fmt.Errorf("sqlite: run %q has no root run %q", runID, target.Lineage().RootRunID())
 		}
 		address.Root = root
 		if root.State() != run.Running || target.State().IsTerminal() {
@@ -267,7 +267,7 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 			runID, target.SessionID(), runs.ChildRunStarted,
 		).Scan(&address.MemberID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return runs.CancellationTarget{}, false, fmt.Errorf("sqlite: read admitted member for Run %q: %w", runID, err)
+			return runs.CancellationTarget{}, false, fmt.Errorf("sqlite: read admitted member for run %q: %w", runID, err)
 		}
 		return address, true, nil
 	})
@@ -279,7 +279,7 @@ func (r *RunStore) Tree(ctx context.Context, runID identity.RunID) ([]run.Run, e
 
 func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restriction string) ([]run.Run, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]run.Run, error) {
-		if err := validateResource("read Run tree", runID); err != nil {
+		if err := validateResource("read run tree", runID); err != nil {
 			return nil, err
 		}
 		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH target AS (
@@ -312,7 +312,7 @@ func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restricti
 
 func (r *RunStore) ListRuns(ctx context.Context, sessionID identity.SessionID) ([]run.Run, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]run.Run, error) {
-		if err := validateResource("list Session Runs", sessionID); err != nil {
+		if err := validateResource("list session runs", sessionID); err != nil {
 			return nil, err
 		}
 		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT `+runColumns+`

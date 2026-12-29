@@ -48,7 +48,7 @@ func validateEndingDetail(detail string) error {
 func ValidateEnding(ending Ending) error {
 	switch ending.(type) {
 	case nil:
-		return errors.New("run: terminal Run has no ending")
+		return errors.New("run: terminal run has no ending")
 	case Completed, Canceled, Failed, TimedOut, Lost:
 		return ending.validate()
 	default:

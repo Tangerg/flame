@@ -128,7 +128,7 @@ func (a *ApprovalRuleStore) Visible(ctx context.Context, sessionID identity.Sess
 
 func (a *ApprovalRuleStore) DeleteSession(ctx context.Context, sessionID identity.SessionID) error {
 	return a.db.write(ctx, func(ctx context.Context) error {
-		if err := validateResource("delete Session approval rules", sessionID); err != nil {
+		if err := validateResource("delete session approval rules", sessionID); err != nil {
 			return err
 		}
 		if _, err := a.db.connection(ctx).ExecContext(ctx, `DELETE FROM approval_rules WHERE session_id = ?`, sessionID); err != nil {

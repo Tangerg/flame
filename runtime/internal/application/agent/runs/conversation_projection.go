@@ -66,7 +66,7 @@ func openToolRound(
 	}
 	results, err := publications.UnpublishedToolResults(ctx, sessionID, runID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("runs: read exact Tool results of Run %q: %w", runID, err)
+		return nil, nil, fmt.Errorf("runs: read exact tool results of run %q: %w", runID, err)
 	}
 	return open, results, nil
 }

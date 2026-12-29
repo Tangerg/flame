@@ -194,7 +194,7 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 			}
 			call := memberToolCallIdentity{open.MemberID, review.ToolCallID}
 			if _, taken := toolCalls[call]; taken {
-				return nil, fmt.Errorf("interrupts: member %q Tool call %q is already claimed", open.MemberID, review.ToolCallID)
+				return nil, fmt.Errorf("interrupts: member %q tool call %q is already claimed", open.MemberID, review.ToolCallID)
 			}
 			toolCalls[call] = struct{}{}
 		}

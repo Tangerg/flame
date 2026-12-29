@@ -174,7 +174,7 @@ func (r *Recovery) claimAbandonedSessions(
 		release, ok, err := r.admissions.AcquireRecoverySession(ctx, sessionID)
 		if err != nil {
 			claims.release()
-			return nil, fmt.Errorf("runs: acquire recovery Session %q: %w", sessionID, err)
+			return nil, fmt.Errorf("runs: acquire recovery session %q: %w", sessionID, err)
 		}
 		if !ok {
 			continue
@@ -186,7 +186,7 @@ func (r *Recovery) claimAbandonedSessions(
 	current, err := r.store.ListRecoveryCandidates(ctx)
 	if err != nil {
 		claims.release()
-		return nil, fmt.Errorf("runs: reload claimed recovery Runs: %w", err)
+		return nil, fmt.Errorf("runs: reload claimed recovery runs: %w", err)
 	}
 	claims.active = make([]run.Run, 0, len(current))
 	for _, candidate := range current {

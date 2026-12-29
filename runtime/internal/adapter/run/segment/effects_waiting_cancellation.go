@@ -47,7 +47,7 @@ func (e *Effects) CommitWaitingSubtreeCancellation(
 			err = errors.Join(err, settleErr)
 		}
 		return fmt.Errorf(
-			"segment: commit waiting child Run %q cancellation in root Run %q: %w",
+			"segment: commit waiting child run %q cancellation in root run %q: %w",
 			commit.TargetRunID(),
 			commit.RootRunID(),
 			err,
@@ -63,21 +63,21 @@ func (e *Effects) claimWaitingCancellation(
 	pending, found, err := e.interrupts.Consume(ctx, commit.RootRunID())
 	if err != nil {
 		return fmt.Errorf(
-			"segment: claim waiting cancellation interrupt for root Run %q: %w",
+			"segment: claim waiting cancellation interrupt for root run %q: %w",
 			commit.RootRunID(),
 			err,
 		)
 	}
 	if !found {
 		return fmt.Errorf(
-			"%w: waiting cancellation interrupt for root Run %q is no longer open",
+			"%w: waiting cancellation interrupt for root run %q is no longer open",
 			run.ErrSessionBusy,
 			commit.RootRunID(),
 		)
 	}
 	if !pending.Equal(commit.ExpectedPending()) {
 		return fmt.Errorf(
-			"%w: waiting cancellation interrupt for root Run %q changed after preparation",
+			"%w: waiting cancellation interrupt for root run %q changed after preparation",
 			run.ErrSessionBusy,
 			commit.RootRunID(),
 		)
@@ -91,7 +91,7 @@ func (e *Effects) persistWaitingCancellationProjection(
 ) error {
 	if err := e.executorCheckpoints.SaveCheckpoint(ctx, commit.Checkpoint()); err != nil {
 		return fmt.Errorf(
-			"segment: persist checkpoint for waiting child Run %q in root Run %q: %w",
+			"segment: persist checkpoint for waiting child run %q in root run %q: %w",
 			commit.TargetRunID(),
 			commit.RootRunID(),
 			err,
@@ -100,7 +100,7 @@ func (e *Effects) persistWaitingCancellationProjection(
 	for _, item := range commit.TerminalItems() {
 		if err := e.itemReplacer.ReplaceItem(ctx, item); err != nil {
 			return fmt.Errorf(
-				"segment: settle interrupted Item %q for canceled Run %q: %w",
+				"segment: settle interrupted item %q for canceled run %q: %w",
 				item.Expected().ID(),
 				item.Expected().RunID(),
 				err,
@@ -113,7 +113,7 @@ func (e *Effects) persistWaitingCancellationProjection(
 func (e *Effects) terminalizeWaitingCancellationRuns(ctx context.Context, planned []run.Replacement) error {
 	for _, replacement := range planned {
 		if err := e.runState.Terminalize(ctx, replacement); err != nil {
-			return fmt.Errorf("segment: terminalize canceled Run %q: %w", replacement.State().ID(), err)
+			return fmt.Errorf("segment: terminalize canceled run %q: %w", replacement.State().ID(), err)
 		}
 	}
 	return nil
@@ -126,7 +126,7 @@ func (e *Effects) persistWaitingCancellationDisposition(
 	if remaining, stillWaiting := commit.RemainingPending(); stillWaiting {
 		if err := e.interrupts.Open(ctx, remaining); err != nil {
 			return fmt.Errorf(
-				"segment: persist reduced interrupt for root Run %q: %w",
+				"segment: persist reduced interrupt for root run %q: %w",
 				commit.RootRunID(),
 				err,
 			)
@@ -141,13 +141,13 @@ func (e *Effects) persistWaitingCancellationDisposition(
 	for _, replacement := range commit.ResumedRuns() {
 		resumed := replacement.State()
 		if err := e.runState.Resume(ctx, replacement); err != nil {
-			return fmt.Errorf("segment: resume surviving Run %q: %w", resumed.ID(), err)
+			return fmt.Errorf("segment: resume surviving run %q: %w", resumed.ID(), err)
 		}
 	}
 	for _, event := range commit.OpeningEvents() {
 		if err := e.applyCommit(ctx, event); err != nil {
 			return fmt.Errorf(
-				"segment: persist opening projection for surviving Run %q: %w",
+				"segment: persist opening projection for surviving run %q: %w",
 				event.RunID,
 				err,
 			)

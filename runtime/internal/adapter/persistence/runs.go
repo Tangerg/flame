@@ -18,7 +18,7 @@ import (
 func parseRunState(raw string) (run.State, error) {
 	state := run.State(raw)
 	if !state.Valid() {
-		return "", fmt.Errorf("sqlite: unknown Run state %q", raw)
+		return "", fmt.Errorf("sqlite: unknown run state %q", raw)
 	}
 	return state, nil
 }
@@ -107,7 +107,7 @@ func (r *RunStore) requireWorkspaceAdmission(ctx context.Context, sessionID iden
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
-			return fmt.Errorf("sqlite: read Run workspace: %w", err)
+			return fmt.Errorf("sqlite: read run workspace: %w", err)
 		}
 		rows, err := connection.QueryContext(ctx, `SELECT session_id, path FROM pending_workspace_mutations JOIN workspace_roots ON id=workspace_id`)
 		if err != nil {
@@ -197,9 +197,9 @@ func (r *RunStore) validateChildPlacement(ctx context.Context, operation childPl
 
 func (r *RunStore) Suspend(ctx context.Context, value run.Run, segmentID identity.SegmentID, commitID runs.CommitID) error {
 	if value.State() != run.Waiting {
-		return fmt.Errorf("sqlite: suspend Run %q: state is %s, want waiting", value.ID(), value.State())
+		return fmt.Errorf("sqlite: suspend run %q: state is %s, want waiting", value.ID(), value.State())
 	}
-	if err := validateRunCoordinates("suspend Run", value.SessionID(), value.ID(), segmentID); err != nil {
+	if err := validateRunCoordinates("suspend run", value.SessionID(), value.ID(), segmentID); err != nil {
 		return err
 	}
 	var marker *runCommitMarker
@@ -226,7 +226,7 @@ func (r *RunStore) Suspend(ctx context.Context, value run.Run, segmentID identit
 			return fmt.Errorf("sqlite: suspend run %q: read affected rows: %w", value.ID(), err)
 		}
 		if n == 0 {
-			return fmt.Errorf("sqlite: suspend run %q: Segment %q is no longer the running Segment", value.ID(), segmentID)
+			return fmt.Errorf("sqlite: suspend run %q: segment %q is no longer the running segment", value.ID(), segmentID)
 		}
 		return r.captureGoalBoundary(ctx, value, segmentID)
 	})
@@ -238,7 +238,7 @@ func (r *RunStore) Resume(ctx context.Context, replacement run.Replacement) erro
 	}
 	expected, next := replacement.Expected(), replacement.State()
 	if expected.State() != run.Waiting || next.State() != run.Running {
-		return fmt.Errorf("sqlite: resume Run %q: transition from %s to %s", expected.ID(), expected.State(), next.State())
+		return fmt.Errorf("sqlite: resume run %q: transition from %s to %s", expected.ID(), expected.State(), next.State())
 	}
 	return r.db.write(ctx, func(ctx context.Context) error {
 		if err := r.requireWorkspaceAdmission(ctx, expected.SessionID()); err != nil {
@@ -257,7 +257,7 @@ func (r *RunStore) Resume(ctx context.Context, replacement run.Replacement) erro
 			return fmt.Errorf("sqlite: resume run %q: read affected rows: %w", next.ID(), err)
 		}
 		if n == 0 {
-			return fmt.Errorf("sqlite: resume run: Run %q is not the parked Run the continuation resumes", next.ID())
+			return fmt.Errorf("sqlite: resume run: run %q is not the parked run the continuation resumes", next.ID())
 		}
 		return nil
 	})
@@ -265,7 +265,7 @@ func (r *RunStore) Resume(ctx context.Context, replacement run.Replacement) erro
 
 func (r *RunStore) RequireActiveSegment(ctx context.Context, sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID) error {
 	return r.db.read(ctx, func(ctx context.Context) error {
-		if err := validateRunCoordinates("require active Run Segment", sessionID, runID, segmentID); err != nil {
+		if err := validateRunCoordinates("require active run segment", sessionID, runID, segmentID); err != nil {
 			return err
 		}
 		var state, activeSegmentID string
@@ -273,17 +273,17 @@ func (r *RunStore) RequireActiveSegment(ctx context.Context, sessionID identity.
 		   FROM runs
 		  WHERE session_id = ? AND run_id = ?`, sessionID, runID).Scan(&state, &activeSegmentID)
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("sqlite: Run %q was not found in session %q", runID, sessionID)
+			return fmt.Errorf("sqlite: run %q was not found in session %q", runID, sessionID)
 		}
 		if err != nil {
-			return fmt.Errorf("sqlite: read active Segment for Run %q: %w", runID, err)
+			return fmt.Errorf("sqlite: read active segment for run %q: %w", runID, err)
 		}
 		storedState, err := parseRunState(state)
 		if err != nil {
-			return fmt.Errorf("sqlite: read active Segment for Run %q: %w", runID, err)
+			return fmt.Errorf("sqlite: read active segment for run %q: %w", runID, err)
 		}
 		if storedState != run.Running || activeSegmentID != segmentID.String() {
-			return fmt.Errorf("sqlite: Run %q is %s in Segment %q, want running Segment %q", runID, state, activeSegmentID, segmentID)
+			return fmt.Errorf("sqlite: run %q is %s in segment %q, want running segment %q", runID, state, activeSegmentID, segmentID)
 		}
 		return nil
 	})
@@ -324,7 +324,7 @@ func (r *RunStore) requireExpected(ctx context.Context, operation string, expect
 		return err
 	}
 	if !found || !current.Equal(expected) {
-		return fmt.Errorf("sqlite: %s run %q: Run changed after the application prepared its replacement", operation, expected.ID())
+		return fmt.Errorf("sqlite: %s run %q: run changed after the application prepared its replacement", operation, expected.ID())
 	}
 	return nil
 }
@@ -335,7 +335,7 @@ func (r *RunStore) requireAdvance(ctx context.Context, operation string, state r
 		return err
 	}
 	if !found {
-		return fmt.Errorf("sqlite: %s run %q: Run was not found", operation, state.ID())
+		return fmt.Errorf("sqlite: %s run %q: run was not found", operation, state.ID())
 	}
 	if state.ActiveDuration() < current.ActiveDuration() || state.UpdatedAt().Before(current.UpdatedAt()) {
 		return fmt.Errorf("sqlite: %s run %q: snapshot precedes the committed update", operation, state.ID())
@@ -348,7 +348,7 @@ func (r *RunStore) requireAdvance(ctx context.Context, operation string, state r
 func (r *RunStore) finish(ctx context.Context, value run.Run, marker *runCommitMarker, fence string, fenceArgs ...any) error {
 	ending, finished := value.Ending()
 	if !finished {
-		return fmt.Errorf("sqlite: %s Run %q has no ending", terminalizeOperation, value.ID())
+		return fmt.Errorf("sqlite: %s run %q has no ending", terminalizeOperation, value.ID())
 	}
 	commitSegmentID, commitID := marker.databaseValues()
 	query := `UPDATE runs SET
@@ -367,10 +367,10 @@ func (r *RunStore) finish(ctx context.Context, value run.Run, marker *runCommitM
 			return fmt.Errorf("sqlite: %s run: read affected rows: %w", terminalizeOperation, err)
 		}
 		if n == 0 {
-			return fmt.Errorf("sqlite: %s run %q: Run changed after the application prepared its terminal state", terminalizeOperation, value.ID())
+			return fmt.Errorf("sqlite: %s run %q: run changed after the application prepared its terminal state", terminalizeOperation, value.ID())
 		}
 		// What a finished Run used never changes again.
-		if err := r.db.abandonModelCalls(ctx, value.FinishedAt(), "the Run ended before the answer was recorded", `run_id = ?`, value.ID()); err != nil {
+		if err := r.db.abandonModelCalls(ctx, value.FinishedAt(), "the run ended before the answer was recorded", `run_id = ?`, value.ID()); err != nil {
 			return err
 		}
 		if value.Lineage().IsChild() {
@@ -418,10 +418,10 @@ func (r *RunStore) Restore(ctx context.Context, value sessions.HistoryRun) error
 
 func (r *RunStore) Delete(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) error {
 	return r.db.write(ctx, func(ctx context.Context) error {
-		if err := validateResource("delete Run", sessionID); err != nil {
+		if err := validateResource("delete run", sessionID); err != nil {
 			return err
 		}
-		if err := validateResource("delete Run", runID); err != nil {
+		if err := validateResource("delete run", runID); err != nil {
 			return err
 		}
 		if _, err := r.db.connection(ctx).ExecContext(ctx, `DELETE FROM runs WHERE run_id = ? AND session_id = ?`, runID, sessionID); err != nil {
@@ -433,7 +433,7 @@ func (r *RunStore) Delete(ctx context.Context, sessionID identity.SessionID, run
 
 func (r *RunStore) DeleteForSession(ctx context.Context, sessionID identity.SessionID) error {
 	return r.db.write(ctx, func(ctx context.Context) error {
-		if err := validateResource("delete Session Runs", sessionID); err != nil {
+		if err := validateResource("delete session runs", sessionID); err != nil {
 			return err
 		}
 		_, err := r.db.connection(ctx).ExecContext(ctx, `DELETE FROM runs WHERE session_id = ?`, sessionID)

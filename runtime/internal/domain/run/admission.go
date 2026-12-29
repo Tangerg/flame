@@ -39,7 +39,7 @@ func (d Draft) Validate() error {
 		return fmt.Errorf("run: %w", err)
 	}
 	if d.SegmentID.IsZero() {
-		return errors.New("run: opening Segment is required")
+		return errors.New("run: opening segment is required")
 	}
 	if d.CreatedAt.IsZero() {
 		return errors.New("run: admission time is required")

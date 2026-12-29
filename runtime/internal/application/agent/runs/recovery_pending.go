@@ -11,13 +11,13 @@ func indexRecoveryPending(values []Pending, activeRootSessions map[identity.RunI
 	checkpointOwners := make(map[string]identity.RunID, len(values))
 	for index, pending := range values {
 		if err := pending.Validate(); err != nil {
-			return nil, fmt.Errorf("runs: recovery Pending[%d]: %w", index, err)
+			return nil, fmt.Errorf("runs: recovery pending[%d]: %w", index, err)
 		}
 		if _, active := activeRootSessions[pending.Root().RunID]; !active {
-			return nil, fmt.Errorf("runs: recovery Pending %q has no claimed active root", pending.Root().RunID)
+			return nil, fmt.Errorf("runs: recovery pending %q has no claimed active root", pending.Root().RunID)
 		}
 		if _, duplicate := byRoot[pending.Root().RunID]; duplicate {
-			return nil, fmt.Errorf("runs: recovery has duplicate Pending for root Run %q", pending.Root().RunID)
+			return nil, fmt.Errorf("runs: recovery has duplicate pending for root run %q", pending.Root().RunID)
 		}
 		root := pending.Root()
 		if owner, duplicate := checkpointOwners[root.MemberID]; duplicate {

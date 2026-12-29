@@ -39,12 +39,12 @@ func (s *Segments) prepareSegmentStartup(
 	spec segmentSpec,
 ) (*segmentStartup, error) {
 	if spec.BeginExecution == nil {
-		return nil, errors.New("runs: Segment startup requires an execution start")
+		return nil, errors.New("runs: segment startup requires an execution start")
 	}
 	if resumption, ok := spec.Opening.(treeResumption); ok && resumption.restoresSegments(spec.RunID) {
 		attempts, err := s.toolAttempts.ListOpenToolInvocations(requestContext)
 		if err != nil {
-			return nil, spec.staged.abandon(requestContext, err, "read restored Segment Tool attempts")
+			return nil, spec.staged.abandon(requestContext, err, "read restored segment tool attempts")
 		}
 		resumption.toolAttempts = attempts
 		spec.Opening = resumption
@@ -206,7 +206,7 @@ func reduceOpenings(spec segmentSpec, ordered []*executorRoute) ([]EventCommit, 
 	for _, route := range ordered {
 		projected, err := route.reducer.open(spec.Opening)
 		if err != nil {
-			return nil, fmt.Errorf("runs: reduce opening for Run %q: %w", route.runID, err)
+			return nil, fmt.Errorf("runs: reduce opening for run %q: %w", route.runID, err)
 		}
 		if err := projected.validateRoute(route, spec.SessionID); err != nil {
 			return nil, err
@@ -230,7 +230,7 @@ func (s *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, eve
 		resume := run.TreeResumeDraft{Runs: make([]run.Replacement, 0, len(ordered))}
 		for _, route := range ordered {
 			if route.resumed == nil {
-				return OpeningCommit{}, nil, fmt.Errorf("runs: resumed tree route for Run %q has no resume", route.runID)
+				return OpeningCommit{}, nil, fmt.Errorf("runs: resumed tree route for run %q has no resume", route.runID)
 			}
 			resume.Runs = append(resume.Runs, *route.resumed)
 		}
@@ -244,6 +244,6 @@ func (s *Segments) openingCommit(spec segmentSpec, ordered []*executorRoute, eve
 		}
 		return opening, commit, err
 	default:
-		return OpeningCommit{}, nil, fmt.Errorf("runs: unknown Segment opening %T", spec.Opening)
+		return OpeningCommit{}, nil, fmt.Errorf("runs: unknown segment opening %T", spec.Opening)
 	}
 }

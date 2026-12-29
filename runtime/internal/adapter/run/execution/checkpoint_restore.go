@@ -23,7 +23,7 @@ func decodeExecutorCheckpoint(checkpoint runs.ExecutorCheckpoint) (interactionCh
 func decodeRunCheckpoint(checkpoint runs.ExecutorCheckpoint, sessionID identity.SessionID, runID identity.RunID) (interactionCheckpointState, error) {
 	start := interactionStartID(sessionID, runID)
 	if !start.Valid() || checkpoint.SessionID != sessionID || checkpoint.RootMemberID != start.Root().String() {
-		return interactionCheckpointState{}, errors.New("execution: checkpoint belongs to a different Run")
+		return interactionCheckpointState{}, errors.New("execution: checkpoint belongs to a different run")
 	}
 	return decodeExecutorCheckpoint(checkpoint)
 }

@@ -80,7 +80,7 @@ func Restore(kind SourceKind, source, name string) (Ref, error) {
 	switch kind {
 	case BuiltInKind:
 		if source != "" {
-			return Ref{}, fmt.Errorf("%w: a built-in Tool has no source", errInvalidRef)
+			return Ref{}, fmt.Errorf("%w: a built-in tool has no source", errInvalidRef)
 		}
 		return BuiltIn(builtin.Name(name))
 	case PluginKind:

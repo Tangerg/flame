@@ -64,13 +64,13 @@ var _ toolcontract.Tool = (*Discovery)(nil)
 
 func newDiscovery(withheld []toolcontract.Tool, skillDirectory string) (*Discovery, error) {
 	if len(withheld) == 0 {
-		return nil, errors.New("discovery: withheld Tools are required")
+		return nil, errors.New("discovery: withheld tools are required")
 	}
 	t := &Discovery{skillDirectory: skillDirectory, byName: make(map[string]discoverableTool, len(withheld))}
 	for _, executable := range withheld {
 		identity, err := Identify(executable)
 		if err != nil {
-			return nil, fmt.Errorf("discovery: resolve Tool identity: %w", err)
+			return nil, fmt.Errorf("discovery: resolve tool identity: %w", err)
 		}
 		label, summary := "built-in", ""
 		if described, ok := toolcontract.As[sourcedTool](executable); ok {

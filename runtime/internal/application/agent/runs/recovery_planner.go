@@ -37,7 +37,7 @@ func newRecoveryPlanner(ctx context.Context, recovery *Recovery, claims *recover
 	})
 	tools, err := recovery.store.ListOpenToolInvocations(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("runs: load open Tool invocations for recovery: %w", err)
+		return nil, fmt.Errorf("runs: load open tool invocations for recovery: %w", err)
 	}
 	tools = slices.DeleteFunc(tools, func(open OwnedToolAttempt) bool { return !claims.includes(open.SessionID) })
 	pendingByRun, err := indexRecoveryPending(pending, activeRoots)
@@ -132,7 +132,7 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 	}
 	history, err := r.store.ReadMessages(r.ctx, root.SessionID())
 	if err != nil {
-		return nil, fmt.Errorf("runs: load recovery conversation for Session %q: %w", root.SessionID(), err)
+		return nil, fmt.Errorf("runs: load recovery conversation for session %q: %w", root.SessionID(), err)
 	}
 	ending := run.Lost{Loss: run.Loss{Reason: loss}}
 	unanswered := make(map[string]tool.Failure)
@@ -144,7 +144,7 @@ func (r *recoveryPlanner) planTree(tree recoveryRunTree) (recoveryTreeOutcome, e
 	messages, err := TerminalConversation(r.ctx, r.store, root.SessionID(), root.ID(), history, ending, unanswered)
 	if err != nil {
 		return nil, fmt.Errorf(
-			"runs: close recovery conversation for root Run %q: %w",
+			"runs: close recovery conversation for root run %q: %w",
 			root.ID(),
 			err,
 		)
@@ -160,7 +160,7 @@ func (r *recoveryPlanner) transcript(tree recoveryRunTree) ([]transcript.Item, e
 	}
 	items, err := r.store.ListTranscript(r.ctx, sessionID)
 	if err != nil {
-		return nil, fmt.Errorf("runs: load recovery transcript for Session %q: %w", sessionID, err)
+		return nil, fmt.Errorf("runs: load recovery transcript for session %q: %w", sessionID, err)
 	}
 	if err := validateRecoveryTranscript(tree, items); err != nil {
 		return nil, err
@@ -178,7 +178,7 @@ func (r *recoveryPlanner) transcript(tree recoveryRunTree) ([]transcript.Item, e
 func (r *recoveryPlanner) session(sessionID identity.SessionID) (session.Session, error) {
 	sess, err := r.store.SessionByID(r.ctx, sessionID)
 	if err != nil {
-		return session.Session{}, fmt.Errorf("runs: load recovery Session %q: %w", sessionID, err)
+		return session.Session{}, fmt.Errorf("runs: load recovery session %q: %w", sessionID, err)
 	}
 	return sess, nil
 }

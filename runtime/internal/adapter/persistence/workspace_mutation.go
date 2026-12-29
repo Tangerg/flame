@@ -61,7 +61,7 @@ func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.Workspac
 			return err
 		}
 		if changed != 1 {
-			return errors.New("workspace mutation has no matching Run boundary")
+			return errors.New("workspace mutation has no matching run boundary")
 		}
 		return nil
 	})

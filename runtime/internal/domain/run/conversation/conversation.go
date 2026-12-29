@@ -75,7 +75,7 @@ func (c *OpenToolCalls) Close(results []chat.ToolResult) ([]chat.Message, error)
 	byCall := make(map[string]chat.ToolResult, len(results))
 	for _, result := range results {
 		if _, repeated := byCall[result.ID]; repeated {
-			return nil, fmt.Errorf("%w: ToolResult %q is repeated", errInvalid, result.ID)
+			return nil, fmt.Errorf("%w: tool result %q is repeated", errInvalid, result.ID)
 		}
 		byCall[result.ID] = result
 	}
@@ -85,22 +85,22 @@ func (c *OpenToolCalls) Close(results []chat.ToolResult) ([]chat.Message, error)
 		result, found := byCall[call.ID]
 		switch {
 		case !found:
-			return nil, fmt.Errorf("%w: ToolCall %q has no ToolResult", errInvalid, call.ID)
+			return nil, fmt.Errorf("%w: tool call %q has no tool result", errInvalid, call.ID)
 		case result.Name != call.Name:
-			return nil, fmt.Errorf("%w: ToolResult %q names %q, want %q", errInvalid, result.ID, result.Name, call.Name)
+			return nil, fmt.Errorf("%w: tool result %q names %q, want %q", errInvalid, result.ID, result.Name, call.Name)
 		}
 		delete(byCall, call.ID)
 		ordered = append(ordered, result)
 	}
 	for id := range byCall {
-		return nil, fmt.Errorf("%w: ToolResult %q has no unresolved ToolCall", errInvalid, id)
+		return nil, fmt.Errorf("%w: tool result %q has no unresolved tool call", errInvalid, id)
 	}
 	if len(ordered) == 0 {
 		return nil, nil
 	}
 	message := chat.NewToolMessage(ordered...)
 	if err := message.Validate(); err != nil {
-		return nil, fmt.Errorf("%w: closing Tool message: %w", errInvalid, err)
+		return nil, fmt.Errorf("%w: closing tool message: %w", errInvalid, err)
 	}
 	return []chat.Message{message}, nil
 }

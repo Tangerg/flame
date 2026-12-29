@@ -43,7 +43,7 @@ func (t TreeBarrierCommit) Validate() error {
 		return fmt.Errorf("runs: tree barrier: %w", err)
 	}
 	if err := t.pending.Validate(); err != nil {
-		return fmt.Errorf("runs: tree barrier Pending: %w", err)
+		return fmt.Errorf("runs: tree barrier pending: %w", err)
 	}
 	rootContinuation := t.pending.Root()
 	validator := treeBarrierValidator{
@@ -102,7 +102,7 @@ func (t treeBarrierValidator) validateCheckpoint(rootContinuation Continuation) 
 func (t treeBarrierValidator) validateRuns() error {
 	if len(t.barrier.runs) != len(t.barrier.pending.Continuations) {
 		return fmt.Errorf(
-			"runs: tree barrier has %d Run commits for %d continuations",
+			"runs: tree barrier has %d run commits for %d continuations",
 			len(t.barrier.runs),
 			len(t.barrier.pending.Continuations),
 		)
@@ -119,23 +119,23 @@ func (t treeBarrierValidator) validateRuns() error {
 
 func (t treeBarrierValidator) validateRun(index int, runCommit EventCommit) error {
 	if !runCommit.CommitID.IsZero() {
-		return fmt.Errorf("runs: tree barrier Run[%d] carries a top-level event commit identity", index)
+		return fmt.Errorf("runs: tree barrier run[%d] carries a top-level event commit identity", index)
 	}
 	if err := runCommit.Validate(); err != nil {
-		return fmt.Errorf("runs: tree barrier Run[%d]: %w", index, err)
+		return fmt.Errorf("runs: tree barrier run[%d]: %w", index, err)
 	}
 	if !runCommit.SuspendsRun() {
-		return fmt.Errorf("runs: tree barrier Run[%d] is not a waiting Run projection", index)
+		return fmt.Errorf("runs: tree barrier run[%d] is not a waiting run projection", index)
 	}
 	sessionID := t.barrier.SessionID()
 	if runCommit.SessionID != sessionID || runCommit.Run.SessionID() != sessionID {
-		return fmt.Errorf("runs: tree barrier Run[%d] Session differs from its root Run", index)
+		return fmt.Errorf("runs: tree barrier run[%d] session differs from its root run", index)
 	}
 	if _, exists := t.continuations[runCommit.RunID]; !exists {
-		return fmt.Errorf("runs: tree barrier Run[%d] has no continuation", index)
+		return fmt.Errorf("runs: tree barrier run[%d] has no continuation", index)
 	}
 	if _, duplicate := t.seenRunIDs[runCommit.RunID]; duplicate {
-		return fmt.Errorf("runs: tree barrier repeats Run %q", runCommit.RunID)
+		return fmt.Errorf("runs: tree barrier repeats run %q", runCommit.RunID)
 	}
 	t.seenRunIDs[runCommit.RunID] = struct{}{}
 	return nil

@@ -17,7 +17,7 @@ func (c *Cancellations) cancelWaitingChild(ctx context.Context, target Cancellat
 	committed, err := c.settleWaitingChild(ctx, target, reason)
 	if committed && err != nil {
 		// Recovery can finish the tree now that this attempt released its Session.
-		slog.ErrorContext(ctx, "runs: canceled child Run left its tree unsettled", telemetry.RunID(target.Run.ID()), telemetry.Error(err))
+		slog.ErrorContext(ctx, "runs: canceled child run left its tree unsettled", telemetry.RunID(target.Run.ID()), telemetry.Error(err))
 		c.admission.ReportUnsettled()
 		return nil
 	}
@@ -152,7 +152,7 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 		}},
 		BeginExecution: func(beginCtx context.Context) error {
 			if err := change.Apply(beginCtx, WaitingSubtreeResumesRunning); err != nil {
-				return fmt.Errorf("runs: resume root Run %q after canceling child Run %q: %w", plan.root.ID(), plan.target.ID(), err)
+				return fmt.Errorf("runs: resume root run %q after canceling child run %q: %w", plan.root.ID(), plan.target.ID(), err)
 			}
 			return nil
 		},

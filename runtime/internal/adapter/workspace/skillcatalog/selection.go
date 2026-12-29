@@ -17,7 +17,7 @@ import (
 	skillspec "github.com/Tangerg/scope/skills"
 )
 
-var errPackageSkillConflict = errors.New("skillcatalog: package Skill name conflict")
+var errPackageSkillConflict = errors.New("skillcatalog: package skill name conflict")
 
 // Selection records the chosen source for each name. An empty source
 // records a conflict between installed copies.

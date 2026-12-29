@@ -37,7 +37,7 @@ func (r Replacement) WithMessageMark(messageMark int) (Replacement, error) {
 
 func (r Replacement) Validate() error {
 	if r.expected.ID().IsZero() {
-		return errors.New("run: replacement carries no Run")
+		return errors.New("run: replacement carries no run")
 	}
 	return nil
 }

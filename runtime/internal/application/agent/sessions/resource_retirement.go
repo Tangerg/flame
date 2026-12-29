@@ -73,7 +73,7 @@ func (r *ResourceRetirer) SettleSession(ctx context.Context, sessionID identity.
 		return err
 	}
 	if err := r.retireCommitted(ctx, retirement); err != nil {
-		return fmt.Errorf("%w: retire committed resources for Session %q: %w", run.ErrSessionBusy, sessionID, err)
+		return fmt.Errorf("%w: retire committed resources for session %q: %w", run.ErrSessionBusy, sessionID, err)
 	}
 	return nil
 }

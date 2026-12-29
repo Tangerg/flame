@@ -118,7 +118,7 @@ func (s *segmentPump) processEvent(event ExecutorEvent) bool {
 		return false
 	}
 	if _, unacknowledged := executionFact.(ToolResultCommitted); unacknowledged {
-		s.fail(errors.New("runs: Tool result publication requires a commit receipt"))
+		s.fail(errors.New("runs: tool result publication requires a commit receipt"))
 		return false
 	}
 	keep, err := s.handleExecutionFact(event.Member, executionFact)
@@ -158,7 +158,7 @@ func (s *segmentPump) handleChildRunReservation(
 		return true
 	}
 	if s.activeChildReservations(event.Member.ParentID) >= MaxActiveChildRuns {
-		claimed.refuse(errors.New("runs: active child Run limit reached"))
+		claimed.refuse(errors.New("runs: active child run limit reached"))
 		return true
 	}
 	prepared, err := s.segments.prepareChildStart(
@@ -244,7 +244,7 @@ func (s *segmentPump) handleAuthoritativeFact(member ExecutorMember, fact Execut
 		// Only the committed reducer knows the Item reused after an approval or restart.
 		item, ok := speculative.openToolItemID(call)
 		if !ok {
-			return admission, fmt.Errorf("runs: committed tool %q has no open Item", call)
+			return admission, fmt.Errorf("runs: committed tool %q has no open item", call)
 		}
 		admission.ToolItem = item
 	}
@@ -339,7 +339,7 @@ func (s *segmentPump) recoverProjectionDefect() {
 	slog.ErrorContext(s.ownerCtx, "runs: run projection panicked",
 		telemetry.SessionID(s.spec.SessionID), telemetry.RunID(s.spec.RunID),
 		telemetry.Panic(recovered))
-	defect := fmt.Errorf("runs: Run %q projection panicked: %v", s.spec.RunID, recovered)
+	defect := fmt.Errorf("runs: run %q projection panicked: %v", s.spec.RunID, recovered)
 	trace.SpanFromContext(s.ownerCtx).RecordError(defect)
 	s.fail(defect)
 }
@@ -349,11 +349,11 @@ func (s *segmentPump) recoverAbandonedRun() {
 	if recovered == nil {
 		return
 	}
-	slog.ErrorContext(s.ownerCtx, "runs: run projection abandoned its Run",
+	slog.ErrorContext(s.ownerCtx, "runs: run projection abandoned its run",
 		telemetry.SessionID(s.spec.SessionID), telemetry.RunID(s.spec.RunID),
 		telemetry.Panic(recovered))
 	trace.SpanFromContext(s.ownerCtx).RecordError(
-		fmt.Errorf("runs: Run %q projection abandoned its Run: %v", s.spec.RunID, recovered),
+		fmt.Errorf("runs: run %q projection abandoned its run: %v", s.spec.RunID, recovered),
 	)
 }
 

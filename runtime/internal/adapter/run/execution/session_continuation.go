@@ -68,7 +68,7 @@ func (i *interactionSession) verifyWaitingCheckpoint(checkpoint runs.ExecutorChe
 		return runs.ErrExecutorNotLive
 	}
 	if !i.state.waitingCheckpoint.Equal(checkpoint) {
-		return fmt.Errorf("%w: live Interaction checkpoint differs from the claimed waiting boundary", runs.ErrInvalidExecutorCheckpoint)
+		return fmt.Errorf("%w: live interaction checkpoint differs from the claimed waiting boundary", runs.ErrInvalidExecutorCheckpoint)
 	}
 	return nil
 }
@@ -93,7 +93,7 @@ func (i *interactionSession) beginContinuation() (bool, error) {
 		return false, runs.ErrExecutorNotLive
 	}
 	if i.state.boundary != interactionBoundaryAccepted || i.state.observer == nil {
-		return false, errors.New("execution: Interaction continuation was not staged and observed")
+		return false, errors.New("execution: interaction continuation was not staged and observed")
 	}
 	if i.state.phase == interactionPending {
 		i.state.phase = interactionBegun

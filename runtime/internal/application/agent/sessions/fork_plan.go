@@ -51,7 +51,7 @@ func newForkPlan(
 			return ForkPlan{}, fmt.Errorf("sessions: fork plan replacement: %w", err)
 		}
 		if !planReplacement.ExpectedVersion().IsUnwritten() {
-			return ForkPlan{}, errors.New("sessions: fork plan replacement does not start from an unwritten Plan")
+			return ForkPlan{}, errors.New("sessions: fork plan replacement does not start from an unwritten plan")
 		}
 		planReplacement = new(*planReplacement)
 	}
@@ -69,10 +69,10 @@ func ownForkPlanBoundaries(runs []run.Run, captures []RunPlanBoundary) ([]RunPla
 	}
 	for _, capture := range captures {
 		if _, matched := roots[capture.RunID]; !matched {
-			return nil, fmt.Errorf("sessions: fork Plan capture refers to a missing or repeated root Run %q", capture.RunID)
+			return nil, fmt.Errorf("sessions: fork plan capture refers to a missing or repeated root run %q", capture.RunID)
 		}
 		if err := capture.Document.Validate(); err != nil {
-			return nil, fmt.Errorf("sessions: fork Plan capture for Run %q: %w", capture.RunID, err)
+			return nil, fmt.Errorf("sessions: fork plan capture for run %q: %w", capture.RunID, err)
 		}
 		delete(roots, capture.RunID)
 	}

@@ -71,7 +71,7 @@ func (a ApprovalPrompt) Validate() error {
 		return err
 	}
 	if !a.Tool.Ref.CalledAs(a.Name) {
-		return errors.New("runs: approval names another Tool than its source")
+		return errors.New("runs: approval names another tool than its source")
 	}
 	if err := ValidateInvocation(a.CallID); err != nil {
 		return fmt.Errorf("runs: approval: %w", err)

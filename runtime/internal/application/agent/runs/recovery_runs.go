@@ -44,13 +44,13 @@ func groupRecoveryRunTrees(active []run.Run) (map[identity.RunID]recoveryRunTree
 		}
 		topology, err := run.NewTree(rootRunID, members)
 		if err != nil {
-			return nil, fmt.Errorf("runs: assemble recovery Run tree %q: %w", rootRunID, err)
+			return nil, fmt.Errorf("runs: assemble recovery run tree %q: %w", rootRunID, err)
 		}
 		root := runsByID[rootRunID]
 		for _, r := range runs {
 			if r.SessionID() != root.SessionID() {
 				return nil, fmt.Errorf(
-					"runs: recovery Run %q belongs to Session %q, want tree Session %q",
+					"runs: recovery run %q belongs to session %q, want tree session %q",
 					r.ID(),
 					r.SessionID(),
 					root.SessionID(),
@@ -58,7 +58,7 @@ func groupRecoveryRunTrees(active []run.Run) (map[identity.RunID]recoveryRunTree
 			}
 			if r.State() != root.State() {
 				return nil, fmt.Errorf(
-					"runs: recovery Run %q is %s while root Run %q is %s",
+					"runs: recovery run %q is %s while root run %q is %s",
 					r.ID(),
 					r.State(),
 					root.ID(),

@@ -279,7 +279,7 @@ type StartResult struct {
 
 func (r RootExecutionStart) Validate() error {
 	if r.Instructions == "" {
-		return errors.New("runs: a Run requires its instructions")
+		return errors.New("runs: a run requires its instructions")
 	}
 	if len(r.Conversation) == 0 {
 		return ErrInputRequired
@@ -290,7 +290,7 @@ func (r RootExecutionStart) Validate() error {
 		}
 	}
 	if r.Conversation[len(r.Conversation)-1].Role != chat.RoleUser {
-		return errors.New("runs: a new Run's conversation must end with its user message")
+		return errors.New("runs: a new run's conversation must end with its user message")
 	}
 	return r.validateTerms()
 }
@@ -337,7 +337,7 @@ func validateOptions(options *chat.Options) error {
 		return fmt.Errorf("%w: %w", ErrInvalidRunOptions, err)
 	}
 	if options.Model != "" {
-		return fmt.Errorf("%w: Options.Model must stay empty; use Provider and Model", ErrInvalidRunOptions)
+		return fmt.Errorf("%w: Options.Model must stay empty; use provider and model", ErrInvalidRunOptions)
 	}
 	if options.ReasoningEffort != "" {
 		return fmt.Errorf("%w: Options.ReasoningEffort must stay empty; use ModelSelection", ErrInvalidRunOptions)

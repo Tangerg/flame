@@ -149,7 +149,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if cfg.distribution.Shell != "" {
 		shellBackend, err = nativeBackendID(ctx, cfg.distribution.Shell)
 		if err != nil {
-			return environment, fmt.Errorf("runtime: bind Shell backend: %w", err)
+			return environment, fmt.Errorf("runtime: bind shell backend: %w", err)
 		}
 	}
 	buildConfig := toolset.BuildConfig{

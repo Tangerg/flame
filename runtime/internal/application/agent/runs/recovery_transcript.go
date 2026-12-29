@@ -13,7 +13,7 @@ func validateRecoveryTranscript(tree recoveryRunTree, items []transcript.Item) e
 	for index, item := range items {
 		if item.SessionID() != sessionID {
 			return fmt.Errorf(
-				"runs: recovery transcript Item[%d] %q belongs to Session %q, want %q",
+				"runs: recovery transcript item[%d] %q belongs to session %q, want %q",
 				index,
 				item.ID(),
 				item.SessionID(),
@@ -22,7 +22,7 @@ func validateRecoveryTranscript(tree recoveryRunTree, items []transcript.Item) e
 		}
 		if first, duplicate := seen[item.ID()]; duplicate {
 			return fmt.Errorf(
-				"runs: recovery transcript Item[%d] %q duplicates Item[%d] identity",
+				"runs: recovery transcript item[%d] %q duplicates item[%d] identity",
 				index,
 				item.ID(),
 				first,
@@ -32,7 +32,7 @@ func validateRecoveryTranscript(tree recoveryRunTree, items []transcript.Item) e
 		if item.Status() == transcript.ItemRunning {
 			if _, active := tree.runsByID[item.RunID()]; !active {
 				return fmt.Errorf(
-					"runs: recovery transcript Running Item[%d] %q has no owner in active tree %q",
+					"runs: recovery transcript running item[%d] %q has no owner in active tree %q",
 					index,
 					item.ID(),
 					tree.root.ID(),
@@ -55,7 +55,7 @@ func validateOpenToolAttempts(tree recoveryRunTree, items []transcript.Item, att
 		}
 		if invocation.SegmentID != owner.ActiveSegmentID() {
 			return fmt.Errorf(
-				"runs: open Tool invocation[%d] belongs to Segment %q, want active Segment %q for Run %q",
+				"runs: open tool invocation[%d] belongs to segment %q, want active segment %q for run %q",
 				index,
 				invocation.SegmentID,
 				owner.ActiveSegmentID(),
@@ -65,7 +65,7 @@ func validateOpenToolAttempts(tree recoveryRunTree, items []transcript.Item, att
 		item, present := itemsByID[invocation.ItemID]
 		if !present {
 			return fmt.Errorf(
-				"runs: open Tool invocation[%d] %q has no recovery transcript Item %q",
+				"runs: open tool invocation[%d] %q has no recovery transcript item %q",
 				index,
 				invocation.CallID,
 				invocation.ItemID,
@@ -73,7 +73,7 @@ func validateOpenToolAttempts(tree recoveryRunTree, items []transcript.Item, att
 		}
 		if item.RunID() != invocation.RunID {
 			return fmt.Errorf(
-				"runs: open Tool invocation[%d] %q Item %q belongs to Run %q, want %q",
+				"runs: open tool invocation[%d] %q item %q belongs to run %q, want %q",
 				index,
 				invocation.CallID,
 				item.ID(),
@@ -83,7 +83,7 @@ func validateOpenToolAttempts(tree recoveryRunTree, items []transcript.Item, att
 		}
 		if item.Kind() != transcript.ToolCall || item.Status() != transcript.ItemRunning {
 			return fmt.Errorf(
-				"runs: open Tool invocation[%d] %q Item %q is not a Running ToolCall",
+				"runs: open tool invocation[%d] %q item %q is not a running tool call",
 				index,
 				invocation.CallID,
 				item.ID(),

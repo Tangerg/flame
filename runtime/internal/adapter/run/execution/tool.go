@@ -127,7 +127,7 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 	}
 	invocation, dispatched := interaction.ToolInvocationFromContext(ctx)
 	if !dispatched || invocation.IdempotencyKey() != bound.IdempotencyKey() || invocation.ToolCall().Name != o.contract.Name() {
-		return toolDispatch{}, errors.New("execution: Tool invocation differs from its dispatch")
+		return toolDispatch{}, errors.New("execution: tool invocation differs from its dispatch")
 	}
 	id, err := toolInvocationID(invocation)
 	if err != nil {
@@ -136,7 +136,7 @@ func (o *observedInteractionTool) dispatched(ctx context.Context, bound toolcont
 	process := invocation.Effect.ID().Process
 	member, hasCaller := o.session.toolCallMember(process)
 	if !hasCaller {
-		return toolDispatch{}, errors.New("execution: Tool call has no calling Interaction member")
+		return toolDispatch{}, errors.New("execution: tool call has no calling interaction member")
 	}
 	runID, err := o.session.memberRun(process)
 	if err != nil {
@@ -409,7 +409,7 @@ func (w toolWrapping) wrapAll(values []toolcontract.Tool) ([]toolcontract.Tool, 
 	for index, executable := range values {
 		observed, err := w.observe(executable)
 		if err != nil {
-			return nil, fmt.Errorf("execution: Interaction Tool[%d]: %w", index, err)
+			return nil, fmt.Errorf("execution: interaction tool[%d]: %w", index, err)
 		}
 		w.owners[observed.identity] = observed
 		wrapped[index] = observed

@@ -92,7 +92,7 @@ func (s *SessionStore) WorkspaceUsage(ctx context.Context, q workspace.CatalogRe
 
 func (s *SessionStore) Exists(ctx context.Context, id identity.SessionID) (bool, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (bool, error) {
-		if err := validateResource("check Session existence", id); err != nil {
+		if err := validateResource("check session existence", id); err != nil {
 			return false, err
 		}
 		var exists bool
@@ -105,7 +105,7 @@ func (s *SessionStore) Exists(ctx context.Context, id identity.SessionID) (bool,
 
 func (s *SessionStore) Get(ctx context.Context, id identity.SessionID) (session.Session, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (session.Session, error) {
-		if err := validateResource("read Session", id); err != nil {
+		if err := validateResource("read session", id); err != nil {
 			return session.Session{}, err
 		}
 		row := s.db.connection(ctx).QueryRowContext(ctx, `SELECT `+sessionColumns+` FROM sessions WHERE id = ?`, id)

@@ -35,7 +35,7 @@ func (i *InteractionExecutor) restoreContinuationTree(
 		}
 	case interactionBoundaryAccepted:
 	default:
-		return nil, errors.New("execution: invalid restored Interaction boundary")
+		return nil, errors.New("execution: invalid restored interaction boundary")
 	}
 	if subtree != nil {
 		continuation, err = subtree.bindMembers(continuation, checkpoint)
@@ -84,7 +84,7 @@ func (i *InteractionExecutor) publishRestored(
 func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuation runs.ExecutionContinuation) (interactionCheckpointState, error) {
 	checkpoint, err := decodeRunCheckpoint(continuation.Checkpoint, continuation.Session.ID(), continuation.RootRunID)
 	if err != nil {
-		return interactionCheckpointState{}, fmt.Errorf("%w: parse Interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
+		return interactionCheckpointState{}, fmt.Errorf("%w: parse interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
 	}
 	rootID := checkpoint.handoff.rootID
 	head, found, err := i.config.ExecutionTrees.LoadExecutionTree(ctx, continuation.Session.ID(), rootID.String())
@@ -107,7 +107,7 @@ func (i *InteractionExecutor) loadCheckpointTree(ctx context.Context, continuati
 func requireWaitingBoundary(checkpoint interactionCheckpointState) error {
 	inspection := checkpoint.tree.inspection
 	if root, found := inspection.Process(checkpoint.handoff.rootID); !found || !isInteractionWaitingBoundary(root.Status) {
-		return fmt.Errorf("%w: Interaction restore requires a product waiting boundary", runs.ErrExecutorStateLost)
+		return fmt.Errorf("%w: interaction restore requires a product waiting boundary", runs.ErrExecutorStateLost)
 	}
 	return nil
 }
@@ -118,10 +118,10 @@ func (i *InteractionExecutor) publishWaitingInteraction(ctx context.Context, ses
 	}
 	interruptions, err := session.memberInterruptions(checkpoint.tree.inspection)
 	if err != nil {
-		return fmt.Errorf("%w: inspect restored Interaction input: %w", runs.ErrExecutorStateLost, err)
+		return fmt.Errorf("%w: inspect restored interaction input: %w", runs.ErrExecutorStateLost, err)
 	}
 	if len(interruptions) == 0 {
-		return fmt.Errorf("%w: restored Interaction tree has no pending input", runs.ErrExecutorStateLost)
+		return fmt.Errorf("%w: restored interaction tree has no pending input", runs.ErrExecutorStateLost)
 	}
 	if err := i.publishInteraction(ctx, session); err != nil {
 		return err

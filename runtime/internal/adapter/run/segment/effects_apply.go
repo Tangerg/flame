@@ -18,7 +18,7 @@ func (e *Effects) applyCommit(ctx context.Context, commit runs.EventCommit) erro
 			return err
 		}
 	} else if err := e.runState.RequireActiveSegment(ctx, commit.SessionID, commit.RunID, commit.SegmentID); err != nil {
-		return fmt.Errorf("segment: require active event Segment: %w", err)
+		return fmt.Errorf("segment: require active event segment: %w", err)
 	}
 	// A published result names the response it answers, so it is recorded while
 	// that response is still the newest message.
@@ -112,7 +112,7 @@ func (e *Effects) applyInputDispatch(ctx context.Context, commit runs.EventCommi
 func (e *Effects) applyToolInvocations(ctx context.Context, commit runs.EventCommit) error {
 	for _, invocation := range commit.ToolInvocations {
 		if err := e.toolInvocations.RecordToolInvocation(ctx, commit.SessionID, commit.RunID, invocation); err != nil {
-			return fmt.Errorf("segment: record Tool invocation %q: %w", invocation.CallID, err)
+			return fmt.Errorf("segment: record tool invocation %q: %w", invocation.CallID, err)
 		}
 	}
 	return nil
@@ -135,7 +135,7 @@ func (e *Effects) applyRun(ctx context.Context, commit runs.EventCommit) error {
 	case run.Finished:
 		return e.terminalize(ctx, commit)
 	default:
-		return fmt.Errorf("segment: unknown Run state %q", commit.Run.State())
+		return fmt.Errorf("segment: unknown run state %q", commit.Run.State())
 	}
 }
 
@@ -165,10 +165,10 @@ func (e *Effects) terminalize(ctx context.Context, commit runs.EventCommit) erro
 		return fmt.Errorf("segment: delete terminal executor checkpoint %q: %w", commit.ObsoleteCheckpointRootID, err)
 	}
 	if err := e.interrupts.Delete(ctx, commit.RunID); err != nil {
-		return fmt.Errorf("segment: delete terminal interrupt for root Run %q: %w", commit.RunID, err)
+		return fmt.Errorf("segment: delete terminal interrupt for root run %q: %w", commit.RunID, err)
 	}
 	if err := e.childRunStarts.DeleteSession(ctx, commit.SessionID); err != nil {
-		return fmt.Errorf("segment: delete terminal child Run start reservations: %w", err)
+		return fmt.Errorf("segment: delete terminal child run start reservations: %w", err)
 	}
 	return nil
 }

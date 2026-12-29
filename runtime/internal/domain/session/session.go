@@ -191,7 +191,7 @@ func (s Session) Fork(id identity.SessionID, destination Draft, createdAt time.T
 
 func (s Session) ReplaceWithRestore(restored Session, updatedAt time.Time) (Session, error) {
 	if s.id.IsZero() || restored.id.IsZero() {
-		return Session{}, fmt.Errorf("%w: replacement needs a constructed current and restored Session", ErrInvalid)
+		return Session{}, fmt.Errorf("%w: replacement needs a constructed current and restored session", ErrInvalid)
 	}
 	if s.id != restored.id {
 		return Session{}, fmt.Errorf("%w: restored identity %q differs from current identity %q", ErrInvalid, restored.id, s.id)
@@ -205,7 +205,7 @@ func (s Session) advanced(previous Session, updatedAt time.Time) (Session, error
 		return Session{}, fmt.Errorf("%w: update time is required", ErrInvalid)
 	}
 	if updatedAt.Before(previous.updatedAt) || updatedAt.Before(s.createdAt) {
-		return Session{}, fmt.Errorf("%w: update time precedes Session history", ErrInvalid)
+		return Session{}, fmt.Errorf("%w: update time precedes session history", ErrInvalid)
 	}
 	revision, err := previous.revision.Next()
 	if err != nil {

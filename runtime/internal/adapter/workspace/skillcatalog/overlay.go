@@ -21,7 +21,7 @@ import (
 // selection it kept.
 func Select(ctx context.Context, workspaceRoot session.Workspace, userDir string, sources Sources, recordUse func(context.Context, string), kept *Selection) (skillspec.ResourceSource, Selection, error) {
 	if recordUse == nil {
-		return nil, nil, errors.New("skillcatalog: a user Skill recorder is required")
+		return nil, nil, errors.New("skillcatalog: a user skill recorder is required")
 	}
 	selected, err := resolveSkills(ctx, workspaceRoot, userDir, sources, kept)
 	if err != nil || len(selected.choices) == 0 {
@@ -125,7 +125,7 @@ func (s *resolvedSkills) list(ctx context.Context) (workspace.SkillDiscovery, er
 		}
 		counts[detail.Source]++
 		if counts[detail.Source] > skills.MaxSkillsPerSource {
-			return workspace.SkillDiscovery{}, fmt.Errorf("%w: selected source exceeds %d Skills", skills.ErrLibraryCapacity, skills.MaxSkillsPerSource)
+			return workspace.SkillDiscovery{}, fmt.Errorf("%w: selected source exceeds %d skills", skills.ErrLibraryCapacity, skills.MaxSkillsPerSource)
 		}
 		out.Skills = append(out.Skills, detail.SkillSummary)
 	}
@@ -166,16 +166,16 @@ func skillSourceDirectory(path string) (bool, error) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("skillcatalog: inspect Skill source %q: %w", path, err)
+		return false, fmt.Errorf("skillcatalog: inspect skill source %q: %w", path, err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
 		info, err = os.Stat(path)
 		if err != nil {
-			return false, fmt.Errorf("skillcatalog: resolve Skill source %q: %w", path, err)
+			return false, fmt.Errorf("skillcatalog: resolve skill source %q: %w", path, err)
 		}
 	}
 	if !info.IsDir() {
-		return false, fmt.Errorf("skillcatalog: Skill source %q is not a directory", path)
+		return false, fmt.Errorf("skillcatalog: skill source %q is not a directory", path)
 	}
 	return true, nil
 }

@@ -65,7 +65,7 @@ func (i *interactionSession) prepareContinuationRelease(
 	i.state.mu.Unlock()
 	checkpointState, err := decodeExecutorCheckpoint(checkpoint)
 	if err != nil {
-		return nil, fmt.Errorf("%w: decode staged Interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
+		return nil, fmt.Errorf("%w: decode staged interaction checkpoint: %w", runs.ErrExecutorStateLost, err)
 	}
 	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
@@ -120,7 +120,7 @@ func planContinuationRelease(cut interactionHandoff, inspection scoperun.TreeIns
 					return nil, fmt.Errorf("%w: approval prompt: %w", runs.ErrExecutorStateLost, err)
 				}
 				if approval, ok := captured.(runs.ApprovalPrompt); !ok || approval != *original {
-					return nil, fmt.Errorf("%w: approval differs from its captured Tool invocation", runs.ErrExecutorStateLost)
+					return nil, fmt.Errorf("%w: approval differs from its captured tool invocation", runs.ErrExecutorStateLost)
 				}
 			}
 			payload, err = wait.AdmitAnswer(payload)
@@ -168,7 +168,7 @@ func (i *interactionSession) deliverContinuationAnswers(
 	for _, answer := range answers {
 		// Scope retains the Wait's answer receipt across writer recovery and log compaction.
 		if err := root.Answer(deliveryContext, answer.target.wait, answer.payload); err != nil {
-			return fmt.Errorf("execution: answer Interaction wait %s: %w", answer.target.wait, err)
+			return fmt.Errorf("execution: answer interaction wait %s: %w", answer.target.wait, err)
 		}
 	}
 	return nil

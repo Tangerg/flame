@@ -29,7 +29,7 @@ func (p Pending) ValidateProjection(values []run.Run, items []transcript.Item) e
 	}
 	itemsByID := indexPendingItems(items)
 	if _, err := p.ProjectInterrupts(itemsByID); err != nil {
-		return fmt.Errorf("runs: validate parked Run tree %q: %w", p.Root().RunID, err)
+		return fmt.Errorf("runs: validate parked run tree %q: %w", p.Root().RunID, err)
 	}
 	interruptItems := make(map[identity.ItemID]struct{}, len(p.Interrupts))
 	for _, open := range p.Interrupts {
@@ -69,7 +69,7 @@ func (p Pending) ValidateProjection(values []run.Run, items []transcript.Item) e
 
 func validatePendingRunTree(pending Pending, values []run.Run) error {
 	if _, _, err := pending.parkedTree(values); err != nil {
-		return fmt.Errorf("runs: validate parked Run tree %q: %w", pending.Root().RunID, err)
+		return fmt.Errorf("runs: validate parked run tree %q: %w", pending.Root().RunID, err)
 	}
 	return nil
 }
@@ -84,13 +84,13 @@ func (p Pending) parkedTree(values []run.Run) (run.Tree, map[identity.RunID]run.
 	}
 	root, found := all[p.Root().RunID]
 	if !found || !root.Lineage().IsRoot() {
-		return run.Tree{}, nil, errors.New("root Run is missing")
+		return run.Tree{}, nil, errors.New("root run is missing")
 	}
 	if root.State() != run.Waiting {
-		return run.Tree{}, nil, fmt.Errorf("root Run is %s", root.State())
+		return run.Tree{}, nil, fmt.Errorf("root run is %s", root.State())
 	}
 	if len(active) != len(p.Continuations) {
-		return run.Tree{}, nil, fmt.Errorf("%d continuations do not cover %d active Runs", len(p.Continuations), len(active))
+		return run.Tree{}, nil, fmt.Errorf("%d continuations do not cover %d active runs", len(p.Continuations), len(active))
 	}
 	if err := admitParkedTree(p, root); err != nil {
 		return run.Tree{}, nil, err
@@ -107,7 +107,7 @@ func indexParkedRuns(values []run.Run) (map[identity.RunID]run.Run, map[identity
 			return nil, nil, fmt.Errorf("run[%d] was never constructed", index)
 		}
 		if _, duplicate := all[value.ID()]; duplicate {
-			return nil, nil, fmt.Errorf("duplicate Run %q", value.ID())
+			return nil, nil, fmt.Errorf("duplicate run %q", value.ID())
 		}
 		all[value.ID()] = value
 		if !value.State().IsTerminal() {
@@ -125,7 +125,7 @@ func admitParkedTree(pending Pending, root run.Run) error {
 		}
 	}
 	if len(pending.Continuations) > 1 && !capabilities.ChildRuns {
-		return errors.New("child Runs park under a root without child-Run capability")
+		return errors.New("child runs park under a root without child-run capability")
 	}
 	return nil
 }
@@ -135,7 +135,7 @@ func (p Pending) continuationTree(active map[identity.RunID]run.Run, root run.Ru
 	for _, continuation := range p.Continuations {
 		value, found := active[continuation.RunID]
 		if !found || value.SessionID() != root.SessionID() || value.State() != run.Waiting {
-			return run.Tree{}, fmt.Errorf("continuation Run %q is not active and waiting", continuation.RunID)
+			return run.Tree{}, fmt.Errorf("continuation run %q is not active and waiting", continuation.RunID)
 		}
 		members = append(members, run.TreeMember{RunID: value.ID(), Lineage: value.Lineage()})
 	}
@@ -145,7 +145,7 @@ func (p Pending) continuationTree(active map[identity.RunID]run.Run, root run.Ru
 	}
 	for index, runID := range tree.Postorder() {
 		if p.Continuations[index].RunID != runID {
-			return run.Tree{}, fmt.Errorf("continuation[%d] is Run %q, canonical postorder requires %q", index, p.Continuations[index].RunID, runID)
+			return run.Tree{}, fmt.Errorf("continuation[%d] is run %q, canonical postorder requires %q", index, p.Continuations[index].RunID, runID)
 		}
 	}
 	return tree, nil

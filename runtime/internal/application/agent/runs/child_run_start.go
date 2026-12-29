@@ -34,38 +34,38 @@ func (c ChildRunStartReservation) Validate() error {
 		return err
 	}
 	if err := c.Member.Validate(); err != nil {
-		return fmt.Errorf("runs: child Run start reservation member: %w", err)
+		return fmt.Errorf("runs: child run start reservation member: %w", err)
 	}
 	if !c.Member.Child() || c.Member.SpawnCallID == "" {
-		return errors.New("runs: child Run start reservation requires a causal child member")
+		return errors.New("runs: child run start reservation requires a causal child member")
 	}
 	if err := c.Binding().Validate(); err != nil {
-		return fmt.Errorf("runs: child Run start reservation binding: %w", err)
+		return fmt.Errorf("runs: child run start reservation binding: %w", err)
 	}
 	if c.RunID == c.RootRunID {
-		return errors.New("runs: child Run start reservation has contradictory Run identity")
+		return errors.New("runs: child run start reservation has contradictory run identity")
 	}
 	if c.ReservedAt.IsZero() {
-		return errors.New("runs: child Run start reservation has no reservation time")
+		return errors.New("runs: child run start reservation has no reservation time")
 	}
 	return instant.Validate(c.ReservedAt)
 }
 
 func (c ChildRunStartReservation) validateIdentity() error {
 	if err := c.SessionID.Validate(); err != nil {
-		return fmt.Errorf("runs: child Run start reservation: %w", err)
+		return fmt.Errorf("runs: child run start reservation: %w", err)
 	}
 	if err := ValidateExecutor(c.ExecutorID); err != nil {
-		return fmt.Errorf("runs: child Run start reservation: %w", err)
+		return fmt.Errorf("runs: child run start reservation: %w", err)
 	}
 	if err := c.SegmentID.Validate(); err != nil {
-		return fmt.Errorf("runs: child Run start reservation: %w", err)
+		return fmt.Errorf("runs: child run start reservation: %w", err)
 	}
 	if err := c.SpawnedByItemID.Validate(); err != nil {
-		return fmt.Errorf("runs: child Run start reservation: %w", err)
+		return fmt.Errorf("runs: child run start reservation: %w", err)
 	}
 	if err := c.RootRunID.Validate(); err != nil {
-		return fmt.Errorf("runs: child Run start reservation: %w", err)
+		return fmt.Errorf("runs: child run start reservation: %w", err)
 	}
 	return nil
 }
@@ -132,7 +132,7 @@ func NewChildRunReservationRequest() (ChildRunReservationRequest, ChildRunReserv
 
 func (c ChildRunReservationRequest) validate() error {
 	if c.exchange == nil {
-		return errors.New("runs: child Run reservation request has no receipt")
+		return errors.New("runs: child run reservation request has no receipt")
 	}
 	return nil
 }

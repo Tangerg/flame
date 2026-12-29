@@ -92,12 +92,12 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 		{name: "working context composer", value: config.WorkingContexts},
 	} {
 		if lo.IsNil(capability.value) {
-			return nil, fmt.Errorf("execution: Interaction %s is required", capability.name)
+			return nil, fmt.Errorf("execution: interaction %s is required", capability.name)
 		}
 	}
 	buildID, err := runs.ParseBuild(config.BuildID)
 	if err != nil {
-		return nil, fmt.Errorf("execution: Interaction %w", err)
+		return nil, fmt.Errorf("execution: interaction %w", err)
 	}
 	policy, err := newInteractionExecutionPolicy(config)
 	if err != nil {
@@ -132,7 +132,7 @@ func (i *InteractionExecutor) BeginShutdown() {
 
 func (i *InteractionExecutor) AwaitShutdown(ctx context.Context) error {
 	if ctx == nil {
-		return errors.New("execution: Interaction shutdown context is required")
+		return errors.New("execution: interaction shutdown context is required")
 	}
 	i.BeginShutdown()
 	if err := i.sessions.awaitAssembly(ctx); err != nil {
@@ -143,7 +143,7 @@ func (i *InteractionExecutor) AwaitShutdown(ctx context.Context) error {
 	for _, session := range targets {
 		if err := session.release(ctx); err != nil {
 			failures = append(failures, fmt.Errorf(
-				"execution: release Interaction %q: %w",
+				"execution: release interaction %q: %w",
 				session.ref.ExecutorID,
 				err,
 			))
@@ -155,7 +155,7 @@ func (i *InteractionExecutor) AwaitShutdown(ctx context.Context) error {
 		i.sessions.remove(session)
 	}
 	if err := i.observations.Close(ctx); err != nil {
-		failures = append(failures, fmt.Errorf("execution: stop Interaction observations: %w", err))
+		failures = append(failures, fmt.Errorf("execution: stop interaction observations: %w", err))
 	}
 	return errors.Join(failures...)
 }
@@ -170,7 +170,7 @@ func (i *InteractionExecutor) Observe(
 	}
 	detach, attached := session.state.attachObserver(ctx)
 	if !attached {
-		return nil, errors.New("execution: Interaction execution already has an observer")
+		return nil, errors.New("execution: interaction execution already has an observer")
 	}
 	continuedTools := session.continuedDelegateTools()
 	stopDetach := context.AfterFunc(ctx, detach)
@@ -216,7 +216,7 @@ func (i *InteractionExecutor) BeginRoot(_ context.Context, ref runs.ExecutorRef)
 	)
 	if err != nil {
 		session.failStart()
-		return fmt.Errorf("execution: start Interaction: %w", err)
+		return fmt.Errorf("execution: start interaction: %w", err)
 	}
 	session.state.setProcess(process)
 	session.startWorkers()
@@ -269,7 +269,7 @@ func (i *InteractionExecutor) RequestRootCancellation(
 				return nil
 			}
 		}
-		return fmt.Errorf("execution: submit Interaction cancellation intent: %w", err)
+		return fmt.Errorf("execution: submit interaction cancellation intent: %w", err)
 	}
 	return nil
 }

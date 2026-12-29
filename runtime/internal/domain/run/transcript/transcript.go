@@ -103,7 +103,7 @@ func (t Timeline) ordered() ([]RunNode, error) {
 	children := make(map[identity.RunID][]RunNode)
 	for index, node := range t {
 		if err := node.Lineage.Validate(node.ID); err != nil {
-			return nil, fmt.Errorf("timeline Run[%d]: %w", index, err)
+			return nil, fmt.Errorf("timeline run[%d]: %w", index, err)
 		}
 		if node.IsRoot() {
 			roots = append(roots, node)
@@ -121,7 +121,7 @@ func (t Timeline) ordered() ([]RunNode, error) {
 	}
 	if len(children) > 0 {
 		orphan := children[slices.MinFunc(slices.Collect(maps.Keys(children)), identity.RunID.Compare)][0]
-		return nil, fmt.Errorf("timeline child Run %q has no root %q", orphan.ID, orphan.Lineage.RootRunID())
+		return nil, fmt.Errorf("timeline child run %q has no root %q", orphan.ID, orphan.Lineage.RootRunID())
 	}
 	return nodes, nil
 }

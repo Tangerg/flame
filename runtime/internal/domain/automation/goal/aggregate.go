@@ -90,7 +90,7 @@ var (
 	errSessionRequired          = errors.New("goal: session ID is required")
 	ErrObjectiveRequired        = errors.New("goal: objective is required")
 	ErrStale                    = errors.New("goal: decision no longer current")
-	ErrInvalid                  = errors.New("goal: invalid Goal")
+	ErrInvalid                  = errors.New("goal: invalid goal")
 	ErrBudgetExceeded           = errors.New("goal: model call limit reached")
 	ErrNotResumable             = errors.New("goal: status is not resumable")
 	ErrNotEditable              = errors.New("goal: status is not editable")
@@ -256,7 +256,7 @@ func (v Version) Validate() error {
 	}
 	if !v.committed {
 		if !v.incarnationID.IsZero() || !v.revision.IsZero() {
-			return fmt.Errorf("%w: unwritten Version carries committed identity", ErrInvalid)
+			return fmt.Errorf("%w: unwritten version carries committed identity", ErrInvalid)
 		}
 		return nil
 	}
@@ -264,7 +264,7 @@ func (v Version) Validate() error {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	if v.revision.IsZero() {
-		return fmt.Errorf("%w: committed Version revision must be positive", ErrInvalid)
+		return fmt.Errorf("%w: committed version revision must be positive", ErrInvalid)
 	}
 	return nil
 }
@@ -277,7 +277,7 @@ func (v Version) AdvancesTo(next Goal) error {
 		return err
 	}
 	if next.sessionID != v.sessionID {
-		return fmt.Errorf("%w: replacement belongs to another Session", ErrInvalid)
+		return fmt.Errorf("%w: replacement belongs to another session", ErrInvalid)
 	}
 	if v.committed && v.incarnationID == next.incarnationID && v.author != next.author {
 		return fmt.Errorf("%w: incarnation author changed", ErrInvalid)

@@ -61,7 +61,7 @@ func (s *resolvedSkills) discover(ctx context.Context, discover Discover) error 
 		conflict := choice.Source == "" && s.installedCopies[choice.Name] > 1
 		_, chosen := s.choices[choice.Name]
 		if chosen || !found && !conflict {
-			return fmt.Errorf("%w: the Skills provider chose %q from a source it was not offered", workspace.ErrSkillUnavailable, choice.Name)
+			return fmt.Errorf("%w: the skills provider chose %q from a source it was not offered", workspace.ErrSkillUnavailable, choice.Name)
 		}
 		s.choices[choice.Name] = origin
 	}

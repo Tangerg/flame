@@ -97,7 +97,7 @@ func (c *Coordinator) RestoreSession(ctx context.Context, snapshot Snapshot, exp
 					return err
 				}
 				if err := c.transientState.QuiesceSession(sessionID); err != nil {
-					return fmt.Errorf("sessions: quiesce process-local Session state before restore: %w", err)
+					return fmt.Errorf("sessions: quiesce process-local session state before restore: %w", err)
 				}
 				return complete(ctx, func(tx context.Context) (Info, error) {
 					return c.writes.ApplyRestore(tx, restore)

@@ -84,7 +84,7 @@ func (i *idempotencyStore) cancelTarget(ctx context.Context, id string) (run.Run
 	}
 	target, found, err := newRunStore(i.db).Run(ctx, runID)
 	if err == nil && !found {
-		err = fmt.Errorf("sqlite: cancellation names missing Run %q", runID)
+		err = fmt.Errorf("sqlite: cancellation names missing run %q", runID)
 	}
 	return target, err
 }

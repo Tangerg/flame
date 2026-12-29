@@ -124,10 +124,10 @@ func NewCompaction(id ItemIdentity, summary conversation.Compaction) (Item, erro
 func RestoreItem(snapshot ItemSnapshot) (Item, error) {
 	switch snapshot.Body.(type) {
 	case nil:
-		return Item{}, errors.New("transcript: Item body is required")
+		return Item{}, errors.New("transcript: item body is required")
 	case UserMessageBody, AgentMessageBody, ReasoningBody, QuestionBody, ToolCallBody, CompactionBody:
 	default:
-		return Item{}, errors.New("transcript: Item body must be a value variant")
+		return Item{}, errors.New("transcript: item body must be a value variant")
 	}
 	snapshot.Identity.OccurredAt = snapshot.Identity.OccurredAt.UTC()
 	item := Item{decision: snapshot.Decision, identity: snapshot.Identity, status: snapshot.Status, body: snapshot.Body.clone()}
@@ -143,7 +143,7 @@ func (i Item) Snapshot() ItemSnapshot {
 
 func (i Item) Fork(sessionID identity.SessionID, runID identity.RunID, itemID identity.ItemID) (Item, error) {
 	if i.status == ItemRunning {
-		return Item{}, errors.New("transcript: only a terminal Item can be forked")
+		return Item{}, errors.New("transcript: only a terminal item can be forked")
 	}
 	snapshot := i.Snapshot()
 	snapshot.Decision.SegmentID = identity.SegmentID{}
@@ -175,7 +175,7 @@ func (i Item) FailToolCall(
 func (i Item) AbandonToolCall(failure tool.Failure, finishedAt time.Time) (Replacement, error) {
 	call, ok := i.body.(ToolCallBody)
 	if !ok {
-		return Replacement{}, errors.New("transcript: only a ToolCall can be abandoned")
+		return Replacement{}, errors.New("transcript: only a tool call can be abandoned")
 	}
 	return i.settleToolCall(call.Invocation, nil, &failure, ItemIncomplete, time.Time{}, finishedAt)
 }
@@ -185,7 +185,7 @@ func (i Item) AbandonToolCall(failure tool.Failure, finishedAt time.Time) (Repla
 func (i Item) AcknowledgeOutcome(at time.Time) (Replacement, error) {
 	call, ok := i.body.(ToolCallBody)
 	if !ok || !call.OutcomeUnknown() || !call.AcknowledgedAt.IsZero() {
-		return Replacement{}, errors.New("transcript: ToolCall has no unknown outcome to acknowledge")
+		return Replacement{}, errors.New("transcript: tool call has no unknown outcome to acknowledge")
 	}
 	// The clock may have been set back since the call ended.
 	if at.Before(call.FinishedAt) {
@@ -198,10 +198,10 @@ func (i Item) AcknowledgeOutcome(at time.Time) (Replacement, error) {
 func (i Item) ResolveToolApproval(resolution approval.Resolution, stamp DecisionStamp) (Replacement, error) {
 	call, ok := i.body.(ToolCallBody)
 	if !ok || i.status != ItemRunning {
-		return Replacement{}, errors.New("transcript: only a running ToolCall can resolve approval")
+		return Replacement{}, errors.New("transcript: only a running tool call can resolve approval")
 	}
 	if call.Approval != nil {
-		return Replacement{}, errors.New("transcript: ToolCall approval is already resolved")
+		return Replacement{}, errors.New("transcript: tool call approval is already resolved")
 	}
 	call.Approval = &resolution
 	return i.decided(call, stamp)
@@ -210,7 +210,7 @@ func (i Item) ResolveToolApproval(resolution approval.Resolution, stamp Decision
 func (i Item) AnswerQuestion(answer run.QuestionAnswer, stamp DecisionStamp) (Replacement, error) {
 	prompt, ok := i.body.(QuestionBody)
 	if !ok {
-		return Replacement{}, errors.New("transcript: only a Question can be answered")
+		return Replacement{}, errors.New("transcript: only a question can be answered")
 	}
 	answered, err := prompt.Question.Answer(answer)
 	if err != nil {
@@ -255,13 +255,13 @@ func (i Item) settleToolCall(
 ) (Replacement, error) {
 	call, ok := i.body.(ToolCallBody)
 	if !ok || i.status != ItemRunning {
-		return Replacement{}, errors.New("transcript: only a running ToolCall can settle")
+		return Replacement{}, errors.New("transcript: only a running tool call can settle")
 	}
 	if !call.Invocation.SameTool(invocation) {
-		return Replacement{}, errors.New("transcript: ToolCall settlement changes tool identity")
+		return Replacement{}, errors.New("transcript: tool call settlement changes tool identity")
 	}
 	if finishedAt.IsZero() || finishedAt.Before(i.identity.OccurredAt) {
-		return Replacement{}, errors.New("transcript: ToolCall finish time precedes its occurrence")
+		return Replacement{}, errors.New("transcript: tool call finish time precedes its occurrence")
 	}
 	if call.Denied() {
 		invocation, offload, executionStartedAt = call.Invocation, nil, time.Time{}
@@ -270,14 +270,14 @@ func (i Item) settleToolCall(
 	var executionDuration *time.Duration
 	if !executionStartedAt.IsZero() {
 		if executionStartedAt.Before(i.identity.OccurredAt) || finishedAt.Before(executionStartedAt) {
-			return Replacement{}, errors.New("transcript: ToolCall execution interval is outside its lifecycle")
+			return Replacement{}, errors.New("transcript: tool call execution interval is outside its lifecycle")
 		}
 		executionDuration = new(finishedAt.Sub(executionStartedAt))
 	} else if status == ItemCompleted {
-		return Replacement{}, errors.New("transcript: completed ToolCall requires an execution interval")
+		return Replacement{}, errors.New("transcript: completed tool call requires an execution interval")
 	}
 	if invocation.Offload != nil {
-		return Replacement{}, errors.New("transcript: ToolCall settlement derives its reference from the offload body")
+		return Replacement{}, errors.New("transcript: tool call settlement derives its reference from the offload body")
 	}
 	var blob *ToolResultBlob
 	if offload != nil {
@@ -341,7 +341,7 @@ func (i Item) validate() error {
 		return err
 	}
 	if !i.status.Valid() {
-		return fmt.Errorf("transcript: unknown Item status %q", i.status)
+		return fmt.Errorf("transcript: unknown item status %q", i.status)
 	}
 	return i.body.validate(i.status, i.identity.OccurredAt)
 }
@@ -351,11 +351,11 @@ func (i Item) validate() error {
 func (i Item) ValidateSpawns(sessionID identity.SessionID, parentRunID identity.RunID) error {
 	switch {
 	case i.Kind() != ToolCall:
-		return fmt.Errorf("transcript: spawning Item %q is not a tool call", i.ID())
+		return fmt.Errorf("transcript: spawning item %q is not a tool call", i.ID())
 	case i.SessionID() != sessionID:
-		return fmt.Errorf("transcript: spawning Item %q belongs to Session %q, want %q", i.ID(), i.SessionID(), sessionID)
+		return fmt.Errorf("transcript: spawning item %q belongs to session %q, want %q", i.ID(), i.SessionID(), sessionID)
 	case i.RunID() != parentRunID:
-		return fmt.Errorf("transcript: spawning Item %q belongs to Run %q, want parent Run %q", i.ID(), i.RunID(), parentRunID)
+		return fmt.Errorf("transcript: spawning item %q belongs to run %q, want parent run %q", i.ID(), i.RunID(), parentRunID)
 	}
 	return nil
 }

@@ -76,7 +76,7 @@ func buildAssemblyCore(
 	fileChanges := newNotificationRelay[workspace.FileChangeNotice]()
 	goalRuns, err := goals.NewRunSettler(cfg.stores.Goals, policy.invalidations.publish)
 	if err != nil {
-		return nil, fmt.Errorf("runtime: Goal Run settler: %w", err)
+		return nil, fmt.Errorf("runtime: goal run settler: %w", err)
 	}
 	sessionParts, err := assembleSessions(cfg, policy, workspaceServices, execution)
 	if err != nil {
@@ -99,7 +99,7 @@ func buildAssemblyCore(
 
 	toolCatalog, err := tools.New(execution.tools.tools.Resolver, cfg.stores.DisabledTools, policy.invalidations.publish)
 	if err != nil {
-		return nil, fmt.Errorf("runtime: construct Tool catalog: %w", err)
+		return nil, fmt.Errorf("runtime: construct tool catalog: %w", err)
 	}
 
 	coordinators, err := assembleIntegrations(cfg, lifetime, policy, execution)
@@ -120,7 +120,7 @@ func buildAssemblyCore(
 		},
 	)
 	if err != nil {
-		return nil, fmt.Errorf("runtime: construct Goal driver: %w", err)
+		return nil, fmt.Errorf("runtime: construct goal driver: %w", err)
 	}
 	lifetime.goalDriver = goalDriver
 	// Must precede Run recovery: it is part of the Deployment configuration that
@@ -139,7 +139,7 @@ func buildAssemblyCore(
 		Store: cfg.stores.Projects, NewID: newProjectID, Now: time.Now, Invalidations: policy.invalidations.publish,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("runtime: construct Project coordinator: %w", err)
+		return nil, fmt.Errorf("runtime: construct project coordinator: %w", err)
 	}
 	taskWorktreeBackend, err := workspaceadapter.NewTaskWorktrees(ctx, cfg.stores.DataDirectory, workspaceServices.worktreeWriter, workspaceServices.git, cfg.sandboxReadOnlyPaths)
 	if err != nil {
@@ -283,7 +283,7 @@ func assembleSessions(cfg assemblyConfig, policy policyComposition, workspaceSer
 	sessionDependencies.Goals = goalMutations
 	sessionCoordinator, err := sessions.New(sessionDependencies)
 	if err != nil {
-		return sessionAssembly{}, fmt.Errorf("runtime: construct Session coordinator: %w", err)
+		return sessionAssembly{}, fmt.Errorf("runtime: construct session coordinator: %w", err)
 	}
 	return sessionAssembly{retirer: retirer, admissions: admissionGate, stores: sessionStores, coordinator: sessionCoordinator, goalMutations: goalMutations}, nil
 }

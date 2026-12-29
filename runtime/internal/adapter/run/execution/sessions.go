@@ -34,7 +34,7 @@ func (s *interactionSessions) beginAssembly() (func(), error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return nil, errors.New("execution: Interaction executor is shutting down")
+		return nil, errors.New("execution: interaction executor is shutting down")
 	}
 	if s.assembling == 0 {
 		s.assembled = make(chan struct{})
@@ -72,10 +72,10 @@ func (s *interactionSessions) register(session *interactionSession) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return errors.New("execution: Interaction executor is shutting down")
+		return errors.New("execution: interaction executor is shutting down")
 	}
 	if _, duplicate := s.live[session.ref.ExecutorID]; duplicate {
-		return errors.New("execution: duplicate Interaction executor identity")
+		return errors.New("execution: duplicate interaction executor identity")
 	}
 	s.live[session.ref.ExecutorID] = session
 	return nil
@@ -116,7 +116,7 @@ func (s *interactionSessions) require(ref runs.ExecutorRef) (*interactionSession
 		return nil, err
 	}
 	if session == nil {
-		return nil, fmt.Errorf("%w: Interaction execution %q", runs.ErrExecutorNotLive, ref.ExecutorID)
+		return nil, fmt.Errorf("%w: interaction execution %q", runs.ErrExecutorNotLive, ref.ExecutorID)
 	}
 	return session, nil
 }

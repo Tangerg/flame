@@ -125,7 +125,7 @@ func (c *commandTools) run(ctx context.Context, a builtin.ShellArguments) (strin
 	}
 	scope := executionctx.Scope(ctx)
 	if scope.Directory().Empty() {
-		return "", fmt.Errorf("%s: no attached Run workspace", builtin.Shell)
+		return "", fmt.Errorf("%s: no attached run workspace", builtin.Shell)
 	}
 	runID, item := executionctx.RunID(ctx), executionctx.ToolItem(ctx)
 	if runID.IsZero() || item.IsZero() {

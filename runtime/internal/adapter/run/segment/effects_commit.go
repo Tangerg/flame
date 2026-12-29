@@ -19,7 +19,7 @@ func (e *Effects) ReserveChildRunStart(
 ) error {
 	return e.tx(ctx, func(ctx context.Context) error {
 		if err := e.childRunStarts.Reserve(ctx, reservation); err != nil {
-			return fmt.Errorf("segment: reserve child Run start: %w", err)
+			return fmt.Errorf("segment: reserve child run start: %w", err)
 		}
 		return nil
 	})
@@ -29,7 +29,7 @@ func (e *Effects) applyStartedChildRun(ctx context.Context, started runs.Started
 	opening := started.Opening()
 	changed, err := e.childRunStarts.Conclude(ctx, started.Reservation(), runs.ChildRunStarted)
 	if err != nil {
-		return fmt.Errorf("segment: conclude started child Run reservation: %w", err)
+		return fmt.Errorf("segment: conclude started child run reservation: %w", err)
 	}
 	if changed {
 		return e.commitOpening(ctx, opening)
@@ -38,7 +38,7 @@ func (e *Effects) applyStartedChildRun(ctx context.Context, started runs.Started
 	if settled {
 		return nil
 	}
-	return errors.Join(errors.New("segment: child Run start was concluded by another opening write-set"), err)
+	return errors.Join(errors.New("segment: child run start was concluded by another opening write-set"), err)
 }
 
 func (e *Effects) AbortChildRunStart(
@@ -47,7 +47,7 @@ func (e *Effects) AbortChildRunStart(
 ) error {
 	return e.tx(ctx, func(ctx context.Context) error {
 		if _, err := e.childRunStarts.Conclude(ctx, reservation, runs.ChildRunStartAborted); err != nil {
-			return fmt.Errorf("segment: abort child Run start: %w", err)
+			return fmt.Errorf("segment: abort child run start: %w", err)
 		}
 		return nil
 	})
@@ -119,7 +119,7 @@ func (e *Effects) admitOpening(ctx context.Context, opening runs.OpeningCommit) 
 	// The Run row references its Session, so a created Session is inserted first.
 	if initial, ok := opening.InitialSession(); ok {
 		if err := e.sessions.Insert(ctx, initial); err != nil {
-			return fmt.Errorf("segment: persist opening initial Session: %w", err)
+			return fmt.Errorf("segment: persist opening initial session: %w", err)
 		}
 	} else if admission.Lineage().IsRoot() {
 		if err := e.sessions.CheckOpening(ctx, admission.SessionID, opening.Basis()); err != nil {
@@ -219,7 +219,7 @@ func (e *Effects) reconcileRunCommit(
 		reconcileCtx, sessionID, runID, segmentID, commitID,
 	)
 	if err != nil {
-		return false, fmt.Errorf("segment: reconcile Run commit: %w", err)
+		return false, fmt.Errorf("segment: reconcile run commit: %w", err)
 	}
 	return settled, nil
 }
@@ -267,7 +267,7 @@ func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrie
 		}
 	}
 	if rootSegmentID.IsZero() {
-		return errors.Join(err, errors.New("segment: tree barrier has no root Run commit"))
+		return errors.Join(err, errors.New("segment: tree barrier has no root run commit"))
 	}
 	settled, settleErr := e.reconcileRunCommit(
 		ctx, barrier.SessionID(), pending.Root().RunID, rootSegmentID, commitID,
@@ -315,7 +315,7 @@ func (e *Effects) resumeTree(ctx context.Context, resume run.TreeResumeDraft) er
 	}
 	for _, member := range resume.Runs {
 		if err := e.runState.Resume(ctx, member); err != nil {
-			return fmt.Errorf("segment: resume Run %q state: %w", member.State().ID(), err)
+			return fmt.Errorf("segment: resume run %q state: %w", member.State().ID(), err)
 		}
 	}
 	return nil

@@ -76,7 +76,7 @@ func (c contents) complete() error {
 		omitted = append(omitted, fmt.Errorf("%s has the unknown field %q", packagefile.ManifestName, field))
 	}
 	for _, skill := range c.omissions.Skills {
-		omitted = append(omitted, fmt.Errorf("Skill %q: %s", skill.Name, skill.Reason))
+		omitted = append(omitted, fmt.Errorf("skill %q: %s", skill.Name, skill.Reason))
 	}
 	return errors.Join(omitted...)
 }

@@ -88,25 +88,25 @@ type ToolAttempt struct {
 
 func (t ToolInvocationCommit) Validate() error {
 	if t.State.Answered() != (t.Publication != nil) {
-		return errors.New("runs: only an answered Tool invocation carries its exact result")
+		return errors.New("runs: only an answered tool invocation carries its exact result")
 	}
 	if t.Publication != nil {
 		if !t.Publication.Digest.Valid() {
-			return errors.New("runs: invalid Tool result digest")
+			return errors.New("runs: invalid tool result digest")
 		}
 		if err := t.Publication.ModelResult.Validate(); err != nil {
-			return fmt.Errorf("runs: exact Tool result: %w", err)
+			return fmt.Errorf("runs: exact tool result: %w", err)
 		}
 	}
 	if t.Caller != nil {
 		if t.State != ToolInvocationStarted {
-			return errors.New("runs: only Tool dispatch admission may capture a caller")
+			return errors.New("runs: only tool dispatch admission may capture a caller")
 		}
 		if err := extension.ValidateInvocation(*t.Caller); err != nil {
 			return err
 		}
 		if t.Caller.ID != t.CallID {
-			return errors.New("runs: Tool invocation names another caller")
+			return errors.New("runs: tool invocation names another caller")
 		}
 	}
 	return t.ToolAttempt.Validate()
@@ -114,35 +114,35 @@ func (t ToolInvocationCommit) Validate() error {
 
 func (t ToolAttempt) Validate() error {
 	if err := ValidateInvocation(t.CallID); err != nil {
-		return fmt.Errorf("runs: Tool invocation: %w", err)
+		return fmt.Errorf("runs: tool invocation: %w", err)
 	}
 	if err := validateToolCallSource(t.SourceCallID, t.Effect); err != nil {
-		return fmt.Errorf("runs: Tool invocation: %w", err)
+		return fmt.Errorf("runs: tool invocation: %w", err)
 	}
 	if err := t.ItemID.Validate(); err != nil {
-		return fmt.Errorf("runs: Tool invocation: %w", err)
+		return fmt.Errorf("runs: tool invocation: %w", err)
 	}
 	if err := t.SegmentID.Validate(); err != nil {
-		return fmt.Errorf("runs: Tool invocation: %w", err)
+		return fmt.Errorf("runs: tool invocation: %w", err)
 	}
 	if !t.State.Valid() {
-		return fmt.Errorf("runs: Tool invocation has unknown state %q", t.State)
+		return fmt.Errorf("runs: tool invocation has unknown state %q", t.State)
 	}
 	if t.State == ToolInvocationRefused {
 		if !t.StartedAt.IsZero() || t.FinishedAt.IsZero() {
-			return errors.New("runs: refused Tool invocation has only a finish time")
+			return errors.New("runs: refused tool invocation has only a finish time")
 		}
 		return nil
 	}
 	switch settled := t.State.Settled(); {
 	case t.StartedAt.IsZero():
-		return errors.New("runs: Tool invocation start time is required")
+		return errors.New("runs: tool invocation start time is required")
 	case !settled && !t.FinishedAt.IsZero():
-		return errors.New("runs: started Tool invocation carries a finish time")
+		return errors.New("runs: started tool invocation carries a finish time")
 	case settled && t.FinishedAt.IsZero():
-		return errors.New("runs: terminal Tool invocation has no finish time")
+		return errors.New("runs: terminal tool invocation has no finish time")
 	case settled && t.FinishedAt.Before(t.StartedAt):
-		return errors.New("runs: Tool invocation finish time precedes start time")
+		return errors.New("runs: tool invocation finish time precedes start time")
 	}
 	return nil
 }
@@ -156,7 +156,7 @@ type OwnedToolAttempt struct {
 
 func (o OwnedToolAttempt) Validate() error {
 	if err := errors.Join(o.SessionID.Validate(), o.RunID.Validate()); err != nil {
-		return fmt.Errorf("runs: Tool invocation owner: %w", err)
+		return fmt.Errorf("runs: tool invocation owner: %w", err)
 	}
 	return o.ToolAttempt.Validate()
 }
@@ -300,10 +300,10 @@ func (e EventCommit) validateItemsAndTools() error {
 	for index, write := range e.Items {
 		item := write.Item()
 		if item.ID().IsZero() || item.RunID() != e.RunID || item.SessionID() != e.SessionID {
-			return fmt.Errorf("runs: event commit Item[%d] is not owned by Run %q", index, e.RunID)
+			return fmt.Errorf("runs: event commit item[%d] is not owned by run %q", index, e.RunID)
 		}
 		if _, duplicate := items[item.ID()]; duplicate {
-			return fmt.Errorf("runs: event commit repeats Item %q", item.ID())
+			return fmt.Errorf("runs: event commit repeats item %q", item.ID())
 		}
 		items[item.ID()] = item
 	}
@@ -328,26 +328,26 @@ func (e EventCommit) validateToolInvocations(items map[identity.ItemID]transcrip
 	seenToolItems := make(map[identity.ItemID]struct{}, len(e.ToolInvocations))
 	for index, invocation := range e.ToolInvocations {
 		if err := invocation.Validate(); err != nil {
-			return fmt.Errorf("runs: event commit Tool invocation[%d]: %w", index, err)
+			return fmt.Errorf("runs: event commit tool invocation[%d]: %w", index, err)
 		}
 		if invocation.Publication != nil && (e.Run != nil || len(e.ToolInvocations) != 1) {
-			return errors.New("runs: a Tool result must settle exactly one invocation in its own commit")
+			return errors.New("runs: a tool result must settle exactly one invocation in its own commit")
 		}
 		if _, duplicate := seenTools[invocation.CallID]; duplicate {
-			return fmt.Errorf("runs: event commit repeats Tool invocation %q", invocation.CallID)
+			return fmt.Errorf("runs: event commit repeats tool invocation %q", invocation.CallID)
 		}
 		if invocation.SegmentID != e.SegmentID {
-			return fmt.Errorf("runs: event commit Tool invocation[%d] belongs to Segment %q, want %q", index, invocation.SegmentID, e.SegmentID)
+			return fmt.Errorf("runs: event commit tool invocation[%d] belongs to segment %q, want %q", index, invocation.SegmentID, e.SegmentID)
 		}
 		if _, duplicate := seenToolItems[invocation.ItemID]; duplicate {
-			return fmt.Errorf("runs: event commit repeats Tool invocation Item %q", invocation.ItemID)
+			return fmt.Errorf("runs: event commit repeats tool invocation item %q", invocation.ItemID)
 		}
 		seenTools[invocation.CallID] = struct{}{}
 		seenToolItems[invocation.ItemID] = struct{}{}
 		item, present := items[invocation.ItemID]
 		if !present || item.Kind() != transcript.ToolCall {
 			return fmt.Errorf(
-				"runs: event commit Tool invocation %q has no matching Tool Item",
+				"runs: event commit tool invocation %q has no matching tool item",
 				invocation.CallID,
 			)
 		}
@@ -362,25 +362,25 @@ func validateToolInvocationItem(invocation ToolInvocationCommit, item transcript
 	switch invocation.State {
 	case ToolInvocationStarted:
 		if item.Status() != transcript.ItemRunning {
-			return fmt.Errorf("runs: started Tool invocation %q Item is not running", invocation.CallID)
+			return fmt.Errorf("runs: started tool invocation %q item is not running", invocation.CallID)
 		}
 	case ToolInvocationCompleted:
 		switch item.Status() {
 		case transcript.ItemCompleted:
 		case transcript.ItemIncomplete:
 			if call, _ := item.ToolCall(); call.Failure == nil {
-				return fmt.Errorf("runs: completed Tool invocation %q has an unclassified incomplete Item", invocation.CallID)
+				return fmt.Errorf("runs: completed tool invocation %q has an unclassified incomplete item", invocation.CallID)
 			}
 		default:
-			return fmt.Errorf("runs: completed Tool invocation %q Item is not terminal", invocation.CallID)
+			return fmt.Errorf("runs: completed tool invocation %q item is not terminal", invocation.CallID)
 		}
 	case ToolInvocationRefused:
 		if item.Status() != transcript.ItemIncomplete {
-			return fmt.Errorf("runs: refused Tool invocation %q Item did not fail", invocation.CallID)
+			return fmt.Errorf("runs: refused tool invocation %q item did not fail", invocation.CallID)
 		}
 	case ToolInvocationIncomplete:
 		if item.Status() != transcript.ItemIncomplete && item.Status() != transcript.ItemRunning {
-			return fmt.Errorf("runs: incomplete Tool invocation %q Item is neither incomplete nor parked", invocation.CallID)
+			return fmt.Errorf("runs: incomplete tool invocation %q item is neither incomplete nor parked", invocation.CallID)
 		}
 	}
 	return nil
@@ -394,7 +394,7 @@ func (e EventCommit) validateLifecycle() error {
 		return nil
 	}
 	if e.Run.ID() != e.RunID || e.Run.SessionID() != e.SessionID {
-		return errors.New("runs: event commit Run ownership differs from its envelope")
+		return errors.New("runs: event commit run ownership differs from its envelope")
 	}
 	switch e.Run.State() {
 	case run.Waiting:
@@ -403,7 +403,7 @@ func (e EventCommit) validateLifecycle() error {
 			return errors.New("runs: terminal event commit has no commit identity")
 		}
 	default:
-		return fmt.Errorf("runs: event commit cannot leave its Run %s", e.Run.State())
+		return fmt.Errorf("runs: event commit cannot leave its run %s", e.Run.State())
 	}
 	return nil
 }

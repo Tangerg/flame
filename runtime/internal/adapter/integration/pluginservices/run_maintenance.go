@@ -39,7 +39,7 @@ type RunMaintenance struct {
 
 func NewRunMaintenance(commands *CommandCalls, queue maintenanceQueue) (*RunMaintenance, error) {
 	if commands == nil || lo.IsNil(queue) {
-		return nil, errors.New("run maintenance: command routing and the queue of completed Runs are required")
+		return nil, errors.New("run maintenance: command routing and the queue of completed runs are required")
 	}
 	contract, err := runmaintenance.Contract()
 	if err != nil {
@@ -63,7 +63,7 @@ func (m *RunMaintenance) Wake() {
 func (m *RunMaintenance) RunWorker(ctx context.Context) {
 	for {
 		if err := m.drain(ctx); err != nil && ctx.Err() == nil {
-			slog.ErrorContext(ctx, "runtime: completed Runs still await their maintenance", telemetry.Error(err))
+			slog.ErrorContext(ctx, "runtime: completed runs still await their maintenance", telemetry.Error(err))
 		}
 		select {
 		case <-ctx.Done():
@@ -100,7 +100,7 @@ func (m *RunMaintenance) maintain(ctx context.Context, work run.CompletedWork) e
 			return frame.ContextError(ctx)
 		}
 		if err != nil {
-			slog.ErrorContext(ctx, "runtime: a plugin did not maintain a completed Run", telemetry.RunID(work.RunID),
+			slog.ErrorContext(ctx, "runtime: a plugin did not maintain a completed run", telemetry.RunID(work.RunID),
 				telemetry.Error(fmt.Errorf("%s/%s: %w", maintainer.Installation, maintainer.Contribution, err)))
 		}
 	}

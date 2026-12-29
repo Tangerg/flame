@@ -152,7 +152,7 @@ func (c *Coordinator) openResumedSegment(
 	if cold != nil {
 		ref = *cold
 		staged = ownStagedExecution(c.segments.releases, ref)
-		defer func() { err = staged.abandon(ctx, err, "cold Resume") }()
+		defer func() { err = staged.abandon(ctx, err, "cold resume") }()
 	} else {
 		stageLive = func(stageCtx context.Context) error {
 			_, err := c.continuation.StageAcceptedContinuation(stageCtx, execution)
@@ -232,7 +232,7 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 func checkResumeCapabilities(pending Pending, parkedRuns []run.Run, cmd ResumeCommand) error {
 	root, ok := runByID(parkedRuns, pending.Root().RunID)
 	if !ok {
-		return errors.New("runs: pending interrupt set has no parked root Run")
+		return errors.New("runs: pending interrupt set has no parked root run")
 	}
 	if err := root.CheckResumeCapabilities(cmd.CallerCapabilities); err != nil {
 		return fmt.Errorf("runs: run %q: %w", cmd.RunID, err)

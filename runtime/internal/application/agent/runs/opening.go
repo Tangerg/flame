@@ -155,7 +155,7 @@ type rootStartPreparation struct {
 func (o *Openings) Start(ctx context.Context, cmd StartCommand) (StartResult, error) {
 	if cmd.NewSession != nil {
 		if !cmd.SessionID.IsZero() || cmd.Acceptance == nil {
-			return StartResult{}, fmt.Errorf("%w: new Session opening requires its own target and command identity", ErrInvalidStart)
+			return StartResult{}, fmt.Errorf("%w: new session opening requires its own target and command identity", ErrInvalidStart)
 		}
 	} else if err := cmd.SessionID.Validate(); err != nil {
 		return StartResult{}, fmt.Errorf("%w: %w", ErrInvalidStart, err)

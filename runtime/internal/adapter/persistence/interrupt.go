@@ -44,17 +44,17 @@ func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
 			) LIMIT 1
 		) FROM runs AS root WHERE root.run_id = ?1 AND root.root_run_id = ''`, root.RunID, stored).Scan(&foreign)
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("%w: Pending root Run %q is not a root Run", transcript.ErrIdentityConflict, root.RunID)
+			return fmt.Errorf("%w: pending root run %q is not a root run", transcript.ErrIdentityConflict, root.RunID)
 		}
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect Pending tree: %w", err)
+			return fmt.Errorf("sqlite: inspect pending tree: %w", err)
 		}
 		if foreign.Valid {
-			return fmt.Errorf("%w: Pending continuation %q is not a Run of its tree", transcript.ErrIdentityConflict, foreign.String)
+			return fmt.Errorf("%w: pending continuation %q is not a run of its tree", transcript.ErrIdentityConflict, foreign.String)
 		}
 		_, err = db.ExecContext(ctx, `INSERT INTO interrupts(pending) VALUES (?)`, stored)
 		if isUniqueViolation(err) {
-			return fmt.Errorf("%w: Pending root Run %q or executor root %q is already claimed", transcript.ErrIdentityConflict, root.RunID, root.MemberID)
+			return fmt.Errorf("%w: pending root run %q or executor root %q is already claimed", transcript.ErrIdentityConflict, root.RunID, root.MemberID)
 		}
 		if err != nil {
 			return fmt.Errorf("sqlite: open interrupt: %w", err)
@@ -147,10 +147,10 @@ func optionalPending(row scanRow) (runs.Pending, bool, error) {
 func scanPending(row scanRow) (runs.Pending, error) {
 	var pending runs.Pending
 	if err := row.Scan(pendingSet.Into(&pending), &pending.Version); err != nil {
-		return runs.Pending{}, fmt.Errorf("sqlite: read Pending: %w", err)
+		return runs.Pending{}, fmt.Errorf("sqlite: read pending: %w", err)
 	}
 	if err := pending.Validate(); err != nil {
-		return runs.Pending{}, fmt.Errorf("sqlite: read Pending: %w", err)
+		return runs.Pending{}, fmt.Errorf("sqlite: read pending: %w", err)
 	}
 	return pending, nil
 }

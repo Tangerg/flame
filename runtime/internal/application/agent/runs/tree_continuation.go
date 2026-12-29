@@ -69,17 +69,17 @@ func (t *treeContinuation) continuationMembers() (map[string]identity.RunID, []r
 	members := make([]run.TreeMember, 0, len(t.continuations))
 	for index, member := range t.continuations {
 		if err := member.Validate(); err != nil {
-			return nil, nil, fmt.Errorf("runs: tree continuation Run[%d]: %w", index, err)
+			return nil, nil, fmt.Errorf("runs: tree continuation run[%d]: %w", index, err)
 		}
 		if _, duplicate := runIDs[member.RunID]; duplicate {
-			return nil, nil, fmt.Errorf("runs: tree continuation repeats Run %q", member.RunID)
+			return nil, nil, fmt.Errorf("runs: tree continuation repeats run %q", member.RunID)
 		}
 		if owner, duplicate := memberOwners[member.MemberID]; duplicate {
-			return nil, nil, fmt.Errorf("runs: tree continuation member %q belongs to Runs %q and %q", member.MemberID, owner, member.RunID)
+			return nil, nil, fmt.Errorf("runs: tree continuation member %q belongs to runs %q and %q", member.MemberID, owner, member.RunID)
 		}
 		parked, found := t.runs[member.RunID]
 		if !found {
-			return nil, nil, fmt.Errorf("runs: tree continuation Run %q is not a parked Run", member.RunID)
+			return nil, nil, fmt.Errorf("runs: tree continuation run %q is not a parked run", member.RunID)
 		}
 		runIDs[member.RunID] = struct{}{}
 		memberOwners[member.MemberID] = member.RunID
@@ -94,10 +94,10 @@ func (t *treeContinuation) validate() error {
 	}
 	root, found := t.runs[t.rootRunID]
 	if !found {
-		return errors.New("runs: tree continuation root Run is not parked")
+		return errors.New("runs: tree continuation root run is not parked")
 	}
 	if len(t.continuations) == 0 {
-		return errors.New("runs: tree continuation has no Runs")
+		return errors.New("runs: tree continuation has no runs")
 	}
 
 	memberOwners, members, err := t.continuationMembers()
@@ -112,7 +112,7 @@ func (t *treeContinuation) validate() error {
 	for index, member := range t.continuations {
 		if member.RunID != canonical[index] {
 			return fmt.Errorf(
-				"runs: tree continuation Run[%d] is %q, canonical postorder requires %q",
+				"runs: tree continuation run[%d] is %q, canonical postorder requires %q",
 				index,
 				member.RunID,
 				canonical[index],

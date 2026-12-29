@@ -17,7 +17,7 @@ const (
 	userMessageItemDiscriminator = "user"
 )
 
-var errItemIdentitySequenceExhausted = errors.New("runs: segment Item identity sequence exhausted")
+var errItemIdentitySequenceExhausted = errors.New("runs: segment item identity sequence exhausted")
 
 func derivedItemID(entropy string) identity.ItemID {
 	id, err := identity.NewItem(entropy)
@@ -60,7 +60,7 @@ func (i *segmentItemIdentities) Restore(ids []identity.ItemID) error {
 		}
 		sequence, err := strconv.ParseUint(ordinal, 10, 64)
 		if err != nil || sequence == 0 || strconv.FormatUint(sequence, 10) != ordinal {
-			return errors.New("runs: invalid committed Segment Item identity")
+			return errors.New("runs: invalid committed segment item identity")
 		}
 		highest = max(highest, sequence)
 	}

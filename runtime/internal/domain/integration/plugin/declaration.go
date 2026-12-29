@@ -65,7 +65,7 @@ func (d *Declaration) admit() error {
 		}
 	}
 	if len(d.Skills) > skills.MaxSkillsPerSource {
-		return fmt.Errorf("a package has at most %d Skills", skills.MaxSkillsPerSource)
+		return fmt.Errorf("a package has at most %d skills", skills.MaxSkillsPerSource)
 	}
 	// The views and components refer to contributions whose contracts were
 	// admitted before.

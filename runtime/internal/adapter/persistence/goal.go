@@ -48,7 +48,7 @@ func (g *GoalStore) Get(ctx context.Context, sessionID identity.SessionID) (goal
 		}
 		current, err = goal.CurrentOf(loaded)
 		if err != nil {
-			return fmt.Errorf("sqlite: own Goal: %w", err)
+			return fmt.Errorf("sqlite: own goal: %w", err)
 		}
 		return nil
 	})
@@ -82,7 +82,7 @@ func (g *GoalStore) Save(ctx context.Context, replacement goal.Replacement) (boo
 		expectedIncarnation, committed := expected.IncarnationID()
 		expectedRevision, revisionCommitted := expected.Revision()
 		if !committed || !revisionCommitted {
-			return false, errors.New("sqlite: committed Goal version lost identity")
+			return false, errors.New("sqlite: committed goal version lost identity")
 		}
 		if snapshot.IncarnationID != expectedIncarnation {
 			applied, err := g.recordEnd(ctx, expected, goal.Revised, snapshot.CreatedAt)
@@ -105,7 +105,7 @@ func (g *GoalStore) Save(ctx context.Context, replacement goal.Replacement) (boo
 
 func (g *GoalStore) Clear(ctx context.Context, sessionID identity.SessionID) error {
 	return g.db.write(ctx, func(ctx context.Context) error {
-		if err := validateResource("clear Goal", sessionID); err != nil {
+		if err := validateResource("clear goal", sessionID); err != nil {
 			return err
 		}
 		if _, err := g.db.connection(ctx).ExecContext(ctx, `DELETE FROM goals WHERE session_id = ?`, sessionID); err != nil {
@@ -118,13 +118,13 @@ func (g *GoalStore) Clear(ctx context.Context, sessionID identity.SessionID) err
 
 func (g *GoalStore) ClearIf(ctx context.Context, sessionID identity.SessionID, expected goal.Version, cause goal.EndCause, at time.Time) (bool, error) {
 	return scopedValue(ctx, g.db.write, func(ctx context.Context) (bool, error) {
-		if err := validateResource("clear Goal with version", sessionID); err != nil {
+		if err := validateResource("clear goal with version", sessionID); err != nil {
 			return false, err
 		}
 		incarnationID, committed := expected.IncarnationID()
 		revision, revisionCommitted := expected.Revision()
 		if err := expected.Validate(); err != nil || !committed || !revisionCommitted || expected.SessionID() != sessionID {
-			return false, fmt.Errorf("sqlite: clear Goal with invalid version: %w", errors.Join(err, goal.ErrInvalid))
+			return false, fmt.Errorf("sqlite: clear goal with invalid version: %w", errors.Join(err, goal.ErrInvalid))
 		}
 		applied, err := g.recordEnd(ctx, expected, cause, at)
 		if err != nil || !applied {
@@ -240,7 +240,7 @@ func (g *GoalStore) usage(ctx context.Context, sessionID identity.SessionID, inc
 	args := []any{sessionID, incarnationID.String(), string(run.Finished)}
 	var used goal.Usage
 	if err := g.db.connection(ctx).QueryRowContext(ctx, `SELECT COUNT(*) `+charged, args...).Scan(&used.Runs); err != nil {
-		return goal.Usage{}, fmt.Errorf("sqlite: count goal Runs: %w", err)
+		return goal.Usage{}, fmt.Errorf("sqlite: count goal runs: %w", err)
 	}
 	err := g.db.eachRow(ctx, `WITH roots AS (SELECT root.run_id `+charged+`)
 		SELECT `+callResultColumns+` FROM model_calls AS m WHERE m.run_id IN (

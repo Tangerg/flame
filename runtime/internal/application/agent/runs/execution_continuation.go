@@ -76,7 +76,7 @@ func executionContinuationFromPending(
 	}
 	root, found := byID[pending.Root().RunID]
 	if !found {
-		return ExecutionContinuation{}, fmt.Errorf("runs: waiting root Run %q is not parked", pending.Root().RunID)
+		return ExecutionContinuation{}, fmt.Errorf("runs: waiting root run %q is not parked", pending.Root().RunID)
 	}
 	return NewExecutionContinuation(ExecutionContinuation{
 		Session: sess, ExecutorID: pending.ExecutorID,
@@ -91,7 +91,7 @@ func executionMembersFromPending(pending Pending, runs map[identity.RunID]run.Ru
 	for index, continuation := range pending.Continuations {
 		value, found := runs[continuation.RunID]
 		if !found {
-			return nil, fmt.Errorf("runs: execution member Run %q is not parked", continuation.RunID)
+			return nil, fmt.Errorf("runs: execution member run %q is not parked", continuation.RunID)
 		}
 		members[index] = ExecutionMember{
 			RunID: continuation.RunID, MemberID: continuation.MemberID,
@@ -146,7 +146,7 @@ func (c ExecutionContinuation) Validate() error {
 		return err
 	}
 	if len(c.Members) > 1 && !c.Capabilities.ChildRuns {
-		return errors.New("runs: execution continuation has child members without child-Run capability")
+		return errors.New("runs: execution continuation has child members without child-run capability")
 	}
 	return c.Checkpoint.ValidateOwnership(topology.rootMemberID, c.Session.ID())
 }
@@ -187,7 +187,7 @@ func buildExecutionContinuationTopology(
 			return executionContinuationTopology{}, fmt.Errorf("runs: execution continuation member[%d]: %w", index, err)
 		}
 		if _, duplicate := seenRunIDs[member.RunID]; duplicate {
-			return executionContinuationTopology{}, fmt.Errorf("runs: execution continuation repeats Run %q", member.RunID)
+			return executionContinuationTopology{}, fmt.Errorf("runs: execution continuation repeats run %q", member.RunID)
 		}
 		if _, duplicate := seenMemberIDs[member.MemberID]; duplicate {
 			return executionContinuationTopology{}, fmt.Errorf("runs: execution continuation repeats member %q", member.MemberID)
@@ -197,11 +197,11 @@ func buildExecutionContinuationTopology(
 		lineage := run.Lineage{}
 		if member.RunID != continuation.RootRunID {
 			if member.ParentRunID.IsZero() {
-				return executionContinuationTopology{}, fmt.Errorf("runs: waiting child Run %q has no parent", member.RunID)
+				return executionContinuationTopology{}, fmt.Errorf("runs: waiting child run %q has no parent", member.RunID)
 			}
 			child, err := run.NewLineage(member.SpawnedByItemID, member.ParentRunID, continuation.RootRunID)
 			if err != nil {
-				return executionContinuationTopology{}, fmt.Errorf("runs: waiting child Run %q: %w", member.RunID, err)
+				return executionContinuationTopology{}, fmt.Errorf("runs: waiting child run %q: %w", member.RunID, err)
 			}
 			lineage = child
 		} else {
@@ -226,7 +226,7 @@ func validateExecutionContinuationOrder(members []ExecutionMember, canonicalRunI
 	for index, member := range members {
 		if member.RunID != canonicalRunIDs[index] {
 			return fmt.Errorf(
-				"runs: execution continuation member[%d] is Run %q, canonical postorder requires %q",
+				"runs: execution continuation member[%d] is run %q, canonical postorder requires %q",
 				index, member.RunID, canonicalRunIDs[index],
 			)
 		}

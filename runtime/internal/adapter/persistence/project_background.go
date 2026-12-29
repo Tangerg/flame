@@ -23,7 +23,7 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 			return err
 		}
 		if attached != source.ProjectID.String() {
-			return fmt.Errorf("%w: the captured Project does not own the Run's Session", project.ErrInvalid)
+			return fmt.Errorf("%w: the captured project does not own the run's session", project.ErrInvalid)
 		}
 		policy, active, admitted, err := backgroundAvailability(ctx, db, source.ProjectID, draft.CreatedAt)
 		if err != nil {

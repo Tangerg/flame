@@ -25,7 +25,7 @@ func (a *RunActorAdmission) Admit(ctx context.Context, actor operation.Actor) er
 		return err
 	}
 	if !found {
-		return fmt.Errorf("%w: installed Run actor was withdrawn", plugin.ErrStale)
+		return fmt.Errorf("%w: installed run actor was withdrawn", plugin.ErrStale)
 	}
 	return actor.CheckInstallation(snapshot)
 }

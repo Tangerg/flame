@@ -53,7 +53,7 @@ func validateToolApprovalPrompt(request ToolAuthorizationRequest, prompt runs.Ap
 	}
 	if prompt.CallID != request.CallID || prompt.Tool != request.Tool || prompt.Name != request.Name ||
 		prompt.InputSchema != request.InputSchema || prompt.Arguments != request.Arguments {
-		return errors.New("execution: Tool approval prompt differs from its invocation")
+		return errors.New("execution: tool approval prompt differs from its invocation")
 	}
 	return nil
 }

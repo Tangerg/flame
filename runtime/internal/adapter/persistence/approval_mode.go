@@ -56,7 +56,7 @@ func (s *ModeStore) InPlanMode(ctx context.Context, id identity.SessionID) (bool
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) (held bool, err error) {
 		err = s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id=? AND plan_only)`, id).Scan(&held)
 		if err != nil {
-			return false, fmt.Errorf("sqlite: read session Plan mode: %w", err)
+			return false, fmt.Errorf("sqlite: read session plan mode: %w", err)
 		}
 		return held, nil
 	})
@@ -77,7 +77,7 @@ func (s *ModeStore) SetDefaultMode(ctx context.Context, mode approval.Mode) erro
 // Plan document exists. Preserve its generation across both entry and exit.
 func (s *ModeStore) setPlanMode(ctx context.Context, id identity.SessionID, enabled bool, approved *uint64) (bool, error) {
 	return scopedValue(ctx, s.db.write, func(ctx context.Context) (bool, error) {
-		if err := validateResource("change Session Plan mode", id); err != nil {
+		if err := validateResource("change session plan mode", id); err != nil {
 			return false, err
 		}
 		statement := `UPDATE sessions SET plan_only=?,plan_mode_version=lower(hex(randomblob(16)))
@@ -89,9 +89,9 @@ func (s *ModeStore) setPlanMode(ctx context.Context, id identity.SessionID, enab
 		}
 		result, err := s.db.connection(ctx).ExecContext(ctx, statement, args...)
 		if err != nil {
-			return false, fmt.Errorf("sqlite: change session Plan mode: %w", err)
+			return false, fmt.Errorf("sqlite: change session plan mode: %w", err)
 		}
-		return rowChanged(result, "change session Plan mode")
+		return rowChanged(result, "change session plan mode")
 	})
 }
 

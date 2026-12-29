@@ -164,7 +164,7 @@ func (r *runTreeBuilder) build() (Tree, error) {
 				}
 			}
 		}
-		return Tree{}, fmt.Errorf("%w: tree contains a Run disconnected from root %q", errInvalidTree, r.rootRunID)
+		return Tree{}, fmt.Errorf("%w: tree contains a run disconnected from root %q", errInvalidTree, r.rootRunID)
 	}
 	return r.tree, nil
 }

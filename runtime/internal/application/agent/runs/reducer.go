@@ -67,7 +67,7 @@ func (r *reducer) nextItemID() (identity.ItemID, error) { return r.itemIDs.Next(
 
 func (r *reducer) open(opening segmentOpening) (reduction, error) {
 	if r.cfg.Opened.State() != run.Running {
-		return reduction{}, fmt.Errorf("%w: opening a %s Run", errReducerInvariant, r.cfg.Opened.State())
+		return reduction{}, fmt.Errorf("%w: opening a %s run", errReducerInvariant, r.cfg.Opened.State())
 	}
 	var out reduction
 	var conversation *chat.Message

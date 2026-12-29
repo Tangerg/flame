@@ -108,7 +108,7 @@ func (f *Finalizer) launchLifecycleNotification(ctx context.Context, fin runs.Fi
 			slog.WarnContext(ctx, "segment: lifecycle notification failed", telemetry.RunID(fin.RunID), telemetry.Error(err))
 		}
 	}) {
-		return fmt.Errorf("segment: %s for Run %q was rejected during shutdown", operation, fin.RunID)
+		return fmt.Errorf("segment: %s for run %q was rejected during shutdown", operation, fin.RunID)
 	}
 	return nil
 }

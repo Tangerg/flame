@@ -23,7 +23,7 @@ type CallerRestorer struct {
 
 func NewCallerRestorer(commands *plugins.Commands, tools toolCallers) (*CallerRestorer, error) {
 	if commands == nil || lo.IsNil(tools) {
-		return nil, errors.New("plugin callers: command and Tool routing are required")
+		return nil, errors.New("plugin callers: command and tool routing are required")
 	}
 	return &CallerRestorer{commands: commands, tools: tools}, nil
 }

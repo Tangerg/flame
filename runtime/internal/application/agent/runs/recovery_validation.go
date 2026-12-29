@@ -26,7 +26,7 @@ func parkedTreeLoss(
 		values = append(values, tree.runsByID[runID])
 	}
 	if err := pending.ValidateProjection(values, items); err != nil {
-		return "", false, fmt.Errorf("runs: validate recovery Run tree %q: %w", tree.root.ID(), err)
+		return "", false, fmt.Errorf("runs: validate recovery run tree %q: %w", tree.root.ID(), err)
 	}
 
 	rootContinuation := pending.Root()
@@ -67,7 +67,7 @@ func parkedTreeLoss(
 // The cause can name paths or payload details, so it goes to the operator log
 // rather than the Loss.
 func lostWaitingState(ctx context.Context, tree recoveryRunTree, memberID string, cause error) run.LossReason {
-	slog.WarnContext(ctx, "runs: waiting Run tree is not resumable",
+	slog.WarnContext(ctx, "runs: waiting run tree is not resumable",
 		telemetry.SessionID(tree.root.SessionID()),
 		telemetry.RunID(tree.root.ID()),
 		slog.Any("executor.member.id", memberID),

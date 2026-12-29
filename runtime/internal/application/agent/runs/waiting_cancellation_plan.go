@@ -46,7 +46,7 @@ func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID 
 		return waitingCancellationPlan{}, err
 	}
 	if !found {
-		return waitingCancellationPlan{}, fmt.Errorf("runs: waiting root Run %q has no open interrupt", rootID)
+		return waitingCancellationPlan{}, fmt.Errorf("runs: waiting root run %q has no open interrupt", rootID)
 	}
 	plan, err := partitionWaitingCancellation(target.ID(), values, pending)
 	if err != nil {
@@ -86,7 +86,7 @@ func partitionWaitingCancellation(targetID identity.RunID, values []run.Run, pen
 		if member.RunID == target.Lineage().ParentRunID() && !slices.ContainsFunc(member.DrainedTools, func(tool DrainedTool) bool {
 			return tool.ItemID == target.Lineage().SpawnedByItemID()
 		}) {
-			return waitingCancellationPlan{}, fmt.Errorf("runs: parent Run %q did not retain spawning Item %q", member.RunID, target.Lineage().SpawnedByItemID())
+			return waitingCancellationPlan{}, fmt.Errorf("runs: parent run %q did not retain spawning item %q", member.RunID, target.Lineage().SpawnedByItemID())
 		}
 		partition.survivingContinuations = append(partition.survivingContinuations, member)
 	}

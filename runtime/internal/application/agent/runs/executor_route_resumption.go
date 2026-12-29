@@ -109,24 +109,24 @@ func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executo
 	}
 	member := ExecutorMember{MemberID: continuationState.MemberID}
 	if err := member.Validate(); err != nil {
-		return nil, fmt.Errorf("runs: resumed Run %q member: %w", continuationState.RunID, err)
+		return nil, fmt.Errorf("runs: resumed run %q member: %w", continuationState.RunID, err)
 	}
 	parked, found := r.resumption.Continuation.run(continuationState.RunID)
 	if !found {
-		return nil, fmt.Errorf("runs: resumed Run %q is not parked", continuationState.RunID)
+		return nil, fmt.Errorf("runs: resumed run %q is not parked", continuationState.RunID)
 	}
 	opened := parked
 	var resumed *run.Replacement
 	if !r.spec.restoresSegments() {
 		replacement, err := parked.Replace().Resume(segmentID, r.resumedAt)
 		if err != nil {
-			return nil, fmt.Errorf("runs: resume Run %q: %w", continuationState.RunID, err)
+			return nil, fmt.Errorf("runs: resume run %q: %w", continuationState.RunID, err)
 		}
 		resumed, opened = &replacement, replacement.State()
 	}
 	binding, err := resumeBindingFrom(r.resumption.Continuation, continuationState)
 	if err != nil {
-		return nil, fmt.Errorf("runs: bind tools for Run %q: %w", opened.ID(), err)
+		return nil, fmt.Errorf("runs: bind tools for run %q: %w", opened.ID(), err)
 	}
 	reducer := newReducer(reducerConfig{
 		Opened: opened, Workspace: r.spec.Workspace, Isolated: r.spec.Isolated, Now: r.now,
@@ -142,7 +142,7 @@ func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executo
 			continue
 		}
 		if recovered.Invocation.SegmentID != segmentID {
-			return nil, errors.New("runs: recovered Tool changed its owner")
+			return nil, errors.New("runs: recovered tool changed its owner")
 		}
 		if err := reducer.adoptToolAttempt(recovered.Start, recovered.Invocation); err != nil {
 			return nil, err

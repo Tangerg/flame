@@ -16,7 +16,7 @@ func (c *Cancellations) loadWaitingCancellationItems(ctx context.Context, plan *
 	spawningItemID := plan.target.Lineage().SpawnedByItemID()
 	spawningItem, found := itemsByID[spawningItemID]
 	if !found {
-		return fmt.Errorf("runs: waiting child Run %q spawning Item %q is missing from Pending", plan.target.ID(), spawningItemID)
+		return fmt.Errorf("runs: waiting child run %q spawning item %q is missing from pending", plan.target.ID(), spawningItemID)
 	}
 	if err := validateWaitingCancellationSpawningItem(*plan, spawningItem); err != nil {
 		return err
@@ -51,10 +51,10 @@ func pendingItems(ctx context.Context, items ItemProjection, pending Pending) (m
 	for _, itemID := range pendingItemIDs(pending) {
 		item, found, err := items.Item(ctx, itemID)
 		if err != nil {
-			return nil, fmt.Errorf("runs: read waiting Item %q: %w", itemID, err)
+			return nil, fmt.Errorf("runs: read waiting item %q: %w", itemID, err)
 		}
 		if !found {
-			return nil, fmt.Errorf("runs: waiting Item %q is missing", itemID)
+			return nil, fmt.Errorf("runs: waiting item %q is missing", itemID)
 		}
 		itemsByID[itemID] = item
 	}
@@ -63,29 +63,29 @@ func pendingItems(ctx context.Context, items ItemProjection, pending Pending) (m
 
 func validateWaitingCancellationSpawningItem(plan waitingCancellationPlan, item transcript.Item) error {
 	if err := item.ValidateSpawns(plan.root.SessionID(), plan.target.Lineage().ParentRunID()); err != nil {
-		return fmt.Errorf("runs: waiting child Run %q: %w", plan.target.ID(), err)
+		return fmt.Errorf("runs: waiting child run %q: %w", plan.target.ID(), err)
 	}
 	switch {
 	case item.ID() != plan.target.Lineage().SpawnedByItemID():
 		return fmt.Errorf(
-			"runs: waiting child Run %q resolved spawning Item %q, want %q",
+			"runs: waiting child run %q resolved spawning item %q, want %q",
 			plan.target.ID(),
 			item.ID(),
 			plan.target.Lineage().SpawnedByItemID(),
 		)
 	case item.Status() != transcript.ItemRunning:
 		return fmt.Errorf(
-			"runs: spawning Item %q is in status %s, want running",
+			"runs: spawning item %q is in status %s, want running",
 			item.ID(),
 			item.Status(),
 		)
 	}
 	call, present := item.ToolCall()
 	if !present {
-		return fmt.Errorf("runs: spawning Item %q has no tool invocation", item.ID())
+		return fmt.Errorf("runs: spawning item %q has no tool invocation", item.ID())
 	}
 	if call.Failure != nil {
-		return fmt.Errorf("runs: spawning Item %q already carries a failure", item.ID())
+		return fmt.Errorf("runs: spawning item %q already carries a failure", item.ID())
 	}
 	return nil
 }

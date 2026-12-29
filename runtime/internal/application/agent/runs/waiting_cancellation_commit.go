@@ -130,7 +130,7 @@ func (w WaitingSubtreeCancellationCommit) Validate() error {
 	}
 	if c.partition.staysWaiting() {
 		if c.Resume != nil || len(c.OpeningEvents) != 0 {
-			return errors.New("runs: cancellation with surviving input requests cannot open Segments")
+			return errors.New("runs: cancellation with surviving input requests cannot open segments")
 		}
 		return nil
 	}
@@ -138,14 +138,14 @@ func (w WaitingSubtreeCancellationCommit) Validate() error {
 		return errors.New("runs: cancellation of the last input request requires a resumed tree")
 	}
 	if err := c.Resume.ValidateForTree(c.partition.root.SessionID(), c.partition.root.ID()); err != nil {
-		return fmt.Errorf("runs: waiting cancellation Resume: %w", err)
+		return fmt.Errorf("runs: waiting cancellation resume: %w", err)
 	}
 	if len(c.Resume.Runs) != len(c.partition.survivingContinuations) {
-		return errors.New("runs: resumed cancellation must cover all surviving Runs")
+		return errors.New("runs: resumed cancellation must cover all surviving runs")
 	}
 	for index, member := range c.partition.survivingContinuations {
 		if c.Resume.Runs[index].State().ID() != member.RunID {
-			return fmt.Errorf("runs: cancellation resume[%d] must open surviving Run %q", index, member.RunID)
+			return fmt.Errorf("runs: cancellation resume[%d] must open surviving run %q", index, member.RunID)
 		}
 	}
 	return validation.validateOpeningEvents()
@@ -155,14 +155,14 @@ func (w *waitingCancellationValidation) validateTerminalRuns() error {
 	c := w.commit
 	if len(c.TerminalRuns) != len(c.partition.targetSubtree) {
 		return fmt.Errorf(
-			"runs: waiting cancellation has %d terminal Runs, target subtree requires %d",
+			"runs: waiting cancellation has %d terminal runs, target subtree requires %d",
 			len(c.TerminalRuns),
 			len(c.partition.targetSubtree),
 		)
 	}
 	for index, replacement := range c.TerminalRuns {
 		if err := replacement.Validate(); err != nil {
-			return fmt.Errorf("runs: waiting cancellation Run[%d]: %w", index, err)
+			return fmt.Errorf("runs: waiting cancellation run[%d]: %w", index, err)
 		}
 		expected := replacement.Expected()
 		canceled := replacement.State()
@@ -170,13 +170,13 @@ func (w *waitingCancellationValidation) validateTerminalRuns() error {
 		expectedRunID := parked.ID()
 		switch {
 		case canceled.ID() != expectedRunID:
-			return fmt.Errorf("runs: waiting cancellation Run[%d] is %q, want %q", index, canceled.ID(), expectedRunID)
+			return fmt.Errorf("runs: waiting cancellation run[%d] is %q, want %q", index, canceled.ID(), expectedRunID)
 		case canceled.SessionID() != c.partition.root.SessionID():
-			return fmt.Errorf("runs: waiting cancellation Run[%d] Session mismatch", index)
+			return fmt.Errorf("runs: waiting cancellation run[%d] session mismatch", index)
 		case !expected.Equal(parked):
-			return fmt.Errorf("runs: waiting cancellation Run[%d] does not replace its parked Run", index)
+			return fmt.Errorf("runs: waiting cancellation run[%d] does not replace its parked run", index)
 		case !canceled.Canceled():
-			return fmt.Errorf("runs: waiting cancellation Run[%d] is not canceled", index)
+			return fmt.Errorf("runs: waiting cancellation run[%d] is not canceled", index)
 		}
 		w.finishedAtByRunID[canceled.ID()] = canceled.FinishedAt()
 	}
@@ -207,7 +207,7 @@ func (w *waitingCancellationValidation) canceledItemOwners() (map[identity.ItemI
 		}
 		for _, drained := range continuation.DrainedTools {
 			if _, duplicate := owners[drained.ItemID]; duplicate {
-				return nil, fmt.Errorf("runs: waiting cancellation Tool Item %q has multiple terminal roles", drained.ItemID)
+				return nil, fmt.Errorf("runs: waiting cancellation tool item %q has multiple terminal roles", drained.ItemID)
 			}
 			owners[drained.ItemID] = canceledItemOwner{continuation.RunID, transcript.ToolCall}
 		}
@@ -222,7 +222,7 @@ func (w *waitingCancellationValidation) validateTerminalItems() error {
 		return err
 	}
 	if len(c.TerminalItems) != len(expectedByItemID) {
-		return fmt.Errorf("runs: waiting cancellation has %d terminal Items, want %d", len(c.TerminalItems), len(expectedByItemID))
+		return fmt.Errorf("runs: waiting cancellation has %d terminal items, want %d", len(c.TerminalItems), len(expectedByItemID))
 	}
 	seen := make(map[identity.ItemID]struct{}, len(c.TerminalItems))
 	for index, replacement := range c.TerminalItems {
@@ -230,22 +230,22 @@ func (w *waitingCancellationValidation) validateTerminalItems() error {
 		owner, expected := expectedByItemID[expectedItem.ID()]
 		if !expected || expectedItem.SessionID() != c.partition.root.SessionID() ||
 			expectedItem.RunID() != owner.runID || expectedItem.Kind() != owner.kind {
-			return fmt.Errorf("runs: waiting cancellation terminal Item[%d] is outside the canceled subtree", index)
+			return fmt.Errorf("runs: waiting cancellation terminal item[%d] is outside the canceled subtree", index)
 		}
 		if _, duplicate := seen[expectedItem.ID()]; duplicate {
-			return fmt.Errorf("runs: waiting cancellation repeats terminal Item %q", expectedItem.ID())
+			return fmt.Errorf("runs: waiting cancellation repeats terminal item %q", expectedItem.ID())
 		}
 		seen[expectedItem.ID()] = struct{}{}
 		finishedAt := w.finishedAtByRunID[owner.runID]
 		if owner.kind == transcript.QuestionItem {
 			decision := replacement.State().Decision()
 			if !replacement.WithdrawsQuestion() || decision.By != transcript.ResolutionOwnerCancel || !decision.At.Equal(finishedAt) {
-				return fmt.Errorf("runs: question %q was not withdrawn with its Run", expectedItem.ID())
+				return fmt.Errorf("runs: question %q was not withdrawn with its run", expectedItem.ID())
 			}
 			continue
 		}
 		if err := validateAbandonedToolReplacement(replacement, finishedAt); err != nil {
-			return fmt.Errorf("runs: waiting cancellation terminal Item %q: %w", expectedItem.ID(), err)
+			return fmt.Errorf("runs: waiting cancellation terminal item %q: %w", expectedItem.ID(), err)
 		}
 	}
 	return nil
@@ -255,13 +255,13 @@ func validateAbandonedToolReplacement(replacement transcript.Replacement, finish
 	state := replacement.State()
 	call, present := state.ToolCall()
 	if !present || replacement.Expected().Status() != transcript.ItemRunning {
-		return errors.New("tool Item is not a running ToolCall")
+		return errors.New("tool item is not a running tool call")
 	}
 	if state.Status() != transcript.ItemIncomplete || call.Failure == nil {
 		return errors.New("tool replacement is not abandoned")
 	}
 	if !call.FinishedAt.Equal(finishedAt) {
-		return errors.New("tool replacement finishes at another time than its Run")
+		return errors.New("tool replacement finishes at another time than its run")
 	}
 	return nil
 }
@@ -282,7 +282,7 @@ func (w *waitingCancellationValidation) validateOpeningEvents() error {
 			return fmt.Errorf("runs: waiting cancellation opening event[%d] is not item-only", index)
 		}
 		if _, exists := c.partition.survivingRuns[event.RunID]; !exists {
-			return fmt.Errorf("runs: waiting cancellation opening event[%d] names removed Run %q", index, event.RunID)
+			return fmt.Errorf("runs: waiting cancellation opening event[%d] names removed run %q", index, event.RunID)
 		}
 	}
 	return nil

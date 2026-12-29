@@ -11,7 +11,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/sqljson"
 )
 
-var errChildRunStartReservationConflict = errors.New("sqlite: child Run start reservation conflict")
+var errChildRunStartReservationConflict = errors.New("sqlite: child run start reservation conflict")
 
 var childRunReservation = sqljson.New[runs.ChildRunStartReservation]("reservation")
 
@@ -40,7 +40,7 @@ func (c *ChildRunStartReservationStore) Reserve(ctx context.Context, reservation
 	return c.db.write(ctx, func(ctx context.Context) error {
 		if _, err := c.db.connection(ctx).ExecContext(ctx, `INSERT INTO child_run_start_reservations(reservation) VALUES (?)
 			ON CONFLICT(member_id) DO NOTHING`, childRunReservation.Of(reservation)); err != nil {
-			return fmt.Errorf("sqlite: reserve child Run start: %w", err)
+			return fmt.Errorf("sqlite: reserve child run start: %w", err)
 		}
 		_, _, err := c.outcome(ctx, reservation)
 		return err
@@ -65,7 +65,7 @@ func (c *ChildRunStartReservationStore) Conclude(ctx context.Context, reservatio
 		}
 		if _, err := c.db.connection(ctx).ExecContext(ctx, `UPDATE child_run_start_reservations SET outcome = ? WHERE member_id = ?`,
 			outcome, reservation.Member.MemberID); err != nil {
-			return false, fmt.Errorf("sqlite: conclude child Run start reservation: %w", err)
+			return false, fmt.Errorf("sqlite: conclude child run start reservation: %w", err)
 		}
 		return true, nil
 	})
@@ -73,11 +73,11 @@ func (c *ChildRunStartReservationStore) Conclude(ctx context.Context, reservatio
 
 func (c *ChildRunStartReservationStore) DeleteSession(ctx context.Context, sessionID identity.SessionID) error {
 	return c.db.write(ctx, func(ctx context.Context) error {
-		if err := validateResource("delete child Run start reservations", sessionID); err != nil {
+		if err := validateResource("delete child run start reservations", sessionID); err != nil {
 			return err
 		}
 		if _, err := c.db.connection(ctx).ExecContext(ctx, `DELETE FROM child_run_start_reservations WHERE session_id = ?`, sessionID); err != nil {
-			return fmt.Errorf("sqlite: delete Session child Run start reservations: %w", err)
+			return fmt.Errorf("sqlite: delete session child run start reservations: %w", err)
 		}
 		return nil
 	})
@@ -95,7 +95,7 @@ func (c *ChildRunStartReservationStore) outcome(ctx context.Context, reservation
 			return "", false, nil
 		}
 		if err != nil {
-			return "", false, fmt.Errorf("sqlite: read child Run start reservation: %w", err)
+			return "", false, fmt.Errorf("sqlite: read child run start reservation: %w", err)
 		}
 		if !same {
 			return "", false, errChildRunStartReservationConflict

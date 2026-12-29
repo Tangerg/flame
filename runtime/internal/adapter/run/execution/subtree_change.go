@@ -104,14 +104,14 @@ func (i *interactionSession) settleWaitingSubtree(ctx context.Context, control s
 	// A restart repeats the request: the target keeps the termination it first got.
 	err := target.Cancel(runExecutionContext(ctx, i.start), control)
 	if err != nil && !errors.Is(err, scoperun.ErrProcessFinished) {
-		return fmt.Errorf("execution: cancel waiting Interaction subtree: %w", err)
+		return fmt.Errorf("execution: cancel waiting interaction subtree: %w", err)
 	}
 	result, err := i.awaitExit(ctx, target)
 	if err != nil {
-		return fmt.Errorf("execution: join canceled Interaction subtree: %w", err)
+		return fmt.Errorf("execution: join canceled interaction subtree: %w", err)
 	}
 	if cause := result.Termination().Cause(); cause != scoperun.TerminationCauseHostCancellation {
-		return fmt.Errorf("execution: waiting Interaction subtree %s finished with cause %s", control.Target, cause)
+		return fmt.Errorf("execution: waiting interaction subtree %s finished with cause %s", control.Target, cause)
 	}
 	return nil
 }

@@ -147,7 +147,7 @@ func (w *WorkingContextComposer) beforeToolUse(
 ) (toolHookDecision, error) {
 	bound, err := w.config.Hooks.For(ctx, input.Workspace)
 	if err != nil {
-		return toolHookDecision{}, fmt.Errorf("execution: resolve pre-Tool hooks: %w", err)
+		return toolHookDecision{}, fmt.Errorf("execution: resolve pre-tool hooks: %w", err)
 	}
 	decision, err := bound.Run(ctx, input.Directory(), hook.Input{
 		Event:     hook.PreToolUse,
@@ -181,7 +181,7 @@ func (w *WorkingContextComposer) afterToolUse(
 ) error {
 	bound, err := w.config.Hooks.For(ctx, input.Workspace)
 	if err != nil {
-		return fmt.Errorf("execution: resolve post-Tool hooks: %w", err)
+		return fmt.Errorf("execution: resolve post-tool hooks: %w", err)
 	}
 	_, err = bound.Run(ctx, input.Directory(), hook.Input{
 		Event:     hook.PostToolUse,
