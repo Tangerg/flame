@@ -6,7 +6,12 @@ import {
   useA2uiSurface,
   type ReactCatalogComponent,
 } from "@a2ui/react";
-import { type ComponentApi, type ResolvedChildRef } from "@a2ui/web_core";
+import {
+  Catalog,
+  type ComponentApi,
+  type ResolvedChildRef,
+} from "@a2ui/web_core";
+import projection from "./catalog.generated.json" with { type: "json" };
 import { operationResultPath } from "../contracts/surfaceData";
 import {
   ArrowLeft,
@@ -44,13 +49,15 @@ import {
   Separator,
 } from "@flame/ui";
 import {
+  A2UI_VERSION,
+  CATALOG_ID,
   catalogFunctions,
-  createCatalog,
   fieldValueSchemas,
   trustedComponentApis,
   type Pending,
 } from "../contracts/catalog";
 import { bindFields } from "../contracts/form";
+import { genuiTiming } from "../contracts/timing";
 import { text, useDisplay, usePreference, type Renderers } from "./display";
 import { PendingView, ReadingBoundary } from "./presentation";
 import { controls } from "./controls";
@@ -197,8 +204,50 @@ function createReactComponents<
   return implementations;
 }
 
-export function displayCatalog(locale: string) {
-  return createCatalog(components, catalogFunctions(locale));
+// The SDK walks every schema for both child slots and the Express document.
+// Only function implementations vary by locale. Decode the generated
+// document once per installed module and give each SDK caller a fresh copy.
+const documentTiming = genuiTiming();
+const serializedCatalog = await new Response(
+  new Blob([
+    Uint8Array.from(atob(projection.deflatedDocument), (c) => c.charCodeAt(0)),
+  ])
+    .stream()
+    .pipeThrough(new DecompressionStream("deflate")),
+).text();
+documentTiming?.("document");
+
+const childReferences: Catalog<ReactCatalogComponent>["componentRefMap"] =
+  Object.fromEntries(
+    Object.entries(projection.children).map(
+      ([type, { singleRefs, listRefs, nestedRefs }]) => [
+        type,
+        {
+          singleRefs: new Set<string>(singleRefs),
+          listRefs: new Set<string>(listRefs),
+          nestedRefs: Object.fromEntries(
+            Object.entries<string[]>(nestedRefs).map(([name, refs]) => [
+              name,
+              new Set(refs),
+            ]),
+          ),
+        },
+      ],
+    ),
+  );
+
+export class DisplayCatalog extends Catalog<ReactCatalogComponent> {
+  constructor(locale: string) {
+    super(CATALOG_ID, A2UI_VERSION, components, catalogFunctions(locale));
+  }
+
+  override toJson(): Record<string, unknown> {
+    return JSON.parse(serializedCatalog);
+  }
+
+  override get componentRefMap() {
+    return childReferences;
+  }
 }
 
 const components = createReactComponents(trustedComponentApis, {

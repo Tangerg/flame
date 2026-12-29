@@ -32,6 +32,7 @@ import { actionPattern } from "./operations.ts";
 import { diagramSchema } from "./diagram.ts";
 import { sliderHandle } from "./slider.ts";
 import { fieldPath } from "./surfaceData.ts";
+import { genuiTiming } from "./timing.ts";
 
 export const CATALOG_ID = "https://flame.app/a2ui/catalog/v12";
 export const A2UI_VERSION = SpecVersion.V1_0;
@@ -484,10 +485,11 @@ export function catalogFunctions(locale?: string) {
     ...localActions,
   ];
 }
-export function createCatalog<T extends ComponentApi>(
-  components: readonly T[],
-  includedFunctions = catalogFunctions(),
-) {
-  return new Catalog(CATALOG_ID, A2UI_VERSION, components, includedFunctions);
-}
-export const catalog = createCatalog(Object.values(trustedComponentApis));
+const catalogTiming = genuiTiming();
+export const catalog = new Catalog(
+  CATALOG_ID,
+  A2UI_VERSION,
+  Object.values(trustedComponentApis),
+  catalogFunctions(),
+);
+catalogTiming?.("catalog");

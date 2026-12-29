@@ -1,12 +1,15 @@
 # Collect and validate input
 
-Put each check on its field once. The button's `?areComponentsValid`
-automatically disables submission until those fields are valid. Omit
-`disabled`. Use `?length` only for explicit length limits. It checks a
-bound and returns a validation result. Never use it to count characters.
-Use `_` for an omitted bound. For a followup list the fields directly in
-the context map. Close the map before `userMessage=`. The reader reviews
-both before sending. Use `resetDraft()` for a local reset.
+Keep only the requested fields and constraints. For a single note the
+whole form can be the note and one button. Put each check on its
+field once. Separate checks with commas like any other arguments.
+The button's `?areComponentsValid` disables submission until those fields
+are valid. Omit `disabled`. Use `?length` only for explicit length limits.
+Supply at least one bound. Use `_` to skip the other. The result is a
+validation, never a character count. For a followup list the fields
+directly in the context map. Close the map before
+`userMessage=`. The reader reviews both before sending. Use `resetDraft()`
+for a local reset.
 
 ```a2ui render
 root = Column([note, send])
@@ -15,19 +18,22 @@ note = TextField("Feedback", $/draft/note, ?length($/draft/note,8,_,"Enter at le
 send = Button(Text("Send feedback"), variant="primary", action=Event("followup", {note:$/draft/note}, userMessage="Discuss my feedback"), ?areComponentsValid(["note"],"Check your feedback."))
 ```
 
-A button checks all and only the inputs it needs, by ID in the same scope.
-Hidden fields still count. Never use group checks inside a field.
+For `?areComponentsValid` copy each control ID from the left of `=`.
+The switch below has ID `"express"` and stores its value at `$/draft/rush`.
+List exactly the inputs the button needs in its scope, including hidden
+ones. Never use group checks inside a field.
 
-For a quote, adapt this pattern to the requested inputs and price rule.
-Write the first field and the total before notes and actions. Let the
-reader review the actual choices. Send only on explicit request. A local
-form needs no submit button. Use the actions page for installed commands.
+Start quotes with the first control and the full amount. Initialize every
+price condition before computing it. Add notes and review last. Local
+validation and reset need no other tools. Sending choices to chat uses
+the built-in followup below and needs no operation discovery. Include
+it only on request. Use the actions page for external services.
 
 ```a2ui render
 root = Column([quantity, total, express, message, review, actions])
 $/draft/copies = 1
-$/draft/rush = false
 quantity = NumberField("Copies",$/draft/copies,1,50)
+$/draft/rush = false
 amount = add(multiply($/draft/copies,2),select($/draft/rush,4,0))
 total = Metric("Print cost",amount,"credits")
 express = Switch("Rush order (+4 credits)",$/draft/rush)
@@ -48,7 +54,9 @@ entry use TextField with `variant="number"` and a string. For DateTimeInput
 pass both date and time flags with at least one true. Use local ISO values.
 
 ```a2ui render
-root = Column([mode, deadline, reminder])
+root = Column([contact, mode, deadline, reminder])
+$/draft/email = ""
+contact = TextField("Contact email",$/draft/email,?required($/draft/email,"Enter an email."),?email($/draft/email,"Check the address."))
 $/draft/mode = ["video"]
 $/draft/remind = true
 $/draft/date = "2027-03-02"

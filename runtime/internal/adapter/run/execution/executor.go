@@ -55,7 +55,6 @@ type InteractionExecutorConfig struct {
 	BuildID                string
 	ChatResolver           InteractionChatResolver
 	CallComposition        interactionCallComposition
-	DeltaBufferCapacity    *int
 	ToolResolver           interactionToolResolver
 	ToolAuthorizer         interactionToolAuthorizer
 	Compactor              *compaction.Compactor
@@ -66,7 +65,7 @@ type InteractionExecutorConfig struct {
 type InteractionExecutor struct {
 	lifetime context.Context
 	config   InteractionExecutorConfig
-	policy   interactionExecutionPolicy
+	offload  toolResultOffloadPolicy
 	buildID  runs.BuildID
 
 	sessions     interactionSessions
@@ -94,7 +93,7 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 	if err != nil {
 		return nil, fmt.Errorf("execution: interaction %w", err)
 	}
-	policy, err := newInteractionExecutionPolicy(config)
+	offload, err := newToolResultOffloadPolicy(config.ToolResultOffloadBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +101,7 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 	config.Lifetime = nil
 	config.BuildID = ""
 	return &InteractionExecutor{
-		lifetime: lifetime, config: config, policy: policy,
+		lifetime: lifetime, config: config, offload: offload,
 		buildID:  buildID,
 		sessions: newInteractionSessions(),
 	}, nil

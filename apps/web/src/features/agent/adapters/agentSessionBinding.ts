@@ -140,6 +140,8 @@ export function bindAgentSession(
     // WebKit can suspend animation frames for an occluded window while
     // network events keep arriving. Batch bursts without waiting for paint.
     const previewInterval = 1000 / 60;
+    const trace = performance.getEntriesByName("flame.session", "mark").length > 0;
+    let received: number | undefined;
     let due = 0;
     let pending: ReturnType<typeof setTimeout> | undefined;
     const publishPreviews = () => {
@@ -148,9 +150,16 @@ export function bindAgentSession(
       if (signal.aborted) return;
       const entry = store().sessions[sessionId];
       if (!entry) return;
+      const start = trace ? performance.now() : undefined;
       previews.prune(entry.view);
       due = performance.now() + previewInterval;
       store().setPreviews(sessionId, previews.snapshot());
+      if (received !== undefined && start !== undefined) {
+        const end = performance.now();
+        performance.measure("flame.session.batch", { start: received, end: start });
+        performance.measure("flame.session.preview", { start, end });
+        received = undefined;
+      }
     };
     // A watch first repeats what is already written. It replaces the last one's text as a whole.
     const schedulePreview = () => {
@@ -194,7 +203,10 @@ export function bindAgentSession(
             else clear();
           } else {
             recordSessionEvent("preview");
-            if (previews.append(event.preview)) schedulePreview();
+            if (previews.append(event.preview)) {
+              if (trace) received ??= performance.now();
+              schedulePreview();
+            }
           }
         }
         if (!signal.aborted) throw new RpcConnectionError("session observation ended unexpectedly");

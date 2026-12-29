@@ -4,6 +4,7 @@ import {
   DataModel,
   STRICT_VALIDATION,
   MessageProcessor,
+  type Catalog,
   type ComponentContext,
   type SurfaceModel,
 } from "@a2ui/web_core";
@@ -12,7 +13,6 @@ import { equalJSON, isJSONObject } from "@frame/sdk/json";
 import { A2UI_VERSION, CATALOG_ID } from "../contracts/catalog";
 import { OPERATION_RESULTS_PATH } from "../contracts/surfaceData";
 import type { ViewPreferences } from "./display";
-import { displayCatalog } from "./renderingCatalog";
 import { hasDraftEdits, sealDraft } from "../contracts/form";
 import {
   type DraftRow,
@@ -94,7 +94,8 @@ export class ExpressSurface {
   preferences: ViewPreferences = new Map();
   readonly #processor: MessageProcessor<ReactCatalogComponent>;
   readonly #renderer: RendererState;
-  #block?: ExpressBlock = new ExpressBlock();
+  readonly #catalog: Catalog<ReactCatalogComponent>;
+  #block?: ExpressBlock;
   #text = "";
   #through = 0;
   #writers = new Map<string, Writer>();
@@ -102,9 +103,11 @@ export class ExpressSurface {
   #bindings?: SurfaceBindings;
   #saved?: BlockEdits;
 
-  constructor(locale: string) {
+  constructor(catalog: Catalog<ReactCatalogComponent>) {
+    this.#catalog = catalog;
+    this.#block = new ExpressBlock(catalog);
     this.#processor = new MessageProcessor<ReactCatalogComponent>(
-      [displayCatalog(locale)],
+      [catalog],
       undefined,
       { version: A2UI_VERSION, validationConfig: STRICT_VALIDATION },
     );
@@ -231,7 +234,7 @@ export class ExpressSurface {
     // this fence may be displayed after interruption, with no write authority.
     const prefix = text.slice(0, this.#through);
     let restored = false;
-    new ExpressBlock().update(
+    new ExpressBlock(this.#catalog).update(
       prefix,
       false,
       (source, through, bindings) => {

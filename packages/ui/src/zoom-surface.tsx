@@ -12,7 +12,20 @@ import { selectionDurationMs } from "./selection-motion";
 import { color, space, type as typeStep } from "./tokens.stylex";
 import { Tooltip } from "./tooltip";
 import { Icon } from "./font-scale";
-import type { ImageSource, ImageViewportLabels } from "./image-viewport";
+
+export interface ImageSource {
+  readonly src: string;
+  readonly alt: string;
+  readonly title?: string;
+  readonly width?: number;
+  readonly height?: number;
+}
+export interface ImageViewportLabels {
+  zoomIn: string;
+  zoomOut: string;
+  fit: string;
+  actualSize: string;
+}
 
 const styles = stylex.create({
   pan: { cursor: { default: "grab", ":active": "grabbing" } },
