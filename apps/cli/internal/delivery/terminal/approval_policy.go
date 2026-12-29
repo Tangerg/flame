@@ -280,7 +280,7 @@ func (a *app) enterPlan(description string) error {
 		return err
 	}
 	description = strings.TrimSpace(description)
-	request := protocol.SetPlanModeRequest{SessionID: a.lifecycle.state.Info.ID, Version: a.screens.approvals.current.session.Version, Enabled: true}
+	request := protocol.SetPlanModeRequest{SessionID: a.session.Info.ID, Version: a.screens.approvals.current.session.Version, Enabled: true}
 	return a.screens.approvals.setPlanMode(request, func() {
 		current, err := a.composer.message()
 		if err != nil || !current.Equal(draft) {

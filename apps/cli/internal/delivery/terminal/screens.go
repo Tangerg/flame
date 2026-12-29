@@ -33,7 +33,7 @@ type screens struct {
 func (a *app) screenHost() screenHost {
 	return screenHost{
 		tasks: a.tasks, reader: a.reader, notices: a.sessions,
-		confirm: a.confirm.ask, session: &a.lifecycle.state,
+		confirm: a.confirm.ask, session: a.session,
 		stack: a.stack, theme: a.transcript.theme,
 		clipboard: a.loop.Clipboard(),
 	}

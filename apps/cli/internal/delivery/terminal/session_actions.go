@@ -16,7 +16,7 @@ import (
 
 func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 	if strings.TrimSpace(argument) == "retry" {
-		pending, ok := l.workbench.PendingRollback(l.state.Info.ID)
+		pending, ok := l.workbench.PendingRollback(l.session.Info.ID)
 		if !ok {
 			return errors.New("no unconfirmed rollback for this session")
 		}
@@ -35,7 +35,7 @@ func (l *sessionLifecycle) prepareSessionRollback(argument string) error {
 		}
 	}
 	boundary := cmp.Or(shortIdentity(through), "the start of the session")
-	return l.reviewRollback("Go back to "+boundary+"?", l.state.Info.Key(), through, scope)
+	return l.reviewRollback("Go back to "+boundary+"?", l.session.Info.Key(), through, scope)
 }
 
 // reviewRollback offers each scope with the preview Runtime will check, so what
@@ -153,8 +153,8 @@ func (l *sessionLifecycle) rollBackSession(text wording, carryOut func(context.C
 		case err != nil:
 			warnFailed(l.status, text.do, err)
 		default:
-			l.state.change.receipt = &sessionChangeReceipt{title: l.state.Info.Title, action: "rolled back the session", evident: true}
-			l.openSession(l.state.Info.ID, "opening the rolled back session")
+			l.session.change.receipt = &sessionChangeReceipt{title: l.session.Info.Title, action: "rolled back the session", evident: true}
+			l.openSession(l.session.Info.ID, "opening the rolled back session")
 			return
 		}
 		l.finishSessionChange()

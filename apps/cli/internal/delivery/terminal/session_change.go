@@ -67,7 +67,7 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, kind sessi
 			return
 		}
 		receipt := &sessionChangeReceipt{title: committed.Title, action: text.done, evident: text.evident}
-		l.state.change.receipt = receipt
+		l.session.change.receipt = receipt
 		l.openSession(committed.ID, receipt.summary()+" · opening")
 	})
 }
@@ -76,7 +76,7 @@ func (l *sessionLifecycle) runSessionMutation(text sessionChangeText, kind sessi
 // Then it follows the destination, independent of the task that opened it.
 func (l *sessionLifecycle) openSession(id, doing string) {
 	ctx, stop := context.WithCancel(l.tasks.operations.ctx)
-	l.state.change.stopOpening = stop
+	l.session.change.stopOpening = stop
 	read := retry.UntilReached(func(ctx context.Context) (openedSession, error) {
 		return openTerminalSession(ctx, l.runtime, l.workbench, id, "")
 	})
@@ -88,7 +88,7 @@ func (l *sessionLifecycle) openSession(id, doing string) {
 		}
 		if err != nil {
 			stop()
-			if receipt := l.state.change.receipt; receipt != nil {
+			if receipt := l.session.change.receipt; receipt != nil {
 				l.status.warn(receipt.summary() + " · could not open it: " + err.Error())
 			} else {
 				warnFailed(l.status, "open the session", err)
@@ -147,12 +147,12 @@ func (l *sessionLifecycle) beginSessionChange(action string, kind sessionChangeK
 	// Only user edits may move to the destination. A returned instruction
 	// belongs to the source, even if it arrives while the draft is empty.
 	l.tasks.operations.Cancel(steerReadOperation)
-	l.state.change = &sessionChange{baseline: baseline}
+	l.session.change = &sessionChange{baseline: baseline}
 	return true
 }
 
 func (l *sessionLifecycle) finishSessionChange() {
-	l.state.change = nil
+	l.session.change = nil
 	l.steering.follow()
 }
 
@@ -198,10 +198,10 @@ func (l *sessionLifecycle) cancelSessionChange() bool {
 	if !l.tasks.operations.Cancel(sessionChangeOperation) {
 		return false
 	}
-	if stop := l.state.change.stopOpening; stop != nil {
+	if stop := l.session.change.stopOpening; stop != nil {
 		stop()
 	}
-	if receipt := l.state.change.receipt; receipt == nil {
+	if receipt := l.session.change.receipt; receipt == nil {
 		l.status.tell("stopped waiting for the session change")
 	} else {
 		l.status.tell(receipt.summary() + " · not opened")

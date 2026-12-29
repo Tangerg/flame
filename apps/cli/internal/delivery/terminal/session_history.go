@@ -10,7 +10,7 @@ import (
 // The live window may have retired finished blocks that the view still holds.
 // Reveal those before asking the Runtime for another page.
 func (a *app) loadEarlier() {
-	state := &a.lifecycle.state
+	state := a.session
 	if state.cleared || state.starting {
 		return
 	}

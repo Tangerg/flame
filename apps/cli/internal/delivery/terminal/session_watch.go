@@ -20,7 +20,7 @@ func (l *sessionLifecycle) watchSession(observed conversation.Observation, stop 
 		defer disconnect()
 		watch.Reconnecting = func() {
 			_ = l.tasks.deliver(ctx, func() {
-				if l.tasks.operations.Current(lease) && l.state.running() && !l.runs.stopUnconfirmed() {
+				if l.tasks.operations.Current(lease) && l.session.running() && !l.runs.stopUnconfirmed() {
 					l.status.active("reconnecting")
 				}
 			})
@@ -45,10 +45,10 @@ func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *opera
 			var update conversation.SessionUpdate
 			if failure == nil {
 				l.status.reached()
-				update, failure = event.Resolve(l.state.View)
+				update, failure = event.Resolve(l.session.View)
 			}
 			missing := errors.Is(failure, conversation.ErrNotFound)
-			replace := update.Snapshot != nil && l.state.replacedBy(*update.Snapshot)
+			replace := update.Snapshot != nil && l.session.replacedBy(*update.Snapshot)
 			if missing || replace {
 				pending = l.tasks.operations.pending(sessionChangeOperation)
 				if pending != nil {
@@ -85,27 +85,27 @@ func (l *sessionLifecycle) deliverSessionEvent(ctx context.Context, lease *opera
 func (l *sessionLifecycle) presentSessionUpdate(event conversation.SessionUpdate, reset bool) error {
 	// Until the watch identifies our Start, another client's previews
 	// cannot belong under the local echo.
-	if l.state.starting && (event.Preview != nil || event.PreviewEnd != nil) {
+	if l.session.starting && (event.Preview != nil || event.PreviewEnd != nil) {
 		return nil
 	}
 	transcript := l.root.currentTranscript()
 	switch {
 	case event.Preview != nil:
 		delta := event.Preview
-		if delta.Channel == protocol.PreviewText && !acceptsTextPreview(l.state.View, delta.RunID, delta.ItemID) {
+		if delta.Channel == protocol.PreviewText && !acceptsTextPreview(l.session.View, delta.RunID, delta.ItemID) {
 			return nil
 		}
 		if err := transcript.preview(*delta); err != nil {
 			return err
 		}
-		if delta.Offset == "0" && l.state.running() {
-			active, _ := l.state.currentRun()
+		if delta.Offset == "0" && l.session.running() {
+			active, _ := l.session.currentRun()
 			l.runs.showRunProgress(active)
 		}
 		return nil
 	case event.PreviewEnd != nil:
 		if transcript.hasPreview(event.PreviewEnd.PreviewID) {
-			return l.reconcileRunSnapshot(l.state.View, transcript, event.PreviewEnd.PreviewID, time.Time{})
+			return l.reconcileRunSnapshot(l.session.View, transcript, event.PreviewEnd.PreviewID, time.Time{})
 		}
 		return nil
 	}
@@ -114,7 +114,7 @@ func (l *sessionLifecycle) presentSessionUpdate(event conversation.SessionUpdate
 	if reset {
 		l.tasks.operations.Cancel(earlierMessagesOperation)
 		if transcript.readingHistory() {
-			view = view.WithLoadedHistory(l.state.View)
+			view = view.WithLoadedHistory(l.session.View)
 		}
 		transcript = nil
 	} else {
@@ -128,7 +128,7 @@ func (l *sessionLifecycle) presentSessionUpdate(event conversation.SessionUpdate
 }
 
 func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews *transcriptView, observed time.Time) error {
-	previous := &l.state
+	previous := l.session
 	sameTurn := previous.Info.LastRootID == view.Info.LastRootID && previous.Info.ActiveRootID == view.Info.ActiveRootID
 	if previous.starting && !l.runs.openingVisible(view) {
 		// Keep the echo, but a competing turn ends the cleared screen.
@@ -149,7 +149,7 @@ func (l *sessionLifecycle) presentSessionChange(view conversation.View, previews
 		return err
 	}
 	resolved := l.steering.follow()
-	if (finished || resolved) && !l.state.busy() {
+	if (finished || resolved) && !l.session.busy() {
 		l.runs.settleObservedRun()
 	}
 	return nil

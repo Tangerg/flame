@@ -209,8 +209,8 @@ func (a *app) headerPanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.header.HeightForWidth),
 		Paint: func(frame scene.Frame) {
-			header := a.header.draw(frame.View, a.transcript.headerTurn, a.transcript.headerColumns, contextLabel(a.lifecycle.state.contextTokens()), a.prompts.review != nil)
-			header.session = a.lifecycle.state.context
+			header := a.header.draw(frame.View, a.transcript.headerTurn, a.transcript.headerColumns, contextLabel(a.session.contextTokens()), a.prompts.review != nil)
+			header.session = a.session.context
 			shown.Stage(frame, header)
 		},
 		Handle: func(event scene.Event) scene.EventResult {
@@ -231,7 +231,7 @@ func (a *app) headerPanel() scene.Element {
 				return target
 			})
 			switch {
-			case !target.session.current(a.lifecycle.state.context):
+			case !target.session.current(a.session.context):
 				return event.Result(true)
 			case target.changes:
 				a.showWorkspaceChanges()
@@ -253,7 +253,7 @@ func (a *app) planPanel() scene.Element {
 	return scene.NewElement(scene.ElementConfig{
 		Measure: layout.MeasureRows(a.activity.panelRows),
 		Paint: func(frame scene.Frame) {
-			shown.Stage(frame, a.lifecycle.state.context)
+			shown.Stage(frame, a.session.context)
 			a.activity.Draw(frame.View)
 		},
 		Handle: func(event scene.Event) scene.EventResult {
@@ -262,7 +262,7 @@ func (a *app) planPanel() scene.Element {
 				return event.Result(false)
 			}
 			current, _ := event.Read(&shown, func(session *sessionContextLease) bool {
-				return session.current(a.lifecycle.state.context)
+				return session.current(a.session.context)
 			})
 			if current {
 				a.showPlan()

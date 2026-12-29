@@ -30,7 +30,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 			localCommand{Shortcut: showDashboard, Descriptor: extensions.CommandDescriptor{Name: "dashboard", Title: "See all agents, answer or start one"}, Run: func(a *app, _ string) error { a.showDashboard(); return nil }},
 			localCommand{Shortcut: showTimeline, Descriptor: extensions.CommandDescriptor{Name: "timeline", Title: "Browse this session prompt by prompt"}, Run: func(a *app, _ string) error { a.ShowTimeline(); return nil }},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "rename", Title: "Rename this session", Arguments: extensions.Optional("[title]")}, Run: func(a *app, title string) error {
-				a.sessions.rename(a.lifecycle.state.Session().Card, title)
+				a.sessions.rename(a.session.Session().Card, title)
 				return nil
 			}},
 			localCommand{Descriptor: extensions.CommandDescriptor{Name: "fork", Title: "Continue in a copy of this session", Arguments: extensions.Optional("[title]")}, Available: availableWithoutActiveRun, Run: func(a *app, title string) error { a.lifecycle.ForkSession(title); return nil }},
@@ -43,7 +43,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 			localCommand{Shortcut: searchTranscript, Descriptor: extensions.CommandDescriptor{Name: "find", Title: "Find text in the conversation", Arguments: extensions.Optional("[text]")}, Run: func(a *app, query string) error { a.search.find(query); return nil }},
 			localCommand{Shortcut: nextMatch, Descriptor: extensions.CommandDescriptor{Name: "next", Title: "Go to the next match"}, Run: func(a *app, _ string) error { a.search.step(1); return nil }},
 			localCommand{Shortcut: previousMatch, Descriptor: extensions.CommandDescriptor{Name: "previous", Title: "Go to the previous match", Aliases: []string{"prev"}}, Run: func(a *app, _ string) error { a.search.step(-1); return nil }},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "Copy the last reply"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.lifecycle.state.Info.Key(), a.status) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "copy-last", Title: "Copy the last reply"}, Run: func(a *app, _ string) error { return a.copyLastAssistant(a.session.Info.Key(), a.status) }},
 			localCommand{Shortcut: openReader, Descriptor: extensions.CommandDescriptor{Name: "view", Title: "Read the selected entry in full"}, Available: availableWithReadableSelection, Run: func(a *app, _ string) error { a.OpenReader(); return nil }},
 			localCommand{Shortcut: toggleDetails, Descriptor: extensions.CommandDescriptor{Name: "details", Title: "Expand or collapse all tool output"}, Run: func(a *app, _ string) error { a.ToggleToolDetails(); return nil }},
 			localCommand{Shortcut: showPlan, Descriptor: extensions.CommandDescriptor{Name: "view-plan", Title: "Read the plan of this session", Aliases: []string{"show-plan", "plan-view"}}, Run: func(a *app, _ string) error { a.showPlan(); return nil }},
@@ -88,7 +88,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 				a.screens.options.ShowRuntimeStatus(a.runs.session.outcome())
 				return nil
 			}},
-			localCommand{Descriptor: extensions.CommandDescriptor{Name: "usage", Title: "See tokens and cost", Arguments: extensions.Optional("[days|all]")}, Run: func(a *app, days string) error { return a.screens.usage.ShowUsage(a.lifecycle.state.Info.ID, days) }},
+			localCommand{Descriptor: extensions.CommandDescriptor{Name: "usage", Title: "See tokens and cost", Arguments: extensions.Optional("[days|all]")}, Run: func(a *app, days string) error { return a.screens.usage.ShowUsage(a.session.Info.ID, days) }},
 		),
 		workspaceCommands(root),
 		commandGroup(commandCategoryModels,
@@ -145,7 +145,7 @@ func builtinCommands(root func(*app) string) []localCommand {
 	)
 }
 
-func currentWorkspacePath(a *app) string { return a.lifecycle.state.Workspace.Path }
+func currentWorkspacePath(a *app) string { return a.session.Workspace.Path }
 
 func workspaceCommands(root func(*app) string) []localCommand {
 	return commandGroup(commandCategoryFiles,
@@ -251,7 +251,7 @@ func availableWithDraft(a *app) extensions.CommandAvailability {
 
 func (a *app) Clear() {
 	a.operations.Cancel(earlierMessagesOperation)
-	a.lifecycle.state.cleared = true
+	a.session.cleared = true
 	a.transcript.Reset()
 	a.activity.refresh()
 	a.status.Reset()

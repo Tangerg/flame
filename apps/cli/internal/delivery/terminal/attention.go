@@ -101,7 +101,7 @@ func (a *app) raiseAttention(signal attentionSignal) {
 
 func (a *app) setWindowTitle() {
 	title := "flame"
-	if name := statusLineText(a.lifecycle.state.Info.Title); name != "" {
+	if name := statusLineText(a.session.Info.Title); name != "" {
 		title += " — " + name
 	}
 	if marker := a.attention.Marker(); marker != "" {

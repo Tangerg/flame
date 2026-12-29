@@ -18,7 +18,7 @@ const (
 
 func (l *sessionLifecycle) restore() {
 	l.runs.restQueue()
-	if err := l.root.currentTranscript().show(l.state.View); err != nil {
+	if err := l.root.currentTranscript().show(l.session.View); err != nil {
 		l.runs.fail(err)
 		return
 	}
@@ -29,8 +29,8 @@ func (l *sessionLifecycle) restore() {
 // presentRecorded removes the echo of a prompt that did not become a Run.
 func (l *sessionLifecycle) presentRecorded() {
 	transcript := l.root.newTranscript(l.root.currentTranscript().readingHistory())
-	if !l.state.cleared {
-		if err := transcript.show(l.state.View); err != nil {
+	if !l.session.cleared {
+		if err := transcript.show(l.session.View); err != nil {
 			transcript.Close()
 			warnFailed(l.status, "show the recorded conversation", err)
 			return
@@ -108,7 +108,7 @@ func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews
 	if err != nil {
 		return err
 	}
-	previous := l.state
+	previous := *l.session
 	l.prepareReplacement(view, transcript)
 	l.adopt(view)
 	l.runs.releaseObservedOpening()
@@ -116,9 +116,9 @@ func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews
 
 	r := l.runs
 	switch {
-	case l.state.waiting():
+	case l.session.waiting():
 		r.awaitAnswers()
-	case l.state.running():
+	case l.session.running():
 		active, err := r.observeSegment(&previous, observed)
 		if err != nil {
 			return err
@@ -134,8 +134,8 @@ func (l *sessionLifecycle) reconcileRunSnapshot(view conversation.View, previews
 
 func (l *sessionLifecycle) restoreActivity(previous *sessionState) {
 	// The same settled Run can gain usage details without superseding command feedback.
-	if previous != nil && previous.Info.Key() == l.state.Info.Key() && !previous.busy() && !l.state.busy() &&
-		previous.runID() == l.state.runID() && previous.outcome().Equal(l.state.outcome()) {
+	if previous != nil && previous.Info.Key() == l.session.Info.Key() && !previous.busy() && !l.session.busy() &&
+		previous.runID() == l.session.runID() && previous.outcome().Equal(l.session.outcome()) {
 		return
 	}
 	l.status.Reset()
@@ -149,8 +149,8 @@ func (r *runs) settleCurrentRunStatus() {
 }
 
 func (l *sessionLifecycle) adopt(view conversation.View) {
-	changed := l.state.Info.ID != view.Info.ID
-	l.state.View = view
+	changed := l.session.Info.ID != view.Info.ID
+	l.session.View = view
 	if b := l.sessions; b.dialog != nil && b.dialog.Open() && b.pane.previewID == view.Info.ID {
 		b.presentPreview(view, nil)
 	}
@@ -184,7 +184,7 @@ func (a *app) presentSession(changed bool) {
 // displayOptions resolves the defaults only to show them. A submission keeps the
 // empty override, so the Runtime selects the model when it admits the Run.
 func (a *app) displayOptions() authoring.RunOptions {
-	model := a.lifecycle.state.Session().DefaultModel()
+	model := a.session.Session().DefaultModel()
 	if a.options.Model != "" || model.Model == "" {
 		return a.startingOptions()
 	}

@@ -173,7 +173,7 @@ func (a *app) buildTimeline() {
 				a.timeline.dialog.warn(errRunFirst.Error())
 				return
 			}
-			if entry.Run.Key() != a.lifecycle.state.Info.Key() {
+			if entry.Run.Key() != a.session.Info.Key() {
 				a.timeline.dialog.warn(repeatInSession)
 				return
 			}
@@ -194,7 +194,7 @@ func (a *app) ShowTimeline() {
 }
 
 func (a *app) readTimeline(show func(timelineHistory)) {
-	key := a.lifecycle.state.Info.Key()
+	key := a.session.Info.Key()
 	if !a.tasks.session(sessionOutputOperation,
 		func(ctx context.Context) (timelineHistory, error) {
 			runs, err := a.runtime.ReadSessionRuns(ctx, key)

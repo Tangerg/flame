@@ -87,7 +87,7 @@ func (l *sessionLifecycle) chooseWorkspace(argument string) error {
 		l.loadWorkspaceChoices()
 		return nil
 	}
-	location, err := hostPath(l.runtime, l.state.Workspace.Path, argument)
+	location, err := hostPath(l.runtime, l.session.Workspace.Path, argument)
 	if err != nil {
 		return err
 	}
@@ -132,7 +132,7 @@ func (a *app) chooseAgentWorkspace(d *agentDashboard, location string) error {
 }
 
 func (l *sessionLifecycle) loadWorkspaceChoices() {
-	currentWorkspace := l.state.Workspace.Path
+	currentWorkspace := l.session.Workspace.Path
 	var dashboard *agentDashboard
 	if l.sessions.dashboardOpen() {
 		dashboard = l.sessions.pane.dashboard
@@ -209,15 +209,15 @@ func (l *sessionLifecycle) RelocateSession(typed string) error {
 	if err := l.root.requireRuntimeFeature(protocol.FeatureRelocate); err != nil {
 		return err
 	}
-	directory, err := hostPath(l.runtime, l.state.Workspace.Path, typed)
+	directory, err := hostPath(l.runtime, l.session.Workspace.Path, typed)
 	if err != nil {
 		return err
 	}
-	if directory == l.state.Workspace.Path {
+	if directory == l.session.Workspace.Path {
 		l.status.tell("the session is already in " + directory)
 		return nil
 	}
-	target := l.state.Session()
+	target := l.session.Session()
 	words := wording{doing: "relocating the session", done: "relocated the session", do: "relocate the session"}
 	l.runSessionChange(words, editSession, func(ctx context.Context) (protocol.Session, error) {
 		return l.runtime.UpdateSession(ctx, conversation.UpdateSession{
@@ -233,7 +233,7 @@ func (l *sessionLifecycle) RelocateSession(typed string) error {
 func (l *sessionLifecycle) startSessionInWorkspace(directory string) {
 	const create = "create a session"
 	words := sessionChangeText{wording: wording{doing: "creating a session in " + directory, done: "created a session", do: create}, evident: true}
-	if l.state.missing {
+	if l.session.missing {
 		words = sessionChangeText{wording: wording{doing: "this session is gone, creating another", done: "created another session", do: create}}
 	}
 	l.runSessionMutation(words, attachSession, func(ctx context.Context) (protocol.Session, error) {

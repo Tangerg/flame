@@ -154,7 +154,7 @@ func (o *runOptionScreens) isCurrentModel(model protocol.ModelInfo) bool {
 }
 
 func (o *runOptionScreens) selectSessionModel(model protocol.ModelInfo) {
-	target := o.lifecycle.state.Session()
+	target := o.session.Session()
 	o.lifecycle.runSessionChange(wording{doing: "changing the model", do: "change the model"}, editSession,
 		func(ctx context.Context) (protocol.SessionDefaults, error) {
 			return o.service.SetSessionDefaults(ctx, protocol.SetSessionDefaultsRequest{

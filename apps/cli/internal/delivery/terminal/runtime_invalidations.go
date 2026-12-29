@@ -23,7 +23,7 @@ var runtimeRecoveryBackoff = func() retry.Backoff {
 func (a *app) applyRuntimeInvalidation(event protocol.CatalogEvent) {
 	a.reader.follow(event)
 	if event.Affects(protocol.TopicShells) &&
-		(mayReferToSession(event, a.lifecycle.state.Info.ID)) {
+		(mayReferToSession(event, a.session.Info.ID)) {
 		a.refreshShells()
 	}
 	if event.Affects(protocol.TopicPolicy) {

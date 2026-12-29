@@ -52,7 +52,7 @@ func (a *app) statusRow() scene.Element {
 				}
 				return statusTarget{}
 			})
-			if a.lifecycle.state.context.current(target.session) {
+			if a.session.context.current(target.session) {
 				a.followStatusTarget(target)
 			}
 			return event.Result(true)
@@ -70,7 +70,7 @@ func (a *app) statusKeys(width int) (placed []statusKey, room int) {
 		if used == 0 || gap < 2 {
 			return false
 		}
-		target.session = a.lifecycle.state.context
+		target.session = a.session.context
 		placed = append(placed, statusKey{statusControl{target, grid.Area(room-used, 0, used, 1)}, line})
 		room -= used + gap
 		return true
@@ -101,7 +101,7 @@ func (a *app) statusKeys(width int) (placed []statusKey, room int) {
 func (a *app) drawStatusRow(view grid.View) []statusControl {
 	var controls []statusControl
 	add := func(area image.Rectangle, action keymap.Action) {
-		controls = append(controls, statusControl{statusTarget{session: a.lifecycle.state.context, action: action}, area})
+		controls = append(controls, statusControl{statusTarget{session: a.session.context, action: action}, area})
 	}
 	width, _ := view.Size()
 	placed, room := a.statusKeys(width)

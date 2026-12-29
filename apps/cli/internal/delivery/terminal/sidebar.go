@@ -31,7 +31,7 @@ func (a *app) turnSidebar() scene.Element {
 	var shown scene.Snapshot[sidebarFrame]
 	return scene.NewElement(scene.ElementConfig{
 		Paint: func(frame scene.Frame) {
-			shown.Stage(frame, sidebarFrame{a.lifecycle.state.context, a.drawSidebar(frame.View)})
+			shown.Stage(frame, sidebarFrame{a.session.context, a.drawSidebar(frame.View)})
 		},
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
@@ -49,7 +49,7 @@ func (a *app) turnSidebar() scene.Element {
 				}
 				return target
 			})
-			if a.lifecycle.state.context.current(target.session) {
+			if a.session.context.current(target.session) {
 				a.openSidebarTarget(target.sidebarTarget)
 			}
 			return event.Result(true)
@@ -67,7 +67,7 @@ func (a *app) openSidebarTarget(target sidebarTarget) {
 		a.showWorkspaceChanges()
 	case target.file != "":
 		a.screens.inspection.showDiff(workspace.DiffRequest{
-			Workspace: a.lifecycle.state.Workspace.Path, Path: target.file,
+			Workspace: a.session.Workspace.Path, Path: target.file,
 			Mode: protocol.CompareAll, Format: protocol.DiffFormatRows,
 		}, nil)
 	}
@@ -142,7 +142,7 @@ func (a *app) drawSidebar(view grid.View) []sidebarTarget {
 }
 
 func (a *app) showWorkspaceChanges() {
-	a.screens.inspection.ShowWorkspaceChanges(a.lifecycle.state.Workspace.Path)
+	a.screens.inspection.ShowWorkspaceChanges(a.session.Workspace.Path)
 }
 
 func (a *app) drawChangedFiles(view grid.View, rows []sidebarTarget) {

@@ -405,9 +405,9 @@ func (r *readerSurface) enableAlternate(alternate readerMode) {
 
 func (a *app) enableReaderQuotes() {
 	r := a.reader
-	session := a.lifecycle.state.context
+	session := a.session.context
 	r.pane.quote = func(value string) {
-		if r.dialog.Foreground() && session.current(a.lifecycle.state.context) {
+		if r.dialog.Foreground() && session.current(a.session.context) {
 			r.dismiss()
 			a.insertQuote(value)
 		}

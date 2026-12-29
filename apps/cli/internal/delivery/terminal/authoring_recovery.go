@@ -16,7 +16,7 @@ func (l *sessionLifecycle) restoreSessionOutbox() {
 	l.steering.deliverSaved()
 	l.runs.restorePendingAnswers()
 	l.runs.syncQueue()
-	id := l.state.Info.ID
+	id := l.session.Info.ID
 	start, sent := l.queue.PendingStart(id)
 	switch {
 	case !sent:
@@ -38,7 +38,7 @@ func (l *sessionLifecycle) reconcileStart(id string, start workbench.PendingStar
 			return
 		}
 		commit := func() error {
-			if l.state.Info.ID == id && l.state.missing {
+			if l.session.Info.ID == id && l.session.missing {
 				return l.runs.finishWithdrawal(start.Prompt.ID, result)
 			}
 			if result != nil {
@@ -48,7 +48,7 @@ func (l *sessionLifecycle) reconcileStart(id string, start workbench.PendingStar
 			return err
 		}
 		if err := l.tasks.commitDelivery(slot, commit, func() { l.finishStartRecovery(id, nil) }); err != nil {
-			if l.state.Info.ID == id {
+			if l.session.Info.ID == id {
 				l.report(workbenchRunOutbox, err)
 			} else {
 				warnFailed(l.sessions, "record an agent's prompt", err)
@@ -59,11 +59,11 @@ func (l *sessionLifecycle) reconcileStart(id string, start workbench.PendingStar
 
 func (l *sessionLifecycle) finishStartRecovery(id string, err error) {
 	switch {
-	case l.state.Info.ID != id:
+	case l.session.Info.ID != id:
 		l.sessions.resumeDelivery(id, err)
 	case err != nil:
 		l.runs.fail(err)
-	case l.state.missing:
+	case l.session.missing:
 		l.settleDeletedSteer()
 	default:
 		l.report(workbenchRunOutbox, nil)
@@ -75,7 +75,7 @@ func (l *sessionLifecycle) finishStartRecovery(id string, err error) {
 // Deletion requires an idle Session. It ends any local stop, but does
 // not say whether a Start or steer reached Runtime before the deletion.
 func (l *sessionLifecycle) replaceDeletedSession() {
-	l.state.missing = true
+	l.session.missing = true
 	if _, err := l.runs.cancelPreparation(); err != nil {
 		l.runs.fail(err)
 		return
@@ -83,7 +83,7 @@ func (l *sessionLifecycle) replaceDeletedSession() {
 	l.tasks.operations.CancelSession()
 	l.tasks.operations.Cancel(cancelRunOperation)
 	l.runs.execution.pendingCancel = nil
-	id := l.state.Info.ID
+	id := l.session.Info.ID
 	l.tasks.operations.Cancel(steerRunOperation.forTarget(id))
 	if start, sent := l.queue.PendingStart(id); sent {
 		l.reconcileStart(id, start)
@@ -93,10 +93,10 @@ func (l *sessionLifecycle) replaceDeletedSession() {
 }
 
 func (l *sessionLifecycle) settleDeletedSteer() {
-	id := l.state.Info.ID
+	id := l.session.Info.ID
 	steer, pending := l.workbench.PendingSteer(id)
 	if !pending {
-		l.startSessionInWorkspace(l.state.Workspace.Path)
+		l.startSessionInWorkspace(l.session.Workspace.Path)
 		return
 	}
 	l.tasks.application(steerRunOperation.forTarget(id), retry.UntilReached(func(ctx context.Context) (runworkflow.Admission, error) {
@@ -112,7 +112,7 @@ func (l *sessionLifecycle) settleDeletedSteer() {
 			if err != nil && l.composer.vacant() {
 				l.composer.replaceDraft(steer.Prompt.Message)
 			}
-			l.startSessionInWorkspace(l.state.Workspace.Path)
+			l.startSessionInWorkspace(l.session.Workspace.Path)
 		})
 	})
 }

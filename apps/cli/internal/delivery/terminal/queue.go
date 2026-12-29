@@ -98,7 +98,7 @@ func (a *app) queuePanel() scene.Element {
 		Measure: layout.MeasureRows(a.queueView.HeightForWidth),
 		Paint: func(frame scene.Frame) {
 			rows := a.queueView.draw(frame.View, keyHint{key: firstKey(a.keys.application, manageQueue), label: "manage"})
-			shown.Stage(frame, queueFrame{a.lifecycle.state.context, rows})
+			shown.Stage(frame, queueFrame{a.session.context, rows})
 		},
 		Handle: func(event scene.Event) scene.EventResult {
 			mouse, ok := event.Input().(input.Mouse)
@@ -114,7 +114,7 @@ func (a *app) queuePanel() scene.Element {
 				}
 				return target
 			})
-			if !a.lifecycle.state.context.current(target.session) {
+			if !a.session.context.current(target.session) {
 				return event.Result(true)
 			}
 			switch {
