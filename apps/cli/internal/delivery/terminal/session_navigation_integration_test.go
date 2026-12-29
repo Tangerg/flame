@@ -81,8 +81,8 @@ func TestTerminalRetiresTheSourceWatchWhenTheForkOpens(t *testing.T) {
 }
 
 func TestTerminalCanOpenTheCommittedForkAfterOpeningStops(t *testing.T) {
-	t.Run("snapshot fails", func(t *testing.T) { verifyCommittedForkOpening(t, false) })
-	t.Run("opening canceled", func(t *testing.T) { verifyCommittedForkOpening(t, true) })
+	t.Run("snapshot_fails", func(t *testing.T) { verifyCommittedForkOpening(t, false) })
+	t.Run("opening_canceled", func(t *testing.T) { verifyCommittedForkOpening(t, true) })
 }
 
 func verifyCommittedForkOpening(t *testing.T, cancelOpening bool) {

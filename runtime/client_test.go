@@ -55,7 +55,7 @@ func TestRuntimeClients(t *testing.T) {
 	server := httptest.NewServer(host.Handler())
 	t.Cleanup(server.Close)
 
-	t.Run("public build agrees with discovery", func(t *testing.T) {
+	t.Run("public_build_agrees_with_discovery", func(t *testing.T) {
 		res, err := server.Client().Get(server.URL + protocol.InfoPath)
 		if err != nil {
 			t.Fatal(err)
@@ -70,11 +70,11 @@ func TestRuntimeClients(t *testing.T) {
 		}
 	})
 
-	t.Run("respond acknowledgement must match the requested input", func(t *testing.T) {
+	t.Run("respond_acknowledgement_must_match_the_requested_input", func(t *testing.T) {
 		testResponseAcknowledgements(t, host.Handler(), discovery.Scope)
 	})
 
-	t.Run("staged bytes and command identity", func(t *testing.T) {
+	t.Run("staged_bytes_and_command_identity", func(t *testing.T) {
 		const data = "immutable bytes"
 		digest := fmt.Sprintf("%x", sha256.Sum256([]byte(data)))
 		issue := func(method, path, body string, headers map[string]string, want int) (http.Header, []byte) {
@@ -146,7 +146,7 @@ func TestRuntimeClients(t *testing.T) {
 		issue("GET", path+"x", "", nil, 410)
 	})
 
-	t.Run("content authority is shared by local and network bindings", func(t *testing.T) {
+	t.Run("content_authority_is_shared_by_local_and_network_bindings", func(t *testing.T) {
 		remote := remoteTestClient(t, server.URL)
 		upload := protocol.Upload{Key: "binding-shared-upload-key", Scope: discovery.Scope, Purpose: "restore", MediaType: "application/json", Name: "file name.json", Data: []byte("{}")}
 		sent, err := remote.StageContent(t.Context(), upload)
@@ -171,7 +171,7 @@ func TestRuntimeClients(t *testing.T) {
 			refusal, ok := errors.AsType[protocol.Failure](err)
 			if !errors.Is(err, want) || errors.Is(err, runtimeclient.ErrAcknowledgementUnknown) ||
 				!runtimeclient.Dispatched(err) || !ok || !refusal.Recorded() {
-				t.Fatalf("expected a recorded upload refusal %v, got %v", want, err)
+				t.Fatalf("upload error = %v, want the recorded refusal %v", err, want)
 			}
 		}
 		assertRecorded(changed, protocol.ErrKeyConflict)
@@ -190,7 +190,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 	})
 
-	t.Run("session watch follows committed views across bindings and disconnects", func(t *testing.T) {
+	t.Run("session_watch_follows_committed_views_across_bindings_and_disconnects", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 		defer cancel()
 		remote := remoteTestClient(t, server.URL)
@@ -247,7 +247,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 	})
 
-	t.Run("command lookup and retirement share one key across delivery paths", func(t *testing.T) {
+	t.Run("command_lookup_and_retirement_share_one_key_across_delivery_paths", func(t *testing.T) {
 		ctx := t.Context()
 		remote := remoteTestClient(t, server.URL)
 		query := func(key string, expected protocol.LookupState) *protocol.CommandLookup {
@@ -317,7 +317,7 @@ func TestRuntimeClients(t *testing.T) {
 		query(late.Key, "retired")
 	})
 
-	t.Run("discovery and transport admission", func(t *testing.T) {
+	t.Run("discovery_and_transport_admission", func(t *testing.T) {
 		const describe = `{"jsonrpc":"2.0","id":"first","method":"runtime.describe","params":{}}`
 		const create = `{"jsonrpc":"2.0","id":"write","method":"sessions.create","params":{"_command":{"key":"standalone-command-intent"}}}`
 		scope := discovery.Scope
@@ -381,7 +381,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 	})
 
-	t.Run("embedded and remote queries", func(t *testing.T) {
+	t.Run("embedded_and_remote_queries", func(t *testing.T) {
 		remote := remoteTestClient(t, server.URL)
 		expected, err := rt.ListProviders(t.Context(), protocol.ListProvidersRequest{})
 		if err != nil {
@@ -414,7 +414,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 	})
 
-	t.Run("local cause and public problem", func(t *testing.T) {
+	t.Run("local_cause_and_public_problem", func(t *testing.T) {
 		remote := remoteTestClient(t, server.URL)
 		workspace := t.TempDir()
 		const link = "unresolvable-link"
@@ -450,7 +450,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 	})
 
-	t.Run("refusal before discovery when a retained command names a different scope", func(t *testing.T) {
+	t.Run("refusal_before_discovery_when_a_retained_command_names_a_different_scope", func(t *testing.T) {
 		remote := remoteTestClient(t, server.URL)
 		_, err := remote.CreateSession(t.Context(), protocol.CreateSessionRequest{}, protocol.CommandOptions{
 			IdempotencyKey: "a-command-for-another-runtime", IdempotencyNamespace: testsupport.AlternateIdempotencyNamespace,
@@ -460,7 +460,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 	})
 
-	t.Run("definitive unauthorized refusal", func(t *testing.T) {
+	t.Run("definitive_unauthorized_refusal", func(t *testing.T) {
 		client, err := runtimeclient.Connect(t.Context(), runtimeclient.RemoteConfig{
 			Endpoint: server.URL,
 			Token:    "incorrect-test-token",
@@ -480,7 +480,7 @@ func TestRuntimeClients(t *testing.T) {
 		}
 	})
 
-	t.Run("close waits for admitted transport", func(t *testing.T) {
+	t.Run("close_waits_for_admitted_transport", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			client := remoteTestClient(t, server.URL)
 			entered, release := make(chan struct{}), make(chan struct{})
@@ -519,7 +519,7 @@ func TestRuntimeClients(t *testing.T) {
 		})
 	})
 
-	t.Run("independent ownership and shared receipts", func(t *testing.T) {
+	t.Run("independent_ownership_and_shared_receipts", func(t *testing.T) {
 		first := remoteTestClient(t, server.URL)
 		second := remoteTestClient(t, server.URL)
 		options := protocol.CommandOptions{IdempotencyKey: "fixture-command-shared-create", IdempotencyNamespace: discovery.Scope}

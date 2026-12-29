@@ -56,7 +56,7 @@ func readReview(r *poMCPRuntime, installed *installedFixture) reviewSnapshot {
 	request := reviewRequest(r.t, installed, reviewListMethod, `{}`)
 	page := pluginOutput[reviewPage](r, request, "")
 	if len(page.Reviews) != 1 {
-		r.t.Fatalf("expected a single review, got %+v", page.Reviews)
+		r.t.Fatalf("reviews = %+v, want one", page.Reviews)
 	}
 	return page.Reviews[0]
 }

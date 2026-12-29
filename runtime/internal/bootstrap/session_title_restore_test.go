@@ -102,21 +102,21 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 		mutate func(context.Context, protocol.Archive) error
 	}{
 		{
-			name: "restore transaction failed",
+			name: "restore_transaction_failed",
 			mutate: func(ctx context.Context, artifact protocol.Archive) error {
 				_, err := restoreArchive(ctx, runtime.Endpoint(), artifact)
 				return err
 			},
 		},
 		{
-			name: "delete transaction failed",
+			name: "delete_transaction_failed",
 			mutate: func(ctx context.Context, artifact protocol.Archive) error {
 				_, err := runtime.api.command[*protocol.Removed](ctx, "sessions.delete", deletionRequest(t, runtime.api, artifact.Session.ID))
 				return err
 			},
 		},
 		{
-			name: "rollback transaction failed",
+			name: "rollback_transaction_failed",
 			mutate: func(ctx context.Context, artifact protocol.Archive) error {
 				_, err := callSessionRollback(ctx, runtime.Endpoint(), reviewRollback(t, runtime.Endpoint(), artifact.Session.ID, "", protocol.RollbackHistory), "discard-stale-title-history")
 				return err
@@ -158,7 +158,7 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 			}()
 			err = test.mutate(ctx, *empty)
 			if refusal, ok := errors.AsType[*modernsqlite.Error](err); !ok || refusal.Code() != sqlite3lib.SQLITE_CONSTRAINT_TRIGGER {
-				t.Fatalf("expected storage to refuse the history write, got %v", err)
+				t.Fatalf("history write error = %v, want the refusal of the storage", err)
 			}
 			if _, err := runtime.api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, runtime.api, run.RunID)); err != nil {
 				t.Fatalf("refused mutation changed the original Run: %v", err)

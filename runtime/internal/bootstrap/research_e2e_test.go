@@ -115,7 +115,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	for range 2 {
 		result := study.refusal(testsupport.KnowledgebaseAcceptWorkV1Method, untitled, fixtureCommandKey("accept-untitled"))
 		if result.Code != "invalid_work" {
-			t.Fatalf("expected the original refusal for untitled research work: %+v", result)
+			t.Fatalf("refusal of untitled research work = %+v, want the original invalid_work", result)
 		}
 	}
 	acceptWork := func(id string) testsupport.KnowledgebaseAcceptWorkV1Output {

@@ -259,7 +259,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 		after    func(*testing.T, *callingRuntime)
 	}{
 		{
-			name: "unreadable hooks", calls: []chat.ToolCall{write},
+			name: "unreadable_hooks", calls: []chat.ToolCall{write},
 			arrange: func(_ *testing.T, f *callingRuntime) {
 				hooks(f, `{"hooks":[]}`)
 				f.beforeCall = func() error {
@@ -273,7 +273,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			},
 		},
 		{
-			name: "stop during a hook", calls: []chat.ToolCall{write},
+			name: "stop_during_a_hook", calls: []chat.ToolCall{write},
 			arrange: func(_ *testing.T, f *callingRuntime) {
 				hooks(f, `{"hooks":[{"event":"PreToolUse","failurePolicy":"required","command":"sh -c 'echo $$ > hook-command; printf reached > hook; exec sleep 60' & wait"}]}`)
 			},
@@ -286,7 +286,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			},
 		},
 		{
-			name: "stop during an automatic review", mode: approval.ModeAuto, calls: []chat.ToolCall{write},
+			name: "stop_during_an_automatic_review", mode: approval.ModeAuto, calls: []chat.ToolCall{write},
 			hold: func(t *testing.T, f *callingRuntime) func() {
 				reviewing := make(chan struct{})
 				f.review = func(ctx context.Context) (*chat.Response, error) {
@@ -299,7 +299,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			state: protocol.ItemCanceled, problem: protocol.ProblemToolCanceled, evidence: "the call was stopped before it ran", after: neverWritten,
 		},
 		{
-			name: "stop while reading output", calls: []chat.ToolCall{
+			name: "stop_while_reading_output", calls: []chat.ToolCall{
 				shellCall("printf ready; sleep 60", true),
 				{Name: string(builtin.ReadShellOutput), Arguments: `{"shell_id":"$SHELL","wait":true}`},
 			},
@@ -323,14 +323,14 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			state: protocol.ItemSettled, evidence: "ready",
 		},
 		{
-			name: "more output than a command may write", calls: []chat.ToolCall{
+			name: "more_output_than_a_command_may_write", calls: []chat.ToolCall{
 				shellCall("yes | head -c 9000000", true),
 				{Name: string(builtin.ReadShellOutput), Arguments: `{"shell_id":"$SHELL","wait":true,"offset":8388600}`},
 			},
 			state: protocol.ItemSettled, evidence: "stopped because it wrote more than 8 MiB",
 		},
 		{
-			name: "patch that stops halfway", calls: []chat.ToolCall{
+			name: "patch_that_stops_halfway", calls: []chat.ToolCall{
 				{Name: string(builtin.Read), Arguments: `{"path":"a.txt"}`},
 				{Name: string(builtin.Read), Arguments: `{"path":"locked/b.txt"}`},
 				{Name: string(builtin.ApplyPatch), Arguments: `{"patch":"--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+ONE\n--- a/locked/b.txt\n+++ b/locked/b.txt\n@@ -1 +1 @@\n-two\n+TWO\n"}`},
@@ -355,7 +355,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			},
 		},
 		{
-			name: "stop of an installed read-only tool",
+			name: "stop_of_an_installed_read-only_tool",
 			hold: func(t *testing.T, f *callingRuntime) func() {
 				entered := make(chan struct{})
 				f.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(ctx context.Context, _ valueInput) (string, error) {
@@ -368,7 +368,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			state: protocol.ItemCanceled, problem: protocol.ProblemToolCanceled, evidence: "the call was stopped before it returned a result",
 		},
 		{
-			name: "installed command that ends after the stop",
+			name: "installed_command_that_ends_after_the_stop",
 			hold: func(t *testing.T, f *callingRuntime) func() {
 				entered := make(chan struct{})
 				var retained memoryReceipts
@@ -390,7 +390,7 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 			state: protocol.ItemSettled, evidence: "recorded review",
 		},
 		{
-			name: "external server that answers with an error",
+			name: "external_server_that_answers_with_an_error",
 			arrange: func(t *testing.T, f *callingRuntime) {
 				f.connectServer(answerCalls(t, func(w http.ResponseWriter, _ *http.Request) {
 					http.Error(w, "the upstream is down", http.StatusServiceUnavailable)
@@ -438,21 +438,21 @@ func TestEndedToolCallKeepsItsSession(t *testing.T) {
 }
 
 func TestRunKeepsItsWorkspaceWhenTheDirectoryIsReplaced(t *testing.T) {
-	for _, name := range []string{"shell", "installed tool", "lifecycle hook", "open file root"} {
+	for _, name := range []string{"shell", "installed_tool", "lifecycle_hook", "open_file_root"} {
 		t.Run(name, func(t *testing.T) {
 			f := openCallingRuntime(t, approval.ModeYolo, shellCall("printf ran > effect", false))
 			root, original, replacement := f.workspace(), filepath.Join(t.TempDir(), "original"), t.TempDir()
 			var invoked atomic.Bool
 			switch name {
-			case "installed tool":
+			case "installed_tool":
 				f.installTool(testsupport.Must(pluginsdk.NewQueryTool(fixtureTool, func(context.Context, valueInput) (string, error) {
 					invoked.Store(true)
 					return "ran", nil
 				})), nil)
-			case "lifecycle hook":
+			case "lifecycle_hook":
 				writeHookSource(t, f.cfg.userHome, `{"hooks":[{"event":"PreToolUse","matcher":"shell","command":"printf hook > effect"}]}`)
 				activateHookProvider(t, f.api)
-			case "open file root":
+			case "open_file_root":
 				for directory, content := range map[string]string{root: "first directory", replacement: "other directory"} {
 					if err := os.WriteFile(filepath.Join(directory, "note"), []byte(content), 0o600); err != nil {
 						t.Fatal(err)
@@ -471,7 +471,7 @@ func TestRunKeepsItsWorkspaceWhenTheDirectoryIsReplaced(t *testing.T) {
 				t.Fatalf("Run = %s", generatedJSON(t, result))
 			}
 			call := run.lastCall()
-			if name == "open file root" {
+			if name == "open_file_root" {
 				if got := generatedJSON(t, call.Body).String(); !strings.Contains(got, "first directory") || strings.Contains(got, "other directory") {
 					t.Fatalf("read no longer uses its open root: %s", got)
 				}

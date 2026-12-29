@@ -168,8 +168,8 @@ func TestWorkspaceChangesUseTheSameGitComparisonAsDiff(t *testing.T) {
 		name       string
 		withCommit bool
 	}{
-		{name: "recreated tracked path", withCommit: true},
-		{name: "initial staged path"},
+		{name: "recreated_tracked_path", withCommit: true},
+		{name: "initial_staged_path"},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			source, git := taskWorktreeTestRepository(t)

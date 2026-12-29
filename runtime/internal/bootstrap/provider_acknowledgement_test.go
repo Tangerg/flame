@@ -112,7 +112,7 @@ func providerConfig(r *poMCPRuntime, id string) protocol.Provider {
 		r.t.Fatal(err)
 	}
 	if len(page.Data) != 1 || page.Data[0].ID != id {
-		r.t.Fatalf("expected exactly one provider %q, got %+v", id, page)
+		r.t.Fatalf("providers = %+v, want only %q", page, id)
 	}
 	return page.Data[0]
 }

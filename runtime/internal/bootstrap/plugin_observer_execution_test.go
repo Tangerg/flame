@@ -100,11 +100,11 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	runtime.must(delivery.BindingsCompose, runtime.compose(contract.Config().Reference, observer.source("contributor")), fixtureCommandKey("observe-model-call"))
 
 	for _, test := range []scenario{
-		{name: "provider refused before dispatch", params: &protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}}, outcome: runoutcome.Failed},
-		{name: "observer refused before continuation", refusedPhase: beforeCall, outcome: runoutcome.Failed},
-		{name: "generation observed", call: protocol.ModelCallCompleted, outcome: runoutcome.Completed},
-		{name: "completion acknowledgement failed", refusedPhase: afterCall, call: protocol.ModelCallCompleted, outcome: runoutcome.Failed},
-		{name: "provider response and acknowledgement lost", refusedPhase: afterCall, lostResponse: true, call: protocol.ModelCallUnknown, outcome: runoutcome.Failed},
+		{name: "provider_refused_before_dispatch", params: &protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}}, outcome: runoutcome.Failed},
+		{name: "observer_refused_before_continuation", refusedPhase: beforeCall, outcome: runoutcome.Failed},
+		{name: "generation_observed", call: protocol.ModelCallCompleted, outcome: runoutcome.Completed},
+		{name: "completion_acknowledgement_failed", refusedPhase: afterCall, call: protocol.ModelCallCompleted, outcome: runoutcome.Failed},
+		{name: "provider_response_and_acknowledgement_lost", refusedPhase: afterCall, lostResponse: true, call: protocol.ModelCallUnknown, outcome: runoutcome.Failed},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			active.Store(&test)
@@ -151,7 +151,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 			}
 		})
 	}
-	t.Run("title call observed", func(t *testing.T) {
+	t.Run("title_call_observed", func(t *testing.T) {
 		activateSessionTitles(runtime)
 		active.Store(new(scenario))
 		ctx := t.Context()

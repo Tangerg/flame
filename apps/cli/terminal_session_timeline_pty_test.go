@@ -128,7 +128,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 	}
 	if slices.ContainsFunc(recent.Items.Data, func(item protocol.Item) bool { return item.ID == "item_timeline_2" }) ||
 		!slices.ContainsFunc(recent.Items.Data, func(item protocol.Item) bool { return item.RunID == "run_2_timeline" }) {
-		t.Fatal("expected the middle Run to span the snapshot boundary")
+		t.Fatal("the middle Run does not span the snapshot boundary")
 	}
 
 	hosted := hostedTestRuntime{remote: remote.RemoteConfig, workspace: workspace}

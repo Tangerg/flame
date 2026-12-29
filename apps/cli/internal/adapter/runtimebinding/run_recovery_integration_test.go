@@ -219,7 +219,7 @@ func (r *interruptedRootStream) ObserveSession(ctx context.Context, id string) (
 		return conversation.Observation{}, err
 	}
 	if len(waiting.Interrupts) != 1 {
-		return conversation.Observation{}, fmt.Errorf("expected a delegated approval before disconnect: runs=%+v interrupts=%d cause=%v", waiting.Items.Runs, len(waiting.Interrupts), context.Cause(ctx))
+		return conversation.Observation{}, fmt.Errorf("interrupts before the disconnect = %d, want one delegated approval: runs = %+v, cause = %v", len(waiting.Interrupts), waiting.Items.Runs, context.Cause(ctx))
 	}
 	r.disconnected = true
 	return conversation.Observation{}, conversation.ErrDisconnected

@@ -83,7 +83,7 @@ func TestTerminalResumesTheQueueWhenAnswerRetirementRecovers(t *testing.T) {
 }
 
 func TestApprovalPreviewBelongsToItsForm(t *testing.T) {
-	for _, form := range []string{"current session", "dashboard"} {
+	for _, form := range []string{"current_session", "dashboard"} {
 		t.Run(form, func(t *testing.T) {
 			provider, respond := runtimefixture.PausedInteractiveModel(t)
 			previews := make(chan context.Context, 1)

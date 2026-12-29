@@ -37,13 +37,13 @@ func TestWaitingRunKeepsTheSkillsItStartedWith(t *testing.T) {
 		want   string
 	}{
 		{
-			name: "another skill takes its name", state: protocol.ItemSettled, want: personal,
+			name: "another_skill_takes_its_name", state: protocol.ItemSettled, want: personal,
 			change: func(t *testing.T, f *callingRuntime) {
 				writeSkillDocument(t, skilldocument.RepositoryDirectory(f.workspace()), project)
 			},
 		},
 		{
-			name: "an unselected library is invalid", state: protocol.ItemSettled, want: personal,
+			name: "an_unselected_library_is_invalid", state: protocol.ItemSettled, want: personal,
 			change: func(t *testing.T, f *callingRuntime) {
 				path := skilldocument.RepositoryDirectory(f.workspace())
 				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -55,7 +55,7 @@ func TestWaitingRunKeepsTheSkillsItStartedWith(t *testing.T) {
 			},
 		},
 		{
-			name: "the skill is deleted", state: protocol.ItemFailed, want: "does not exist",
+			name: "the_skill_is_deleted", state: protocol.ItemFailed, want: "does not exist",
 			change: func(t *testing.T, f *callingRuntime) {
 				if err := os.RemoveAll(filepath.Join(f.cfg.skillsUserDir, "verify")); err != nil {
 					t.Fatal(err)
@@ -63,7 +63,7 @@ func TestWaitingRunKeepsTheSkillsItStartedWith(t *testing.T) {
 			},
 		},
 		{
-			name: "the library is replaced", state: protocol.ItemFailed, want: "does not exist",
+			name: "the_library_is_replaced", state: protocol.ItemFailed, want: "does not exist",
 			change: func(t *testing.T, f *callingRuntime) {
 				if err := os.Rename(f.cfg.skillsUserDir, filepath.Join(t.TempDir(), "original")); err != nil {
 					t.Fatal(err)

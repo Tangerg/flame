@@ -16,9 +16,9 @@ import (
 
 func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 	for _, naturalWins := range []bool{true, false} {
-		name := "cancel wins"
+		name := "cancel_wins"
 		if naturalWins {
-			name = "natural completion wins"
+			name = "natural_completion_wins"
 		}
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()

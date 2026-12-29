@@ -78,10 +78,10 @@ func TestDesktopBootstrapPairsConfiguredEndpointWithProductRootToken(t *testing.
 		want       string
 	}{
 		"default":            {configured: "", want: localruntime.DefaultOrigin},
-		"alternate loopback": {configured: "http://127.0.0.1:17172", want: "http://127.0.0.1:17172"},
-		"root slash":         {configured: "http://127.0.0.1:17172/", want: "http://127.0.0.1:17172"},
+		"alternate_loopback": {configured: "http://127.0.0.1:17172", want: "http://127.0.0.1:17172"},
+		"root_slash":         {configured: "http://127.0.0.1:17172/", want: "http://127.0.0.1:17172"},
 		"https":              {configured: "https://127.0.0.1:17172", want: "https://127.0.0.1:17172"},
-		"ipv6 loopback":      {configured: "http://[::1]:17172/", want: "http://[::1]:17172"},
+		"ipv6_loopback":      {configured: "http://[::1]:17172/", want: "http://[::1]:17172"},
 	}
 
 	for name, test := range tests {

@@ -87,7 +87,7 @@ func startWaitingChild(t *testing.T, ctx context.Context, api *protocolFixture, 
 	}
 	waiting := awaitBoundary(t, events, "child question")
 	if len(waiting.Requests) != 1 || waiting.Requests[0].RunID == opening.RunID {
-		t.Fatalf("expected one child question, got %+v", waiting.Requests)
+		t.Fatalf("requests = %+v, want one question of the child", waiting.Requests)
 	}
 	return opening.RunID, waiting.Requests[0].RunID
 }
@@ -171,7 +171,7 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	marker.RootID, marker.ChildID = startWaitingChild(t, ctx, api, home)
 	pending, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(marker.RootID))
 	if err != nil || !found || len(pending.Interrupts) != 1 {
-		t.Fatalf("expected the original child question: %+v, %v", pending, err)
+		t.Fatalf("open interrupts = %+v, %v; want the original question of the child", pending, err)
 	}
 	marker.ChildMember = pending.Interrupts[0].MemberID
 	var storedChild string

@@ -74,7 +74,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 				return nil, err
 			}
 			if !strings.Contains(directory, "flame-genui") || !strings.Contains(directory, "A2UI Express") || strings.Contains(directory, "DataTable(") || strings.Contains(directory, "Plot(") {
-				return nil, fmt.Errorf("expected only the skill summary in the initial directory: %s", directory)
+				return nil, fmt.Errorf("initial directory = %s, want only the skill summary", directory)
 			}
 			if !hasToolDefinition(request.Tools, "load_skill") {
 				return nil, errors.New("load_skill is missing from the initial request")
@@ -158,7 +158,7 @@ func TestAssistantBlockKeepsItsSourceAndActionAcrossRestart(t *testing.T) {
 				return completedTextResponse(answer(page.Action)), nil
 			}
 			if len(page.Entries) != 1 || page.Entries[0].Method != reviewUpdateMethod {
-				return nil, fmt.Errorf("expected only the requested review action: %s", text)
+				return nil, fmt.Errorf("actions = %s, want only the requested review action", text)
 			}
 			installation = page.Entries[0].Installation
 		}

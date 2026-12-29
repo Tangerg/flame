@@ -104,11 +104,11 @@ func TestWorkspaceDirectoryCursorRejectsReplacedDirectory(t *testing.T) {
 	}
 	first, err := r.api.query[*protocol.Files](ctx, "files.list", request)
 	if err != nil || first.NextCursor == "" || len(first.Data) != 1 {
-		t.Fatalf("expected a continuation from the original directory, got %+v, %v", first, err)
+		t.Fatalf("first page of the original directory = %+v, %v; want one entry and a continuation", first, err)
 	}
 	request.Cursor = first.NextCursor
 	if page, err := r.api.query[*protocol.Files](ctx, "files.list", request); err != nil || len(page.Data) != 1 {
-		t.Fatalf("expected a continuation on the original directory, got %+v, %v", page, err)
+		t.Fatalf("second page of the original directory = %+v, %v; want one entry", page, err)
 	}
 	if err := os.Rename(selected, filepath.Join(workspace, "previous")); err != nil {
 		t.Fatal(err)
@@ -121,7 +121,7 @@ func TestWorkspaceDirectoryCursorRejectsReplacedDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	if os.SameFile(firstInfo, secondInfo) || !firstInfo.ModTime().Equal(secondInfo.ModTime()) || firstInfo.Size() != secondInfo.Size() {
-		t.Fatal("expected distinct directories with identical modification times and sizes")
+		t.Fatal("the directories are not distinct ones of the same modification time and size")
 	}
 	if page, err := r.api.query[*protocol.Files](ctx, "files.list", request); !errors.Is(err, protocol.ErrWorkspaceChanged) {
 		t.Fatalf("accepted the original cursor on a different directory: %+v, %v", page, err)
@@ -144,7 +144,7 @@ func TestWorkspaceDirectoryCursorRejectsReplacedDirectory(t *testing.T) {
 	}
 	slices.Sort(names)
 	if request.Cursor != "" || !slices.Equal(names, want) {
-		t.Fatalf("expected a complete fresh listing of the replacement, got %q, continuation %t", names, request.Cursor != "")
+		t.Fatalf("listing of the replacement = %q, continued = %t; want all of %q", names, request.Cursor != "", want)
 	}
 }
 

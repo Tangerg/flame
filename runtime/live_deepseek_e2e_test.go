@@ -357,7 +357,7 @@ func TestLiveDeepSeekRecoversKilledLongRunningTool(t *testing.T) {
 	}
 	waitErr := <-helperDone
 	if exit, ok := errors.AsType[*exec.ExitError](waitErr); !ok || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
-		t.Fatalf("expected SIGKILL of the live crash helper, got %v", waitErr)
+		t.Fatalf("live crash helper exit = %v, want SIGKILL", waitErr)
 	}
 
 	runtime, err := flameruntime.Open(ctx, flameruntime.Config{

@@ -209,7 +209,7 @@ func recordedCommand[T any](t *testing.T, ctx context.Context, endpoint *deliver
 	t.Helper()
 	lookup, err := endpoint.Call[protocol.GetCommandRequest, *protocol.CommandLookup](ctx, delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, protocol.CommandOptions{})
 	if err != nil || lookup.State != "accepted" || lookup.Receipt == nil || lookup.Receipt.Method != method.String() || lookup.Receipt.Key != key || lookup.Decision == nil {
-		t.Fatalf("expected accepted %s command %s: %+v, %v", method, key, lookup, err)
+		t.Fatalf("command %s = %+v, %v; want an accepted %s", key, lookup, err, method)
 	}
 	var value T
 	if err := json.Unmarshal(lookup.Decision.Value, &value); err != nil {
@@ -233,7 +233,7 @@ func TestSessionObserversKeepTheirOwnWindowWhenOneFallsBehind(t *testing.T) {
 	}
 	finished := awaitBoundary(t, run, "prepare history")
 	if len(finished.Items.Data) < 2 {
-		t.Fatal("expected both opening and reply")
+		t.Fatalf("items = %d, want the opening and its reply", len(finished.Items.Data))
 	}
 	watch := func(limit *int) func() *protocol.ViewChange {
 		t.Helper()

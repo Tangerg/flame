@@ -19,8 +19,8 @@ func TestFailedInitializationReclaimsServerDescendants(t *testing.T) {
 		name string
 		end  string
 	}{
-		{name: "launcher exits", end: "exit 0"},
-		{name: "initialization canceled", end: "wait"},
+		{name: "launcher_exits", end: "exit 0"},
+		{name: "initialization_canceled", end: "wait"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()

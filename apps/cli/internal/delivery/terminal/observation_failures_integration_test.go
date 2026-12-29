@@ -56,6 +56,7 @@ func terminalProxy(t *testing.T, provider string, intercept func(http.Handler, h
 
 // loseReply lets the Runtime carry out a request whose reply never arrives.
 func loseReply(t *testing.T, next http.Handler, request *http.Request) {
+	t.Helper()
 	reply := httptest.NewRecorder()
 	next.ServeHTTP(reply, request)
 	if reply.Code != http.StatusOK {

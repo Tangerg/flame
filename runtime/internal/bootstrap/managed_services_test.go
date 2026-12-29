@@ -79,7 +79,7 @@ func TestMemoryKeepsItsPrivateFactsWhileDisabledAndAfterRemoval(t *testing.T) {
 	query.Limit = generatedNumber(t, "1")
 	page := readMemoryPage(r, installed.ID, query)
 	if len(page.Rows) != 1 || page.NextCursor == "" {
-		t.Fatalf("expected another page of facts: %+v", page)
+		t.Fatalf("first page = %+v, want one fact and a continuation", page)
 	}
 	query.Cursor = page.NextCursor
 	last := readMemoryPage(r, installed.ID, query)

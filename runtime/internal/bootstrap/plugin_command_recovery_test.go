@@ -95,7 +95,7 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 			r.t.Fatalf("the command did not take effect once: %+v", page.Rows)
 		}
 	}
-	t.Run("an updated plugin", func(t *testing.T) {
+	t.Run("an_updated_plugin", func(t *testing.T) {
 		r, installed, cfg, request := open(t)
 		stageCommandReplacement(t, r, installed, filepath.Join(firstPartyPackages, "memory"))
 		r.must(delivery.PluginsSelect, selectStaged(r.installation(installed.ID)), fixtureCommandKey("update"))
@@ -103,7 +103,7 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 		r.awaitTool(installed.ID, "memory_search")
 		remembered(r, request)
 	})
-	t.Run("a disabled plugin", func(t *testing.T) {
+	t.Run("a_disabled_plugin", func(t *testing.T) {
 		r, installed, cfg, request := open(t)
 		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 		r = reopenPluginRuntime(t, r, cfg)
@@ -115,7 +115,7 @@ func TestRuntimeAsksThePluginHowAnEarlierCommandEnded(t *testing.T) {
 		r.awaitTool(installed.ID, "memory_search")
 		remembered(r, request)
 	})
-	t.Run("a removed plugin", func(t *testing.T) {
+	t.Run("a_removed_plugin", func(t *testing.T) {
 		r, installed, _, _ := open(t)
 		r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("disable"))
 		r.must(delivery.PluginsUninstall, r.retiredInstallation(installed.ID), fixtureCommandKey("uninstall"))

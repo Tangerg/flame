@@ -44,7 +44,7 @@ func TestKnowledgeBaseQueriesReportInvalidInputs(t *testing.T) {
 		t.Run(tc.method, func(t *testing.T) {
 			refusal := r.pluginRefusal(request(tc.method, tc.input), "")
 			if refusal.Code != tc.code {
-				t.Fatalf("expected %s, got %+v", tc.code, refusal)
+				t.Fatalf("refusal = %+v, want %s", refusal, tc.code)
 			}
 		})
 	}

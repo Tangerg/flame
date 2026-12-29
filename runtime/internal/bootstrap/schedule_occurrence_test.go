@@ -19,10 +19,10 @@ import (
 
 func TestAutomaticScheduleDispatchUsesItsCapturedProject(t *testing.T) {
 	packaged := filepath.Join(firstPartyPackages, "schedules")
-	t.Run("new occurrence", func(t *testing.T) {
+	t.Run("new_occurrence", func(t *testing.T) {
 		testAutomaticScheduleDispatch(t, packaged, false)
 	})
-	t.Run("independent trigger starts a waiting occurrence after an update", func(t *testing.T) {
+	t.Run("independent_trigger_starts_a_waiting_occurrence_after_an_update", func(t *testing.T) {
 		source := filepath.Join(t.TempDir(), "project-check")
 		if err := os.CopyFS(source, os.DirFS(packaged)); err != nil {
 			t.Fatal(err)

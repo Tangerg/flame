@@ -45,7 +45,7 @@ func TestWaitingChildCancellationCrashHelper(t *testing.T) {
 	awaitBoundary(t, events, "first waiting sibling")
 	pending, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: opening.RunID})
 	if err != nil || len(pending.Data) != 2 {
-		t.Fatalf("expected at least one waiting sibling: %+v, %v", pending, err)
+		t.Fatalf("open requests = %+v, %v; want one of each waiting sibling", pending, err)
 	}
 	canceledRunID := pending.Data[0].RunID
 	request := saveCancelRequest(t, path, cancelRequest(t, api, canceledRunID, waitingChildReason))

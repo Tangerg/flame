@@ -138,7 +138,7 @@ func TestProductionACPAgent(t *testing.T) {
 			exercise(t, ctx)
 		})
 	}
-	scenario("approve and replay a delegated turn", func(t *testing.T, ctx context.Context) {
+	scenario("approve_and_replay_a_delegated_turn", func(t *testing.T, ctx context.Context) {
 		conn := connect(t, ctx)
 		info, _ := conn.Negotiated().AgentInfo.Get()
 		if info.Name != "flame" {
@@ -266,7 +266,7 @@ func TestProductionACPAgent(t *testing.T) {
 			t.Fatalf("resuming an ACP session replayed %d updates", len(updates))
 		}
 	})
-	scenario("cancel streamed output", func(t *testing.T, ctx context.Context) {
+	scenario("cancel_streamed_output", func(t *testing.T, ctx context.Context) {
 		conn := connect(t, ctx)
 		streaming := open(t, ctx, conn, workspace)
 		turn := sendACPPrompt(t, ctx, streaming, &acp.TextContent{Text: cancelPrompt})
@@ -283,7 +283,7 @@ func TestProductionACPAgent(t *testing.T) {
 		checkRun(t, streaming, protocol.RunStatusFinished, runoutcome.Canceled)
 	})
 	holdPermission.Store(true)
-	scenario("cancel a parked permission", func(t *testing.T, ctx context.Context) {
+	scenario("cancel_a_parked_permission", func(t *testing.T, ctx context.Context) {
 		conn := connect(t, ctx)
 		waiting := open(t, ctx, conn, workspace)
 		turn := sendACPPrompt(t, ctx, waiting, &acp.TextContent{Text: runtimefixture.DelegateApprovalProbe})
@@ -293,7 +293,7 @@ func TestProductionACPAgent(t *testing.T) {
 		cancelACPTurn(t, ctx, turn)
 		checkRun(t, waiting, protocol.RunStatusFinished, runoutcome.Canceled)
 	})
-	scenario("disconnect while permission is pending", func(t *testing.T, ctx context.Context) {
+	scenario("disconnect_while_permission_is_pending", func(t *testing.T, ctx context.Context) {
 		conn := connect(t, ctx)
 		detached := open(t, ctx, conn, workspace)
 		turn := sendACPPrompt(t, ctx, detached, &acp.TextContent{Text: runtimefixture.DelegateApprovalProbe})

@@ -98,7 +98,7 @@ func TestSessionApprovalModeTracksTheRuntimeDefaultAndPlan(t *testing.T) {
 		for {
 			notice, err, ok := nextNotice()
 			if !ok || err != nil || notice.Invalidate == nil || notice.Invalidate.Topic.Name != protocol.TopicPolicy {
-				t.Fatalf("expected an approvals change for %q, got %+v, %v", session, notice, err)
+				t.Fatalf("notice = %+v, %v; want an approvals change for %q", notice, err, session)
 			}
 			ref := notice.Invalidate.Ref
 			if session == "" && ref == nil || ref != nil && ref.Type == "Session" && ref.ID == session {

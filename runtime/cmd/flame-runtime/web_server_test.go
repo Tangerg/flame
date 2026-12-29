@@ -107,7 +107,7 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 	}
 	handler := server.Handler()
 	for _, test := range tests {
-		t.Run(test.method+" "+test.path, func(t *testing.T) {
+		t.Run(test.method+"_"+test.path, func(t *testing.T) {
 			request := httptest.NewRequest(test.method, test.path, nil)
 			request.Host = "127.0.0.1"
 			request.Header.Set("Accept", test.accept)

@@ -51,7 +51,7 @@ func restartRuntime(t *testing.T, rt *Runtime, config Config) *Runtime {
 func TestNativeCancellation(t *testing.T) {
 	config := isolatedConfig(t)
 	rt := openTestRuntime(t, config)
-	t.Run("before dispatch", func(t *testing.T) {
+	t.Run("before_dispatch", func(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(t.Context())
 		stopped := errors.New("caller canceled before dispatch")
 		cancel(stopped)
@@ -60,7 +60,7 @@ func TestNativeCancellation(t *testing.T) {
 			t.Fatalf("native request lost its cancellation category or cause: %v", err)
 		}
 	})
-	t.Run("detach after the first skill event", func(t *testing.T) {
+	t.Run("detach_after_the_first_skill_event", func(t *testing.T) {
 		deadline, stop := context.WithTimeout(t.Context(), 5*time.Second)
 		defer stop()
 		ctx, cancel := context.WithCancelCause(deadline)
@@ -95,7 +95,7 @@ func TestNativeCancellation(t *testing.T) {
 		}
 		t.Fatal("subscription ended without its cancellation cause", context.Cause(ctx))
 	})
-	t.Run("read a canceled subscription after shutdown", func(t *testing.T) {
+	t.Run("read_a_canceled_subscription_after_shutdown", func(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(t.Context())
 		defer cancel(nil)
 		_, events, err := rt.WatchRuntime(ctx, protocol.WatchRuntimeRequest{

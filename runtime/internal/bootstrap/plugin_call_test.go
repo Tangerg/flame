@@ -86,7 +86,7 @@ func (r *poMCPRuntime) pluginRefusal(request protocol.CallPluginRequest, key str
 	reply, err := r.pluginResult(request, key)
 	failure, ok := errors.AsType[protocol.Failure](err)
 	if !ok || !errors.Is(err, protocol.ErrPluginRefused) || reply != nil {
-		r.t.Fatalf("%s: expected original refusal, got %+v, %v", request.Operation, reply, err)
+		r.t.Fatalf("%s = %+v, %v; want the original refusal", request.Operation, reply, err)
 	}
 	refusal := failure.Problem().Plugin
 	if refusal == nil || refusal.Source != request.Source || refusal.Operation != request.Operation || refusal.Message == "" {
@@ -99,7 +99,7 @@ func (r *poMCPRuntime) role(name string) protocol.Role {
 	r.t.Helper()
 	rows := r.must(delivery.BindingsRoles, protocol.ListRolesRequest{Role: name}, "").(*protocol.Page[protocol.Role])
 	if len(rows.Data) != 1 || rows.Data[0].Role != name || rows.Data[0].Version == "" {
-		r.t.Fatalf("expected one versioned role %q, got %+v", name, rows)
+		r.t.Fatalf("roles = %+v, want one version of %q", rows, name)
 	}
 	return rows.Data[0]
 }
@@ -120,7 +120,7 @@ func (r *poMCPRuntime) composition(contract string) protocol.Composition {
 	r.t.Helper()
 	page := r.must(delivery.BindingsCompositions, protocol.ListCompositionsRequest{Contract: contract}, "").(*protocol.Page[protocol.Composition])
 	if len(page.Data) != 1 || page.Data[0].Contract != contract || page.Data[0].Version == "" {
-		r.t.Fatalf("expected one versioned composition %q, got %+v", contract, page)
+		r.t.Fatalf("compositions = %+v, want one version of %q", page, contract)
 	}
 	return page.Data[0]
 }

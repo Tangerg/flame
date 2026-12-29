@@ -115,7 +115,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	if staged.ID != installed.ID || current.Selected.Digest != release.Release || current.Staged == nil || current.Staged.Digest != staged.Staged.Digest {
 		t.Fatal("staging changed executable selection")
 	}
-	t.Run("another plugin changes freely", func(t *testing.T) {
+	t.Run("another_plugin_changes_freely", func(t *testing.T) {
 		independent := &poMCPRuntime{t: t, Instance: fixture.Instance, api: fixture.api, framework: fixture.framework}
 		source := poMCPPackage(t, testPackage(t, "independent", map[string]any{"backend": echoBackend(t, "record")}))
 		authorPluginPackage(t, source)

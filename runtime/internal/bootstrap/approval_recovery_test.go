@@ -295,7 +295,7 @@ func TestEditedWorkspaceApprovalAppliesOnlyToTheReviewedFile(t *testing.T) {
 		t.Helper()
 		page, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: started.RunID})
 		if err != nil || len(page.Data) != 1 || page.Data[0].Kind != protocol.RequestApproval {
-			t.Fatalf("expected approval for %s, got %+v, %v", path, page, err)
+			t.Fatalf("pending requests = %+v, %v; want one approval for %s", page, err, path)
 		}
 		request := page.Data[0]
 		for _, choice := range request.Options.Remember {
@@ -415,12 +415,12 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 		remember bool
 		reason   string
 	}{
-		{name: "empty object replaces the original command", args: map[string]any{}, remember: true},
-		{name: "invalid approved arguments", args: map[string]any{"command": true, "description": "Invalid command type"}},
-		{name: "invalid remembered arguments", args: map[string]any{"command": true, "description": "Invalid command type"}, remember: true},
-		{name: "invalid remembered schema", args: map[string]any{"command": "printf approved", "description": true}, remember: true},
-		{name: "denial without a reason"},
-		{name: "user refusal", reason: "inspect the existing file before attempting a write"},
+		{name: "empty_object_replaces_the_original_command", args: map[string]any{}, remember: true},
+		{name: "invalid_approved_arguments", args: map[string]any{"command": true, "description": "Invalid command type"}},
+		{name: "invalid_remembered_arguments", args: map[string]any{"command": true, "description": "Invalid command type"}, remember: true},
+		{name: "invalid_remembered_schema", args: map[string]any{"command": "printf approved", "description": true}, remember: true},
+		{name: "denial_without_a_reason"},
+		{name: "user_refusal", reason: "inspect the existing file before attempting a write"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			home := t.TempDir()

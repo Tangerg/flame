@@ -25,7 +25,7 @@ func TestScheduleModelManualRunUsesOriginalInstalledCallerAndRunAdmission(t *tes
 	for _, lost := range []bool{false, true} {
 		name := "accepted"
 		if lost {
-			name = "lost opening acknowledgement"
+			name = "lost_opening_acknowledgement"
 		}
 		t.Run(name, func(t *testing.T) { scheduleModelManualRun(t, lost) })
 	}

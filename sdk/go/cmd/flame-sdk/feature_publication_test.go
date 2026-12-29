@@ -17,8 +17,8 @@ func TestFeatureDescriptorCannotBecomeAnArtifact(t *testing.T) {
 		name string
 		link bool
 	}{
-		{name: "direct path"},
-		{name: "hard link", link: true},
+		{name: "direct_path"},
+		{name: "hard_link", link: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()

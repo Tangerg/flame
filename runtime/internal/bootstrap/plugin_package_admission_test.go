@@ -50,14 +50,14 @@ func TestPackageWithAWrongDeclarationIsRefusedAsAWhole(t *testing.T) {
 		declaration map[string]any
 		entry       string
 	}{
-		{"missing contract", map[string]any{
+		{"missing_contract", map[string]any{
 			"backend":       fixtureBackend{Runtime: "native", Entry: fixturePluginEntry},
 			"contributions": []any{map[string]any{"id": "reports", "contract": "io.github.tangerg.flame/contracts/absent.json"}},
 		}, `contribution "reports"`},
-		{"unknown member", map[string]any{
+		{"unknown_member", map[string]any{
 			"inputs": []any{map[string]any{"id": "region", "title": "Region", "key": "REGION", "requird": true}},
 		}, "/inputs/0/requird"},
-		{"unknown placement", map[string]any{
+		{"unknown_placement", map[string]any{
 			"components": []any{map[string]any{"id": "panel", "title": "Panel", "scope": "client", "placement": "sidebar", "entry": "panel.js", "export": "Panel"}},
 		}, "/components/0/placement"},
 	} {

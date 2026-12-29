@@ -27,7 +27,7 @@ const (
 
 func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) {
 	for _, test := range []rejectionScript{
-		{name: "invalid requests", finish: chat.FinishReasonToolCalls, calls: []chat.ToolCall{
+		{name: "invalid_requests", finish: chat.FinishReasonToolCalls, calls: []chat.ToolCall{
 			{ID: "schema", Name: "read", Arguments: `{"shell":"bash"}`},
 			{ID: "malformed", Name: "read", Arguments: `{"path":`},
 			{ID: "non_object", Name: "read", Arguments: `[]`},
@@ -37,7 +37,7 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 		{name: "truncated", finish: chat.FinishReasonLength, calls: []chat.ToolCall{
 			{ID: "truncated", Name: "read", Arguments: `{"path":"unused"}`},
 		}},
-		{name: "Plan refusal", planMode: true, finish: chat.FinishReasonToolCalls, calls: []chat.ToolCall{
+		{name: "Plan_refusal", planMode: true, finish: chat.FinishReasonToolCalls, calls: []chat.ToolCall{
 			{ID: "denied", Name: "shell", Arguments: `{"command":"printf denied > denied.txt","description":"Write denied file"}`},
 		}},
 	} {

@@ -152,7 +152,7 @@ func TestTerminalFeedbackKeepsTheFinishedReplyAndExactProvider(t *testing.T) {
 	}
 	notes := result.Data[0].Annotations
 	if len(notes) != 1 {
-		t.Fatalf("expected one annotation, got %+v", notes)
+		t.Fatalf("annotations = %+v, want one", notes)
 	}
 	vote := notes[0]
 	contribution := feedback.Release.TerminalViews[0].ContributionID

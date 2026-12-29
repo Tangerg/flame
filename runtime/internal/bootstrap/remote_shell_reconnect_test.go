@@ -387,7 +387,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		}
 	}
 	if completed != 1 {
-		t.Fatalf("expected a single committed foreground tool, got %d", completed)
+		t.Fatalf("committed foreground tools = %d, want one", completed)
 	}
 	var immediate struct {
 		ShellID string          `json:"shell_id"`

@@ -219,7 +219,7 @@ func instrumentBackend(t *testing.T, source string, redirect func(entry string) 
 	}
 	original := declaredBackend(t, declaration)
 	if original.Runtime != "native" || len(original.Args) != 0 {
-		t.Fatalf("expected a native backend without arguments in %s", path)
+		t.Fatalf("backend declared in %s = %+v, want a native one without arguments", path, original)
 	}
 	redirected := redirect(original.Entry)
 	redirected.OnDemand = original.OnDemand

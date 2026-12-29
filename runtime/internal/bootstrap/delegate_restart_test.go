@@ -30,13 +30,13 @@ func TestProtocolContinuesWaitingTreeBesideCompletedSiblingAfterRestart(t *testi
 		calls        []chat.ToolCall
 		cancelTarget string
 	}{
-		{name: "cancel root after a partial round", calls: []chat.ToolCall{waiting, completed}, cancelTarget: "root"},
-		{name: "answer with completed successor", calls: []chat.ToolCall{waiting, completed}},
-		{name: "answer with completed predecessor", calls: []chat.ToolCall{completed, waiting}},
-		{name: "answer with completed earlier batch", calls: []chat.ToolCall{completed, separator, waiting}},
-		{name: "cancel with completed earlier batch", calls: []chat.ToolCall{completed, separator, waiting}, cancelTarget: "child"},
-		{name: "cancel with completed successor", calls: []chat.ToolCall{waiting, completed}, cancelTarget: "child"},
-		{name: "cancel with completed predecessor", calls: []chat.ToolCall{completed, waiting}, cancelTarget: "child"},
+		{name: "cancel_root_after_a_partial_round", calls: []chat.ToolCall{waiting, completed}, cancelTarget: "root"},
+		{name: "answer_with_completed_successor", calls: []chat.ToolCall{waiting, completed}},
+		{name: "answer_with_completed_predecessor", calls: []chat.ToolCall{completed, waiting}},
+		{name: "answer_with_completed_earlier_batch", calls: []chat.ToolCall{completed, separator, waiting}},
+		{name: "cancel_with_completed_earlier_batch", calls: []chat.ToolCall{completed, separator, waiting}, cancelTarget: "child"},
+		{name: "cancel_with_completed_successor", calls: []chat.ToolCall{waiting, completed}, cancelTarget: "child"},
+		{name: "cancel_with_completed_predecessor", calls: []chat.ToolCall{completed, waiting}, cancelTarget: "child"},
 	} {
 		t.Run(test.name, func(t *testing.T) { testProtocolSiblingRestart(t, test.calls, test.cancelTarget) })
 	}

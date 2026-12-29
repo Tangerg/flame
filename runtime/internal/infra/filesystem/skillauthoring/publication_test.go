@@ -22,9 +22,9 @@ func TestPublicationResumesItsPreparedFile(t *testing.T) {
 		alter func(*testing.T, string)
 		want  error
 	}{
-		{name: "before placement"},
-		{name: "placed and edited", place: true, alter: editPublishedFile},
-		{name: "same bytes in a replacement", place: true, alter: replacePublishedFile, want: skills.ErrPublicationUnconfirmed},
+		{name: "before_placement"},
+		{name: "placed_and_edited", place: true, alter: editPublishedFile},
+		{name: "same_bytes_in_a_replacement", place: true, alter: replacePublishedFile, want: skills.ErrPublicationUnconfirmed},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()

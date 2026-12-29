@@ -51,7 +51,7 @@ func (r *poMCPRuntime) reserveConnectedBackend(installation string) (framehost.U
 		return instance.Source.UnitID != backend.UnitID
 	})
 	if len(instances) != 1 || instances[0].Source.InstallationID.String() != installation || instances[0].State != framehost.Ready {
-		t.Fatalf("expected the connected backend instance, got %+v", instances)
+		t.Fatalf("backend instances = %+v, want one ready instance of %s", instances, installation)
 	}
 	scope, err := r.framework.Admission().OpenScope(t.Context(), "flame.mcp.catalog")
 	if err != nil {
@@ -139,7 +139,7 @@ func (r *poMCPRuntime) pendingRequest(runID string, kind protocol.RequestKind) p
 	r.t.Helper()
 	page := r.must(delivery.RequestsList, protocol.ListRequestsRequest{RootRunID: runID}, "").(*protocol.Page[protocol.Request])
 	if len(page.Data) != 1 || page.Data[0].Kind != kind || !page.Data[0].Answer.Allowed() {
-		r.t.Fatalf("expected one actionable %s request for %s, got %+v", kind, runID, page.Data)
+		r.t.Fatalf("requests of %s = %+v, want one actionable %s", runID, page.Data, kind)
 	}
 	return page.Data[0]
 }
@@ -179,11 +179,11 @@ func requireReplayablePluginRefusal(t *testing.T, r *poMCPRuntime, request proto
 		result := r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CommandOptions{IdempotencyKey: key})
 
 		if !errors.Is(result.Failure, protocol.ErrPluginRefused) || result.Receipt == nil {
-			t.Fatalf("%s: expected recorded %s, got %+v", request.Operation, code, result)
+			t.Fatalf("%s = %+v, want the recorded refusal %s", request.Operation, result, code)
 		}
 		failure := result.Failure.Problem().Plugin
 		if failure == nil || failure.Source != request.Source || failure.Operation != request.Operation || failure.Code != code {
-			t.Fatalf("expected %s from %v, got %+v", code, request.Source, failure)
+			t.Fatalf("refusal = %+v, want %s from %v", failure, code, request.Source)
 		}
 		lookup := r.must(delivery.CommandsGet, protocol.GetCommandRequest{Key: key}, "").(*protocol.CommandLookup)
 		if lookup.State != "accepted" || lookup.Outcome != "failed" || lookup.Receipt == nil || lookup.Receipt.Operation != request.Operation ||
@@ -207,7 +207,7 @@ func (r *poMCPRuntime) installation(id string) *protocol.PluginInstallation {
 	r.t.Helper()
 	page := r.must(delivery.PluginsList, protocol.ListPluginsRequest{InstallationID: id}, "").(*protocol.Page[protocol.PluginInstallation])
 	if len(page.Data) != 1 || page.Data[0].ID != id {
-		r.t.Fatalf("expected installation %q, got %+v", id, page)
+		r.t.Fatalf("installations = %+v, want only %q", page, id)
 	}
 	return &page.Data[0]
 }

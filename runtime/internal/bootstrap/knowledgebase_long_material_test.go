@@ -71,7 +71,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 		t.Helper()
 		writes := takeBatches()
 		if len(writes) < 2 || strings.Join(slices.Concat(writes...), "") != source {
-			t.Fatalf("expected multiple embedding batches covering the complete source, got %d batches", len(writes))
+			t.Fatalf("got %d embedding batches, want several that cover the whole source", len(writes))
 		}
 	}
 	cfg := testRuntimeConfig(t)

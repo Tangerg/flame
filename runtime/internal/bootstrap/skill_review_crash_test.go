@@ -81,7 +81,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 		conflict bool
 	}{
 		{name: "approved", method: protocol.SkillApprove},
-		{name: "refused publication", method: protocol.SkillApprove, conflict: true},
+		{name: "refused_publication", method: protocol.SkillApprove, conflict: true},
 		{name: "rejected", method: protocol.SkillReject},
 	} {
 		t.Run(test.name, func(t *testing.T) {

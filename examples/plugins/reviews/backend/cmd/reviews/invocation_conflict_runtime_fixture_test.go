@@ -96,7 +96,7 @@ func TestInvocationConflictRuntimeFixture(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	if len(priorIDs) != 2 || priorIDs[0] == priorIDs[1] {
-		t.Fatalf("expected distinct prior Tool and typed identities: %v", priorIDs)
+		t.Fatalf("prior Tool and typed identities = %v, want two distinct ones", priorIDs)
 	}
 	for _, id := range priorIDs {
 		retained, _, err := pluginstorage.Receipts(store.db).Read(t.Context(), pluginsdk.ReceiptRequest{ID: pluginsdk.CommandID(id), Method: contracts.Update.Method().Name(), InputDigest: admitted.Digest()})

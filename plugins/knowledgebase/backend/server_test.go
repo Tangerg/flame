@@ -171,7 +171,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	if contributed := contribute(" \n"); contributed != (pluginsdk.RunContext{}) || calls.Load() != 4 {
 		t.Fatalf("context without a message = %+v, embedding calls=%d", contributed, calls.Load())
 	}
-	t.Run("source access and repair with a damaged Project index", func(t *testing.T) {
+	t.Run("source_access_and_repair_with_a_damaged_Project_index", func(t *testing.T) {
 		ctx := t.Context()
 		private := wire.ImportInput{Content: knowledge.Content{ID: "private", Project: "beta", Title: "Private", Source: "private.md", Text: "apple"}}
 		if _, err := contracts.Import.Command(owner, knowledgebase, "import-private", private); err != nil {

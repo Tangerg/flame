@@ -34,7 +34,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 		func(_ *modernsqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 			body, ok := args[0].([]byte)
 			if !ok {
-				return nil, fmt.Errorf("expected a serialized acknowledgement, got %T", args[0])
+				return nil, fmt.Errorf("acknowledgement is a %T, want its serialized bytes", args[0])
 			}
 			if err := os.WriteFile(filepath.Join(home, selectionAckPayload), body, 0600); err != nil {
 				return nil, err

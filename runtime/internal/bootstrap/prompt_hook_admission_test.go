@@ -22,9 +22,9 @@ func TestOpeningReportsPromptHookRefusal(t *testing.T) {
 		event   hook.Event
 		verdict hook.CommandVerdict
 	}{
-		{"startup denial", hook.SessionStart, hook.CommandDeny},
-		{"prompt denial", hook.UserPromptSubmit, hook.CommandDeny},
-		{"prompt approval request", hook.UserPromptSubmit, hook.CommandAsk},
+		{"startup_denial", hook.SessionStart, hook.CommandDeny},
+		{"prompt_denial", hook.UserPromptSubmit, hook.CommandDeny},
+		{"prompt_approval_request", hook.UserPromptSubmit, hook.CommandAsk},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			type authoredRule struct {

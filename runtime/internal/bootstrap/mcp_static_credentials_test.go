@@ -44,15 +44,15 @@ func TestMCPServerTestFindsWhatItsConnectionFinds(t *testing.T) {
 		problem       protocol.MCPStatusProblemType
 	}{
 		{
-			name: "refused static credential", remote: challenge, authorization: "Bearer expired-fixture", handshakeMS: 5000,
+			name: "refused_static_credential", remote: challenge, authorization: "Bearer expired-fixture", handshakeMS: 5000,
 			state: protocol.MCPServerFailed, problem: protocol.MCPStatusConfigurationFailed,
 		},
 		{
-			name: "required sign-in", remote: challenge, handshakeMS: 5000,
+			name: "required_sign-in", remote: challenge, handshakeMS: 5000,
 			state: protocol.MCPServerAuthorizationRequired, problem: protocol.MCPStatusAuthorizationRequired,
 		},
 		{
-			name: "tools that are never listed", remote: silent, handshakeMS: 500,
+			name: "tools_that_are_never_listed", remote: silent, handshakeMS: 500,
 			state: protocol.MCPServerFailed, problem: protocol.MCPStatusTimedOut,
 		},
 	}

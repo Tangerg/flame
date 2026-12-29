@@ -161,12 +161,12 @@ func TestMissedSteerKeepsItsPlaceUntilTheWorkbenchCanSaveIt(t *testing.T) {
 }
 
 func TestBackgroundQueueWaitsForAnEarlierSteer(t *testing.T) {
-	for _, delay := range []string{"receipt", "watch", "local reply", "local transfer", "watch without queue", "return before receipt"} {
+	for _, delay := range []string{"receipt", "watch", "local_reply", "local_transfer", "watch_without_queue", "return_before_receipt"} {
 		t.Run(delay, func(t *testing.T) {
 			provider, _, finish := openSteeringModel(t)
 			conn, source := openTerminalIntegrationRuntime(t, provider)
 			const title = "A pending instruction"
-			if delay == "return before receipt" {
+			if delay == "return_before_receipt" {
 				if _, err := conn.UpdateSession(t.Context(), conversation.UpdateSession{
 					SessionID: source.ID, Title: new(title), Version: source.Version,
 				}); err != nil {
@@ -185,7 +185,7 @@ func TestBackgroundQueueWaitsForAnEarlierSteer(t *testing.T) {
 			want := []string{"review now", "check the tests"}
 			invokeTerminalAction(t, host, "/steer "+want[1])
 			backend.waitForDispatch(t, ctx)
-			if delay != "watch without queue" {
+			if delay != "watch_without_queue" {
 				want = append(want, "then review the comments")
 				invokeTerminalAction(t, host, want[2])
 				host.Shows(t, "1 queued")
@@ -196,7 +196,7 @@ func TestBackgroundQueueWaitsForAnEarlierSteer(t *testing.T) {
 				finish()
 				host.Shows(t, "completed")
 				afterSwitch = func() { backend.expectRefusal(t, ctx) }
-			case "return before receipt":
+			case "return_before_receipt":
 				afterSwitch = func() {
 					finish()
 					waitForSteeredRunEnd(t, ctx, conn, source.ID)
@@ -216,9 +216,9 @@ func TestBackgroundQueueWaitsForAnEarlierSteer(t *testing.T) {
 					host.Shows(t, "steering  "+want[1])
 					backend.expectRefusal(t, ctx)
 				}
-			case "local reply", "local transfer":
+			case "local_reply", "local_transfer":
 				write := "UPDATE"
-				if delay == "local transfer" {
+				if delay == "local_transfer" {
 					write = "DELETE"
 				}
 				resumeWrites := refuseSteerWrite(t, ctx, directory, write)
@@ -247,7 +247,7 @@ func TestBackgroundQueueWaitsForAnEarlierSteer(t *testing.T) {
 			if len(backend.arrived) != 0 || len(store().Steers(source.ID)) != 0 {
 				t.Fatal("the terminal repeated the command or left it pending")
 			}
-			if delay == "return before receipt" {
+			if delay == "return_before_receipt" {
 				host.Shows(t, "❯ "+want[2])
 				host.Hides(t, draft)
 			} else {

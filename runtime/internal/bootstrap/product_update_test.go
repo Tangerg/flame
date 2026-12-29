@@ -126,7 +126,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 	updated.Store(true)
 	r = updateProduct(t, r, &cfg, listedInstallations(r))
 
-	t.Run("a reviewed plan is approved and revised", func(t *testing.T) {
+	t.Run("a_reviewed_plan_is_approved_and_revised", func(t *testing.T) {
 		pending := r.pendingRequest(planRun, protocol.RequestPlanReview)
 		r.respond(decision(pending, protocol.DecisionApprovePlan), fixtureCommandKey("approve-plan"))
 		finished := r.must(delivery.RunsGet, getRunRequest(t, r.api, planRun), "").(*protocol.RunDetail).Run
@@ -141,7 +141,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 			t.Fatalf("the plan could not be revised: %+v", plan)
 		}
 	})
-	t.Run("a blocked goal resumes and completes", func(t *testing.T) {
+	t.Run("a_blocked_goal_resumes_and_completes", func(t *testing.T) {
 		slot := r.must("goals.get", pursued.Key(), "").(*protocol.GoalSlot)
 		if slot.Current == nil || slot.Current.GoalID != started.GoalID {
 			t.Fatalf("the goal did not survive the update: %+v", slot)
@@ -154,7 +154,7 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 			t.Fatalf("the goal ended as %+v", ended.Last)
 		}
 	})
-	t.Run("an open skill proposal is published", func(t *testing.T) {
+	t.Run("an_open_skill_proposal_is_published", func(t *testing.T) {
 		open := r.must(delivery.SkillsProposalsList, proposals, "").(*protocol.Page[protocol.SkillProposal]).Data
 		if len(open) != 1 {
 			t.Fatalf("the update dropped the open proposal: %+v", open)
@@ -164,12 +164,12 @@ func TestUserWorkContinuesAcrossAProductUpdate(t *testing.T) {
 			t.Fatalf("publication = %+v", published)
 		}
 	})
-	t.Run("trusted hooks stay trusted", func(t *testing.T) {
+	t.Run("trusted_hooks_stay_trusted", func(t *testing.T) {
 		if hooks := r.must("hooks.list", workspace, "").(*protocol.Hooks); !hooks.Trusted {
 			t.Fatalf("unchanged hooks lost the user's trust: %+v", hooks)
 		}
 	})
-	t.Run("a rating can be changed", func(t *testing.T) {
+	t.Run("a_rating_can_be_changed", func(t *testing.T) {
 		if changed := rate(`{"rating":"positive"}`, first.Value.(*protocol.Annotation).ID, fixtureCommandKey("change-rating")); changed.Failure != nil {
 			t.Fatalf("the earlier rating belongs to nobody: %v", changed.Failure)
 		}

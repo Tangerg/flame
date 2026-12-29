@@ -126,7 +126,7 @@ func TestLaterCredentialsAreStoredAfterOneWithoutAnAnswer(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
 		arrives bool
-	}{{"which was stored", true}, {"which never arrived", false}} {
+	}{{"which_was_stored", true}, {"which_never_arrived", false}} {
 		t.Run(tt.name, func(t *testing.T) {
 			remote := runtimefixture.StartService(t, t.TempDir(), os.Environ())
 			var offline atomic.Bool
@@ -281,7 +281,7 @@ func TestLostFeedbackAndUploadResumeTheirOriginalWritesAfterReopening(t *testing
 		t.Fatalf("pending after reopening = %+v", pending)
 	}
 	if latest := run("Newer reply"); latest == original {
-		t.Fatal("expected a new target")
+		t.Fatalf("target of the newer reply = %+v, want a new one", latest)
 	}
 	id, err := connection.RecordLatestFeedback(ctx, created.Key(), source, []byte(`{"text":"original","rating":"positive"}`))
 	if err != nil || id != original || votes.Load() != 1 {

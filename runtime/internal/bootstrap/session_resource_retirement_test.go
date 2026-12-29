@@ -287,20 +287,20 @@ func (f *retirementFixture) assertOriginalBoundary(t *testing.T) {
 }
 
 func TestSessionWriteRefusalPreservesRealFileCheckpoints(t *testing.T) {
-	for _, operation := range []string{"delete", "restore", "conflicting run", "delete retirement insert", "restore retirement insert"} {
+	for _, operation := range []string{"delete", "restore", "conflicting_run", "delete_retirement_insert", "restore_retirement_insert"} {
 		t.Run(operation, func(t *testing.T) {
 			f := openRetirementFixture(t, t.TempDir(), "")
 			portable := f.seed(t)
 			var err error
-			if operation == "delete retirement insert" || operation == "restore retirement insert" {
+			if operation == "delete_retirement_insert" || operation == "restore_retirement_insert" {
 				if _, err := f.db.ExecContext(t.Context(), `CREATE TRIGGER refuse_retirement BEFORE INSERT ON committed_session_resource_retirements BEGIN SELECT RAISE(ABORT, 'retirement refused'); END`); err != nil {
 					t.Fatal(err)
 				}
 			}
 			switch operation {
-			case "delete retirement insert":
+			case "delete_retirement_insert":
 				err = f.deleteSession(t.Context(), "ses_retirement")
-			case "restore retirement insert":
+			case "restore_retirement_insert":
 				_, err = f.restoreSession(t.Context(), portable)
 			case "delete":
 				if _, err := f.db.ExecContext(t.Context(), `CREATE TRIGGER refuse_delete BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'delete refused'); END`); err != nil {
@@ -312,7 +312,7 @@ func TestSessionWriteRefusalPreservesRealFileCheckpoints(t *testing.T) {
 					t.Fatal(err)
 				}
 				_, err = f.restoreSession(t.Context(), portable)
-			case "conflicting run":
+			case "conflicting_run":
 				f.insertSessionWithRun(t, "ses_other", "other", "run_conflict")
 				portable.Runs[0].Run = testsupport.Must(portable.Runs[0].Fork(portable.Session.ID(), testsupport.MustRunID("run_conflict"), run.Lineage{}))
 				_, err = f.restoreSession(t.Context(), portable)

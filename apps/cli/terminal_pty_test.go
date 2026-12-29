@@ -54,20 +54,20 @@ func TestInteractiveBinaryReturnsTheTerminalIntact(t *testing.T) {
 
 	for _, test := range []terminalModeCase{
 		{
-			name: "xterm truecolor", environment: map[string]string{
+			name: "xterm_truecolor", environment: map[string]string{
 				"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8",
 			},
 			mouse: true, keyboardMode: true,
 		},
 		{
-			name: "screen ascii without mouse", args: []string{"--mouse=false", "--notifications=false"},
+			name: "screen_ascii_without_mouse", args: []string{"--mouse=false", "--notifications=false"},
 			environment: map[string]string{
 				"TERM": "screen-256color", "COLORTERM": "", "LANG": "C", "LC_ALL": "C",
 			},
 			mouse: false, keyboardMode: true,
 		},
 		{
-			name: "vscode wsl keyboard guard", environment: map[string]string{
+			name: "vscode_wsl_keyboard_guard", environment: map[string]string{
 				"TERM": "xterm-256color", "TERM_PROGRAM": "vscode", "WSL_INTEROP": "/run/WSL/1_interop",
 			},
 			mouse: true, keyboardMode: false,
@@ -113,47 +113,47 @@ func TestInteractiveBinaryPreservesSubmittedInputSequences(t *testing.T) {
 
 	for _, test := range []submittedInputCase{
 		{
-			name:  "fast utf8 input followed by enter",
+			name:  "fast_utf8_input_followed_by_enter",
 			input: "contract-tail-你好终\r",
 			want:  []string{"contract-tail-你好终"},
 		},
 		{
-			name:  "long input burst preserves its unicode tail",
+			name:  "long_input_burst_preserves_its_unicode_tail",
 			input: strings.Repeat("rapid-input-", 64) + "最后字符终\r",
 			want:  []string{"最后字符终"},
 		},
 		{
-			name:  "kitty associated text preserves one composed input event",
+			name:  "kitty_associated_text_preserves_one_composed_input_event",
 			input: "associated-\x1b[120;1;20320:22909u-tail\r",
 			want:  []string{"associated-你好-tail"},
 		},
 		{
-			name:  "combining and zwj graphemes survive at the submission tail",
+			name:  "combining_and_zwj_graphemes_survive_at_the_submission_tail",
 			input: "grapheme-tail-e\u0301-👩\u200d💻\r",
 			want:  []string{"grapheme-tail-e\u0301-👩\u200d💻"},
 		},
 		{
-			name:  "kitty shift enter inserts a newline",
+			name:  "kitty_shift_enter_inserts_a_newline",
 			input: "kitty-first\x1b[13;2u第二行-kitty-tail\r",
 			want:  []string{"kitty-first", "第二行-kitty-tail"},
 		},
 		{
-			name:  "legacy alt enter inserts a newline",
+			name:  "legacy_alt_enter_inserts_a_newline",
 			input: "legacy-first\x1b\r第二行-legacy-tail\r",
 			want:  []string{"legacy-first", "第二行-legacy-tail"},
 		},
 		{
-			name:  "bracketed paste and trailing enter stay separate",
+			name:  "bracketed_paste_and_trailing_enter_stay_separate",
 			input: "\x1b[200~pasted-first\npasted-tail-终\x1b[201~\r",
 			want:  []string{"pasted-first", "pasted-tail-终"},
 		},
 		{
-			name:  "bracketed paste canonicalizes carriage-return line endings",
+			name:  "bracketed_paste_canonicalizes_carriage-return_line_endings",
 			input: "\x1b[200~crlf-first\r\ncr-second\rcrlf-tail-终\x1b[201~\r",
 			want:  []string{"crlf-first", "cr-second", "crlf-tail-终"},
 		},
 		{
-			name:  "paste terminator trailing character and enter stay ordered",
+			name:  "paste_terminator_trailing_character_and_enter_stay_ordered",
 			input: "\x1b[200~paste-body\x1b[201~末\r",
 			want:  []string{"paste-body末"},
 		},
@@ -355,7 +355,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 	}
 	cost := snapshot.Items.Runs[0].Usage.Cost
 	if amount, ok := new(big.Rat).SetString(cost.Amount); !ok || amount.Sign() <= 0 || cost.Currency != "USD" {
-		t.Fatalf("expected positive USD cost, got %+v", cost)
+		t.Fatalf("cost = %+v, want a positive USD amount", cost)
 	}
 	estimate := "USD " + cost.Amount
 	for _, test := range []struct{ command, window string }{
@@ -462,7 +462,7 @@ func requireSingleCanceledRun(t *testing.T, runs []protocol.Run) {
 	t.Helper()
 	if len(runs) != 1 || runs[0].Status != protocol.RunStatusFinished ||
 		runs[0].Outcome.Kind != runoutcome.Canceled || runs[0].Outcome.LossReason != "" {
-		t.Fatalf("expected only the canceled run, got %+v", runs)
+		t.Fatalf("runs = %+v, want only the canceled one", runs)
 	}
 }
 
@@ -1155,7 +1155,7 @@ func TestInteractiveWideQuotationWrapsOnlyTheProse(t *testing.T) {
 	next, line := terminalLabelCell(t, reply, "一致。")
 	row := reply.Rows()[line-1]
 	if line != y+1 || next != x || !strings.HasPrefix(strings.TrimSpace(row), "│ ") || strings.Contains(row, "1.") {
-		t.Fatalf("expected a continuation beside the quotation bar at %d,%d, got %q", x, y+1, row)
+		t.Fatalf("continuation %q at %d,%d, want it beside the quotation bar at %d,%d", row, next, line, x, y+1)
 	}
 	quitInteractiveSession(t, s)
 }
@@ -1169,7 +1169,7 @@ func TestInteractiveWideReplyKeepsWordBoundariesInSearchAndQuotes(t *testing.T) 
 	x, y := terminalLabelCell(t, reply, "Compare")
 	next, line := terminalLabelCell(t, reply, "every record.")
 	if line != y+1 || next != x {
-		t.Fatalf("expected the continuation at %d,%d, got %d,%d", x, y+1, next, line)
+		t.Fatalf("continuation at %d,%d, want %d,%d", next, line, x, y+1)
 	}
 	writeTerminalInput(t, s, "draft!\x1b[D\x06confirms every")
 	waitForVisibleTerminalText(t, s, "1/1", "esc cancel")
@@ -1734,7 +1734,7 @@ func TestInteractiveAgentDashboardDispatchesInParallelAndQueuesRepliesBySession(
 		}
 	}
 	if agents["inspect parser"] == "" || agents["inspect tests"] == "" {
-		t.Fatalf("expected two independent prompts, got %v", agents)
+		t.Fatalf("agents = %v, want one for each of the two prompts", agents)
 	}
 	writeTerminalInput(t, session, "\ts:running")
 	waitForVisibleTerminalText(t, session, "❯ s:running", "inspect parser", "inspect tests")
@@ -2656,7 +2656,7 @@ func TestInteractiveReadCompletesAWorkspacePathBesideAnAttachment(t *testing.T) 
 	writeTerminalInput(t, s, "/read\u3000@pl")
 	screen := waitForVisibleTerminalText(t, s, "@pl", "❯ plan.md")
 	if !strings.Contains(strings.Join(screen.Rows(), "\n"), "tab path") {
-		t.Fatalf("expected a workspace path, got:\n%s", strings.Join(screen.Rows(), "\n"))
+		t.Fatalf("the composer does not offer to complete a path:\n%s", strings.Join(screen.Rows(), "\n"))
 	}
 	writeTerminalInput(t, s, "\t\r")
 	waitForVisibleTerminalText(t, s, "plan.md", "WORKSPACE_PLAN")
@@ -3076,11 +3076,11 @@ func TestInteractivePromptWaitsUntilTheRuntimeIsBack(t *testing.T) {
 		name string
 		lost *lostRequest
 	}{
-		{name: "written while it is away"},
-		{name: "lost during attachment upload", lost: &lostRequest{method: "content.stage"}},
-		{name: "uploaded without an answer", lost: &lostRequest{method: "content.stage", delivered: true}},
-		{name: "lost on its way", lost: &lostRequest{method: "runs.start"}},
-		{name: "sent without an answer", lost: &lostRequest{method: "runs.start", delivered: true}},
+		{name: "written_while_it_is_away"},
+		{name: "lost_during_attachment_upload", lost: &lostRequest{method: "content.stage"}},
+		{name: "uploaded_without_an_answer", lost: &lostRequest{method: "content.stage", delivered: true}},
+		{name: "lost_on_its_way", lost: &lostRequest{method: "runs.start"}},
+		{name: "sent_without_an_answer", lost: &lostRequest{method: "runs.start", delivered: true}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			hosted := startPTYRuntime(t, runtimefixture.ServeInteractiveModel)
@@ -3180,8 +3180,8 @@ func TestInteractiveAnswerReachesItsRunAfterALostConnection(t *testing.T) {
 		name string
 		lost lostRequest
 	}{
-		{"lost on its way", lostRequest{method: "runs.respond"}},
-		{"sent without an answer", lostRequest{method: "runs.respond", delivered: true}},
+		{"lost_on_its_way", lostRequest{method: "runs.respond"}},
+		{"sent_without_an_answer", lostRequest{method: "runs.respond", delivered: true}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			hosted := startPTYRuntime(t, runtimefixture.ServeDelegatedApproval)
@@ -3548,7 +3548,7 @@ func TestInteractiveHistoryActionsStayWithTheDisplayedHistory(t *testing.T) {
 	}
 	current := readPTYSession(t, connection)
 	if current.Info.ID != previous.ID || current.Info.HistoryID == previous.HistoryID || len(current.Items.Runs) != 0 {
-		t.Fatalf("expected only the empty replacement history, got %+v", current.Info)
+		t.Fatalf("session = %+v with %d Runs, want only the empty replacement history", current.Info, len(current.Items.Runs))
 	}
 	quitInteractiveSession(t, session)
 }
@@ -3563,7 +3563,7 @@ func TestInteractivePromptDoesNotCrossRewrittenHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	if updated.Info.HistoryID == previous.HistoryID || len(updated.Items.Runs) != 0 {
-		t.Fatalf("expected a new empty history, got %s with %d Runs", updated.Info.HistoryID, len(updated.Items.Runs))
+		t.Fatalf("history = %s with %d Runs, want a new empty one", updated.Info.HistoryID, len(updated.Items.Runs))
 	}
 	title := "Replacement history"
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{SessionID: previous.ID, Title: &title, Version: updated.Info.Version}); err != nil {

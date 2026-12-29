@@ -18,7 +18,7 @@ func TestHTTPPolicyRefusalsNeverReachTransport(t *testing.T) {
 		input httpreq.Request
 		hosts []string
 	}{
-		{name: "no grant", input: httpreq.Request{URL: "https://allowed.test"}},
+		{name: "no_grant", input: httpreq.Request{URL: "https://allowed.test"}},
 		{name: "host", hosts: []string{"allowed.test"}, input: httpreq.Request{URL: "https://denied.test"}},
 		{name: "port", hosts: []string{"allowed.test"}, input: httpreq.Request{URL: "https://allowed.test:444"}},
 		{name: "method", hosts: []string{"allowed.test"}, input: httpreq.Request{URL: "https://allowed.test", Method: httpreq.MethodPOST}},

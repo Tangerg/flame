@@ -164,6 +164,6 @@ func assertReviewToolRefusal(t *testing.T, runtime *poMCPRuntime, arguments, out
 		}
 	}
 	if calls != 1 {
-		t.Fatalf("expected one original history-refused Tool, got %d", calls)
+		t.Fatalf("history-refused Tools = %d, want the original one", calls)
 	}
 }

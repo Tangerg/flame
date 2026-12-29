@@ -149,9 +149,9 @@ type endpointAttack struct {
 }
 
 var endpointAttacks = []endpointAttack{
-	{name: "card redirect", redirectsCard: true},
-	{name: "RPC origin", externalRPC: true},
-	{name: "RPC redirect", redirectsRPC: true},
+	{name: "card_redirect", redirectsCard: true},
+	{name: "RPC_origin", externalRPC: true},
+	{name: "RPC_redirect", redirectsRPC: true},
 }
 
 func TestEndpointAuthorityAndRedirectsAreEnforcedBeforeFollowing(t *testing.T) {

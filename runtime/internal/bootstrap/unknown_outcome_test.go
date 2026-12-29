@@ -63,8 +63,8 @@ func TestUnknownOutcomeHoldsItsSessionUntilAcknowledged(t *testing.T) {
 		answer http.HandlerFunc
 		stop   bool
 	}{
-		{name: "server that drops the call", answer: func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }},
-		{name: "stop before the server answers", stop: true, answer: func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }},
+		{name: "server_that_drops_the_call", answer: func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }},
+		{name: "stop_before_the_server_answers", stop: true, answer: func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			f := openCallingRuntime(t, approval.ModeYolo)

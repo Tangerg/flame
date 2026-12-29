@@ -298,7 +298,7 @@ func TestStoppedSteersThatCannotShareADraftStayInHistory(t *testing.T) {
 }
 
 func TestStoppedRunReturnsItsInstructionsTogetherAcrossALateReply(t *testing.T) {
-	for _, order := range []string{"late acceptance", "late refusal", "late watch", "reopen before watch"} {
+	for _, order := range []string{"late_acceptance", "late_refusal", "late_watch", "reopen_before_watch"} {
 		t.Run(order, func(t *testing.T) {
 			provider, _, _ := openSteeringModel(t)
 			conn, source := openTerminalIntegrationRuntime(t, provider)
@@ -307,7 +307,7 @@ func TestStoppedRunReturnsItsInstructionsTogetherAcrossALateReply(t *testing.T) 
 			dispatch.release <- struct{}{} // Let the first command through.
 			replies := make(chan runworkflow.Admission, 1)
 			var backend Runtime = dispatch
-			if order == "late acceptance" {
+			if order == "late_acceptance" {
 				backend = &heldTerminalSteerReceipt{Connection: conn, accepted: replies, release: dispatch.release}
 			}
 			config := sessionNavigationConfig(backend, source)
@@ -329,7 +329,7 @@ func TestStoppedRunReturnsItsInstructionsTogetherAcrossALateReply(t *testing.T) 
 				}
 			}
 			var resume func()
-			if order == "late watch" || order == "reopen before watch" {
+			if order == "late_watch" || order == "reopen_before_watch" {
 				resume = watch.hold()
 			}
 			stopSteeredRun(t, ctx, conn, source.ID)
@@ -342,7 +342,7 @@ func TestStoppedRunReturnsItsInstructionsTogetherAcrossALateReply(t *testing.T) 
 					_, pending := store().PendingSteer(source.ID)
 					return !pending, nil
 				})
-				if order == "reopen before watch" {
+				if order == "reopen_before_watch" {
 					stop()
 					resume()
 					host, _, store = runUIFromConfig(t, config)
@@ -360,7 +360,7 @@ func TestStoppedRunReturnsItsInstructionsTogetherAcrossALateReply(t *testing.T) 
 				t.Fatal(err)
 			}
 			accepted := 1
-			if order == "late acceptance" {
+			if order == "late_acceptance" {
 				accepted = 2
 			}
 			if len(view.Items.Inputs) != accepted {
@@ -438,7 +438,7 @@ func TestSteeringAnotherRunDoesNotClaimAnEarlierInstruction(t *testing.T) {
 }
 
 func TestReopenedTerminalReturnsUnreadSteersWhenTheRunStops(t *testing.T) {
-	for _, where := range []string{"empty composer", "following draft"} {
+	for _, where := range []string{"empty_composer", "following_draft"} {
 		t.Run(where, func(t *testing.T) {
 			provider, _, _ := openSteeringModel(t)
 			connection, source := openTerminalIntegrationRuntime(t, provider)
@@ -456,7 +456,7 @@ func TestReopenedTerminalReturnsUnreadSteersWhenTheRunStops(t *testing.T) {
 			}
 			const draft = "my next question"
 			want := strings.Join(instructions, "\n\n")
-			if where == "following draft" {
+			if where == "following_draft" {
 				want = draft
 				if !host.Type(draft) {
 					t.Fatal("terminal refused the following draft")
@@ -467,7 +467,7 @@ func TestReopenedTerminalReturnsUnreadSteersWhenTheRunStops(t *testing.T) {
 
 			host, stop, _ = runUIFromConfig(t, config)
 			host.Shows(t, "2 steering  "+instructions[1])
-			if where == "empty composer" {
+			if where == "empty_composer" {
 				if !host.Send(input.Key{Code: input.Character, Rune: 'c', Mods: input.Ctrl}) {
 					t.Fatal("terminal refused the cancel key")
 				}
@@ -511,7 +511,7 @@ func TestReopenedTerminalReturnsUnreadSteersWhenTheRunStops(t *testing.T) {
 }
 
 func TestDeletedSessionReturnsOnlyAnUnacceptedSteer(t *testing.T) {
-	for _, state := range []string{"before delivery", "writing", "accepted"} {
+	for _, state := range []string{"before_delivery", "writing", "accepted"} {
 		t.Run(state, func(t *testing.T) {
 			provider, _, _ := openSteeringModel(t)
 			conn, source := openTerminalIntegrationRuntime(t, provider)

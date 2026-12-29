@@ -115,8 +115,8 @@ func TestResourceRefusalPreservesOAuthGrant(t *testing.T) {
 		name, challenge string
 		status          int
 	}{
-		{"expired access", `Bearer error="invalid_token"`, http.StatusUnauthorized},
-		{"additional scope", `Bearer error="insufficient_scope", scope="tools.write"`, http.StatusForbidden},
+		{"expired_access", `Bearer error="invalid_token"`, http.StatusUnauthorized},
+		{"additional_scope", `Bearer error="insufficient_scope", scope="tools.write"`, http.StatusForbidden},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			const access = "resource-access-fixture"

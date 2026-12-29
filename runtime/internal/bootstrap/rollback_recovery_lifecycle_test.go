@@ -149,14 +149,14 @@ func TestInterruptedFileRollbackEndsAtTheNextStart(t *testing.T) {
 		state            protocol.MaintenanceState
 		cause            error
 	}{
-		{name: "after the checkout", want: checkpoint, state: protocol.MaintenanceCommitted},
+		{name: "after_the_checkout", want: checkpoint, state: protocol.MaintenanceCommitted},
 		{
-			name: "after directory replacement", replaceDirectory: true, found: reviewed, want: reviewed,
+			name: "after_directory_replacement", replaceDirectory: true, found: reviewed, want: reviewed,
 			state: protocol.MaintenanceFailed, cause: protocol.ErrWorkspaceChanged,
 		},
-		{name: "within the checkout", found: map[string]string{second: reviewed[second]}, want: checkpoint, state: protocol.MaintenanceCommitted},
+		{name: "within_the_checkout", found: map[string]string{second: reviewed[second]}, want: checkpoint, state: protocol.MaintenanceCommitted},
 		{
-			name: "after new work", found: map[string]string{second: "new work"},
+			name: "after_new_work", found: map[string]string{second: "new work"},
 			want:  map[string]string{first: checkpoint[first], second: "new work"},
 			state: protocol.MaintenanceFailed, cause: protocol.ErrWorkspaceChanged,
 		},

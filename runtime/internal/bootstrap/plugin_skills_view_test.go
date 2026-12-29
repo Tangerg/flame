@@ -191,7 +191,7 @@ func TestRepositoryProposalStaysWithTheOriginalProject(t *testing.T) {
 	id := testWorkspaceID(t, f.api, root)
 	original := pending(id)
 	if len(original) != 1 {
-		t.Fatalf("expected one project proposal, got %d", len(original))
+		t.Fatalf("project proposals = %d, want one", len(original))
 	}
 	moved := filepath.Join(t.TempDir(), "original")
 	if err := os.Rename(root, moved); err != nil {

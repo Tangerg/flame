@@ -18,8 +18,8 @@ import (
 )
 
 func TestEditedPromptOvertakenByAnotherClientGoesOutAfterThatRun(t *testing.T) {
-	t.Run("refused during the competing run", func(t *testing.T) { testOvertakenPrompt(t, protocol.RunStatusRunning) })
-	t.Run("refused after the competing run", func(t *testing.T) { testOvertakenPrompt(t, protocol.RunStatusFinished) })
+	t.Run("refused_during_the_competing_run", func(t *testing.T) { testOvertakenPrompt(t, protocol.RunStatusRunning) })
+	t.Run("refused_after_the_competing_run", func(t *testing.T) { testOvertakenPrompt(t, protocol.RunStatusFinished) })
 }
 
 func testOvertakenPrompt(t *testing.T, refuseAt protocol.RunStatus) {

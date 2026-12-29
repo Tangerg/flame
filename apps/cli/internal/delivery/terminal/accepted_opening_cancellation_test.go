@@ -123,7 +123,7 @@ func TestTerminalShowsCompletionWhenItWinsAfterTheCancelPreflight(t *testing.T) 
 			continue
 		}
 		if detail.Run.Outcome.Kind != runoutcome.Completed {
-			t.Fatalf("expected natural completion before forwarding cancellation, got %+v", detail.Run.Outcome)
+			t.Fatalf("outcome before the cancellation is forwarded = %+v, want %s", detail.Run.Outcome, runoutcome.Completed)
 		}
 		forward()
 		host.Shows(t, "input received")

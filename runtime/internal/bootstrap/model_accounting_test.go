@@ -66,7 +66,7 @@ func TestRunUsageCountsTheCallWhoseAnswerWasLost(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(restored.Run.Usage, want) {
 		t.Fatalf("restart changed what the Run used: %+v, %v", restored, err)
 	}
-	t.Run("imported Run keeps what its archive says", func(t *testing.T) {
+	t.Run("imported_Run_keeps_what_its_archive_says", func(t *testing.T) {
 		archive, err := reader.exportArchive(ctx, session.ID)
 		if err != nil || archive == nil || len(archive.Runs) != 1 || !reflect.DeepEqual(archive.Runs[0].Usage, want) {
 			t.Fatalf("export the completed Run: %+v, %v", archive, err)

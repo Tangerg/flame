@@ -122,7 +122,7 @@ func TestSessionExportRefusesOpaqueReasoningState(t *testing.T) {
 	awaitBoundary(t, events, "provider replay state")
 	run, err := api.query[*protocol.RunDetail](ctx, "runs.get", protocol.GetRunRequest{SessionKey: session.Key(), RunID: started.RunID})
 	if err != nil || run.Run.Outcome == nil || run.Run.Outcome.Kind != runoutcome.Completed {
-		t.Fatalf("expected a completed response before export: %v", err)
+		t.Fatalf("Run before the export = %+v, %v; want a completed one", run, err)
 	}
 	if _, err := api.exportArchive(ctx, session.ID); !errors.Is(err, protocol.ErrArchiveInvalid) {
 		t.Fatalf("export of an assistant message requiring native replay: %v", err)

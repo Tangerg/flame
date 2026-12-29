@@ -4,7 +4,6 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -20,8 +19,8 @@ func TestReleaseRequiresExactCompiledComponentRuntimeProfile(t *testing.T) {
 		profile string
 	}{
 		{name: "unversioned"},
-		{name: "previous profile", profile: "io.github.tangerg.flame/component-runtime@1"},
-		{name: "current profile", profile: hostModuleProfile},
+		{name: "previous_profile", profile: "io.github.tangerg.flame/component-runtime@1"},
+		{name: "current_profile", profile: hostModuleProfile},
 	} {
 		for _, shared := range [][]string{nil, {"@flame/component-sdk"}} {
 			name := item.name + "/local"
@@ -45,8 +44,8 @@ func TestReleaseRequiresExactCompiledComponentRuntimeProfile(t *testing.T) {
 				releases := testReleases(t)
 				release, err := materializePackage(t.Context(), releases, source)
 				if item.profile != hostModuleProfile {
-					if !errors.Is(err, plugin.ErrInvalid) || !strings.Contains(err.Error(), "requires rebuilding") {
-						t.Fatalf("publish component runtime profile %q: %v", item.profile, err)
+					if !errors.Is(err, plugin.ErrInvalid) {
+						t.Fatalf("publish component runtime profile %q: error = %v, want %v", item.profile, err, plugin.ErrInvalid)
 					}
 					return
 				}

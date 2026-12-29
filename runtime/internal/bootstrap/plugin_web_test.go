@@ -51,7 +51,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 			}
 		}
 		if search != 1 || fetch != 1 {
-			t.Errorf("expected both selected tools once, got search=%d fetch=%d", search, fetch)
+			t.Errorf("selected tools: search = %d, fetch = %d; want each once", search, fetch)
 			return completedTextResponse("missing tools"), nil
 		}
 		return toolCallResponse(chat.ToolCall{ID: "search-web", Name: target, Arguments: `{"query":"fixture query","max_results":1}`}), nil

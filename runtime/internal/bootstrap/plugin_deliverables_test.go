@@ -208,13 +208,13 @@ func TestDeliverablesInstalledNativeRevisionsAndReceiptsSurviveRuntimeRestart(t 
 		}
 		d.nativeCall("suggestions", query, "", &page)
 		if len(page.Entries) != 1 || page.Entries[0].ID != id || page.Entries[0].Status != status {
-			t.Fatalf("expected %s suggestion %s, got %+v", status, id, page)
+			t.Fatalf("suggestions = %+v, want only %s with status %s", page, id, status)
 		}
 		return page.Entries[0], page.Next
 	}
 	draft, cursor := readSuggestion("", proposal, "adopted")
 	if draft.Publication != nil || cursor == "" {
-		t.Fatalf("expected an unpublished draft and a continuation: %+v, %q", draft, cursor)
+		t.Fatalf("suggestion = %+v, continuation = %q; want an unpublished draft and a continuation", draft, cursor)
 	}
 	if _, more := readSuggestion(cursor, fullID, "dismissed"); more != "" {
 		t.Fatal("unexpected records after both decisions")
@@ -322,7 +322,7 @@ func (d deliverablesFixture) checkComments(first nativeRevision) {
 		}
 		d.nativeCall("threads", query, "", &result)
 		if len(result.Entries) != 1 || result.Entries[0].ID != id {
-			t.Fatalf("expected thread %q, got %+v", id, result)
+			t.Fatalf("threads = %+v, want only %q", result, id)
 		}
 		return result.Entries[0], result.Next
 	}
@@ -396,7 +396,7 @@ func (d deliverablesFixture) checkWorkbookTransfer(provenance any) {
 				return c.Expect
 			}
 		}
-		t.Fatalf("expected %s to hold %d, got %+v", address, expected, page.Cells)
+		t.Fatalf("cells = %+v, want %s to hold %d", page.Cells, address, expected)
 		return ""
 	}
 	from, to := sheet(source), sheet(target)

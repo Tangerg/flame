@@ -93,7 +93,7 @@ func TestUnfinishedCompactionLeavesTheSessionReady(t *testing.T) {
 		cancel  bool
 		outcome runoutcome.Kind
 	}{
-		{name: "lost summary", outcome: runoutcome.Failed},
+		{name: "lost_summary", outcome: runoutcome.Failed},
 		{name: "canceled", cancel: true, outcome: runoutcome.Canceled},
 	} {
 		t.Run(test.name, func(t *testing.T) {

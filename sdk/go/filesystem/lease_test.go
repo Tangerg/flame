@@ -29,7 +29,7 @@ func TestLeaseWaitReportsOriginalCancellation(t *testing.T) {
 		cause error
 	}{
 		{name: "deadline", cause: context.DeadlineExceeded},
-		{name: "retained cause", cause: original},
+		{name: "retained_cause", cause: original},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeoutCause(t.Context(), waitBudget, test.cause)

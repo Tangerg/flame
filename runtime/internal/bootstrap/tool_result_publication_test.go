@@ -121,7 +121,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	}
 	published, err := stores.ToolResults.List(ctx, testsupport.MustSessionID(session.ID))
 	if err != nil || len(published) != 1 || !strings.Contains(published[0].Body, body) {
-		t.Fatalf("expected one complete, Item-owned body: count=%d, error=%v", len(published), err)
+		t.Fatalf("published bodies = %d, %v; want one complete body of its Item", len(published), err)
 	}
 	if detachedBody.Load() {
 		t.Fatal("a storage transaction observed the Tool body before its owning Item committed")
@@ -157,7 +157,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 	assertOriginal(forked.Session.ID)
 	exported, err := api.exportArchive(ctx, session.ID)
 	if err != nil || exported == nil {
-		t.Fatalf("expected a portable Session artifact: %v", err)
+		t.Fatalf("exported archive present = %t, %v", exported != nil, err)
 	}
 	archive := *exported
 	if len(archive.ToolResults) == 0 || !slices.ContainsFunc(archive.Blobs, func(blob protocol.ArchiveBlob) bool { return string(blob.Data) == original.Body }) {
@@ -314,7 +314,7 @@ func (p *offloadedResultPaging) advance(result chat.ToolResult, text string) (ch
 		return chat.ToolCall{}, nil
 	}
 	if !strings.Contains(continuation, fmt.Sprintf(`"offset_bytes":%d}`, p.offset)) {
-		return chat.ToolCall{}, fmt.Errorf("expected continuation at %d: %q", p.offset, continuation)
+		return chat.ToolCall{}, fmt.Errorf("continuation = %q, want one at offset %d", continuation, p.offset)
 	}
 	return p.call("last_tool_window", p.offset, p.limit), nil
 }

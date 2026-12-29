@@ -19,8 +19,8 @@ import (
 )
 
 func TestOAuthGrantFollowsConnectionAdmission(t *testing.T) {
-	t.Run("verified candidate", func(t *testing.T) { testOAuthCodeExchange(t, true) })
-	t.Run("tool discovery refused", func(t *testing.T) { testOAuthCodeExchange(t, false) })
+	t.Run("verified_candidate", func(t *testing.T) { testOAuthCodeExchange(t, true) })
+	t.Run("tool_discovery_refused", func(t *testing.T) { testOAuthCodeExchange(t, false) })
 }
 
 func testOAuthCodeExchange(t *testing.T, admit bool) {

@@ -24,9 +24,9 @@ func TestUnansweredRunPreservesCompletedModelCall(t *testing.T) {
 		code    string
 		partial string
 	}{
-		{name: "usage only", finish: chat.FinishReasonStop, code: protocol.ProblemProviderRejected},
-		{name: "private reasoning only", message: new(chat.NewAssistantMessage(chat.NewReasoningPart("", []byte("opaque")))), finish: chat.FinishReasonStop, code: protocol.ProblemIncompleteOutput},
-		{name: "truncated answer", message: new(chat.NewAssistantMessage(chat.NewTextPart("unfinished"))), finish: chat.FinishReasonLength, code: protocol.ProblemIncompleteOutput, partial: "unfinished"},
+		{name: "usage_only", finish: chat.FinishReasonStop, code: protocol.ProblemProviderRejected},
+		{name: "private_reasoning_only", message: new(chat.NewAssistantMessage(chat.NewReasoningPart("", []byte("opaque")))), finish: chat.FinishReasonStop, code: protocol.ProblemIncompleteOutput},
+		{name: "truncated_answer", message: new(chat.NewAssistantMessage(chat.NewTextPart("unfinished"))), finish: chat.FinishReasonLength, code: protocol.ProblemIncompleteOutput, partial: "unfinished"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			home := t.TempDir()

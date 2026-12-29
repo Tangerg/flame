@@ -25,9 +25,9 @@ import (
 
 func TestTerminalResumesAColdDelegatedApprovalThroughTheWorkbench(t *testing.T) {
 	for _, pendingAtStartup := range []bool{false, true} {
-		name := "review child approval"
+		name := "review_child_approval"
 		if pendingAtStartup {
-			name = "recover persisted child decision"
+			name = "recover_persisted_child_decision"
 		}
 		t.Run(name, func(t *testing.T) {
 			provider := httptest.NewServer(http.HandlerFunc(runtimefixture.ServeDelegatedApproval))

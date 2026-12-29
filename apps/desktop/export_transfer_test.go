@@ -43,9 +43,9 @@ func TestExportPublishesCompleteFilesUnderOneTransfer(t *testing.T) {
 		name, content string
 		replace       bool
 	}{
-		{name: "new file", content: "new export"},
-		{name: "empty replacement", replace: true},
-		{name: "nonempty replacement", content: "new export", replace: true},
+		{name: "new_file", content: "new export"},
+		{name: "empty_replacement", replace: true},
+		{name: "nonempty_replacement", content: "new export", replace: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			const filename = "export.txt"
@@ -91,8 +91,8 @@ func TestExportPublishesCompleteFilesUnderOneTransfer(t *testing.T) {
 
 func TestExportKeepsDestinationChangedDuringTransfer(t *testing.T) {
 	for _, test := range []struct{ name, original string }{
-		{name: "new destination"},
-		{name: "existing destination", original: "original"},
+		{name: "new_destination"},
+		{name: "existing_destination", original: "original"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			const filename = "export.txt"
@@ -138,10 +138,10 @@ func TestRejectedChunkRevokesOnlyItsOwnFileSave(t *testing.T) {
 		data   string
 		code   bridge.FailureCode
 	}{
-		{"repeated offset", 0, valid, bridge.OffsetInvalid},
-		{"corrupt data", 1, "bad!", bridge.InvalidArgs},
-		{"empty chunk", 1, "", bridge.InvalidArgs},
-		{"excess bytes", 1, valid, bridge.ChunkTooLarge},
+		{"repeated_offset", 0, valid, bridge.OffsetInvalid},
+		{"corrupt_data", 1, "bad!", bridge.InvalidArgs},
+		{"empty_chunk", 1, "", bridge.InvalidArgs},
+		{"excess_bytes", 1, valid, bridge.ChunkTooLarge},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			directory := t.TempDir()

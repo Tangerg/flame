@@ -493,7 +493,7 @@ func TestInteractiveShellReaderSurvivesHandoff(t *testing.T) {
 	writeTerminalInput(t, session, "r")
 	screen := waitForVisibleTerminalText(t, session, "esc close", "builder done", "exit 0")
 	if calls := follows.Load(); calls != 2 {
-		t.Fatalf("expected one subscription and one recovery, got %d", calls)
+		t.Fatalf("output subscriptions = %d, want one and its recovery", calls)
 	}
 	for _, line := range []string{"builder ready", "builder linked", "builder done"} {
 		if strings.Count(strings.Join(screen.Rows(), "\n"), line) != 1 {
@@ -742,7 +742,7 @@ func TestInteractiveControlRetainedShell(t *testing.T) {
 	}
 	shells := list()
 	if len(shells) != 1 || shells[0].State != protocol.ShellRunning {
-		t.Fatalf("expected a running watcher: %+v", shells)
+		t.Fatalf("shells = %+v, want one running watcher", shells)
 	}
 	id := shells[0].ID
 	if err := session.Resize(ptytest.Size{Cols: 40, Rows: 24}); err != nil {

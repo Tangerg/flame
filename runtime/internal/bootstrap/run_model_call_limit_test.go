@@ -201,7 +201,7 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 
 	page, err := api.query[*protocol.Page[protocol.SessionCard]](ctx, "sessions.list", protocol.ListSessionsRequest{IDPrefix: session.ID, HasFailedChild: new(true)})
 	if err != nil || len(page.Data) != 1 || !page.Data[0].HasFailedChild || page.Data[0].LastRootID != ack.RunID {
-		t.Fatalf("expected one child failure in the Session catalog: %+v, %v", page, err)
+		t.Fatalf("sessions with a failed child = %+v, %v; want this one", page, err)
 	}
 	clean, err := api.query[*protocol.Page[protocol.SessionCard]](ctx, "sessions.list", protocol.ListSessionsRequest{IDPrefix: session.ID, HasFailedChild: new(false)})
 	if err != nil || len(clean.Data) != 0 {

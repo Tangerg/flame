@@ -105,7 +105,7 @@ func TestProfilesOnlyPublishRequestedProviders(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(profiles) != 1 || profiles[0].ID != id || profiles[0].ModelSource != modelprovider.EndpointModels {
-		t.Fatalf("expected only the selected endpoint provider, got %d profiles", len(profiles))
+		t.Fatalf("got %d profiles, want only the selected endpoint provider", len(profiles))
 	}
 }
 

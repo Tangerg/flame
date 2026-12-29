@@ -173,7 +173,7 @@ func (s *readEvidenceScript) Call(_ context.Context, request *chat.Request) (*ch
 		step := s.steps[i]
 		text, _ := result.Output.Text()
 		if result.ID != step.call.ID || result.IsError != (step.refusal != "") || !strings.Contains(text, step.refusal) {
-			return nil, fmt.Errorf("step %s expected refusal %q, got %+v", step.call.ID, step.refusal, result)
+			return nil, fmt.Errorf("result of step %s = %+v, want refusal %q", step.call.ID, result, step.refusal)
 		}
 	}
 	if len(s.results) == len(s.steps) {

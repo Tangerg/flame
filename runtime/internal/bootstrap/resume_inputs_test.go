@@ -162,7 +162,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 
 	exported, err := api.exportArchive(ctx, session.ID)
 	if err != nil || exported == nil {
-		t.Fatalf("expected Session artifact: %v", err)
+		t.Fatalf("exported archive present = %t, %v", exported != nil, err)
 	}
 	var applied []string
 	for _, encoded := range exported.Messages {

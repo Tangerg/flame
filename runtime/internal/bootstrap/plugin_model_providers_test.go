@@ -265,10 +265,10 @@ func TestRunEndsAtTheRequestItsProviderCanNoLongerTake(t *testing.T) {
 		turned func(*poMCPRuntime, *installedFixture)
 		reason string
 	}{
-		{name: "provider turned off", reason: compatibleProvider + " is turned off", turned: func(r *poMCPRuntime, _ *installedFixture) {
+		{name: "provider_turned_off", reason: compatibleProvider + " is turned off", turned: func(r *poMCPRuntime, _ *installedFixture) {
 			r.must(delivery.ProvidersUpdate, protocol.UpdateProviderRequest{Version: providerConfig(r, compatibleProvider).Version, Provider: compatibleProvider, Enabled: new(false)}, fixtureCommandKey("turn-provider-off"))
 		}},
-		{name: "plugin turned off", reason: "Model providers is turned off", turned: func(r *poMCPRuntime, installed *installedFixture) {
+		{name: "plugin_turned_off", reason: "Model providers is turned off", turned: func(r *poMCPRuntime, installed *installedFixture) {
 			r.must(delivery.PluginsSetEnablement, r.enablement(installed.ID, false), fixtureCommandKey("turn-plugin-off"))
 		}},
 	} {
@@ -368,8 +368,8 @@ func TestOnlyADispatchedModelCallIsRecorded(t *testing.T) {
 		params    *protocol.RunOptions
 		wantCalls int
 	}{
-		{name: "preparation refused", params: &protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}}},
-		{name: "dispatched without a response", wantCalls: 1},
+		{name: "preparation_refused", params: &protocol.RunOptions{RunSettings: protocol.RunSettings{GenerationParams: protocol.GenerationParams{Stop: []string{"end"}}}}},
+		{name: "dispatched_without_a_response", wantCalls: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()
@@ -429,18 +429,18 @@ func TestFailedModelCallLeavesTheSessionReady(t *testing.T) {
 		problem string
 	}{
 		{name: "unavailable", respond: refuse(http.StatusServiceUnavailable), problem: protocol.ProblemProviderUnavailable},
-		{name: "gateway timeout", respond: refuse(http.StatusGatewayTimeout), problem: protocol.ProblemTimeout},
-		{name: "failure stated in the stream", problem: protocol.ProblemProviderUnavailable, respond: func(w http.ResponseWriter, _ *http.Request) {
+		{name: "gateway_timeout", respond: refuse(http.StatusGatewayTimeout), problem: protocol.ProblemTimeout},
+		{name: "failure_stated_in_the_stream", problem: protocol.ProblemProviderUnavailable, respond: func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = fmt.Fprintf(w, "data: %s\n\n", `{"type":"response.failed","response":{"id":"response","status":"failed","error":{"code":"server_error","message":"overloaded"}}}`)
 		}},
-		{name: "connection lost during the reply", problem: protocol.ProblemReplyInterrupted, respond: func(w http.ResponseWriter, _ *http.Request) {
+		{name: "connection_lost_during_the_reply", problem: protocol.ProblemReplyInterrupted, respond: func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = fmt.Fprintf(w, "data: %s\n\n", `{"type":"response.created","response":{"id":"response","status":"in_progress"}}`)
 			w.(http.Flusher).Flush()
 			panic(http.ErrAbortHandler)
 		}},
-		{name: "no connection", problem: protocol.ProblemProviderUnavailable},
+		{name: "no_connection", problem: protocol.ProblemProviderUnavailable},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if respond = test.respond; respond == nil {
@@ -536,7 +536,7 @@ func TestEditingProviderResultsLeavesInstalledModelDefaultsIntact(t *testing.T) 
 	const id = "openai"
 	page := r.must("providers.list", protocol.ListProvidersRequest{Provider: id}, "").(*protocol.Page[protocol.Provider])
 	if len(page.Data) != 1 || page.Data[0].ID != id {
-		t.Fatalf("expected one provider %q, got %d", id, len(page.Data))
+		t.Fatalf("got %d providers, want only %q", len(page.Data), id)
 	}
 	profile := page.Data[0].Profile
 	if profile == nil || profile.DefaultEmbeddingModel == nil {

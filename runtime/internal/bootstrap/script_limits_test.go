@@ -22,25 +22,25 @@ func TestRunScriptRecordsEngineBoundaries(t *testing.T) {
 		calls  int
 	}{
 		{
-			name:   "only declared tools are available",
+			name:   "only_declared_tools_are_available",
 			script: `return [Object.keys(tools), ["process", "require", "fetch", "setTimeout"].filter(name => typeof globalThis[name] !== "undefined")];`,
 			status: builtin.ScriptCompleted,
 			output: `[["read"],[]]`,
 		},
 		{
-			name:   "output written before the limit survives",
+			name:   "output_written_before_the_limit_survives",
 			script: fmt.Sprintf(`console.log("first page"); return "x".repeat(%d);`, codemode.OutputBytes),
 			status: builtin.ScriptOutputLimitExceeded,
 			output: "first page",
 		},
 		{
-			name:   "a batch stops at the first excess call",
+			name:   "a_batch_stops_at_the_first_excess_call",
 			script: fmt.Sprintf(`return await Promise.all(Array.from({length: %d}, () => tools.read({path: "page.txt"})));`, codemode.Calls+2),
 			status: builtin.ScriptCallLimitExceeded,
 			calls:  codemode.Calls + 1,
 		},
 		{
-			name:   "a promise with no possible completion fails",
+			name:   "a_promise_with_no_possible_completion_fails",
 			script: `await new Promise(() => {});`,
 			status: builtin.ScriptFailed,
 		},

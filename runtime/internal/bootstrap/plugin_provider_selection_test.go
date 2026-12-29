@@ -24,7 +24,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	r.awaitTool(second.ID, "schedules_list")
 	choice := r.role("schedules")
 	if choice.Choice != nil || len(choice.Candidates) != 2 {
-		t.Fatalf("expected two unselected schedule candidates, got %+v", choice)
+		t.Fatalf("schedules role = %+v, want two candidates and no choice", choice)
 	}
 	wrong := first.source("schedules-provider")
 	wrong.ContributionID = "another"

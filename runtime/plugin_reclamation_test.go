@@ -53,7 +53,7 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 		t.Fatal(err)
 	}
 
-	t.Run("invalid Flame declaration", func(t *testing.T) {
+	t.Run("invalid_Flame_declaration", func(t *testing.T) {
 		// Frame can verify this archive before Flame looks for its own declaration.
 		var archive bytes.Buffer
 		release, err := distribution.Build(t.Context(), t.TempDir(), distribution.Manifest{
@@ -67,7 +67,7 @@ func TestPluginMutationsReclaimReleasedContentAndPreserveSharedReleases(t *testi
 		}
 		requireReleaseContent(t, content, release.Digest.String(), false)
 	})
-	t.Run("refused stage", func(t *testing.T) {
+	t.Run("refused_stage", func(t *testing.T) {
 		ctx := t.Context()
 		refused, digest := buildContentRelease(t, "test.other-package", "refused")
 		stage := protocol.StagePluginRequest{InstallationID: first.ID, Version: first.Version, Source: source(refused)}

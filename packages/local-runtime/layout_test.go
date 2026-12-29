@@ -13,12 +13,12 @@ func TestProductRootResolution(t *testing.T) {
 	}{
 		{name: "default", home: home, want: filepath.Join(home, ".flame")},
 		{name: "configured", home: home, configured: configured, want: configured},
-		{name: "configured without home", configured: configured, want: configured},
-		{name: "configured with relative home", home: "relative", configured: configured, want: configured},
-		{name: "missing home"},
-		{name: "relative home", home: "relative"},
-		{name: "relative configuration", home: home, configured: "relative"},
-		{name: "whitespace configuration", home: home, configured: " "},
+		{name: "configured_without_home", configured: configured, want: configured},
+		{name: "configured_with_relative_home", home: "relative", configured: configured, want: configured},
+		{name: "missing_home"},
+		{name: "relative_home", home: "relative"},
+		{name: "relative_configuration", home: home, configured: "relative"},
+		{name: "whitespace_configuration", home: home, configured: " "},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root, err := resolveProductRoot(test.home, test.configured)

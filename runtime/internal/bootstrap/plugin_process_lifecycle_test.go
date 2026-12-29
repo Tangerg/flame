@@ -93,7 +93,7 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	}
 	records, err := cfg.stores.Frame().Attempts(ctx)
 	if err != nil || len(records) != 1 || records[0].Attempt.ID != pending.Attempt.ID || records[0].State() != framehost.AttemptReleased || !records[0].ExitProven() {
-		t.Fatalf("expected the original backend and its exact exit proof: %+v, %v", records, err)
+		t.Fatalf("launch attempts = %+v, %v; want the original backend with its exit proof", records, err)
 	}
 	select {
 	case err := <-ownerDone:
