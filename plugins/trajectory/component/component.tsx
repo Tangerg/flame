@@ -371,7 +371,7 @@ export function RenameSession({
     if (!context.signal.aborted) close();
   }
 
-  const save = () => {
+  function save() {
     if (!canSave) return;
     setRename({ phase: "saving" });
     void settle(
@@ -383,13 +383,13 @@ export function RenameSession({
         }),
       ),
     );
-  };
+  }
 
-  const check = () => {
+  function check() {
     if (rename.phase !== "unknown" || rename.checking) return;
     setRename({ ...rename, checking: true });
     void settle(context.track((signal) => rename.original.retry({ signal })));
-  };
+  }
 
   return (
     <Form

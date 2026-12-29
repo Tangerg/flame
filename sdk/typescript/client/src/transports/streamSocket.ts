@@ -62,10 +62,10 @@ function connect(url: string, closed: () => void): StreamSocket {
       const id = (last += 1);
       let source: ReadableStreamDefaultController<Uint8Array<ArrayBuffer>> | undefined;
       let expected = WINDOW_BYTES;
-      const leave = () => {
+      function leave() {
         signal.removeEventListener("abort", abort);
         return streams.delete(id);
-      };
+      }
       const stream: SocketStream = {
         start: () => send({ type: "open", stream: id, window: expected, headers }, body),
         respond(init) {

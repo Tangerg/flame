@@ -175,7 +175,7 @@ export async function authorDependencies({
   const selected = [];
   const visiting = new Set();
   const visited = new Set();
-  const version = (name) => {
+  function version(name) {
     const entry = lock.packages[`node_modules/${name}`];
     if (!entry?.version || entry.link)
       throw new Error(`root lock has no packaged selection for ${name}`);
@@ -189,7 +189,7 @@ export async function authorDependencies({
     return entry.name && entry.name !== name
       ? `npm:${entry.name}@${entry.version}`
       : entry.version;
-  };
+  }
   function select(name, development) {
     if (visited.has(name)) return;
     const candidate = candidates.get(name);

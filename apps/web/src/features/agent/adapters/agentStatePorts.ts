@@ -145,7 +145,7 @@ export function createAgentState(
   const draft = createSessionDraft(navigation, sessionStore, goToSession);
   const refreshOwner = projection.refresh();
   const deletedSessionListeners = new Set<(id: string) => void>();
-  const closeSession = (id: string, options?: { replace?: boolean }) => {
+  function closeSession(id: string, options?: { replace?: boolean }) {
     const store = useAgentSessionStore.getState();
     const currentSessionId = activeSessionId();
     const next = closeOpenSession(
@@ -154,7 +154,7 @@ export function createAgentState(
     );
     store.release(id);
     if (next.activeSessionId !== currentSessionId) goToSession(next.activeSessionId, options);
-  };
+  }
   const state: AgentSessionStatePort = {
     ...draft.port,
     useActiveSessionId: () => navigation.use((location) => location.session),

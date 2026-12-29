@@ -187,12 +187,12 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     if (changed(SHAPE_SETTINGS)) applyShape(state.density, state.radiusScale, state.motionScale);
   });
 
-  const repaintTheme = () => {
+  function repaintTheme() {
     const current = store.getState();
     applyColorTheme(current.theme, current.contrast);
     applyVisualStyle(current.visualStyle);
     applyPaperTexture(current);
-  };
+  }
   const unsubscribeThemes = contributionsTo(COLOR_THEME).subscribe(repaintTheme);
   const unsubscribeStyles = contributionsTo(VISUAL_STYLE).subscribe(() =>
     applyVisualStyle(store.getState().visualStyle),
@@ -206,7 +206,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
   reducedMotion.addEventListener("change", onReducedMotionChange);
 
   let disposed = false;
-  const dispose = () => {
+  function dispose() {
     if (disposed) return;
     disposed = true;
     reducedMotion.removeEventListener("change", onReducedMotionChange);
@@ -218,7 +218,7 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     documentPainters.delete(document);
     replaceTokens(appliedColorTokens, {});
     replaceTokens(appliedStyleTokens, {});
-  };
+  }
   documentPainters.set(document, dispose);
   return dispose;
 }

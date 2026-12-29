@@ -70,7 +70,7 @@ export function RoleRow({
   const saved = chosen ? modelKey(chosen) : UNSET;
   const isListed = choices.some((choice) => modelKey(choice) === saved);
 
-  const message = () => {
+  function message() {
     if (!chosen)
       return {
         hint:
@@ -90,7 +90,7 @@ export function RoleRow({
     return {
       hint: !isListed && isCatalogRead && t("providers.role.unlisted"),
     };
-  };
+  }
 
   const options: SelectOption<string>[] = [
     { value: UNSET, label: t(`providers.${role}.unset`) },

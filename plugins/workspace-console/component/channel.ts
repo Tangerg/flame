@@ -245,12 +245,12 @@ export function useConsoleChannel(
     [dismissError, setState],
   );
 
-  const close = () => {
+  function close() {
     token.current = undefined;
     active.current?.abort();
     active.current = null;
     setState({ phase: "closed" });
-  };
+  }
 
   function open(size: Size, reconnect = false) {
     if (!reconnect) token.current = undefined;

@@ -133,7 +133,7 @@ export function FormDialog({
     command();
   }
 
-  const firstField = () => {
+  function firstField() {
     const last = editing.current;
     if (
       resumeOnShow &&
@@ -151,7 +151,7 @@ export function FormDialog({
       } else caretToEnd(field);
     }
     return field ?? true;
-  };
+  }
 
   return (
     <Modal

@@ -438,14 +438,14 @@ function ViewTabList({
       active.current = false;
     };
   }, [visible]);
-  const move = (id: string, index: number) => {
+  function move(id: string, index: number) {
     if (!active.current || !reorder || !tabs.some((tab) => tab.id === id))
       return false;
     const message = reorder.onMove(id, index);
     if (message === null) return false;
     setAnnouncement(message);
     return true;
-  };
+  }
 
   function close(tab: ViewTab, source: HTMLElement) {
     handoffFocus(

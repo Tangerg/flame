@@ -154,7 +154,7 @@ describe("Memory commands over Runtime HTTP", () => {
     const view = bindView(fixture.client, lifetime.signal);
     const cwd = fixture.root;
     const project = { scope: "project" as const, cwd, content: "Project fact" };
-    const read = async (scope: "project" | "user") => {
+    async function read(scope: "project" | "user") {
       const page = await view.query(METHODS.list, {
         scope,
         cwd: scope === "project" ? cwd : "",
@@ -162,7 +162,7 @@ describe("Memory commands over Runtime HTTP", () => {
       });
       expect(page.nextCursor).toBe("");
       return page.rows;
-    };
+    }
     const observe = () =>
       watchCatalog(fixture.client, {
         topics: [{ name: "contribution", source }, { name: "sessions" }],

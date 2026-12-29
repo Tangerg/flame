@@ -182,7 +182,7 @@ export function ChoiceList<Value extends string>({
   onValueChange,
   ...aria
 }: ChoiceListProps<Value>) {
-  const selectNumberedChoice = (event: KeyboardEvent<HTMLDivElement>) => {
+  function selectNumberedChoice(event: KeyboardEvent<HTMLDivElement>) {
     if (
       multiple ||
       !numbered ||
@@ -206,7 +206,7 @@ export function ChoiceList<Value extends string>({
     event.currentTarget
       .querySelectorAll<HTMLElement>('[role="radio"]')
       [index]?.focus();
-  };
+  }
 
   function changeMultiple(next: string[]) {
     const known = new Set<string>(value);

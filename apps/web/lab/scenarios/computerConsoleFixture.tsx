@@ -508,11 +508,11 @@ export async function createComputerConsoleFixture(requestedState: string | null
     [HTTP_HEADERS.revision]: PROTOCOL_VERSION,
     [HTTP_HEADERS.scope]: scope,
   };
-  const streamResponse = (
+  function streamResponse(
     id: string | number,
     { source, operation, target }: CallPluginRequest,
     signal: AbortSignal | null | undefined,
-  ) => {
+  ) {
     let stream: ReadableStreamDefaultController<Uint8Array>;
     const remove = () => {
       if (subscribers.delete(stream)) stream.close();
@@ -540,7 +540,7 @@ export async function createComputerConsoleFixture(requestedState: string | null
       }),
       { headers: { ...identityHeaders, "Content-Type": "text/event-stream" } },
     );
-  };
+  }
   const transport = createHttpTransport({
     baseUrl: "https://computer-fixture.invalid",
     expectedScope: scope,

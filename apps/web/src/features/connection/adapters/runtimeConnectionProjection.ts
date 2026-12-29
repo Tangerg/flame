@@ -241,11 +241,11 @@ export function createRuntimeConnectionProjection() {
     snapshot: () => useRuntimeConnectionStore.getState().service,
     refresh: () => runtimeConnectionPublication.current()?.refresh() ?? Promise.resolve(),
   };
-  const current = () => {
+  function current() {
     const owner = runtimeConnectionPublication.current();
     if (!owner) throw new Error("Runtime connection is not ready");
     return owner;
-  };
+  }
   const stream: RuntimeStream = {
     process: () => runtimeConnectionPublication.current()?.process() ?? null,
     connectionGeneration: () =>

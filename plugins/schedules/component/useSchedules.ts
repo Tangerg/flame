@@ -184,13 +184,13 @@ export function useSchedules(
   }
 
   // A refusal stops speaking once its reader has moved on.
-  const moveOn = () => {
+  function moveOn() {
     if (!unconfirmed) setSent(undefined);
-  };
-  const close = () => {
+  }
+  function close() {
     moveOn();
     setTask(undefined);
-  };
+  }
 
   return {
     reading,

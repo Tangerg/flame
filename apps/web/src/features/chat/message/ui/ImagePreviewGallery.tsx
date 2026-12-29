@@ -97,16 +97,16 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
       );
     },
   });
-  const download = () => {
+  function download() {
     if (!active) return;
     save.run(() => {
       setGallery((current) => current && { ...current, downloadFailure: undefined });
       return saveInlineImage(active.src);
     });
-  };
-  const select = (index: number) => {
+  }
+  function select(index: number) {
     setGallery((current) => current && { ...current, index });
-  };
+  }
   function describeFailure({ index, message }: DownloadFailure) {
     const name = t("message.image.numbered", { index: index + 1 });
     return {

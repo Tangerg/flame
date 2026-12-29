@@ -1,8 +1,8 @@
 // Source SVGs deliberately support paths only; unsupported drawing features must fail the build.
 export function readSvg(text, grid, file) {
-  const fail = (reason) => {
+  function fail(reason) {
     throw new Error(`${file}: ${reason}`);
-  };
+  }
   function attributes(text, allowed) {
     const attributes = {};
     const residue = text.replace(/\s+([\w-]+)="([^"]*)"/g, (_, key, value) => {

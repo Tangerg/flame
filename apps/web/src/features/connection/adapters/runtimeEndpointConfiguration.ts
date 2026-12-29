@@ -54,16 +54,16 @@ export function bindRuntimeEndpointConfiguration(
     preferences = null;
   });
 
-  const current = () => {
+  function current() {
     if (!preferences) throw new Error("Runtime endpoint owner is retired");
     return preferences;
-  };
-  const defaultTarget = () => {
+  }
+  function defaultTarget() {
     const target = bootstrap();
     const endpoint = normalizeRuntimeEndpoint(target.endpoint);
     if (!endpoint) throw new Error("invalid bootstrap Runtime endpoint");
     return { ...target, endpoint };
-  };
+  }
 
   function trustedStore({ selected, trusted }: ConnectionPreferences): string | undefined {
     return selected && trusted?.endpoint === selected.endpoint ? trusted.store : undefined;

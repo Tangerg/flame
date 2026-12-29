@@ -388,7 +388,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
   const detail = selected && details?.render(selected);
   const showingDetails = detail !== undefined;
 
-  const changeOpen = (next: boolean) => {
+  function changeOpen(next: boolean) {
     setOpen(next);
     setHoveredId(undefined);
     onOpenChange?.(next);
@@ -397,19 +397,19 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
     setQuery("");
     setHeldHeight(undefined);
     setDetailId(undefined);
-  };
-  const updateQuery = (value: string) => {
+  }
+  function updateQuery(value: string) {
     if (!searching && value.trim() && items.length > 0) {
       setHeldHeight(popupRef.current?.offsetHeight);
     }
     setHoveredId(undefined);
     setQuery(value);
-  };
+  }
   function confirmChoice(item: Item) {
     onSelect(item);
     changeOpen(false);
   }
-  const navigateFromSearch = (event: KeyboardEvent<HTMLInputElement>) => {
+  function navigateFromSearch(event: KeyboardEvent<HTMLInputElement>) {
     if (
       isImeKey(event.nativeEvent) ||
       event.ctrlKey ||
@@ -438,7 +438,7 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
       const first = results?.[0];
       if (!event.repeat && first) confirmChoice(first);
     }
-  };
+  }
   useLayoutEffect(() => {
     if (open && showingDetails)
       detailBackRef.current?.focus({ preventScroll: true });

@@ -53,11 +53,11 @@ const root = createRoot(document.getElementById("root")!);
 
 function startClient(messages: NotificationFeed, render: (content: ReactNode) => void): () => void {
   let rootAttached = true;
-  const unmountRoot = () => {
+  function unmountRoot() {
     if (!rootAttached) return;
     rootAttached = false;
     root.unmount();
-  };
+  }
   const host = createClientHost();
   const disposeExternalLinks = installExternalLinks(document, host.kind, (error, url) => {
     console.error("[desktop] external link open failed:", error);
@@ -252,11 +252,11 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     },
   });
 
-  const teardown = () => {
+  function teardown() {
     void renderer.dispose().catch((error: unknown) => {
       console.error("[desktop] teardown failed:", error);
     });
-  };
+  }
 
   const unbindPageLifecycle = bindClientPageLifecycle(
     window,

@@ -100,9 +100,9 @@ export function useReportArchive(context: BoundContext, t: Translate) {
     });
 
   // A refusal stops speaking once its reader has moved on.
-  const moveOn = () => {
+  function moveOn() {
     if (!unconfirmed) setProblem(undefined);
-  };
+  }
 
   return {
     operations,

@@ -34,13 +34,13 @@ export function createAutoPagingPromise<P extends CursorPage>(
   fetchPage: (cursor?: string) => Promise<P>,
   initialCursor?: string,
 ): AutoPagingPromise<P> {
-  const readPage = async (cursor?: string): Promise<P> => {
+  async function readPage(cursor?: string): Promise<P> {
     const page = await fetchPage(cursor);
     if (page.items.length > maximumRowsPerPage) {
       throw capacityError("page row", maximumRowsPerPage, page.items.length);
     }
     return page;
-  };
+  }
 
   // The promise hands the first page to the caller before iteration may start.
   let firstNext: string | undefined;
@@ -83,7 +83,7 @@ export function createAutoPagingPromise<P extends CursorPage>(
     }
   };
 
-  const autoPagingToArray = async (): Promise<PageItem<P>[]> => {
+  async function autoPagingToArray(): Promise<PageItem<P>[]> {
     const result: PageItem<P>[] = [];
     for await (const page of pages()) {
       if (result.length > maximumCollectedRows - page.items.length) {
@@ -96,15 +96,15 @@ export function createAutoPagingPromise<P extends CursorPage>(
       result.push(...(page.items as PageItem<P>[]));
     }
     return result;
-  };
+  }
 
-  const autoPagingEach = async (
+  async function autoPagingEach(
     visitor: (item: PageItem<P>) => void | boolean | Promise<void | boolean>,
-  ): Promise<void> => {
+  ): Promise<void> {
     for await (const item of items()) {
       if ((await visitor(item)) === false) return;
     }
-  };
+  }
 
   return Object.assign(firstPage, {
     pages,
