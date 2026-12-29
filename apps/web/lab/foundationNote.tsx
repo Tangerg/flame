@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Pencil, Trash } from "@flame/icons/react";
-import { Button, MoreMenu, RecordExcerpt, TextEditorDialog, Toolbar } from "@flame/ui";
+import { Button, CodeField, MoreMenu, RecordExcerpt, TextEditorDialog, Toolbar } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
@@ -11,6 +11,51 @@ export function MoreMenuExample(props: LabExampleProps) {
 
 export function TextEditorDialogExample(props: LabExampleProps) {
   return <Note {...props} />;
+}
+
+export function CodeFieldExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const compact = variant === views.short.id;
+  const readOnly = variant === views.readOnly.id;
+  const invalid = variant === views.invalid.id;
+  const [value, setValue] = useState(
+    invalid ? '{"columns": 3,}' : JSON.stringify({ columns: 3, gap: 12 }, null, compact ? 0 : 2),
+  );
+  const [valid, setValid] = useState<boolean | undefined>(invalid ? false : undefined);
+  function check() {
+    try {
+      JSON.parse(value);
+    } catch (cause) {
+      if (!(cause instanceof SyntaxError)) throw cause;
+      setValid(false);
+      observe("valid", false);
+      return;
+    }
+    setValid(true);
+    observe("valid", true);
+  }
+  return (
+    <CodeField
+      label="JSON"
+      readOnly={readOnly}
+      rows={compact ? "fit" : 5}
+      action={
+        !readOnly && (
+          <Button variant="ghost" size="sm" onClick={check}>
+            {copy.checkSyntax}
+          </Button>
+        )
+      }
+      value={value}
+      hint={valid && <span role="status">{copy.validJSON}</span>}
+      error={valid === false && copy.invalidJSON}
+      onSubmit={readOnly ? undefined : check}
+      onValueChange={(next) => {
+        setValid(undefined);
+        setValue(next);
+      }}
+    />
+  );
 }
 
 function Note({ locale, variant, observe, menu }: LabExampleProps & { menu?: boolean }) {

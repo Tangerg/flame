@@ -1,11 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Ref } from "react";
+import { CodeField } from "./code-field";
 import { caretToEnd } from "./focus";
 import { useSharedRef } from "./shared-ref";
 import { FormDialog, type FormDialogProps } from "./form-dialog";
 import { FormField } from "./form";
 import { TextArea } from "./text-field";
-import { color, leading, space, type, weight } from "./tokens.stylex";
+import { color, space, type, weight } from "./tokens.stylex";
 import { vocab } from "./vocabulary";
 
 const styles = stylex.create({
@@ -26,8 +27,6 @@ const styles = stylex.create({
     resize: "none",
     paddingBlock: space.s3,
     paddingInline: space.s4,
-    lineHeight: leading.relaxed,
-    tabSize: 4,
     "--field-focus-shadow": "0 0 0 1px var(--focus)",
   },
 });
@@ -60,34 +59,30 @@ export function TextEditorField({
   error,
   font = "sans",
 }: TextEditorFieldProps) {
-  const literal = font === "mono";
-  const field = (
-    <TextArea
-      ref={useSharedRef<HTMLTextAreaElement>(
-        autoFocus ? caretToEnd : null,
-        inputRef,
-      )}
-      rows={4}
-      aria-label={label ? undefined : title}
-      autoFocus={autoFocus}
-      // Spelling aids would rewrite paths and commands.
-      autoCapitalize={literal ? "none" : undefined}
-      autoCorrect={literal ? "off" : undefined}
-      spellCheck={literal ? false : undefined}
-      value={value}
-      onChange={(event) => onValueChange(event.target.value)}
-      disabled={disabled}
-      readOnly={readOnly}
-      {...stylex.props(
-        styles.editor,
-        literal && vocab.mono,
-        literal && styles.literal,
-      )}
-    />
+  const ref = useSharedRef<HTMLTextAreaElement>(
+    autoFocus ? caretToEnd : null,
+    inputRef,
   );
+  const control = { ref, autoFocus, disabled, readOnly, value };
+  if (font === "mono")
+    return (
+      <CodeField
+        {...control}
+        {...(label ? { label } : { "aria-label": title })}
+        error={error}
+        onValueChange={onValueChange}
+        styles={[styles.editor, styles.literal]}
+      />
+    );
   return (
     <FormField label={label} error={error}>
-      {field}
+      <TextArea
+        {...control}
+        rows={4}
+        aria-label={label ? undefined : title}
+        onChange={(event) => onValueChange(event.target.value)}
+        {...stylex.props(styles.editor)}
+      />
     </FormField>
   );
 }

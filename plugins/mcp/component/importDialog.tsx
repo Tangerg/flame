@@ -1,12 +1,9 @@
-import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { WorkbenchContext, Translate } from "@flame/component-sdk";
 import {
+  CodeField,
   FormDialog,
-  FormField,
   FormSection,
-  TextArea,
-  vocab,
   type FormDialogProps,
 } from "@flame/ui";
 import {
@@ -122,20 +119,15 @@ export function ImportDialog({
       onSubmit={() => void submit()}
       onClose={onClose}
     >
-      <FormField error={issue?.kind !== "launch" && refusal}>
-        <TextArea
-          aria-label={t("mcp.import.config")}
-          value={text}
-          onChange={(event) => write(event.target.value)}
-          rows={10}
-          placeholder={EXAMPLE}
-          disabled={isBusy}
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="none"
-          {...stylex.props(vocab.mono)}
-        />
-      </FormField>
+      <CodeField
+        aria-label={t("mcp.import.config")}
+        error={issue?.kind !== "launch" && refusal}
+        value={text}
+        onValueChange={write}
+        rows={10}
+        placeholder={EXAMPLE}
+        disabled={isBusy}
+      />
       {programs.map(({ name, process }) => (
         <FormSection
           key={name}

@@ -1,8 +1,8 @@
-import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import {
+  CodeField,
   Button,
   Callout,
   Disclosure,
@@ -15,7 +15,6 @@ import {
   Select,
   TextArea,
   Input,
-  vocab,
 } from "@flame/ui";
 import {
   documentEditSchema,
@@ -167,18 +166,13 @@ export function RevisionEditor({
         />
         {mode === "advanced" ? (
           <RecordGroup>
-            <FormField label={t("edit.operations")}>
-              <TextArea
-                rows={12}
-                value={operationsJSON}
-                disabled={disabled}
-                onChange={(event) => setOperationsJSON(event.target.value)}
-                spellCheck={false}
-                autoCorrect="off"
-                autoCapitalize="none"
-                {...stylex.props(vocab.mono)}
-              />
-            </FormField>
+            <CodeField
+              label={t("edit.operations")}
+              rows={12}
+              value={operationsJSON}
+              disabled={disabled}
+              onValueChange={setOperationsJSON}
+            />
             {entry && (
               <Source label={t("edit.schema")} value={entry.editSchemaJSON} />
             )}

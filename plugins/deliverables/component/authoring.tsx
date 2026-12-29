@@ -1,8 +1,8 @@
-import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import {
+  CodeField,
   Button,
   cellAddress,
   FormDialog,
@@ -13,7 +13,6 @@ import {
   Select,
   TextArea,
   Toolbar,
-  vocab,
   Input,
 } from "@flame/ui";
 import {
@@ -304,25 +303,18 @@ export function CreateForm({
         </RecordGroup>
       ) : (
         <RecordGroup>
-          <FormField
+          <CodeField
             label={t("author.content")}
             hint={t("author.advancedHelp")}
             error={error}
-          >
-            <TextArea
-              rows={16}
-              value={json}
-              disabled={busy}
-              onChange={(event) => {
-                setError(undefined);
-                setJSONDrafts({ ...jsonDrafts, [format]: event.target.value });
-              }}
-              spellCheck={false}
-              autoCorrect="off"
-              autoCapitalize="none"
-              {...stylex.props(vocab.mono)}
-            />
-          </FormField>
+            rows={16}
+            value={json}
+            disabled={busy}
+            onValueChange={(content) => {
+              setError(undefined);
+              setJSONDrafts({ ...jsonDrafts, [format]: content });
+            }}
+          />
           <Toolbar label={t("author.examples")}>
             <Button
               disabled={busy || !entry?.exampleJSON}

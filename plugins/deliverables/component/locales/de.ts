@@ -29,9 +29,9 @@ export const de = {
   "author.slideCount_one": "{{count}} Folie",
   "author.slideCount_other": "{{count}} Folien",
   "author.sheet": "Blattname",
-  "author.content": "Inhaltsdefinition (JSON)",
+  "author.content": "Dokumentinhalt (JSON)",
   "author.advancedHelp":
-    "Installiertes Schema verwenden. Ein Beispiel ersetzt den JSON-Entwurf dieses Formats.",
+    "Wenn du ein Beispiel lädst, ersetzt es den JSON-Entwurf für dieses Format.",
   "author.examples": "Entwurfsquellen",
   "author.loadExample": "Formatbeispiel laden",
   "author.fromGuided": "Geführten Entwurf als JSON übernehmen",
@@ -99,7 +99,7 @@ export const de = {
   "edit.fieldJSON":
     "Formularwert (JSON-Zeichenfolge, boolescher Wert oder Zeichenfolgenliste)",
   "edit.rotation": "Seitendrehung",
-  "edit.operations": "Lokale Bearbeitungen (JSON)",
+  "edit.operations": "Änderungen (JSON)",
   "edit.schema": "Bearbeitungsschema",
   "edit.actions": "Revisionsbearbeitung",
   "edit.apply": "Bearbeitete Revision erstellen",

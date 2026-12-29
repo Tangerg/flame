@@ -335,6 +335,22 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.SuggestFieldExample })),
   },
   {
+    id: "code-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CodeField", "zh-CN": "代码输入 CodeField" },
+    summary: {
+      en: "Edit a snippet and check its JSON syntax with Ctrl+Enter or ⌘+Enter.",
+      "zh-CN": "编辑一段 JSON，用按钮或 Ctrl / ⌘ + Enter 检查格式。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/code-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.editable, views.short, views.invalid, views.readOnly],
+    load: () => import("./foundationNote").then((module) => ({ default: module.CodeFieldExample })),
+  },
+  {
     id: "secret-field",
     kind: "component",
     panel: "foundation",

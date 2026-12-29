@@ -90,6 +90,15 @@ label and error. The suggestion list shows each path once and emphasizes
 the shortest suffix that tells it apart from the rest. Typing and choosing
 keep the original spelling. The caller decides whether a path is valid.
 
+Use `CodeField` for a command or configuration that must keep its spelling
+and spacing. It owns the field label, hint, error and optional action.
+Use `aria-label` in place of `label` only when the surrounding view already
+names the field. Numeric `rows` gives a minimum
+height. Set it to `"fit"` for a short inline edit that grows to twelve
+lines. Pass `onSubmit` for a command that can also be invoked with Ctrl or
+Command and Enter. Enter alone inserts a new line and Tab leaves the field.
+Keep parsing and validation with the owner of the format.
+
 A `TextArea` starts as high as its `rows` and grows with its text.
 
 When a `Switch` asks its owner for the change, return the promise from
@@ -145,6 +154,7 @@ promise settles.
 | Choose a step on an ordered path                     | `Flow`                                                                                                | Ordered labels and details, one-based selection and change handler                      |
 | Play a path or sweep through a range                 | `Playback` with one or more `Playback.Controls`                                                       | The current stop, the number of stops and a way to change the value                     |
 | Follow work through its steps                        | `Steps` or `StepSummary` when the list opens on demand                                                | Order, each step's status and that status in words                                      |
+| Edit code, commands or literal configuration         | `CodeField`                                                                                           | Value, field feedback and optional keyboard submission                                  |
 | Add or edit a record                                 | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Open a control that owns its actions                 | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |
 | Enlarge and pan a diagram                            | `FigureViewer`                                                                                        | A natural-size figure with selectable text, its name and translated controls            |

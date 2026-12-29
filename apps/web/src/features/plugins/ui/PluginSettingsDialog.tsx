@@ -13,6 +13,7 @@ import type {
   SecretEdit,
 } from "@flame/runtime-client/wire";
 import {
+  CodeField,
   Button,
   FormDialog,
   type FormDialogProps,
@@ -248,22 +249,18 @@ export function PluginSettingsDialog({
           fields(form)
         ))}
       {json && (
-        <FormField label={t("plugins.configuration.jsonChanges")} error={jsonError}>
-          <TextArea
-            name="configurationChanges"
-            rows={12}
-            value={json.source}
-            onChange={(event) => {
-              setJsonError("");
-              change({ kind: "json", source: event.target.value });
-            }}
-            disabled={isHeld}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="none"
-            {...stylex.props(vocab.mono)}
-          />
-        </FormField>
+        <CodeField
+          label={t("plugins.configuration.jsonChanges")}
+          error={jsonError}
+          name="configurationChanges"
+          rows={12}
+          value={json.source}
+          onValueChange={(source) => {
+            setJsonError("");
+            change({ kind: "json", source });
+          }}
+          disabled={isHeld}
+        />
       )}
     </FormDialog>
   );

@@ -1,16 +1,12 @@
-import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import { SnapshotStatus, useRuntimeSnapshot } from "@flame/component-sdk";
 import { stringifyJSON } from "@frame/sdk/json";
 import {
+  CodeField,
   Button,
   ConfirmButton,
   Disclosure,
   FormActions,
-  FormField,
-  isImeKey,
-  TextArea,
-  vocab,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type { EngineTool } from "../contracts/tools";
@@ -90,28 +86,15 @@ export function ManualRun({
 
   return (
     <Disclosure summary={t("action.execute")}>
-      <FormField label={t("code")} hint={t("manual.hint")}>
-        <TextArea
-          ref={editor}
-          {...stylex.props(vocab.mono)}
-          rows={6}
-          value={code}
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="none"
-          onChange={(event) => onCodeChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (
-              event.key !== "Enter" ||
-              !(event.metaKey || event.ctrlKey) ||
-              isImeKey(event.nativeEvent)
-            )
-              return;
-            event.preventDefault();
-            if (!event.repeat) start("js");
-          }}
-        />
-      </FormField>
+      <CodeField
+        ref={editor}
+        label={t("code")}
+        hint={t("manual.hint")}
+        value={code}
+        rows={6}
+        onValueChange={onCodeChange}
+        onSubmit={() => start("js")}
+      />
       <FormActions label={t("action.execute")}>
         <ConfirmButton
           label={t("action.reset")}

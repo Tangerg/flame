@@ -74,6 +74,7 @@ export {
   type SelectSearch,
 } from "./select";
 export { selectVariants } from "./select.styles";
+export { CodeField, type CodeFieldProps } from "./code-field";
 export {
   Input,
   TextArea,

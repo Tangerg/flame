@@ -1,5 +1,4 @@
 import type { InstalledPackage } from "@/features/plugins/adapters/packages";
-import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
 import { parseJSON, prettyJSON } from "@frame/sdk/json";
 import { checkRequest, INSTALLATION_SCOPE } from "@flame/runtime-client";
@@ -9,6 +8,7 @@ import {
   type ResolvePluginPointRequest,
 } from "@flame/runtime-client/wire";
 import {
+  CodeField,
   Button,
   CodeBlock,
   FormField,
@@ -17,8 +17,6 @@ import {
   Metadata,
   Notice,
   PanelSection,
-  TextArea,
-  vocab,
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { failureText } from "@/lib/rpcErrors";
@@ -137,29 +135,19 @@ function InspectPoint({
         <Input value={reference} onChange={(event) => setReference(event.target.value)} />
       </FormField>
       <FormRow>
-        <FormField label={t("plugins.points.attributes")}>
-          <TextArea
-            rows={3}
-            value={attributes}
-            onChange={(event) => setAttributes(event.target.value)}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="none"
-            {...stylex.props(vocab.mono)}
-          />
-        </FormField>
+        <CodeField
+          label={t("plugins.points.attributes")}
+          rows={3}
+          value={attributes}
+          onValueChange={setAttributes}
+        />
         {point.ordering === "explicitList" && (
-          <FormField label={t("plugins.points.order")}>
-            <TextArea
-              rows={3}
-              value={order}
-              onChange={(event) => setOrder(event.target.value)}
-              spellCheck={false}
-              autoCorrect="off"
-              autoCapitalize="none"
-              {...stylex.props(vocab.mono)}
-            />
-          </FormField>
+          <CodeField
+            label={t("plugins.points.order")}
+            rows={3}
+            value={order}
+            onValueChange={setOrder}
+          />
         )}
       </FormRow>
       {current?.error && <Notice status="danger">{current.error}</Notice>}
