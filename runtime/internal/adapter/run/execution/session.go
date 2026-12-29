@@ -52,10 +52,12 @@ func (i *interactionSession) resolveChat(ctx context.Context) (modeladapter.Chat
 	return i.chatResolver.ResolveChat(ctx, flamemodel.Interaction, i.start.ModelSelection)
 }
 
+// mu guards every field. The process and the deployments are set once, before the
+// workers start, so code that runs later may read those two without it.
 type interactionState struct {
+	mu             sync.Mutex
 	restoreHead    runs.ExecutionTreeHead
 	toolMetadata   map[string]toolCallMetadata
-	mu             sync.Mutex
 	pendingInputs  map[scoperun.SignalID]runs.AppliedUserInput
 	process        *scoperun.Handle[scoperun.Payload]
 	observer       context.Context
@@ -245,10 +247,6 @@ func (i *interactionSession) recordExecutionDefect(recovered any) bool {
 		telemetry.SessionID(i.start.SessionID), telemetry.Panic(recovered))
 	i.publishProjectionFailure(fmt.Errorf("execution: projection panicked: %v", recovered))
 	return true
-}
-
-func (i *interactionSession) failStart() {
-	i.finish()
 }
 
 func (i *interactionSession) finish() {

@@ -35,21 +35,25 @@ const (
 )
 
 type Registry struct {
-	lifecycle     sync.Mutex
-	mu            sync.Mutex
 	epoch         string
-	nextID        uint64
-	shells        map[string]*Shell
-	closed        bool
-	closeOnce     sync.Once
-	closeErr      error
-	retainedBytes atomic.Int64
 	program       string
 	environment   []string
 	confiner      *sandbox.Confiner
 	unconfinable  error
 	alwaysJail    bool
 	changed       func(string)
+	retainedBytes atomic.Int64
+
+	// lifecycle keeps commands from starting while others are being stopped. It is
+	// taken before mu, which is free while a stopped command exits.
+	lifecycle sync.Mutex
+	closeOnce sync.Once
+	closeErr  error
+
+	mu     sync.Mutex
+	nextID uint64
+	shells map[string]*Shell
+	closed bool
 }
 
 type Config struct {

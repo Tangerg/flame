@@ -139,38 +139,48 @@ func (b *Bindings) checkRemoval(ctx context.Context, removed plugin.Snapshot) er
 		}
 		for _, declaration := range snapshot.Selected.Declaration().Contributions {
 			for _, slot := range declaration.Requires {
-				if slot.Optional {
-					continue
+				needed, err := catalog.needs(slot, removed)
+				if err != nil {
+					return err
 				}
-				required := slot.Contract.Config()
-				ref := required.Reference
-				for _, provider := range removed.Selected.Declaration().Contributions {
-					if provider.Contract.Identity() != slot.Contract.Identity() {
-						continue
-					}
-					switch required.Composition {
-					case plugincontract.Selection:
-						if choice := catalog.selections[ref]; choice.Matches(removed, provider) {
-							return plugin.ErrDependencyInUse
-						}
-					case plugincontract.Decoration:
-						for _, member := range catalog.compositions[ref].Members() {
-							if member.Matches(removed, provider) {
-								return plugin.ErrDependencyInUse
-							}
-						}
-					case plugincontract.Collection:
-						others, err := catalog.candidates(slot)
-						if err != nil {
-							return err
-						}
-						if len(others) == 0 {
-							return plugin.ErrDependencyInUse
-						}
-					}
+				if needed {
+					return plugin.ErrDependencyInUse
 				}
 			}
 		}
 	}
 	return nil
+}
+
+func (c requirementCatalog) needs(slot plugin.Requirement, removed plugin.Snapshot) (bool, error) {
+	if slot.Optional {
+		return false, nil
+	}
+	required := slot.Contract.Config()
+	for _, provider := range removed.Selected.Declaration().Contributions {
+		if provider.Contract.Identity() != slot.Contract.Identity() {
+			continue
+		}
+		switch required.Composition {
+		case plugincontract.Selection:
+			if c.selections[required.Reference].Matches(removed, provider) {
+				return true, nil
+			}
+		case plugincontract.Decoration:
+			for _, member := range c.compositions[required.Reference].Members() {
+				if member.Matches(removed, provider) {
+					return true, nil
+				}
+			}
+		case plugincontract.Collection:
+			others, err := c.candidates(slot)
+			if err != nil {
+				return false, err
+			}
+			if len(others) == 0 {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }

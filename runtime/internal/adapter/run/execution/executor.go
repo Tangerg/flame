@@ -210,7 +210,7 @@ func (i *InteractionExecutor) BeginRoot(_ context.Context, ref runs.ExecutorRef)
 		scoperun.StartRequest[scoperun.Payload]{ID: interactionStartID(session.start.SessionID, session.start.RunID), Input: session.input},
 	)
 	if err != nil {
-		session.failStart()
+		session.finish()
 		return fmt.Errorf("execution: start interaction: %w", err)
 	}
 	session.state.setProcess(process)
