@@ -6,12 +6,12 @@ submit button. A local preview needs no submit.
 
 Keep only the requested fields and constraints. For a single note the
 whole form can be the note and one button. Put each check on its
-field once. The button's `?areComponentsValid`
-automatically disables submission until those fields are valid. Omit
-`disabled`. Use `?length` only for explicit length limits. It checks a
-bound and returns a validation result. Never use it to count characters.
-Supply at least one bound. Use `_` to skip the other. For a followup
-list the fields directly in the context map. Close the map before
+field once. Separate checks with commas like any other arguments.
+The button's `?areComponentsValid` disables submission until those fields
+are valid. Omit `disabled`. Use `?length` only for explicit length limits.
+Supply at least one bound. Use `_` to skip the other. The result is a
+validation, never a character count. For a followup list the fields
+directly in the context map. Close the map before
 `userMessage=`. The reader reviews both before sending. Use `resetDraft()`
 for a local reset.
 
@@ -56,7 +56,9 @@ entry use TextField with `variant="number"` and a string. For DateTimeInput
 pass both date and time flags with at least one true. Use local ISO values.
 
 ```a2ui render
-root = Column([mode, deadline, reminder])
+root = Column([contact, mode, deadline, reminder])
+$/draft/email = ""
+contact = TextField("Contact email",$/draft/email,?required($/draft/email,"Enter an email."),?email($/draft/email,"Check the address."))
 $/draft/mode = ["video"]
 $/draft/remind = true
 $/draft/date = "2027-03-02"
