@@ -244,12 +244,7 @@ export { JSONRPC_VERSION } from "./rpcMessage";
 export { endpointAcceptsBearer, isLoopbackEndpoint, normalizeRuntimeEndpoint } from "./endpoint";
 
 export { errorMessage } from "./errors";
-export {
-  checkRequest,
-  pluginContract,
-  pluginMethod,
-  INSTALLATION_SCOPE,
-} from "./request";
+export { checkRequest, pluginContract, pluginMethod, INSTALLATION_SCOPE } from "./request";
 export { RUNTIME_WATCH_METHOD } from "./transport";
 export type {
   Transport,
@@ -261,7 +256,8 @@ export type {
   TransportSendOptions,
   TransportResponseMetadata,
 } from "./transport";
-export type { HttpTransportConfig, BrowserUse } from "./transports/http";
+export type { HttpTransportConfig } from "./transports/http";
+export type { BrowserUse } from "./transports/httpConnection";
 export type { StreamSocket } from "./transports/streamSocket";
 
 export { mutationSettlementIsUnknown } from "./mutation";
