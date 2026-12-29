@@ -15,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
+	"github.com/Tangerg/flame/sdk/go/repository"
 	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/tools/textread"
 )
@@ -88,7 +89,7 @@ func (FileBrowser) Read(ctx context.Context, root session.Workspace, input works
 		err = errors.Join(err, rootHandle.Close())
 	}()
 	selected, err := filesystem.ResolveInside(root.Path(), input.Path)
-	if errors.Is(err, filesystem.ErrOutside) || insideGitMetadata(filepath.ToSlash(selected.Relative)) {
+	if errors.Is(err, filesystem.ErrOutside) || repository.InMetadata(selected.Relative) {
 		return workspace.FileReadResult{}, workspace.ErrPathOutsideRoot
 	}
 	if err != nil {

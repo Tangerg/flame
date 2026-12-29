@@ -71,7 +71,6 @@ func Build(config BuildConfig) (_ Built, err error) {
 	if !filepath.IsAbs(config.UserHome) {
 		return Built{}, errors.New("toolset: user home must be absolute")
 	}
-	tracker := newReadTracker()
 
 	confiner, confErr := sandbox.NewConfiner(config.UserHome, config.SandboxReadOnlyPaths)
 	shells, err := shell.NewRegistry(shell.Config{
@@ -143,7 +142,6 @@ func Build(config BuildConfig) (_ Built, err error) {
 		GoalReport:        goalReportTool,
 		ProposeSkill:      proposeSkillTool,
 		CodeIntel:         config.CodeIntelligence,
-		ReadTracker:       tracker,
 		DisabledTools:     config.DisabledTools,
 		ReleaseTools:      config.ReleaseTools,
 		ServerTools:       config.ServerTools,

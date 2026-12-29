@@ -29,7 +29,11 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	if err := os.WriteFile(path, []byte("before\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	git("add", "--", "notes.txt")
+	unchanged := filepath.Join(work, "title.txt")
+	if err := os.WriteFile(unchanged, []byte("draft\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "--", "notes.txt", "title.txt")
 	git("commit", "--quiet", "-m", "before edit")
 	script := &readEvidenceScript{}
 	stores, runtime, ctx, _ := newSessionStateE2ERuntime(t, script)
@@ -37,7 +41,8 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 		t.Fatal(err)
 	}
 	session := runtime.must(delivery.SessionsCreate, protocol.CreateSessionRequest{SessionDestination: protocol.SessionDestination{WorkspaceID: testWorkspaceID(t, runtime.api, work), Title: "read evidence"}}, fixtureCommandKey("session")).(*protocol.SessionInfo)
-	const patch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-applied\n+finished\n"
+	const patch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-applied\n+finished\n" +
+		"--- title.txt\n+++ title.txt\n@@ -1 +1 @@\n-draft\n+draft\n"
 	const stalePatch = "--- notes.txt\n+++ notes.txt\n@@ -1 +1 @@\n-missing\n+finished\n"
 	script.steps = []readEvidenceStep{
 		{call: chat.ToolCall{ID: "directory_edit", Name: "edit", Arguments: `{"path":"folder","old_string":"before","new_string":"applied"}`}, refusal: "not a regular file"},
@@ -47,12 +52,19 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 		{call: chat.ToolCall{ID: "read_after", Name: "read", Arguments: `{"path":"notes.txt"}`}},
 		// A patch that fails leaves the file as read, so the next change still holds that read.
 		{call: chat.ToolCall{ID: "stale_patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, fs.ApplyPatchRequest{Patch: stalePatch}).String()}, refusal: "no file was changed"},
+		{call: chat.ToolCall{ID: "read_title", Name: "read", Arguments: `{"path":"title.txt"}`}},
 		{call: chat.ToolCall{ID: "patch", Name: string(builtin.ApplyPatch), Arguments: generatedJSON(t, fs.ApplyPatchRequest{Patch: patch}).String()}},
+		// Only the file whose bytes changed needs another read.
+		{call: chat.ToolCall{ID: "edit_title", Name: "edit", Arguments: `{"path":"title.txt","old_string":"draft","new_string":"published"}`}},
+		{call: chat.ToolCall{ID: "after_patch", Name: "edit", Arguments: `{"path":"notes.txt","old_string":"finished","new_string":"overwritten"}`}, refusal: "before changing it"},
 	}
 	run := runtime.runText(session.ID, "update notes", fixtureCommandKey("update"))
 	items := script.finishedItems(t, runtime, run)
 	if content, err := os.ReadFile(path); err != nil || string(content) != "finished\n" {
 		t.Fatalf("workspace content = %q, %v", content, err)
+	}
+	if content, err := os.ReadFile(unchanged); err != nil || string(content) != "published\n" {
+		t.Fatalf("title after no-op hunk = %q, %v", content, err)
 	}
 	if got := git("diff", "--numstat", "HEAD", "--", "notes.txt"); got != "1\t1\tnotes.txt" {
 		t.Fatalf("Git found %q, want one replaced line", got)
@@ -64,7 +76,10 @@ func TestRuntimeMutationRequiresNewReadEvidenceAndKeepsRefusalDurable(t *testing
 	if index < 0 {
 		t.Fatal("the applied patch has no Tool receipt")
 	}
-	want := []builtin.AppliedChange{{Path: "notes.txt", Status: builtin.Modified, Hunks: 1}}
+	want := []builtin.AppliedChange{
+		{Path: "notes.txt", Status: builtin.Modified, Hunks: 1},
+		{Path: "title.txt", Status: builtin.Modified, Hunks: 1},
+	}
 	if err := json.Unmarshal(items[index].Body.Structured, &receipt, json.RejectUnknownMembers(true)); err != nil || !slices.Equal(receipt.Changes, want) {
 		t.Fatalf("applied patch receipt: %+v, %v", items[index], err)
 	}

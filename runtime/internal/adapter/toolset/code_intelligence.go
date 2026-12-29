@@ -23,44 +23,38 @@ type CodeIntelligenceUse interface {
 	Close() error
 }
 
-func withCodeIntelligence(inner toolcontract.Tool, intelligence CodeIntelligence, root *os.Root, executor *fs.LocalExecutor) toolcontract.Tool {
-	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (out toolcontract.Result, err error) {
-		paths, err := mutationPaths(inner, invocation)
-		if err != nil {
-			return out, err
-		}
-		use, selected, acquireErr := intelligence.AcquireCodeIntelligence(ctx)
-		if acquireErr != nil {
-			out, err = next.Call(ctx, invocation)
-			if err == nil {
-				out.Output = appendCodeIntelligenceNotices(out.Output, []string{"Unavailable: " + acquireErr.Error()})
-			}
-			return out, err
-		}
-		if !selected {
-			return next.Call(ctx, invocation)
-		}
-		review := codeReview{use: use, root: root, executor: executor}
-		defer func() {
-			if closeErr := use.Close(); closeErr != nil {
-				if err != nil {
-					err = errors.Join(err, closeErr)
-					return
-				}
-				review.notices = append(review.notices, closeErr.Error())
-			}
-			if err == nil {
-				out.Output = appendCodeIntelligenceNotices(out.Output, review.notices)
-			}
-		}()
-		baseline := review.baseline(ctx, paths)
+func (m fileMutations) apply(ctx context.Context, paths []string, next toolcontract.Caller, invocation toolcontract.Invocation) (out toolcontract.Result, err error) {
+	use, selected, acquireErr := m.intelligence.AcquireCodeIntelligence(ctx)
+	if acquireErr != nil {
 		out, err = next.Call(ctx, invocation)
-		if err != nil {
-			return out, err
+		if err == nil {
+			out.Output = appendCodeIntelligenceNotices(out.Output, []string{"Unavailable: " + acquireErr.Error()})
 		}
-		review.inspectChanges(ctx, paths, baseline)
-		return out, nil
-	})
+		return out, err
+	}
+	if !selected {
+		return next.Call(ctx, invocation)
+	}
+	review := codeReview{use: use, root: m.root, executor: m.executor}
+	defer func() {
+		if closeErr := use.Close(); closeErr != nil {
+			if err != nil {
+				err = errors.Join(err, closeErr)
+				return
+			}
+			review.notices = append(review.notices, closeErr.Error())
+		}
+		if err == nil {
+			out.Output = appendCodeIntelligenceNotices(out.Output, review.notices)
+		}
+	}()
+	baseline := review.baseline(ctx, paths)
+	out, err = next.Call(ctx, invocation)
+	if err != nil {
+		return out, err
+	}
+	review.inspectChanges(ctx, paths, baseline)
+	return out, nil
 }
 
 func appendCodeIntelligenceNotices(output toolcontract.Output, notices []string) toolcontract.Output {

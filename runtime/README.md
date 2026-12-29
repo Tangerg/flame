@@ -732,6 +732,12 @@ If the Item repeats it, both copies must agree. Use the reviewed version
 to show the lines and the settled result to identify which files changed.
 A failed or denied call contributes no changes to the turn.
 
+Before changing an existing file, use `read` directly in the same session.
+Shell output, search results and script reads grant no editing authority.
+Changing a file consumes its read. A rejected patch or a hunk that leaves
+the bytes unchanged preserves the original read. Replacing or compacting the
+session context discards its reads.
+
 After a successful revised edit, the model receives a notice to verify
 the file before quoting it. The notice omits the replacement text and
 leaves the recorded tool result intact.
