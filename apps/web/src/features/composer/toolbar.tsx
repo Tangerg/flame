@@ -135,8 +135,8 @@ function ApprovalMenu() {
             read: true,
           });
           return message;
-        } catch (err) {
-          messages.notify("error", rpcErrorText(err) ?? t("approvals.error.mode"));
+        } catch (error) {
+          messages.notify("error", rpcErrorText(error) ?? t("approvals.error.mode"));
         }
       }}
     />

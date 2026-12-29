@@ -46,15 +46,15 @@ export function useAsyncFeedback(materialGeneration?: unknown) {
         return;
       }
       publish(r.ok ? { state: "ok" } : { state: "error", reason: r.error ?? fallback });
-    } catch (err) {
+    } catch (error) {
       if (lease.current !== admittedLease || !Object.is(generation.current, admittedGeneration)) {
         return;
       }
-      if (ignoreError?.(err)) {
+      if (ignoreError?.(error)) {
         publish({ state: "idle" });
         return;
       }
-      fail(failureText(err, fallback));
+      fail(failureText(error, fallback));
     }
   };
 

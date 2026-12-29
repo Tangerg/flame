@@ -411,8 +411,8 @@ export function createRpcClient(
         }
       }
       failConnection(new RpcTransportError("transport stream ended"));
-    } catch (err) {
-      failConnection(new RpcTransportError(`transport recv() failed: ${errorMessage(err)}`));
+    } catch (error) {
+      failConnection(new RpcTransportError(`transport recv() failed: ${errorMessage(error)}`));
     }
   })();
 

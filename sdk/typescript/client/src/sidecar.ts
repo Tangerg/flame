@@ -68,11 +68,11 @@ export function createSidecarClient(config: SidecarClientConfig): SidecarClient 
     let json: unknown;
     try {
       json = parseJSON(text);
-    } catch (err) {
+    } catch (error) {
       throw protocolViolation(
         `sidecar ${path} response`,
         "$",
-        `must contain valid JSON: ${errorMessage(err)}`,
+        `must contain valid JSON: ${errorMessage(error)}`,
         requestId,
       );
     }

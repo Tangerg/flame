@@ -19,9 +19,9 @@ export function useToggleFavorite() {
             favorite: !preferences.favorite,
           }),
         );
-      } catch (err) {
+      } catch (error) {
         if (!owner.isCurrent()) return;
-        reportSessionError(agentAccess.notifications, "favorite", err);
+        reportSessionError(agentAccess.notifications, "favorite", error);
       }
     },
     [agentAccess],

@@ -52,8 +52,8 @@ export function createRunOpeningController({
       let opening: ReturnType<typeof open>;
       try {
         opening = withSpan(span, open);
-      } catch (err) {
-        opening = Promise.reject(err);
+      } catch (error) {
+        opening = Promise.reject(error);
       }
       void opening
         .then(
@@ -66,10 +66,10 @@ export function createRunOpeningController({
               releasePendingView = undefined;
               onResult?.(opening);
               await observe?.();
-            } catch (err) {
+            } catch (error) {
               if (isCanceled() || active !== openingLease) return;
-              failure = err;
-              console.error("[agent] accepted command refresh failed:", sessionId, err);
+              failure = error;
+              console.error("[agent] accepted command refresh failed:", sessionId, error);
             }
           },
           (err: unknown) => {

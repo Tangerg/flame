@@ -20,8 +20,8 @@ export function useDeleteSession(): (
         await owner.run(() => runtime.deleteSession(target));
         owner.assertCurrent();
         state.deleteSession(id);
-      } catch (err) {
-        if (owner.isCurrent()) reportSessionError(agentAccess.notifications, "delete", err);
+      } catch (error) {
+        if (owner.isCurrent()) reportSessionError(agentAccess.notifications, "delete", error);
       }
     },
     [agentAccess],

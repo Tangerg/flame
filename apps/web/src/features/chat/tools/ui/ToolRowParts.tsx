@@ -83,12 +83,12 @@ export function useToolRowActions(
         try {
           await opener.open(tool, origin);
           return { ok: true };
-        } catch (err) {
-          console.error(`[plugin] tool view opener ${opener.id} threw:`, err);
-          reportPluginError(owner, "command", err, `tool view opener: ${opener.id}`);
+        } catch (error) {
+          console.error(`[plugin] tool view opener ${opener.id} threw:`, error);
+          reportPluginError(owner, "command", error, `tool view opener: ${opener.id}`);
           return {
             ok: false,
-            error: `${t("toolAction.failed", { action: label })} ${failureText(err, String(err))}`,
+            error: `${t("toolAction.failed", { action: label })} ${failureText(error, String(error))}`,
           };
         }
       }, label);

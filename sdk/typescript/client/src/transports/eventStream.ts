@@ -231,9 +231,9 @@ export async function drainEventStream(stream: EventStream): Promise<void> {
       if (!(await feedText(decodeChunk(value), feedLine))) return;
     }
     if (!(await feedText(decodeChunk(), feedLine))) return;
-  } catch (err) {
-    readFailure = { error: err };
-    streamError = readError(err, signal, metadata.requestId);
+  } catch (error) {
+    readFailure = { error };
+    streamError = readError(error, signal, metadata.requestId);
   } finally {
     cancellation.detach();
     try {

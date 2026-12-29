@@ -59,7 +59,7 @@ export function reportPluginError(
 export function safeCall(fn: () => void, tag: string): void {
   try {
     fn();
-  } catch (err) {
-    console.error(tag, err);
+  } catch (error) {
+    console.error(tag, error);
   }
 }
