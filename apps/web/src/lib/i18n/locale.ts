@@ -1,12 +1,12 @@
+import { withLocalStorage } from "@/lib/localStorage";
+
 export type Locale = string;
 
 export const LOCALE_STORAGE_KEY = "flame.locale";
 
 export function initialLocale(): Locale {
-  try {
-    const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (stored) return stored;
-  } catch {}
+  const stored = withLocalStorage((storage) => storage.getItem(LOCALE_STORAGE_KEY));
+  if (stored) return stored;
   return browserLocale(typeof navigator === "undefined" ? "" : navigator.language);
 }
 

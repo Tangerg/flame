@@ -2,6 +2,7 @@ import i18next, { type FormatterModule } from "i18next";
 import { useCallback } from "react";
 import { initReactI18next, useTranslation } from "react-i18next";
 import { en } from "@/lib/i18n/locales/en";
+import { withLocalStorage } from "@/lib/localStorage";
 import { initialLocale, localeToBcp47, LOCALE_STORAGE_KEY, type Locale } from "./locale";
 import { forgetStoredDictionary, readStoredDictionary, storeDictionary } from "./dictionaryStorage";
 export { Trans } from "react-i18next";
@@ -87,9 +88,7 @@ export function activeLocale(): Locale {
 
 export function setLocale(loc: Locale): void {
   // Choosing the detected language is still a choice that outlives a change of it.
-  try {
-    localStorage.setItem(LOCALE_STORAGE_KEY, loc);
-  } catch {}
+  withLocalStorage((storage) => storage.setItem(LOCALE_STORAGE_KEY, loc));
   if (loc === getLocale()) return;
   void i18next.changeLanguage(loc);
   dropProvisionalLocale();

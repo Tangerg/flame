@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withLocalStorage } from "@/lib/localStorage";
 import { type Locale } from "./locale";
 
 const DICTIONARY_STORAGE_KEY = "flame.locale-dictionary";
@@ -23,13 +24,11 @@ export function readStoredDictionary(locale: Locale): StoredDictionary | undefin
 }
 
 export function storeDictionary(dictionary: StoredDictionary): void {
-  try {
-    localStorage.setItem(DICTIONARY_STORAGE_KEY, JSON.stringify(dictionary));
-  } catch {}
+  withLocalStorage((storage) =>
+    storage.setItem(DICTIONARY_STORAGE_KEY, JSON.stringify(dictionary)),
+  );
 }
 
 export function forgetStoredDictionary(): void {
-  try {
-    localStorage.removeItem(DICTIONARY_STORAGE_KEY);
-  } catch {}
+  withLocalStorage((storage) => storage.removeItem(DICTIONARY_STORAGE_KEY));
 }

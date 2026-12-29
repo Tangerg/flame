@@ -70,9 +70,8 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     appearance.publishScheme(scheme);
     const background = window.getComputedStyle(root).getPropertyValue("--background").trim();
     root.style.backgroundColor = background;
-    if (spec && theme !== SYSTEM_THEME)
-      rememberThemePaint(() => window.localStorage, theme, scheme, background);
-    else forgetThemePaint(() => window.localStorage);
+    if (spec && theme !== SYSTEM_THEME) rememberThemePaint(theme, scheme, background);
+    else forgetThemePaint();
   }
 
   function applyVisualStyle(id: VisualStyleId): void {
