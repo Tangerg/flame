@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -466,6 +466,33 @@ const lines = renderToStaticMarkup(h(CommitField, {
   label: "Notes", type: "multiline", value: "First line", readOnly: true, onCommit() {}
 }));
 assert.match(lines, /Notes.*<textarea[^>]*readonly[^>]*>First line<[/]textarea>/i);
+function VisitTime({type, value, min, max, error, name}) {
+  const field = useDateTimeField({
+    type, value, min, max, onValueChange() {},
+    incomplete: 'Complete', inverted: 'Inverted', earliest: v => v, latest: v => v, overnight: () => 'Overnight'
+  });
+  return h(DateTimeField, {field, label: 'Visit', 'aria-label': name, error});
+}
+const visit = renderToStaticMarkup(h(VisitTime, {
+  type: 'datetime-local', value: '2026-11-18T12:35:07', min: '2026-11-18T12:00', max: '2026-11-18T14:00'
+}));
+assert.match(visit, /Visit.*<input[^>]*type="datetime-local"/);
+assert.match(visit, /value="2026-11-18T12:35:07"/);
+assert.match(visit, /min="2026-11-18T12:00"/);
+assert.match(visit, /max="2026-11-18T14:00"/);
+assert.match(visit, /step="any"/);
+assert.match(visit, /<span[^>]+id="[^"]+"[^>]*>Visit<[/]span>/);
+const night = renderToStaticMarkup(h(VisitTime, {
+  type: 'time', value: '02:30', min: '21:00', max: '06:00', name: 'Gate access'
+}));
+assert.match(night, /aria-label="Gate access"/);
+assert.doesNotMatch(night, /aria-labelledby=/);
+assert.match(night, /step="any"/);
+const date = renderToStaticMarkup(h(VisitTime, {
+  type: 'date', value: '', error: 'Select a day'
+}));
+assert.doesNotMatch(date, /step=/);
+assert.match(date, /aria-invalid="true".*Select a day/);
 function Adjustment({continuous}) {
   const field = useRangeField({
     value: 0, locale: 'en', continuous, onValueChange() {},

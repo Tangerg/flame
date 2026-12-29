@@ -127,6 +127,7 @@ promise settles.
 | Keep a change when the reader leaves a field         | `CommitField`                                                                                         | The last committed text, validation and applying the change                             |
 | Adjust a quantity                                    | `NumberField`, or `Slider` when the position says more than the figure, which `showValue` adds        | Bounds, precision and names for the step buttons                                        |
 | Enter a number a form must accept exactly            | `QuantityField` with a label and `invalidMessage`                                                     | Bounds, allowed decimal places and what to do with an incomplete entry                  |
+| Enter a local date or time within limits             | `DateTimeField` with `useDateTimeField`                                                               |
 | Adjust a value with a slider and exact input         | `RangeField` with `useRangeField`                                                                     | The scale, locale, labels and last accepted value                                       |
 | Check a newly entered key or token                   | `SecretField` inside `FormField`                                                                      | Draft only, show and hide labels, hint for an existing value                            |
 | Enter a folder or choose a known one                 | `FolderField`                                                                                         | Field label, exact paths, editable value and any validation error                       |
@@ -273,6 +274,14 @@ Return a localized message from `validate` to leave the entry ready to fix,
 including when the reader moves to a different field. For a `number` field,
 `step` controls the arrows. Validate and convert the text in the units of the
 record. Keep shared drafts such as a cell and its formula bar with their owner.
+
+Give `DateTimeField` a `field` from `useDateTimeField`. Use the native
+`date`, `time` or `datetime-local` string format for the value and its bounds.
+Keep the local value, including seconds and the empty string. A time range
+can cross midnight. Provide localized messages for each bound, a night
+range, inverted dates and incomplete entries. Escape clears an incomplete
+entry. Use `field.invalid` to gate submission and `field.discard` on reset.
+Use `TimeField` for free typing with half-hour suggestions.
 
 Give `RangeField` a `field` from `useRangeField`, the slider label and an
 `exactLabel` for the number input. The scale supplies `min`, `max`, `step`,

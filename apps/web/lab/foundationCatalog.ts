@@ -359,6 +359,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.FolderFieldExample })),
   },
   {
+    id: "date-time-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "DateTimeField", "zh-CN": "日期和时间 DateTimeField" },
+    summary: {
+      en: "Enter a day or local time within bounds, including overnight hours.",
+      "zh-CN": "在范围内选择日期或本地时间，支持跨午夜时段。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/date-time-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.calendar, views.localTime, views.overnight, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationDateTime").then((module) => ({ default: module.DateTimeFieldExample })),
+  },
+  {
     id: "time-field",
     kind: "component",
     panel: "foundation",

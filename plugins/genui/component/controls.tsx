@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type SyntheticEvent,
 } from "react";
 import { effect, type ComponentContext } from "@a2ui/web_core";
 import type { Translate } from "@flame/component-sdk";
@@ -14,6 +13,8 @@ import {
   Button,
   Checkbox,
   ChoiceField,
+  DateTimeField,
+  type DateTimeFieldOptions,
   Flow,
   FormField,
   Input,
@@ -27,6 +28,7 @@ import {
   RecordGroup,
   Switch,
   TextArea,
+  useDateTimeField,
   useInputValidity,
   useRangeField,
   useSharedRef,
@@ -105,35 +107,6 @@ function useRejectedEdit(
     if (!invalid) return;
     return rejectEdit(context, reset);
   }, [context, invalid]);
-}
-
-function useNativeInput(
-  context: ComponentContext,
-  setValue: (value: string) => void,
-) {
-  const { t } = useDisplay();
-  const { input, issue, discard } = useInputValidity((input) => {
-    if (input.type === "number") return t("number.invalid");
-    const { rangeUnderflow, rangeOverflow } = input.validity;
-    if (rangeUnderflow && rangeOverflow)
-      return input.type === "time"
-        ? t("date.overnight", { min: input.min, max: input.max })
-        : t("date.inverted");
-    if (rangeUnderflow)
-      return t("date.earliest", { value: input.min.replace("T", " ") });
-    if (rangeOverflow)
-      return t("date.latest", { value: input.max.replace("T", " ") });
-    return t("date.incomplete");
-  });
-  useRejectedEdit(context, issue !== undefined, discard);
-  return {
-    issue,
-    input: {
-      ...input,
-      onChange: (event: SyntheticEvent<HTMLInputElement>) =>
-        setValue(event.currentTarget.value),
-    },
-  };
 }
 
 export const controls = {
@@ -260,7 +233,11 @@ export const controls = {
   },
   textField: ({ props, context, accessibilityRef, validationErrorsRef }) => {
     const change = useChange(context, props.setValue);
-    const { input, issue } = useNativeInput(context, change);
+    const { t } = useDisplay();
+    const { input, issue, discard } = useInputValidity(() =>
+      t("number.invalid"),
+    );
+    useRejectedEdit(context, issue !== undefined, discard);
     const native = useSharedRef<HTMLInputElement>(input.ref, accessibilityRef);
     const field = {
       ...fieldName(props["@accessibility"]?.label),
@@ -287,6 +264,7 @@ export const controls = {
             {...field}
             {...input}
             ref={native}
+            onChange={(event) => change(event.currentTarget.value)}
             type={props.variant === "number" ? "number" : "text"}
             step={props.variant === "number" ? "any" : undefined}
           />
@@ -406,31 +384,37 @@ export const controls = {
   }) => {
     const change = useChange(context, props.setValue);
     const { t } = useDisplay();
-    const { input, issue } = useNativeInput(context, change);
-    const [type, label] = props.enableTime
-      ? props.enableDate
-        ? ["datetime-local", t("date.both")]
-        : ["time", t("date.time")]
-      : ["date", t("date.label")];
+    const [type, label]: [DateTimeFieldOptions["type"], string] =
+      props.enableTime
+        ? props.enableDate
+          ? ["datetime-local", t("date.both")]
+          : ["time", t("date.time")]
+        : ["date", t("date.label")];
+    const field = useDateTimeField({
+      type,
+      value: text(props.value ?? ""),
+      onValueChange: change,
+      min: props.min,
+      max: props.max,
+      disabled: props.disabled,
+      incomplete: t("date.incomplete"),
+      inverted: t("date.inverted"),
+      earliest: (value) => t("date.earliest", { value }),
+      latest: (value) => t("date.latest", { value }),
+      overnight: (min, max) => t("date.overnight", { min, max }),
+    });
+    useRejectedEdit(context, field.invalid, field.discard);
     return (
-      <Field
-        errorRef={validationErrorsRef}
-        weight={props.weight}
-        label={props.label ?? label}
-        errors={issue ? [issue] : props.validationErrors}
-      >
-        <Input
-          {...input}
-          ref={useSharedRef<HTMLInputElement>(input.ref, accessibilityRef)}
-          {...fieldName(props["@accessibility"]?.label)}
-          type={type}
-          step={props.enableTime ? "any" : undefined}
-          value={text(props.value ?? "")}
-          min={props.min}
-          max={props.max}
-          disabled={props.disabled}
+      <div style={{ ...placement, flexGrow: props.weight }}>
+        <DateTimeField
+          ref={accessibilityRef}
+          aria-label={props["@accessibility"]?.label}
+          label={props.label ?? label}
+          field={field}
+          error={props.validationErrors?.join(" ")}
+          errorRef={validationErrorsRef}
         />
-      </Field>
+      </div>
     );
   },
   choicePicker: ({ props, context, accessibilityRef, validationErrorsRef }) => {

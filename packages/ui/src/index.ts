@@ -84,6 +84,12 @@ export {
   type Suggestion,
 } from "./suggest-field";
 export { TimeField, type TimeFieldProps } from "./time-field";
+export {
+  DateTimeField,
+  useDateTimeField,
+  type DateTimeFieldProps,
+  type DateTimeFieldOptions,
+} from "./date-time-field";
 export { FolderField, type FolderFieldProps } from "./folder-field";
 export { SecretField, type SecretFieldProps } from "./secret-field";
 export { shortName } from "./short-name";
