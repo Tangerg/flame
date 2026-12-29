@@ -317,9 +317,9 @@ export { refusedControl } from "./form-attempt";
 export { useInputValidity } from "./use-input-validity";
 export { useRangeField, type RangeFieldOptions } from "./use-range-field";
 export { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
+export { FigureViewer, type FigureViewerProps } from "./figure-viewer";
 export {
   ImageViewport,
-  ZoomControls,
   type ImageSource,
   type ImageViewportLabels,
 } from "./image-viewport";

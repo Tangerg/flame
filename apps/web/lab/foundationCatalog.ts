@@ -2676,6 +2676,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationReading").then((module) => ({ default: module.CalloutExample })),
   },
   {
+    id: "figure-viewer",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "FigureViewer", "zh-CN": "图形查看器 FigureViewer" },
+    summary: {
+      en: "Select text in a diagram, zoom in and hold Space to drag the view.",
+      "zh-CN": "选取图中文字、放大细节，或按住空格拖动图形。",
+    },
+    group: groups.reading,
+    source: "packages/ui/src/figure-viewer.tsx",
+    width: READING_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.sideScroll, views.downScroll],
+    load: () =>
+      import("./foundationReading").then((module) => ({ default: module.FigureViewerExample })),
+  },
+  {
     id: "image",
     kind: "component",
     panel: "foundation",

@@ -132,6 +132,7 @@ promise settles.
 | Follow work through its steps                        | `Steps` or `StepSummary` when the list opens on demand                                                | Order, each step's status and that status in words                                      |
 | Add or edit a record                                 | `FormDialog`, or `TextEditorDialog` for one text                                                      | Values, the command and what became of it                                               |
 | Open a control that owns its actions                 | `ContentDialog`                                                                                       | Trigger or open state, content and dismissal policy                                     |
+| Enlarge and pan a diagram                            | `FigureViewer`                                                                                        | A natural-size figure with selectable text, its name and translated controls            |
 | Enlarge a chart or document                          | `LightboxDialog`                                                                                      | The chart and controls, or a document and its name                                      |
 | Read a selection or inspect a result                 | `ReaderDialog` with optional source and action                                                        | Title, content, source, close label, action and its outcome                             |
 | Edit a record in place                               | `RecordForm`, `FormField`, `FormGroup` and `FormActions`                                              | Values, submission and translated feedback                                              |
@@ -337,6 +338,14 @@ and `onClose` for a command elsewhere. Keyboard focus starts at the first
 editable field. A touch on the trigger focuses the dialog itself. Name the
 close button with `closeLabel`. Allow a press outside with `isDismissable`
 only if closing that way keeps user input.
+
+Put `FigureViewer` beside a diagram's caption. It supplies the expand
+button and opens a second rendering of the figure. Use distinct IDs for
+SVG fragments in the two copies. Start with a natural width and height,
+so the viewer can fit the drawing without enlarging a small one. It
+follows the available space until the reader chooses a zoom level.
+Arrow keys pan the focused drawing. Drag to select text, hold Space to
+pan temporarily or switch on the hand tool.
 
 Use `LightboxDialog` for a larger view of the same content. A figure supplies
 its own controls and way to close. For a document, give the scrolling region

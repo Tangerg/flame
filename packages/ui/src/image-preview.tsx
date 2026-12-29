@@ -14,10 +14,10 @@ import { useFocusReturn } from "./focus";
 import {
   ImageViewport,
   isImageCameraTarget,
-  mediaButton,
   type ImageSource,
   type ImageViewportLabels,
 } from "./image-viewport";
+import { mediaButton } from "./zoom-surface";
 import { isImeKey } from "./keyboard";
 import { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 import { Notice } from "./notice";

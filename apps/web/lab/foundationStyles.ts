@@ -17,6 +17,13 @@ export const foundationStyles = stylex.create({
   popup: { padding: space.s5, maxWidth: "24rem" },
   scroll: { maxHeight: "24rem", overflowY: "auto", minWidth: 0 },
   image: { display: "flex", minHeight: "22rem", height: "22rem" },
+  route: {
+    display: "block",
+    maxWidth: "100%",
+    height: "auto",
+    maxHeight: "18rem",
+    marginInline: "auto",
+  },
   list: {
     display: "flex",
     flexDirection: "column",
