@@ -4,6 +4,7 @@ export {
   InvocationScope,
   requirementSlot,
   originalCommand,
+  type BackendHandlers,
   type CallContext,
   type CommandEvidence,
   type Invocation,

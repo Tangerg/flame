@@ -31,16 +31,49 @@ const contract = new Capability(
 );
 const backend = new Backend();
 backend.contribute("usage-reports", contract);
-let archive: Archive;
-let runtime: RuntimeClient | undefined;
-backend.onSetup((context) => {
-  archive = new Archive(join(dataDirectory(), "reports.db"), contract);
-  context.defer(() => archive.close());
-  runtime = context.runtime;
+backend.onSetup(({ runtime, lifetime }, handlers) => {
+  const archive = new Archive(join(dataDirectory(), "reports.db"), contract);
+  lifetime.cleanup(() => archive.close(), "report archive");
+  handlers.implement(
+    contract.portable.method(METHODS.capture),
+    (value) => value as MethodInputs[typeof METHODS.capture],
+    (context, { period }) =>
+      archive.commands.invokeAfter(
+        context,
+        () => readUsage(runtime, context, period),
+        (summary) =>
+          archive.add({
+            id: originalCommand(context).id,
+            period,
+            observedAt: summary.observedAt,
+            since: summary.from,
+            summary,
+          }),
+      ),
+  );
+  handlers.implement(
+    contract.portable.method(METHODS.list),
+    (value) => value,
+    () => ({ reports: archive.list() }),
+  );
+  handlers.implement(
+    contract.portable.method(METHODS.get),
+    (value) => value as MethodInputs[typeof METHODS.get],
+    (_context, { id }) => archive.read(id),
+  );
+  handlers.implement(
+    contract.portable.method(METHODS.delete),
+    (value) => value as MethodInputs[typeof METHODS.delete],
+    (context, { id }) =>
+      archive.commands.invoke(context, () => archive.remove(id)),
+  );
+
   return archive.commands;
 });
+export default backend;
 
 function readUsage(
+  runtime: RuntimeClient | undefined,
   { signal, invocation }: CallContext,
   period: Period,
 ): Promise<Report["summary"]> {
@@ -53,38 +86,3 @@ function readUsage(
     { signal, invocation },
   ) as Promise<Report["summary"]>;
 }
-
-backend.implement(
-  contract.portable.method(METHODS.capture),
-  (value) => value as MethodInputs[typeof METHODS.capture],
-  (context, { period }) =>
-    archive.commands.invokeAfter(
-      context,
-      () => readUsage(context, period),
-      (summary) =>
-        archive.add({
-          id: originalCommand(context).id,
-          period,
-          observedAt: summary.observedAt,
-          since: summary.from,
-          summary,
-        }),
-    ),
-);
-backend.implement(
-  contract.portable.method(METHODS.list),
-  (value) => value,
-  () => ({ reports: archive.list() }),
-);
-backend.implement(
-  contract.portable.method(METHODS.get),
-  (value) => value as MethodInputs[typeof METHODS.get],
-  (_context, { id }) => archive.read(id),
-);
-backend.implement(
-  contract.portable.method(METHODS.delete),
-  (value) => value as MethodInputs[typeof METHODS.delete],
-  (context, { id }) =>
-    archive.commands.invoke(context, () => archive.remove(id)),
-);
-export default backend;

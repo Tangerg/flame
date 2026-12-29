@@ -23,13 +23,14 @@ import { Backend, Capability, parseJSON } from "@flame/backend-sdk";
 const backend = new Backend({ toolSummary: "Read notes." });
 const contract = new Capability(parseJSON(publishedDescriptor));
 backend.contribute("notes", contract);
-backend.implement(
-  contract.portable.method("notes.read"),
-  decodeInput,
-  (context, input) => readNotes(input),
-);
-backend.onSetup(({ runtime, defer }) => {
-  // runtime is absent when the package is isolated.
+backend.onSetup(({ lifetime }, handlers) => {
+  const notes = openNotes();
+  lifetime.cleanup(() => notes.close(), "notes");
+  handlers.implement(
+    contract.portable.method("notes.read"),
+    decodeInput,
+    (_context, input) => notes.read(input),
+  );
 });
 export default backend;
 ```
@@ -40,14 +41,23 @@ evaluated, since stdout carries only Frame frames, and then serves it. Ending
 stdin or a termination signal closes the unit the way Runtime's close request
 does.
 
-Each contribution ID is the declaration's contribution ID. `requires` declares a
-requirement slot whose planned providers arrive in `SetupContext.requirements`.
-Setup failures begin closing the resources acquired for that activation;
-register cleanup with `defer`.
+The declaration gives the Host the contribution IDs and the slots from
+`requires` before it plans imports. The `onSetup` callback receives those
+providers in `requirements`, the optional `runtime` client, and the activation's
+`lifetime`. Pass `lifetime.signal` to work that lasts for the activation.
+Register each resource with `lifetime.cleanup` as you open it. Setup failures
+start closing the same resources.
 
-A model Tool is a query or a command. Register one that changes nothing with
-`backend.queryTool` and any other with `backend.commandTool`, which needs a
-receipt store. The descriptor requires a stable `name`, a short action `title`
+Bind methods and Tools on the callback's second argument, `BackendHandlers`.
+Use `handlers.implement` for a single reply and `handlers.implementStream` for
+a stream. Registration ends when setup returns. Each handler can close over
+the resources it needs.
+
+A model Tool is a query or a command. Register a read with
+`handlers.queryTool` and an effect with `handlers.commandTool`. A command
+Tool requires setup to return a receipt store. This lets the Host recover
+the reply after a lost connection.
+The descriptor requires a stable `name`, a short action `title`
 for people, a `description` whose first line explains when to use it, and an
 object `inputSchema`. Use `toolSummary` on the backend for the directory's
 one-sentence overview.
@@ -89,7 +99,7 @@ what the receipt retains, and `result` shows a value to the model. A retained
 call therefore reads like a live one:
 
 ```ts
-backend.commandTool(descriptor, {
+handlers.commandTool(descriptor, {
   execute: (context, input) => notes.create(context, input),
   result: (note) => ({ output: { details: note } }),
 });
@@ -112,13 +122,14 @@ reference (`{ kind: "reference", ref }`).
 commands in one SQLite file:
 
 ```ts
-backend.onSetup(({ defer }) => {
+backend.onSetup(({ lifetime }, handlers) => {
   const db = Database.open(join(dataDirectory(), "notes.db"), [
     Commands.schema,
     "CREATE TABLE notes (id TEXT PRIMARY KEY, text TEXT NOT NULL)",
   ]);
-  defer(() => db.close());
-  notes = new Notes(db, new Commands(db));
+  lifetime.cleanup(() => db.close(), "notes database");
+  const notes = new Notes(db, new Commands(db));
+  registerNotes(handlers, notes);
   return notes.commands;
 });
 ```
