@@ -1,5 +1,6 @@
-import { Dropdown, Header } from "@flame/ui";
-import { Icon } from "@/ui/icons/index";
+import { Dropdown, Header, InsertMenu } from "@flame/ui";
+import { iconGlyph } from "@/ui/icons/index";
+import { useComposer } from "@/features/composer/public/composer";
 import { labelText, useT } from "@/lib/i18n/index";
 import { useSlashCommandStarters } from "@/features/composer/public/extensionPoints";
 import { use } from "react";
@@ -8,13 +9,8 @@ import { resolvedWorkspaceId, useActiveSessionWorkspace } from "@/features/agent
 import { needsProviderSetup, useProviders } from "@/features/providers/public/queries";
 import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
 
-export function StarterItems({
-  onCommand,
-  onReference,
-}: {
-  onCommand: (command: string) => void;
-  onReference: (prompt: string) => void;
-}) {
+export function StarterItems() {
+  const composer = useComposer();
   const t = useT();
   const starters = useSlashCommandStarters();
   const { readiness } = use(ComposerCapabilities);
@@ -36,16 +32,24 @@ export function StarterItems({
     <Dropdown.Section>
       <Header>{t("composer.starters")}</Header>
       {material && (
-        <Dropdown.Item onClick={() => onReference(t(`composer.starters.${material}.prompt`))}>
-          <Icon name={material === "compare" ? "file-spreadsheet" : "file-text"} size="md" />
-          <span>{t(`composer.starters.${material}`)}</span>
-        </Dropdown.Item>
+        <InsertMenu.Item
+          label={t(`composer.starters.${material}`)}
+          icon={iconGlyph(material === "compare" ? "file-spreadsheet" : "file-text")}
+          capture={() =>
+            composer.captureInsertion({
+              kind: "reference",
+              prefix: t(`composer.starters.${material}.prompt`),
+            })
+          }
+        />
       )}
       {starters.slice(0, 2).map(({ command, description }) => (
-        <Dropdown.Item key={command} onClick={() => onCommand(command)}>
-          <Icon name="command" size="md" />
-          <span>{labelText(description, t)}</span>
-        </Dropdown.Item>
+        <InsertMenu.Item
+          key={command}
+          label={labelText(description, t)}
+          icon={iconGlyph("command")}
+          capture={() => composer.captureInsertion({ kind: "command", command })}
+        />
       ))}
     </Dropdown.Section>
   );

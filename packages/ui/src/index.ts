@@ -6,6 +6,11 @@ export {
   type DraftAction,
 } from "./draft-actions";
 export { ToolButton, type ToolButtonProps } from "./tool-button";
+export {
+  InsertMenu,
+  type InsertMenuProps,
+  type InsertMenuItemProps,
+} from "./insert-menu";
 export { ContextBar, type ContextBarProps } from "./context-bar";
 export { ModeMenu, type ModeMenuProps, type ModeOption } from "./mode-menu";
 export { useChoiceFocus, type ChoiceOrigin } from "./choice-focus";

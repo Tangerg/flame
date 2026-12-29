@@ -106,6 +106,7 @@ promise settles.
 | Close, pin or reorder open views                     | `ViewTabs`, `ViewTabs.List`, `Tabs.Panel`                                                             | Current view, open tabs, allowed commands and the focus target after the last tab       |
 | Open a view from an empty surface or menu            | `ViewLauncher` or `ViewMenu`                                                                          | Groups in priority order, a label, destinations and focus after opening                 |
 | Show where actions apply                             | `ContextBar` with `Item` and `Trigger`                                                                | Named values, full names when shortened, any choices and trailing actions               |
+| Pick files or insert at an editor selection          | `InsertMenu` with `InsertMenu.Item`                                                                   |
 | Choose a mode and confirm a change                   | `ModeMenu` with a `ToolButton` trigger                                                                | Applicable mode, choices, how to apply and what to announce                             |
 | Work in two open views at once                       | `SplitView`                                                                                           | Ordered items, the active and companion values, controls and a pane per item            |
 | Switch between open views in a narrow space          | `ViewSwitcher` adds a menu of all views when the buttons no longer fit                                | Full names, optional status, active view, group and menu labels                         |
@@ -458,6 +459,15 @@ An optional `action` sits outside the radio group. Use `onChoose` for
 an alternative such as clearing the selection, or `onOpen` to ask in a
 dialog. Both run after the menu closes. The latter restores the opener
 first so a cancelled dialog can return there.
+
+Use `InsertMenu` when a file picker and insertion actions share a trigger.
+Each `InsertMenu.Item` captures the destination at selection time. Return
+a function that inserts when the menu releases focus. Return false if the
+destination is gone. Set `origin` to return to the editor on a pointer
+visit. The file picker delivers a fresh list to the callback from the time
+it opened. Check the destination and the file types before adding them.
+An `unavailable` reason disables just its action. Group further actions
+with `Dropdown.Section`.
 
 Use a `ToolButton` to keep a value and a short detail together in a toolbar.
 Give the toolbar an inline size container so the detail can yield to the name.

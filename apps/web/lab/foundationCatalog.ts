@@ -964,6 +964,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationTools").then((module) => ({ default: module.ToolButtonExample })),
   },
   {
+    id: "insert-menu",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "InsertMenu", "zh-CN": "插入菜单 InsertMenu" },
+    summary: {
+      en: "Pick files or insert text at the saved selection.",
+      "zh-CN": "选择文件或在原来的选区插入内容。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/insert-menu.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.plain, views.withField, views.disabled],
+    load: () =>
+      import("./foundationInsert").then((module) => ({ default: module.InsertMenuExample })),
+  },
+  {
     id: "mode-menu",
     kind: "component",
     panel: "foundation",
