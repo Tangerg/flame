@@ -18,8 +18,8 @@ func newToolInvocationStore(db *database) *ToolInvocationStore {
 	return &ToolInvocationStore{db: db}
 }
 
-func (t *ToolInvocationStore) ListOpenToolInvocations(ctx context.Context) ([]runs.OwnedToolAttempt, error) {
-	return t.attempts(ctx, `state = ?`, string(runs.ToolInvocationStarted))
+func (t *ToolInvocationStore) ListOpenToolInvocations(ctx context.Context, sessionID identity.SessionID) ([]runs.OwnedToolAttempt, error) {
+	return t.attempts(ctx, `session_id = ? AND state = ?`, sessionID, string(runs.ToolInvocationStarted))
 }
 
 func (t *ToolInvocationStore) ListSession(ctx context.Context, sessionID identity.SessionID) ([]runs.OwnedToolAttempt, error) {

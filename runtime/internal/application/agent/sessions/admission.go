@@ -31,12 +31,12 @@ func (c *Coordinator) ClaimIdleSession(ctx context.Context, sessionID identity.S
 	if err != nil {
 		return nil, err
 	}
-	open, err := c.interrupts.List(ctx, sessionID)
+	active, err := c.runs.ActiveRoot(ctx, sessionID)
 	if err != nil {
 		release()
 		return nil, err
 	}
-	if len(open) > 0 {
+	if active != nil {
 		release()
 		return nil, run.ErrSessionBusy
 	}

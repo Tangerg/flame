@@ -308,7 +308,7 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_run
 			ON tool_invocations(run_id, segment_id)`,
 		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_tool_invocations_open
-			ON tool_invocations(state) WHERE state = '%s'`, string(runs.ToolInvocationStarted)),
+			ON tool_invocations(session_id) WHERE state = '%s'`, string(runs.ToolInvocationStarted)),
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_tool_invocations_result
 			ON tool_invocations(call_id) WHERE result_digest IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_message
@@ -320,10 +320,8 @@ func currentSchema() []string {
 			version TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
 			` + pendingSet.Definition() + `,
 			root_run_id  TEXT GENERATED ALWAYS AS (` + pendingRootRunSQL + `) STORED NOT NULL UNIQUE REFERENCES runs(run_id) ON DELETE CASCADE,
-			root_member_id TEXT GENERATED ALWAYS AS (json_extract(pending, '$.continuations[#-1].memberId')) STORED NOT NULL UNIQUE,
-			created_at TEXT GENERATED ALWAYS AS (rtrim(json_extract(pending, '$.createdAt'), 'Z')) STORED NOT NULL
+			root_member_id TEXT GENERATED ALWAYS AS (json_extract(pending, '$.continuations[#-1].memberId')) STORED NOT NULL UNIQUE
 		)`,
-		`CREATE INDEX IF NOT EXISTS idx_interrupts_order ON interrupts(created_at, root_run_id)`,
 		`CREATE TABLE IF NOT EXISTS request_previews (
             id TEXT PRIMARY KEY,
             root_run_id TEXT NOT NULL REFERENCES interrupts(root_run_id) ON DELETE CASCADE,

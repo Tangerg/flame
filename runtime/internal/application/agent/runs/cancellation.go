@@ -45,7 +45,7 @@ type Cancellations struct {
 	waitingSubtreeCancellations        WaitingSubtreeCancellationCommitter
 	acceptedSubtreeCancellations       acceptedSubtreeCancellationStore
 	subtreeCancellationRestorer        AcceptedSubtreeCancellationRestorer
-	terminations                       terminationCommitter
+	terminations                       terminationStore
 	acceptances                        cancellationAcceptanceStore
 	sessionReader                      sessionReader
 	interrupts                         pendingReader
@@ -64,7 +64,7 @@ type CancellationDependencies struct {
 	WaitingSubtreeCancellations        WaitingSubtreeCancellationCommitter
 	AcceptedSubtreeCancellations       acceptedSubtreeCancellationStore
 	SubtreeCancellationRestorer        AcceptedSubtreeCancellationRestorer
-	Terminations                       terminationCommitter
+	Terminations                       terminationStore
 	Acceptances                        cancellationAcceptanceStore
 	Sessions                           sessionReader
 	Interrupts                         pendingReader
@@ -84,7 +84,7 @@ func NewCancellations(deps CancellationDependencies) (*Cancellations, error) {
 		"waiting subtree cancellation committer": deps.WaitingSubtreeCancellations,
 		"accepted subtree cancellation store":    deps.AcceptedSubtreeCancellations,
 		"accepted subtree cancellation restorer": deps.SubtreeCancellationRestorer,
-		"run termination committer":              deps.Terminations,
+		"run termination store":                  deps.Terminations,
 		"cancellation acceptance store":          deps.Acceptances,
 		"session reader":                         deps.Sessions,
 		"pending interrupt reader":               deps.Interrupts,

@@ -357,6 +357,11 @@ independent identities. Never reinterpret an old artifact as a new format.
   Answer all of them in one `runs.respond` with that root and condition.
   Include any new input in the same command. The result reports each
   resolution and whether the Run is resuming, stopping or finished.
+  `requests.list` orders open requests by creation time, then Item ID.
+  If a waiting Run ends without an answer, its question leaves the request
+  list. The canceled Item retains the withdrawal time and cause in
+  `body.resolution`, including `cancel` for a stop and `superseded` for
+  lost execution state. This evidence survives export and restore.
 - Start, Steer, Respond and Cancel are unary admissions. After a lost reply,
   inspect `commands.get` under the original scope, method and key. Verify
   the history before following the admitted Run through `sessions.watch`.

@@ -3,9 +3,9 @@ package persistence
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -44,28 +44,46 @@ func (s *RecoveryStore) SessionByID(ctx context.Context, sessionID identity.Sess
 	return s.sessions.Get(ctx, sessionID)
 }
 
-func (s *RecoveryStore) RecoveryTree(ctx context.Context, runID identity.RunID) ([]run.Run, error) {
-	return s.runs.readTree(ctx, runID, withoutAcceptedContinuation)
+func (s *RecoveryStore) Pending(ctx context.Context, rootID identity.RunID) (runs.Pending, bool, error) {
+	return s.interrupts.Get(ctx, rootID)
 }
 
-func (s *RecoveryStore) ListPendingInterrupts(ctx context.Context) ([]runs.Pending, error) {
-	return s.interrupts.ListOpen(ctx)
+func (s *RecoveryStore) ListOpenToolInvocations(ctx context.Context, id identity.SessionID) ([]runs.OwnedToolAttempt, error) {
+	return s.toolInvocations.ListOpenToolInvocations(ctx, id)
 }
 
-func (s *RecoveryStore) ListOpenToolInvocations(ctx context.Context) ([]runs.OwnedToolAttempt, error) {
-	return s.toolInvocations.ListOpenToolInvocations(ctx)
+func (s *RecoveryStore) OpenItems(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
+	return s.transcript.listMatching(ctx, activeRunItems+` AND json_extract(h.payload,'$.status')=?`, sessionID, transcript.ItemRunning)
 }
 
-func (s *RecoveryStore) ListTranscript(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
-	return s.transcript.List(ctx, sessionID)
+func (s *RecoveryStore) LatestItemTime(ctx context.Context, id identity.SessionID) (time.Time, error) {
+	const query = `SELECT MAX(` + settledAtSQL + `) FROM history_items h WHERE ` + activeRunItems
+	db := s.transcript.db
+	return scopedValue(ctx, db.read, func(ctx context.Context) (time.Time, error) {
+		var latest *int64
+		if err := db.connection(ctx).QueryRowContext(ctx, query, id).Scan(&latest); err != nil {
+			return time.Time{}, fmt.Errorf("persistence: read latest item time: %w", err)
+		}
+		if latest == nil {
+			return time.Time{}, nil
+		}
+		return time.Unix(0, *latest).UTC(), nil
+	})
 }
 
 func (s *RecoveryStore) UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]chat.ToolResult, error) {
 	return s.runs.UnpublishedToolResults(ctx, sessionID, runID)
 }
 
-func (s *RecoveryStore) ReadMessages(ctx context.Context, sessionID identity.SessionID) ([]chat.Message, error) {
-	return s.messages.Read(ctx, sessionID)
+func (s *RecoveryStore) ConversationHead(ctx context.Context, sessionID identity.SessionID) (chat.Message, int, error) {
+	return scopedPair(ctx, s.messages.db.read, func(ctx context.Context) (chat.Message, int, error) {
+		count, err := s.messages.Count(ctx, sessionID)
+		if err != nil || count == 0 {
+			return chat.Message{}, 0, err
+		}
+		newest, _, err := s.messages.Last(ctx, sessionID)
+		return newest, count, err
+	})
 }
 
 func (s *RecoveryStore) LoadExecutorCheckpoint(
@@ -84,7 +102,10 @@ func (s *RecoveryStore) applyRecovery(ctx context.Context, commit runs.RecoveryC
 		return err
 	}
 	for tree := range commit.LostTrees() {
-		if err := s.recoverLostTree(ctx, tree); err != nil {
+		if err := s.writeTermination(ctx, tree); err != nil {
+			return err
+		}
+		if err := s.executorCheckpoints.DeleteSessionCheckpoints(ctx, tree.Root().SessionID()); err != nil {
 			return err
 		}
 	}
@@ -101,8 +122,20 @@ func (s *RecoveryStore) markToolInvocationsIncomplete(ctx context.Context, commi
 	return nil
 }
 
-func (s *RecoveryStore) recoverLostTree(ctx context.Context, tree runs.LostTreeRecovery) error {
-	root := tree.Root()
+func (s *RecoveryStore) CommitParkedTermination(ctx context.Context, tree runs.TreeTermination, rootMemberID string) error {
+	return s.tx(ctx, func(ctx context.Context) error {
+		if err := s.writeTermination(ctx, tree); err != nil {
+			return err
+		}
+		id := tree.Root().SessionID()
+		if err := s.executorCheckpoints.DeleteCheckpoints(ctx, id, []string{rootMemberID}); err != nil {
+			return err
+		}
+		return s.childRunStarts.DeleteSession(ctx, id)
+	})
+}
+
+func (s *RecoveryStore) writeTermination(ctx context.Context, tree runs.TreeTermination) error {
 	if err := s.closeRecoveryConversation(ctx, tree); err != nil {
 		return err
 	}
@@ -111,21 +144,18 @@ func (s *RecoveryStore) recoverLostTree(ctx context.Context, tree runs.LostTreeR
 			return fmt.Errorf("persistence: replace transcript item %q: %w", replacement.Expected().ID(), err)
 		}
 	}
+	if err := s.interrupts.Delete(ctx, tree.Root().ID()); err != nil {
+		return fmt.Errorf("persistence: delete interrupt for root run %q: %w", tree.Root().ID(), err)
+	}
 	for replacement := range tree.RunReplacements() {
 		if err := s.runs.Terminalize(ctx, replacement); err != nil {
-			return fmt.Errorf("persistence: recover lost run %q: %w", replacement.State().ID(), err)
+			return fmt.Errorf("persistence: end run %q: %w", replacement.State().ID(), err)
 		}
-	}
-	if err := s.interrupts.Delete(ctx, root.ID()); err != nil {
-		return fmt.Errorf("persistence: delete interrupt for root run %q: %w", root.ID(), err)
-	}
-	if err := s.executorCheckpoints.DeleteSessionCheckpoints(ctx, root.SessionID()); err != nil {
-		return fmt.Errorf("persistence: delete executor checkpoints for session %q: %w", root.SessionID(), err)
 	}
 	return nil
 }
 
-func (s *RecoveryStore) closeRecoveryConversation(ctx context.Context, tree runs.LostTreeRecovery) error {
+func (s *RecoveryStore) closeRecoveryConversation(ctx context.Context, tree runs.TreeTermination) error {
 	root := tree.Root()
 	expectedCount, messages := tree.ConversationClosure()
 	count, err := s.messages.Count(ctx, root.SessionID())

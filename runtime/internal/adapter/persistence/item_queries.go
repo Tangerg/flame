@@ -79,9 +79,8 @@ func (t *TranscriptStore) walkItems(ctx context.Context, columns string, f sessi
 		args = append(args, wanted)
 	}
 	if f.Active {
-		query += ` AND h.run_id IN (SELECT run_id FROM runs WHERE session_id=? AND finished_at=0)
-            AND (i.item_id IS NOT NULL OR json_extract(h.payload,'$.status')=? OR json_extract(h.payload,'$.kind')=?)`
-		args = append(args, f.SessionID, transcript.ItemRunning, transcript.QuestionItem)
+		query += ` AND ` + activeRunItems + ` AND (i.item_id IS NOT NULL OR json_extract(h.payload,'$.status')=?)`
+		args = append(args, f.SessionID, transcript.ItemRunning)
 	}
 	if !f.RunID.IsZero() {
 		if f.IncludeChildren {

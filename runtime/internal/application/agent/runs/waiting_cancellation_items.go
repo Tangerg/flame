@@ -3,13 +3,13 @@ package runs
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 func (c *Cancellations) loadWaitingCancellationItems(ctx context.Context, plan *waitingCancellationPlan) error {
-	itemsByID, err := pendingItems(ctx, c.items, plan.pending)
+	itemsByID, err := plan.pending.readItems(ctx, c.items)
 	if err != nil {
 		return err
 	}
@@ -21,44 +21,20 @@ func (c *Cancellations) loadWaitingCancellationItems(ctx context.Context, plan *
 	if err := validateWaitingCancellationSpawningItem(*plan, spawningItem); err != nil {
 		return err
 	}
-	interrupts, err := plan.pending.ProjectInterrupts(itemsByID)
+	parked, err := plan.pending.matchItems(itemsByID)
 	if err != nil {
 		return fmt.Errorf("runs: waiting cancellation: %w", err)
 	}
 	plan.items = itemsByID
-	for _, continuation := range plan.pending.Continuations {
-		if _, survives := plan.survivingRuns[continuation.RunID]; survives {
-			continue
-		}
-		for _, drained := range continuation.DrainedTools {
-			item, err := drainedToolItem(itemsByID, continuation.RunID, drained)
-			if err != nil {
-				return fmt.Errorf("runs: waiting cancellation: %w", err)
-			}
-			plan.canceledTools = append(plan.canceledTools, item)
-		}
+	survives := func(item transcript.Item) bool {
+		_, ok := plan.survivingRuns[item.RunID()]
+		return ok
 	}
-	for _, request := range interrupts {
-		if _, survives := plan.survivingRuns[request.RunID]; !survives {
-			plan.withdrawn = append(plan.withdrawn, itemsByID[request.ItemID])
-		}
+	plan.canceled = unsettledItems{
+		requests: slices.DeleteFunc(parked.requests, survives),
+		tools:    slices.DeleteFunc(parked.tools, survives),
 	}
 	return nil
-}
-
-func pendingItems(ctx context.Context, items ItemProjection, pending Pending) (map[identity.ItemID]transcript.Item, error) {
-	itemsByID := make(map[identity.ItemID]transcript.Item)
-	for _, itemID := range pendingItemIDs(pending) {
-		item, found, err := items.Item(ctx, itemID)
-		if err != nil {
-			return nil, fmt.Errorf("runs: read waiting item %q: %w", itemID, err)
-		}
-		if !found {
-			return nil, fmt.Errorf("runs: waiting item %q is missing", itemID)
-		}
-		itemsByID[itemID] = item
-	}
-	return itemsByID, nil
 }
 
 func validateWaitingCancellationSpawningItem(plan waitingCancellationPlan, item transcript.Item) error {

@@ -26,9 +26,8 @@ func (t waitingCancellationTree) staysWaiting() bool { return len(t.survivingInt
 
 type waitingCancellationPlan struct {
 	waitingCancellationTree
-	items         map[identity.ItemID]transcript.Item
-	canceledTools []transcript.Item
-	withdrawn     []transcript.Item
+	items    map[identity.ItemID]transcript.Item
+	canceled unsettledItems
 }
 
 func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID identity.RunID) (waitingCancellationPlan, error) {
@@ -60,21 +59,21 @@ func (c *Cancellations) planWaitingChildCancellation(ctx context.Context, runID 
 
 func partitionWaitingCancellation(targetID identity.RunID, values []run.Run, pending Pending) (waitingCancellationPlan, error) {
 	pending = pending.Clone()
-	topology, active, err := pending.parkedTree(values)
+	tree, err := pending.parkedTree(values)
 	if err != nil {
 		return waitingCancellationPlan{}, fmt.Errorf("runs: waiting root %q: %w", pending.Root().RunID, err)
 	}
-	subtree, found := topology.SubtreePostorder(targetID)
+	subtree, found := tree.topology.SubtreePostorder(targetID)
 	if !found || targetID == pending.Root().RunID {
 		return waitingCancellationPlan{}, fmt.Errorf("runs: cancellation target %q is not a child of the parked tree", targetID)
 	}
-	target := active[targetID]
+	target := tree.runsByID[targetID]
 	partition := waitingCancellationTree{
-		root: active[pending.Root().RunID], target: target, parkedRuns: slices.Clone(values), pending: pending,
-		survivingRuns: active, canceledMembers: make(map[string]identity.RunID, len(subtree)),
+		root: tree.root, target: target, parkedRuns: slices.Clone(values), pending: pending,
+		survivingRuns: tree.runsByID, canceledMembers: make(map[string]identity.RunID, len(subtree)),
 	}
 	for _, id := range subtree {
-		partition.targetSubtree = append(partition.targetSubtree, active[id])
+		partition.targetSubtree = append(partition.targetSubtree, partition.survivingRuns[id])
 		delete(partition.survivingRuns, id)
 	}
 	for _, member := range pending.Continuations {

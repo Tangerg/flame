@@ -168,7 +168,7 @@ func (c *Cancellations) reviveRunningSubtreeCancellation(
 	if err := validateAcceptedSegments(sess.ID(), accepted.Segments, revival.tree); err != nil {
 		return err
 	}
-	items, err := pendingItems(ctx, c.items, accepted.Pending)
+	items, err := accepted.Pending.readItems(ctx, c.items)
 	if err != nil {
 		return err
 	}

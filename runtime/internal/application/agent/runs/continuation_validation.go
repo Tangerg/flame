@@ -6,147 +6,46 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-func (p Pending) ValidateProjection(values []run.Run, items []transcript.Item) error {
-	treeRuns := make([]run.Run, 0, len(p.Continuations))
-	for _, value := range values {
-		if value.Lineage().TreeRootID(value.ID()) == p.Root().RunID {
-			treeRuns = append(treeRuns, value)
-		}
-	}
-	if err := validatePendingRunTree(p, treeRuns); err != nil {
-		return err
-	}
-
-	active := make(map[identity.RunID]run.Run, len(p.Continuations))
-	for _, value := range treeRuns {
-		if !value.State().IsTerminal() {
-			active[value.ID()] = value
-		}
-	}
-	itemsByID := indexPendingItems(items)
-	if _, err := p.ProjectInterrupts(itemsByID); err != nil {
-		return fmt.Errorf("validate parked run tree %q: %w", p.Root().RunID, err)
-	}
-	interruptItems := make(map[identity.ItemID]struct{}, len(p.Interrupts))
-	for _, open := range p.Interrupts {
-		interruptItems[open.ItemID] = struct{}{}
-	}
-	drainedItems := make(map[identity.ItemID]struct{})
-	for _, continuation := range p.Continuations {
-		for _, drained := range continuation.DrainedTools {
-			drainedItems[drained.ItemID] = struct{}{}
-		}
-	}
-	if err := validatePendingRunningItems(
-		p.Root().RunID,
-		active,
-		items,
-		interruptItems,
-		drainedItems,
-	); err != nil {
-		return err
-	}
-	claimedItems := make(map[identity.ItemID]string, len(interruptItems))
-	for itemID := range interruptItems {
-		claimedItems[itemID] = "interrupt"
-	}
-	for _, continuation := range p.Continuations {
-		if err := validatePendingContinuationTools(
-			p.Root().RunID,
-			continuation,
-			itemsByID,
-			claimedItems,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func validatePendingRunTree(pending Pending, values []run.Run) error {
-	if _, _, err := pending.parkedTree(values); err != nil {
+	if _, err := pending.parkedTree(values); err != nil {
 		return fmt.Errorf("validate parked run tree %q: %w", pending.Root().RunID, err)
 	}
 	return nil
 }
 
-func (p Pending) parkedTree(values []run.Run) (run.Tree, map[identity.RunID]run.Run, error) {
-	if err := p.Validate(); err != nil {
-		return run.Tree{}, nil, err
-	}
-	all, active, err := indexParkedRuns(values)
+func (p Pending) parkedTree(values []run.Run) (activeTree, error) {
+	tree, err := newActiveTree(p.Root().RunID, values)
 	if err != nil {
-		return run.Tree{}, nil, err
+		return activeTree{}, err
 	}
-	root, found := all[p.Root().RunID]
-	if !found || !root.Lineage().IsRoot() {
-		return run.Tree{}, nil, errors.New("root run is missing")
-	}
-	if root.State() != run.Waiting {
-		return run.Tree{}, nil, fmt.Errorf("root run is %s", root.State())
-	}
-	if len(active) != len(p.Continuations) {
-		return run.Tree{}, nil, fmt.Errorf("%d continuations do not cover %d active runs", len(p.Continuations), len(active))
-	}
-	if err := admitParkedTree(p, root); err != nil {
-		return run.Tree{}, nil, err
-	}
-	tree, err := p.continuationTree(active, root)
-	return tree, active, err
+	return tree, p.validateTree(tree)
 }
 
-func indexParkedRuns(values []run.Run) (all, active map[identity.RunID]run.Run, err error) {
-	all = make(map[identity.RunID]run.Run, len(values))
-	active = make(map[identity.RunID]run.Run)
-	for index, value := range values {
-		if value.ID().IsZero() {
-			return nil, nil, fmt.Errorf("run[%d] was never constructed", index)
-		}
-		if _, duplicate := all[value.ID()]; duplicate {
-			return nil, nil, fmt.Errorf("duplicate run %q", value.ID())
-		}
-		all[value.ID()] = value
-		if !value.State().IsTerminal() {
-			active[value.ID()] = value
+func (p Pending) validateTree(tree activeTree) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	if tree.root.State() != run.Waiting {
+		return fmt.Errorf("root run is %s", tree.root.State())
+	}
+	if len(tree.runsByID) != len(p.Continuations) {
+		return fmt.Errorf("%d continuations do not cover %d active runs", len(p.Continuations), len(tree.runsByID))
+	}
+	for index, runID := range tree.topology.Postorder() {
+		if p.Continuations[index].RunID != runID {
+			return fmt.Errorf("continuation[%d] is run %q, canonical postorder requires %q", index, p.Continuations[index].RunID, runID)
 		}
 	}
-	return all, active, nil
-}
-
-func admitParkedTree(pending Pending, root run.Run) error {
-	capabilities := root.Capabilities()
-	for _, open := range pending.Interrupts {
+	capabilities := tree.root.Capabilities()
+	for _, open := range p.Interrupts {
 		if !slices.Contains(capabilities.InterruptTypes, open.Type()) {
 			return fmt.Errorf("interrupt item %q has type %q outside the root run's capabilities", open.ItemID, open.Type())
 		}
 	}
-	if len(pending.Continuations) > 1 && !capabilities.ChildRuns {
+	if len(p.Continuations) > 1 && !capabilities.ChildRuns {
 		return errors.New("child runs park under a root without child-run capability")
 	}
 	return nil
-}
-
-func (p Pending) continuationTree(active map[identity.RunID]run.Run, root run.Run) (run.Tree, error) {
-	members := make([]run.TreeMember, 0, len(p.Continuations))
-	for _, continuation := range p.Continuations {
-		value, found := active[continuation.RunID]
-		if !found || value.SessionID() != root.SessionID() || value.State() != run.Waiting {
-			return run.Tree{}, fmt.Errorf("continuation run %q is not active and waiting", continuation.RunID)
-		}
-		members = append(members, run.TreeMember{RunID: value.ID(), Lineage: value.Lineage()})
-	}
-	tree, err := run.NewTree(p.Root().RunID, members)
-	if err != nil {
-		return run.Tree{}, err
-	}
-	for index, runID := range tree.Postorder() {
-		if p.Continuations[index].RunID != runID {
-			return run.Tree{}, fmt.Errorf("continuation[%d] is run %q, canonical postorder requires %q", index, p.Continuations[index].RunID, runID)
-		}
-	}
-	return tree, nil
 }

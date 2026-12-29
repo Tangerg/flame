@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -46,7 +47,7 @@ func (o OpenInterrupt) project(item transcript.Item) (transcript.Interrupt, erro
 		}
 	case run.InterruptQuestion:
 		question, present := item.Question()
-		if !present || question.Answered() {
+		if !present || item.Status() != transcript.ItemRunning {
 			return transcript.Interrupt{}, errors.New("is not a question awaiting answers")
 		}
 		projected.Prompt = question
@@ -60,24 +61,40 @@ func drainedToolItem(
 	drained DrainedTool,
 ) (transcript.Item, error) {
 	item, found := itemsByID[drained.ItemID]
-	_, isToolCall := item.ToolCall()
-	if !found || item.RunID() != runID || !isToolCall || item.Status() != transcript.ItemRunning {
+	if !found || item.RunID() != runID || item.Kind() != transcript.ToolCall || item.Status() != transcript.ItemRunning {
 		return transcript.Item{}, fmt.Errorf("drained tool item %q is not an open tool call of run %q", drained.ItemID, runID)
 	}
 	return item, nil
 }
 
-func pendingItemIDs(pending Pending) []identity.ItemID {
-	ids := make([]identity.ItemID, 0, len(pending.Interrupts))
-	for _, open := range pending.Interrupts {
+// An accepted continuation can refer to already answered Items. Read the
+// original set by ID, independently of the current open requests.
+func (p Pending) readItems(ctx context.Context, source ItemProjection) (map[identity.ItemID]transcript.Item, error) {
+	ids := make([]identity.ItemID, 0, len(p.Interrupts))
+	for _, open := range p.Interrupts {
 		ids = append(ids, open.ItemID)
 	}
-	for _, continuation := range pending.Continuations {
+	for _, continuation := range p.Continuations {
 		for _, drained := range continuation.DrainedTools {
 			ids = append(ids, drained.ItemID)
 		}
 	}
-	return ids
+	items, err := source.Items(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("runs: read waiting items: %w", err)
+	}
+	if len(items) != len(ids) {
+		return nil, fmt.Errorf("runs: found %d of %d waiting items", len(items), len(ids))
+	}
+	return indexItems(items), nil
+}
+
+func indexItems(items []transcript.Item) map[identity.ItemID]transcript.Item {
+	index := make(map[identity.ItemID]transcript.Item, len(items))
+	for _, item := range items {
+		index[item.ID()] = item
+	}
+	return index
 }
 
 func (a ApprovalReview) Prompt(item transcript.Item) (ApprovalPrompt, error) {

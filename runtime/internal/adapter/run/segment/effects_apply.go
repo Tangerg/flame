@@ -56,9 +56,9 @@ func (e *Effects) closeToolRound(ctx context.Context, commit runs.EventCommit) e
 	var closure []chat.Message
 	if ends {
 		ending, _ := commit.Run.Ending()
-		closure, err = runs.TerminalConversation(ctx, e.runState, commit.SessionID, commit.RunID, []chat.Message{newest}, ending, commit.UnansweredToolCalls())
+		closure, err = runs.TerminalConversation(ctx, e.runState, commit.SessionID, commit.RunID, newest, ending, commit.UnansweredToolCalls())
 	} else {
-		closure, err = runs.SettledToolRound(ctx, e.runState, commit.SessionID, commit.RunID, []chat.Message{newest})
+		closure, err = runs.SettledToolRound(ctx, e.runState, commit.SessionID, commit.RunID, newest)
 	}
 	if err != nil {
 		return err

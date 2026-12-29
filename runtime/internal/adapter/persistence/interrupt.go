@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/sqljson"
@@ -60,60 +59,6 @@ func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
 			return fmt.Errorf("persistence: open interrupt: %w", err)
 		}
 		return nil
-	})
-}
-
-func (s *InterruptStore) List(ctx context.Context, sessionID identity.SessionID) ([]runs.Pending, error) {
-	if err := validateResource("list interrupts", sessionID); err != nil {
-		return nil, err
-	}
-	return s.ListPage(ctx, sessionID, identity.RunID{}, nil, 0)
-}
-
-func (s *InterruptStore) ListOpen(ctx context.Context) ([]runs.Pending, error) {
-	return s.ListPage(ctx, identity.SessionID{}, identity.RunID{}, nil, 0)
-}
-
-func (s *InterruptStore) ListPage(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID, after *run.PageAnchor, limit int) ([]runs.Pending, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]runs.Pending, error) {
-		query := `SELECT pending,version FROM interrupts`
-		var conditions []string
-		var args []any
-		if !sessionID.IsZero() {
-			conditions = append(conditions, `EXISTS (SELECT 1 FROM runs WHERE run_id = interrupts.root_run_id AND session_id = ?)`)
-			args = append(args, sessionID)
-		}
-		if !rootRunID.IsZero() {
-			conditions = append(conditions, `root_run_id = ?`)
-			args = append(args, rootRunID)
-		}
-		if after != nil {
-			// Dropping the UTC suffix orders shorter RFC3339 fractions before their extensions.
-			conditions = append(conditions, `(created_at, root_run_id) > (rtrim(?, 'Z'), ?)`)
-			args = append(args, after.CreatedAt().UTC().Format(time.RFC3339Nano), after.RunID())
-		}
-		if len(conditions) > 0 {
-			query += ` WHERE ` + strings.Join(conditions, ` AND `)
-		}
-		query += ` ORDER BY created_at, root_run_id`
-		if limit > 0 {
-			query += ` LIMIT ?`
-			args = append(args, limit)
-		}
-		rows, err := s.db.connection(ctx).QueryContext(ctx, query, args...)
-		if err != nil {
-			return nil, fmt.Errorf("persistence: list interrupts: %w", err)
-		}
-		defer rows.Close()
-		var values []runs.Pending
-		for rows.Next() {
-			value, err := scanPending(rows)
-			if err != nil {
-				return nil, err
-			}
-			values = append(values, value)
-		}
-		return values, rows.Err()
 	})
 }
 

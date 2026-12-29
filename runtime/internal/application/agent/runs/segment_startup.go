@@ -42,7 +42,7 @@ func (s *Segments) prepareSegmentStartup(
 		return nil, errors.New("runs: segment startup requires an execution start")
 	}
 	if resumption, ok := spec.Opening.(treeResumption); ok && resumption.restoresSegments(spec.RunID) {
-		attempts, err := s.toolAttempts.ListOpenToolInvocations(requestContext)
+		attempts, err := s.toolAttempts.ListOpenToolInvocations(requestContext, spec.SessionID)
 		if err != nil {
 			return nil, spec.staged.abandon(requestContext, err, "read restored segment tool attempts")
 		}

@@ -52,16 +52,10 @@ type ItemRecord struct {
 
 // Final reports that nothing changes the record any more.
 func (r ItemRecord) Final() bool {
-	switch body := r.Body().(type) {
-	case transcript.UserMessageBody:
+	if r.Kind() == transcript.UserMessage {
 		return !r.Delivery.AwaitingResponse()
-	case transcript.QuestionBody:
-		return r.Decision().By != ""
-	case transcript.ToolCallBody:
-		return r.Status() != transcript.ItemRunning && !(body.OutcomeUnknown() && body.AcknowledgedAt.IsZero())
-	default:
-		return r.Status() != transcript.ItemRunning
 	}
+	return r.Status() != transcript.ItemRunning && !r.AwaitingAcknowledgement()
 }
 
 type ItemConsumer func(ItemRecord) (bool, error)

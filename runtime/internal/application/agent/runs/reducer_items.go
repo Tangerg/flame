@@ -38,12 +38,12 @@ func (o *openText) itemID() identity.ItemID { return o.identity.ItemID }
 
 func (o *openText) text() string { return o.content.String() }
 
-func (r *reducer) itemIdentity(id identity.ItemID, occurredAt time.Time) transcript.ItemIdentity {
+func (r *reducer) itemIdentity(id identity.ItemID) transcript.ItemIdentity {
 	return transcript.ItemIdentity{
 		SessionID:  r.cfg.Opened.SessionID(),
 		RunID:      r.cfg.Opened.ID(),
 		ItemID:     id,
-		OccurredAt: occurredAt,
+		OccurredAt: r.now(),
 	}
 }
 
@@ -51,11 +51,7 @@ func (r *reducer) openTextStream(current *openText) (*openText, error) {
 	if current != nil {
 		return current, nil
 	}
-	id, err := r.nextItemID()
-	if err != nil {
-		return nil, err
-	}
-	item := r.itemIdentity(id, r.now())
+	item := r.itemIdentity(NewItemID())
 	if err := item.Validate(); err != nil {
 		return nil, err
 	}
@@ -251,12 +247,7 @@ func (r *reducer) completeTool(out *reduction, ref *openTool, e ToolPresentation
 }
 
 func (r *reducer) compaction(e CompactionBoundary) (reduction, error) {
-	id, err := r.nextItemID()
-	if err != nil {
-		return reduction{}, err
-	}
-	now := r.now()
-	item, err := transcript.NewCompaction(r.itemIdentity(id, now), e.Compaction)
+	item, err := transcript.NewCompaction(r.itemIdentity(NewItemID()), e.Compaction)
 	if err != nil {
 		return reduction{}, err
 	}

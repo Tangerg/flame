@@ -28,7 +28,6 @@ type reducerConfig struct {
 type reducer struct {
 	cfg                  reducerConfig
 	resume               resumeBinding
-	itemIDs              segmentItemIdentities
 	modelCall            *modelCall
 	toolCallIDs          map[string]struct{}
 	toolPositions        map[toolPosition]string
@@ -39,13 +38,13 @@ type reducer struct {
 
 func newReducer(cfg reducerConfig) *reducer {
 	return &reducer{
-		cfg: cfg, itemIDs: newSegmentItemIdentities(cfg.Opened.ActiveSegmentID()),
+		cfg:         cfg,
 		toolCallIDs: make(map[string]struct{}), toolPositions: make(map[toolPosition]string), tools: make(map[string]*openTool),
 	}
 }
 
 // The pump swaps this in only after the batch succeeds, so a rejected write cannot
-// consume model/tool state or mint identities the durable projection never saw.
+// consume model or tool state.
 func (r *reducer) clone() *reducer {
 	if r == nil {
 		return nil
@@ -63,27 +62,26 @@ func (r *reducer) clone() *reducer {
 	return &cloned
 }
 
-func (r *reducer) nextItemID() (identity.ItemID, error) { return r.itemIDs.Next() }
-
 func (r *reducer) open(opening segmentOpening) (reduction, error) {
 	if r.cfg.Opened.State() != run.Running {
 		return reduction{}, fmt.Errorf("%w: opening a %s run", errReducerInvariant, r.cfg.Opened.State())
 	}
 	var out reduction
 	var conversation *chat.Message
+	var id identity.ItemID
 	var input []transcript.ContentBlock
 	var origin transcript.UserInputOrigin
 	switch opening := opening.(type) {
 	case rootOpening:
 		if r.cfg.Opened.Lineage().IsRoot() {
 			conversation = opening.ConversationInput
-			if !opening.ModelOnlyInput {
-				input, origin = opening.Input, transcript.UserInputOpening
+			if !opening.ModelOnlyInput && len(opening.Input) > 0 {
+				id, input, origin = NewItemID(), opening.Input, transcript.UserInputOpening
 			}
 		}
 	case treeResumption:
-		if r.cfg.Opened.Lineage().IsRoot() {
-			input, origin = opening.Input, transcript.UserInputResume
+		if r.cfg.Opened.Lineage().IsRoot() && opening.Input != nil {
+			id, input, origin = opening.Input.itemID, opening.Input.content, transcript.UserInputResume
 		}
 	default:
 		return reduction{}, fmt.Errorf("%w: unknown segment opening %T", errReducerInvariant, opening)
@@ -92,8 +90,7 @@ func (r *reducer) open(opening segmentOpening) (reduction, error) {
 		out.commit = r.newEventCommit()
 	}
 	if len(input) != 0 {
-		id := userMessageItemID(r.cfg.Opened.ActiveSegmentID())
-		item, err := transcript.NewUserMessage(r.itemIdentity(id, r.now()), origin, input)
+		item, err := transcript.NewUserMessage(r.itemIdentity(id), origin, input)
 		if err != nil {
 			return reduction{}, err
 		}

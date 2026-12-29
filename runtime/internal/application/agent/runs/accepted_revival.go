@@ -107,7 +107,7 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	if err := validateAcceptedSegments(accepted.SessionID, accepted.Segments, values); err != nil {
 		return acceptedResumption{}, unrestorableError{err}
 	}
-	items, err := pendingItems(ctx, c.items, accepted.Pending)
+	items, err := accepted.Pending.readItems(ctx, c.items)
 	if err != nil {
 		return acceptedResumption{}, err
 	}

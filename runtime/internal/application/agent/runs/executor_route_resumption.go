@@ -83,25 +83,6 @@ func (r *resumedRouteBuilder) build() (*executorRoutes, error) {
 	return r.routes, nil
 }
 
-func (r *resumedRouteBuilder) restoreSegment(reducer *reducer, runID identity.RunID, segmentID identity.SegmentID) error {
-	var ids []identity.ItemID
-	for _, item := range r.resumption.Continuation.items {
-		if item.RunID() == runID {
-			ids = append(ids, item.ID())
-		}
-	}
-	if err := reducer.itemIDs.Restore(ids); err != nil {
-		return err
-	}
-	reducer.restoredToolAttempts = make(map[string]OwnedToolAttempt)
-	for _, attempt := range r.resumption.toolAttempts {
-		if attempt.RunID == runID && attempt.SegmentID == segmentID {
-			reducer.restoredToolAttempts[attempt.CallID] = attempt
-		}
-	}
-	return nil
-}
-
 func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executorRoute, error) {
 	segmentID, err := r.segmentIDFor(continuationState.RunID)
 	if err != nil {
@@ -132,9 +113,12 @@ func (r *resumedRouteBuilder) newRoute(continuationState Continuation) (*executo
 		Opened: opened, Workspace: r.spec.Workspace, Isolated: r.spec.Isolated, Now: r.now,
 	})
 	reducer.resume = binding
-	if r.spec.restoresSegments() {
-		if err := r.restoreSegment(reducer, opened.ID(), segmentID); err != nil {
-			return nil, err
+	for _, attempt := range r.resumption.toolAttempts {
+		if attempt.RunID == opened.ID() && attempt.SegmentID == segmentID {
+			if reducer.restoredToolAttempts == nil {
+				reducer.restoredToolAttempts = make(map[string]OwnedToolAttempt)
+			}
+			reducer.restoredToolAttempts[attempt.CallID] = attempt
 		}
 	}
 	for _, recovered := range r.resumption.Continuation.recoveredTools {

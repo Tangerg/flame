@@ -4,27 +4,29 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
 )
 
+type RecoveryCandidate struct {
+	SessionID identity.SessionID
+	ActiveRoot
+}
+
 type RecoveryStore interface {
-	ToolResultPublications
-	ListRecoveryCandidates(ctx context.Context) ([]run.Run, error)
-	ListPendingInterrupts(ctx context.Context) ([]Pending, error)
-	ListOpenToolInvocations(ctx context.Context) ([]OwnedToolAttempt, error)
+	terminationSource
+	openToolInvocationReader
+	ListRecoveryCandidates(context.Context) ([]RecoveryCandidate, error)
+	RecoveryTree(context.Context, identity.RunID) ([]run.Run, error)
+	Pending(context.Context, identity.RunID) (Pending, bool, error)
+	LatestItemTime(context.Context, identity.SessionID) (time.Time, error)
 	SessionByID(ctx context.Context, sessionID identity.SessionID) (session.Session, error)
-	ListTranscript(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error)
 	LoadExecutorCheckpoint(ctx context.Context, rootMemberID string) (ExecutorCheckpoint, error)
-	ReadMessages(ctx context.Context, sessionID identity.SessionID) ([]chat.Message, error)
 	CommitRecovery(ctx context.Context, commit RecoveryCommit) error
 }
 
@@ -84,116 +86,67 @@ func (r *Recovery) Reconcile(ctx context.Context) error {
 	if err := r.cancellations.ReviveAcceptedSubtreeCancellations(ctx); err != nil {
 		return err
 	}
-	claims, err := r.claimAbandonedSessions(ctx)
-	if err != nil {
+	if err := r.reconcileTrees(ctx); err != nil {
 		return err
 	}
-	defer claims.release()
-	planner, err := newRecoveryPlanner(ctx, r, claims)
-	if err != nil {
-		return err
-	}
-	commit, err := planner.plan()
-	if err != nil {
-		return err
-	}
-	if err := r.store.CommitRecovery(ctx, commit); err != nil {
-		return fmt.Errorf("runs: commit ownership recovery: %w", err)
-	}
-	r.publishRecoveredReadModels(commit)
 	return r.cancellations.ResumeAccepted(ctx)
 }
 
-type recoverySessionClaims struct {
-	active     []run.Run
-	sessionIDs map[identity.SessionID]struct{}
-	releases   []func()
-	released   bool
-}
-
-func (r *recoverySessionClaims) includes(sessionID identity.SessionID) bool {
-	_, ok := r.sessionIDs[sessionID]
-	return ok
-}
-
-func (r *recoverySessionClaims) activeRoots() map[identity.RunID]identity.SessionID {
-	roots := make(map[identity.RunID]identity.SessionID, len(r.active))
-	for _, value := range r.active {
-		roots[value.Lineage().TreeRootID(value.ID())] = value.SessionID()
-	}
-	return roots
-}
-
-func (r *recoverySessionClaims) release() {
-	if r == nil || r.released {
-		return
-	}
-	r.released = true
-	for index := len(r.releases) - 1; index >= 0; index-- {
-		r.releases[index]()
-	}
-}
-
-// Survivor recovery commits through this Runtime's own SQLite connection, which
-// PRAGMA data_version cannot observe, so clients need an explicit notice.
-func (r *Recovery) publishRecoveredReadModels(commit RecoveryCommit) {
-	for tree := range commit.LostTrees() {
-		root := tree.Root()
-		sessionID := root.SessionID()
-		runIDs := make([]identity.RunID, 0, len(tree.runs))
-		for replacement := range tree.RunReplacements() {
-			runIDs = append(runIDs, replacement.State().ID())
-		}
-		slices.SortFunc(runIDs, identity.RunID.Compare)
-		notices := []invalidation.Notice{
-			invalidation.InSession(invalidation.Runs, sessionID, runIDs...),
-			invalidation.InSession(invalidation.Interrupts, sessionID, root.ID()),
-			invalidation.InSession(invalidation.Sessions, sessionID),
-		}
-		if !root.GoalIncarnationID().IsZero() {
-			notices = append(notices, invalidation.InSession(invalidation.Goals, sessionID))
-		}
-		r.invalidations.Notify(notices...)
-	}
-}
-
-func (r *Recovery) claimAbandonedSessions(
-	ctx context.Context,
-) (*recoverySessionClaims, error) {
+func (r *Recovery) reconcileTrees(ctx context.Context) error {
 	candidates, err := r.store.ListRecoveryCandidates(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("runs: load recovery candidates: %w", err)
+		return fmt.Errorf("runs: load recovery candidates: %w", err)
 	}
-	ids := recoveryRunCatalogSessionIDs(candidates)
-	admitted := make(map[identity.SessionID]struct{}, len(ids))
-	claims := &recoverySessionClaims{
-		sessionIDs: make(map[identity.SessionID]struct{}, len(ids)),
-		releases:   make([]func(), 0, len(ids)),
-	}
-	for _, sessionID := range ids {
-		release, ok, err := r.admissions.AcquireRecoverySession(ctx, sessionID)
+	var trees []recoveryTree
+	at := r.now().UTC()
+	for _, candidate := range candidates {
+		release, ok, err := r.admissions.AcquireRecoverySession(ctx, candidate.SessionID)
 		if err != nil {
-			claims.release()
-			return nil, fmt.Errorf("runs: acquire recovery session %q: %w", sessionID, err)
+			return fmt.Errorf("runs: acquire recovery session %q: %w", candidate.SessionID, err)
 		}
 		if !ok {
 			continue
 		}
-		admitted[sessionID] = struct{}{}
-		claims.releases = append(claims.releases, release)
+		defer release()
+		values, err := r.store.RecoveryTree(ctx, candidate.ID)
+		if err != nil {
+			return err
+		}
+		if len(values) == 0 {
+			continue
+		}
+		tree, err := r.readRecoveryTree(ctx, candidate.ID, values)
+		if err != nil {
+			return fmt.Errorf("runs: load recovery tree %q: %w", candidate.ID, err)
+		}
+		if tree.latest.After(at) {
+			at = tree.latest
+		}
+		trees = append(trees, tree)
 	}
-	// A continuation can be accepted between the catalog read and admission.
-	current, err := r.store.ListRecoveryCandidates(ctx)
-	if err != nil {
-		claims.release()
-		return nil, fmt.Errorf("runs: reload claimed recovery runs: %w", err)
+	if len(trees) == 0 {
+		return nil
 	}
-	claims.active = make([]run.Run, 0, len(current))
-	for _, candidate := range current {
-		if _, owned := admitted[candidate.SessionID()]; owned {
-			claims.active = append(claims.active, candidate)
-			claims.sessionIDs[candidate.SessionID()] = struct{}{}
+
+	// A reboot can move wall time backward. All repairs share one timestamp
+	// at least as recent as the last event in every claimed tree.
+	var commit RecoveryCommit
+	for _, tree := range trees {
+		outcome, err := r.planTree(ctx, tree, at)
+		if err != nil {
+			return err
+		}
+		commit.trees = append(commit.trees, outcome)
+		for _, attempt := range tree.attempts {
+			attempt.State, attempt.FinishedAt = ToolInvocationIncomplete, at
+			commit.toolAttempts = append(commit.toolAttempts, attempt)
 		}
 	}
-	return claims, nil
+	if err := r.store.CommitRecovery(ctx, commit); err != nil {
+		return fmt.Errorf("runs: commit ownership recovery: %w", err)
+	}
+	for tree := range commit.LostTrees() {
+		tree.publish(r.invalidations)
+	}
+	return nil
 }

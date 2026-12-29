@@ -16,57 +16,42 @@ type ToolResultPublications interface {
 	UnpublishedToolResults(ctx context.Context, sessionID identity.SessionID, runID identity.RunID) ([]chat.ToolResult, error)
 }
 
-// TerminalConversation answers every call the end of its Run left open. A call
-// that was started ended as unanswered says, under the model's own call ID;
-// every other one never ran.
+// Only the latest model response can have unpublished results. A terminal
+// boundary must also account for the calls that never returned.
 func TerminalConversation(
-	ctx context.Context,
-	publications ToolResultPublications,
-	sessionID identity.SessionID, runID identity.RunID,
-	messages []chat.Message,
-	ending run.Ending,
-	unanswered map[string]tool.Failure,
+	ctx context.Context, publications ToolResultPublications,
+	sessionID identity.SessionID, runID identity.RunID, newest chat.Message,
+	ending run.Ending, unanswered map[string]tool.Failure,
 ) ([]chat.Message, error) {
-	open, results, err := openToolRound(ctx, publications, sessionID, runID, messages)
-	if err != nil {
-		return nil, err
-	}
-	for _, call := range open.Unanswered(results) {
-		results = append(results, chat.ToolResult{
+	return closeToolRound(ctx, publications, sessionID, runID, newest, func(call chat.ToolCall) chat.ToolResult {
+		return chat.ToolResult{
 			ID: call.ID, Name: call.Name, Output: toolcontract.NewTextOutput(unansweredReply(ending, unanswered[call.ID])), IsError: true,
-		})
-	}
-	return open.Close(results)
+		}
+	})
 }
 
-// SettledToolRound answers the newest response once every call it proposed has
-// a published result. Until then the round stays open.
 func SettledToolRound(
-	ctx context.Context,
-	publications ToolResultPublications,
-	sessionID identity.SessionID, runID identity.RunID,
-	messages []chat.Message,
+	ctx context.Context, publications ToolResultPublications,
+	sessionID identity.SessionID, runID identity.RunID, newest chat.Message,
 ) ([]chat.Message, error) {
-	open, results, err := openToolRound(ctx, publications, sessionID, runID, messages)
-	if err != nil || len(open.Unanswered(results)) > 0 {
-		return nil, err
-	}
-	return open.Close(results)
+	return closeToolRound(ctx, publications, sessionID, runID, newest, nil)
 }
 
-func openToolRound(
-	ctx context.Context,
-	publications ToolResultPublications,
-	sessionID identity.SessionID, runID identity.RunID,
-	messages []chat.Message,
-) (*conversation.OpenToolCalls, []chat.ToolResult, error) {
-	open, err := conversation.FindOpenToolCalls(messages)
-	if err != nil || open.Empty() {
-		return open, nil, err
+func closeToolRound(
+	ctx context.Context, publications ToolResultPublications,
+	sessionID identity.SessionID, runID identity.RunID, newest chat.Message,
+	missing func(chat.ToolCall) chat.ToolResult,
+) ([]chat.Message, error) {
+	if err := newest.Validate(); err != nil {
+		return nil, fmt.Errorf("runs: invalid latest message: %w", err)
+	}
+	calls := newest.ToolCalls()
+	if len(calls) == 0 {
+		return nil, nil
 	}
 	results, err := publications.UnpublishedToolResults(ctx, sessionID, runID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("runs: read exact tool results of run %q: %w", runID, err)
+		return nil, fmt.Errorf("runs: read exact tool results of run %q: %w", runID, err)
 	}
-	return open, results, nil
+	return conversation.CloseToolRound(calls, results, missing)
 }

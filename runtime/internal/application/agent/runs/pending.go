@@ -138,6 +138,7 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 
 	members := make(map[string]Continuation, len(p.Continuations))
 	runIDs := make(map[identity.RunID]struct{}, len(p.Continuations))
+	items := make(map[identity.ItemID]struct{}, len(p.Interrupts))
 	toolCalls := make(map[memberToolCallIdentity]struct{})
 	for index, member := range p.Continuations {
 		if err := member.Validate(); err != nil {
@@ -152,11 +153,14 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 		members[member.MemberID] = member
 		runIDs[member.RunID] = struct{}{}
 		for _, drained := range member.DrainedTools {
+			if _, duplicate := items[drained.ItemID]; duplicate {
+				return nil, fmt.Errorf("pending set repeats item %q", drained.ItemID)
+			}
+			items[drained.ItemID] = struct{}{}
 			toolCalls[memberToolCallIdentity{member.MemberID, drained.CallID}] = struct{}{}
 		}
 	}
 
-	items := make(map[identity.ItemID]struct{}, len(p.Interrupts))
 	requests := make(map[inputRequestKey]struct{}, len(p.Interrupts))
 	for index, open := range p.Interrupts {
 		if err := open.ItemID.Validate(); err != nil {
@@ -169,7 +173,7 @@ func (p Pending) validatedMembers() (map[string]Continuation, error) {
 			return nil, fmt.Errorf("interrupt item %q: %w", open.ItemID, err)
 		}
 		if _, duplicate := items[open.ItemID]; duplicate {
-			return nil, fmt.Errorf("pending set repeats interrupt item %q", open.ItemID)
+			return nil, fmt.Errorf("pending set repeats item %q", open.ItemID)
 		}
 		request := inputRequestIdentity(open.MemberID, open.RequestID)
 		if _, duplicate := requests[request]; duplicate {

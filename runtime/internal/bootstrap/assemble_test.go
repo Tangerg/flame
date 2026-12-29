@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -17,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/question"
 )
 
@@ -69,46 +67,6 @@ func reopenTestStores(t *testing.T, cfg *assemblyConfig) {
 		t.Fatal(err)
 	}
 	cfg.stores = openTestStores(t, cfg.stores.DataDirectory)
-}
-
-func TestInterruptPagesKeepExactTimeAndBreakTiesByRoot(t *testing.T) {
-	cfg := testRuntimeConfig(t)
-	ctx := t.Context()
-	base := time.Date(2026, 7, 16, 1, 0, 0, 0, time.UTC)
-	delays := []time.Duration{time.Second, time.Millisecond, 0, time.Millisecond + time.Nanosecond, time.Millisecond}
-	for i, delay := range delays {
-		sessionID := testsupport.MustSessionID(fmt.Sprintf("ses_page_%d", i))
-		owner := testsupport.Must(session.New(session.Draft{
-			ID: sessionID, Workspace: testsupport.Must((workspaceadapter.Resolver{}).Bind(t.TempDir())),
-			Selection: cfg.defaultSelection, CreatedAt: base,
-		}))
-		if err := cfg.stores.Sessions.Insert(ctx, owner); err != nil {
-			t.Fatal(err)
-		}
-		id := fmt.Sprintf("run_page_%d", i)
-		if err := cfg.stores.Runs.Admit(ctx, run.Draft{
-			RunID: testsupport.MustRunID(id), SessionID: sessionID, SegmentID: testsupport.MustSegmentID("seg_page"),
-			ModelSelection: owner.Defaults().Selection, CreatedAt: base,
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if err := cfg.stores.Interrupts.Open(ctx, bootstrapPending(id, fmt.Sprintf("member_%d", i), fmt.Sprintf("item_%d", i), base.Add(delay))); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var after *run.PageAnchor
-	for _, i := range []int{2, 1, 4, 3, 0} {
-		rows, err := cfg.stores.Interrupts.ListPage(ctx, identity.SessionID{}, identity.RunID{}, after, 1)
-		if err != nil || len(rows) != 1 || rows[0].Root().RunID.String() != fmt.Sprintf("run_page_%d", i) || !rows[0].CreatedAt.Equal(base.Add(delays[i])) {
-			t.Fatalf("page for index %d = %+v, %v", i, rows, err)
-		}
-		anchor := testsupport.Must(run.NewPageAnchor(rows[0].CreatedAt, rows[0].Root().RunID))
-		after = &anchor
-	}
-	rows, err := cfg.stores.Interrupts.ListPage(ctx, identity.SessionID{}, identity.RunID{}, after, 1)
-	if err != nil || len(rows) != 0 {
-		t.Fatalf("final page = %+v, %v", rows, err)
-	}
 }
 
 func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
@@ -168,8 +126,8 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 		t.Fatalf("recover uncertain executions: %v", err)
 	}
 
-	if pending, listErr := cfg.stores.Interrupts.List(ctx, testsupport.MustSessionID(sessionID)); listErr != nil || len(pending) != 0 {
-		t.Fatalf("pending after assemble = (%+v, %v), want none", pending, listErr)
+	if _, found, err := cfg.stores.Interrupts.Get(ctx, draft.RunID); err != nil || found {
+		t.Fatalf("pending after assemble = %t, %v, want none", found, err)
 	}
 	if _, err := cfg.stores.ExecutorCheckpoints.LoadCheckpoint(ctx, memberID); !errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
 		t.Fatalf("executor checkpoint after assemble = %v, want not found", err)

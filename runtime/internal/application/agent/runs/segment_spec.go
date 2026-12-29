@@ -51,7 +51,7 @@ type rootOpening struct {
 
 type treeResumption struct {
 	Continuation          *treeContinuation
-	Input                 []transcript.ContentBlock
+	Input                 *ResumeInput
 	ResumeAcceptance      *ResumeAcceptance
 	StageLiveContinuation func(context.Context) error
 	CommitOpening         func(context.Context, OpeningCommit) error

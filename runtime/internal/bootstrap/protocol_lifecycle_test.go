@@ -78,6 +78,56 @@ func TestAssemblyPreservesParkedQuestionAcrossCrashLikeRestart(t *testing.T) {
 	fixture.resumeAndCancel(pending.Data[0])
 }
 
+func TestLostCheckpointWithdrawsParkedQuestion(t *testing.T) {
+	t.Setenv("FLAME_HOME", t.TempDir())
+	parked := crashParkedProtocolRuntime(t)
+	ctx := t.Context()
+	stores := openProtocolStores(t)
+	if err := stores.ExecutorCheckpoints.DeleteSessionCheckpoints(ctx, testsupport.MustSessionID(parked.SessionID)); err != nil {
+		t.Fatal(err)
+	}
+	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, newReplyStub("unused")))
+	id := parked.Started.RunID
+	detail, err := api.query[*protocol.RunDetail](ctx, "runs.get", getRunRequest(t, api, id))
+	if err != nil || detail.Run.Outcome == nil || detail.Run.Outcome.Kind != runoutcome.Lost {
+		t.Fatalf("run after checkpoint loss = %+v, %v", detail, err)
+	}
+	requests, err := api.query[*protocol.Page[protocol.Request]](ctx, "requests.list", protocol.ListRequestsRequest{RootRunID: id})
+	if err != nil || len(requests.Data) != 0 {
+		t.Fatalf("lost run still accepts answers: %+v, %v", requests, err)
+	}
+	assertWithdrawn := func(key protocol.SessionKey) {
+		t.Helper()
+		items, err := api.query[*protocol.ItemPage](ctx, "items.list", protocol.ListItemsRequest{
+			SessionKey: key, Order: protocol.ItemOrderAsc,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range items.Data {
+			if item.Kind != protocol.ItemQuestion {
+				continue
+			}
+			end := item.Body.Resolution
+			if item.State != protocol.ItemCanceled || end == nil || end.ResolvedBy != protocol.ResolvedBySuperseded || !end.At.Equal(detail.Run.FinishedAt) {
+				t.Fatalf("lost run left question %s in state %s with resolution %+v", item.ID, item.State, end)
+			}
+			return
+		}
+		t.Fatal("question disappeared from the lost run")
+	}
+	assertWithdrawn(parked.Started.SessionKey)
+	archive, err := api.exportArchive(ctx, parked.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := restoreArchive(ctx, host.Endpoint(), *archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWithdrawn(restored.Session.Key())
+}
+
 type parkedProtocolMarker struct {
 	SessionID string            `json:"sessionId"`
 	Started   *protocol.Started `json:"started"`

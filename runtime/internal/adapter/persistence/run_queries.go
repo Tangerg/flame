@@ -274,30 +274,28 @@ func (r *RunStore) CancellationTarget(ctx context.Context, runID identity.RunID)
 }
 
 func (r *RunStore) Tree(ctx context.Context, runID identity.RunID) ([]run.Run, error) {
-	return r.readTree(ctx, runID, "")
+	const containingRoot = `SELECT CASE WHEN root_run_id = '' THEN run_id ELSE root_run_id END AS tree_root_id
+		FROM runs WHERE run_id = ?`
+	return r.readTree(ctx, runID, containingRoot, requirePendingSet)
 }
 
-func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, restriction string) ([]run.Run, error) {
+func (r *RunStore) readTree(ctx context.Context, runID identity.RunID, target string, policy pendingReadPolicy) ([]run.Run, error) {
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]run.Run, error) {
 		if err := validateResource("read run tree", runID); err != nil {
 			return nil, err
 		}
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH target AS (
-		    SELECT CASE WHEN root_run_id = '' THEN run_id ELSE root_run_id END AS tree_root_id
-		      FROM runs
-		     WHERE run_id = ?
-		 )
+		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH target AS (`+target+`)
 		 SELECT `+runColumns+`
 		 FROM target CROSS JOIN runs AS r
 		 `+runReadJoins+`
-		 WHERE (r.run_id = target.tree_root_id OR (r.root_run_id != '' AND r.root_run_id = target.tree_root_id))`+restriction, runID)
+		 WHERE (r.run_id = target.tree_root_id OR (r.root_run_id != '' AND r.root_run_id = target.tree_root_id))`, runID)
 		if err != nil {
 			return nil, fmt.Errorf("persistence: read tree containing run %q: %w", runID, err)
 		}
 		defer rows.Close()
 		var members []run.Run
 		for rows.Next() {
-			scanned, err := scanRun(rows)
+			scanned, err := scanRunRow(rows, policy)
 			if err != nil {
 				return nil, fmt.Errorf("persistence: read tree containing run %q: %w", runID, err)
 			}

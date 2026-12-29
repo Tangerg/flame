@@ -191,6 +191,14 @@ func (t *TranscriptStore) Item(ctx context.Context, itemID identity.ItemID) (tra
 	})
 }
 
+func (t *TranscriptStore) Items(ctx context.Context, ids []identity.ItemID) ([]transcript.Item, error) {
+	keys, err := idList(ids)
+	if err != nil {
+		return nil, err
+	}
+	return t.listMatching(ctx, `h.item_id IN (SELECT value FROM json_each(?))`, keys)
+}
+
 func (t *TranscriptStore) List(ctx context.Context, sessionID identity.SessionID) ([]transcript.Item, error) {
 	return t.listMatching(ctx, "h.session_id=?", sessionID)
 }
@@ -231,6 +239,8 @@ func (t *TranscriptStore) ListStored(ctx context.Context, sessionID identity.Ses
 		return out, nil
 	})
 }
+
+const activeRunItems = `h.run_id IN (SELECT run_id FROM runs WHERE session_id=? AND ` + nonTerminalRunPredicate + `)`
 
 const recordedTool = `json_extract(payload, '$.tool.identity')`
 
