@@ -159,6 +159,7 @@ promise settles.
 | Find an item                                         | `SearchList` in settings, `FilterBar` for panel controls or a standalone `SearchField`                | Controlled query, filtering and empty state                                             |
 | Choose from a catalog with details                   | `RankedCatalogPicker`                                                                                 | Items, recent IDs, details and applying a choice                                        |
 | Navigate matches straight from a search field        | `InlineAutocomplete`                                                                                  | Matching entries, the current destination and opening a result                          |
+| Suggest a completion while editing                   | `SuggestionPopup`                                                                                     | Input owner, candidate rows, highlighted index and insertion behavior                   |
 | Filter visible choices                               | `ChoiceField` with `search` and optional `multiple`                                                   | Options and the names of selections outside the results                                 |
 | Distinguish folders with matching names              | `FolderName`                                                                                          | A unique suffix from `workspaceLabels`                                                  |
 | Show a path in order                                 | `FilePath`                                                                                            | The exact path and where it appears                                                     |
@@ -631,6 +632,15 @@ returns focus to its trigger only if another control has not taken it.
 For paged searches,
 place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
 receive focus after changing pages.
+
+Use `SuggestionPopup` when typing inside an existing editor offers a
+completion. The editor owns the query, keyboard, composition and insertion.
+Pass the focused element as `owner`, and provide a unique DOM id for each
+option. Keep `selectedIndex` in sync with `onHighlight`. The popup keeps
+the active result visible and exposes it to assistive technology.
+Pass an existing `listbox` only when the editor already creates one.
+For rich text, `tokenLength` aligns the popup to the start of the match
+and `frame` keeps it outside the editing surface. Use `wide` for paths.
 
 Use `InlineAutocomplete` to open a result with the arrow keys and Enter
 while keeping the query in focus. Provide the field's `search` as in

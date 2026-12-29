@@ -1069,6 +1069,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationDialogs").then((module) => ({ default: module.LightboxDialogExample })),
   },
   {
+    id: "suggestion-popup",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "SuggestionPopup", "zh-CN": "输入建议 SuggestionPopup" },
+    summary: {
+      en: "Type a filename, move through matches and insert one without leaving the field.",
+      "zh-CN": "输入文件名，用方向键选择并插入匹配项，焦点留在输入框中。",
+    },
+    group: groups.overlays,
+    source: "packages/ui/src/suggestion-popup.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.list, views.noMatches, views.retry],
+    load: () =>
+      import("./foundationFiles").then((module) => ({ default: module.SuggestionPopupExample })),
+  },
+  {
     id: "search-overlay",
     kind: "component",
     panel: "foundation",

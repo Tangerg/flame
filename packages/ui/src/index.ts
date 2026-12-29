@@ -251,6 +251,11 @@ export { formatBytes } from "./byte-size";
 export { Drawer } from "./drawer";
 export { ToastProvider, useToast, useToastsPresent, Toaster } from "./toaster";
 export { SearchOverlay } from "./search-overlay";
+export {
+  SuggestionPopup,
+  type SuggestionOption,
+  type SuggestionPopupProps,
+} from "./suggestion-popup";
 export { SessionResult } from "./session-result";
 export {
   RankedCatalogPicker,

@@ -6,11 +6,7 @@ import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdow
 import { createVisualClient } from "./client";
 import { disposeOnHmr } from "@/lib/hmr";
 import { createFlameClient, type FlameClient } from "@flame/runtime-client";
-import {
-  VISUAL_CAPABILITIES,
-  VISUAL_FILE_MENTION_DRAFT,
-  type VisualFileListState,
-} from "./agentFixtureFacts";
+import { VISUAL_CAPABILITIES, type VisualFileListState } from "./agentFixtureFacts";
 import { type ServerCapabilities, type Diff } from "@flame/runtime-client/wire";
 import type { VisualShellSessions } from "./installVisualShellFixture";
 import { createVisualRuntimeTransport } from "./createVisualRuntimeTransport";
@@ -692,14 +688,8 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
       .then(async () => {
         if (retired) return;
         if (fixture === "agent" && fileListState !== undefined) {
-          const input = container.querySelector("textarea");
-          if (!input) throw new Error("file suggestions require the mounted Composer");
-          input.setSelectionRange(
-            VISUAL_FILE_MENTION_DRAFT.length,
-            VISUAL_FILE_MENTION_DRAFT.length,
-          );
-          await renderedFrame();
           visualClient.composer.access.focus();
+          await renderedFrame();
         }
         rootElement.dataset.visualReady = "";
       });
