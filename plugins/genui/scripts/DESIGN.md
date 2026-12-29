@@ -33,8 +33,9 @@ readable even at a tie. A positive change can be a cost increase.
 
 Give rows a recognizable name. Preserve the supplied groups. For a
 threshold on group totals, group by the given key before filtering.
-Put search above the records. Count visible results and keep search
-available when none match. Show only new details below a selection.
+Put search above the records. Compute the requested totals over the
+matches. Keep search available when none match. Show only new details
+below a selection.
 
 ## plot
 

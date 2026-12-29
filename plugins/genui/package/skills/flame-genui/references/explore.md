@@ -2,8 +2,9 @@
 
 Give rows a recognizable name. Preserve the supplied groups. For a
 threshold on group totals, group by the given key before filtering.
-Put search above the records. Count visible results and keep search
-available when none match. Show only new details below a selection.
+Put search above the records. Compute the requested totals over the
+matches. Keep search available when none match. Show only new details
+below a selection.
 
 Declare search first, then the required rows and their filtered total.
 Use the same matches for the table and chart. Every table header sorts

@@ -88,9 +88,11 @@ totalView = Metric("Loans",aggregate(rows,"sum","loans"))
 chart = Plot("Loans by branch","name",[{kind:"bar",field:"loans",label:"Loans"}],rows,xLabel="Branch",tableLabel="Details")
 ```
 
-Use `count` for rows or true fields, `observed` for usable measures
-including zero. A sum with no measures is unavailable. For standalone
-tables or grouping read explore. For a curve or selectable plot read plot.
+Use `sum` to total a field, even when each row holds a count.
+Use `count` for how many rows match or how many flags are true.
+Use `observed` for usable measures including zero. A sum without
+measures is unavailable. For standalone tables or grouping read
+explore. For a curve or selectable plot read plot.
 
 Always name `action=` on Button. The second slot is the variant.
 Local edits need no submit. Reset with `Button(Text("Reset"),action=resetDraft())`.
