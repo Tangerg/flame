@@ -33,8 +33,22 @@ up = Button(Text("Move up"), variant="borderless", action=move("/draft/tasks", $
 down = Button(Text("Move down"), variant="borderless", action=move("/draft/tasks", $id, "down"), disabled=equals(@index(),subtract(count,1)))
 ```
 
-Use `append("/draft/tasks",{label:"New task",done:false})` or
-`remove("/draft/tasks",$id)` only when requested. Append supplies the ID.
-Never edit projections or source records. Count with a field counts truthy
-values. Use `aggregate($/draft/items,"sum","price","quantity")` for a
-weighted total. ProgressIndicator tracks completed work. Meter shows shares.
+Count with a field counts truthy values. For weighted items, pair each
+count with its label and show the full total before row actions.
+Use the same units throughout. Empty sums have no value. Show zero for
+an empty list when the total is defined as zero.
+
+```a2ui render
+root = Column([rows, total, reset])
+$/draft/items = [{id:"a",name:"Tent (3 kg)",kg:3,n:1},{id:"b",name:"Pad (1 kg)",kg:1,n:2}]
+rows = List(_template($/draft/items, row))
+row = Row([amount, drop],align="center")
+amount = NumberField($name,$n,0,8,weight=1)
+sum = aggregate($/draft/items,"sum","kg","n")
+total = Metric("Weight",select(equals(aggregate($/draft/items,"count"),0),0,sum),"kg")
+drop = Button(Text("Remove"),variant="borderless",action=remove("/draft/items",$id))
+reset = Button(Text("Reset"),action=resetDraft())
+```
+
+Only append when requested. `append("/draft/tasks",{label:"New task",done:false})`
+supplies the ID. Never edit projections or source records.

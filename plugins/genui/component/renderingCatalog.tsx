@@ -6,7 +6,12 @@ import {
   useA2uiSurface,
   type ReactCatalogComponent,
 } from "@a2ui/react";
-import { type ComponentApi, type ResolvedChildRef } from "@a2ui/web_core";
+import {
+  Catalog,
+  type ComponentApi,
+  type ResolvedChildRef,
+} from "@a2ui/web_core";
+import references from "./childReferences.generated.json" with { type: "json" };
 import { operationResultPath } from "../contracts/surfaceData";
 import {
   ArrowLeft,
@@ -43,8 +48,9 @@ import {
   Separator,
 } from "@flame/ui";
 import {
+  A2UI_VERSION,
+  CATALOG_ID,
   catalogFunctions,
-  createCatalog,
   fieldValueSchemas,
   trustedComponentApis,
   type Pending,
@@ -196,8 +202,35 @@ function createReactComponents<
   return implementations;
 }
 
-export function displayCatalog(locale: string) {
-  return createCatalog(components, catalogFunctions(locale));
+// The SDK discovers children by walking every schema. This projection is
+// generated from the full catalog, whose child slots are locale independent.
+const childReferences: Catalog<ReactCatalogComponent>["componentRefMap"] =
+  Object.fromEntries(
+    Object.entries(references).map(
+      ([type, { singleRefs, listRefs, nestedRefs }]) => [
+        type,
+        {
+          singleRefs: new Set<string>(singleRefs),
+          listRefs: new Set<string>(listRefs),
+          nestedRefs: Object.fromEntries(
+            Object.entries<string[]>(nestedRefs).map(([name, refs]) => [
+              name,
+              new Set(refs),
+            ]),
+          ),
+        },
+      ],
+    ),
+  );
+
+export class DisplayCatalog extends Catalog<ReactCatalogComponent> {
+  constructor(locale: string) {
+    super(CATALOG_ID, A2UI_VERSION, components, catalogFunctions(locale));
+  }
+
+  override get componentRefMap() {
+    return childReferences;
+  }
 }
 
 const components = createReactComponents(trustedComponentApis, {

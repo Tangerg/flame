@@ -88,7 +88,7 @@ const tasks = {
     ],
   },
   compare: {
-    goal: "Compare alternatives, rank savings or plot costs",
+    goal: "Compare alternatives, savings and decisions including cost curves",
     entries: [
       ...math,
       ...selected,
@@ -104,7 +104,7 @@ const tasks = {
     ],
   },
   explore: {
-    goal: "Search, group, filter or sort records with tables and charts",
+    goal: "Search or group supplied rows with totals, sortable tables and charts",
     entries: [
       ...selected,
       ...records,
@@ -116,7 +116,7 @@ const tasks = {
     ],
   },
   plot: {
-    goal: "Sampled curves, trends, intervals and waves with linked tables",
+    goal: "Curves, trends or waves including live values and sortable sample tables",
     entries: [
       ...selected,
       ...records,
@@ -127,7 +127,7 @@ const tasks = {
     ],
   },
   explain: {
-    goal: "Custom geometry, drag handles, angles and motion tracks",
+    goal: "Drawings, drag handles, rotating parts, tracks and dials",
     entries: [
       ...math,
       "Diagram",
@@ -150,7 +150,7 @@ const tasks = {
     entries: ["Image", "Switch", "Card", "Dialog", "Disclosure"],
   },
   collect: {
-    goal: "Forms, quotes, choices, validation and submission",
+    goal: "Quotes and forms including prices, choices, checks, reset and chat submission",
     entries: [
       ...dates,
       "ChoicePicker",
@@ -167,7 +167,7 @@ const tasks = {
     ],
   },
   checklist: {
-    goal: "Editable lists, checklists with progress and reordering",
+    goal: "Editable rows, totals, checklists, progress, removal and reordering",
     entries: [
       "List",
       "ButtonGroup",
@@ -255,7 +255,7 @@ function reference(entries) {
     if (inspector.isCheckable(name)) details.push("?checks");
     lines.push([`${name}(${args.join(",")})`, ...details].join(" "));
   }
-  for (const name of allowed.functions.keys()) {
+  for (const [name, fn] of allowed.functions) {
     if (name.startsWith("@")) continue;
     const { properties, required = [] } =
       schema.functions[name].properties.args;
@@ -264,7 +264,14 @@ function reference(entries) {
       if (specification.enum) details.push(choices(key, specification.enum));
       return key + (required.includes(key) ? "" : "?");
     });
-    lines.push([`${name}(${args.join(",")})`, ...details].join(" "));
+    // Express checks accept a trailing error message outside the function's
+    // catalog arguments. Their result is a validation, never a display value.
+    const check = fn.returnType === "validationResult";
+    if (check) args.push("message?");
+    if (fn.returnType === "void") details.push("action");
+    lines.push(
+      [`${check ? "?" : ""}${name}(${args.join(",")})`, ...details].join(" "),
+    );
   }
   if (entries.some((name) => name.startsWith("@"))) {
     // Protocol functions live in the SDK rules, outside catalog.json.
@@ -326,7 +333,7 @@ const format = new ExpressFormat([base], {
 const coreSkill = new SkillGenerator(format).generateCoreSkill({
   name: "flame-genui",
   description:
-    "Load first for an interactive answer in A2UI Express. Let readers change inputs and see results, filter tables, check items, adjust diagrams, play steps, compare revisions or review a submission. Use Markdown for fixed answers. Local views need no shell, search or other tools.",
+    "Load first for interactive answers in this chat. Build forms, checklists, adjustable calculations, diagrams, playback, data explorers or reviews with A2UI Express. For supplied data go straight to this Skill. Skip workspace inspection, shell and scripts. Use Markdown for fixed answers.",
 });
 const directory = [];
 const files = new Map();
@@ -348,13 +355,21 @@ const skill = new Skill({
   content:
     [
       await instructions("instructions", base),
+      "## Choose by the main interaction\n\n" + directory.join("\n"),
       "## Express arguments\n\n" + grammar(coreSkill),
-      "## Common signatures\n\n`?` optional, `*` literal structure. Omit markers in calls.\n\n" +
+      "## Common signatures\n\nAn argument ending in `?` is optional. `*` marks literal structure. Omit argument markers. Keep the leading `?` on check rules.\n\n" +
         reference(common),
-      "## Task references\n\n" + directory.join("\n"),
     ].join("\n\n") + "\n",
 });
 files.set("SKILL.md", skill.toMarkdown());
+await writeFile(
+  new URL("../component/childReferences.generated.json", import.meta.url),
+  JSON.stringify(
+    catalog.componentRefMap,
+    (_, value) => (value instanceof Set ? [...value] : value),
+    2,
+  ) + "\n",
+);
 await mkdir(new URL("references/", root), { recursive: true });
 for (const [name, content] of files)
   await writeFile(new URL(name, root), content);

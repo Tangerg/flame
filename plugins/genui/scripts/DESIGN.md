@@ -4,15 +4,12 @@ Use the reader's language. Choose Markdown for a fixed answer, Mermaid
 for a fixed flow. For exploration preserve the range, initial value, exact
 digits, signs and units. Never invent a currency.
 
-Start with the view or one fixed fact. A changing number, comparison
-or recommendation belongs only in a bound result. Never restate it in
-Markdown. Show each result once. Omit usage instructions.
+Start with the view. State fixed assumptions once if needed.
+Keep changing conclusions in bound results. Omit usage instructions.
 
 Let the reader change one value and see the correct answer immediately.
-Write that pair before extra fields, explanations, drawings and actions.
-Keep the control and result in place as the rest arrives. A total needs
-all its inputs. If a discount comes later, label the earlier amount
-as a subtotal or wait. Close as soon as the view is complete.
+Keep that pair in place while adding details. Include all price rules
+before showing a total. Close as soon as the view is complete.
 
 Avoid extra fields, repeated titles and nested cards. The theme handles
 color, typography and motion. No HTML, CSS, SVG or scripts.

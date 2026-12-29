@@ -7,7 +7,7 @@ Use `Text` alone for a changing recommendation. For a recommendation with
 a live amount, put both in one `Sentence`.
 
 ```a2ui render
-root = Column([jobs, costs, recommendation])
+root = Column([jobs, costs, recommendation, chart])
 $/draft/jobs = 20
 jobs = Slider("Monthly jobs", 0, 50, $/draft/jobs, steps=50)
 $/data/flat = 30
@@ -15,7 +15,15 @@ metered = multiply(2,$/draft/jobs)
 saving = subtract(metered,$/data/flat)
 costs = Facts([{label:"Metered",value:metered},{label:"Flat fee",value:$/data/flat},{label:"Savings with flat fee",value:saving}])
 recommendation = Text(select(compare(saving,0,"gt"),"Choose the flat fee.",select(compare(saving,0,"lt"),"Pay per job.","Both cost the same.")), visible=required(saving))
+usage = sequence(0,50,1)
+variable = derive(usage,"byJob","multiply",{field:"value"},2)
+rows = derive(variable,"flat","add",0,$/data/flat)
+chart = Plot("Cost by monthly jobs","value",[{kind:"line",field:"byJob",label:"Metered"},{kind:"line",field:"flat",label:"Flat fee"}],rows,axis="number")
 ```
+
+Include the curve only when useful. Sequence includes both endpoints
+when the step lands exactly. Its numeric field is `value`. For a base
+charge, use one more derive to add it to each row's variable cost.
 
 For a ranking, derive a new cost per row and sort the savings. Use Plot
 only for a visual comparison. This example assumes 365 days.

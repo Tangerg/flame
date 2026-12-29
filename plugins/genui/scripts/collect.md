@@ -1,12 +1,15 @@
 # Collect and validate input
 
-Put each check on its field once. The button's `?areComponentsValid`
+Keep only the requested fields and constraints. For a single note the
+whole form can be the note and one button. Put each check on its
+field once. The button's `?areComponentsValid`
 automatically disables submission until those fields are valid. Omit
 `disabled`. Use `?length` only for explicit length limits. It checks a
 bound and returns a validation result. Never use it to count characters.
-Use `_` for an omitted bound. For a followup list the fields directly in
-the context map. Close the map before `userMessage=`. The reader reviews
-both before sending. Use `resetDraft()` for a local reset.
+Supply at least one bound. Use `_` to skip the other. For a followup
+list the fields directly in the context map. Close the map before
+`userMessage=`. The reader reviews both before sending. Use `resetDraft()`
+for a local reset.
 
 ```a2ui render
 root = Column([note, send])
@@ -18,16 +21,17 @@ send = Button(Text("Send feedback"), variant="primary", action=Event("followup",
 A button checks all and only the inputs it needs, by ID in the same scope.
 Hidden fields still count. Never use group checks inside a field.
 
-For a quote, adapt this pattern to the requested inputs and price rule.
-Write the first field and the total before notes and actions. Let the
-reader review the actual choices. Send only on explicit request. A local
-form needs no submit button. Use the actions page for installed commands.
+Start quotes with the first control and the full amount. Initialize every
+price condition before computing it. Add notes and review last. Local
+validation and reset need no other tools. Sending choices to chat uses
+the built-in followup below and needs no operation discovery. Include
+it only on request. Use the actions page for external services.
 
 ```a2ui render
 root = Column([quantity, total, express, message, review, actions])
 $/draft/copies = 1
-$/draft/rush = false
 quantity = NumberField("Copies",$/draft/copies,1,50)
+$/draft/rush = false
 amount = add(multiply($/draft/copies,2),select($/draft/rush,4,0))
 total = Metric("Print cost",amount,"credits")
 express = Switch("Rush order (+4 credits)",$/draft/rush)

@@ -14,6 +14,7 @@ import {
 import type { ComponentModel, SurfaceModel } from "@a2ui/web_core";
 import { fieldValueSchemas, catalog } from "./catalog.ts";
 import { resetDraft } from "./functions.ts";
+import { genuiTiming } from "./timing.ts";
 import { ExpressSource, InterfaceLimit, InvalidInterface } from "./capacity.ts";
 import { admitSurface, inspectSurface } from "./policy.ts";
 import {
@@ -22,14 +23,26 @@ import {
   type SurfaceBindings,
 } from "./bindings.ts";
 
-function expressParser(catalog: CatalogApi) {
-  return new ExpressParser(catalog, undefined, undefined, {
+const grammars = new WeakMap<
+  CatalogApi,
+  { parser: ExpressParser; compiler: ExpressCompiler }
+>();
+
+function grammarFor(catalog: CatalogApi) {
+  const existing = grammars.get(catalog);
+  if (existing) return existing;
+  const timing = genuiTiming();
+  const parser = new ExpressParser(catalog, undefined, undefined, {
     progressiveKeys: [
       ...DEFAULT_EXPRESS_PROGRESSIVE_KEYS,
       "label",
       "description",
     ],
   });
+  const grammar = { parser, compiler: new ExpressCompiler(catalog) };
+  grammars.set(catalog, grammar);
+  timing?.("grammar");
+  return grammar;
 }
 
 // The SDK may include the whole answer in an error. Keep only the category
@@ -66,12 +79,13 @@ export function diagnostic(error: unknown) {
   };
 }
 
-const parser = expressParser(catalog);
-const compiler = new ExpressCompiler(catalog);
-
 // A later declaration can turn a previously resolved expression into a
 // component ID. The compiled graph no longer records the overwritten name.
-function recordNames(source: string, names: Set<string>) {
+function recordNames(
+  compiler: ExpressCompiler,
+  source: string,
+  names: Set<string>,
+) {
   const statements = compiler.parseStatements(source, true, false);
   for (const [kind, name] of statements) {
     if (kind !== "ASSIGN" || name.startsWith("$")) continue;
@@ -92,14 +106,19 @@ export type Presentation = (
 // feed() combines complete statements and automatically healed strings.
 // Only a strict parse of the actual bytes can authorize new interactions.
 export class ExpressBlock {
+  readonly #timing = genuiTiming();
+  readonly #compiler: ExpressCompiler;
   readonly #stream: ResponseStream;
   readonly #source = new ExpressSource();
   readonly #names = new Set<string>();
   #lineStart = 0;
 
-  constructor(allowed = catalog) {
-    const reader = allowed === catalog ? parser : expressParser(allowed);
-    this.#stream = reader.openStream({ wrapped: false });
+  constructor(allowed: CatalogApi = catalog) {
+    const { compiler, parser } = grammarFor(allowed);
+    this.#compiler = compiler;
+    this.#timing?.();
+    this.#stream = parser.openStream({ wrapped: false });
+    this.#timing?.("stream");
   }
 
   update(
@@ -108,14 +127,32 @@ export class ExpressBlock {
     present: Presentation,
     isEdited?: Edited,
   ) {
-    const suffix = this.#source.extend(text);
+    const timing = this.#timing;
     const stream = this.#stream;
+    function publish(
+      through: number,
+      stage: "provisional" | "declared" | "closed",
+    ) {
+      timing?.("compile");
+      const final = stage === "closed";
+      const surface = inspectSurface(stream.state, final);
+      if (!surface) return;
+      const bindings =
+        stage === "provisional"
+          ? undefined
+          : admitSurface(surface, final, final ? undefined : isEdited);
+      timing?.("policy");
+      present(surface, through, bindings);
+      timing?.("project");
+    }
+
+    timing?.();
+    const suffix = this.#source.extend(text);
     if (closed) {
       if (suffix) stream.feed(suffix);
       stream.close();
-      recordNames(text.slice(this.#lineStart), this.#names);
-      const surface = inspectSurface(stream.state, true)!;
-      present(surface, text.length, admitSurface(surface, true));
+      recordNames(this.#compiler, text.slice(this.#lineStart), this.#names);
+      publish(text.length, "closed");
       return;
     }
     if (!suffix) return;
@@ -123,13 +160,10 @@ export class ExpressBlock {
     const end = this.#checkpoint(text, suffix, start);
     if (end > start) {
       stream.feed(text.slice(start, end));
-      const surface = inspectSurface(stream.state, false);
-      if (surface)
-        present(surface, end, admitSurface(surface, false, isEdited));
+      publish(end, "declared");
     }
     if (end < text.length && stream.feed(text.slice(end)).length) {
-      const surface = inspectSurface(stream.state, false);
-      if (surface) present(surface, text.length);
+      publish(text.length, "provisional");
     }
   }
 
@@ -156,6 +190,7 @@ export class ExpressBlock {
     const newline = text[end - 1] === "\n";
     try {
       recordNames(
+        this.#compiler,
         text.slice(this.#lineStart, end),
         newline ? this.#names : new Set(this.#names),
       );
