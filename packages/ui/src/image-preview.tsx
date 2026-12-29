@@ -11,13 +11,12 @@ import {
 import { ChevronLeft, ChevronRight, X } from "@flame/icons/react";
 import { Button } from "./button";
 import { useFocusReturn } from "./focus";
+import { ImageViewport, isImageCameraTarget } from "./image-viewport";
 import {
-  ImageViewport,
-  isImageCameraTarget,
   type ImageSource,
   type ImageViewportLabels,
-} from "./image-viewport";
-import { mediaButton } from "./zoom-surface";
+  mediaButton,
+} from "./zoom-surface";
 import { isImeKey } from "./keyboard";
 import { LightboxDialog, type LightboxDialogProps } from "./lightbox-dialog";
 import { Notice } from "./notice";

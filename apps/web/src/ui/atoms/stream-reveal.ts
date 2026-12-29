@@ -27,8 +27,9 @@ export interface RevealedText {
   arrivals: readonly Arrival[];
 }
 
+const noArrivals: readonly Arrival[] = [];
 function plain(text: string): RevealedText {
-  return { text, arrivals: [] };
+  return { text, arrivals: noArrivals };
 }
 
 // Keep source offsets in UTF-16 for Markdown, but charge the clock per grapheme.
@@ -183,5 +184,7 @@ export function useStreamReveal(
     if (pacer.view.text !== text || pacer.view.arrivals.length) frame.update(tick);
   }, [pacer, text, live, animate, tick, through]);
 
-  return view;
+  // A renderer already has the new fence body. Expose the corresponding
+  // Markdown in this commit instead of parsing the previous prefix first.
+  return view.text.length < through ? plain(text.slice(0, through)) : view;
 }

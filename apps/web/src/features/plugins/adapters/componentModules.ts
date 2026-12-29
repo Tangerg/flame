@@ -44,6 +44,7 @@ import {
   type SourceComponent,
 } from "@/features/plugins/adapters/NativeComponentMount";
 import { releaseComponent } from "./componentLifetime";
+import { componentTiming } from "./componentTiming";
 import {
   followRuntime,
   type RuntimeConnectionGeneration,
@@ -151,7 +152,7 @@ export class ComponentModules {
   #session?: RealmOpened;
   readonly #clientId = crypto.randomUUID();
   readonly #sealKey = crypto.randomUUID();
-  readonly #executions = new WeakMap<PlannedUnit, string>();
+  readonly #executions = new WeakMap<PlannedUnit, { executionId: string; componentId: string }>();
   #runtime?: RealmSession;
   #connection?: Promise<void>;
   #retiring?: Promise<void>;
@@ -318,7 +319,11 @@ export class ComponentModules {
                   "this client cannot share installed component modules",
                 );
               const configuration = componentConfiguration(unit.configurationJson);
-              this.#executions.set(unit, plan.executionId);
+              this.#executions.set(unit, {
+                executionId: plan.executionId,
+                componentId: configuration.componentId,
+              });
+              const timing = componentTiming();
               const exports = await modules
                 .evaluate(plan, owner)
                 .finally(() => this.#executions.delete(unit))
@@ -332,6 +337,7 @@ export class ComponentModules {
                   }
                   throw error;
                 });
+              timing?.("module");
               const component = exports[configuration.export];
               if (!component || (typeof component !== "function" && typeof component !== "object"))
                 throw new RealmError(
@@ -423,11 +429,12 @@ export class ComponentModules {
 
   async #openArtifact(unit: PlannedUnit, signal: AbortSignal) {
     const rpc = this.#rpc;
-    const executionId = this.#executions.get(unit);
+    const execution = this.#executions.get(unit);
     const opened = this.#session;
-    if (!rpc || !executionId || !opened || this.#addressDisplaced(rpc.generation))
+    if (!rpc || !execution || !opened || this.#addressDisplaced(rpc.generation))
       throw new RealmError("invalid_plan", "component execution has no current Frame plan");
-    const { componentId } = componentConfiguration(unit.configurationJson);
+    const { componentId, executionId } = execution;
+    const timing = componentTiming();
     const client = await this.#openClient(rpc.generation, {
       credential: opened.credential,
       use: `plan.${executionId}`,
@@ -444,7 +451,9 @@ export class ComponentModules {
       );
       if (content.purpose !== "module" || content.sha256 !== unit.module.digest)
         throw new RealmError("invalid_plan", "asset does not match the approved module");
+      timing?.("asset");
       const bytes = await client.content.read(content, signal);
+      timing?.("read");
       return { bytes, close() {} };
     } finally {
       await client.close();
@@ -513,7 +522,10 @@ export class ComponentModules {
       mountSignal: AbortSignal,
       parent?: Use,
     ): Promise<ComponentAcquisition> => {
+      owners.throwIfAborted();
+      const timing = componentTiming();
       await this.#connect(generation);
+      timing?.("connect");
       owners.throwIfAborted();
       if (this.#phase !== "active")
         throw new RealmError(
@@ -531,6 +543,7 @@ export class ComponentModules {
         ...(parent ? { parentUseId: parent.scope.useId } : {}),
       });
       let admitted!: AdmittedUse;
+      const admission = componentTiming();
       const use = await this.#bootstrap
         .run((owner) =>
           runtime.acquireFrom(async (command, signal) => {
@@ -543,10 +556,12 @@ export class ComponentModules {
                 "unavailable",
                 "component admission requires its original Host channel",
               );
+            admission?.("queue");
             admitted = await rpc.client.host.acquire(
               { ...intent, command },
               { credential, idempotencyKey: crypto.randomUUID(), signal },
             );
+            admission?.("admit");
             return admitted.acquired;
           }, owner),
         )
@@ -563,6 +578,7 @@ export class ComponentModules {
           throw error;
         });
       try {
+        timing?.("acquire");
         if (parent) use.lifetime.dependsOn(parent.lifetime);
         const contract = new Service<SourceComponent>(session.componentContract);
         const objects = use.objects.filter(
@@ -581,6 +597,7 @@ export class ComponentModules {
           AbortSignal.any([mountSignal, scope.lifetime.signal, use.lifetime.signal]),
         );
         use.lifetime.cleanup(() => delegate.close());
+        timing?.("delegate");
         if (!("componentMethods" in delegate))
           throw new RealmError("contract_mismatch", "component Use has no delegated discovery");
         return {

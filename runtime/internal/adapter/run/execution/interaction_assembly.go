@@ -110,11 +110,10 @@ func (i *InteractionExecutor) assembleInteraction(
 	if err != nil {
 		return nil, fmt.Errorf("execution: observe Interaction store: %w", err)
 	}
-	session.deltas = make(chan scoperun.Delta, i.policy.deltaBufferCapacity)
 	session.engine, err = scoperun.New(session.lifetime.execution, scoperun.Config{
 		Store: storeTelemetry.Store(session), Build: scoperun.Build(i.buildID.String()),
 		ProcessAdmitter: scoperun.ProcessAdmitterFunc(session.admitProcess),
-		Deltas:          session.deltas, TreeLimits: interactionTreeLimits(start),
+		TreeLimits:      interactionTreeLimits(start),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("execution: build Interaction Runtime: %w", err)
@@ -204,7 +203,7 @@ func (i *InteractionExecutor) interactionToolConfiguration(manifest toolset.Mani
 		ToolResultOffload *toolResultOffloadIdentity `json:"toolResultOffload,omitzero"`
 		VisibleTools      []toolConfiguration        `json:"visibleTools,omitempty"`
 		DeferredTools     []toolConfiguration        `json:"deferredTools,omitempty"`
-	}{releases, i.policy.toolResultOffload.identity(), visible, deferred})
+	}{releases, i.offload.identity(), visible, deferred})
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction Tool configuration identity: %w", err)
 	}

@@ -1,23 +1,23 @@
 # Explore records
 
-Every table header already sorts both ways. Exact decimal strings use
-`kind:"quantity"`. Use sort only for a derived ranking. The table menu copies all visible rows or the selected row as Markdown. Search and filter
-before totals, selection and actions. Show secondary details on demand.
-For a linked chart pass those same matching rows to
-`Plot("Distance (m)","site",[{kind:"bar",field:"distance",label:"Distance"}],matches)`.
-Plot includes a table. Use a separate DataTable only for an explicit
-side-by-side view, extra fields or independent ranking.
+Declare search first, then the required rows and their filtered total.
+Use the same matches for the table and chart. Every table header sorts
+both ways. Use `sort` only for a derived ranking. For exact decimal
+strings use `kind:"quantity"`. The table menu copies visible rows or a
+selection as Markdown. Plot has an expandable table. Include a separate
+DataTable for an explicit table, extra fields or independent ranking.
 
 ```a2ui render
-root = Column([query, count, table, detail])
+root = Column([query, total, table, chart, detail])
 $/draft/query = ""
 query = Search("Find a site", $/draft/query)
 $/data/sites = [{site:"North", distance:"421.50", gate:"A"}, {site:"South", distance:"310.00", gate:"B"}]
 matches = search($/data/sites, $/draft/query)
-count = Metric("Matching sites",aggregate(matches,"count"))
+total = Metric("Combined distance",aggregate(matches,"sum","distance"),"m")
 $/draft/site = ""
 choice = {field:"site", value:$/draft/site}
 table = DataTable("Sites", [{field:"site", label:"Site", kind:"rowHeader"}, {field:"distance", label:"Distance (m)", kind:"quantity"}], matches, selection=choice)
+chart = Plot("Distance (m)","site",[{kind:"bar",field:"distance",label:"Distance"}],matches,selection=choice)
 current = lookup(matches, choice)
 detail = Facts([{label:"Gate",value:get(current,"gate")}], visible=required(current))
 ```
