@@ -43,7 +43,9 @@ export function createAppearanceProjection() {
   const listeners = new Set<() => void>();
   function update(patch: Partial<AppearanceSnapshot>) {
     current = { ...current, ...patch };
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   }
   return {
     read: () => current,

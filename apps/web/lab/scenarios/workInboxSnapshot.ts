@@ -93,13 +93,15 @@ export function visualWorkInbox(
     sessions,
     page({ cursor }: ListSessionsRequest = {}) {
       if (!cursor) return { items: sessions.slice(0, 3), next: "older" };
-      if (unavailable.delete("sessions"))
+      if (unavailable.delete("sessions")) {
         throw new VisualRefusal("internal", "The next page of sessions could not be read.");
+      }
       return { items: sessions.slice(3) };
     },
     requests() {
-      if (unavailable.delete("requests"))
+      if (unavailable.delete("requests")) {
         throw new VisualRefusal("internal", "The requests could not be read.");
+      }
       if (refresh === "reading") {
         refresh = "done";
         unavailable.add("sessions");

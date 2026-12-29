@@ -48,8 +48,9 @@ async function latestSession(
     !first?.preferences.favorite ||
     !lastActiveAt ||
     compareRuntimeInstants(first.session.lastActivityAt, lastActiveAt) >= 0
-  )
+  ) {
     return first?.session;
+  }
 
   const recent = (
     await sessions.list({ workspaceId, favorite: false, limit: 1 }, signal)
@@ -77,8 +78,9 @@ export async function readWorktrees(
   const worktrees = await Promise.all(
     items.map(async (item): Promise<Worktree> => {
       const tree = { ...item, code: codes.get(item.task.id)! };
-      if (!item.location?.sessionCount || item.location.state !== "ready")
+      if (!item.location?.sessionCount || item.location.state !== "ready") {
         return tree;
+      }
       try {
         const session = await latestSession(
           runtime.sessions,
@@ -153,8 +155,9 @@ export async function startOrResumeSession(
       : sessions.create({ workspaceId, projectId }, signal);
     return { state: "ready", session: (await command).card.session };
   } catch (error) {
-    if (command && mutationSettlementIsUnknown(error))
+    if (command && mutationSettlementIsUnknown(error)) {
       return { state: "unknown", command, error };
+    }
     if (!command && retry) return { state: "unknown", command: retry, error };
     throw error;
   }

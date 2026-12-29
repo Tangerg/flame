@@ -18,8 +18,9 @@ export function callMilliseconds(
 ): number {
   if (tool !== "js" || typeof requested !== "number") return CALL_MS;
   const milliseconds = Math.max(CALL_MS, requested + RESULT_MARGIN_MS);
-  if (!(milliseconds <= MAX_TIMER_MS))
+  if (!(milliseconds <= MAX_TIMER_MS)) {
     throw new Error("timeout_ms is longer than a timer can wait");
+  }
   return milliseconds;
 }
 
@@ -35,8 +36,9 @@ export class ExecutionDeadline {
   constructor(milliseconds: number, parent: AbortSignal) {
     this.#remaining = milliseconds;
     this.#parent = parent;
-    if (parent.aborted) this.#abort();
-    else {
+    if (parent.aborted) {
+      this.#abort();
+    } else {
       parent.addEventListener("abort", this.#abort, { once: true });
       this.#resume();
     }

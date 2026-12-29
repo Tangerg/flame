@@ -106,10 +106,11 @@ function recoveryResolution(
   action: PluginRecoveryAction,
   confirmation: MutationConfirmation<unknown>,
 ): PluginRecoveryResolution<unknown> {
-  if (confirmation.type === "accepted")
+  if (confirmation.type === "accepted") {
     return action === "retire"
       ? { type: "retired" }
       : { type: "confirmed", output: confirmation.result };
+  }
   if (isErrorType(confirmation.error, "command_retired")) return { type: "retired" };
   return confirmation.error instanceof OperationFailure
     ? { type: "refused", code: confirmation.error.code }
@@ -304,10 +305,11 @@ export class MutationJournal {
           state: "recoverable",
           reserve: (action) => {
             this.#assertCurrent();
-            if (this.#claimed(identity))
+            if (this.#claimed(identity)) {
               throw new MutationJournalOwnershipError(
                 "plugin command is already owned by an active attempt",
               );
+            }
             return this.#claim(identity, action);
           },
         },
@@ -320,8 +322,9 @@ export class MutationJournal {
   subscribePluginCommands = (listener: (change: PluginCommandChange) => void): (() => void) =>
     this.#subscribePluginCommands((change) => {
       const { idempotencyKey, type } = change;
-      if (type === "availability") listener({ idempotencyKey, type });
-      else {
+      if (type === "availability") {
+        listener({ idempotencyKey, type });
+      } else {
         const { resolution } = change;
         listener({
           idempotencyKey,
@@ -344,8 +347,9 @@ export class MutationJournal {
           change.type !== "resolved" ||
           change.idempotencyKey !== idempotencyKey ||
           canonicalJSON(change.binding) !== canonicalJSON(captured)
-        )
+        ) {
           return;
+        }
         stop();
         // The bound observer can use the receipt without sharing mutable data with the recovery caller.
         listener(copyJournalProjection(change.resolution));
@@ -377,8 +381,9 @@ export class MutationJournal {
     if (signal?.aborted) throw new RpcCancellationError(signal.reason);
     const { namespace } = this.#journal.requireScope();
     const preparation = JSON.stringify([namespace, intent]);
-    if (this.#preparing.has(preparation))
+    if (this.#preparing.has(preparation)) {
       throw new MutationJournalOwnershipError("plugin command intent is already being prepared");
+    }
     this.#preparing.add(preparation);
     try {
       const preparedInput = copyJournalProjection(input);
@@ -419,10 +424,11 @@ export class MutationJournal {
         acknowledge: () => this.#acknowledge(identity),
         reserve: () => {
           this.#assertCurrent();
-          if (this.#claimed(identity))
+          if (this.#claimed(identity)) {
             throw new MutationJournalOwnershipError(
               "Runtime mutation identity is already owned by an active command",
             );
+          }
           return this.#claim(identity);
         },
       };
@@ -611,10 +617,11 @@ export class MutationJournal {
         try {
           this.#assertCurrent();
           const claimed = this.#claims.get(claimKey);
-          if (claimed && claimed !== identity)
+          if (claimed && claimed !== identity) {
             throw new MutationJournalOwnershipError(
               "Runtime mutation identity is already owned by another attempt",
             );
+          }
           if (!claimed) {
             reopen?.();
             reopen = undefined;

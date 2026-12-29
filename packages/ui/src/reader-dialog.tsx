@@ -80,8 +80,9 @@ export function ReaderDialog({
               aria-label={title}
               data-focus-inset=""
               onKeyDown={(event) => {
-                if (event.target === event.currentTarget)
+                if (event.target === event.currentTarget) {
                   scrollReaderWithLocalArrow(event);
+                }
               }}
               {...stylex.props(styles.body, type.uiMd)}
             >

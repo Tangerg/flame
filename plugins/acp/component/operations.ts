@@ -24,8 +24,9 @@ export type Option = PermissionRequest["options"][number];
 
 export function useOperations(context: WorkbenchContext) {
   return useMemo(() => {
-    if (!context.binding)
+    if (!context.binding) {
       throw new Error("ACP sessions require their own installation");
+    }
     return bindOperations<MethodInputs, MethodOutputs>(
       context,
       CAPABILITY_JSON,

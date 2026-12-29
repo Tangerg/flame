@@ -56,10 +56,13 @@ function findings(report: Inspection | RenderReport, t: Translate) {
       pages: [],
       cells: new Map(),
     };
-    if (page) row.pages.push(page);
-    else if (cell && location)
+    if (page) {
+      row.pages.push(page);
+    } else if (cell && location) {
       row.cells.set(location, `${cell.sheet.text}!${cell.ref}`);
-    else row.location = location;
+    } else {
+      row.location = location;
+    }
     rows.set(id, row);
   }
   return rows;

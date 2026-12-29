@@ -12,8 +12,9 @@ export function agentProblemFromRpcFailure(error: unknown): AgentProblem | null 
     error instanceof RpcTransportError ||
     error instanceof RpcProtocolError ||
     error instanceof MutationLookupError
-  )
+  ) {
     return { code: "transport_error" };
+  }
   if (!(error instanceof RpcError)) return null;
   return error.data;
 }

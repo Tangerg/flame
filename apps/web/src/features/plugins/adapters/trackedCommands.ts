@@ -82,9 +82,14 @@ export class TrackedCommands {
   #publish(subject: string, state: CommandState | undefined): void {
     if (this.owner.signal.aborted) return;
     const states = new Map(this.#states);
-    if (state) states.set(subject, state);
-    else states.delete(subject);
+    if (state) {
+      states.set(subject, state);
+    } else {
+      states.delete(subject);
+    }
     this.#states = states;
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

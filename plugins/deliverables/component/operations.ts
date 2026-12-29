@@ -6,10 +6,11 @@ import {
 } from "./methods.generated";
 
 export function bindDeliverableOperations(context: OperationContext) {
-  if (!context.binding)
+  if (!context.binding) {
     throw new Error(
       "deliverables component requires its callable contribution",
     );
+  }
   return bindOperations<MethodInputs, MethodOutputs>(context, CAPABILITY_JSON, {
     scope: "installation",
     reference: context.binding.installationId,

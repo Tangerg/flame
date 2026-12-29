@@ -13,10 +13,12 @@ const { values } = parseArgs({
   },
 });
 const { output, binary, plist } = values;
-if (process.platform !== "darwin")
+if (process.platform !== "darwin") {
   throw new Error("Desktop packaging requires macOS");
-if (!output || extname(output) !== ".app" || !binary || !plist)
+}
+if (!output || extname(output) !== ".app" || !binary || !plist) {
   throw new Error("Desktop packaging requires a .app output, binary and plist");
+}
 
 const assets = join(root, "apps/desktop/build/darwin");
 await publishDirectory(resolve(output), {

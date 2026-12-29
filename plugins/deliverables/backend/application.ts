@@ -78,11 +78,12 @@ export function decodeInput<T>(schema: z.ZodType<T>, value: unknown): T {
 
 function base64(value: string): Uint8Array {
   const result = Buffer.from(value, "base64");
-  if (!result.byteLength || result.toString("base64") !== value)
+  if (!result.byteLength || result.toString("base64") !== value) {
     throw refusal(
       "invalid_chunk",
       "upload chunk requires nonempty canonical base64",
     );
+  }
   return result;
 }
 
@@ -108,8 +109,9 @@ function ifRetained<T>(read: () => T): T | { available: false } {
     if (
       cause instanceof Refusal &&
       ["document_not_found", "revision_not_found"].includes(cause.code)
-    )
+    ) {
       return { available: false };
+    }
     throw cause;
   }
 }
@@ -204,8 +206,9 @@ export class Application {
         document.project !== input.project ||
         document.format !== "pdf" ||
         render?.kind !== "render"
-      )
+      ) {
         return { available: false };
+      }
       const { extractedText, pages, checks } = render.report;
       const gaps = pages
         .filter(({ number }) =>
@@ -250,11 +253,12 @@ export class Application {
         const result = this.#archive
           .assessments(this.#archive.revision(value.id, value.revision))
           .find((entry) => entry.id === value.assessmentId);
-        if (!result)
+        if (!result) {
           throw refusal(
             "assessment_not_found",
             "assessment was not found for the exact native revision",
           );
+        }
         return assessmentValue(result);
       }
       case "history": {
@@ -310,11 +314,12 @@ export class Application {
       asset.mime === ASSET_MIME.png && asset.size <= LIMITS.previewFileBytes
         ? this.#archive.bytes(asset)
         : undefined;
-    if (!bytes || !hasPNGSignature(bytes))
+    if (!bytes || !hasPNGSignature(bytes)) {
       throw refusal(
         "invalid_page",
         "preview requires a retained PNG page of at most 4 MiB",
       );
+    }
     return { asset, base64: Buffer.from(bytes).toString("base64") };
   }
 
@@ -379,11 +384,12 @@ export class Application {
       case "edit": {
         const value = schemas.edit.parse(input);
         const { adopted, operationsJSON, provenance } = value;
-        if (adopted && command.author.origin !== InvocationOrigin.Human)
+        if (adopted && command.author.origin !== InvocationOrigin.Human) {
           throw refusal(
             "invalid_suggestion",
             "only a person can save adopted edits",
           );
+        }
         const publish = await this.#preparation.prepareRevision(
           command,
           value,
@@ -486,11 +492,12 @@ export class Application {
     { id, revision, note, operationsJSON }: z.infer<typeof schemas.suggest>,
   ): Promise<() => PendingSuggestion> {
     const source = this.#archive.revision(id, revision);
-    if (source.format === "pdf")
+    if (source.format === "pdf") {
       throw refusal(
         "invalid_format",
         "suggestions require a PPTX, XLSX or DOCX revision",
       );
+    }
     await this.#formats.validateSuggestion(
       source.format,
       this.#archive.bytes(source.native),
@@ -524,16 +531,17 @@ export class Application {
     adopted: readonly AdoptedEdit[],
   ): void {
     const positions = new Set(adopted.map(({ position }) => position));
-    if (positions.size !== adopted.length)
+    if (positions.size !== adopted.length) {
       throw refusal(
         "invalid_suggestion",
         "a saved edit belongs to one suggestion only",
       );
+    }
     const edits = operationsOf(operationsJSON);
     for (const [id, links] of Map.groupBy(
       adopted,
       ({ suggestion }) => suggestion,
-    ))
+    )) {
       this.#archive.suggestions.save(
         this.#suggestion(revision.documentId, id).publish(
           revision,
@@ -541,6 +549,7 @@ export class Application {
           links,
         ),
       );
+    }
   }
 
   // The transaction that saves a thread also reads it, so concurrent replies
@@ -561,11 +570,12 @@ export class Application {
     project: (bytes: Uint8Array) => Promise<unknown>,
   ) {
     const { document, revision } = this.#select(schemas.readInput.parse(input));
-    if (revision.format !== format)
+    if (revision.format !== format) {
       throw refusal(
         "invalid_format",
         `${noun} projection requires a native ${format.toUpperCase()} revision`,
       );
+    }
     const layout = await project(this.#archive.bytes(revision.native));
     return {
       document,

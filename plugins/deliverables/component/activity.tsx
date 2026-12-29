@@ -101,7 +101,7 @@ function Entries({ document, state, dateTime, t }: Props) {
         title: t("timeline.proposed"),
         body: proposal.note,
       });
-      if (proposal.status !== "pending")
+      if (proposal.status !== "pending") {
         records.push({
           key: proposal.id + "-decision",
           at: proposal.settledAt,
@@ -113,6 +113,7 @@ function Entries({ document, state, dateTime, t }: Props) {
                 }),
           body: proposal.note,
         });
+      }
     } else if (
       proposal.status === "adopted" &&
       proposal.publication?.revision === revision.id

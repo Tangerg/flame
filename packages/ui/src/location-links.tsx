@@ -47,7 +47,7 @@ export function LocationLinks<Id extends string | number>({
 }: LocationLinksProps<Id>) {
   const trigger = useRef<HTMLButtonElement>(null);
   if (!items.length) return null;
-  if (items.length <= 3)
+  if (items.length <= 3) {
     return (
       <span role="group" aria-label={label} {...stylex.props(styles.links)}>
         {items.map((item) => (
@@ -68,6 +68,7 @@ export function LocationLinks<Id extends string | number>({
         ))}
       </span>
     );
+  }
   return (
     <Dropdown disabled={disabled}>
       <Button

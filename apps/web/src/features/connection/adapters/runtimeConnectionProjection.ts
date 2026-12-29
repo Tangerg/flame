@@ -107,8 +107,9 @@ export function createRuntimeConnectionProjection() {
           state.connection !== previous.connection ||
           state.observing !== previous.observing ||
           state.capabilities !== previous.capabilities
-        )
+        ) {
           onChange();
+        }
       });
     }
 
@@ -149,8 +150,9 @@ export function createRuntimeConnectionProjection() {
     }
 
     openCatalogs(generation: RuntimeConnectionGeneration): void {
-      if (this.connectionGeneration() === generation)
+      if (this.connectionGeneration() === generation) {
         useRuntimeConnectionStore.setState({ observing: generation });
+      }
     }
 
     reportConnectionLoss(expectedGeneration: RuntimeConnectionGeneration): void {
@@ -207,7 +209,9 @@ export function createRuntimeConnectionProjection() {
     }
 
     #announceReplacement(): void {
-      for (const listener of this.#serverReplacementListeners) listener();
+      for (const listener of this.#serverReplacementListeners) {
+        listener();
+      }
     }
 
     #unavailable(failure: RuntimeServiceFailure): void {

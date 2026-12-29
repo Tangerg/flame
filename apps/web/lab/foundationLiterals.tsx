@@ -13,12 +13,13 @@ const output = Array.from({ length: 18 }, (_, i) => `${path}:${i + 1}  [${(i + 1
 
 export function InlineLiteralExample({ locale, variant }: LabExampleProps) {
   const t = createTranslator({}, locale);
-  if (variant === views.inline.id)
+  if (variant === views.inline.id) {
     return (
       <RecordBody>
         {foundationMessages[locale].runCommand} <InlineLiteral>git status --short</InlineLiteral>
       </RecordBody>
     );
+  }
   return (
     <InlineLiteral copy={{ label: t("common.copyCode"), copiedLabel: t("common.copied") }}>
       {variant === views.wrapped.id ? command : "rgb(44, 81, 92)"}
@@ -30,7 +31,7 @@ export function LiteralBlockExample({ locale, variant, observe }: LabExampleProp
   const t = createTranslator({}, locale);
   const copy = foundationMessages[locale];
   const [retried, setRetried] = useState(false);
-  if (variant === views.retry.id)
+  if (variant === views.retry.id) {
     return (
       <section tabIndex={-1} aria-label={copy.readerTitle}>
         {retried ? (
@@ -52,6 +53,7 @@ export function LiteralBlockExample({ locale, variant, observe }: LabExampleProp
         )}
       </section>
     );
+  }
 
   const wrapped = variant === views.wrapped.id;
   return (

@@ -35,12 +35,13 @@ export function ProjectResearch({ context, locale }: PluginComponentProps) {
     () => views?.subscribeTarget((target) => setAddress(parseAddress(target))),
     [views],
   );
-  if (!address?.projectId)
+  if (!address?.projectId) {
     return (
       <Panel label={t("title")} header={<PanelHeader title={t("title")} />}>
         <EmptyState icon={Library} title={t("project.none")} />
       </Panel>
     );
+  }
   return (
     <Research
       key={address.projectId}

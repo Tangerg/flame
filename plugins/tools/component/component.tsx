@@ -119,8 +119,11 @@ export function Tools({ context, locale }: PluginComponentProps) {
   const note = (key: string, next?: Unsettled) =>
     setUnsettled((current) => {
       const all = new Map(current);
-      if (next) all.set(key, next);
-      else all.delete(key);
+      if (next) {
+        all.set(key, next);
+      } else {
+        all.delete(key);
+      }
       return all;
     });
   async function settle(key: string, pending: Unsettled) {
@@ -138,8 +141,11 @@ export function Tools({ context, locale }: PluginComponentProps) {
   const switches: Switches = {
     unsettled,
     control(key, element) {
-      if (element) controls.current.set(key, element);
-      else controls.current.delete(key);
+      if (element) {
+        controls.current.set(key, element);
+      } else {
+        controls.current.delete(key);
+      }
     },
     turn(name, tool, on) {
       return settle(switchKey(name, tool), {
@@ -159,7 +165,7 @@ export function Tools({ context, locale }: PluginComponentProps) {
       tool: titleOf(tool),
     });
     const finalFocus = () => controls.current.get(key) ?? field.current;
-    if (phase === "refused")
+    if (phase === "refused") {
       return (
         <Notice
           key={key}
@@ -176,6 +182,7 @@ export function Tools({ context, locale }: PluginComponentProps) {
             : failureText(error, t)}
         </Notice>
       );
+    }
     return (
       <ResultCheck
         key={key}

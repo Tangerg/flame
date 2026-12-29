@@ -81,21 +81,26 @@ export function ShortcutListExample({ locale, variant, observe }: LabExampleProp
           const combo =
             edit.kind === "assign" ? edit.combo : commands.find((item) => item.id === id)?.initial;
           if (combo) {
-            if (fixed.combos.includes(combo))
+            if (fixed.combos.includes(combo)) {
               return { combo, message: copy.shortcutBusy.replace("{name}", fixed.label) };
+            }
             const owner = commands.find((item) => item.id !== id && item.combo === combo);
             if (owner) {
-              if (replacement?.commandId !== owner.id || replacement.combo !== combo)
+              if (replacement?.commandId !== owner.id || replacement.combo !== combo) {
                 return {
                   combo,
                   message: copy.shortcutBusy.replace("{name}", owner.label),
                   replaceId: owner.id,
                 };
+              }
               next[owner.id] = null;
             }
           }
-          if (edit.kind === "restore") delete next[id];
-          else next[id] = edit.combo;
+          if (edit.kind === "restore") {
+            delete next[id];
+          } else {
+            next[id] = edit.combo;
+          }
           setEdits(next);
           observe(edit.kind, combo);
         }}

@@ -312,11 +312,15 @@ function PreviewButton({
             event.metaKey ||
             event.shiftKey ||
             isImeKey(event.nativeEvent)
-          )
+          ) {
             return;
+          }
           event.preventDefault();
-          if (open) popup.current?.focus();
-          else setOpen(true);
+          if (open) {
+            popup.current?.focus();
+          } else {
+            setOpen(true);
+          }
         }}
       />
       <Popover.Content

@@ -116,8 +116,9 @@ export function ColorField({
           event.key !== "Enter" ||
           draft === undefined ||
           isImeKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         // Its form would be sent with the color from before.
         event.preventDefault();
         choose(readColor(draft));

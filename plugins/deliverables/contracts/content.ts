@@ -670,7 +670,8 @@ export const pdfEditSchema = z.strictObject({
 export type PDFOperation = z.infer<typeof pdfEditSchema>["operations"][number];
 
 export function parseContent<T>(schema: z.ZodType<T>, json: string): T {
-  if (new TextEncoder().encode(json).byteLength > contentLimits.jsonBytes)
+  if (new TextEncoder().encode(json).byteLength > contentLimits.jsonBytes) {
     throw new Error("content exceeds the JSON byte limit");
+  }
   return schema.parse(projectNumbers(parseJSON(json)));
 }

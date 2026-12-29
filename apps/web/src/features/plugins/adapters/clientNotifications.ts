@@ -97,8 +97,9 @@ export function createComponentSettlementSubscription(
           );
         });
         void work.catch((error: unknown) => {
-          if (!signal.aborted)
+          if (!signal.aborted) {
             reportPluginError(packageId(component.installationId), "events", error);
+          }
         });
       }),
     );

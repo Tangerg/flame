@@ -13,8 +13,9 @@ export function visualFileRenderers(runtimeClient: () => FlameClient) {
     name: "flame.visual.file-renderers",
     setup(ctx) {
       for (const entry of declaration.components) {
-        if (entry.placement !== "fileRenderer" || entry.selector?.kind !== "fileExtension")
+        if (entry.placement !== "fileRenderer" || entry.selector?.kind !== "fileExtension") {
           continue;
+        }
         const lifetime = ctx.contributions.child(entry.id);
         const sources = visualComponentProps(runtimeClient(), lifetime, entry.id);
         const File = ({ file, fallback }: { file: CapturedFile; fallback: ReactNode }) =>

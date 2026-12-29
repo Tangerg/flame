@@ -119,8 +119,9 @@ export async function recordedImageTransport(): Promise<Transport> {
       },
     },
     async send(request) {
-      if (request.method !== "items.get" && request.method !== "items.list")
+      if (request.method !== "items.get" && request.method !== "items.list") {
         throw new Error("unexpected image request: " + request.method);
+      }
       let result: Item | ItemPage = origin;
       if (request.method === "items.list") {
         const { kind } = request.params as ListItemsRequest;

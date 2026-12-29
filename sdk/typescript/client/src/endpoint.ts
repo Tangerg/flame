@@ -3,8 +3,9 @@ export function normalizeRuntimeEndpoint(input: string): string | null {
   // WHATWG URLs repair missing authorities and discard empty credentials before
   // exposing their components. Check the supplied authority before normalization.
   const authority = /^https?:\/\/([^/?#\\]+)/i.exec(raw)?.[1];
-  if (!authority || authority.includes("@") || raw.includes("\\") || /[\t\r\n]/.test(raw))
+  if (!authority || authority.includes("@") || raw.includes("\\") || /[\t\r\n]/.test(raw)) {
     return null;
+  }
   let url: URL;
   try {
     url = new URL(raw);
@@ -18,15 +19,17 @@ export function normalizeRuntimeEndpoint(input: string): string | null {
     url.password ||
     url.href.includes("?") ||
     url.href.includes("#")
-  )
+  ) {
     return null;
+  }
   return url.href.replace(/\/+$/, "");
 }
 
 export function requireRuntimeEndpoint(input: string): string {
   const endpoint = normalizeRuntimeEndpoint(input);
-  if (endpoint === null)
+  if (endpoint === null) {
     throw new TypeError("Runtime address must be HTTP(S) without credentials, query, or fragment");
+  }
   return endpoint;
 }
 

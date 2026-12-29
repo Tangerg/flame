@@ -57,8 +57,11 @@ function inputDeliveries(
   claim?: InputDeliveryClaim,
 ): ReadonlyMap<string, InputDeliveryClaim> {
   const deliveries = new Map(state.pendingInputDeliveries);
-  if (claim) deliveries.set(sessionId, claim);
-  else deliveries.delete(sessionId);
+  if (claim) {
+    deliveries.set(sessionId, claim);
+  } else {
+    deliveries.delete(sessionId);
+  }
   return deliveries;
 }
 
@@ -75,7 +78,9 @@ export function createComposerStore() {
   function present(drafts: RuntimeDrafts) {
     if (disposed) return;
     if (drafts === current) useComposerStore.setState(drafts.state);
-    for (const listener of persistenceListeners) listener();
+    for (const listener of persistenceListeners) {
+      listener();
+    }
   }
 
   const activeSessionId = () => current.state.composer.activeSessionId;
@@ -112,8 +117,9 @@ export function createComposerStore() {
         captured !== activation ||
         composer.activate(sessionId).draft !== draft ||
         pendingInputDeliveries.has(sessionId)
-      )
+      ) {
         return null;
+      }
       let claim: InputDeliveryClaim = {};
       const isClaimed = () =>
         !disposed && drafts.state.pendingInputDeliveries.get(sessionId) === claim;
@@ -138,18 +144,22 @@ export function createComposerStore() {
           if (!isClaimed()) return false;
           const before = drafts.state.composer;
           let composer = before;
-          if (action === "consume") composer = before.consumeDraft(sessionId, draft);
-          else if (claim.detachedDraft)
+          if (action === "consume") {
+            composer = before.consumeDraft(sessionId, draft);
+          } else if (claim.detachedDraft) {
             composer =
               before.recoverDraft(sessionId, claim.detachedDraft, newAttachmentId) ?? before;
+          }
           const changed = before.activate(sessionId).draft !== composer.activate(sessionId).draft;
           const settled = {
             composer,
             pendingInputDeliveries: inputDeliveries(drafts.state, sessionId),
           };
-          if (claim.detachedDraft || changed)
+          if (claim.detachedDraft || changed) {
             drafts.publish(settled, { sessionId, text: "replaced" });
-          else drafts.publish(settled);
+          } else {
+            drafts.publish(settled);
+          }
           return changed && isShown();
         },
       };
@@ -162,8 +172,9 @@ export function createComposerStore() {
       claimInputDelivery,
       hold: () => {
         const { composer } = drafts.state;
-        if (composer.activeSessionId === sessionId && composer.draft === draft)
+        if (composer.activeSessionId === sessionId && composer.draft === draft) {
           drafts.publish({ heldDraft: draft });
+        }
       },
       consume: () => {
         if (captured !== activation) return false;
@@ -323,7 +334,9 @@ export function createComposerStore() {
       ),
     dispose() {
       if (disposed) return;
-      for (const drafts of new Set([current, ...stores.values()])) reads.cancel(drafts);
+      for (const drafts of new Set([current, ...stores.values()])) {
+        reads.cancel(drafts);
+      }
       disposed = true;
       activation = {};
       database.close();

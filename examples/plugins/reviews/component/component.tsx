@@ -63,8 +63,9 @@ type Inspection = {
 
 export function Board({ context }: { context: WorkbenchContext }) {
   const bound = useMemo(() => {
-    if (!context.binding)
+    if (!context.binding) {
       throw new Error("Reviews requires its declared callable contribution");
+    }
     return { ...context, binding: context.binding };
   }, [context]);
   const identity = `${bound.binding.installationId}/${bound.binding.release}/${bound.binding.contributionId}`;
@@ -236,9 +237,11 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
           (command) =>
             command.idempotencyKey === key && command.state === "recoverable",
         )
-      )
+      ) {
         setRecoveryError({ key, text });
-      else setMessage(`The change failed: ${text}`);
+      } else {
+        setMessage(`The change failed: ${text}`);
+      }
     }
   }
 
@@ -255,10 +258,11 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
         AbortSignal.any([owner.signal, context.signal]),
       );
     } catch (error) {
-      if (!context.signal.aborted && !owner.signal.aborted)
+      if (!context.signal.aborted && !owner.signal.aborted) {
         setMessage(
           `The change could not be admitted: ${failureMessage(error)}`,
         );
+      }
     }
   }
 
@@ -282,16 +286,18 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
       loading ||
       analyzers?.type !== "ready" ||
       !analyzers.available
-    )
+    ) {
       return;
+    }
     const signal = AbortSignal.any([owner.signal, context.signal]);
     setAnalyzing(true);
     try {
       const result = await operations.query(analyzeMethod, {}, signal);
       if (!signal.aborted) setAnalysis(result);
     } catch (error) {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         setMessage(`Analysis failed: ${failureMessage(error)}`);
+      }
     } finally {
       if (!signal.aborted) setAnalyzing(false);
     }
@@ -305,8 +311,9 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
           disabled={loading || analyzing}
           onClick={() => {
             const owner = lifetime.current;
-            if (owner)
+            if (owner) {
               void reload(AbortSignal.any([owner.signal, context.signal]));
+            }
           }}
           variant="ghost"
         >

@@ -118,11 +118,15 @@ function MenuPlacement({
     const activeOption =
       selectedIndex !== null && selectedIndex >= 0 ? optionId(selectedIndex) : null;
     // Selection can also move on hover or when the result list shrinks.
-    if (activeOption) root.setAttribute("aria-activedescendant", activeOption);
-    else root.removeAttribute("aria-activedescendant");
+    if (activeOption) {
+      root.setAttribute("aria-activedescendant", activeOption);
+    } else {
+      root.removeAttribute("aria-activedescendant");
+    }
     return () => {
-      if (root.getAttribute("aria-activedescendant") === activeOption)
+      if (root.getAttribute("aria-activedescendant") === activeOption) {
         root.removeAttribute("aria-activedescendant");
+      }
     };
   }, [editor, selectedIndex]);
 
@@ -137,8 +141,9 @@ function MenuPlacement({
           !selection.rangeCount ||
           !node ||
           !editorRoot?.contains(node)
-        )
+        ) {
           return (editorRoot ?? anchor).getBoundingClientRect();
+        }
 
         const range = selection.getRangeAt(0).cloneRange();
         const start = selection.anchorOffset - tokenLength;
@@ -221,8 +226,13 @@ function $selectSuggestionToken(
   splitNode: TextNode | null,
 ): RangeSelection | null {
   const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed() || selection.anchor.type !== "text")
+  if (
+    !$isRangeSelection(selection) ||
+    !selection.isCollapsed() ||
+    selection.anchor.type !== "text"
+  ) {
     return null;
+  }
   const caret = selection.anchor.getNode();
   if (!$isTextNode(caret) || !caret.isSimpleText()) return null;
   const end = selection.anchor.offset;

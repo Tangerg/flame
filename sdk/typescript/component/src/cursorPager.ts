@@ -70,8 +70,9 @@ export class CursorPager<T extends PageValue> {
       const value = await this.read(cursors.at(-1), signal);
       if (!signal.aborted) this.#publish({ value, cursors, loading: false });
     } catch (error) {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         this.#publish({ ...retained, loading: false, error });
+      }
     } finally {
       if (this.#request === request) this.#request = undefined;
     }
@@ -79,6 +80,8 @@ export class CursorPager<T extends PageValue> {
 
   #publish(page: PageRead<T>) {
     this.#page = page;
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

@@ -51,8 +51,9 @@ export function steerRunningTurn(
           latest.runId !== runId ||
           latest.condition !== condition ||
           owner.isEditingSession(sessionId)
-        )
+        ) {
           throw new Error("the running turn changed during preparation");
+        }
         const submission = open();
         const settlement = observeSteer(agentAccess, owner, sessionId, {
           runId,
@@ -63,12 +64,13 @@ export function steerRunningTurn(
         return settlement;
       },
       (error: unknown) => {
-        if (owner.isCurrent())
+        if (owner.isCurrent()) {
           agentAccess.notifications.notify(
             "error",
             rpcErrorText(error) ?? t("session.error.steer"),
             { source: "session" },
           );
+        }
         throw error;
       },
     );
@@ -97,9 +99,11 @@ export function restoreUnresolvedSteers(
     if (!owner.isCurrent()) return;
     const { idempotencyKey, runId } = command;
     const localId = steerMessageId(idempotencyKey);
-    if (view.getSession(sessionId)?.view.messages.some((message) => message.id === localId))
+    if (view.getSession(sessionId)?.view.messages.some((message) => message.id === localId)) {
       view.projectSteerDelivery(sessionId, localId, { runId, delivery: "unknown" });
-    else observeSteer(agentAccess, owner, sessionId, command);
+    } else {
+      observeSteer(agentAccess, owner, sessionId, command);
+    }
   }
 }
 
@@ -131,8 +135,11 @@ function observeSteer(
   function clearProvisional() {
     const message = localMessage();
     if (!message?.steer?.delivery) return;
-    if (message.runId === null && !message.steer.receipt) view.dropMessage(sessionId, localId);
-    else view.projectSteerDelivery(sessionId, localId, { runId, delivery: undefined });
+    if (message.runId === null && !message.steer.receipt) {
+      view.dropMessage(sessionId, localId);
+    } else {
+      view.projectSteerDelivery(sessionId, localId, { runId, delivery: undefined });
+    }
   }
 
   function synchronize() {
@@ -161,9 +168,11 @@ function observeSteer(
     }
     const received = { runId, receipt: "accepted" as const };
     const messages = view.getSession(sessionId)?.view.messages;
-    if (messages && !messages.some(({ id }) => id === localId || id === userItemId))
+    if (messages && !messages.some(({ id }) => id === localId || id === userItemId)) {
       view.appendSteerInput(sessionId, userItemId, prepared, received);
-    else view.reconcileMessageIdentity(sessionId, localId, userItemId, received);
+    } else {
+      view.reconcileMessageIdentity(sessionId, localId, userItemId, received);
+    }
     return admission;
   }
 
@@ -194,12 +203,13 @@ function observeSteer(
           } else {
             answer.reject(error);
             effect.rollback();
-            if (owner.isCurrent())
+            if (owner.isCurrent()) {
               agentAccess.notifications.notify(
                 "error",
                 rpcErrorText(error) ?? t("session.error.steer"),
                 { source: "session" },
               );
+            }
           }
           throw error;
         },
@@ -210,9 +220,11 @@ function observeSteer(
       recover: () => owner.retrySteer(localId) ?? answer.promise.then(acceptedAgentInput),
     });
     if (owner.isCurrent()) {
-      if (localMessage())
+      if (localMessage()) {
         view.projectSteerDelivery(sessionId, localId, { runId, delivery: "pending" });
-      else view.appendSteerInput(sessionId, localId, prepared, { runId, delivery: "pending" });
+      } else {
+        view.appendSteerInput(sessionId, localId, prepared, { runId, delivery: "pending" });
+      }
     }
     return result;
   }

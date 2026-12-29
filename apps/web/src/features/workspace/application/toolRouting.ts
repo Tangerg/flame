@@ -11,6 +11,7 @@ export function openWorkspaceViewForTool(
   tool: ToolCall,
   origin?: HTMLElement,
 ): void {
-  if (hasWorkspaceViewForTool(tool))
+  if (hasWorkspaceViewForTool(tool)) {
     openWorkspaceFile(workspace, tool.fn, tool.range?.start, origin);
+  }
 }

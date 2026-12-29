@@ -14,8 +14,9 @@ export interface Command {
 
 export function commandOf(context: CallContext): Command {
   const { invocation, signal } = context;
-  if (!invocation)
+  if (!invocation) {
     throw new Error("deliverables: a command requires its invocation");
+  }
   return {
     id: originalCommand(context).id,
     at: new Date().toISOString(),

@@ -37,8 +37,11 @@ export class ClientRenderer {
       }
       if (this.#active) {
         const mounted = this.#dependencies.mountStartupFailure(failure);
-        if (this.#active) this.#mounted = mounted;
-        else mounted.unmount();
+        if (this.#active) {
+          this.#mounted = mounted;
+        } else {
+          mounted.unmount();
+        }
       }
       throw failure;
     });

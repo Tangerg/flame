@@ -67,10 +67,15 @@ function summarize({
       typeof weight === "boolean" ? Number(weight) : numeric(weight);
     if (amount === undefined || factor === undefined) continue;
     const term = Estimate.mul(amount, factor);
-    if (!total) total = term;
-    else if (op === "min") total = Estimate.min(total, term);
-    else if (op === "max") total = Estimate.max(total, term);
-    else total = total.plus(term);
+    if (!total) {
+      total = term;
+    } else if (op === "min") {
+      total = Estimate.min(total, term);
+    } else if (op === "max") {
+      total = Estimate.max(total, term);
+    } else {
+      total = total.plus(term);
+    }
     if (op === "avg") weights = weights.plus(factor);
   }
   if (op === "count") return count;
@@ -119,11 +124,12 @@ export const derive = createFunctionImplementation(
     if (!Array.isArray(items)) return null;
     const read = rowFields(items);
     const single = unaryOperator.safeParse(op);
-    if (single.success !== (b === undefined))
+    if (single.success !== (b === undefined)) {
       throw new A2uiExpressionError(
         "derive operands must match the operation",
         "derive",
       );
+    }
     function value(
       index: number,
       input: z.infer<typeof rowOperand> | undefined,
@@ -143,11 +149,12 @@ export const derive = createFunctionImplementation(
     }
     return result(
       items.map((row, i) => {
-        if (!isJSONObject(row) || Object.hasOwn(row, name))
+        if (!isJSONObject(row) || Object.hasOwn(row, name)) {
           throw new A2uiExpressionError(
             "derive requires records and a fresh field name",
             "derive",
           );
+        }
         return projected({ ...row, [name]: estimate(i) }, [row]);
       }),
     );
@@ -176,14 +183,18 @@ export const groupBy = createFunctionImplementation(
     const groups = new Map<string, object[]>();
     for (const [index, row] of items.entries()) {
       const key = read(index, by);
-      if (!isJSONObject(row) || typeof key !== "string" || !key.trim())
+      if (!isJSONObject(row) || typeof key !== "string" || !key.trim()) {
         throw new A2uiExpressionError(
           "groupBy requires a nonempty text key for every record",
           "groupBy",
         );
+      }
       const group = groups.get(key);
-      if (group) group.push(row);
-      else groups.set(key, [row]);
+      if (group) {
+        group.push(row);
+      } else {
+        groups.set(key, [row]);
+      }
     }
     return result(
       Array.from(groups, ([key, rows]) =>
@@ -213,8 +224,9 @@ export const sequence = createFunctionImplementation(
       typeof end !== "number" ||
       typeof step !== "number" ||
       !step
-    )
+    ) {
       return null;
+    }
     const unit = decimalScale(start, end, step);
     const first = decimalTick(start, unit);
     const last = decimalTick(end, unit);
@@ -227,8 +239,9 @@ export const sequence = createFunctionImplementation(
       length < 1 ||
       length > MAX_DYNAMIC_CHILD_LIST_SIZE ||
       1 + length * 2 > limits.jsonNodes
-    )
+    ) {
       return null;
+    }
     const rows = [];
     for (let index = 0; index < length; index++) {
       const tick = first + index * stride;

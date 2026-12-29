@@ -17,8 +17,9 @@ import { prepareSandbox, type SandboxOptions } from "./sandboxLaunch";
 const roots: string[] = [];
 const run = promisify(execFile);
 afterEach(() => {
-  for (const root of roots.splice(0))
+  for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function file(path: string, source = "", mode = 0o600): string {
@@ -58,8 +59,9 @@ function fixture(launchCreated = true): {
     '#!/bin/sh\nprintf "%s\\n" "$@" > "$FLAME_TEST_PROBE_LOG"\nexit 12\n',
     0o700,
   );
-  for (const name of ["sky", "browser-desktop"])
+  for (const name of ["sky", "browser-desktop"]) {
     file(join(runtime, "lib/node_modules/@oai", name, "package.json"), "{}");
+  }
   const controlDirectory = join(root, "lease/control");
   const workdir = join(root, "lease/work");
   const tempDirectory = join(controlDirectory, "tmp");

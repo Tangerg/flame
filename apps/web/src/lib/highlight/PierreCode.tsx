@@ -38,8 +38,9 @@ function shadowSelection(shadow: ShadowRoot): Range | null {
     !selected ||
     !shadow.contains(selected.startContainer) ||
     !shadow.contains(selected.endContainer)
-  )
+  ) {
     return null;
+  }
   const range = shadow.ownerDocument.createRange();
   range.setStart(selected.startContainer, selected.startOffset);
   range.setEnd(selected.endContainer, selected.endOffset);
@@ -66,10 +67,12 @@ function selectedSourceText(shadow: ShadowRoot, range: Range, source: string): s
     const slice = shadow.ownerDocument.createRange();
     slice.selectNodeContents(line);
     const beyond = range.compareBoundaryPoints(Range.END_TO_END, slice) > 0;
-    if (range.compareBoundaryPoints(Range.START_TO_START, slice) > 0)
+    if (range.compareBoundaryPoints(Range.START_TO_START, slice) > 0) {
       slice.setStart(range.startContainer, range.startOffset);
-    if (range.compareBoundaryPoints(Range.END_TO_END, slice) < 0)
+    }
+    if (range.compareBoundaryPoints(Range.END_TO_END, slice) < 0) {
       slice.setEnd(range.endContainer, range.endOffset);
+    }
     const prefix = shadow.ownerDocument.createRange();
     prefix.selectNodeContents(line);
     prefix.setEnd(slice.startContainer, slice.startOffset);
@@ -125,9 +128,12 @@ export function PierreCode({
         const code = fileCodeColumn(shadow);
         const numbered = code !== null && start !== undefined && end !== undefined;
         if (numbered) numberLines(code, { start, end });
-        for (const line of codeLines(shadow)) markReaderLine(line, rowNumber(line) - 1);
-        if (selectionContentRef)
+        for (const line of codeLines(shadow)) {
+          markReaderLine(line, rowNumber(line) - 1);
+        }
+        if (selectionContentRef) {
           selectionContentRef.current = numbered ? columnContent(code) : code;
+        }
         onContentRendered?.(node, code);
       },
     }),

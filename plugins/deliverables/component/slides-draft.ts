@@ -65,13 +65,14 @@ export function record(
   const unchanged =
     merged.type !== "deleteElement" &&
     same(expected(merged), proposedValue(merged));
-  if (unchanged)
+  if (unchanged) {
     return prior
       ? edited(
           draft,
           draft.operations.filter((operation) => operation !== prior),
         )
       : draft;
+  }
   return mergeDraftEdits(draft, [merged], (operation) =>
     editTarget(operation, runs.has(operation.id) ? element?.id : undefined),
   );
@@ -154,10 +155,11 @@ function runOwners(layout: SlideLayout) {
     slide.notes.forEach((run, index) =>
       owners.set(run.id, { owner: `${slide.id}#notes`, index }),
     );
-    for (const element of slide.elements)
+    for (const element of slide.elements) {
       element.text.forEach((run, index) =>
         owners.set(run.id, { owner: element.id, index }),
       );
+    }
   }
   return owners;
 }
@@ -190,8 +192,9 @@ export function reconcile(
       if (!run) return { operation, status: "missing" };
       const rebased = { ...operation, id: run.id };
       if (run.text === operation.text) return { operation, status: "applied" };
-      if (run.text === operation.expect)
+      if (run.text === operation.expect) {
         return { operation, status: "clean", rebased };
+      }
       return {
         operation,
         status: "conflict",
@@ -219,12 +222,15 @@ export function reconcile(
       default:
         operation satisfies never;
     }
-    if (!current || value === undefined)
+    if (!current || value === undefined) {
       return { operation, status: "missing" };
-    if (same(value, proposedValue(operation)))
+    }
+    if (same(value, proposedValue(operation))) {
       return { operation, status: "applied" };
-    if (same(value, operation.expect))
+    }
+    if (same(value, operation.expect)) {
       return { operation, status: "clean", rebased: operation };
+    }
     return {
       operation,
       status: "conflict",

@@ -10,8 +10,9 @@ export function withLocalStorage<T>(use: (storage: Storage) => T): T | undefined
     if (
       error instanceof DOMException &&
       (error.name === "SecurityError" || error.name === "QuotaExceededError")
-    )
+    ) {
       return undefined;
+    }
     throw error;
   }
 }

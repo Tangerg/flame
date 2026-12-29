@@ -52,8 +52,9 @@ export class TaskWorktreeCommands {
       this.context.signal.aborted ||
       this.#state.phase === "sending" ||
       this.#state.phase === "unconfirmed"
-    )
+    ) {
       return false;
+    }
     try {
       const [pending] = this.context.runtime.tasks.pendingCommands();
       if (!pending) return true;
@@ -103,8 +104,9 @@ export class TaskWorktreeCommands {
         ),
       );
     } catch (error) {
-      if (!this.context.signal.aborted)
+      if (!this.context.signal.aborted) {
         this.#publish({ phase: "failed", operation: "create", error });
+      }
       return undefined;
     }
   }
@@ -180,6 +182,8 @@ export class TaskWorktreeCommands {
 
   #publish(state: CommandStatus): void {
     this.#state = state;
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

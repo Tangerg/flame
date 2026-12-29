@@ -121,10 +121,12 @@ it("keeps questions and new failures across inbox pages without duplicating copi
       method: string;
       params: { cursor?: string };
     };
-    if (request.method === "sessions.list" && request.params.cursor)
+    if (request.method === "sessions.list" && request.params.cursor) {
       throw new Error("connection interrupted on the next session page");
-    if (request.method === "requests.list" && interruptRequests)
+    }
+    if (request.method === "requests.list" && interruptRequests) {
       throw new Error("connection interrupted while reading requests");
+    }
     return fetch(input, init);
   });
   const reading = Promise.withResolvers<void>();
@@ -218,8 +220,9 @@ it("keeps each project's last background status only until it can be checked aga
       method: string;
       params: { projectId?: string };
     };
-    if (request.method === "projects.background" && request.params.projectId === first.id)
+    if (request.method === "projects.background" && request.params.projectId === first.id) {
       throw new Error("connection interrupted while reading one project");
+    }
     return fetch(input, init);
   });
   try {

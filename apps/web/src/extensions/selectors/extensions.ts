@@ -51,8 +51,11 @@ export function createPointSubIndex<I, V>(
     for (const entry of entries) {
       const { key, value } = extract(entry.value);
       const bucket = index.get(key);
-      if (bucket) bucket.push(value);
-      else index.set(key, [value]);
+      if (bucket) {
+        bucket.push(value);
+      } else {
+        index.set(key, [value]);
+      }
     }
     return index;
   });

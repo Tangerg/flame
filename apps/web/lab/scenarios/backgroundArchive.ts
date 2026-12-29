@@ -136,8 +136,9 @@ export class VisualBackground {
     }
     try {
       const { version, ...next } = policy;
-      if (version !== String(this.#version))
+      if (version !== String(this.#version)) {
         throw new VisualRefusal("version_conflict", "version_conflict", true);
+      }
       this.#policy = next;
       this.#version += 1;
       const saved = { ...next, version: String(this.#version) };

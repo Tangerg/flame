@@ -67,9 +67,11 @@ export function CellGridExample({ locale, variant, observe }: LabExampleProps) {
       }}
       onClear={({ start, end }) => {
         const next = { ...edits };
-        for (let row = start.row; row <= end.row; row++)
-          for (let column = start.column; column <= end.column; column++)
+        for (let row = start.row; row <= end.row; row++) {
+          for (let column = start.column; column <= end.column; column++) {
             if (!locked(row, column)) next[cellAddress({ row, column })] = "";
+          }
+        }
         setHistory([...history, next]);
         observe("clear");
       }}

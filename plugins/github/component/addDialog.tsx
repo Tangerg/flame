@@ -39,8 +39,9 @@ export function AddDialog({
     const reference = parseReference(text.trim());
     if (!reference) return setRefusal(t("add.unreadable"));
     if (links.has(reference)) return onAdded(reference);
-    if (links.links.length >= MAX_LINKS)
+    if (links.links.length >= MAX_LINKS) {
       return setRefusal(t("add.full", { count: MAX_LINKS }));
+    }
     const { repository, number } = reference;
     setUnread(undefined);
     setReading(true);
@@ -48,8 +49,11 @@ export function AddDialog({
       await operations.query(METHODS.pull, { repository, number });
       void links.add(reference, () => onAdded(reference));
     } catch (error) {
-      if (refusalCode(error) === "not_found") setRefusal(refusalText(error, t));
-      else setUnread(error);
+      if (refusalCode(error) === "not_found") {
+        setRefusal(refusalText(error, t));
+      } else {
+        setUnread(error);
+      }
     } finally {
       setReading(false);
     }

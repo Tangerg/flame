@@ -153,9 +153,13 @@ export function PageStepper({
 
   function answerKey(event: KeyboardEvent) {
     if (typed === undefined || isImeKey(event.nativeEvent)) return;
-    if (event.key === "Enter") go();
-    else if (event.key === "Escape") setTyped(undefined);
-    else return;
+    if (event.key === "Enter") {
+      go();
+    } else if (event.key === "Escape") {
+      setTyped(undefined);
+    } else {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
   }

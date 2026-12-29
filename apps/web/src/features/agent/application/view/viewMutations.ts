@@ -8,8 +8,9 @@ function assertSteerOwner(message: Message, runId: string): void {
     message.role !== "user" ||
     (message.runId !== null && message.runId !== runId) ||
     (message.steer && message.steer.runId !== runId)
-  )
+  ) {
     throw new Error("agent.steer.itemOwnerMismatch");
+  }
 }
 
 function projectSteerReceipt(
@@ -119,8 +120,11 @@ export function projectLocalMessages(
   for (const { operation, idempotencyKey, admission } of recorded) {
     if (operation !== "start") continue;
     const id = openingMessageId(idempotencyKey);
-    if (admission.status === "retired") openings.set(id, null);
-    else if (admission.userItemId) openings.set(id, admission.userItemId);
+    if (admission.status === "retired") {
+      openings.set(id, null);
+    } else if (admission.userItemId) {
+      openings.set(id, admission.userItemId);
+    }
   }
 
   const sameHistory = previous?.session?.historyId === authoritative.session?.historyId;
@@ -130,10 +134,14 @@ export function projectLocalMessages(
     const opening = openings.get(message.id);
     if (opening === null) continue;
     const id = opening ?? message.id;
-    if (published.has(id)) rows.set(id, message.localId);
-    else if (message.steer) {
-      if (message.steer.delivery && !message.steer.receipt) pending.push(message);
-      else if (message.steer.receipt === "retired" && sameHistory) pending.push(message);
+    if (published.has(id)) {
+      rows.set(id, message.localId);
+    } else if (message.steer) {
+      if (message.steer.delivery && !message.steer.receipt) {
+        pending.push(message);
+      } else if (message.steer.receipt === "retired" && sameHistory) {
+        pending.push(message);
+      }
     } else if (message.runId === null && sameHistory) {
       pending.push(opening ? { ...message, id } : message);
     }

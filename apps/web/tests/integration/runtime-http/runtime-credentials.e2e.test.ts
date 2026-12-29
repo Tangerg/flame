@@ -285,7 +285,9 @@ async function connect(
       if (closed) return;
       closed = true;
       binding.dispose();
-      for (const close of finalizers) await close();
+      for (const close of finalizers) {
+        await close();
+      }
       await connection.dispose();
     },
   };

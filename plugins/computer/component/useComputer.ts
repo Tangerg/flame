@@ -20,8 +20,9 @@ import type { HistoryPage, Snapshot } from "./types";
 const HISTORY_PAGE = 20;
 
 function bind(context: WorkbenchContext) {
-  if (!context.binding)
+  if (!context.binding) {
     throw new Error("computer component requires its callable contribution");
+  }
   return bindOperations<MethodInputs, MethodOutputs, MethodChunks>(
     context,
     CAPABILITY_JSON,
@@ -71,12 +72,13 @@ function useControl(context: WorkbenchContext, operations: Operations) {
       signal,
       () => setState((current) => ({ ...current, loading: true, lost: true })),
     ).catch((error: unknown) => {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         setState((current) => ({
           value: current?.value,
           loading: false,
           error,
         }));
+      }
     });
     return () => watching.abort();
   }, [context.signal, operations, visible, attempt, setState]);

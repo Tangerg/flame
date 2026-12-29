@@ -149,12 +149,13 @@ export class VisualTools {
 
   #exact({ ruleId, version }: RuleTarget): Rule {
     const rule = this.#rules.find(({ id }) => id === ruleId);
-    if (rule?.version !== version)
+    if (rule?.version !== version) {
       throw new VisualRefusal(
         "version_conflict",
         "The rule was changed or removed after it was read.",
         true,
       );
+    }
     return rule;
   }
 
@@ -165,8 +166,9 @@ export class VisualTools {
   ): T {
     const mishap = this.#state;
     this.#state = undefined;
-    if (mishap === "changed")
+    if (mishap === "changed") {
       throw new VisualRefusal(conflict, "The tool changed after it was read.", true);
+    }
     const value = run();
     this.changed(topic);
     if (mishap === "checking") throw VisualLostReply.checking(value);

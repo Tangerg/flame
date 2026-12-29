@@ -9,8 +9,9 @@ function packageName(specifier) {
   if (isBuiltin(specifier) || specifier.startsWith(".")) return;
   const parts = specifier.split("/");
   const name = parts.slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
-  if (!name || name.endsWith("/"))
+  if (!name || name.endsWith("/")) {
     throw new Error(`invalid author package import: ${specifier}`);
+  }
   return name;
 }
 
@@ -42,10 +43,11 @@ function fileDependencies(code, filename, lang, test = false) {
   const found = new Set();
   const relative = new Set();
   const parsed = parseSync(filename, code, { lang });
-  if (parsed.errors.length)
+  if (parsed.errors.length) {
     throw new Error(`author source parsing failed: ${filename}`, {
       cause: parsed.errors,
     });
+  }
   for (const id of literalImports(parsed.program, filename)) {
     if (id.startsWith(".")) relative.add(id);
     const name = packageName(id);
@@ -93,8 +95,9 @@ async function sourceDependencies(source, entries) {
         !entry.isFile() ||
         !/\.[cm]?[jt]sx?$/.test(entry.name) ||
         /\.generated\.[cm]?[jt]sx?$/.test(entry.name)
-      )
+      ) {
         continue;
+      }
       const test = /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(entry.name);
       const suffix = extname(path);
       const lang = suffix.endsWith("tsx")
@@ -110,10 +113,13 @@ async function sourceDependencies(source, entries) {
         const lowered = await transform(path, code, {
           jsx: { runtime: "automatic", development: false },
         });
-        if (lowered.errors.length)
+        if (lowered.errors.length) {
           throw new Error(`author JSX transformation failed: ${path}`);
-        for (const name of fileDependencies(lowered.code, path, "js").packages)
+        }
+        for (const name of fileDependencies(lowered.code, path, "js")
+          .packages) {
           packages.add(name);
+        }
       }
       const imports = [...relative].map(
         (specifier) => resolver.resolveDtsSync(path, specifier).path,
@@ -121,8 +127,9 @@ async function sourceDependencies(source, entries) {
       files.set(path, { test, packages, imports });
     }
   }
-  for (const directory of ["backend", "component", "contracts"])
+  for (const directory of ["backend", "component", "contracts"]) {
     await visit(join(source, directory));
+  }
 
   const paths = [...files.keys()];
   const tests = reachable(
@@ -142,7 +149,9 @@ async function sourceDependencies(source, entries) {
   };
   for (const [path, file] of files) {
     const dependencies = production.has(path) ? found.production : found.tests;
-    for (const name of file.packages) dependencies.add(name);
+    for (const name of file.packages) {
+      dependencies.add(name);
+    }
   }
   return found;
 }
@@ -156,16 +165,22 @@ export async function authorDependencies({
   required,
 }) {
   const roots = await sourceDependencies(source, entries);
-  for (const name of required) roots.production.add(name);
-  for (const name of roots.production)
-    if (!Object.hasOwn(manifest.dependencies ?? {}, name))
+  for (const name of required) {
+    roots.production.add(name);
+  }
+  for (const name of roots.production) {
+    if (!Object.hasOwn(manifest.dependencies ?? {}, name)) {
       throw new Error(`author source imports undeclared dependency: ${name}`);
-  for (const name of roots.tests)
+    }
+  }
+  for (const name of roots.tests) {
     if (
       !Object.hasOwn(manifest.dependencies ?? {}, name) &&
       !Object.hasOwn(manifest.devDependencies ?? {}, name)
-    )
+    ) {
       throw new Error(`author test requires undeclared dependency: ${name}`);
+    }
+  }
 
   const candidates = new Map(
     packages.map((entry) => [entry.manifest.name, entry]),
@@ -177,13 +192,15 @@ export async function authorDependencies({
   const visited = new Set();
   function version(name) {
     const entry = lock.packages[`node_modules/${name}`];
-    if (!entry?.version || entry.link)
+    if (!entry?.version || entry.link) {
       throw new Error(`root lock has no packaged selection for ${name}`);
+    }
     const spec =
       manifest.dependencies?.[name] ?? manifest.devDependencies?.[name];
     if (spec?.startsWith("https://")) {
-      if (entry.resolved !== spec)
+      if (entry.resolved !== spec) {
         throw new Error(`author tarball differs from the root lock: ${name}`);
+      }
       return spec;
     }
     return entry.name && entry.name !== name
@@ -196,30 +213,40 @@ export async function authorDependencies({
     if (!candidate) {
       (development ? devDependencies : dependencies)[name] = version(name);
       const types = `@types/${name.startsWith("@") ? name.slice(1).replace("/", "__") : name}`;
-      if (Object.hasOwn(manifest.devDependencies ?? {}, types))
+      if (Object.hasOwn(manifest.devDependencies ?? {}, types)) {
         devDependencies[types] = version(types);
+      }
       visited.add(name);
       return;
     }
-    if (visiting.has(name))
+    if (visiting.has(name)) {
       throw new Error(`author package dependency cycle: ${name}`);
+    }
     visiting.add(name);
     for (const [dependency, spec] of Object.entries(
       candidate.manifest.dependencies ?? {},
     )) {
-      if (candidates.has(dependency) || spec.startsWith("https://"))
+      if (candidates.has(dependency) || spec.startsWith("https://")) {
         select(dependency, development);
-      else version(dependency);
+      } else {
+        version(dependency);
+      }
     }
-    for (const peer of Object.keys(candidate.manifest.peerDependencies ?? {}))
-      if (!candidate.manifest.peerDependenciesMeta?.[peer]?.optional)
+    for (const peer of Object.keys(candidate.manifest.peerDependencies ?? {})) {
+      if (!candidate.manifest.peerDependenciesMeta?.[peer]?.optional) {
         select(peer, development);
+      }
+    }
     visiting.delete(name);
     visited.add(name);
     selected.push({ ...candidate, development });
   }
-  for (const name of [...roots.production].sort()) select(name, false);
-  for (const name of [...roots.tests].sort()) select(name, true);
+  for (const name of [...roots.production].sort()) {
+    select(name, false);
+  }
+  for (const name of [...roots.tests].sort()) {
+    select(name, true);
+  }
   return {
     dependencies,
     devDependencies,

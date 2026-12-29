@@ -79,8 +79,9 @@ export class RuntimeDrafts {
   recoveryRecord() {
     let { composer } = this.current;
     for (const [sessionId, { detachedDraft }] of this.current.pendingInputDeliveries) {
-      if (detachedDraft)
+      if (detachedDraft) {
         composer = composer.recoverDraft(sessionId, detachedDraft, newAttachmentId) ?? composer;
+      }
     }
     return {
       stored:
@@ -98,7 +99,9 @@ export class RuntimeDrafts {
       ...this.current,
       ...(typeof change === "function" ? change(this.current) : change),
     };
-    for (const authoring of authored) next.persistenceState = this.author(authoring, next);
+    for (const authoring of authored) {
+      next.persistenceState = this.author(authoring, next);
+    }
     this.current = next;
     this.present(this);
     void this.flush();
@@ -126,8 +129,9 @@ export class RuntimeDrafts {
       );
     }
     const { persistenceState } = this.current;
-    if (persistenceState.status === "failed" && persistenceState.operation === "read")
+    if (persistenceState.status === "failed" && persistenceState.operation === "read") {
       return { status: "recovery-required", cause: persistenceState.cause };
+    }
     // A new object renders the notice again, which reads the drafts it offers to copy.
     if (isHalted(persistenceState)) return { ...persistenceState };
     return isSaved && this.hydration === "loaded" ? { status: "pending" } : next.persistenceState;
@@ -163,9 +167,11 @@ export class RuntimeDrafts {
     );
     if (!composer) return "retired";
     if (draftId) {
-      if (acknowledge && this.runtimeStore !== null)
+      if (acknowledge && this.runtimeStore !== null) {
         this.transfers.set(draftId, { sessionId, acknowledge });
-      else this.delivered.add(draftId);
+      } else {
+        this.delivered.add(draftId);
+      }
     }
     this.publish({ composer }, { sessionId, text: "replaced" });
     if (this.runtimeStore === null) acknowledge?.();
@@ -174,15 +180,17 @@ export class RuntimeDrafts {
 
   /** Reads the saved drafts the first time these are shown. A failed read waits for the reader. */
   load() {
-    if (this.hydration === "unread" && this.current.persistenceState.status === "saved")
+    if (this.hydration === "unread" && this.current.persistenceState.status === "saved") {
       void this.hydrate();
+    }
   }
 
   retry() {
     const { persistenceState } = this.current;
     if (persistenceState.status !== "failed") return;
-    if (persistenceState.operation === "read") void this.hydrate();
-    else {
+    if (persistenceState.operation === "read") {
+      void this.hydrate();
+    } else {
       this.report({ status: "pending", retrying: true });
       void this.flush();
     }
@@ -200,8 +208,9 @@ export class RuntimeDrafts {
       this.writing ||
       !this.dirty.size ||
       isHalted(this.current.persistenceState)
-    )
+    ) {
       return;
+    }
     this.writing = true;
     const batch = new Map(this.dirty);
     try {
@@ -209,8 +218,9 @@ export class RuntimeDrafts {
       // this commit and journal cleanup cannot insert the same draft twice.
       const transfers = [...this.transfers].filter(([, item]) => batch.has(item.sessionId));
       const delivered = new Map<string, string[]>();
-      for (const [id, { sessionId }] of transfers)
+      for (const [id, { sessionId }] of transfers) {
         delivered.set(sessionId, [...(delivered.get(sessionId) ?? []), id]);
+      }
       await this.database.write(this.runtimeStore, batch, delivered);
       for (const [id, { acknowledge }] of transfers) {
         this.delivered.add(id);
@@ -218,8 +228,9 @@ export class RuntimeDrafts {
         acknowledge();
         this.transfers.delete(id);
       }
-      for (const [session, draft] of batch)
+      for (const [session, draft] of batch) {
         if (this.dirty.get(session) === draft) this.dirty.delete(session);
+      }
       this.report(this.dirty.size ? { status: "pending" } : SAVED);
     } catch (cause) {
       this.report({ status: "failed", operation: "save", cause });

@@ -77,21 +77,23 @@ function installationInvocation(context: CallContext): Invocation | undefined {
 
 function capturedCaller(context: CallContext): Invocation {
   const invocation = installationInvocation(context);
-  if (!invocation || invocation.origin === InvocationOrigin.Automatic)
+  if (!invocation || invocation.origin === InvocationOrigin.Automatic) {
     throw refusal(
       "invocation_required",
       "computer control requires a captured model or human caller",
     );
+  }
   return invocation;
 }
 
 function humanCaller(context: CallContext): Invocation {
   const invocation = installationInvocation(context);
-  if (!invocation || invocation.origin !== InvocationOrigin.Human)
+  if (!invocation || invocation.origin !== InvocationOrigin.Human) {
     throw refusal(
       "human_required",
       "computer control requires the original human caller",
     );
+  }
   return invocation;
 }
 
@@ -131,7 +133,9 @@ export class Control {
   };
 
   #changed(): void {
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 
   snapshot(): Snapshot {
@@ -168,11 +172,12 @@ export class Control {
     try {
       for (;;) {
         signal.throwIfAborted();
-        if (!dirty)
+        if (!dirty) {
           await new Promise<void>((done) => {
             resolve = done;
             if (dirty || signal.aborted) done();
           });
+        }
         signal.throwIfAborted();
         resolve = undefined;
         dirty = false;
@@ -186,20 +191,23 @@ export class Control {
 
   #current(id?: string): Resource {
     this.#signal.throwIfAborted();
-    if (this.#closing)
+    if (this.#closing) {
       throw refusal("computer_closed", "computer backend is closing");
+    }
     const resource = this.#resource;
-    if (!resource)
+    if (!resource) {
       throw refusal(
         "session_required",
         "open a computer-control session from the human console first",
       );
+    }
     if (id !== undefined) resource.session.assertCurrent(id);
     if (
       resource.session.expired(Date.now()) &&
       !resource.lifetime.signal.aborted
-    )
+    ) {
       this.#retire(resource, "expired");
+    }
     return resource;
   }
 
@@ -211,11 +219,12 @@ export class Control {
       !session.surfaceDigest ||
       !["ready", "executing"].includes(session.state) ||
       resource.lifetime.signal.aborted
-    )
+    ) {
       throw refusal(
         "computer_unavailable",
         "computer engine has no current usable surface",
       );
+    }
     return {
       sessionId: session.id,
       workerId: session.workerId,
@@ -253,22 +262,25 @@ export class Control {
     return this.#command(context, async (admit) => {
       humanCaller(context);
       this.#signal.throwIfAborted();
-      if (this.#closing)
+      if (this.#closing) {
         throw refusal("computer_closed", "computer backend is closing");
+      }
       const config = this.#config;
-      if (!config)
+      if (!config) {
         throw refusal(
           "engine_unconfigured",
           "select an installed CUA application on the Runtime host first",
         );
+      }
       if (
         this.#resource &&
         this.#resource.session.snapshot().state !== "closed"
-      )
+      ) {
         throw refusal(
           "session_active",
           "close the current computer-control session before opening another",
         );
+      }
       const now = Date.now();
       const session = new Session(
         randomUUID(),
@@ -299,8 +311,9 @@ export class Control {
             onElicitation: (params, call) =>
               this.#permission(resource, params, call.signal),
             onRetired: (cause) => {
-              if (resource.engine && !resource.disposal)
+              if (resource.engine && !resource.disposal) {
                 reportFailure("the control engine stopped", cause);
+              }
               this.#retire(resource, resource.engine ? "engine" : "startup");
             },
           }),
@@ -310,8 +323,11 @@ export class Control {
         resource.engine = await resource.opening;
         lifetime.signal.throwIfAborted();
         const surface = resource.engine.surface();
-        if (Buffer.byteLength(canonicalJSON(surface)) > LIMITS.maxSurfaceBytes)
+        if (
+          Buffer.byteLength(canonicalJSON(surface)) > LIMITS.maxSurfaceBytes
+        ) {
           throw new Error("computer: engine surface exceeds its bound");
+        }
         resource.inputs = new Map(
           surface.tools.map((tool) => [
             tool.name,
@@ -325,11 +341,12 @@ export class Control {
       } catch (cause) {
         this.#retire(resource, "startup");
         await resource.disposal;
-        if (session.snapshot().reason !== "startup")
+        if (session.snapshot().reason !== "startup") {
           throw refusal(
             "engine_unavailable",
             "computer control ended before its engine was ready",
           );
+        }
         const failure =
           cause instanceof EngineStartupFailure
             ? cause
@@ -357,8 +374,9 @@ export class Control {
           if (
             !(cause instanceof EngineStartupFailure) ||
             cause.cleanup !== "closed"
-          )
+          ) {
             throw cause;
+          }
         }
         await engine?.close();
         await resource.work?.catch(() => {});
@@ -421,13 +439,15 @@ export class Control {
       resource.permission ||
       signal.aborted ||
       resource.lifetime.signal.aborted
-    )
+    ) {
       return { action: "cancel" };
+    }
     const requestJSON = canonicalJSON(params);
     const request = new PermissionRequest(requestJSON);
     // Whoever drives Flame's own window can answer its permission requests.
-    if (request.native?.app.toLowerCase() === "com.tangerg.flame")
+    if (request.native?.app.toLowerCase() === "com.tangerg.flame") {
       return { action: "decline" };
+    }
     const lifetime = AbortSignal.any([signal, resource.lifetime.signal]);
     const pending = Promise.withResolvers<ElicitResult>();
     const approval: PendingPermission = {
@@ -463,11 +483,12 @@ export class Control {
         !pending ||
         pending.snapshot.id !== input.requestId ||
         resource.lifetime.signal.aborted
-      )
+      ) {
         throw refusal(
           "permission_retired",
           "computer permission request is no longer pending",
         );
+      }
       let response: ElicitResult;
       try {
         response = pending.request.reply(input.responseJSON);
@@ -489,11 +510,13 @@ export class Control {
   ): Promise<EngineResult> {
     const resource = this.#current(input.sessionId);
     const { engine, inputs } = resource;
-    if (!engine || !inputs || resource.lifetime.signal.aborted)
+    if (!engine || !inputs || resource.lifetime.signal.aborted) {
       throw refusal("computer_unavailable", "computer engine is not available");
+    }
     const { id, input: recorded } = originalCommand(context);
-    if (recorded.length > LIMITS.maxInputBytes)
+    if (recorded.length > LIMITS.maxInputBytes) {
       throw refusal("invalid_arguments", "computer arguments are too large");
+    }
     let args: Record<string, unknown>;
     try {
       const exact =
@@ -542,19 +565,24 @@ export class Control {
     resource.work = work;
     try {
       const result = await work;
-      if (result.cleanup === "unconfirmed") this.#retire(resource, "cleanup");
-      else
+      if (result.cleanup === "unconfirmed") {
+        this.#retire(resource, "cleanup");
+      } else {
         resource.session.complete(
           id,
           input.tool === "js_reset" && !result.result.isError
             ? randomUUID()
             : undefined,
         );
+      }
       return result;
     } catch (cause) {
       // An operation that never reached the engine left it as it was.
-      if (dispatched) this.#retire(resource, "engine");
-      else resource.session.complete(id);
+      if (dispatched) {
+        this.#retire(resource, "engine");
+      } else {
+        resource.session.complete(id);
+      }
       throw cause;
     } finally {
       context.signal.removeEventListener("abort", canceled);

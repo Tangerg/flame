@@ -95,7 +95,9 @@ export function SessionTransfers({ context, locale }: PluginComponentProps) {
     );
     return () => {
       stopImport();
-      for (const stop of stops) stop();
+      for (const stop of stops) {
+        stop();
+      }
     };
   }, [context, importSession, t]);
   return (

@@ -41,8 +41,9 @@ function reading(
   signed?: boolean,
 ) {
   const content = readingText(value, locale, signed);
-  if (!content?.trim())
+  if (!content?.trim()) {
     return { text: "—", element: <MissingValue label={missing} /> };
+  }
   const suffix = unit ? (unit === "%" || unit === "°" ? unit : " " + unit) : "";
   return {
     text: content + suffix,
@@ -108,8 +109,9 @@ export const readings = {
   sentence: ({ props, context }) => {
     const { t, locale } = useDisplay();
     const parts = props.parts.map((value) => readingText(value, locale));
-    if (parts.includes(undefined))
+    if (parts.includes(undefined)) {
       return <MissingValue label={t("data.missing")} />;
+    }
     const source = context.componentModel.properties.parts;
     return (
       <div style={resultLayout}>

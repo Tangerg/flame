@@ -49,8 +49,11 @@ function joinedRuns(fragments: MatchRect[]): MatchRect[] {
       last?.top === fragment.top &&
       last.bottom === fragment.bottom &&
       fragment.left <= last.right;
-    if (continues) last.right = Math.max(last.right, fragment.right);
-    else joined.push(fragment);
+    if (continues) {
+      last.right = Math.max(last.right, fragment.right);
+    } else {
+      joined.push(fragment);
+    }
   }
   return joined;
 }
@@ -65,8 +68,9 @@ function outlinePath(
     { x: right, y: bottom },
     { x: left, y: bottom },
   ].map((point) => toDiagram.transformPoint(point));
-  if (!corners.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y)))
+  if (!corners.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))) {
     return undefined;
+  }
   return `M ${corners.map(({ x, y }) => `${x} ${y}`).join(" L ")} Z`;
 }
 
@@ -159,8 +163,9 @@ export class SearchHighlights {
     this.#styleCode(ranges);
 
     const inactive = ranges.filter((_, index) => index !== activeIndex);
-    if (inactive.length > 0)
+    if (inactive.length > 0) {
       CSS.highlights.set(this.#all, new Highlight(...inactive));
+    }
     if (active) CSS.highlights.set(this.#active, new Highlight(active));
   }
 

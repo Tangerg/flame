@@ -28,15 +28,17 @@ function within(path: string, directory: string): boolean {
 }
 
 async function privateDirectory(path: string): Promise<void> {
-  if (!isAbsolute(path) || (await realpath(path)) !== path)
+  if (!isAbsolute(path) || (await realpath(path)) !== path) {
     throw new Error("computer: sandbox directory must be canonical");
+  }
   const info = await lstat(path);
   if (
     !info.isDirectory() ||
     info.uid !== process.geteuid!() ||
     (info.mode & 0o022) !== 0
-  )
+  ) {
     throw new Error("computer: sandbox directory must be private");
+  }
 }
 
 export async function prepareSandbox(
@@ -47,30 +49,34 @@ export async function prepareSandbox(
   sandbox: ReturnType<typeof sandboxState>;
 }> {
   signal.throwIfAborted();
-  if (process.platform !== "linux" && process.platform !== "darwin")
+  if (process.platform !== "linux" && process.platform !== "darwin") {
     throw new Error("computer: native sandbox requires a supported host");
+  }
   await privateDirectory(options.controlDirectory);
   await privateDirectory(options.workdir);
-  if (within(options.controlDirectory, options.workdir))
+  if (within(options.controlDirectory, options.workdir)) {
     throw new Error("computer: control files cannot be writable by the kernel");
+  }
   for (const path of [
     options.runtime,
     options.node,
     options.codex,
     options.packageRoot,
   ]) {
-    if (!isAbsolute(path) || (await realpath(path)) !== path)
+    if (!isAbsolute(path) || (await realpath(path)) !== path) {
       throw new Error(
         "computer: sandbox executable selection is not canonical",
       );
+    }
   }
   if (
     !within(options.node, options.runtime) ||
     [options.runtime, options.codex, options.packageRoot].some((path) =>
       within(path, options.workdir),
     )
-  )
+  ) {
     throw new Error("computer: sandbox Node is outside the selected runtime");
+  }
   const tempDirectory = join(options.controlDirectory, "tmp");
   try {
     await mkdir(tempDirectory, { mode: 0o700 });
@@ -114,10 +120,14 @@ export async function prepareSandbox(
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const writeLauncher = async (path: string, name: string): Promise<void> => {
     const script = join(guardDirectory, name);
-    if ((await realpath(script)) !== script || !(await lstat(script)).isFile())
+    if (
+      (await realpath(script)) !== script ||
+      !(await lstat(script)).isFile()
+    ) {
       throw new Error(
         "computer: native sandbox launcher resource is unavailable",
       );
+    }
     await writeFile(
       path,
       `#!/bin/sh\nexec ${quote(options.node)} ${quote(script)} "$@"\n`,
@@ -126,8 +136,9 @@ export async function prepareSandbox(
   };
   await writeLauncher(launcher, "kernel-node.mjs");
   const sandboxLauncher = join(options.controlDirectory, "sandbox");
-  if (process.platform === "linux")
+  if (process.platform === "linux") {
     await writeLauncher(sandboxLauncher, "linux-sandbox.mjs");
+  }
   const allowlist = new Set(
     (options.environment.NODE_REPL_UNTRUSTED_ENV_ALLOWLIST ?? "")
       .split(",")

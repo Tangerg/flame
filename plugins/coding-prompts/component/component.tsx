@@ -26,7 +26,9 @@ export function CodingPrompts({ context, locale }: PluginComponentProps) {
       }),
     );
     return () => {
-      for (const unregister of registrations) unregister();
+      for (const unregister of registrations) {
+        unregister();
+      }
     };
   }, [registerComposerSlashHint, t]);
   return null;

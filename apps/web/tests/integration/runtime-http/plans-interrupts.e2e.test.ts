@@ -305,8 +305,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       });
       expect(delivery.origin).toBe("steer");
       expect(delivery.resolvedAt).toBeTruthy();
-      if (delivery.disposition === "notApplied") expect(delivery.reason).toBeTruthy();
-      else expect(delivery.disposition).toBe("applied");
+      if (delivery.disposition === "notApplied") {
+        expect(delivery.reason).toBeTruthy();
+      } else {
+        expect(delivery.disposition).toBe("applied");
+      }
       expect(
         (await client.requests.list({ ...sessionKey(started), rootRunId: started.runId })).items,
       ).toEqual([]);

@@ -33,8 +33,11 @@ export function useCommandAction({
         .catch((error: unknown) => {
           if (wasRetired?.(error)) return;
           const message = rpcErrorText(error) ?? fallback;
-          if (onError) onError(message, error);
-          else messages.notify("error", message, source ? { source } : undefined);
+          if (onError) {
+            onError(message, error);
+          } else {
+            messages.notify("error", message, source ? { source } : undefined);
+          }
         })
         .finally(() => {
           inFlight.current = false;

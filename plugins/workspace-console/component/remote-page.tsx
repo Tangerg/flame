@@ -66,8 +66,9 @@ export function useRemoteInput({
       const owner = field.ownerDocument;
       if (owner.activeElement !== field) return;
       queueMicrotask(() => {
-        if (owner.activeElement === owner.body)
+        if (owner.activeElement === owner.body) {
           handoffFocus(owner.body, keyboard.current);
+        }
       });
     };
   }, []);
@@ -171,8 +172,9 @@ export function useRemoteInput({
         isImeKey(event.nativeEvent) ||
         event.key === "Process" ||
         event.key === "Dead"
-      )
+      ) {
         return;
+      }
       if (
         (event.shiftKey && event.key === "Escape") ||
         ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "l")
@@ -185,8 +187,9 @@ export function useRemoteInput({
         event.metaKey ||
         event.ctrlKey ||
         ["Meta", "Control", "Alt", "Shift"].includes(event.key)
-      )
+      ) {
         return;
+      }
       event.preventDefault();
       send({
         type: "key",
@@ -238,8 +241,9 @@ export function RemotePage({
         autoComplete="off"
         spellCheck={false}
         onCompositionEnd={(event) => {
-          if (event.data)
+          if (event.data) {
             send({ type: "text", data: event.data, document: page.document });
+          }
           event.currentTarget.value = "";
         }}
       />

@@ -106,8 +106,9 @@ export function EmbeddingDialog({
             version,
             model: { provider: source.id, model: name },
           })
-        )
+        ) {
           onDone();
+        }
       }}
     >
       <FormField

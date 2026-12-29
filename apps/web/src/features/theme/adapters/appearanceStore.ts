@@ -59,8 +59,9 @@ export function createAppearanceStore(storage: () => Storage) {
         setCustomTheme: (requested) => {
           const colors = themeColors.parse(requested);
           const current = get();
-          if (current.theme !== CUSTOM_THEME || !previewCustomTheme(colors, current).readable)
+          if (current.theme !== CUSTOM_THEME || !previewCustomTheme(colors, current).readable) {
             return false;
+          }
           set({ customTheme: colors });
           return true;
         },

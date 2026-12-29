@@ -73,8 +73,9 @@ export async function openComponentRealm(
         typeof configuration !== "object" ||
         !("componentId" in configuration) ||
         typeof configuration.componentId !== "string"
-      )
+      ) {
         throw new Error("Missing planned component identity");
+      }
       configurations.push(configuration);
       const loader = delegate(`plan.${executionId}`);
       try {

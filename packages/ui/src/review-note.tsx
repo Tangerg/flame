@@ -263,8 +263,11 @@ export function ReviewNoteEditor({
           event.stopPropagation();
           if (!closes && !saves) return;
           event.preventDefault();
-          if (closes) onCancel();
-          else save();
+          if (closes) {
+            onCancel();
+          } else {
+            save();
+          }
         }}
         {...stylex.props(styles.editor)}
       >

@@ -113,11 +113,12 @@ function followCatalogs(deps: WorkspaceEventSubscription, generation: RuntimeCon
           }
           if (target.length && !opening && !lifetime.aborted) void observe(target);
         }
-        if (reads.length)
+        if (reads.length) {
           receive({
             topics: ["workspace"],
             workspaceIds: reads.map((read) => read.workspaceId),
           });
+        }
         for await (const event of events) {
           if (lifetime.aborted) return;
           if (reads.length) streamFailures = 0;

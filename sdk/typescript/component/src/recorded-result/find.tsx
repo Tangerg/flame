@@ -68,8 +68,9 @@ export function FindField({
           event.key !== "Escape" ||
           event.defaultPrevented ||
           isImeKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         onClose();
       }}

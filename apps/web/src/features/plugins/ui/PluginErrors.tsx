@@ -32,7 +32,9 @@ export function PluginErrors({
           variant="tertiary"
           size="sm"
           onClick={() => {
-            for (const plugin of new Set(errors.map(({ plugin }) => plugin))) clearFor(plugin);
+            for (const plugin of new Set(errors.map(({ plugin }) => plugin))) {
+              clearFor(plugin);
+            }
           }}
         >
           {t("plugins.errors.clear")}

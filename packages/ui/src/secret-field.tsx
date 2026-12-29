@@ -75,8 +75,9 @@ export function SecretField({
     <div
       data-slot="secret-field"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget))
+        if (!event.currentTarget.contains(event.relatedTarget)) {
           setRevealed(false);
+        }
       }}
       onKeyDown={(event) => {
         if (
@@ -103,8 +104,9 @@ export function SecretField({
         autoCapitalize="none"
         spellCheck={false}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && isImeKey(event.nativeEvent))
+          if (event.key === "Enter" && isImeKey(event.nativeEvent)) {
             event.preventDefault();
+          }
         }}
         {...stylex.props(vocab.mono, available && styles.withAction)}
       />
@@ -120,8 +122,9 @@ export function SecretField({
           }}
           onClick={(event) => {
             const button = event.currentTarget;
-            if (button.ownerDocument.activeElement !== button)
+            if (button.ownerDocument.activeElement !== button) {
               field.current?.focus({ preventScroll: true });
+            }
             setRevealed(!revealed);
           }}
           {...stylex.props(styles.action)}

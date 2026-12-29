@@ -73,13 +73,18 @@ export class InteractionController {
       once: true,
     });
     const release = context.interaction?.subscribe((resolution) => {
-      if (resolution) this.#publish(submissionOutcome(resolution));
-      else this.#project();
+      if (resolution) {
+        this.#publish(submissionOutcome(resolution));
+      } else {
+        this.#project();
+      }
     });
-    if (release)
+    if (release) {
       this.#signal.addEventListener("abort", release, { once: true });
-    if (ids.size) void this.#initialize(ids);
-    else {
+    }
+    if (ids.size) {
+      void this.#initialize(ids);
+    } else {
       this.#operations = new Map();
       this.#publish({ status: "idle" });
     }
@@ -158,7 +163,9 @@ export class InteractionController {
       }
     }
     this.#view = view;
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   };
 
   dispose() {
@@ -199,8 +206,9 @@ export class InteractionController {
   #commands(): { id: string; command: PluginCommand }[] {
     if (!this.#commandIntents.size) return [];
     return this.#context.runtime.plugins.commands().flatMap((command) => {
-      for (const [id, intent] of this.#commandIntents)
+      for (const [id, intent] of this.#commandIntents) {
         if (command.matchesIntent(intent)) return [{ id, command }];
+      }
       return [];
     });
   }
@@ -213,26 +221,31 @@ export class InteractionController {
   }: ActionPayload): Promise<void> {
     if (this.blocked) return;
     await this.#guard(async () => {
-      if (surfaceId !== this.#surface.id)
+      if (surfaceId !== this.#surface.id) {
         throw new Error("genui: action belongs to another surface");
+      }
       validateContentCapacity(context);
       // Snapshot the input before confirmation without stripping Frame's exact numbers.
       const input = captureJSONInput(context);
-      if (!isJSONObject(input))
+      if (!isJSONObject(input)) {
         throw new Error("genui: an action requires a context object");
+      }
       if (name !== FOLLOWUP) return this.#operation(name, input);
-      if (!this.#context.interaction?.source.blockId)
+      if (!this.#context.interaction?.source.blockId) {
         throw new Error(
           "genui: original conversation interaction is unavailable",
         );
-      if (typeof message !== "string" || !message.trim())
+      }
+      if (typeof message !== "string" || !message.trim()) {
         return { status: "invalid", reason: "emptyMessage" };
+      }
       const payloadJSON = stringifyJSON(input);
       if (
         new TextEncoder().encode(message + payloadJSON).byteLength >
         limits.followupBytes
-      )
+      ) {
         return { status: "invalid", reason: "messageTooLarge" };
+      }
       // The model's button label need not describe the actual message or
       // its bound data. Submit exactly the snapshot the reader reviewed.
       await this.#review({ message, input });
@@ -258,12 +271,16 @@ export class InteractionController {
       if (
         this.#foreground.status === "running" ||
         this.#foreground.status === "checking"
-      )
+      ) {
         this.#publish(outcome);
+      }
     } catch (error) {
       if (this.#signal.aborted) return;
-      if (error instanceof CanceledReview) this.#publish({ status: "idle" });
-      else this.#publish({ status: "failed", error });
+      if (error instanceof CanceledReview) {
+        this.#publish({ status: "idle" });
+      } else {
+        this.#publish({ status: "failed", error });
+      }
     }
   }
 
@@ -274,8 +291,9 @@ export class InteractionController {
     if (!recovery) return;
     await this.#guard(async () => {
       const input = this.#context.interaction?.pending();
-      if (input?.status === "unknown" && input.idempotencyKey === key)
+      if (input?.status === "unknown" && input.idempotencyKey === key) {
         return submissionOutcome(await input.recover());
+      }
       const original = this.#commands().find(
         ({ command }) => command.idempotencyKey === key,
       );
@@ -292,8 +310,9 @@ export class InteractionController {
   async #intent(id: string): Promise<string> {
     const { message, interaction } = this.#context;
     const blockId = interaction?.source.blockId;
-    if (!message?.runId || !blockId)
+    if (!message?.runId || !blockId) {
       throw new Error("genui: an action requires its original block");
+    }
     const identity = stringifyJSON([
       "flame.genui",
       message.sessionId,
@@ -349,8 +368,9 @@ export class InteractionController {
     const streaming = method.delivery === "stream";
     if (method.kind === "command") {
       const intent = this.#commandIntents.get(id);
-      if (intent === undefined)
+      if (intent === undefined) {
         throw new Error("genui: the captured command intent is unavailable");
+      }
       await this.#review({ binding: route, input });
       if (this.#commands().length) return { status: "idle" };
       const { operation, ...binding } = route;
@@ -378,13 +398,14 @@ export class InteractionController {
     }
     return this.#observeOperation(id, (consume) =>
       this.#context.track(async () => {
-        if (streaming)
+        if (streaming) {
           return this.#context.runtime.plugins.queryStream(
             { ...route, input },
             consume,
             (value) => value,
             signal,
           );
+        }
         const reply = await this.#context.runtime.plugins.call(
           { ...route, input },
           { signal },

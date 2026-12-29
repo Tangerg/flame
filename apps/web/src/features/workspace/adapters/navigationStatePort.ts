@@ -129,8 +129,9 @@ export function createWorkspaceNavigation(
     if (shown && !folder) state.rememberFileReader(shown);
     const dockOpen = location.dock !== null;
     // A view over the whole workspace says nothing about the Dock beside the conversation.
-    if ((dockOpen || location.view === null) && state.dockOpen !== dockOpen)
+    if ((dockOpen || location.view === null) && state.dockOpen !== dockOpen) {
       useContextDockStore.setState({ dockOpen });
+    }
     if (!location.dock) return;
     // Another full-pane view owns the URL target even when it uses the same reader.
     state.adoptDockLocation(
@@ -146,13 +147,15 @@ export function createWorkspaceNavigation(
   }
 
   const stopNavigation = navigation.subscribe((next, previous) => {
-    if (next.session !== previous.session || next.view !== previous.view)
+    if (next.session !== previous.session || next.view !== previous.view) {
       panels.closeCompactSidebar();
+    }
     // Session observers can replace the location while this notification is being delivered.
     if (sameLocation(next, navigation.get())) rememberWorkspaceLocation(next);
     const id = next.view ?? next.dock;
-    if (id && next.target !== null && next.target !== shownTarget(id, previous))
+    if (id && next.target !== null && next.target !== shownTarget(id, previous)) {
       revealTarget(id, next.target);
+    }
   });
 
   function bindSessions(
@@ -178,9 +181,11 @@ export function createWorkspaceNavigation(
       const location = navigation.get();
       const remembered = state.activateSessionScope(activeSessionId);
       // A link names the view it wants. Otherwise the Session comes back with the Dock it had.
-      if (location.view === null && location.dock === null && remembered !== null)
+      if (location.view === null && location.dock === null && remembered !== null) {
         navigation.go({ dock: remembered, ...dockAddress(remembered) }, { replace: true });
-      else rememberWorkspaceLocation(location);
+      } else {
+        rememberWorkspaceLocation(location);
+      }
     };
     const stops = [
       sessions.subscribeLifecycle(present),
@@ -188,7 +193,9 @@ export function createWorkspaceNavigation(
     ];
     present(sessions.getLifecycleSnapshot());
     return () => {
-      for (const stop of stops) stop();
+      for (const stop of stops) {
+        stop();
+      }
     };
   }
 
@@ -352,8 +359,11 @@ export function createWorkspaceNavigation(
   function closeDockView(id: string): void {
     const next = useContextDockStore.getState().closeDockTab(id);
     if (navigation.get().dock !== id) return;
-    if (next !== null) showDockView(next, "in-place");
-    else collapseDock();
+    if (next !== null) {
+      showDockView(next, "in-place");
+    } else {
+      collapseDock();
+    }
   }
 
   function fillWithDock(fill: boolean): void {
@@ -387,8 +397,9 @@ export function createWorkspaceNavigation(
       if (viewId && fileViewer) {
         const reader = state.fileReaders.get(viewId);
         const folderId = mainViewId === "file" ? folderVisitId(target) : undefined;
-        if (folderId || (reader && !reader.pinned))
+        if (folderId || (reader && !reader.pinned)) {
           state.setFileViewer(viewId, fileViewer, folderId);
+        }
       }
       if (dockViewId) state.adoptDockLocation(dockViewId);
       const replacesDock = dockViewId !== null || inspection.viewId === WORKSPACE_DOCK_LAUNCHER;
@@ -417,8 +428,9 @@ export function createWorkspaceNavigation(
     },
     remember: (change, folderId) => useContextDockStore.getState().remember(change, folderId),
     openFolder(browserId, { workspaceId, cwd }, projectId, origin) {
-      if (!isFileBrowser(lookupExtensionByKey(WORKSPACE_VIEW, browserId)) || !cwd.trim())
+      if (!isFileBrowser(lookupExtensionByKey(WORKSPACE_VIEW, browserId)) || !cwd.trim()) {
         return false;
+      }
       const id = newFolderVisitId();
       // The route identifies a local visit. Only the folder picker can bind it to a directory.
       useContextDockStore.getState().setFolderVisit({ id, browserId, workspaceId, cwd, projectId });
@@ -455,8 +467,9 @@ export function createWorkspaceNavigation(
       if (href.length <= installedViewProtocol.maximumLength) return href;
     },
     selectDockView: (id) => {
-      if (useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id))
+      if (useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id)) {
         showDockView(id, "in-place");
+      }
     },
     addDockView: (id) => showDockView(id, "in-place"),
     fillWithDock,
@@ -487,8 +500,9 @@ export function createWorkspaceNavigation(
           location.view === null &&
           location.dock === id &&
           useContextDockStore.getState().readingDockViewId === id
-        )
+        ) {
           collapseDock();
+        }
         return;
       }
       const visit = settingsVisits.at(location);
@@ -500,8 +514,9 @@ export function createWorkspaceNavigation(
       if (
         id === WORKSPACE_DOCK_LAUNCHER &&
         useContextDockStore.getState().inspection?.viewId === id
-      )
+      ) {
         useContextDockStore.setState({ inspection: null });
+      }
       selectChat();
     },
     activeViewId: () => navigation.get().view,

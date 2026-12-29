@@ -64,7 +64,7 @@ export function TextEditorField({
     inputRef,
   );
   const control = { ref, autoFocus, disabled, readOnly, value };
-  if (font === "mono")
+  if (font === "mono") {
     return (
       <CodeField
         {...control}
@@ -74,6 +74,7 @@ export function TextEditorField({
         styles={[styles.editor, styles.literal]}
       />
     );
+  }
   return (
     <FormField label={label} error={error}>
       <TextArea

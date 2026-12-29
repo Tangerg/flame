@@ -61,7 +61,9 @@ describe("Runtime managed credentials", () => {
     const restart = async (entries: typeof grants, updated: string[] = []) => {
       await fixture.stopRuntimeProcess();
       await writeFile(config, JSON.stringify(entries), { mode: 0o600 });
-      for (const name of updated) await fixture.rebuildPackage(name);
+      for (const name of updated) {
+        await fixture.rebuildPackage(name);
+      }
       await fixture.startRuntimeProcess();
     };
     await restart(grants);

@@ -21,8 +21,9 @@ export function shownFolderVisit(
     (view !== "file" &&
       view !== current?.browserId &&
       !isFileBrowser(lookupExtensionByKey(WORKSPACE_VIEW, view)))
-  )
+  ) {
     return null;
+  }
   return current?.id === target ? current : "expired";
 }
 

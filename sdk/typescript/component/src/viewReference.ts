@@ -35,8 +35,9 @@ export function readReferenceSource(text: string) {
     !text.startsWith(sourcePrefix) ||
     end === -1 ||
     end - sourcePrefix.length > maximumSourceLength
-  )
+  ) {
     return;
+  }
   const link = URL.parse(text.slice(sourcePrefix.length, end));
   if (link) return { link, text: text.slice(end + 1) };
 }
@@ -55,8 +56,9 @@ export function readViewSource(
     !link.password &&
     !link.hash &&
     link.href.length <= installedViewProtocol.maximumLength
-  )
+  ) {
     return readViewTarget(link.searchParams);
+  }
 }
 
 export function readInstalledViewReference(
@@ -71,8 +73,9 @@ export function readInstalledViewReference(
     link.password ||
     link.pathname ||
     link.hash
-  )
+  ) {
     return;
+  }
   return readViewTarget(link.searchParams);
 }
 
@@ -87,6 +90,7 @@ function readViewTarget(
     target &&
     source !== "" &&
     address.size === (source ? 3 : 2)
-  )
+  ) {
     return source ? { view, target, source } : { view, target };
+  }
 }

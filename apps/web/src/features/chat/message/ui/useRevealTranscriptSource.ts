@@ -53,18 +53,21 @@ export function useRevealTranscriptSource({
     const settle = (shown: boolean) => {
       if (attempt.signal.aborted) return;
       setReveal((current) => (current === request ? null : current));
-      if (!shown)
+      if (!shown) {
         messages.notify(
           "info",
           t(result ? "agent.runOutcome.sourceUnavailable" : "reference.sourceUnavailable"),
         );
+      }
     };
     if (rowKey) {
       const shown = quote
         ? revealTranscriptSource(list, rowKey, quote.source, attempt.signal, quote.text)
         : revealTranscriptRunResult(list, rowKey, attempt.signal);
       void shown.then(settle, () => settle(false));
-    } else settle(false);
+    } else {
+      settle(false);
+    }
     return () => attempt.abort();
   }, [visible, request, quote, result, setReveal, list, rowKey, cursor, status, load, messages, t]);
 

@@ -31,8 +31,9 @@ function roleChoices(
   for (const { id, profile } of providers.value.filter(canEmbed)) {
     const model = profile?.defaultEmbeddingModel;
     if (model) choices.push({ provider: id, model, name: model });
-    if (chosen?.provider === id && chosen.model !== model)
+    if (chosen?.provider === id && chosen.model !== model) {
       choices.push({ ...chosen, name: chosen.model });
+    }
   }
   return choices;
 }
@@ -71,19 +72,22 @@ export function RoleRow({
   const isListed = choices.some((choice) => modelKey(choice) === saved);
 
   function message() {
-    if (!chosen)
+    if (!chosen) {
       return {
         hint:
           role === "embedding" && !onCustom && t("providers.embedding.none"),
       };
+    }
     const { provider } = chosen;
     const source = providers.value?.find(({ id }) => id === provider);
-    if (!source?.enabled || !source.configured)
+    if (!source?.enabled || !source.configured) {
       return { error: t("providers.role.off") };
-    if (role === "embedding")
+    }
+    if (role === "embedding") {
       return canEmbed(source)
         ? {}
         : { error: t("providers.embedding.unavailable") };
+    }
     const isCatalogRead = !models.value?.failures.some(
       (failed) => failed.provider === provider,
     );

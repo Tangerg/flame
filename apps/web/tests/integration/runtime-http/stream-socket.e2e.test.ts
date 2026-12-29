@@ -64,12 +64,13 @@ describe("Go Runtime ↔ WebSocket ↔ TypeScript SDK: a window's streams", () =
 
       const endings = Promise.allSettled(
         staying.map(async ({ events }) => {
-          while (!(await events.next()).done);
+          while (!(await events.next()).done) {}
         }),
       );
       await fixture.stopRuntimeProcess();
-      for (const ending of await within(endings, "the streams ending with the Runtime"))
+      for (const ending of await within(endings, "the streams ending with the Runtime")) {
         expect(ending).toMatchObject({ reason: expect.any(RpcStreamError) });
+      }
     } finally {
       await Promise.all([...panels, stranger].map((client) => client.close()));
       streams.close();

@@ -3,8 +3,9 @@ import { dirname, extname, join } from "node:path";
 
 async function existingDirectory(destination) {
   try {
-    if (!(await lstat(destination)).isDirectory())
+    if (!(await lstat(destination)).isDirectory()) {
       throw new Error(`replacement requires a directory at ${destination}`);
+    }
     return true;
   } catch (error) {
     if (error.code === "ENOENT") return false;
@@ -23,10 +24,11 @@ export async function publishDirectory(
   try {
     const candidate = join(staging, `candidate${extname(destination)}`);
     await prepare(candidate);
-    if (!(await lstat(candidate)).isDirectory())
+    if (!(await lstat(candidate)).isDirectory()) {
       throw new Error(
         `prepared publication requires a directory at ${candidate}`,
       );
+    }
     const previous = (await admitReplacement(destination))
       ? join(staging, "previous")
       : undefined;

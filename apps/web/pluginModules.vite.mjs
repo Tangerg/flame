@@ -68,12 +68,14 @@ export function pluginModules() {
               const missing = (namedExports.get(module) ?? []).filter(
                 (name) => !chunk.exports.includes(name),
               );
-              if (defaultModules.has(module) && !chunk.exports.includes("default"))
+              if (defaultModules.has(module) && !chunk.exports.includes("default")) {
                 missing.push("default");
-              if (missing.length)
+              }
+              if (missing.length) {
                 throw new Error(
                   `shared plugin module ${module} omits exports: ${missing.join(", ")}`,
                 );
+              }
               return [module, `${config.base}${chunk.fileName}`];
             }
             return [module, `/@id/__x00__${prefix}${module}`];

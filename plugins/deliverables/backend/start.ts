@@ -43,8 +43,9 @@ const projectScoped: ReadonlySet<string> = new Set([
 ]);
 
 function runProject(context: CallContext): { project?: string } {
-  if (!context.execution)
+  if (!context.execution) {
     throw new Error("deliverables: a Tool call requires its execution");
+  }
   const { project } = context.execution;
   return project ? { project } : {};
 }
@@ -81,11 +82,12 @@ backend.onSetup(({ lifetime }, handlers) => {
     const failures = results.flatMap((result) =>
       result.status === "rejected" ? [result.reason] : [],
     );
-    if (failures.length)
+    if (failures.length) {
       throw new AggregateError(
         failures,
         "deliverables: process shutdown is unconfirmed",
       );
+    }
   }, "document workers");
   const application = new Application(archive, engine, formats);
   registerOperations(handlers, contract, application);
@@ -115,8 +117,9 @@ function registerOperations(
     );
     if (audience === "host") continue;
     const tool = tools[operation];
-    if (!tool)
+    if (!tool) {
       throw new Error(`deliverables: model method ${operation} has no Tool`);
+    }
     const model = modelInput(tool.input);
     const tooling = {
       name: tool.name,
@@ -128,7 +131,7 @@ function registerOperations(
       ...model.decode(value),
       ...(projectScoped.has(operation) ? runProject(context) : {}),
     });
-    if (method.descriptor.kind === "query")
+    if (method.descriptor.kind === "query") {
       handlers.queryTool(tooling, async (context, value) => {
         const { retained, model } = await queryProjection(
           application,
@@ -138,13 +141,14 @@ function registerOperations(
         );
         return toolResult(retained, model);
       });
-    else
+    } else {
       handlers.commandTool(tooling, {
         execute: (context, value) =>
           application.command(context, operation, decode(context, value)),
         result: (value) =>
           toolResult(value, commandProjection(operation, value)),
       });
+    }
   }
   const page = modelInput(viewPage.input);
   handlers.queryTool(

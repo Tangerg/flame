@@ -64,16 +64,18 @@ function UnfinishedHistory({ sessionId }: { sessionId: string }) {
   }, [agent, sessionId]);
   const pending = useSyncExternalStore(read.subscribe, read.snapshot);
   const unfinished = "error" in pending ? [] : [...pending];
-  if (recovering && !unfinished.some(({ key }) => key === recovering.key))
+  if (recovering && !unfinished.some(({ key }) => key === recovering.key)) {
     unfinished.unshift(recovering);
+  }
   // A message handed back counts as unfinished until the draft that took it is saved.
   const lasting = useHeld(unfinished.length > 0, WORTH_SAYING_MS);
-  if ("error" in pending)
+  if ("error" in pending) {
     return (
       <NoticeTray.Item>
         {rpcErrorText(pending.error) ?? t("session.unfinished.unreadable")}
       </NoticeTray.Item>
     );
+  }
 
   const recover = async (operation: UnfinishedOperation) => {
     setRecovering(operation);
@@ -84,10 +86,14 @@ function UnfinishedHistory({ sessionId }: { sessionId: string }) {
       if (userInput) {
         const edited = openingItemId && composer.messageDrafts.discard(openingItemId);
         const input = edited ? withSavedContents(edited.toInput(), userInput) : userInput;
-        if (!deliver(input, draftId, acknowledge))
+        if (!deliver(input, draftId, acknowledge)) {
           messages.notify("info", t("session.unfinished.draftKept"));
-        else if (agent.getActiveSessionId() === sessionId) composer.focus();
-      } else if (!forkedId) messages.notify("info", t("session.regenerate.noInput"));
+        } else if (agent.getActiveSessionId() === sessionId) {
+          composer.focus();
+        }
+      } else if (!forkedId) {
+        messages.notify("info", t("session.regenerate.noInput"));
+      }
     } catch (error) {
       messages.notify("error", rpcErrorText(error) ?? t("session.unfinished.failed"));
     } finally {

@@ -58,13 +58,15 @@ export function questionOf(
   { cwd, agent, t }: { cwd: string; agent: string; t: Translate },
 ) {
   // Each change is headed by its file.
-  if (changes.length > 1)
+  if (changes.length > 1) {
     return t("ask.editFiles", { agent, count: changes.length });
+  }
   const [change] = changes;
-  if (change)
+  if (change) {
     return t(change.before === undefined ? "ask.createFile" : "ask.editFile", {
       agent,
     });
+  }
   if (tool?.kind === "execute") return t("ask.execute", { agent });
   const file = tool && filesNamed(tool, cwd, t);
   switch (tool?.kind) {

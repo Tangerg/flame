@@ -91,8 +91,9 @@ export function useWorkbenchSearch(open: boolean, query: string) {
       const outcome = await agent.openExistingAgentSession(id, request.signal);
       if (outcome === "missing") warn(t("workbenchSearch.sessionUnavailable"));
     } catch (error) {
-      if (!request.signal.aborted)
+      if (!request.signal.aborted) {
         warn(t("workbenchSearch.sessionUnavailable"), failureMessage(error));
+      }
     } finally {
       unsubscribe();
     }
@@ -103,8 +104,11 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   };
   const openFile = async (path: string, origin?: HTMLElement) => {
     try {
-      if (await currentFolder()) openWorkspaceFile(workspace, path, undefined, origin);
-      else warn(t("workbenchSearch.scopeChanged"));
+      if (await currentFolder()) {
+        openWorkspaceFile(workspace, path, undefined, origin);
+      } else {
+        warn(t("workbenchSearch.scopeChanged"));
+      }
     } catch (error) {
       warn(t("workbenchSearch.scopeChanged"), failureMessage(error));
     }

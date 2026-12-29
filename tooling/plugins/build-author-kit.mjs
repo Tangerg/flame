@@ -42,10 +42,12 @@ const { values } = parseArgs({
 });
 const { output, plugin, offline } = values,
   modulePath = values["module-path"];
-if (!plugin || !/^[a-z][a-z0-9-]*$/.test(plugin))
+if (!plugin || !/^[a-z][a-z0-9-]*$/.test(plugin)) {
   throw new Error("a source plugin name is required");
-if (!output || !isAbsolute(output))
+}
+if (!output || !isAbsolute(output)) {
   throw new Error("--output must be an absolute new directory");
+}
 const source = join(root, "plugins", plugin);
 await validateDestination(source, output);
 const exists = async (path) => {
@@ -75,12 +77,14 @@ try {
       modulePath
         .split("/")
         .some((part) => part === "." || part === ".." || part === ""))
-  )
+  ) {
     throw new Error(
       "native backends require --module-path in the author's namespace",
     );
-  if (!native && modulePath !== undefined)
+  }
+  if (!native && modulePath !== undefined) {
     throw new Error("--module-path is available for native backend exports");
+  }
   const artifacts = await moduleArtifacts({
     revision,
     offline,
@@ -96,8 +100,9 @@ try {
   async function rewrite(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
-      if (entry.isDirectory()) await rewrite(path);
-      else if (entry.name.endsWith(".go")) {
+      if (entry.isDirectory()) {
+        await rewrite(path);
+      } else if (entry.name.endsWith(".go")) {
         let text = await readFile(path, "utf8");
         text = text.replaceAll(
           `github.com/Tangerg/flame/plugins/${plugin}/`,
@@ -110,18 +115,20 @@ try {
             return `go tool ${tool}`;
           },
         );
-        if (/go run github\.com\/Tangerg\/flame\//.test(text))
+        if (/go run github\.com\/Tangerg\/flame\//.test(text)) {
           throw new Error(
             `author source retains an unsupported Flame command: ${path}`,
           );
+        }
         await writeFile(path, text);
       }
     }
   }
   if (native) {
     await rewrite(join(output, "backend"));
-    if (await exists(join(output, "internal")))
+    if (await exists(join(output, "internal"))) {
       await rewrite(join(output, "internal"));
+    }
     await prepareGoKit({
       repository: root,
       output,
@@ -220,8 +227,9 @@ try {
       manifest,
       development,
     } of packages) {
-      if (manifest.scripts?.build)
+      if (manifest.scripts?.build) {
         run("npm", ["run", "build"], packageDirectory, process.env, true);
+      }
       const artifact = await packConsumerDependency(packageDirectory, output);
       (development ? devDependencies : dependencies)[manifest.name] =
         artifact.resolved;
@@ -239,8 +247,9 @@ try {
       "@types/node",
       "rolldown",
       ...(hasTests ? ["vitest"] : []),
-    ])
+    ]) {
       devDependencies[name] = version(name);
+    }
     scripts = {
       ...(managed ? { generate: "node generate.mjs" } : {}),
       typecheck:
@@ -301,13 +310,15 @@ try {
       output,
     );
     const author = await realpath(output);
-    for (const name of Object.keys(dependencies))
+    for (const name of Object.keys(dependencies)) {
       if (
         !(await realpath(join(output, "node_modules", name))).startsWith(
           author + sep,
         )
-      )
+      ) {
         throw new Error(`author dependency escapes its own project: ${name}`);
+      }
+    }
     run("npm", ["run", "typecheck"], output);
     if (managed) run("npm", ["run", "generate"], output);
     if (hasTests) {

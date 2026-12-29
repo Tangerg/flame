@@ -36,13 +36,17 @@ export function createNotificationCentre(
             address.length === 2 &&
             address[0] === endpoint() &&
             typeof address[1] === "string"
-          )
+          ) {
             open(address[1]);
+          }
         })
         .then(
           (stop) => {
-            if (stopped) stop();
-            else stopHost = stop;
+            if (stopped) {
+              stop();
+            } else {
+              stopHost = stop;
+            }
           },
           (error: unknown) => {
             if (!stopped) registrationFailed(error);

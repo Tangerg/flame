@@ -6,10 +6,12 @@ export function readingTextPresentation(
   if (
     element.classList.contains("sr-only") ||
     element.hasAttribute("data-reading-preview")
-  )
+  ) {
     return "assistive";
-  if (element.matches('[data-slot="button"]:not([aria-expanded])'))
+  }
+  if (element.matches('[data-slot="button"]:not([aria-expanded])')) {
     return "action";
+  }
 }
 
 const codeContent = Symbol();
@@ -39,14 +41,16 @@ function codeHighlightStyles(
       }
     }
     for (const root of styled) {
-      if (!next.has(root))
+      if (!next.has(root)) {
         root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
           (style) => style !== sheet,
         );
+      }
     }
     for (const root of next) {
-      if (!root.adoptedStyleSheets.includes(sheet))
+      if (!root.adoptedStyleSheets.includes(sheet)) {
         root.adoptedStyleSheets.push(sheet);
+      }
     }
     styled = next;
   };
@@ -57,8 +61,11 @@ export function presentCodeContent(
   content: Element | null,
 ): void {
   const reader = host as CodeHost;
-  if (content) reader[codeContent] = content;
-  else delete reader[codeContent];
+  if (content) {
+    reader[codeContent] = content;
+  } else {
+    delete reader[codeContent];
+  }
   // A renderer can replace token nodes inside the same content element.
   host.dispatchEvent(new Event(codeContentChanged, { bubbles: true }));
 }
@@ -69,8 +76,9 @@ export function presentedCodeIn(scope: HTMLElement) {
       codeHighlightStyles(scope, rules),
     linesAt(element: Element): readonly Element[] | undefined {
       const content = (element as CodeHost)[codeContent];
-      if (content && scope.contains(element))
+      if (content && scope.contains(element)) {
         return presentedReaderLines(content);
+      }
     },
     subscribe(changed: () => void): () => void {
       const controller = new AbortController();

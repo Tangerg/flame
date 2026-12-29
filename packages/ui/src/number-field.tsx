@@ -200,8 +200,9 @@ function parseQuantity(text: string, decimal: string, places: number) {
     fraction === undefined
       ? !/\d/.test(whole)
       : !/^\d+$/.test(fraction) || fraction.length > places
-  )
+  ) {
     return null;
+  }
   const value = Number(source.replace(decimal, "."));
   return Number.isSafeInteger(Math.round(value * 10 ** places)) ? value : null;
 }
@@ -291,12 +292,16 @@ function useQuantityInput(
         !draft ||
         !undoable ||
         isImeKey(event.nativeEvent)
-      )
+      ) {
         return;
+      }
       event.preventDefault();
       event.stopPropagation();
-      if (live) discard();
-      else replace(draft.before);
+      if (live) {
+        discard();
+      } else {
+        replace(draft.before);
+      }
     },
   };
   return { input, invalid, discard };

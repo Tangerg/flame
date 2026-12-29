@@ -83,11 +83,12 @@ export async function readDays(
   const last = calendarDay(new Date(report.observedAt));
   const days: UsageDay[] = [];
   // Day keys step in UTC, where every day has 24 hours.
-  if (first)
+  if (first) {
     for (let at = Date.parse(first); at <= Date.parse(last); at += 86_400_000) {
       const day = new Date(at).toISOString().slice(0, 10);
       days.push({ day, bucket: recorded.get(day) });
     }
+  }
   return { totals: report.totals, days };
 }
 export type Days = Awaited<ReturnType<typeof readDays>>;

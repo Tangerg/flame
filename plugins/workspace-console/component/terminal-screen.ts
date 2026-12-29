@@ -14,8 +14,11 @@ export function screenText(
     const line = buffer.getLine(index);
     if (!line) continue;
     const value = line.translateToString(true);
-    if (line.isWrapped && lines.length) lines[lines.length - 1] += value;
-    else lines.push(value);
+    if (line.isWrapped && lines.length) {
+      lines[lines.length - 1] += value;
+    } else {
+      lines.push(value);
+    }
   }
   return lines.join("\n").trimEnd();
 }
@@ -53,8 +56,11 @@ function workspacePath(root: string, cwd: string, file: string) {
     "/",
   )) {
     if (!part || part === ".") continue;
-    if (part === "..") parts.pop();
-    else parts.push(part);
+    if (part === "..") {
+      parts.pop();
+    } else {
+      parts.push(part);
+    }
   }
   const path = "/" + parts.join("/");
   const prefix = root.replace(/\/+$/u, "") + "/";
@@ -93,8 +99,9 @@ function integrate(
       const url = new URL(data);
       if (url.protocol === "file:") change(decodeURIComponent(url.pathname));
     } catch (error) {
-      if (!(error instanceof TypeError || error instanceof URIError))
+      if (!(error instanceof TypeError || error instanceof URIError)) {
         throw error;
+      }
     }
     return true;
   });
@@ -124,7 +131,7 @@ function integrate(
         Math.max(0, current.line),
         buffer.baseY + buffer.cursorY + (buffer.cursorX ? 1 : 0),
       );
-      if (text)
+      if (text) {
         onCompleted({
           directory: prompts.get(current) ?? cwd,
           status: Number(argument),
@@ -132,6 +139,7 @@ function integrate(
           clipped: current.isDisposed,
           text,
         });
+      }
       current = undefined;
     }
     return true;
@@ -163,8 +171,9 @@ function integrate(
             !context.workspaceFiles ||
             !Number.isSafeInteger(number) ||
             number <= 0
-          )
+          ) {
             continue;
+          }
           activate = () =>
             context.workspaceFiles?.open(
               relative,
@@ -211,7 +220,9 @@ function integrate(
     osc7.dispose();
     osc133.dispose();
     osc633.dispose();
-    for (const mark of prompts.keys()) mark.dispose();
+    for (const mark of prompts.keys()) {
+      mark.dispose();
+    }
   };
 }
 

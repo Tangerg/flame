@@ -58,8 +58,13 @@ export function useActiveTranscript(): Transcript {
     );
     const shown = held?.transcript;
     const last = shown?.rows.at(-1)?.message;
-    if (shown && last && rows.some(({ message }) => messageRowKey(message) === messageRowKey(last)))
+    if (
+      shown &&
+      last &&
+      rows.some(({ message }) => messageRowKey(message) === messageRowKey(last))
+    ) {
       setResumed({ historyId, readingId: shown.readingId });
+    }
   }
   return held?.transcript ?? { rows, historyId, hasEarlier, readingId };
 }

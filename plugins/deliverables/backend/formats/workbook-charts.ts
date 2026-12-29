@@ -45,10 +45,12 @@ function workbookChartXML(
   if (
     dimension.start.column !== dimension.end.column &&
     dimension.start.row !== dimension.end.row
-  )
+  ) {
     throw new Error("chart categories must be a single row or column");
-  if (chart.type === "pie" && chart.series.length !== 1)
+  }
+  if (chart.type === "pie" && chart.series.length !== 1) {
     throw new Error("pie charts require exactly one series");
+  }
   const catPoints = categories
     .map((address, point) => {
       const value = cells.get(address);
@@ -65,10 +67,11 @@ function workbookChartXML(
         values.length !== categories.length ||
         (bounds.start.column !== bounds.end.column &&
           bounds.start.row !== bounds.end.row)
-      )
+      ) {
         throw new Error(
           "chart value ranges must be one-dimensional and match categories",
         );
+      }
       const points = values
         .map((address, point) => {
           const value = cells.get(address);
@@ -77,10 +80,11 @@ function workbookChartXML(
             value.type !== "formula" &&
             value.type !== "blank" &&
             value.type !== "number"
-          )
+          ) {
             throw new Error(
               "numeric chart series references a nonnumeric cell",
             );
+          }
           return value?.type === "number"
             ? `<c:pt idx="${point}"><c:v>${value.value}</c:v></c:pt>`
             : "";
@@ -135,8 +139,9 @@ export function addWorkbookCharts(
     const index = sheetIndex + 1;
     const part = `xl/worksheets/sheet${index}.xml`;
     const drawing = `xl/drawings/drawing${index}.xml`;
-    if (archive.parts.has(drawing))
+    if (archive.parts.has(drawing)) {
       throw new Error("fresh workbook unexpectedly contains a drawing");
+    }
     const sheetXML = archive.xml(part);
     const relationPart = `xl/worksheets/_rels/sheet${index}.xml.rels`;
     const drawingRelation = `<Relationship Id="${drawingID}" Type="${namespaces.officeRelationships}/drawing" Target="../drawings/drawing${index}.xml"/>`;
@@ -146,8 +151,9 @@ export function addWorkbookCharts(
         relationships.root.children.some(
           (node) => node.attributes.Id === drawingID,
         )
-      )
+      ) {
         throw new Error("duplicate worksheet drawing relationship");
+      }
       archive.setXML(
         relationPart,
         patchXML(relationships.source, [
@@ -158,11 +164,12 @@ export function addWorkbookCharts(
           },
         ]),
       );
-    } else
+    } else {
       archive.setXML(
         relationPart,
         `${declaration}<Relationships xmlns="${namespaces.relationships}">${drawingRelation}</Relationships>`,
       );
+    }
     const drawingNode = `<drawing xmlns:r="${namespaces.officeRelationships}" r:id="${drawingID}"/>`;
     const before = sheetXML.root.children.find((node) =>
       [

@@ -73,7 +73,7 @@ export function ImageNotice({
       </span>
     </>
   );
-  if (href)
+  if (href) {
     return (
       <a
         href={href}
@@ -90,6 +90,7 @@ export function ImageNotice({
         {copy}
       </a>
     );
+  }
   return (
     <span
       role="img"

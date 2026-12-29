@@ -15,7 +15,7 @@ export function SearchFailure({
   onRetry(): void;
   t: Translate;
 }) {
-  if (refusalCode(error) !== "embedding_space_changed")
+  if (refusalCode(error) !== "embedding_space_changed") {
     return (
       <Notice
         status="danger"
@@ -25,6 +25,7 @@ export function SearchFailure({
         {refusalText(error, t)}
       </Notice>
     );
+  }
   const isRunning = done !== undefined;
   return (
     <Notice

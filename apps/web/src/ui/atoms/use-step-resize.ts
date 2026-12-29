@@ -56,13 +56,17 @@ export function useStepResize(step: string): RefObject<HTMLDivElement | null> {
       // commit. Hold the old geometry until the first paint is available.
       frame = requestAnimationFrame(() => {
         const start = performance.now();
-        for (const animation of animations) animation.startTime = start;
+        for (const animation of animations) {
+          animation.startTime = start;
+        }
       });
     }
     return () => {
       observer.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
-      for (const animation of animations) animation.cancel();
+      for (const animation of animations) {
+        animation.cancel();
+      }
     };
   }, [step, appearance, scale]);
   return surface;

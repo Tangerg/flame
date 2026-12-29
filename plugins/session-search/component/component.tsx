@@ -119,15 +119,17 @@ function Sessions({
   const status = <SnapshotStatus snapshot={read} failed={t("failed")} t={t} />;
   const open = async (id: string, title: string) => {
     const refuse = (reason: string, missing?: string) => {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         onSearch(
           (current) =>
             current ?? { query, page, unopened: { title, reason, missing } },
         );
+      }
     };
     try {
-      if ((await openSession?.(id)) === "missing")
+      if ((await openSession?.(id)) === "missing") {
         refuse(t("common.sessionMissing"), id);
+      }
     } catch (error) {
       refuse(failureText(error, t));
     }

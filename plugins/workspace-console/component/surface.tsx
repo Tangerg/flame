@@ -69,8 +69,11 @@ export function useLaunchFocus(
     const target = input();
     if (!target) return;
     const doc = target.ownerDocument;
-    if (doc.activeElement === doc.body) handoffFocus(doc.body, target);
-    else if (launch?.current) handoffFocus(launch.current, target);
+    if (doc.activeElement === doc.body) {
+      handoffFocus(doc.body, target);
+    } else if (launch?.current) {
+      handoffFocus(launch.current, target);
+    }
   });
   useLayoutEffect(() => {
     if (ready) focusInput();

@@ -212,7 +212,7 @@ export function FilePreview({
   );
 
   const body = () => {
-    if (read.unsupported)
+    if (read.unsupported) {
       return (
         <EmptyState
           icon={iconGlyph(fileIconName(path))}
@@ -228,9 +228,11 @@ export function FilePreview({
           }
         />
       );
-    if (read.loading)
+    }
+    if (read.loading) {
       return <SkeletonList count={12} variant="label" label={t("common.loading")} />;
-    if (!file)
+    }
+    if (!file) {
       return (
         error != null && (
           <DataError
@@ -241,6 +243,7 @@ export function FilePreview({
           />
         )
       );
+    }
     if (!source) return <EmptyState icon={iconGlyph(fileIconName(path))} title={t("file.empty")} />;
     return (
       <div {...stylex.props(styles.reading)}>

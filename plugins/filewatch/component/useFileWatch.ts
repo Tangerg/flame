@@ -98,8 +98,9 @@ async function readSessionTitle(
 
 export function useFileWatch(context: WorkbenchContext, t: Translate) {
   const operations = useMemo(() => {
-    if (!context.binding)
+    if (!context.binding) {
       throw new Error("File watch requires its own contribution");
+    }
     const { installationId: reference } = context.binding;
     return bindOperations<MethodInputs, MethodOutputs>(
       context,
@@ -166,11 +167,11 @@ export function useFileWatch(context: WorkbenchContext, t: Translate) {
         error instanceof OperationFailure &&
         error.code === REVISION_CONFLICT
       ) {
-        if (task?.kind === "edit")
+        if (task?.kind === "edit") {
           await updateEditor().catch((cause) =>
             setProblem({ text: failureText(cause, t) }),
           );
-        else {
+        } else {
           setProblem({ text: t("conflict.rule"), conflict: true });
           reading.reload();
         }

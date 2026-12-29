@@ -67,7 +67,7 @@ function guidedContent(
   body: string,
   sheet: string,
 ): unknown {
-  if (format === "docx")
+  if (format === "docx") {
     return {
       title,
       pageNumbers: true,
@@ -79,7 +79,8 @@ function guidedContent(
           .map((text) => ({ type: "paragraph", runs: [{ text }] })),
       ],
     };
-  if (format === "xlsx")
+  }
+  if (format === "xlsx") {
     return {
       title,
       sheets: [
@@ -96,6 +97,7 @@ function guidedContent(
         },
       ],
     };
+  }
   const slides: PresentationContent["slides"] = slidePages(body).map(
     (source) => {
       const [heading = "", ...lines] = source.trim().split("\n");
@@ -167,8 +169,9 @@ export function CreateForm({
     if (
       !title.trim() ||
       (mode === "guided" && (empty || (format === "xlsx" && !sheet.trim())))
-    )
+    ) {
       return;
+    }
     const selection = state.selection;
     try {
       const content =
@@ -176,15 +179,17 @@ export function CreateForm({
           ? guidedContent(format, title, bodies[format], sheet)
           : projectNumbers(parseJSON(json));
       const parsed = creationSchemas[format].safeParse(content);
-      if (!parsed.success)
+      if (!parsed.success) {
         throw new Error(
           parsed.error.issues
             .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
             .join("\n"),
         );
+      }
       const contentJSON = JSON.stringify(parsed.data);
-      if (new TextEncoder().encode(contentJSON).length > LIMITS.inputBytes)
+      if (new TextEncoder().encode(contentJSON).length > LIMITS.inputBytes) {
         throw new Error(t("author.tooLarge"));
+      }
       await state.run(
         METHODS.create,
         {

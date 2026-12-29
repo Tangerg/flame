@@ -101,8 +101,11 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
       createdAt: item.createdAt,
     };
     messages.push(message);
-    if (phase === "commentary") openTurns.set(item.runId, message);
-    else openTurns.delete(item.runId);
+    if (phase === "commentary") {
+      openTurns.set(item.runId, message);
+    } else {
+      openTurns.delete(item.runId);
+    }
   }
   for (const item of snapshot.items) {
     const { body, runId, id: itemId } = item;
@@ -118,8 +121,9 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
           item.kind === "assistant" ? item : undefined,
         );
         if (item.kind === "user") {
-          if (!body.delivery || body.delivery.userItemId !== itemId)
+          if (!body.delivery || body.delivery.userItemId !== itemId) {
             throw new Error("missing user item delivery");
+          }
           messages.push(userMessage(body.delivery, blocks, runId));
           openTurns.delete(runId);
         } else {
@@ -129,8 +133,9 @@ export function projectAgentSessionSnapshot(snapshot: AgentSessionSnapshot): Age
       }
       case "tool": {
         const call = projectToolCall(item, body, (shellId) => commands.get(shellId));
-        if (call.command && call.outputPage?.shellId)
+        if (call.command && call.outputPage?.shellId) {
           commands.set(call.outputPage.shellId, call.command);
+        }
         toolCalls[itemId] = call;
         assistant(item, [{ kind: "tool", itemId }]);
         break;

@@ -60,8 +60,9 @@ function readCurrentTurn(
     navigation.readLayout(turnIds);
   if (viewportLength <= 0) return null;
   // The last turn may be visible below the reading line once the scroll position is clamped.
-  if (contentLength - scroll - viewportLength <= SCROLL_EDGE_TOLERANCE)
+  if (contentLength - scroll - viewportLength <= SCROLL_EDGE_TOLERANCE) {
     return positions.at(-1)?.id ?? null;
+  }
   if (scroll <= SCROLL_EDGE_TOLERANCE) return positions[0]?.id ?? null;
   const readingLine = scroll + Math.min(READING_INSET, viewportLength / 2);
   return (

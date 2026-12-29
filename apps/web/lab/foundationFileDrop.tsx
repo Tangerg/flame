@@ -58,9 +58,13 @@ export function FileDropExample({ locale, variant, observe }: LabExampleProps) {
     ...cue,
     onFiles(files) {
       setPreview(false);
-      if (refused) setError(copy.dropLocked);
-      else if (files.length !== 1) setError(copy.oneFileOnly);
-      else change(files[0]);
+      if (refused) {
+        setError(copy.dropLocked);
+      } else if (files.length !== 1) {
+        setError(copy.oneFileOnly);
+      } else {
+        change(files[0]);
+      }
     },
   });
   return (

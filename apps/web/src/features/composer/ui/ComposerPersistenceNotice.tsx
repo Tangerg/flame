@@ -22,8 +22,12 @@ export function ComposerPersistenceNotice() {
   const loadingLong = useHeld(loading, LOADING_WORTH_SAYING_MS);
 
   if (loading && !loadingLong) return null;
-  if (persistence.status === "saved" || (persistence.status === "pending" && !persistence.retrying))
+  if (
+    persistence.status === "saved" ||
+    (persistence.status === "pending" && !persistence.retrying)
+  ) {
     return null;
+  }
 
   const message =
     persistence.status === "loading"

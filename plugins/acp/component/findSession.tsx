@@ -125,8 +125,9 @@ export function FindSession({
     if (open.busy || !next.agentId || !next.cwd.trim()) return;
     setEdit(undefined);
     open.leave();
-    if (sameOrigin(next, asked)) void pager.refresh();
-    else {
+    if (sameOrigin(next, asked)) {
+      void pager.refresh();
+    } else {
       setNativeId("");
       onAsk(next);
     }
@@ -137,8 +138,9 @@ export function FindSession({
       next.agentId !== origin.agentId &&
       next.cwd === asked.cwd &&
       next.cwd.trim()
-    )
+    ) {
       return ask(next);
+    }
     open.leave();
     setEdit(sameOrigin(next, asked) ? undefined : next);
   }
@@ -156,8 +158,9 @@ export function FindSession({
   const checkId =
     refused === "session_unavailable" && capabilities?.list === false;
   let found: ReactNode;
-  if (edit || !page || isFolderRefused) found = null;
-  else if (error !== undefined)
+  if (edit || !page || isFolderRefused) {
+    found = null;
+  } else if (error !== undefined) {
     found = (
       <Notice
         status="danger"
@@ -171,11 +174,11 @@ export function FindSession({
         {refusalText(error, t, agent)}
       </Notice>
     );
-  else if (!value)
+  } else if (!value) {
     found = <SkeletonList label={t("talk.starting", { agent })} />;
-  else if (!canRestore)
+  } else if (!canRestore) {
     found = <EmptyState icon={Search} title={t("find.noRestore", { agent })} />;
-  else if (!capabilities?.list)
+  } else if (!capabilities?.list) {
     found = (
       <Form
         onSubmit={(event) => {
@@ -212,14 +215,14 @@ export function FindSession({
         </FormActions>
       </Form>
     );
-  else if (rows.length === 0)
+  } else if (rows.length === 0) {
     found = (
       <EmptyState
         icon={Search}
         title={t(cursors.length > 0 ? "find.noMore" : "find.none", { agent })}
       />
     );
-  else
+  } else {
     found = (
       <RecordGroup variant="list">
         {rows.map((session: NativeSession, index) => (
@@ -247,6 +250,7 @@ export function FindSession({
         ))}
       </RecordGroup>
     );
+  }
 
   return (
     <>

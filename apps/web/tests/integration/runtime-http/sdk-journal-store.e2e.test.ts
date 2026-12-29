@@ -153,7 +153,9 @@ describe("SDK mutation journal Runtime ownership", () => {
         await author.close();
         const [receipt] = committed;
         if (!receipt) throw new Error("Runtime did not save the original Memory");
-        for (const reply of committed) expect(reply).toEqual(receipt);
+        for (const reply of committed) {
+          expect(reply).toEqual(receipt);
+        }
         expect(storage.size).toBe(1);
 
         const second = await submit(replaced, replacementBinding, input);
@@ -165,8 +167,9 @@ describe("SDK mutation journal Runtime ownership", () => {
         const commands = reattached.plugins.commands();
         expect(commands).toHaveLength(1);
         const [command] = commands;
-        if (command?.state !== "recoverable")
+        if (command?.state !== "recoverable") {
           throw new Error("the original Memory receipt was lost");
+        }
         expect(command.idempotencyKey).toBe(receipt.key);
         await expect(command.recover((value) => value)).resolves.toEqual(receipt.output);
         expect(storage.size).toBe(0);
@@ -304,8 +307,9 @@ describe("SDK mutation journal Runtime ownership", () => {
       expect(resolutions).toEqual([
         { type: "resolved", idempotencyKey: firstKey, resolution: { type: "confirmed" } },
       ]);
-      if (!cleanupFailure)
+      if (!cleanupFailure) {
         throw new Error("confirmation did not report the journal cleanup failure");
+      }
       blockCleanup = false;
       cleanupFailure.retryCleanup();
       expect(cold.plugins.commands()).toEqual([]);

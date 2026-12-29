@@ -34,10 +34,12 @@ export function eventStreamFrameLimits({
   maximumEventStreamFrameCharacters: characters = MAXIMUM_FRAME_CHARACTERS,
   maximumEventStreamFrameBytes: bytes,
 }: EventStreamConfig): FrameLimits {
-  if (!Number.isSafeInteger(characters) || characters <= 0)
+  if (!Number.isSafeInteger(characters) || characters <= 0) {
     throw new RangeError("event-stream frame capacity must be a positive safe integer");
-  if (bytes !== undefined && (!Number.isSafeInteger(bytes) || bytes <= 0))
+  }
+  if (bytes !== undefined && (!Number.isSafeInteger(bytes) || bytes <= 0)) {
     throw new RangeError("event-stream byte capacity must be a positive safe integer");
+  }
   return { characters, bytes };
 }
 
@@ -61,12 +63,16 @@ function admitFrame(
   maximumBytes: number | undefined,
   requestId: string | undefined,
 ): RpcMessage {
-  if (maximumBytes !== undefined && new TextEncoder().encode(event.data).byteLength > maximumBytes)
+  if (
+    maximumBytes !== undefined &&
+    new TextEncoder().encode(event.data).byteLength > maximumBytes
+  ) {
     throw new RpcTransportError(
       "event-stream frame exceeds its byte capacity",
       undefined,
       requestId,
     );
+  }
   const invalid = (path: string, detail: string) =>
     protocolViolation("event-stream frame", path, detail, requestId);
   if (event.event !== sseMessageEvent) throw invalid("$.event", "must use the rpc event name");

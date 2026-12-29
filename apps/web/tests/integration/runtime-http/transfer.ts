@@ -57,8 +57,9 @@ async function exportFile(client: FlameClient, sessionId: string, format: "archi
     value.sessionId !== sessionId ||
     value.historyId !== card.session.historyId ||
     value.format !== format
-  )
+  ) {
     throw new Error("exported a different session, history or format");
+  }
   return new TextDecoder("utf-8", { fatal: true }).decode(await client.content.read(value.file));
 }
 export async function readArchive(client: FlameClient, sessionId: string) {
@@ -103,8 +104,9 @@ export async function restoreArchive(
   mode: "create" | "replace" = "replace",
 ) {
   const preview = await reviewRestore(client, workspaceId, archive, mode);
-  if (preview.blockedBy.length)
+  if (preview.blockedBy.length) {
     throw new Error("restore blocked by " + preview.blockedBy.join(", "));
+  }
   return client.history.restore(preview);
 }
 

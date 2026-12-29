@@ -179,8 +179,9 @@ function visualMode(approval: Policy) {
 const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedResponse>> = {
   "workspaces.resolve": (params) => {
     const { locator } = params as ResolveWorkspaceRequest;
-    if (locator.kind === "hostPath" && locator.path !== VISUAL_WORKSPACE_PATH)
+    if (locator.kind === "hostPath" && locator.path !== VISUAL_WORKSPACE_PATH) {
       throw new Error(`Visual Runtime has no recorded workspace "${locator.path}"`);
+    }
     return {
       id: VISUAL_WORKSPACE_ID,
       version: "visual_1",
@@ -245,8 +246,9 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "sessions.list": (params, { sessionCatalog, worktrees }) => {
     const { workspaceId } = (params ?? {}) as ListSessionsRequest;
     if (!workspaceId) return { items: sessionCatalog };
-    if (worktrees?.workspace(workspaceId)?.kind === "task")
+    if (worktrees?.workspace(workspaceId)?.kind === "task") {
       return worktrees.sessions(params as ListSessionsRequest);
+    }
     return { items: sessionCatalog.filter(({ session }) => session.workspaceId === workspaceId) };
   },
   "sessions.get": (params, { sessionCatalog, snapshot, approval }) => {
@@ -273,8 +275,9 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
           openRequests: snapshot.requests?.length ?? 0,
           hasFailedChild: false,
         } satisfies SessionCard));
-    if (!session)
+    if (!session) {
       throw new VisualRefusal("not_found", `Visual Runtime has no Session named "${id}"`);
+    }
     return {
       card: session,
       annotationCount: String(
@@ -389,8 +392,9 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
   "bindings.choose": (params, facts) => managedPlugins(facts).choose(params as ChooseRoleRequest),
   "bindings.resolve": (params, facts) => {
     const { kind, owner } = params as ResolveBindingsRequest;
-    if (kind !== "requirements" || !owner)
+    if (kind !== "requirements" || !owner) {
       throw new Error("Only recorded contribution requirements can be resolved.");
+    }
     if (
       !facts.plugins &&
       owner.installationId === VISUAL_RESEARCH_BINDING.installationId &&
@@ -398,7 +402,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
       owner.contributionId === VISUAL_RESEARCH_BINDING.contributionId &&
       owner.contractDigest === VISUAL_RESEARCH_BINDING.contractDigest &&
       owner.contract === VISUAL_RESEARCH_BINDING.contract
-    )
+    ) {
       return {
         ready: true,
         bindings: [],
@@ -411,6 +415,7 @@ const RECORDED_RESPONSES: Partial<Record<TransportRequest["method"], RecordedRes
           },
         ],
       } satisfies Resolved;
+    }
     return managedPlugins(facts).requirements(owner);
   },
   "rules.list": (_, { tools }) => tools.rules(),
@@ -519,8 +524,9 @@ export function createVisualRuntimeTransport(
           (topic.source?.installationId !== source?.installationId ||
             topic.source?.release !== source?.release ||
             topic.source?.contributionId !== source?.contributionId)
-        )
+        ) {
           continue;
+        }
         const params = {
           topic,
           at: new Date().toISOString(),
@@ -535,8 +541,9 @@ export function createVisualRuntimeTransport(
     ? new VisualWorktrees(() => publish("tasks"), configuration.worktrees)
     : undefined;
   let forkScenario = configuration.fork;
-  if (forkScenario && worktrees)
+  if (forkScenario && worktrees) {
     configuration.shell?.includeWorktrees(worktrees, forkScenario === "labels");
+  }
   let forkReview: HistoryPreview | undefined;
   let listedTrees = false;
   const fileWatch =
@@ -603,10 +610,12 @@ export function createVisualRuntimeTransport(
     ...(fileWatch ? [[VISUAL_FILE_WATCH_BINDING.installationId, fileWatch] as const] : []),
   ]);
   const answer = async (request: TransportRequest, signal?: AbortSignal): Promise<unknown> => {
-    if (feedback && request.method === "trajectory.list")
+    if (feedback && request.method === "trajectory.list") {
       return feedback.read(request.params as ListTrajectoryRequest);
-    if (feedback && request.method === "feedback.record")
+    }
+    if (feedback && request.method === "feedback.record") {
       return feedback.record(request.params as FeedbackRequest);
+    }
     if (
       configuration.interruptTrajectory &&
       request.method === "trajectory.list" &&
@@ -676,15 +685,17 @@ export function createVisualRuntimeTransport(
     if (configuration.shell && request.method === "sessions.update") {
       return configuration.shell.update(request.params as UpdateSessionRequest);
     }
-    if (request.method === "sessions.get")
+    if (request.method === "sessions.get") {
       configuration.shell?.beforeRead((request.params as GetSessionRequest).sessionId);
+    }
     if (request.method === "projects.list") return { items: [...projects.values()] };
     if (request.method === "projects.update") {
       const { projectId, version, ...changes } = request.params as UpdateProjectRequest;
       const project = projects.get(projectId);
       if (!project) throw new VisualRefusal("not_found", "Project not found", true);
-      if (project.version !== version)
+      if (project.version !== version) {
         throw new VisualRefusal("version_conflict", "The project changed since it was read.", true);
+      }
       const updated = {
         ...project,
         ...changes,
@@ -706,8 +717,9 @@ export function createVisualRuntimeTransport(
       if (!backend) throw new Error(`Visual plugin has no response for "${call.operation}"`);
       return { output: await backend.call(call) };
     }
-    if (inbox && request.method === "sessions.list")
+    if (inbox && request.method === "sessions.list") {
       return inbox.page(request.params as ListSessionsRequest);
+    }
     if (inbox && request.method === "requests.list") return inbox.requests();
     if (inbox && request.method === "runs.list") {
       const { rootRunId } = request.params as ListRunsRequest;
@@ -716,8 +728,9 @@ export function createVisualRuntimeTransport(
     }
     if (fileWatch && request.method === "runs.list") {
       const { sessionId } = request.params as ListRunsRequest;
-      if (sessionId === "session-deleted")
+      if (sessionId === "session-deleted") {
         throw new VisualRefusal("not_found", "session not found");
+      }
       return { items: fileWatch.runs(sessionId) };
     }
     return resultFor(

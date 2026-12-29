@@ -52,12 +52,14 @@ export function SessionPicker({
   );
   const open = async (id: string, title: string) => {
     const refuse = (reason: string) => {
-      if (!context.signal.aborted && search)
+      if (!context.signal.aborted && search) {
         onChange({ ...search, unopened: { title, reason } });
+      }
     };
     try {
-      if ((await context.openTaskSession?.(workspaceId, id)) === "missing")
+      if ((await context.openTaskSession?.(workspaceId, id)) === "missing") {
         refuse(t("common.sessionMissing"));
+      }
     } catch (error) {
       refuse(failureText(error, t));
     }
@@ -117,10 +119,11 @@ export function SessionPicker({
             next={!!page?.next}
             start={{ page: cursors.length, first: input }}
             onMove={(to) => {
-              if (to === "previous")
+              if (to === "previous") {
                 onChange({ query, cursors: cursors.slice(0, -1) });
-              else if (page?.next)
+              } else if (page?.next) {
                 onChange({ query, cursors: [...cursors, page.next] });
+              }
             }}
             t={t}
           />

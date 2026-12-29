@@ -16,8 +16,11 @@ export function submitPendingApproval(
     if (agent.answers.state(sessionId, request.id) !== "unsubmitted") continue;
     const actions = agent.approvalActions.find(request.id);
     if (!actions) return agent.answers.stage(request, { decision });
-    if (decision === "allow") actions.approve();
-    else actions.decline();
+    if (decision === "allow") {
+      actions.approve();
+    } else {
+      actions.decline();
+    }
     return true;
   }
   return found;

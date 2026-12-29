@@ -27,10 +27,11 @@ function childEnvironment(
     [application.modules, application.resources, config.packageRoot].some(
       (path) => path.includes(":"),
     )
-  )
+  ) {
     throw new InstallationError(
       "CUA dependency paths cannot contain the engine's path-list separator",
     );
+  }
   const environment: Record<string, string> = {
     ...config.environment,
     HOME: account.homedir,
@@ -60,20 +61,23 @@ function childEnvironment(
       },
     }),
   };
-  if (config.browser)
+  if (config.browser) {
     Object.assign(environment, {
       BROWSER_USE_AVAILABLE_BACKENDS: "chrome",
       BROWSER_USE_TINYSKY_ENABLED: "1",
       BROWSER_USE_CODEX_APP_BUILD_FLAVOR: "prod",
       BROWSER_USE_CODEX_APP_VERSION: application.version,
     });
-  if (config.audio)
+  }
+  if (config.audio) {
     Object.assign(environment, {
       SKY_ENABLE_AUDIO: "1",
       NODE_REPL_ENABLE_AUDIO: "1",
     });
-  if (application.native)
+  }
+  if (application.native) {
     environment.SKY_CUA_SERVICE_PATH = application.native.bundle;
+  }
   return environment;
 }
 
@@ -86,16 +90,18 @@ function assertDesktopSession(
     (!environment.DISPLAY ||
       !environment.DBUS_SESSION_BUS_ADDRESS ||
       environment.XDG_SESSION_TYPE === "wayland")
-  )
+  ) {
     throw new InstallationError(
       "Linux CUA requires an explicitly selected X11 desktop and D-Bus session",
     );
+  }
 }
 
 async function assertAccountState(codexHome: string): Promise<void> {
   try {
-    if (!(await stat(codexHome)).isDirectory())
+    if (!(await stat(codexHome)).isDirectory()) {
       throw new Error("engine account state is not a directory");
+    }
   } catch (cause) {
     throw new InstallationError(
       "initialize the selected CUA application for this account before opening computer control",
@@ -117,7 +123,7 @@ function engineLaunch(
     ownershipPath: join(config.data, "engine-ownership.json"),
     cwd: workdir,
   };
-  if (installation.native)
+  if (installation.native) {
     launch.native = {
       service: installation.native.service,
       client: installation.native.client,
@@ -130,6 +136,7 @@ function engineLaunch(
         ? { browserService: "@oai/browser-desktop/service" }
         : {}),
     };
+  }
   return launch;
 }
 
@@ -181,8 +188,9 @@ export class Cua {
         controlDirectory,
       );
       await assertAccountState(environment.CODEX_HOME!);
-      if (config.browser)
+      if (config.browser) {
         await validateBrowser(installation, environment, hooks.signal);
+      }
       const prepared = await prepareSandbox(
         {
           runtime: installation.runtime,
@@ -220,8 +228,9 @@ export class Cua {
       if (
         cause instanceof EngineStartupFailure &&
         cause.cleanup === "unconfirmed"
-      )
+      ) {
         throw cause;
+      }
       if (directory) await rm(directory, { recursive: true, force: true });
       if (cause instanceof EngineStartupFailure) throw cause;
       throw new EngineStartupFailure(

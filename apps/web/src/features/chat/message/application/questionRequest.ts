@@ -13,12 +13,13 @@ export interface PendingQuestionRequest {
 export function pendingQuestionRequest(
   rows: readonly TranscriptRow[],
 ): PendingQuestionRequest | null {
-  for (const { message, facts } of rows.toReversed())
+  for (const { message, facts } of rows.toReversed()) {
     for (const block of message.blocks.toReversed()) {
       if (block.kind !== "question") continue;
       const request = facts.awaiting.get(block.itemId);
       if (request?.kind === "question" || request?.kind === "planReview") return { block, request };
     }
+  }
   return null;
 }
 

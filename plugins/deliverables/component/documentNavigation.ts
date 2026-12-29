@@ -95,8 +95,9 @@ export class DocumentNavigation {
     if (this.signal.aborted) return;
     const current = this.#view.selection;
     if (!this.#view.link && value === selectionTarget(current)) {
-      if (current?.object || current?.render)
+      if (current?.object || current?.render) {
         this.#publish({ selection: { ...current } });
+      }
       return;
     }
     this.#retireLink();
@@ -112,20 +113,23 @@ export class DocumentNavigation {
     this.#pendingLink = request;
     const signal = AbortSignal.any([this.signal, request.signal]);
     try {
-      if (target.revision === undefined)
+      if (target.revision === undefined) {
         this.#publish({ ...this.#view, link: { status: "opening" } });
+      }
       const revision =
         target.revision ?? (await this.readHead(target.document, signal));
-      if (!signal.aborted)
+      if (!signal.aborted) {
         this.#select({
           id: target.document,
           revision,
           object: target.object,
           render: target.render,
         });
+      }
     } catch (error) {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         this.#publish({ ...this.#view, link: { status: "failed", error } });
+      }
     } finally {
       if (this.#pendingLink === request) this.#pendingLink = undefined;
     }
@@ -149,6 +153,8 @@ export class DocumentNavigation {
 
   #publish(view: NavigationSnapshot) {
     this.#view = view;
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

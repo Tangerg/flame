@@ -19,8 +19,9 @@ export function sandboxState({
       (path) => !isAbsolute(path) || /[\p{Cc}\p{Surrogate}]/u.test(path),
     ) ||
     new Set([workdir, resources, guardDirectory, launcherDirectory]).size !== 4
-  )
+  ) {
     throw new Error("computer: sandbox requires an absolute working directory");
+  }
   return {
     permissionProfile: {
       type: "managed" as const,

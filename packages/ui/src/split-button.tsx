@@ -35,10 +35,11 @@ export function SplitButton({
   ...props
 }: SplitButtonProps) {
   const id = useId();
-  if (!picker && Children.toArray(menu).length === 0)
+  if (!picker && Children.toArray(menu).length === 0) {
     return (
       <Button {...props} variant={variant} size={size} disabled={disabled} />
     );
+  }
   const buttons = (
     <ButtonGroup
       aria-labelledby={id}

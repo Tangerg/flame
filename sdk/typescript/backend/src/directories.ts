@@ -3,8 +3,9 @@ import wire from "./protocol.generated.json";
 
 function directory(variable: string): string {
   const path = process.env[variable];
-  if (!path || !isAbsolute(path))
+  if (!path || !isAbsolute(path)) {
     throw new Error(`plugin: ${variable} must name an absolute directory`);
+  }
   return path;
 }
 

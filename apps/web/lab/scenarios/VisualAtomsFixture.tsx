@@ -571,8 +571,9 @@ function VisualSynchronousCloseFixture() {
           <Popover
             open={open}
             onOpenChange={(next) => {
-              if (next) setOpen(true);
-              else {
+              if (next) {
+                setOpen(true);
+              } else {
                 flushSync(() => {
                   setOpen(false);
                   setCloses((count) => count + 1);

@@ -44,8 +44,9 @@ export async function readTools(
   const servers = new Map<string, Source>();
   const sourceOf = ({ identity }: Tool) => {
     if (identity.origin === "builtin") return undefined;
-    if (identity.origin === "plugin")
+    if (identity.origin === "plugin") {
       return installed.get(identity.installationId);
+    }
     const { server } = identity;
     const known = servers.get(server);
     if (known) return known;

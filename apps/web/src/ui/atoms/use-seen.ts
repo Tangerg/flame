@@ -18,8 +18,9 @@ export function useSeen(
         !isConcealed(element) &&
         document.visibilityState === "visible" &&
         document.hasFocus()
-      )
+      ) {
         seen();
+      }
     };
     const observer = new IntersectionObserver((entries) => {
       inView = entries.at(-1)?.isIntersecting ?? false;

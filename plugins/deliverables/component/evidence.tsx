@@ -72,7 +72,9 @@ export function assessmentChoices(
   for (const group of Map.groupBy(choices, ({ label }) => label).values()) {
     if (group.length < 2) continue;
     const codes = distinctIdPrefixes(group.map(({ value }) => value));
-    for (const choice of group) choice.label += " · " + codes.get(choice.value);
+    for (const choice of group) {
+      choice.label += " · " + codes.get(choice.value);
+    }
   }
   return choices;
 }
@@ -110,10 +112,11 @@ function useAssessment(
           value.id !== id ||
           value.revision !== revision ||
           value.sourceSha256 !== hash
-        )
+        ) {
           throw new Error(
             "deliverables: assessment differs from the captured revision",
           );
+        }
         setRead({ id, value, loading: false });
       })
       .catch((error: unknown) => {
@@ -256,8 +259,9 @@ export function useRenderSelection(
     key,
     selection: initial,
   });
-  if (view.key !== key || (!view.selection && initial))
+  if (view.key !== key || (!view.selection && initial)) {
     setView({ key, selection: initial });
+  }
   const setSelection = (selection: Preview) =>
     setView((current) => (current.key === key ? { key, selection } : current));
   return { key, renders, reviews, selection: view.selection, setSelection };

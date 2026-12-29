@@ -34,11 +34,12 @@ export class Office {
   private constructor(executable: string, program?: string) {
     this.executable = executable;
     this.#program = program;
-    if (program)
+    if (program) {
       this.identity = {
         name: "LibreOffice",
         version: `LibreOfficeKit ${release.coreVersion} (@deepseek-ai/libreoffice-kit ${release.version})`,
       };
+    }
   }
 
   static async load(
@@ -49,11 +50,12 @@ export class Office {
     if (process.platform !== "darwin") return new Office(executable);
     const target =
       release.targets[process.arch as keyof typeof release.targets];
-    if (!target)
+    if (!target) {
       throw refusal(
         "engine_unavailable",
         "The macOS Office toolchain is unavailable for this architecture.",
       );
+    }
     const root = dirname(dirname(executable));
     const program = join(root, release.programDirectory);
     try {
@@ -70,23 +72,28 @@ export class Office {
         (await realpath(root)) !== root ||
         (await realpath(program)) !== program ||
         !(await lstat(program)).isDirectory()
-      )
+      ) {
         throw new Error("invalid installation layout");
+      }
       const manifestPath = join(root, "prebuilds.json");
       const entry = await lstat(manifestPath);
-      if (!entry.isFile() || entry.isSymbolicLink())
+      if (!entry.isFile() || entry.isSymbolicLink()) {
         throw new Error("invalid release manifest");
+      }
       const manifest = await readFile(manifestPath, { signal });
       if (
         createHash("sha256").update(manifest).digest("hex") !==
         target.manifestSha256
-      )
+      ) {
         throw new Error("release manifest mismatch");
+      }
       const hash = createHash("sha256");
-      for await (const chunk of createReadStream(executable, { signal }))
+      for await (const chunk of createReadStream(executable, { signal })) {
         hash.update(chunk);
-      if (hash.digest("hex") !== target.executableSha256)
+      }
+      if (hash.digest("hex") !== target.executableSha256) {
         throw new Error("release executable mismatch");
+      }
     } catch {
       signal.throwIfAborted();
       throw refusal(
@@ -114,7 +121,7 @@ export class Office {
       },
     );
     const outputPath = join(directory.output, `source.${format}`);
-    if (this.#program)
+    if (this.#program) {
       return {
         outputPath,
         arguments: [
@@ -135,6 +142,7 @@ export class Office {
           format,
         ],
       };
+    }
     return {
       outputPath,
       arguments: [
@@ -162,8 +170,9 @@ export class Office {
         typeof response !== "object" ||
         !("ok" in response) ||
         response.ok !== true
-      )
+      ) {
         throw new Error("unsuccessful conversion response");
+      }
     } catch {
       throw refusal(
         "engine_output_invalid",

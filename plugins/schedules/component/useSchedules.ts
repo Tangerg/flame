@@ -84,7 +84,9 @@ export function useSchedules(
         { cursor, projectId },
         signal,
       );
-      for (const item of page.rows) items.set(item.id, item);
+      for (const item of page.rows) {
+        items.set(item.id, item);
+      }
       cursor = page.nextCursor;
     } while (cursor);
     return [...items.values()];
@@ -118,8 +120,9 @@ export function useSchedules(
     const code = error instanceof OperationFailure ? error.code : undefined;
     const field = code && REFUSED_FIELDS[code];
     if (field) return { text: t(`refused.${field}`), field };
-    if (code && REFUSED[code])
+    if (code && REFUSED[code]) {
       return { text: t(REFUSED[code]), conflict: code === REVISION_CONFLICT };
+    }
     const running = method === METHODS.runNow;
     return {
       title: t(running ? "run.failed" : "change.failed"),
@@ -162,13 +165,14 @@ export function useSchedules(
     while (
       !context.signal.aborted &&
       operations.originalCommand()?.state === "active"
-    )
+    ) {
       await new Promise<void>((resolve) => {
         const stop = operations.subscribeCommands(() => {
           stop();
           resolve();
         });
       });
+    }
   }
   async function send<Method extends Command>(
     method: Method,
@@ -179,8 +183,9 @@ export function useSchedules(
     setSent(about);
     setSaid(undefined);
     await turn();
-    if (!context.signal.aborted)
+    if (!context.signal.aborted) {
       await follow(about, operations.submit(method, input));
+    }
   }
 
   // A refusal stops speaking once its reader has moved on.
@@ -239,13 +244,15 @@ export function useSchedules(
       } else if (latest) {
         const { id, revision } = latest;
         const changes = changesTo(fieldsOf(latest), fields);
-        if (Object.keys(changes).length === 0) close();
-        else
+        if (Object.keys(changes).length === 0) {
+          close();
+        } else {
           void send(
             METHODS.update,
             { id, expectedRevision: revision, ...changes },
             { id, fromTask: true },
           );
+        }
       }
     },
     remove: ({ id, revision }: Schedule) =>

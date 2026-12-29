@@ -44,22 +44,25 @@ export function confirmationIssue(
 }
 
 function resultMessage(error: unknown, t: Translate, unconfirmed?: string) {
-  if (!(error instanceof MutationLookupError))
+  if (!(error instanceof MutationLookupError)) {
     return unconfirmed ?? t("common.commandUnknown");
+  }
   const record = error.evidence;
   if (!record) return t("common.checkFailed");
   if (record.state === "absent") return t("common.resultMissing");
   if (
     record.state === "expired" ||
     ("body" in record && record.body?.state === "expired")
-  )
+  ) {
     return t("common.resultExpired");
+  }
   if (
     record.state === "processing" ||
     record.state === "pending" ||
     ("outcome" in record && record.outcome === "pending")
-  )
+  ) {
     return t("common.stillWorking");
+  }
   return t("common.resultUnavailable");
 }
 
@@ -112,7 +115,7 @@ export function CommandStatus({
 }) {
   if (!command) return null;
   const { error, unanswered, checking, check } = command;
-  if (unanswered)
+  if (unanswered) {
     return (
       <ResultCheck
         error={error}
@@ -122,6 +125,7 @@ export function CommandStatus({
         finalFocus={finalFocus}
       />
     );
+  }
   if (error === undefined) return null;
   return <Notice status="danger">{explain(error, t)}</Notice>;
 }

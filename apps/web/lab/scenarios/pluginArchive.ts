@@ -95,8 +95,9 @@ const contracts = import.meta.glob<Contract>(
 const digestOf = (text: string) => {
   let hash = 0x811c9dc5;
   const words = Array.from({ length: 8 }, (_, index) => {
-    for (const letter of `${index}${text}`)
+    for (const letter of `${index}${text}`) {
       hash = Math.imul(hash ^ letter.codePointAt(0)!, 0x01000193) >>> 0;
+    }
     return hash.toString(16).padStart(8, "0");
   });
   return words.join("");
@@ -344,8 +345,9 @@ export class VisualPlugins {
 
   async list() {
     await this.#load();
-    if (this.state === "unread")
+    if (this.state === "unread") {
       throw new VisualRefusal("internal", "The recorded plugins could not be read.");
+    }
     return { items: [...this.#installations.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) };
   }
 
@@ -382,8 +384,9 @@ export class VisualPlugins {
 
   async catalog(): Promise<{ items: CatalogEntry[] }> {
     await this.#load();
-    if (this.state === "catalog-lost")
+    if (this.state === "catalog-lost") {
       throw new VisualRefusal("catalog_unavailable", "catalog community: connection refused");
+    }
     return {
       items: Array.from(this.#releases.values(), ({ summary }) => {
         const catalogId = summary.name in RELEASES ? COMMUNITY : DISTRIBUTION;
@@ -397,15 +400,17 @@ export class VisualPlugins {
   async install({ source, isolated = false }: InstallPluginRequest) {
     await this.#load();
     return this.#command("plugins", () => {
-      if (source.kind === "upload")
+      if (source.kind === "upload") {
         this.#keep(release(installationID(UPLOADED.name), UPLOADED, { backend: program("tool") }));
+      }
       const found = this.#sourced(source);
-      if (isolated && found.components.length + found.skills.length + found.inputs.length > 0)
+      if (isolated && found.components.length + found.skills.length + found.inputs.length > 0) {
         throw new VisualRefusal(
           "package_invalid",
           "isolated plugins declare exactly one native backend and nothing else",
           true,
         );
+      }
       const { name } = found.summary;
       const taken = [...this.#installations.values()].some(
         ({ selected }) => selected.name === name,
@@ -428,8 +433,9 @@ export class VisualPlugins {
       const isIncomplete = inputs.some(
         ({ id, required }) => required && before.inputs[id]?.state === "unset",
       );
-      if (enabled && isIncomplete)
+      if (enabled && isIncomplete) {
         throw new VisualRefusal("config_invalid", "a required input has no value", true);
+      }
       return { ...before, enabled };
     });
   }
@@ -457,12 +463,13 @@ export class VisualPlugins {
   stage({ source, ...target }: StagePluginRequest) {
     return this.#change(target, (before) => {
       const { summary } = this.#sourced(source);
-      if (summary.name !== before.selected.name)
+      if (summary.name !== before.selected.name) {
         throw new VisualRefusal(
           "package_invalid",
           `package name ${summary.name} does not match ${before.selected.name}`,
           true,
         );
+      }
       return { ...before, staged: summary };
     });
   }
@@ -470,8 +477,9 @@ export class VisualPlugins {
   select({ release: digest, ...target }: SelectPluginRequest) {
     return this.#change(target, ({ staged, ...before }) => {
       if (digest === before.selected.digest) return before;
-      if (staged?.digest !== digest)
+      if (staged?.digest !== digest) {
         throw new VisualRefusal("not_found", "release not found", true);
+      }
       const next = this.#releases.get(digest)!;
       const kept = next.inputs.map(({ id, secret }): [string, PluginInputState] => [
         id,
@@ -496,8 +504,9 @@ export class VisualPlugins {
     await this.#load();
     return this.#command("plugins", () => {
       const before = this.#current(installationId, version);
-      if (before.enabled)
+      if (before.enabled) {
         throw new VisualRefusal("plugin_in_use", "plugin must be disabled first", true);
+      }
       this.#installations.delete(installationId);
       return { id: installationId, removedAt: new Date().toISOString() };
     });
@@ -512,8 +521,9 @@ export class VisualPlugins {
     await this.#load();
     return this.#command("bindings", () => {
       const before = this.#choices.get(role)!;
-      if (String(before.version) !== version)
+      if (String(before.version) !== version) {
         throw new VisualRefusal("version_conflict", "role was changed", true);
+      }
       this.#choices.set(role, { version: before.version + 1, selected });
       return this.#roles().find((row) => row.role === role);
     });
@@ -583,14 +593,18 @@ export class VisualPlugins {
         presentation: "withheld",
         inputs: unset(shipped),
       });
-      for (const { roles, source } of shipped.contributions)
-        for (const role of roles)
+      for (const { roles, source } of shipped.contributions) {
+        for (const role of roles) {
           if (!this.#choices.has(role)) this.#choices.set(role, { version: 1, selected: source });
+        }
+      }
     }
     if (this.state === "plain") return;
-    for (const rows of Object.values(RELEASES))
-      for (const [manifest, declared] of rows)
+    for (const rows of Object.values(RELEASES)) {
+      for (const [manifest, declared] of rows) {
         this.#keep(release(installationID(manifest.name), manifest, declared));
+      }
+    }
     this.#own(RELEASE_NOTES, {
       followCatalogId: COMMUNITY,
       presentation: "admitted",
@@ -644,8 +658,9 @@ export class VisualPlugins {
   #current(id: string, version: string): PluginInstallation {
     const before = this.#installations.get(id);
     if (!before) throw new VisualRefusal("not_found", "plugin not found", true);
-    if (before.version !== version)
+    if (before.version !== version) {
       throw new VisualRefusal("version_conflict", "plugin was changed", true);
+    }
     return before;
   }
 
@@ -665,13 +680,17 @@ export class VisualPlugins {
     const mishap = this.#mishap;
     this.#mishap = undefined;
     if (mishap === "changed") {
-      for (const before of this.#installations.values())
+      for (const before of this.#installations.values()) {
         this.#put({ ...before, version: String(Number(before.version) + 1) });
-      for (const choice of this.#choices.values()) choice.version += 1;
+      }
+      for (const choice of this.#choices.values()) {
+        choice.version += 1;
+      }
     }
     try {
-      if (mishap === "refused")
+      if (mishap === "refused") {
         throw new VisualRefusal("plugin_in_use", "plugin has unresolved effects", true);
+      }
       const value = apply();
       if (mishap === "lost") throw new VisualLostReply(value);
       return value;

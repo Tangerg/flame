@@ -27,8 +27,9 @@ export type CheckoutTarget = MethodInputs[Methods["checkout"]];
 
 export function useOperations(context: WorkbenchContext) {
   return useMemo(() => {
-    if (!context.binding)
+    if (!context.binding) {
       throw new Error("GitHub reviews require their own contribution");
+    }
     return bindOperations<MethodInputs, MethodOutputs>(
       context,
       CAPABILITY_JSON,

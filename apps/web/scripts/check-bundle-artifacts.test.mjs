@@ -75,11 +75,12 @@ globalThis.features = [
     'import {shared} from "react"; import /* @flame-lazy:settings */ {support} from "./support.js";export const settings = shared + support;',
   );
   write("src/support.js", 'export const support = { identity: Symbol("captured helper") };');
-  for (const name of ["workspace", "diagram"])
+  for (const name of ["workspace", "diagram"]) {
     write(
       `src/${name}.js`,
       `import {shared} from "react"; ${name === "workspace" && lazyCssImport ? 'import "./lazy-containing.css";' : ""} export const ${name} = shared + ${JSON.stringify(name)};`,
     );
+  }
   write(
     "src/math-owner.js",
     'import /* @flame-lazy:math-styles */ "./math.css"; import "./additional.css"; export const math = "retained";',
@@ -155,7 +156,9 @@ test("the release command checks lazy sources and HTML hints against Vite output
     });
     assert.ifError(check.error);
     assert.equal(check.status, 1, check.stdout + check.stderr);
-    for (const message of messages) assert.match(check.stderr, message);
+    for (const message of messages) {
+      assert.match(check.stderr, message);
+    }
   }
 
   const root = (group) => result.features.find((feature) => feature.group === group).roots[0];

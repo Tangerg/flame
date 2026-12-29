@@ -27,8 +27,9 @@ export function reviewFeedback(
       current[field] !== mine[field],
   );
   function selected(field: Field) {
-    if (conflicts.includes(field))
+    if (conflicts.includes(field)) {
       return choices[field] === "mine" ? mine : current;
+    }
     return mine[field] === base[field] ? current : mine;
   }
   function display(field: Field, value: Draft) {

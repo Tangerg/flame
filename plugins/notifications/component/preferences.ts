@@ -50,16 +50,18 @@ export function subscribePreferences(refresh: () => void) {
       (event.key === null ||
         Object.values(records).some(({ key }) => key === event.key)) &&
       event.storageArea === localStorage
-    )
+    ) {
       refresh();
+    }
   }
   window.addEventListener("storage", changed);
   return () => window.removeEventListener("storage", changed);
 }
 
 export function writePreference(name: keyof Preferences, value: boolean): void {
-  if (typeof value !== "boolean")
+  if (typeof value !== "boolean") {
     throw new Error("Notification preferences require boolean values.");
+  }
   localStorage.setItem(
     records[name].key,
     JSON.stringify({ state: { [name]: value }, version: 0 }),

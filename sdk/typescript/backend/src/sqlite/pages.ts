@@ -43,8 +43,9 @@ export function readPage<T>(
   let size = 0;
   for (const row of rows) {
     size += Number(row.size ?? 0);
-    if (entries.length === limit || (entries.length > 0 && size > PAGE_BYTES))
+    if (entries.length === limit || (entries.length > 0 && size > PAGE_BYTES)) {
       return { entries, next: last };
+    }
     entries.push(entry(row));
     last = String(row.sequence).padStart(16, "0");
   }

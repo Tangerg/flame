@@ -41,8 +41,11 @@ export function createImageExport(
     context.drawImage(image, 0, 0);
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((material) => {
-        if (material) resolve(material);
-        else reject(new Error("image export could not encode PNG material"));
+        if (material) {
+          resolve(material);
+        } else {
+          reject(new Error("image export could not encode PNG material"));
+        }
       }, "image/png");
     });
     return saveFile({

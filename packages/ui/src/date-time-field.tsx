@@ -33,8 +33,9 @@ export function useDateTimeField({
 }: DateTimeFieldOptions) {
   const { input, issue, discard } = useInputValidity((control) => {
     const { rangeUnderflow, rangeOverflow } = control.validity;
-    if (rangeUnderflow && rangeOverflow)
+    if (rangeUnderflow && rangeOverflow) {
       return type === "time" ? overnight(control.min, control.max) : inverted;
+    }
     if (rangeUnderflow) return earliest(control.min.replace("T", " "));
     if (rangeOverflow) return latest(control.max.replace("T", " "));
     return incomplete;

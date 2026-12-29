@@ -87,7 +87,7 @@ function parsePatch(file: ReviewSourceFile): FileDiffMetadata {
     prevName: previous?.path,
     type: changeType(file),
   };
-  if (patch === undefined)
+  if (patch === undefined) {
     return {
       ...identity,
       hunks: [],
@@ -99,6 +99,7 @@ function parsePatch(file: ReviewSourceFile): FileDiffMetadata {
       deletionCharacterCount: 0,
       additionCharacterCount: 0,
     };
+  }
   const parsed = processFile(patch, {
     cacheKey: `review:${patch}`,
     isGitDiff: true,
@@ -154,8 +155,9 @@ class ReviewItems {
           samePatch &&
           previous.file.collapsed === file.collapsed &&
           sameNotes(previous.file.notes, file.notes)
-        )
+        ) {
           return [file.path, { file, item: previous.item }];
+        }
         const fileDiff = samePatch ? previous.item.fileDiff : parsePatch(file);
         const collapsed = file.collapsed || fileDiff.hunks.length === 0;
         const item: Item = {
@@ -194,8 +196,9 @@ function replacedFrom(file: FileDiffMetadata, removed: number): number {
     for (const block of hunk.hunkContent) {
       if (block.type === "context") continue;
       const first = hunk.deletionStart + block.deletionLineIndex - hunk.deletionLineIndex;
-      if (removed >= first && removed < first + block.deletions)
+      if (removed >= first && removed < first + block.deletions) {
         return hunk.additionStart + block.additionLineIndex - hunk.additionLineIndex;
+      }
     }
   }
   throw new Error("review range starts outside the diff");
@@ -207,12 +210,13 @@ function pickedLines(
   file: FileDiffMetadata,
   { start, side = "additions", end, endSide = side }: PickedRange,
 ): DiffLineRange {
-  if (side === endSide)
+  if (side === endSide) {
     return {
       side: side === "deletions" ? "before" : "after",
       start: Math.min(start, end),
       end: Math.max(start, end),
     };
+  }
   const [removed, kept] = side === "deletions" ? [start, end] : [end, start];
   const replaced = replacedFrom(file, removed);
   return replaced <= kept
@@ -288,9 +292,11 @@ export function PierreReview({
     discussed.current = subject;
     for (const { type, id, element, instance } of viewer.current
       ?.getInstance()
-      ?.getRenderedItems() ?? [])
-      if (type === "diff" && element.shadowRoot)
+      ?.getRenderedItems() ?? []) {
+      if (type === "diff" && element.shadowRoot) {
         markSubject(element.shadowRoot, instance, subject?.path === id ? subject.lines : undefined);
+      }
+    }
   }, [subject]);
 
   useImperativeHandle(
@@ -314,8 +320,9 @@ export function PierreReview({
         const view = viewer.current?.getInstance();
         if (!view) return;
         const start = (view.getTopForItem(path) ?? 0) - view.getScrollTop();
-        if (start < 0 || start >= view.getHeight())
+        if (start < 0 || start >= view.getHeight()) {
           view.scrollTo({ type: "item", id: path, align: "start", behavior: "instant" });
+        }
       },
       focus: () => focusReader(reader.current),
       find: () => viewer.current?.openSearch({ mode: "find" }),
@@ -341,8 +348,9 @@ export function PierreReview({
   useLayoutEffect(() => {
     const view = viewer.current;
     const id = folding.current;
-    if (view && id !== undefined && view.getItem(id)?.collapsed)
+    if (view && id !== undefined && view.getItem(id)?.collapsed) {
       view.scrollTo({ type: "item", id, align: "start", behavior: "instant" });
+    }
     return () => {
       const anchor = view?.captureScrollAnchor();
       folding.current =
@@ -409,7 +417,7 @@ export function PierreReview({
         const root = item?.element.shadowRoot;
         if (!item || !root) return;
         selectAllInReader(event, root);
-        if (!wrapped)
+        if (!wrapped) {
           scrollWithHorizontalArrow(
             event,
             (delta) => {
@@ -417,13 +425,15 @@ export function PierreReview({
             },
             region,
           );
+        }
         scrollReaderWithForeignSelection(event, "vertical", "local", region);
       }}
       onCopy={(event) => {
         for (const rendered of viewer.current?.getInstance()?.getRenderedItems() ?? []) {
           const root = rendered.element.shadowRoot;
-          if (rendered.type === "diff" && root)
+          if (rendered.type === "diff" && root) {
             copyDiffSelection(event, root, rendered.item.fileDiff);
+          }
         }
       }}
     >

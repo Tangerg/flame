@@ -95,16 +95,18 @@ function InspectPoint({
         ...(order.trim() ? { order: parseJSON(order) } : {}),
       });
       const result = await operations.track(() => operations.bindings.point(request, signal));
-      if (!signal.aborted)
+      if (!signal.aborted) {
         setRead({ operations, accepted: { request, bindings: result.matches }, pending: false });
+      }
     } catch (error) {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         setRead((previous) => ({
           operations,
           accepted: previous?.operations === operations ? previous.accepted : undefined,
           pending: false,
           error: failureText(error, error instanceof Error ? error.message : t("common.failed")),
         }));
+      }
     }
   }
 

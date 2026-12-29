@@ -197,7 +197,7 @@ function Shape({
     case "dimension":
     case "callout": {
       const { x, y, x2, y2, text } = shape;
-      if (shape.kind === "callout")
+      if (shape.kind === "callout") {
         return (
           <>
             <circle cx={x} cy={y} r={2.5 * unit} fill="currentColor" />
@@ -216,6 +216,7 @@ function Shape({
             </text>
           </>
         );
+      }
       const dx = x2 - x,
         dy = y2 - y;
       const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
@@ -524,8 +525,9 @@ function Handle({
   const pointX = vertical ? cross : position;
   const pointY = vertical ? position : cross;
   function change(n: number) {
-    if (!disabled && Number.isFinite(n))
+    if (!disabled && Number.isFinite(n)) {
       onValueChange(Math.min(max, Math.max(min, n)));
+    }
   }
   return (
     <g
@@ -618,11 +620,12 @@ export function Diagram({
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
-      if (entry)
+      if (entry) {
         setSize({
           width: entry.contentRect.width,
           height: entry.contentRect.height,
         });
+      }
     });
     observer.observe(ref.current!);
     return () => observer.disconnect();

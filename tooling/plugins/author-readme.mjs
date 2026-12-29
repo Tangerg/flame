@@ -25,12 +25,14 @@ export function authorReadme({ plugin, revision, native, scripts }) {
         .filter((name) => name !== "package")
         .map((name) => `npm run ${name}`),
     );
-    if (scripts.generate)
+    if (scripts.generate) {
       paragraphs.push(
         "Generation projects the feature contracts named in the package declaration and preserves their schema names. Runtime supplies the Node companion for the packaged backend.",
       );
-    if (scripts.test)
+    }
+    if (scripts.test) {
       paragraphs.push("The included Node companion runs the exported tests.");
+    }
   }
   const builder = scripts?.package
     ? "npm run package --"

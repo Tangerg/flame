@@ -47,7 +47,7 @@ function Conversation({
   title: FileWatchRead["session"];
   open: ReturnType<typeof useSessionOpener>["open"];
 }) {
-  if (!targetSessionId)
+  if (!targetSessionId) {
     return (
       <>
         {t("session.new")}
@@ -57,9 +57,11 @@ function Conversation({
         </span>
       </>
     );
+  }
   if (targetSessionId === current) return t("session.current");
-  if (title === null)
+  if (title === null) {
     return <span {...stylex.props(vocab.warning)}>{t("session.deleted")}</span>;
+  }
   const name = title || t("common.untitledSession");
   return open ? (
     <Link

@@ -82,8 +82,9 @@ export function RecordedRows({
           !intent.origin.isConnected &&
           node.ownerDocument.activeElement === node.ownerDocument.body
         ))
-    )
+    ) {
       return;
+    }
     node.scrollTop +=
       row.getBoundingClientRect().top -
       node.getBoundingClientRect().top -
@@ -109,8 +110,9 @@ export function RecordedRows({
   function changeFilter(query: string) {
     if (query === filter) return;
     // Empty Find still uses the normal reader and its current position.
-    if (!filter)
+    if (!filter) {
       unfilteredScrollTop.current = viewport.current?.scrollTop ?? null;
+    }
     continuation.current = null;
     setFind({ query, visible: RESULT_PAGE_ROWS });
   }
@@ -305,7 +307,7 @@ function rowStyle(
 
 // The leading cell: a source line number, a wrapped location, or an entry summary.
 function RowLead({ row, t }: { row: Row; t: Translate }) {
-  if (row.kind === "source")
+  if (row.kind === "source") {
     return (
       <span
         style={{
@@ -321,7 +323,8 @@ function RowLead({ row, t }: { row: Row; t: Translate }) {
         <span aria-hidden="true">{row.number}</span>
       </span>
     );
-  if (row.kind === "located" && row.location !== undefined)
+  }
+  if (row.kind === "located" && row.location !== undefined) {
     return (
       <Metadata style={{ whiteSpace: "pre-wrap" }}>
         {row.location.split("/").map((part, index) => (
@@ -333,7 +336,8 @@ function RowLead({ row, t }: { row: Row; t: Translate }) {
         ))}
       </Metadata>
     );
-  if (row.kind === "entry")
+  }
+  if (row.kind === "entry") {
     return (
       <RecordSummary
         title={<span style={{ whiteSpace: "pre-wrap" }}>{row.title}</span>}
@@ -344,6 +348,7 @@ function RowLead({ row, t }: { row: Row; t: Translate }) {
         }
       />
     );
+  }
   return null;
 }
 
@@ -357,8 +362,9 @@ function diagnosticInk(body: string): string | undefined {
 function RowBody({ row }: { row: Row }) {
   if (row.kind === "notice") return <Metadata>{row.body}</Metadata>;
   if (row.body === undefined) return null;
-  if (row.kind === "entry" || row.kind === "prose")
+  if (row.kind === "entry" || row.kind === "prose") {
     return <RecordBody>{row.body || " "}</RecordBody>;
+  }
   return (
     <pre
       style={{

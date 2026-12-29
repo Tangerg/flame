@@ -23,11 +23,12 @@ export function RecordedResult({ context, locale }: ToolResultComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const tool = context.toolResult;
   const content = useMemo(() => {
-    if (!tool || tool.status === "running" || typeof tool.result !== "string")
+    if (!tool || tool.status === "running" || typeof tool.result !== "string") {
       throw new Error("A settled captured Tool result is required");
+    }
     return resultContent(context.component.componentId, tool, t);
   }, [context.component.componentId, tool, t]);
-  if (content.kind === "output")
+  if (content.kind === "output") {
     return (
       <RecordedOutput
         text={content.text}
@@ -36,6 +37,7 @@ export function RecordedResult({ context, locale }: ToolResultComponentProps) {
         locale={locale}
       />
     );
+  }
   return (
     <RecordedRows
       label={content.label}

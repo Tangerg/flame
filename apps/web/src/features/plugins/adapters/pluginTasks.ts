@@ -71,8 +71,9 @@ export const configurePlugin = (
   change(operations, installation, async (send) => {
     const { plugins } = operations;
     const configured = await send(() => plugins.configure(request));
-    if (enable)
+    if (enable) {
       await send(() => plugins.setEnabled({ ...installationTarget(configured), enabled: true }));
+    }
   });
 
 export const restartBackend = (
@@ -140,20 +141,23 @@ export const followUpdates = (
   change(operations, installation, async (send) => {
     const { plugins } = operations;
     let current = installation;
-    if (current.management === "distribution")
+    if (current.management === "distribution") {
       current = await send(() =>
         plugins.setManagement({ ...installationTarget(current), management: "manual" }),
       );
+    }
     if (catalogId !== DISTRIBUTION) {
-      if ((current.followCatalogId ?? null) !== catalogId)
+      if ((current.followCatalogId ?? null) !== catalogId) {
         await send(() => plugins.track({ ...installationTarget(current), catalogId }));
+      }
       return;
     }
     // Flame's own releases follow neither a catalog nor a release that waits.
-    if (current.followCatalogId)
+    if (current.followCatalogId) {
       current = await send(() =>
         plugins.track({ ...installationTarget(current), catalogId: null }),
       );
+    }
     if (current.staged) current = await send(() => plugins.select(installationTarget(current)));
     await send(() =>
       plugins.setManagement({ ...installationTarget(current), management: "distribution" }),

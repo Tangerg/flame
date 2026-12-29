@@ -461,14 +461,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       if (
         new Headers(init?.headers).get(HTTP_HEADERS.method) !== "commands.get" ||
         fault.lookups().length > 2
-      )
+      ) {
         return response;
+      }
       const reply = (await response.json()) as {
         result: { decision: { receipt: { requestId: string }; value: unknown } };
       };
-      if (fault.lookups().length === 1)
+      if (fault.lookups().length === 1) {
         reply.result.decision.receipt.requestId = crypto.randomUUID();
-      else reply.result.decision.value = { unrelated: true };
+      } else {
+        reply.result.decision.value = { unrelated: true };
+      }
       return Response.json(reply, { headers: response.headers });
     });
     try {
@@ -487,10 +490,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       expect(client.runtime.pendingCommands()).toEqual([]);
     } finally {
       await client.close();
-      for (const item of await sessionsTitled(title))
+      for (const item of await sessionsTitled(title)) {
         await fixture.client.sessions.delete(
           await fixture.deletionTarget(asSessionId(item.session.id)),
         );
+      }
     }
   });
 
@@ -731,8 +735,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
             async pull(output) {
               const chunk = await upstream.read();
               if (canceled) return;
-              if (chunk.done) output.close();
-              else output.enqueue(chunk.value);
+              if (chunk.done) {
+                output.close();
+              } else {
+                output.enqueue(chunk.value);
+              }
             },
             async cancel(reason: unknown) {
               canceled = true;
@@ -965,7 +972,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
                     params: { topics, reason: "gap" },
                   },
                 };
-              } else yield event;
+              } else {
+                yield event;
+              }
             }
           },
         },
@@ -995,8 +1004,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         await nextSingleSessionChange(events, "sessions", next);
       } finally {
         await client.close();
-        for (const id of ids)
+        for (const id of ids) {
           await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(id)));
+        }
       }
     },
   );
@@ -1040,8 +1050,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       { topics: [topic] },
       controller.signal,
       (event) => {
-        if (!event) ready.resolve();
-        else if (event.invalidate) changed.resolve(event.invalidate.topic.projectId);
+        if (!event) {
+          ready.resolve();
+        } else if (event.invalidate) {
+          changed.resolve(event.invalidate.topic.projectId);
+        }
       },
       () => {
         topic.projectId = other.id;
@@ -1050,8 +1063,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     try {
       await within(Promise.race([ready.promise, watch]), "component reconnected");
       expect(topic.projectId).toBe(other.id);
-      for (const { id, version, name } of [other, project])
+      for (const { id, version, name } of [other, project]) {
         await fixture.client.projects.update({ projectId: id, version, name: name + " renamed" });
+      }
       await expect(
         within(Promise.race([changed.promise, watch]), "observed project"),
       ).resolves.toBe(project.id);
@@ -1152,8 +1166,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
           session.card.session.id,
         );
 
-        if (stop === "abort") departing.abort();
-        else await events.return?.();
+        if (stop === "abort") {
+          departing.abort();
+        } else {
+          await events.return?.();
+        }
         await expect(events.next()).resolves.toEqual({ done: true, value: undefined });
       } finally {
         departing.abort();
@@ -1253,8 +1270,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         headers: { ...headers, Range: "bytes=0-1" },
       }),
     );
-    for (const key of [commandKey, uploadKey])
+    for (const key of [commandKey, uploadKey]) {
       expect((await fixture.client.commands.get({ key })).state).toBe("absent");
+    }
     expect((await fixture.client.sessions.list({ search: title })).items).toEqual([]);
     expect(await fixture.client.content.read(value)).toEqual(data);
   });
@@ -1368,8 +1386,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       ).json();
     const original = await send();
     const lookup = await fixture.client.commands.get({ key });
-    if (lookup.state !== "accepted" || lookup.decision?.state !== "done" || !lookup.receipt)
+    if (lookup.state !== "accepted" || lookup.decision?.state !== "done" || !lookup.receipt) {
       throw new Error("export was not decided");
+    }
     expect(original).toHaveProperty("result", lookup.decision);
     expect(lookup.receipt.refs).toEqual([{ type: "Content", id: expect.any(String) }]);
     expect(original).toHaveProperty("result.value.file.ref", lookup.receipt.refs[0]?.id);
@@ -1404,10 +1423,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       await expect(create(max)).resolves.toEqual(original);
       expect(await sessionsTitled(title)).toHaveLength(1);
     } finally {
-      for (const row of await sessionsTitled(title))
+      for (const row of await sessionsTitled(title)) {
         await fixture.client.sessions.delete(
           await fixture.deletionTarget(asSessionId(row.session.id)),
         );
+      }
     }
   });
 
@@ -1632,8 +1652,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         (error: unknown) => error instanceof RpcError && error.data.code === "not_found",
       );
     } finally {
-      for (const id of createdIds)
+      for (const id of createdIds) {
         await fixture.client.sessions.delete(await fixture.deletionTarget(asSessionId(id)));
+      }
     }
   }, 30_000);
 
@@ -1702,10 +1723,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     } finally {
       await Promise.all([original.close(), cold.close()]);
       for (const session of await fixture.client.sessions.list().autoPagingToArray()) {
-        if (session.session.title === title)
+        if (session.session.title === title) {
           await fixture.client.sessions.delete(
             await fixture.deletionTarget(asSessionId(session.session.id)),
           );
+        }
       }
     }
   }, 30_000);
@@ -1721,8 +1743,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         loseResponse &&
         fault.attempts() > 0 &&
         [method, "commands.get"].includes(new Headers(init?.headers).get(HTTP_HEADERS.method) ?? "")
-      )
+      ) {
         throw new Error("disconnected before the first mutation could be reobserved");
+      }
       return fault.fetch(url, init);
     });
     const settler = createMutationSettler();
@@ -1749,10 +1772,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     } finally {
       settler.dispose();
       await client.close();
-      for (const session of await sessions())
+      for (const session of await sessions()) {
         await fixture.client.sessions.delete(
           await fixture.deletionTarget(asSessionId(session.session.id)),
         );
+      }
     }
   }, 30_000);
 
@@ -1799,10 +1823,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     } finally {
       settler.dispose();
       await client.close();
-      for (const session of await sessions())
+      for (const session of await sessions()) {
         await fixture.client.sessions.delete(
           await fixture.deletionTarget(asSessionId(session.session.id)),
         );
+      }
     }
   }, 30_000);
 
@@ -1820,8 +1845,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
         baseUrl: fixture.baseUrl,
         localToken: fixture.localToken,
         fetch: (url, init) => {
-          if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "sessions.create")
+          if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "sessions.create") {
             deliveries++;
+          }
           return globalThis.fetch(url, init);
         },
       }),
@@ -1864,10 +1890,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       removal.mockRestore();
       await client.close();
       for (const session of await fixture.client.sessions.list().autoPagingToArray()) {
-        if (session.session.title === title)
+        if (session.session.title === title) {
           await fixture.client.sessions.delete(
             await fixture.deletionTarget(asSessionId(session.session.id)),
           );
+        }
       }
     }
   }, 30_000);
@@ -1930,10 +1957,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     } finally {
       release.resolve();
       await client.close();
-      for (const session of await createdSessions())
+      for (const session of await createdSessions()) {
         await fixture.client.sessions.delete(
           await fixture.deletionTarget(asSessionId(session.session.id)),
         );
+      }
     }
   }, 30_000);
 
@@ -2063,8 +2091,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     const lostLookup: typeof fetch = async (input, init) => {
       const body =
         typeof init?.body === "string" ? (JSON.parse(init.body) as { method: string }) : undefined;
-      if (body?.method === "commands.get")
+      if (body?.method === "commands.get") {
         return new Response("lookup unavailable", { status: 503 });
+      }
       return fault.fetch(input, init);
     };
     const first = createFlameClient(
@@ -2111,8 +2140,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const [storageKey] = mutationStorage.keys();
       if (storageKey === undefined) throw new Error("expected the original journal key");
       const record = mutationStorage.get(storageKey);
-      if (!record || typeof record !== "object" || Array.isArray(record))
+      if (!record || typeof record !== "object" || Array.isArray(record)) {
         throw new Error("expected the original journal record");
+      }
       mutationStorage.set(storageKey, { ...record, command: null });
       const damagedRecovery = await cold.runs.recoverCommands().then(
         (commands) => ({ commands }),
@@ -2123,8 +2153,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       const commands = await cold.runs.recoverCommands();
       expect(commands).toHaveLength(1);
       const [recorded] = commands;
-      if (recorded?.operation !== "start" || recorded.observation.type !== "recorded")
+      if (recorded?.operation !== "start" || recorded.observation.type !== "recorded") {
         throw new Error("expected the original Run opening receipt");
+      }
       expect(recorded).toMatchObject({
         idempotencyKey: pending.idempotencyKey,
         observation: {

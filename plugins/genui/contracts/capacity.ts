@@ -27,23 +27,27 @@ export class ExpressSource {
   extend(text: string) {
     const previous = this.#text;
     this.#text = text;
-    if (text.length > limits.bytes)
+    if (text.length > limits.bytes) {
       throw new InterfaceLimit("interface exceeds content capacity");
+    }
     const suffix = text.slice(previous.length);
     this.#bytes += encoder.encode(suffix).byteLength;
     // UTF-8 uses four bytes for a pair but three for each isolated half.
-    if (/^[\uDC00-\uDFFF]/.test(suffix) && /[\uD800-\uDBFF]$/.test(previous))
+    if (/^[\uDC00-\uDFFF]/.test(suffix) && /[\uD800-\uDBFF]$/.test(previous)) {
       this.#bytes -= 2;
-    if (this.#bytes > limits.bytes)
+    }
+    if (this.#bytes > limits.bytes) {
       throw new InterfaceLimit("interface exceeds content capacity");
+    }
 
     // The SDK scans horizontal gaps even in unwrapped input. Bound the work
     // before each feed without rewriting whitespace in literal strings.
     for (let i = 0; i < suffix.length; i++) {
       this.#spacing =
         suffix[i] === " " || suffix[i] === "\t" ? this.#spacing + 1 : 0;
-      if (this.#spacing > limits.horizontalSpace)
+      if (this.#spacing > limits.horizontalSpace) {
         throw new InterfaceLimit("interface exceeds horizontal spacing limit");
+      }
     }
     return suffix;
   }
@@ -52,11 +56,14 @@ export class ExpressSource {
 export function validateStructure(value: unknown): void {
   let nodes = 0;
   function visit(item: unknown, depth: number) {
-    if (++nodes > limits.jsonNodes || depth > limits.jsonDepth)
+    if (++nodes > limits.jsonNodes || depth > limits.jsonDepth) {
       throw new InterfaceLimit("interface exceeds structural capacity");
-    if (Array.isArray(item)) item.forEach((child) => visit(child, depth + 1));
-    else if (isJSONObject(item))
+    }
+    if (Array.isArray(item)) {
+      item.forEach((child) => visit(child, depth + 1));
+    } else if (isJSONObject(item)) {
       Object.values(item).forEach((child) => visit(child, depth + 1));
+    }
   }
   visit(value, 0);
 }
@@ -67,10 +74,12 @@ export function validateContentCapacity(value: unknown): void {
   try {
     content = stringifyJSON(value);
   } catch (cause) {
-    if (cause instanceof TypeError || cause instanceof SyntaxError)
+    if (cause instanceof TypeError || cause instanceof SyntaxError) {
       throw new InvalidInterface("interface requires exact JSON values", cause);
+    }
     throw cause;
   }
-  if (encoder.encode(content).byteLength > limits.bytes)
+  if (encoder.encode(content).byteLength > limits.bytes) {
     throw new InterfaceLimit("interface exceeds content capacity");
+  }
 }

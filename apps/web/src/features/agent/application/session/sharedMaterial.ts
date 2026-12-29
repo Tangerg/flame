@@ -50,7 +50,9 @@ export function createAgentSharedMaterial() {
     register: registerAgentSessionSharedMaterial,
     stage: stageAgentSessionSharedMaterial,
     dispose() {
-      for (const contributor of contributors.values()) contributor.active = false;
+      for (const contributor of contributors.values()) {
+        contributor.active = false;
+      }
       contributors.clear();
     },
   };

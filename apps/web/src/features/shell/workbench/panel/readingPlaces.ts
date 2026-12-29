@@ -17,9 +17,11 @@ function recall(conversation: string, until: string): ReadingPlace | undefined {
 
 function keep(conversation: string, until: string, place: ReadingPlace | undefined) {
   try {
-    if (place)
+    if (place) {
       sessionStorage.setItem(storageKey(conversation), JSON.stringify({ ...place, until }));
-    else sessionStorage.removeItem(storageKey(conversation));
+    } else {
+      sessionStorage.removeItem(storageKey(conversation));
+    }
   } catch {
     // Losing the place costs a scroll, not the conversation.
   }

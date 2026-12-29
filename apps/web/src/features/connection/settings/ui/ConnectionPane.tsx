@@ -93,7 +93,7 @@ function RuntimeServiceStatus({
   const facts: Fact[] = [
     [t("settings.connection.status.address"), <InlineLiteral>{endpoint}</InlineLiteral>],
   ];
-  if (observation)
+  if (observation) {
     facts.push(
       [
         t("settings.connection.status.server"),
@@ -104,8 +104,10 @@ function RuntimeServiceStatus({
         <InlineLiteral>{observation.revision}</InlineLiteral>,
       ],
     );
-  if (failure?.reason === "failed")
+  }
+  if (failure?.reason === "failed") {
     facts.push([t("settings.connection.status.diagnostic"), failure.detail]);
+  }
   return (
     <RecordHeading
       title={<bdi>{label}</bdi>}
@@ -220,8 +222,9 @@ export function ConnectionPane() {
       input &&
       failure?.submittedFrom === input.ownerDocument.activeElement &&
       !isConcealed(input)
-    )
+    ) {
       input.focus();
+    }
   }, [failure, invalidField]);
 
   const submit = async (submittedFrom: Element | null) => {
@@ -276,8 +279,9 @@ export function ConnectionPane() {
 
   const updateTokenDraft = (value: string | null) => {
     setTokenDraft(value);
-    if (tokenError || urlError === "insecure_bearer" || actionError === "trust_failed")
+    if (tokenError || urlError === "insecure_bearer" || actionError === "trust_failed") {
       setFailure(null);
+    }
   };
 
   const tokenStored = hasRuntimeAccessToken();
@@ -351,8 +355,9 @@ export function ConnectionPane() {
               value={url}
               onChange={(event) => {
                 setUrl(event.currentTarget.value);
-                if (urlError || tokenError === "token_required" || actionError === "trust_failed")
+                if (urlError || tokenError === "token_required" || actionError === "trust_failed") {
                   setFailure(null);
+                }
               }}
               placeholder={defaultEndpoint}
               disabled={registering}

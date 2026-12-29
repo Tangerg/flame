@@ -78,8 +78,9 @@ export function captureInteraction(
       recover(): Promise<InteractionSubmission> {
         signal.throwIfAborted();
         const pending = receipt.state;
-        if (pending.type !== "awaiting" || pending.command !== command)
+        if (pending.type !== "awaiting" || pending.command !== command) {
           throw new Error("interaction no longer awaits this command");
+        }
         return observe(() => command.recover(), pending);
       },
     });
@@ -130,15 +131,18 @@ export function captureInteraction(
     },
     submit(input: InteractionInput): Promise<InteractionSubmission> {
       signal.throwIfAborted();
-      if (receipt.state.type === "observing")
+      if (receipt.state.type === "observing") {
         throw new Error("interaction is already being submitted");
-      if (receipt.state.type === "awaiting")
+      }
+      if (receipt.state.type === "awaiting") {
         throw new Error("recover the original interaction before submitting again");
+      }
       const prepared: DraftPart[] = [{ kind: "text", text: interactionText(input, captured) }];
       return observe(async () => {
         const session = await runtime.sessions.get(asSessionId(captured.sessionId), signal);
-        if (session.card.session.historyId !== captured.historyId)
+        if (session.card.session.historyId !== captured.historyId) {
           throw new Error("interaction history changed");
+        }
         const item = await runtime.items.get(
           {
             sessionId: captured.sessionId,
@@ -151,8 +155,9 @@ export function captureInteraction(
           item.runId !== captured.runId ||
           item.state !== "settled" ||
           item.kind !== (captured.blockId ? "assistant" : "tool")
-        )
+        ) {
           throw new Error("interaction source changed");
+        }
         signal.throwIfAborted();
         return submitInput(captured.sessionId, prepared, signal);
       }, IDLE_INTERACTION);

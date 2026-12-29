@@ -162,8 +162,9 @@ function readEntry(storage: MutationJournalStorage, key: string): JournalEntry |
   const value = readValue(storage, key);
   if (value === undefined) return undefined;
   const entry = decodeJournalEntry(value);
-  if (!entry || mutationEntryKey(entry) !== key)
+  if (!entry || mutationEntryKey(entry) !== key) {
     throw storageError(`Runtime mutation journal entry is corrupted: ${key}`);
+  }
   return entry;
 }
 
@@ -188,10 +189,11 @@ function selectPluginCommand(
     const binding = pluginBindingForIntent(entry, intent);
     return binding === undefined ? [] : [{ entry, binding }];
   });
-  if (matches.length > 1)
+  if (matches.length > 1) {
     throw new MutationJournalOwnershipError(
       "plugin command intent names multiple unresolved commands",
     );
+  }
   const match = matches[0];
   if (!match) return undefined;
   const { entry, binding } = match;
@@ -200,14 +202,16 @@ function selectPluginCommand(
     operation: input.operation,
     input: input.input,
   });
-  if (!matchesCommand(entry, method, candidate))
+  if (!matchesCommand(entry, method, candidate)) {
     throw new MutationJournalOwnershipError(
       "plugin command intent requires its original contract and input",
     );
-  if (claimed(entry))
+  }
+  if (claimed(entry)) {
     throw new MutationJournalOwnershipError(
       "plugin command intent is already owned by an active command",
     );
+  }
   return { identity: mutationIdentity(entry), request: candidate };
 }
 
@@ -271,8 +275,9 @@ export function openDurableMutationJournal(
   const dispatchEntry = (identity: DurableMutationIdentity): JournalEntry => {
     validateIdentity(identity, requireScope());
     const entry = readReservedEntry(identity);
-    if (!entry)
+    if (!entry) {
       throw new MutationJournalOwnershipError("Runtime command has no reserved journal entry");
+    }
     return entry;
   };
 
@@ -302,14 +307,16 @@ export function openDurableMutationJournal(
     requireScope,
     subscribe: (notify) => options.storage.subscribe?.(notify) ?? (() => {}),
     matchesPluginCommandIntent(identity, intent) {
-      if (!validText(intent, MAX_IDENTITY_LENGTH))
+      if (!validText(intent, MAX_IDENTITY_LENGTH)) {
         throw new MutationJournalError("plugin command intent is invalid");
+      }
       const entry = readReservedEntry(identity);
       return entry !== undefined && pluginBindingForIntent(entry, intent) !== undefined;
     },
     findPluginCommand(namespace, method, intent, input, claimed) {
-      if (!validText(intent, MAX_IDENTITY_LENGTH))
+      if (!validText(intent, MAX_IDENTITY_LENGTH)) {
         throw new MutationJournalError("plugin command intent is invalid");
+      }
       return selectPluginCommand(
         loadEntries(options.storage, namespace),
         method,
@@ -320,16 +327,18 @@ export function openDurableMutationJournal(
     },
     stagePluginCommand(namespace, method, intent, request, claimed) {
       const scope = requireScope();
-      if (scope.namespace !== namespace)
+      if (scope.namespace !== namespace) {
         throw new MutationJournalOwnershipError(
           "plugin command was prepared for a replaced Runtime store",
         );
+      }
       request = checkRequest(method, cloneJSON(request));
       const entries = loadEntries(options.storage, namespace);
       const original = selectPluginCommand(entries, method, intent, request, claimed);
       if (original) return original;
-      if (entries.length >= MAX_ENTRIES)
+      if (entries.length >= MAX_ENTRIES) {
         throw new MutationJournalCapacityError("Runtime mutation journal capacity is exhausted");
+      }
       const entry = createEntry({ method, params: request }, scope, crypto.randomUUID(), intent);
       return { identity: mutationIdentity(entry), request };
     },
@@ -384,10 +393,11 @@ export function openDurableMutationJournal(
           entries.some(
             ({ command }) => command.kind === "history" && sameReview(command.intent, reviewIntent),
           )
-        )
+        ) {
           throw new MutationJournalOwnershipError(
             "Resolve the original history command before submitting another review",
           );
+        }
       }
       const key = entry?.idempotencyKey ?? requestedKey;
       if (key !== undefined && claimed({ namespace: scope.namespace, idempotencyKey: key })) {

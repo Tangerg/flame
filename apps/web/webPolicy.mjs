@@ -1,7 +1,8 @@
 export const WEB_POLICY_FILE = ".vite/flame-web-policy.json";
 export const NONCE_PLACEHOLDER = "__FLAME_RESPONSE_NONCE__";
 export const REFERRER_POLICY = "strict-origin-when-cross-origin";
-export const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=()";
+export const PERMISSIONS_POLICY =
+  "camera=(), microphone=(), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=()";
 const DOCUMENT_DIRECTIVES = [
   "default-src 'self'",
   `script-src 'nonce-${NONCE_PLACEHOLDER}' 'strict-dynamic'`,
@@ -25,8 +26,9 @@ export const EMBEDDED_DOCUMENT_POLICY = [...DOCUMENT_DIRECTIVES, "frame-ancestor
 
 export function documentResponse(policy, html, nonce, kind) {
   if (kind !== "main" && kind !== "same-origin") throw new Error("unknown web document kind");
-  if (!html.includes(policy.noncePlaceholder))
+  if (!html.includes(policy.noncePlaceholder)) {
     throw new Error("web document has no response nonce placeholder");
+  }
   return {
     body: html.replaceAll(policy.noncePlaceholder, nonce),
     headers: {

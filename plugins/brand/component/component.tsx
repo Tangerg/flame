@@ -30,8 +30,9 @@ const assets = [
 
 function pngBytes(source: string): Uint8Array {
   const prefix = "data:image/png;base64,";
-  if (!source.startsWith(prefix))
+  if (!source.startsWith(prefix)) {
     throw new Error("brand: PNG was not embedded by the component build");
+  }
   return Uint8Array.from(atob(source.slice(prefix.length)), (value) =>
     value.charCodeAt(0),
   );

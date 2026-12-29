@@ -112,8 +112,9 @@ export function SessionForkDialog({
         if (!request.signal.aborted) setReview(value);
       },
       (failure: unknown) => {
-        if (!request.signal.aborted)
+        if (!request.signal.aborted) {
           setError(reviewError(failure, t("session.fork.locationError")));
+        }
       },
     );
     return () => request.abort();
@@ -185,7 +186,9 @@ export function SessionForkDialog({
         onClosed.current = () => actions.startSessionInFolder(folder, projectId);
       } else if (proposal) {
         await confirm(proposal.review);
-      } else return;
+      } else {
+        return;
+      }
       setOpen(false);
     } catch (failure) {
       if (
@@ -211,8 +214,9 @@ export function SessionForkDialog({
           problem.action === "reopen" ||
           isErrorType(failure, "preview_changed") ||
           isErrorType(failure, "preview_expired")
-        )
+        ) {
           setReview(undefined);
+        }
         setError(problem);
       }
     } finally {

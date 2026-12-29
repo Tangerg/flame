@@ -41,8 +41,9 @@ export function CheckoutReview({
   const repository = githubRepository(checkout?.upstreamUrl);
   const branch = checkout?.upstreamBranch;
   const head = checkout?.head;
-  if (!context.sessionId || !projectId || !repository || !branch || !head)
+  if (!context.sessionId || !projectId || !repository || !branch || !head) {
     return null;
+  }
   const target = { projectId, repository, branch, head };
   return (
     <MatchedReview

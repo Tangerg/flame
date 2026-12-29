@@ -77,7 +77,9 @@ export class ObservationLog {
   }
 
   #notify(): void {
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }
 
@@ -144,8 +146,9 @@ function controlDetail(element: Element): string {
     return `selected index: ${(element as HTMLSelectElement).selectedIndex}`;
   }
   const checked = element.getAttribute("aria-checked");
-  if (checked === "true" || checked === "false" || checked === "mixed")
+  if (checked === "true" || checked === "false" || checked === "mixed") {
     return `checked: ${checked}`;
+  }
   if (element.getAttribute("contenteditable") === "true") {
     return `text length: ${element.textContent?.length ?? 0}`;
   }
@@ -222,12 +225,13 @@ class PreviewObservations {
 
   readonly #onInteraction = (event: Event): void => {
     const element = targetElement(event);
-    if (element)
+    if (element) {
       this.#send(
         "event",
         `${event.type}: ${observationTargetName(element)}`,
         controlDetail(element),
       );
+    }
   };
 
   readonly #onError = (event: ErrorEvent): void => {
@@ -262,8 +266,9 @@ export function installPreviewObservations(
 ): PreviewObservations {
   const instance = instanceIdSchema.safeParse(options.instanceId);
   if (!instance.success) throw new Error("invalid preview observation instance");
-  if (document.defaultView !== view)
+  if (document.defaultView !== view) {
     throw new Error("preview observation document does not match its window");
+  }
   const origin = view.location.origin;
   if (view.location.protocol !== "http:" && view.location.protocol !== "https:") {
     throw new Error("preview observations require an HTTP origin");

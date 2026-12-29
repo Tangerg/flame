@@ -69,8 +69,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     const settled = Promise.withResolvers<void>();
     const stopPage = access.subscribeActiveSessionId(shown.resolve);
     const stopDelivery = composer.store.subscribe((next, previous) => {
-      if (previous.pendingInputDeliveries.size && !next.pendingInputDeliveries.size)
+      if (previous.pendingInputDeliveries.size && !next.pendingInputDeliveries.size) {
         settled.resolve();
+      }
     });
     try {
       composer.access.captureDraftRecovery("")([
@@ -123,8 +124,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     const acknowledged = Promise.withResolvers<void>();
     const client = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.steer")
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.steer") {
         acknowledged.resolve();
+      }
       return response;
     });
     const web = openWebSession(client, sessionId);
@@ -240,8 +242,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       if (
         previous.pendingInputDeliveries.has(sessionId) &&
         !next.pendingInputDeliveries.has(sessionId)
-      )
+      ) {
         settled.resolve();
+      }
     });
     try {
       expect(await web.agent.access.synchronizeRewrittenSessionView(sessionId)).toBe(true);
@@ -329,8 +332,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
 
       const { items: runs } = await fixture.client.runs.list({ sessionId });
       const [rerun] = runs;
-      if (runs.length !== 1 || !rerun || rerun.id === initial.runId)
+      if (runs.length !== 1 || !rerun || rerun.id === initial.runId) {
         throw new Error("the edited message did not replace its Run");
+      }
       const [saved] = await fixture.client.items
         .list({ ...runKey({ ...rerun, runId: rerun.id }), kind: ["user"] })
         .autoPagingToArray();
@@ -372,8 +376,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     const dispatched: string[] = [];
     const client = fixture.createRuntimeClient(async (url, init) => {
       const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-      if (offline && lost && method === "commands.get")
+      if (offline && lost && method === "commands.get") {
         throw new Error("receipt lookup interrupted");
+      }
       const response = await fetch(url, init);
       if (method === "runs.start") {
         dispatched.push(rpcCommandKey(init?.body) ?? "");
@@ -439,8 +444,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
         idempotencyKey: original.idempotencyKey,
       });
       const retry = current.pending();
-      if (retry?.status !== "unknown")
+      if (retry?.status !== "unknown") {
         throw new Error("lost the unanswered followup after checking");
+      }
       expect(retry.idempotencyKey).toBe(original.idempotencyKey);
       offline = false;
       const result =
@@ -455,8 +461,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       );
       expect(current.pending()).toBeUndefined();
       expect(dispatched).toEqual([original.idempotencyKey]);
-      if (result?.status !== "accepted" || !result.userItemId)
+      if (result?.status !== "accepted" || !result.userItemId) {
         throw new Error("the followup was not accepted");
+      }
       await awaitRun(fixture.client, {
         sessionId,
         historyId: seed.historyId,
@@ -517,8 +524,9 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     const client = fixture.createRuntimeClient(async (url, init) => {
       const headers = new Headers(init?.headers);
       const method = headers.get(HTTP_HEADERS.method);
-      if (severReply && runCommitted && method === "commands.get")
+      if (severReply && runCommitted && method === "commands.get") {
         throw new Error("temporarily lost the accepted tool input lookup");
+      }
       const response = await fetch(url, init);
       if (method === "runs.start") {
         dispatched.push(rpcCommandKey(init?.body) ?? "");

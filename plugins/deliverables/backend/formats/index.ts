@@ -93,11 +93,12 @@ function officeEdits<Edit extends EditorOperation>(
   }
   if (staged) {
     const unstaged = operations.find(({ type }) => !staged.includes(type));
-    if (unstaged)
+    if (unstaged) {
       throw refusal(
         "invalid_suggestion",
         `the editor stages only ${staged.join(", ")}. Use edit for ${unstaged.type}`,
       );
+    }
   }
   return operations;
 }
@@ -110,11 +111,12 @@ function requireVisibleText(
   if (!edits.length) return;
   const visible = new Set(runIds());
   const hidden = edits.find(({ id }) => !visible.has(id));
-  if (hidden)
+  if (hidden) {
     throw refusal(
       "invalid_suggestion",
       `text target ${hidden.id} is outside the live editor; use edit for that target`,
     );
+  }
 }
 
 async function editOfficeFile(
@@ -133,12 +135,13 @@ async function editOfficeFile(
         operationsJSON,
         suggesting ? STAGED_OPERATIONS.docx : undefined,
       );
-      if (suggesting)
+      if (suggesting) {
         requireVisibleText(operations, () =>
           documentLayout(archive).blocks.flatMap((block) =>
             block.kind === "paragraph" ? block.runs.map(({ id }) => id) : [],
           ),
         );
+      }
       result = editDocument(archive, operations);
       break;
     }
@@ -158,13 +161,14 @@ async function editOfficeFile(
         operationsJSON,
         suggesting ? STAGED_OPERATIONS.pptx : undefined,
       );
-      if (suggesting)
+      if (suggesting) {
         requireVisibleText(operations, () =>
           slideLayout(archive).slides.flatMap(({ elements, notes }) => [
             ...notes.map(({ id }) => id),
             ...elements.flatMap(({ text }) => text.map(({ id }) => id)),
           ]),
         );
+      }
       result = await editPresentation(archive, operations);
       break;
     }
@@ -208,8 +212,9 @@ export function exportCSV(bytes: Uint8Array, sheetPart: string): Uint8Array {
     workbookCSV(OfficePackage.open("xlsx", bytes), sheetPart),
     "utf8",
   );
-  if (result.length > contentLimits.fileBytes)
+  if (result.length > contentLimits.fileBytes) {
     throw new Error("CSV export exceeds the native file byte limit");
+  }
   return result;
 }
 

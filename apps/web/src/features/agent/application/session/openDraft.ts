@@ -62,8 +62,9 @@ export async function openDraft(
     unused = sessionId;
     rememberAgentSession(session);
     opening.prepare(sessionId);
-    if (!(await owner.run((signal) => firstViewCommitted(view, sessionId, signal))))
+    if (!(await owner.run((signal) => firstViewCommitted(view, sessionId, signal)))) {
       throw new Error("the new Session could not be read");
+    }
     if (opened({ sessionId, show: () => opening.show() })) unused = undefined;
   } catch (error) {
     if (!owner.isCurrent()) return "settled";

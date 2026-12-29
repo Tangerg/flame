@@ -48,8 +48,9 @@ export function submitFromAnywhere(event: KeyboardEvent<HTMLFormElement>) {
     !isSubmitKey(event) ||
     // React also delivers the keys pressed in a popup of the form.
     !event.currentTarget.contains(event.target as Node)
-  )
+  ) {
     return;
+  }
   event.preventDefault();
   // Enter presses this button by itself, so a disabled command stays out of reach.
   event.currentTarget

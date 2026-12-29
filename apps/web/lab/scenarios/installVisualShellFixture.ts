@@ -159,7 +159,9 @@ export class VisualShellSessions {
   ) {
     if (state === "populated") {
       this.folders.push(...FOLDERS);
-      for (const row of SESSIONS) this.byId.set(row.id, row);
+      for (const row of SESSIONS) {
+        this.byId.set(row.id, row);
+      }
     }
   }
 
@@ -249,8 +251,9 @@ export class VisualShellSessions {
       if (scenario === "unread") this.unavailable = sessionId;
       throw new VisualRefusal("version_conflict", "The session changed.", true);
     }
-    if (row.version !== version)
+    if (row.version !== version) {
       throw new VisualRefusal("version_conflict", "The session changed.", true);
+    }
     const saved = this.replace({ ...row, title: title ?? row.title }).session;
     if (scenario === "checking") throw VisualLostReply.checking(saved);
     return saved;
@@ -263,8 +266,9 @@ export class VisualShellSessions {
 
   fork({ proposal, worktree, preview }: HistoryPreview, trees: VisualWorktrees): Forked {
     const row = this.byId.get(proposal.sessionId);
-    if (!row || row.historyId !== proposal.historyId || row.version !== proposal.sourceVersion)
+    if (!row || row.historyId !== proposal.historyId || row.version !== proposal.sourceVersion) {
       throw new VisualRefusal("version_conflict", "The session changed.", true);
+    }
     const target = worktree?.plannedRoot;
     const copy = session(
       preview.id,

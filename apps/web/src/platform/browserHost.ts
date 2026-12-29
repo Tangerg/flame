@@ -46,7 +46,11 @@ export function createBrowserHost(): ClientHost {
       });
       shown.onclick = () => {
         shown.close();
-        if (notification.target) for (const listener of listeners) listener(notification.target);
+        if (notification.target) {
+          for (const listener of listeners) {
+            listener(notification.target);
+          }
+        }
       };
       return true;
     },

@@ -42,10 +42,11 @@ export class CommandBatch {
   observe(context: SettingsContext) {
     context.signal.throwIfAborted();
     const cursor = this.#cursor;
-    if (cursor.phase === "observing")
+    if (cursor.phase === "observing") {
       return context.track(() =>
         cursor.original.retry({ signal: context.signal }),
       );
+    }
 
     const step = this.steps[cursor.index]!;
     const original = context.track(() => step.execute(context));

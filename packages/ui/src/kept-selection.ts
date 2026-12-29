@@ -41,8 +41,9 @@ export function useKeptSelection(): void {
         !kept ||
         (target instanceof Element && target.matches(EDITABLE)) ||
         selectedRange()
-      )
+      ) {
         return;
+      }
       document
         .getSelection()
         ?.setBaseAndExtent(

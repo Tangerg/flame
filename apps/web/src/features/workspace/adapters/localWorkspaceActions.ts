@@ -20,15 +20,17 @@ export function createLocalWorkspaceActions(
     },
     openBrowserPreview: openBrowserPreview
       ? async (...args) => {
-          if (!canAccessLocalWorkspace())
+          if (!canAccessLocalWorkspace()) {
             throw new Error("The current workspace is no longer local.");
+          }
           return openBrowserPreview(...args);
         }
       : undefined,
     openTerminal: openTerminal
       ? async (cwd) => {
-          if (!canAccessLocalWorkspace())
+          if (!canAccessLocalWorkspace()) {
             throw new Error("The current workspace is no longer local.");
+          }
           await openTerminal(cwd);
         }
       : undefined,

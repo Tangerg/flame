@@ -43,19 +43,21 @@ function useEvidenceScrollRestoration(
     (node: HTMLDivElement | null) => {
       if (!node || !sourcePosition) return;
       const saved = sourcePosition.current;
-      if (saved?.row === recorded)
+      if (saved?.row === recorded) {
         node.scrollTo({
           left: saved.left,
           top: saved.top,
           behavior: "instant",
         });
+      }
       return () => {
-        if (node.isConnected && node.clientWidth && node.clientHeight)
+        if (node.isConnected && node.clientWidth && node.clientHeight) {
           sourcePosition.current = {
             row: recorded,
             left: node.scrollLeft,
             top: node.scrollTop,
           };
+        }
       };
     },
     [recorded, sourcePosition],

@@ -160,8 +160,9 @@ export function Toaster({
     if (
       list.matches(":hover") ||
       list.contains(list.ownerDocument.activeElement)
-    )
+    ) {
       return;
+    }
     list.scrollTop = 0;
   }, [newestId]);
 

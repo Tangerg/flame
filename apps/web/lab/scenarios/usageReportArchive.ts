@@ -60,8 +60,9 @@ export class VisualUsageReports {
         return report ?? refuse("report_not_found", "usage report not found", operation);
       }
       case METHODS.capture: {
-        if (this.state === "full")
+        if (this.state === "full") {
           refuse("archive_capacity", "usage report archive is full", operation);
+        }
         const { period } = input as MethodInputs[typeof METHODS.capture];
         const now = Date.now();
         const saved: Report = {
@@ -76,8 +77,9 @@ export class VisualUsageReports {
       }
       case METHODS.delete: {
         const { id } = input as MethodInputs[typeof METHODS.delete];
-        if (this.state === "full")
+        if (this.state === "full") {
           refuse("archive_unavailable", "usage report archive is read-only", operation);
+        }
         this.#reports = this.#reports.filter((report) => report.id !== id);
         return this.#settled({ id });
       }

@@ -129,11 +129,12 @@ export class Archive {
   /** Applies a change unless the archive would then hold too much. */
   change<T>(apply: () => T): T {
     const value = apply();
-    if ((this.#db.prepare(USED).get()!.used as bigint) > LIMITS.archiveBytes)
+    if ((this.#db.prepare(USED).get()!.used as bigint) > LIMITS.archiveBytes) {
       throw refusal(
         "archive_capacity",
         "deliverable archive capacity is exhausted; remove retained files or discard uploads",
       );
+    }
     return value;
   }
 
@@ -166,11 +167,12 @@ export class Archive {
     const row = this.#db
       .prepare("SELECT revision FROM revisions WHERE document_id=? AND id=?")
       .get(documentId, id);
-    if (!row)
+    if (!row) {
       throw refusal(
         "revision_not_found",
         "native revision was not found in this deliverable",
       );
+    }
     return REVISION.from(row.revision);
   }
 
@@ -235,15 +237,18 @@ export class Archive {
   assess(assessment: RecordedAssessment, files: readonly AssetFile[]): void {
     if (
       this.assessments({ id: assessment.revision }).length >= LIMITS.assessments
-    )
+    ) {
       throw refusal(
         "assessment_capacity",
         "the revision holds its maximum number of renders and reviews",
       );
+    }
     this.#db
       .prepare("INSERT INTO assessments(assessment) VALUES(?)")
       .run(ASSESSMENT.of(assessment));
-    for (const file of files) this.attach(assessment.revision, file);
+    for (const file of files) {
+      this.attach(assessment.revision, file);
+    }
   }
 
   attach(revisionId: string, { asset, bytes }: AssetFile): Asset {
@@ -256,11 +261,12 @@ export class Archive {
 
   asset(id: string): Asset {
     const row = this.#db.prepare("SELECT asset FROM assets WHERE id=?").get(id);
-    if (!row)
+    if (!row) {
       throw refusal(
         "asset_not_found",
         "deliverable asset is no longer retained",
       );
+    }
     return ASSET.from(row.asset);
   }
 
@@ -271,11 +277,12 @@ export class Archive {
   /** The part of a file that begins at an offset. */
   chunk({ id }: Asset, offset: number): Uint8Array {
     const chunk = this.#chunks.at(id, offset);
-    if (!chunk)
+    if (!chunk) {
       throw refusal(
         "download_offset",
         "continue a download at the next offset of its previous part",
       );
+    }
     return chunk;
   }
 

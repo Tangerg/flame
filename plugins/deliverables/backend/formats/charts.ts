@@ -61,16 +61,18 @@ function sheetRange(formula: string): SheetRange {
     /^(?:'((?:[^']|'')+)'|([^'!:()]+))!\$?([A-Z]{1,3})\$?([1-9][0-9]{0,6})(?::\$?([A-Z]{1,3})\$?([1-9][0-9]{0,6}))?$/u.exec(
       formula.trim(),
     );
-  if (!match)
+  if (!match) {
     throw new Error("chart data must reference one contiguous worksheet range");
+  }
   const start = `${match[3]}${match[4]}`;
   const end = match[5] ? `${match[5]}${match[6]}` : start;
   const addresses = rangeAddresses(`${start}:${end}`, 1000);
   if (
     match[3] !== (match[5] ?? match[3]) &&
     match[4] !== (match[6] ?? match[4])
-  )
+  ) {
     throw new Error("chart data ranges must be a single row or column");
+  }
   return { sheet: match[1]?.replaceAll("''", "'") ?? match[2]!, addresses };
 }
 
@@ -89,16 +91,18 @@ function cachedPoints(cache: XmlNode, kind: keyof typeof REFERENCES): XmlNode {
   const levels = cache.children.filter(
     (entry) => entry.uri === namespaces.chart && entry.local === "lvl",
   );
-  if (levels.length !== 1)
+  if (levels.length !== 1) {
     throw new Error("multi-level chart categories are not editable");
+  }
   return levels[0]!;
 }
 
 // Each declared point index appears at most once; absent indexes stay missing.
 function cachedValues(cache: XmlNode, points: XmlNode) {
   const count = chartChild(cache, "ptCount")?.attributes.val ?? "";
-  if (!/^(?:0|[1-9][0-9]{0,3})$/u.test(count) || Number(count) > 1000)
+  if (!/^(?:0|[1-9][0-9]{0,3})$/u.test(count) || Number(count) > 1000) {
     throw new Error("chart cache has an invalid point count");
+  }
   const values = Array<string>(Number(count)).fill("");
   const missing = Array<boolean>(Number(count)).fill(true);
   for (const point of points.children.filter(
@@ -109,8 +113,9 @@ function cachedValues(cache: XmlNode, points: XmlNode) {
       !/^(?:0|[1-9][0-9]*)$/u.test(index) ||
       Number(index) >= values.length ||
       !missing[Number(index)]
-    )
+    ) {
       throw new Error("chart cache has an invalid point index");
+    }
     values[Number(index)] = chartChild(point, "v")?.text ?? "";
     missing[Number(index)] = false;
   }
@@ -121,8 +126,9 @@ function reference(container: XmlNode | undefined): Reference {
   const owner = container?.children.find(
     (entry) => entry.uri === namespaces.chart && entry.local in REFERENCES,
   );
-  if (!owner)
+  if (!owner) {
     throw new Error("chart series data must reference worksheet cells");
+  }
   const kind = owner.local as keyof typeof REFERENCES;
   const formula = chartChild(owner, "f")?.text;
   const cache = chartChild(owner, REFERENCES[kind]);
@@ -130,8 +136,9 @@ function reference(container: XmlNode | undefined): Reference {
   const points = cachedPoints(cache, kind);
   const { values, missing } = cachedValues(cache, points);
   const range = sheetRange(formula);
-  if (range.addresses.length !== values.length)
+  if (range.addresses.length !== values.length) {
     throw new Error("chart cache and its worksheet range differ in size");
+  }
   return { kind, points, values, missing, range };
 }
 
@@ -155,10 +162,11 @@ export function chartLegendPatch(
   position: ChartLegendPosition,
 ): XmlPatch {
   const node = legendPositionNode(document);
-  if (!node || node.attributes.val !== expect)
+  if (!node || node.attributes.val !== expect) {
     throw new Error(
       "chart legend precondition does not match the exact revision",
     );
+  }
   const tag = openTag(node, { ...node.attributes, val: position });
   return {
     start: node.start,
@@ -186,10 +194,11 @@ export function readChart(archive: OfficePackage, part: string): ChartModel {
       (node) => node.uri === namespaces.chart && node.local.endsWith("Chart"),
     ) ?? [];
   const type = groups.length === 1 ? GROUPS[groups[0]!.local] : undefined;
-  if (!type)
+  if (!type) {
     throw new Error(
       "only a single bar, line, pie, doughnut, area or radar chart group is editable",
     );
+  }
   const series = groups[0]!.children
     .filter((node) => node.uri === namespaces.chart && node.local === "ser")
     .map((node) => ({
@@ -211,10 +220,11 @@ export function readChart(archive: OfficePackage, part: string): ChartModel {
         canonicalJSON(entry.categories.range) !==
           canonicalJSON(first.categories.range),
     )
-  )
+  ) {
     throw new Error(
       "chart series must share their categories and reference one name cell",
     );
+  }
   const data = chartDataSchema.parse({
     categories: first.categories.values,
     series: series.map((entry) => ({
@@ -255,8 +265,9 @@ function embeddedWorkbook(
   const external = chartChild(document.root, "externalData");
   if (!external) return { kind: "none" };
   const target = chartWorkbookPart(archive, part, external);
-  if (!target)
+  if (!target) {
     throw new Error("chart external data is not an embedded workbook");
+  }
   try {
     const workbook = OfficePackage.open("xlsx", archive.parts.get(target)!);
     return workbookHoldsOnlySeries(workbook, referencedCells(series))
@@ -271,12 +282,15 @@ function referencedCells(
   series: ChartModel["series"],
 ): Map<string, Set<string>> {
   const referenced = new Map<string, Set<string>>();
-  for (const entry of series)
+  for (const entry of series) {
     for (const { range } of [entry.name, entry.categories, entry.values]) {
       const cells = referenced.get(range.sheet) ?? new Set<string>();
-      for (const address of range.addresses) cells.add(address);
+      for (const address of range.addresses) {
+        cells.add(address);
+      }
       referenced.set(range.sheet, cells);
     }
+  }
   return referenced;
 }
 
@@ -292,8 +306,9 @@ function workbookHoldsOnlySeries(
     [...referenced.keys()].some(
       (name) => !sheets.some((sheet) => sheet.name === name),
     )
-  )
+  ) {
     return false;
+  }
   for (const sheet of sheets) {
     const allowed = referenced.get(sheet.name);
     for (const [address, cell] of worksheetCells(workbook.xml(sheet.part))) {
@@ -301,14 +316,16 @@ function workbookHoldsOnlySeries(
         cell.children.some(
           (node) => node.uri === namespaces.sheet && node.local === "f",
         )
-      )
+      ) {
         return false;
+      }
       const value = cellValue(cell, strings);
       if (
         value.type === "blank" ||
         (value.type === "string" && value.value === "")
-      )
+      ) {
         continue;
+      }
       if (!allowed?.has(address)) return false;
     }
   }
@@ -333,8 +350,9 @@ export function repairChartTables(
       !target ||
       !/^ppt\/embeddings\/[^/]+\.xlsx$/u.test(target) ||
       visited.has(target)
-    )
+    ) {
       continue;
+    }
     visited.add(target);
     const workbook = OfficePackage.open(
       "xlsx",
@@ -352,8 +370,9 @@ export function repairChartTables(
       root.attributes.name !== "Table1" ||
       root.selfClosing ||
       !ref
-    )
+    ) {
       continue;
+    }
     cellRange(ref);
     workbook.patch(table, [
       {
@@ -411,27 +430,33 @@ export async function setChartData(
   data: ChartData,
 ): Promise<void> {
   const model = readChart(archive, part);
-  if (canonicalJSON(model.data) !== canonicalJSON(expect))
+  if (canonicalJSON(model.data) !== canonicalJSON(expect)) {
     throw new Error(
       "chart data precondition does not match the exact revision",
     );
+  }
   if (
     data.categories.length !== model.data.categories.length ||
     data.series.length !== model.series.length ||
     data.series.some(
       (series) => series.values.length !== data.categories.length,
     )
-  )
+  ) {
     throw new Error(
       "chart data edits keep the original category and series counts",
     );
-  if (model.workbook.kind === "mixed")
+  }
+  if (model.workbook.kind === "mixed") {
     throw new Error(
       "the embedded chart workbook holds data outside the chart ranges; edit it in Office",
     );
+  }
   const numericCategories = model.series[0]!.categories.kind === "numRef";
-  if (numericCategories)
-    for (const category of data.categories) exact(category);
+  if (numericCategories) {
+    for (const category of data.categories) {
+      exact(category);
+    }
+  }
   archive.patch(
     part,
     model.series.flatMap((series, index) => [

@@ -18,7 +18,9 @@ export function createProjectHomeTarget(): ProjectHomeTarget {
     show(projectId) {
       if (current === projectId) return;
       current = projectId;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe(listener) {
       listeners.add(listener);

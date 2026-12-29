@@ -53,8 +53,9 @@ export function rehypeTypesetting() {
   return (tree: Parameters<typeof visit>[0]): void => {
     visit(tree, (node, index, parent) => {
       const { tagName } = node as { tagName?: string };
-      if (tagName === "pre" || tagName === "code" || tagName === "math")
+      if (tagName === "pre" || tagName === "code" || tagName === "math") {
         return "skip";
+      }
       if (node.type !== "text" || index === undefined || !parent) return;
       const text = node as TextNode;
       const opensBlock = !index && BLOCK.test((parent as Parent).tagName ?? "");
@@ -65,8 +66,9 @@ export function rehypeTypesetting() {
         if (!keep && !trims) continue;
         // A mark that opens its text is flush only when the text opens a block.
         if (start && !match.index && !opensBlock) continue;
-        if (match.index > from)
+        if (match.index > from) {
           parts.push(part(text, text.value.slice(from, match.index), from));
+        }
         parts.push({
           type: "element",
           tagName: "span",
@@ -78,8 +80,9 @@ export function rehypeTypesetting() {
         from = match.index + match[0].length;
       }
       if (!parts.length) return;
-      if (from < text.value.length)
+      if (from < text.value.length) {
         parts.push(part(text, text.value.slice(from), from));
+      }
       (parent as Parent).children.splice(index, 1, ...parts);
       return index + parts.length;
     });

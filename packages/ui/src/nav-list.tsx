@@ -47,16 +47,18 @@ function followItem(item: HTMLDivElement | null) {
       (!item.contains(page.activeElement) &&
         !item.matches(MENU_OPEN) &&
         !item.hasAttribute("data-engaged"))
-    )
+    ) {
       return;
+    }
     const neighbor = item.nextElementSibling ?? item.previousElementSibling;
     requestAnimationFrame(() => {
       if (
         item.isConnected ||
         !scope.isConnected ||
         page.activeElement !== page.body
-      )
+      ) {
         return;
+      }
       const next =
         findRow(scope, id) ?? neighbor?.querySelector<HTMLButtonElement>(ROW);
       if (availableFocusTarget(next)) next.focus();
@@ -111,8 +113,9 @@ export function NavList<Item extends { id: string }>({
   }, [expanded]);
   const toggleExit = useFocusExit(() => {
     const rows = list.current?.querySelectorAll<HTMLButtonElement>(ROW);
-    if (rows)
+    if (rows) {
       [...rows].findLast(availableFocusTarget)?.focus({ preventScroll: true });
+    }
   });
   return (
     <div {...stylex.props(vocab.column)}>

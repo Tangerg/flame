@@ -162,8 +162,9 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
         if (
           disposed ||
           useAgentStore.getState().sessions[settlement.sessionId]?.generation !== generation
-        )
+        ) {
           return;
+        }
         if (settlementListeners.has(listener)) listener(settlement);
       }
     }
@@ -217,8 +218,9 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           !entry ||
           entry.generation !== token.generation ||
           entry.refreshSequence !== token.refreshSequence
-        )
+        ) {
           return state;
+        }
         if (entry.viewRevision !== token.viewRevision) {
           commit = "outdated";
           return state;

@@ -26,8 +26,9 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 const catalog = icons.map((icon) => {
   const Drawing = Drawings[icon.component as keyof typeof Drawings];
-  if (!Drawing)
+  if (!Drawing) {
     throw new Error(`icon export is unavailable: ${icon.component}`);
+  }
   return {
     ...icon,
     Drawing,

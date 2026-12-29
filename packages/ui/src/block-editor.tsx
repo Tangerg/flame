@@ -237,8 +237,9 @@ export function BlockEditor({
       event.ctrlKey ||
       event.shiftKey ||
       isImeKey(event.nativeEvent)
-    )
+    ) {
       return;
+    }
     const to = {
       ArrowUp: index - 1,
       ArrowDown: index + 1,

@@ -4,10 +4,11 @@ import { root, run } from "./repository.mjs";
 import { goWorkspaceMembers } from "./go-modules.mjs";
 
 const members = goWorkspaceMembers();
-if (existsSync(join(root, "go.mod")) || existsSync(join(root, "go.sum")))
+if (existsSync(join(root, "go.mod")) || existsSync(join(root, "go.sum"))) {
   throw new Error(
     "the repository root coordinates workspaces and must not own a Go module",
   );
+}
 const registered = new Set(
   members.map(({ directory }) => relative(root, directory) + "/go.mod"),
 );
@@ -25,10 +26,11 @@ if (
   registered.size !== members.length ||
   new Set(manifests).size !== registered.size ||
   manifests.some((path) => !registered.has(path))
-)
+) {
   throw new Error(
     "go.work must enumerate every maintained Go module exactly once",
   );
+}
 const sdk = "sdk/go";
 const local = "packages/local-runtime";
 const allowedModules = new Map([
@@ -63,26 +65,31 @@ for (const { directory, manifest } of members) {
       Old.Version ||
       New.Version ||
       join(root, owner, New.Path) !== join(root, target)
-    )
+    ) {
       throw new Error(
         `${owner} replaces ${Old.Path} with something other than its checkout directory`,
       );
+    }
     replaced.add(Old.Path);
   }
-  for (const path of required)
-    if (!replaced.has(path))
+  for (const path of required) {
+    if (!replaced.has(path)) {
       throw new Error(
         `${owner} must replace ${path} with its checkout directory`,
       );
+    }
+  }
   const allowed = allowedModules.get(owner);
-  if (!allowed)
+  if (!allowed) {
     throw new Error(`declare the workspace dependency boundary for ${owner}`);
+  }
   for (const { Path } of manifest.Require ?? []) {
     const target = directories.get(Path);
-    if (target && !allowed.includes(target))
+    if (target && !allowed.includes(target)) {
       throw new Error(
         `workspace dependency crosses a module boundary: ${owner} -> ${target}`,
       );
+    }
   }
 }
 
@@ -130,15 +137,17 @@ for (const row of imports) {
         ["completion", "dependency", "keylock", "telemetry"].includes(
           destination,
         );
-      if (!allowedInternal[ring].includes(destination) && !runtimeMechanism)
+      if (!allowedInternal[ring].includes(destination) && !runtimeMechanism) {
         throw new Error(
           `core dependency points outward: ${source} -> ${target}`,
         );
+      }
     }
-    if (runtime && (target === wire || target.startsWith(wire + "/")))
+    if (runtime && (target === wire || target.startsWith(wire + "/"))) {
       throw new Error(
         `Runtime core imports delivery protocol: ${source} -> ${target}`,
       );
+    }
   }
 }
 console.log(

@@ -64,8 +64,9 @@ export function ModelFields({
   const chosen = value.model ? modelKey(value) : DEFAULT;
   const model = models.find((candidate) => modelKey(candidate) === chosen);
   const efforts = [...(model?.capabilities.efforts ?? [])];
-  if (value.reasoningEffort && !efforts.includes(value.reasoningEffort))
+  if (value.reasoningEffort && !efforts.includes(value.reasoningEffort)) {
     efforts.push(value.reasoningEffort);
+  }
   const problems =
     reading.error !== undefined
       ? [failureText(reading.error, t)]
@@ -94,7 +95,7 @@ export function ModelFields({
               const next = models.find(
                 (candidate) => modelKey(candidate) === key,
               );
-              if (next)
+              if (next) {
                 onChange({
                   provider: next.provider,
                   model: next.model,
@@ -104,7 +105,9 @@ export function ModelFields({
                     ? value.reasoningEffort
                     : "",
                 });
-              else if (key === DEFAULT) onChange(DEFAULT_MODEL);
+              } else if (key === DEFAULT) {
+                onChange(DEFAULT_MODEL);
+              }
             }}
             // A saved model stays a choice once it is no longer offered.
             options={[

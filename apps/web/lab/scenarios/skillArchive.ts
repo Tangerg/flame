@@ -230,8 +230,9 @@ export class VisualSkills {
   }
 
   library(): Page<ManagedSkill> {
-    if (this.#state === "unread")
+    if (this.#state === "unread") {
       throw new VisualRefusal("internal", "The personal library could not be read.");
+    }
     return { items: this.#skills.filter(({ scope }) => scope === "user").map(managed) };
   }
 
@@ -242,11 +243,13 @@ export class VisualSkills {
   setState({ skillId, version, state }: SetSkillStateRequest): ManagedSkill {
     return this.#command((mishap) => {
       const found = this.#skills.find(({ id }) => id === skillId);
-      if (found && mishap === "changed")
+      if (found && mishap === "changed") {
         this.#replace(found, { description: `${found.description} Edited elsewhere.` });
+      }
       const current = this.#skills.find(({ id }) => id === skillId);
-      if (current?.version !== version)
+      if (current?.version !== version) {
         return refuse("source_changed", "The Skill changed since it was listed.");
+      }
       return managed(this.#replace(current, { state }));
     });
   }
@@ -257,14 +260,18 @@ export class VisualSkills {
         (other) => other.id === proposalId && other.version === version && other.digest === digest,
       );
       this.#proposals = this.#proposals.filter((other) => other !== found);
-      if (!found || mishap === "changed")
+      if (!found || mishap === "changed") {
         return refuse("proposal_changed", "The proposal changed since it was listed.");
+      }
       const published = decision === "approve" && mishap !== "unpublished";
       if (published) {
         const { scope, name, description, instructions } = found;
         const current = this.#skills.find(({ id }) => id === `${scope}:${name}`);
-        if (current) this.#replace(current, { description, instructions });
-        else this.#skills.push(skill(scope, name, description, instructions));
+        if (current) {
+          this.#replace(current, { description, instructions });
+        } else {
+          this.#skills.push(skill(scope, name, description, instructions));
+        }
       }
       return {
         proposalId,

@@ -105,14 +105,16 @@ export function FormDialog({
       page &&
       page.activeElement === page.body &&
       availableFocusTarget(cancel.current)
-    )
+    ) {
       cancel.current.focus({ preventScroll: true });
+    }
   });
   useLayoutEffect(() => {
     if (attempts === answered.current || isRunning) return;
     const refused = refusedControl(body.current);
-    if (refused) refused.focus();
-    else {
+    if (refused) {
+      refused.focus();
+    } else {
       body.current?.scrollTo({ top: 0 });
       restoreFocus();
     }
@@ -139,8 +141,9 @@ export function FormDialog({
       resumeOnShow &&
       availableFocusTarget(last) &&
       body.current?.contains(last)
-    )
+    ) {
       return last;
+    }
     const field = body.current?.querySelector<HTMLElement>(FORM_FIELD_CONTROL);
     if (field instanceof HTMLInputElement) field.select();
     if (field instanceof HTMLTextAreaElement) {
@@ -148,7 +151,9 @@ export function FormDialog({
       if (field.scrollHeight > field.clientHeight) {
         field.setSelectionRange(0, 0);
         field.scrollTop = 0;
-      } else caretToEnd(field);
+      } else {
+        caretToEnd(field);
+      }
     }
     return field ?? true;
   }
@@ -157,8 +162,9 @@ export function FormDialog({
     <Modal
       open={open && !suspended}
       onOpenChange={(next, details) => {
-        if (next || (resumeOnShow && details.reason === "imperative-action"))
+        if (next || (resumeOnShow && details.reason === "imperative-action")) {
           return;
+        }
         onClose();
       }}
       onOpenChangeComplete={onOpenChangeComplete}
@@ -199,8 +205,9 @@ export function FormDialog({
               <Modal.Body
                 ref={body}
                 onFocusCapture={(event) => {
-                  if (event.currentTarget.contains(event.target))
+                  if (event.currentTarget.contains(event.target)) {
                     editing.current = event.target;
+                  }
                 }}
                 {...stylex.props(styles.body)}
               >

@@ -54,8 +54,9 @@ export function selectAllInReader(
     event.shiftKey ||
     (!event.ctrlKey && !event.metaKey) ||
     event.key.toLowerCase() !== "a"
-  )
+  ) {
     return;
+  }
   const reader = event.currentTarget;
   const root = content.getRootNode();
   const ownsContent =
@@ -74,10 +75,13 @@ function editingHost(node: Node): HTMLElement | null {
     !(element instanceof HTMLElement) ||
     !element.isConnected ||
     !element.isContentEditable
-  )
+  ) {
     return null;
+  }
   let host = element;
-  while (host.parentElement?.isContentEditable) host = host.parentElement;
+  while (host.parentElement?.isContentEditable) {
+    host = host.parentElement;
+  }
   return host;
 }
 
@@ -98,13 +102,15 @@ export function nearestVerticalScrollport(
       userScrollable &&
       region.clientHeight > 0 &&
       region.scrollHeight > region.clientHeight
-    )
+    ) {
       return region;
+    }
     if (
       (userScrollable || overflowY === "hidden") &&
       (overscrollBehaviorY === "contain" || overscrollBehaviorY === "none")
-    )
+    ) {
       return null;
+    }
   }
   return null;
 }
@@ -135,8 +141,9 @@ function readerArrowAxis(
   if (
     (!vertical && key !== "ArrowLeft" && key !== "ArrowRight") ||
     !isReaderKey(event, viewport)
-  )
+  ) {
     return null;
+  }
   return vertical ? "top" : "left";
 }
 
@@ -198,8 +205,9 @@ export function scrollReaderWithForeignSelection(
     viewport.contains(host) ||
     host.contains(viewport) ||
     editingHost(endContainer) !== host
-  )
+  ) {
     return;
+  }
 
   // WebKit can send the default arrow action to the editor retaining the selection.
   const scroller =
@@ -273,7 +281,9 @@ function lineOffset(
   prefix.setEnd(node, offset);
   const within = prefix.toString().length;
   let start = 0;
-  for (let i = 0; i < index; i++) start += lines[i]!.length + 1;
+  for (let i = 0; i < index; i++) {
+    start += lines[i]!.length + 1;
+  }
   return start + within;
 }
 
@@ -334,8 +344,9 @@ export function copyReaderSelection(
     event.defaultPrevented ||
     !reader.contains(content) ||
     isEditableTarget(reader, event.target)
-  )
+  ) {
     return;
+  }
   const selected = selectedSourceRange(content, text);
   if (!selected) return;
   event.preventDefault();

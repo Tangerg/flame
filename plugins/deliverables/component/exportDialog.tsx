@@ -53,15 +53,17 @@ export function ExportDialog({
   const formats: ChoiceOption<ExportV1Input["kind"]>[] = [
     { value: "native", label: t(`format.${revision.format}`) },
   ];
-  if (revision.format !== "pdf")
+  if (revision.format !== "pdf") {
     formats.push({
       value: "pdf",
       label: "PDF",
       disabled: !pdfs.length,
       description: pdfs.length ? undefined : t("export.needsPreview"),
     });
-  if (revision.format === "xlsx" && sheets.length)
+  }
+  if (revision.format === "xlsx" && sheets.length) {
     formats.push({ value: "csv", label: "CSV" });
+  }
   formats.push({
     value: "bundle",
     label: "ZIP",

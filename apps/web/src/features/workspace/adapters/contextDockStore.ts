@@ -194,7 +194,9 @@ function keepFileReaders(
   );
   if (closed.length === 0) return files;
   const next = new Map(files);
-  for (const [id] of closed) next.delete(id);
+  for (const [id] of closed) {
+    next.delete(id);
+  }
   return next;
 }
 
@@ -289,8 +291,11 @@ export function createContextDockStore() {
                 : { dockTabs, lastViewId: id };
             }
             const dockAddresses = new Map(state.dockAddresses);
-            if (address.target !== null || address.source !== null) dockAddresses.set(id, address);
-            else dockAddresses.delete(id);
+            if (address.target !== null || address.source !== null) {
+              dockAddresses.set(id, address);
+            } else {
+              dockAddresses.delete(id);
+            }
             return { dockTabs, dockAddresses, lastViewId: id };
           }),
         closeDockTab: (id) => {
@@ -331,8 +336,9 @@ export function createContextDockStore() {
         pinFileView: (id) =>
           set((state) => {
             const reader = state.fileReaders.get(id);
-            if (!reader || reader.pinned || !state.dockTabs.some(({ viewId }) => viewId === id))
+            if (!reader || reader.pinned || !state.dockTabs.some(({ viewId }) => viewId === id)) {
               return state;
+            }
             return { fileReaders: new Map(state.fileReaders).set(id, { ...reader, pinned: true }) };
           }),
         reorderDockTab: (id, toIndex) => {
@@ -416,17 +422,22 @@ export function createContextDockStore() {
           }),
         setToolExpanded: (id, expanded) => {
           const next = new Set(get().expandedToolIds);
-          if (expanded) next.add(id);
-          else next.delete(id);
+          if (expanded) {
+            next.add(id);
+          } else {
+            next.delete(id);
+          }
           set({ expandedToolIds: next });
         },
         activateSessionScope: (sessionId) => {
           const state = get();
-          if (state.activeSessionScopeId === sessionId)
+          if (state.activeSessionScopeId === sessionId) {
             return state.dockOpen ? state.lastViewId : null;
+          }
           const inactiveSessions = new Map(state.inactiveSessions);
-          if (state.activeSessionScopeId !== null)
+          if (state.activeSessionScopeId !== null) {
             inactiveSessions.set(state.activeSessionScopeId, parkSession(state));
+          }
           const scope =
             (sessionId !== null ? inactiveSessions.get(sessionId) : undefined) ??
             emptySessionScope();

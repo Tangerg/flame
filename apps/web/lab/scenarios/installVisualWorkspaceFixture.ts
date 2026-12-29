@@ -422,14 +422,16 @@ function visualDirectoryState(
 ): WorkspaceFilePage | Promise<WorkspaceFilePage> | undefined {
   if (directoryState === "loading") return pending<never>(signal);
   if (directoryState === "empty") return visualFilePage([]);
-  if (directoryState === "budget" && !request.cursor)
+  if (directoryState === "budget" && !request.cursor) {
     return { items: [], next: "apps-budget", budgetExhausted: true };
+  }
   if (directoryState === "paged") return pagedDirectory(request.cursor);
   if (
     (directoryState === "error" && phase === "initial") ||
     (directoryState === "refresh-error" && phase === "notified")
-  )
+  ) {
     throw new Error("Visual fixture could not list apps");
+  }
   return undefined;
 }
 
@@ -650,8 +652,9 @@ function workspaceDataPlugin(
         const view = publishedComponent(declaration, id);
         const scope = WIRE_ENUMS.ComponentScope.find((value) => value === view.scope);
         const placement = WIRE_ENUMS.ComponentPlacement.find((value) => value === view.placement);
-        if (!scope || (placement !== "workspaceView" && placement !== "projectView"))
+        if (!scope || (placement !== "workspaceView" && placement !== "projectView")) {
           throw new Error(`Invalid workspace fixture view: ${id}`);
+        }
         const lifetime = ctx.contributions.child(`visual-${id}`);
         const sources = visualComponentProps(runtimeClient(), lifetime, id, VIEW_BINDINGS[id]);
         const entry = create(sources);
@@ -748,20 +751,22 @@ function workspaceDataPlugin(
               event.type !== "updated" ||
               event.query !== directoryQuery ||
               event.query.state.fetchStatus !== "idle"
-            )
+            ) {
               return;
+            }
             if (
               event.action.type === "success" &&
               !event.action.manual &&
               directoryPhase !== "notified"
-            )
+            ) {
               directoryPhase = "accepted";
-            else if (
+            } else if (
               event.action.type === "error" &&
               !isCancelledError(event.action.error) &&
               event.query.state.status === "error"
-            )
+            ) {
               directoryPhase = "failed";
+            }
           }),
         );
       }

@@ -172,7 +172,9 @@ for (const [locale] of catalogs) {
 
 if (failures.length > 0) {
   console.error(`check-locales: ${failures.length} problem(s)\n`);
-  for (const failure of failures) console.error(`  ${failure}`);
+  for (const failure of failures) {
+    console.error(`  ${failure}`);
+  }
   process.exit(1);
 }
 console.log(`check-locales: ${en.size} keys, complete across ${catalogs.size} locales`);

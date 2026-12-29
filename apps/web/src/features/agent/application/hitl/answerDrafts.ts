@@ -33,8 +33,9 @@ export class AnswerDrafts {
     const { condition } = request.answer;
     if (this.#retired || !entry?.actions || !condition) return false;
     const { requests } = entry.view;
-    if (!requests.some((value) => value.id === id && value.answer.condition === condition))
+    if (!requests.some((value) => value.id === id && value.answer.condition === condition)) {
       return false;
+    }
     const { historyId, rootRunId } = request;
     const batch: Batch = this.#batches.get(sessionId) ?? {
       condition,
@@ -91,6 +92,8 @@ export class AnswerDrafts {
   }
 
   #changed() {
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

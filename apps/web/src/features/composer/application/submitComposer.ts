@@ -100,8 +100,11 @@ export function submitComposer(deps: SubmitDeps): void {
     return;
   }
   const ready = readiness();
-  if (ready === "waiting") submission.hold();
-  else composer.takeBackSend();
+  if (ready === "waiting") {
+    submission.hold();
+  } else {
+    composer.takeBackSend();
+  }
   if (ready !== "ready") return;
   if (sessionId) {
     void deliver(deps, submission, composer.captureFocus());
@@ -127,8 +130,11 @@ export function submitComposer(deps: SubmitDeps): void {
       const restoreFocus = shown ? composer.captureFocus() : () => undefined;
       const start = capturedCommand(moved);
       // A command acts on the conversation on the page. Out of sight, its text waits in the Session.
-      if (!start) void deliver(deps, moved, restoreFocus);
-      else if (shown) runCommand(start, moved, restoreFocus);
+      if (!start) {
+        void deliver(deps, moved, restoreFocus);
+      } else if (shown) {
+        runCommand(start, moved, restoreFocus);
+      }
       return true;
     })
     .then((outcome) => {

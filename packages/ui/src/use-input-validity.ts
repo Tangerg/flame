@@ -50,8 +50,9 @@ export function useInputValidity(
           event.defaultPrevented ||
           event.key !== "Escape" ||
           isImeKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         const input = event.currentTarget;
         if (!clearPartialInput(input)) return;
         event.preventDefault();

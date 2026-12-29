@@ -40,11 +40,13 @@ function assertStylesDefined(archive: OfficePackage, styles: Set<string>) {
           .map((node) => attribute(node, namespaces.word, "styleId"))
       : [],
   );
-  for (const style of styles)
-    if (!defined.has(style))
+  for (const style of styles) {
+    if (!defined.has(style)) {
       throw new Error(
         `paragraph style ${style} is not defined in this document`,
       );
+    }
+  }
 }
 
 function paragraphMarkup(
@@ -89,8 +91,9 @@ function addHyperlinks(
     const { Id, Type, Target, TargetMode } = relation.attributes;
     if (!Id) continue;
     used.add(Id);
-    if (Type === type && TargetMode === "External" && Target)
+    if (Type === type && TargetMode === "External" && Target) {
       links.set(Target, Id);
+    }
   }
   const added: string[] = [];
   const name = document
@@ -100,7 +103,9 @@ function addHyperlinks(
   for (const target of targets) {
     if (links.has(target)) continue;
     let id = `rIdFlameLink${next++}`;
-    while (used.has(id)) id = `rIdFlameLink${next++}`;
+    while (used.has(id)) {
+      id = `rIdFlameLink${next++}`;
+    }
     links.set(target, id);
     added.push(
       `<${name} Id="${id}" Type="${type}" Target="${escapeXML(target)}" TargetMode="External"/>`,
@@ -108,12 +113,12 @@ function addHyperlinks(
   }
   if (added.length) {
     const entries = added.join("");
-    if (!document)
+    if (!document) {
       archive.setXML(
         part,
         `<Relationships xmlns="${namespaces.relationships}">${entries}</Relationships>`,
       );
-    else {
+    } else {
       const root = document.root;
       archive.setXML(
         part,
@@ -136,7 +141,7 @@ function stylePatch(paragraph: XmlNode, style: string): XmlPatch[] {
   const pPr = paragraph.children.find((node) => isWord(node, "pPr"));
   const pStyle = pPr?.children.find((node) => isWord(node, "pStyle"));
   const markup = `<${tagName(paragraph, "pStyle")} ${tagName(paragraph, "val")}="${style}"/>`;
-  if (pStyle)
+  if (pStyle) {
     return [
       {
         start: pStyle.start,
@@ -144,12 +149,14 @@ function stylePatch(paragraph: XmlNode, style: string): XmlPatch[] {
         value: style === DEFAULT_PARAGRAPH_STYLE ? "" : markup,
       },
     ];
+  }
   if (style === DEFAULT_PARAGRAPH_STYLE) return [];
-  if (pPr && !pPr.selfClosing)
+  if (pPr && !pPr.selfClosing) {
     return [{ start: pPr.openEnd, end: pPr.openEnd, value: markup }];
+  }
   const properties = `<${tagName(paragraph, "pPr")}>${markup}</${tagName(paragraph, "pPr")}>`;
   if (pPr) return [{ start: pPr.start, end: pPr.end, value: properties }];
-  if (paragraph.selfClosing)
+  if (paragraph.selfClosing) {
     return [
       {
         start: paragraph.start,
@@ -157,6 +164,7 @@ function stylePatch(paragraph: XmlNode, style: string): XmlPatch[] {
         value: `<${paragraph.name}>${properties}</${paragraph.name}>`,
       },
     ];
+  }
   return [
     { start: paragraph.openEnd, end: paragraph.openEnd, value: properties },
   ];
@@ -175,10 +183,12 @@ function blockPatches(
   );
   const target = (id: string, expect: string): BodyBlock => {
     const block = blocks.get(id);
-    if (!block)
+    if (!block) {
       throw new Error("block identifier does not belong to this document");
-    if (block.expect !== expect)
+    }
+    if (block.expect !== expect) {
       throw new Error("block precondition does not match the exact revision");
+    }
     return block;
   };
   const section = body.children.find((node) => isWord(node, "sectPr"));
@@ -222,15 +232,17 @@ function blockPatches(
       }
       case "setParagraphStyle": {
         const { node } = target(operation.id, operation.expect);
-        if (!isWord(node, "p"))
+        if (!isWord(node, "p")) {
           throw new Error("paragraph styles apply only to paragraphs");
+        }
         patches.push(...stylePatch(node, operation.style));
         break;
       }
     }
   }
-  for (const [position, markup] of inserted)
+  for (const [position, markup] of inserted) {
     patches.push({ start: position, end: position, value: markup.join("") });
+  }
   return patches;
 }
 
@@ -263,6 +275,8 @@ export function editDocument(
       addHyperlinks(archive, operations),
     ),
   ]);
-  for (const [part, patches] of edits) archive.patch(part, patches);
+  for (const [part, patches] of edits) {
+    archive.patch(part, patches);
+  }
   return archive.save();
 }

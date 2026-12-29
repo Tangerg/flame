@@ -117,15 +117,21 @@ export function buildWorkIndex({
     recents.push(session);
     if (session.projectId) {
       const members = byProject.get(session.projectId);
-      if (members) members.push(session);
-      else byProject.set(session.projectId, [session]);
+      if (members) {
+        members.push(session);
+      } else {
+        byProject.set(session.projectId, [session]);
+      }
       continue;
     }
     const key = session.workspaceId;
     if (!key) continue;
     const directory = byDirectory.get(key);
-    if (directory) directory.push(session);
-    else byDirectory.set(key, [session]);
+    if (directory) {
+      directory.push(session);
+    } else {
+      byDirectory.set(key, [session]);
+    }
   }
 
   // A folder whose Sessions all joined Projects has nothing left to show here.

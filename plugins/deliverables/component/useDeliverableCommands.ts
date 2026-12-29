@@ -138,7 +138,9 @@ export function useDeliverableCommands({
       if (originalCommand(id, method)?.state === "recoverable") {
         const cause = (error instanceof Error && error.cause) || error;
         setErrors((previous) => new Map(previous).set(id, { action, cause }));
-      } else fail(error, method, subject);
+      } else {
+        fail(error, method, subject);
+      }
       return;
     }
     if (signal.aborted) return;
@@ -159,8 +161,9 @@ export function useDeliverableCommands({
         method === METHODS.discard
           ? original.some((command) => command.method === method)
           : original.length > 0
-      )
+      ) {
         return;
+      }
       const result = operations.command(
         method,
         COMMAND_EFFECTS[method].scoped ? { ...input, ...scoped } : input,

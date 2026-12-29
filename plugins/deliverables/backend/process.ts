@@ -46,16 +46,18 @@ function residentBytes(pid: number): Promise<number | undefined> {
       },
       (error, stdout, stderr) => {
         if (error) {
-          if (error.code === 1 && stdout.trim() === "" && stderr === "")
+          if (error.code === 1 && stdout.trim() === "" && stderr === "") {
             return resolve(undefined);
+          }
           return reject(error);
         }
         const value = stdout.trim();
         const bytes = Number(value) * 1024;
-        if (!/^\d+$/.test(value) || !Number.isSafeInteger(bytes))
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(bytes)) {
           return reject(
             new Error("deliverables: invalid resident memory observation"),
           );
+        }
         resolve(bytes);
       },
     );
@@ -72,8 +74,9 @@ function streamBounds(options: ProcessIO) {
     Object.values(bounds).some(
       (value) => !Number.isSafeInteger(value) || value < 0,
     )
-  )
+  ) {
     throw new RangeError("deliverables: invalid process stream bound");
+  }
   return bounds;
 }
 
@@ -82,11 +85,12 @@ function admittedInput(
   limit: number,
 ): Buffer | undefined {
   if (input === undefined) return undefined;
-  if (!(input instanceof Uint8Array) || input.byteLength > limit)
+  if (!(input instanceof Uint8Array) || input.byteLength > limit) {
     throw refusal(
       "process_input_limit",
       "The confined process input exceeds its admitted byte limit.",
     );
+  }
   return Buffer.from(input);
 }
 
@@ -107,11 +111,12 @@ async function watchResidentMemory(
         report.exited();
         return;
       }
-      if (bytes > limit)
+      if (bytes > limit) {
         throw refusal(
           "process_memory_limit",
           "The confined process exceeded its resident memory limit.",
         );
+      }
       await delay(LIMITS.processMemorySampleMs, undefined, { signal });
     }
   } catch (cause) {
@@ -130,10 +135,11 @@ async function watchResidentMemory(
 async function awaitGroupGone(pid: number): Promise<void> {
   const deadline = performance.now() + LIMITS.processExitMs;
   while (groupExists(pid)) {
-    if (performance.now() >= deadline)
+    if (performance.now() >= deadline) {
       throw new UnconfirmedProcessExit(
         "deliverables: descendants remain after process close",
       );
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 20));
   }
 }
@@ -185,9 +191,11 @@ export async function runProcess(
     monitoring.abort();
     if (child.pid) {
       try {
-        if (plan.containment.kind === "namespace")
+        if (plan.containment.kind === "namespace") {
           process.kill(-child.pid, "SIGKILL");
-        else if (!exited) child.kill("SIGKILL");
+        } else if (!exited) {
+          child.kill("SIGKILL");
+        }
       } catch (cause) {
         if (!missing(cause)) {
           failure = new UnconfirmedProcessExit(
@@ -201,8 +209,11 @@ export async function runProcess(
     awaitExit();
   };
   const capture = (stream: "stdout" | "stderr", chunk: Buffer) => {
-    if (stream === "stderr") errorSize += chunk.byteLength;
-    else outputSize += chunk.byteLength;
+    if (stream === "stderr") {
+      errorSize += chunk.byteLength;
+    } else {
+      outputSize += chunk.byteLength;
+    }
     if (outputSize > outputLimit || errorSize > errorLimit) {
       failure ??= refusal(
         "process_output_limit",
@@ -215,7 +226,7 @@ export async function runProcess(
   };
   child.stdout!.on("data", (chunk: Buffer) => capture("stdout", chunk));
   child.stderr!.on("data", (chunk: Buffer) => capture("stderr", chunk));
-  for (const stream of [child.stdout!, child.stderr!])
+  for (const stream of [child.stdout!, child.stderr!]) {
     stream.once("error", () => {
       failure ??= refusal(
         "process_output_failed",
@@ -223,6 +234,7 @@ export async function runProcess(
       );
       stop();
     });
+  }
   const closed = new Promise<Refusal | undefined>((resolve) => {
     child.once("error", (cause) => {
       failure ??= refusal(
@@ -285,15 +297,17 @@ export async function runProcess(
   try {
     const exitFailure = await Promise.race([closed, unconfirmed.promise]);
     clearTimeout(exitTimer);
-    if (child.pid && plan.containment.kind === "namespace")
+    if (child.pid && plan.containment.kind === "namespace") {
       await awaitGroupGone(child.pid);
+    }
     if (failure) throw failure;
     signal.throwIfAborted();
-    if (!inputFinished)
+    if (!inputFinished) {
       throw refusal(
         "process_input_failed",
         "The confined process closed before its complete input was written.",
       );
+    }
     if (exitFailure) throw exitFailure;
     return {
       stdout: Buffer.concat(stdout).toString("utf8"),

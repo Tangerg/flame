@@ -221,13 +221,14 @@ export function FieldListExample({ variant, locale, observe }: LabExampleProps) 
               onChange={(event) => update({ ...row, time: event.target.value })}
             />
           );
-          if (pairs)
+          if (pairs) {
             return (
               <>
                 {place}
                 {time}
               </>
             );
+          }
           if (!annotated) return place;
           return (
             <>

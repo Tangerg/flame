@@ -41,8 +41,9 @@ export async function createCompositionTransport(
       request.installationId !== source.installationId ||
       request.release !== source.release ||
       request.componentId !== source.componentId
-    )
+    ) {
       throw new Error("composition fixture cannot admit an unrecorded component");
+    }
   }
   const credential = "recorded-lab-credential";
   const session: Realm = {
@@ -116,8 +117,9 @@ export async function createCompositionTransport(
       ...base.host,
       openRealm: async () => ({ realm: session, credential }),
       acquire: async (request, options) => {
-        if (request.realmId !== session.id || options.credential !== credential)
+        if (request.realmId !== session.id || options.credential !== credential) {
           throw new Error("composition fixture authority differs");
+        }
         if (sealed) throw new Error("composition fixture realm is closed");
         requireSource(request);
         if (preparation === "retired") throw new Error("composition fixture execution is retired");
@@ -139,8 +141,9 @@ export async function createCompositionTransport(
         return { context: request.context, acquired };
       },
       seal: async ({ realmId }, options) => {
-        if (realmId !== session.id || options.credential !== credential)
+        if (realmId !== session.id || options.credential !== credential) {
           throw new Error("composition fixture authority differs");
+        }
         if (!sealed) {
           sealed = true;
           advance();
@@ -152,8 +155,9 @@ export async function createCompositionTransport(
       ...base.plugins,
       asset: async (request) => {
         requireSource(request);
-        if (request.path !== entry.entry || sealed)
+        if (request.path !== entry.entry || sealed) {
           throw new Error("composition fixture cannot read an unrecorded resource");
+        }
         return {
           ref: digest,
           sha256: digest,
@@ -166,8 +170,9 @@ export async function createCompositionTransport(
     content: {
       ...base.content,
       read: async ({ ref }) => {
-        if (ref !== digest || sealed)
+        if (ref !== digest || sealed) {
           throw new Error("composition fixture cannot read an unrecorded resource");
+        }
         return bytes;
       },
     },
@@ -190,8 +195,9 @@ export async function createCompositionTransport(
   const fetchControl: typeof fetch = async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url !== session.controlEndpoint) return originalFetch.call(window, input, init);
-    if (new Headers(init?.headers).get("authorization") !== `Bearer ${credential}`)
+    if (new Headers(init?.headers).get("authorization") !== `Bearer ${credential}`) {
       throw new Error("composition fixture control credential differs");
+    }
     const { method, input: request } = JSON.parse(String(init?.body)) as {
       method: string;
       input: unknown;
@@ -203,8 +209,9 @@ export async function createCompositionTransport(
         break;
       case "admit": {
         const { executionId, useId } = request as ExitScope;
-        if (executionId !== plan.executionId || (useId && !uses.has(useId)))
+        if (executionId !== plan.executionId || (useId && !uses.has(useId))) {
           throw new Error("composition fixture cannot admit an unrecorded scope");
+        }
         break;
       }
       case "ready":
@@ -216,8 +223,9 @@ export async function createCompositionTransport(
         break;
       case "prove": {
         const { useId } = request as ExitScope;
-        if (useId) uses.delete(useId);
-        else if (preparation !== "ready") {
+        if (useId) {
+          uses.delete(useId);
+        } else if (preparation !== "ready") {
           preparation = "retired";
           prepared.reject(new Error("composition fixture execution retired before publication"));
         }

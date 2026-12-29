@@ -142,11 +142,15 @@ export function Research({
     setSaid(t(`said.${kind}`));
     if (!isAwaited) return;
     setTask(undefined);
-    if (kind === "added") places.open({ part: "materials", id });
-    else if (kind === "accepted") places.settle({ part: "works", id });
-    else if (kind === "moved" || kind === "deleted") places.back();
-    else if (opened?.part === "materials")
+    if (kind === "added") {
+      places.open({ part: "materials", id });
+    } else if (kind === "accepted") {
+      places.settle({ part: "works", id });
+    } else if (kind === "moved" || kind === "deleted") {
+      places.back();
+    } else if (opened?.part === "materials") {
       places.turn({ part: "materials", id, page: opened.page });
+    }
   }
   function clearSearch() {
     setTyped("");
@@ -220,7 +224,7 @@ export function Research({
   const records = { materials, claims, works }[part];
 
   function page() {
-    if (places.isWriting)
+    if (places.isWriting) {
       return {
         id: "draft",
         title: t(draft?.base ? "claim.revise.title" : "claim.new"),
@@ -254,6 +258,7 @@ export function Research({
           />
         ),
       };
+    }
     if (!opened) return;
     const key = recordKey(opened.part, opened.id);
     const onNewest = () => turn({ part: opened.part, id: opened.id });

@@ -89,10 +89,16 @@ function requestFor(
 ): FeedbackRequest {
   const before = previous?.payload;
   const payload = isJSONObject(before) ? { ...before } : {};
-  if (rating) payload.rating = rating;
-  else delete payload.rating;
-  if (text) payload.text = text;
-  else delete payload.text;
+  if (rating) {
+    payload.rating = rating;
+  } else {
+    delete payload.rating;
+  }
+  if (text) {
+    payload.text = text;
+  } else {
+    delete payload.text;
+  }
   return {
     sessionId,
     historyId,
@@ -159,16 +165,18 @@ export class MessageRatings {
       before.observed === annotationCount ||
       before.busy ||
       before.failure?.original
-    )
+    ) {
       return;
+    }
     const controller = new AbortController();
     const apply = (next: Selection) => {
       if (
         !controller.signal.aborted &&
         !context.signal.aborted &&
         this.read(key) === before
-      )
+      ) {
         this.publish(key, next);
+      }
     };
     void context
       .track((signal) =>
@@ -217,11 +225,12 @@ export class MessageRatings {
           failure: { action: draft, cause, refresh: "unread" },
         });
       }
-      if (!accepted || accepted.id === draft.previous?.id)
+      if (!accepted || accepted.id === draft.previous?.id) {
         return this.publish(key, {
           accepted,
           failure: { action: draft, refresh: "changed" },
         });
+      }
       const latest = this.publish(key, { accepted, observed });
       if (sameFeedback(draft, edit(accepted))) return latest;
       return { accepted, compare: draft };
@@ -232,8 +241,9 @@ export class MessageRatings {
       if (typeof action === "string") {
         accepted = await read();
         const draft = edit(accepted);
-        if (action === "edit" || draft.rating === action)
+        if (action === "edit" || draft.rating === action) {
           return this.publish(key, { accepted, observed });
+        }
         action = { ...draft, rating: action };
       }
       const request = original?.request ?? requestFor(source, target, action);
@@ -254,8 +264,9 @@ export class MessageRatings {
         !unknown &&
         typeof action === "object" &&
         isVersionConflict(cause)
-      )
+      ) {
         return refresh(action);
+      }
       return this.publish(key, {
         accepted,
         failure: {

@@ -38,8 +38,9 @@ export function selectInputTarget(entry: AgentSessionViewEntry | undefined): Inp
     !entry.view.session ||
     entry.openingCommands.length ||
     selectRunOpening(entry)
-  )
+  ) {
     return { kind: "blocked" };
+  }
   const {
     session: { historyId },
     start,

@@ -34,8 +34,9 @@ export function valueText(value: unknown): string | undefined {
     isJSONNumber(value) ||
     typeof value === "string" ||
     typeof value === "boolean"
-  )
+  ) {
     return String(value);
+  }
 }
 
 export function compareCells(
@@ -46,8 +47,9 @@ export function compareCells(
 ) {
   const left = numeric ? quantity(a) : valueText(a);
   const right = numeric ? quantity(b) : valueText(b);
-  if (left === undefined || right === undefined)
+  if (left === undefined || right === undefined) {
     return Number(left === undefined) - Number(right === undefined);
+  }
   const order =
     typeof left === "string" || typeof right === "string"
       ? String(left).localeCompare(String(right))
@@ -67,7 +69,9 @@ export function recordKeys(
     const key = read(index, field);
     if (typeof key === "number") {
       if (!numeric || !Number.isSafeInteger(key)) return;
-    } else if (numeric || typeof key !== "string" || !key.trim()) return;
+    } else if (numeric || typeof key !== "string" || !key.trim()) {
+      return;
+    }
     if (keys.has(key)) return;
     keys.set(key, index);
   }
@@ -75,10 +79,12 @@ export function recordKeys(
 }
 
 function matches(value: unknown, search: string): boolean {
-  if (Array.isArray(value))
+  if (Array.isArray(value)) {
     return value.some((child) => matches(child, search));
-  if (isJSONObject(value))
+  }
+  if (isJSONObject(value)) {
     return Object.values(value).some((child) => matches(child, search));
+  }
   return !!valueText(value)?.toLocaleLowerCase().includes(search);
 }
 
@@ -187,8 +193,9 @@ const projections = [
         start < 0 ||
         (end !== undefined &&
           (typeof end !== "number" || !Number.isSafeInteger(end) || end < 0))
-      )
+      ) {
         return null;
+      }
       return items.slice(start, end);
     },
   ),
@@ -205,8 +212,9 @@ export function sourcePath(rows: unknown): string | undefined {
     typeof call === "string" &&
     projectionNames.has(call) &&
     isJSONObject(rows.args)
-  )
+  ) {
     return sourcePath(rows.args.items);
+  }
 }
 
 export const recordFunctions = [
@@ -233,11 +241,12 @@ export const recordFunctions = [
         const index = recordKeys(items, selection, read)?.get(selection.value);
         if (index !== undefined) return jsonResult(read(index));
       }
-      if (context.isActionExecution)
+      if (context.isActionExecution) {
         throw new A2uiExpressionError(
           "the selected record is unavailable",
           "lookup",
         );
+      }
       return null;
     },
   ),

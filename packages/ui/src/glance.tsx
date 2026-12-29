@@ -172,8 +172,14 @@ export function useInGlance(): boolean {
 const PRESS = "data-glance-press";
 
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
-  if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey)
+  if (
+    event.defaultPrevented ||
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey
+  ) {
     return;
+  }
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const rows = [
     ...event.currentTarget.querySelectorAll<HTMLElement>(`[${PRESS}]`),
@@ -295,7 +301,9 @@ export function GlanceSection<Item>(props: GlanceSectionProps<Item>) {
         )}
       </>
     );
-  } else body = props.children;
+  } else {
+    body = props.children;
+  }
   return (
     <section
       ref={section}

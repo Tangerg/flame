@@ -268,8 +268,9 @@ export function captureJournalCommand(
     case "history.fork":
     case "history.rollback":
     case "history.restore":
-      if (!intent || typeof intent === "string" || method !== `history.${intent.kind}`)
+      if (!intent || typeof intent === "string" || method !== `history.${intent.kind}`) {
         throw new MutationJournalError("Incorrect history confirmation");
+      }
       return {
         kind: "history",
         intent,
@@ -296,8 +297,9 @@ export function captureJournalCommand(
       return { kind: "worktree", request };
     case "plugins.call":
     case "plugins.stream": {
-      if (intent !== null && typeof intent !== "string")
+      if (intent !== null && typeof intent !== "string") {
         throw new MutationJournalError("Incorrect plugin intent");
+      }
       const { source, operation, target } = params;
       return {
         kind: "plugin",
@@ -307,8 +309,9 @@ export function captureJournalCommand(
       };
     }
     default:
-      if (!isRuntimeCommandMethod(method))
+      if (!isRuntimeCommandMethod(method)) {
         throw new MutationJournalError("Runtime method cannot reserve a command");
+      }
       return { kind: "method", method };
   }
 }
@@ -345,8 +348,9 @@ export function pluginBindingForIntent(
   if (
     command.kind === "plugin" &&
     command.intentFingerprint === pluginIntentFingerprint(entry.salt, intent)
-  )
+  ) {
     return command.binding;
+  }
   return undefined;
 }
 

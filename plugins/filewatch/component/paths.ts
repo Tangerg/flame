@@ -15,7 +15,9 @@ function relativePath(entered: string, folder: string): string | undefined {
   for (const part of inside.split("/")) {
     if (part === "..") {
       if (parts.pop() === undefined) return;
-    } else if (part && part !== ".") parts.push(part);
+    } else if (part && part !== ".") {
+      parts.push(part);
+    }
   }
   return parts.join("/") || ".";
 }
@@ -30,11 +32,13 @@ export function readPaths(
     const entered = line.trim();
     if (!entered) continue;
     const path = relativePath(entered, folder);
-    if (path === undefined)
+    if (path === undefined) {
       return { problem: { kind: "outside", path: entered } };
+    }
     paths.add(path);
   }
-  if (paths.size > MAX_PATHS)
+  if (paths.size > MAX_PATHS) {
     return { problem: { kind: "many", count: paths.size } };
+  }
   return { paths: [...paths] };
 }

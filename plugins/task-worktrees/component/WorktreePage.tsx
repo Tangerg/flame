@@ -50,10 +50,15 @@ function describeFile(file: HandoffFile, t: Translate): PatchReaderFile {
   });
   const binary = patches.some((patch) => patch.kind === "binary");
   let status;
-  if (added) status = t("fileAdded");
-  else if (kind === "deleted") status = t("fileDeleted");
-  else if (kind === "renamed") status = t("fileRenamed");
-  else if (binary) status = t("fileModified");
+  if (added) {
+    status = t("fileAdded");
+  } else if (kind === "deleted") {
+    status = t("fileDeleted");
+  } else if (kind === "renamed") {
+    status = t("fileRenamed");
+  } else if (binary) {
+    status = t("fileModified");
+  }
   return {
     path,
     patches,
@@ -141,17 +146,19 @@ export function WorktreePage({
       pendingFocus.current = undefined;
       return;
     }
-    if (!visible || !body?.clientHeight || positioned.current === scrollKey)
+    if (!visible || !body?.clientHeight || positioned.current === scrollKey) {
       return;
+    }
     positioned.current = scrollKey;
     const focus = pendingFocus.current;
     pendingFocus.current = undefined;
-    if (focus?.target === "list" && fileList.current)
+    if (focus?.target === "list" && fileList.current) {
       recordRow(fileList.current, focus.path)?.focus();
-    else {
+    } else {
       body.scrollTop = reading.top;
-      if (focus?.target === "file")
+      if (focus?.target === "file") {
         fileHeading.current?.focus({ preventScroll: true });
+      }
     }
   }, [visible, scrollKey, reading, viewport]);
 
@@ -173,8 +180,9 @@ export function WorktreePage({
       style={file ? { maxWidth: "none" } : undefined}
       onScrollCapture={(event) => {
         const body = viewport.current;
-        if (visible && body?.clientHeight && event.target === body && reading)
+        if (visible && body?.clientHeight && event.target === body && reading) {
           changes.read({ ...reading, top: body.scrollTop });
+        }
       }}
       opened={
         visit && {
@@ -426,8 +434,9 @@ function ConditionNotice({
   worktree: Worktree;
 }) {
   const condition = conditionOf(task);
-  if (!CONDITION_TONE[condition])
+  if (!CONDITION_TONE[condition]) {
     return <Metadata role="status">{t(`about.${condition}`)}</Metadata>;
+  }
   return (
     <Notice status="warning" title={t(`state.${condition}`)}>
       {t(`about.${condition}`)}

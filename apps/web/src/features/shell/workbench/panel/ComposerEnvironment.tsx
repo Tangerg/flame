@@ -79,8 +79,9 @@ function ProjectChoice({ place, projectId }: { place: StartingPlace; projectId: 
   const projects = useProjects();
   const project = projects.data?.find(({ id }) => id === projectId);
   const name = project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown");
-  if (place.fixed)
+  if (place.fixed) {
     return <ContextBar.Item icon={Briefcase} label={t("projects.home.title")} value={name} />;
+  }
   const moveTo = (next?: string) =>
     agent.startDraft({ place: { folder: place.folder, projectId: next } });
   return (

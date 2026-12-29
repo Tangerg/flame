@@ -86,8 +86,9 @@ export function ContentTabsExample({ locale, variant, observe }: LabExampleProps
 export function ViewLauncherExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const items = choices(locale);
-  if (variant === views.wideName.id)
+  if (variant === views.wideName.id) {
     items[0] = { id: "ferry", title: copy.navLongNote, icon: FileText };
+  }
   const groups =
     variant === views.plain.id
       ? [items]
@@ -145,8 +146,9 @@ export function ViewTabsExample({ locale, variant, observe }: LabExampleProps) {
   const [value, select] = useState<string | null>(() => tabs[0]?.id ?? null);
   function close(id: string) {
     const rest = tabs.filter((tab) => tab.id !== id);
-    if (id === value)
+    if (id === value) {
       select((rest[tabs.findIndex((tab) => tab.id === id)] ?? rest.at(-1))?.id ?? null);
+    }
     setTabs(rest);
     observe("close", id);
   }

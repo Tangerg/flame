@@ -18,8 +18,9 @@ export async function packConsumerDependency(directory, consumer) {
       true,
     ),
   )[manifest.name];
-  if (report.files.some((file) => /\.test\.[cm]?[jt]sx?$/.test(file.path)))
+  if (report.files.some((file) => /\.test\.[cm]?[jt]sx?$/.test(file.path))) {
     throw new Error(`${manifest.name} ships ordinary test source`);
+  }
   return {
     manifest,
     resolved: `file:./${archives}/${report.filename}`,
@@ -40,8 +41,9 @@ export function createConsumerLock(rootLock, consumer, artifacts) {
   for (const { manifest, resolved, integrity } of artifacts) {
     const target = `node_modules/${manifest.name}`;
     const workspace = rootLock.packages[target];
-    if (!workspace?.link)
+    if (!workspace?.link) {
       throw new Error(`root lock has no workspace for ${manifest.name}`);
+    }
     packages[target] = {
       version: manifest.version,
       resolved,
@@ -53,9 +55,11 @@ export function createConsumerLock(rootLock, consumer, artifacts) {
     // A workspace can use a different version than the one hoisted at root.
     // Its nested selections move with it when the tarball replaces the link.
     const prefix = `${workspace.resolved}/node_modules/`;
-    for (const [path, entry] of selections)
-      if (path.startsWith(prefix))
+    for (const [path, entry] of selections) {
+      if (path.startsWith(prefix)) {
         packages[target + path.slice(workspace.resolved.length)] = entry;
+      }
+    }
   }
   return {
     name: consumer.name,

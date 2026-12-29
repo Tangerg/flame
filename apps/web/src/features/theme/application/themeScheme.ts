@@ -16,8 +16,9 @@ export function retainThemeSelection(
   sourcePrefix: string,
 ): void {
   const current = preference.read().theme;
-  if (current.startsWith(sourcePrefix) && !available.includes(current))
+  if (current.startsWith(sourcePrefix) && !available.includes(current)) {
     preference.edit().setTheme(SYSTEM_THEME);
+  }
 }
 
 export function isLightTheme(theme: ThemeAccess, themeId: string): boolean {

@@ -27,14 +27,18 @@ it("compiles every published request and by-name parameter", () => {
   for (const [index, method] of openrpc.methods.entries()) {
     const ref = `openrpc.json#/methods/${index}`;
     schema(`${ref}/x-flame-requestFrame`);
-    for (const param of method.params.keys()) schema(`${ref}/params/${param}/schema`);
+    for (const param of method.params.keys()) {
+      schema(`${ref}/params/${param}/schema`);
+    }
   }
 });
 
 it("compiles every definition in the published bundle", () => {
   const names = Object.keys(bundle.$defs);
   expect(names.length).toBeGreaterThan(0);
-  for (const name of names) schema(`schema.json#/$defs/${name}`);
+  for (const name of names) {
+    schema(`schema.json#/$defs/${name}`);
+  }
 });
 
 it("allows text counts only for non-binary workspace files", () => {

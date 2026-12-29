@@ -93,7 +93,9 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
           { ...owner, cursor },
           signal,
         );
-        for (const item of page.rows) items.set(item.id, item);
+        for (const item of page.rows) {
+          items.set(item.id, item);
+        }
         cursor = page.nextCursor;
       } while (cursor);
       return [...items.values()];
@@ -113,10 +115,12 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
   function problemOf(error: unknown): Problem {
     if (mutationSettlementIsUnknown(error)) return { lookupError: error };
     const code = error instanceof OperationFailure ? error.code : undefined;
-    if (code && REFUSED_TEXT[code])
+    if (code && REFUSED_TEXT[code]) {
       return { text: t(REFUSED_TEXT[code]), field: true };
-    if (code && REFUSED[code])
+    }
+    if (code && REFUSED[code]) {
       return { text: t(REFUSED[code]), conflict: code === REVISION_CONFLICT };
+    }
     return {
       title: t("change.failed"),
       text: failureText(error, t),
@@ -214,13 +218,18 @@ export function useMemory(context: WorkbenchContext, t: Translate) {
     },
     save() {
       if (!task || task.kind === "delete") return;
-      if (!content)
+      if (!content) {
         setSent({ problem: { text: t("text.required"), field: true } });
-      else if (task.kind === "add") send(METHODS.add, { ...owner, content });
-      else if (!latest) return;
-      else if (content === latest.content) {
-        if (latest.status === "pending") review(latest, "approve");
-        else close();
+      } else if (task.kind === "add") {
+        send(METHODS.add, { ...owner, content });
+      } else if (!latest) {
+        return;
+      } else if (content === latest.content) {
+        if (latest.status === "pending") {
+          review(latest, "approve");
+        } else {
+          close();
+        }
       } else {
         const { id, revision } = latest;
         send(

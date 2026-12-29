@@ -173,8 +173,9 @@ export class VisualProviders {
   }
 
   models({ provider }: ListModelsRequest): Page<ModelInfo> {
-    if (this.#rejecting.has(provider) || (this.#isUnread && provider === "deepseek"))
+    if (this.#rejecting.has(provider) || (this.#isUnread && provider === "deepseek")) {
       return refuse("catalog_unavailable", "The provider could not supply a model catalog.");
+    }
     return { items: this.#models.filter((model) => model.provider === provider) };
   }
 
@@ -183,11 +184,13 @@ export class VisualProviders {
   }
 
   setRole({ role, version, model }: RoleModel): RoleModel {
-    if (this.#state === "changed")
+    if (this.#state === "changed") {
       this.#roles[role] = { ...this.#roles[role], version: crypto.randomUUID() };
+    }
     return this.#command(() => {
-      if (this.#roles[role].version !== version)
+      if (this.#roles[role].version !== version) {
         return refuse("version_conflict", "The role changed since it was read.");
+      }
       return (this.#roles[role] = { role, version: crypto.randomUUID(), model });
     });
   }
@@ -196,21 +199,26 @@ export class VisualProviders {
     return this.#command(() => {
       const current = this.#exact(id, version);
       const key = credential?.op === "set" ? credential.value : undefined;
-      if (key !== undefined && key.trim() !== key)
+      if (key !== undefined && key.trim() !== key) {
         return refuse("secret_invalid", "The key has surrounding spaces.");
+      }
       const address = baseUrl === undefined ? current.baseUrl : (baseUrl ?? undefined);
       const isMoved = address !== current.baseUrl;
       const isLaunched = current.connectionSource === "launch";
-      if (isMoved && !credential && current.credential.configured && !isLaunched)
+      if (isMoved && !credential && current.credential.configured && !isLaunched) {
         return refuse("secret_invalid", "A new destination needs a new credential.");
+      }
       const { baseUrl: _, connectionSource: __, ...kept } = current;
       const isKeyed =
         key !== undefined || (!credential && !isMoved && current.credential.configured);
       const isChanged = isMoved || credential !== undefined;
       const source = isChanged && (isKeyed || address) ? "saved" : current.connectionSource;
       if (key) {
-        if (isRejected(key)) this.#rejecting.add(id);
-        else this.#rejecting.delete(id);
+        if (isRejected(key)) {
+          this.#rejecting.add(id);
+        } else {
+          this.#rejecting.delete(id);
+        }
       }
       const next: Provider = {
         ...kept,
@@ -269,8 +277,9 @@ export class VisualProviders {
     const found =
       this.#providers.find((other) => other.id === id) ??
       refuse("invalid_params", "The provider is not supported.");
-    if (found.version !== version)
+    if (found.version !== version) {
       refuse("source_changed", "The provider changed since it was read.");
+    }
     return found;
   }
 }

@@ -91,8 +91,9 @@ function contributeAssistantBlockRenderer({
   modules,
   rendering,
 }: PackageComponent) {
-  if (entry.selector?.kind !== "markdownFence")
+  if (entry.selector?.kind !== "markdownFence") {
     throw new Error("Assistant block component requires a Markdown fence selector");
+  }
   lifetime.add(
     ASSISTANT_BLOCK_RENDERER,
     {
@@ -122,8 +123,9 @@ function contributeFileRenderer({
   modules,
   rendering,
 }: PackageComponent) {
-  if (!entry.selector || entry.selector.kind !== "fileExtension")
+  if (!entry.selector || entry.selector.kind !== "fileExtension") {
     throw new Error("File component requires an extension selector");
+  }
   const File = (
     props: Pick<ComponentProps<typeof InstalledFileComponent>, "file" | "fallback">,
   ) => <InstalledFileComponent {...rendering} {...props} />;
@@ -161,8 +163,9 @@ function contributeToolResultRenderer({
     !entry.selector ||
     entry.selector.kind === "fileExtension" ||
     entry.selector.kind === "markdownFence"
-  )
+  ) {
     throw new Error("Tool result component requires a result selector");
+  }
   const Result = (
     props: Pick<ComponentProps<typeof InstalledToolResultComponent>, "toolResult" | "fallback">,
   ) => <InstalledToolResultComponent {...rendering} {...props} />;

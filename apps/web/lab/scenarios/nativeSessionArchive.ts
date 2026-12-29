@@ -319,14 +319,16 @@ const NATIVE = [
 const program = (agentId: string) => (agentId === "pi" ? "pi-acp 0.9" : "OpenCode 2.6.7");
 
 function available(agentId: string, cwd: string): typeof NATIVE {
-  if (cwd === ELSEWHERE)
+  if (cwd === ELSEWHERE) {
     return [{ id: "ses_invoice", title: "Reconcile the September invoices", minutesAgo: 12 }];
+  }
   if (cwd !== VISUAL_WORKSPACE_PATH) return [];
-  if (agentId === "pi")
+  if (agentId === "pi") {
     return [
       { id: "ses_7f20", title: "Sort the warehouse receipts by date", minutesAgo: 42 },
       { id: "ses_44ca", title: "Check the delivery labels", minutesAgo: 60 * 54 },
     ];
+  }
   return NATIVE;
 }
 
@@ -404,17 +406,21 @@ export class VisualNativeSessions {
     await wait(starts ? 1500 : 250);
     const mishap = this.#mishap;
     this.#mishap = undefined;
-    if (mishap === "unavailable")
+    if (mishap === "unavailable") {
       return refuse("agent_unavailable", "the configured ACP executable is unavailable", operation);
-    if (mishap === "signedOut")
+    }
+    if (mishap === "signedOut") {
       return refuse("sign_in_required", "Run `opencode auth login` in a terminal.", operation);
-    if (mishap === "folderless")
+    }
+    if (mishap === "folderless") {
       return refuse("workspace_unavailable", "the workspace folder does not exist", operation);
+    }
     const receipt = act();
     this.changed();
     if (mishap === "lost") throw new VisualLostReply({ output: receipt });
-    if (mishap === "expired")
+    if (mishap === "expired") {
       throw new VisualLostReply({ output: receipt }, async (key) => ({ key, state: "expired" }));
+    }
     if (mishap === "checking") throw VisualLostReply.checking({ output: receipt });
     return receipt;
   }
@@ -446,14 +452,16 @@ export class VisualNativeSessions {
 
   async #list({ agentId = "opencode", cwd, cursor }: MethodInputs[typeof METHODS.list]) {
     await wait(900);
-    if (this.#mishap === "unavailable")
+    if (this.#mishap === "unavailable") {
       return refuse(
         "agent_unavailable",
         "the configured ACP executable is unavailable",
         METHODS.list,
       );
-    if (!cwd.startsWith("/Users/visual"))
+    }
+    if (!cwd.startsWith("/Users/visual")) {
       return refuse("workspace_unavailable", "the workspace folder does not exist", METHODS.list);
+    }
     const rows = this.state === "unlisted" ? [] : available(agentId, cwd);
     const size = agentId === "pi" ? 1 : rows.length;
     const page = cursor ? rows.slice(size) : rows.slice(0, size);
@@ -495,20 +503,22 @@ export class VisualNativeSessions {
     let opened = this.#sessions.find(({ session }) =>
       id ? session.id === id : session.nativeId === nativeId && session.agentId === agentId,
     );
-    if (!id && opened && opened.session.cwd !== cwd)
+    if (!id && opened && opened.session.cwd !== cwd) {
       return refuse(
         "session_unavailable",
         "the native session belongs to another workspace",
         METHODS.open,
       );
+    }
     if (!opened) {
       const native = available(agentId, cwd).find((row) => row.id === nativeId);
-      if (!native)
+      if (!native) {
         return refuse(
           "session_unavailable",
           "the native session is not in this workspace",
           METHODS.open,
         );
+      }
       const events = native.title ? [user(native.title)] : [];
       opened = kept(80 + this.#sessions.length, native.title, native.minutesAgo, events, {
         nativeId: native.id,
@@ -555,19 +565,21 @@ export class VisualNativeSessions {
     const kept = this.#find(id, operation);
     const question = kept.questions.find((question) => question.id === permissionId);
     const option = question?.options.find((option) => option.id === optionId);
-    if (!question || !option)
+    if (!question || !option) {
       return refuse(
         "permission_closed",
         "the original permission is no longer answerable",
         operation,
       );
+    }
     kept.questions = kept.questions.filter((open) => open !== question);
     const asked = kept.events.find(({ tool }) => tool?.id === question.toolId)!.tool!;
     asked.answer = option.kind;
     asked.status = option.kind.startsWith("allow") ? "completed" : "failed";
     this.#answered?.();
-    if (kept.questions.length === 0 && kept.session.turn?.id === "turn-1")
+    if (kept.questions.length === 0 && kept.session.turn?.id === "turn-1") {
       void this.#say(kept, "turn-1", REPLY).then(() => this.#end(kept, "turn-1", "end_turn"));
+    }
     return this.#receipt(kept);
   }
 

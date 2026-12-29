@@ -27,11 +27,14 @@ function indexNodes(root: ComponentNode | undefined) {
     if (isComponentNode(value)) {
       if (value.isPlaceholder) return;
       nodes.set(fieldKey(value.componentId, value.dataPath), value);
-      for (const key of extractRefFields(value.impl?.schema).keys())
+      for (const key of extractRefFields(value.impl?.schema).keys()) {
         visit(getValue(value.props)[key]);
-    } else if (Array.isArray(value)) value.forEach(visit);
-    else if (value && typeof value === "object")
+      }
+    } else if (Array.isArray(value)) {
+      value.forEach(visit);
+    } else if (value && typeof value === "object") {
       Object.values(value).forEach(visit);
+    }
   }
   visit(root);
   return nodes;
@@ -71,10 +74,13 @@ export function hasDraftEdits(model: DataModel) {
 
 export function restoreDraft(model: DataModel) {
   const { defaults, invalidEdits } = form(model);
-  if (defaults === undefined)
+  if (defaults === undefined) {
     throw new A2uiExpressionError("cannot reset an unfinished interface");
+  }
   model.set("/draft", defaults);
-  for (const edit of peekValue(invalidEdits)) edit.discard();
+  for (const edit of peekValue(invalidEdits)) {
+    edit.discard();
+  }
 }
 
 export function bindFields(model: DataModel, node: ComponentNode) {

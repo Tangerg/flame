@@ -50,13 +50,18 @@ function PreviewInstance({
   useEffect(() => {
     const timeout = window.setTimeout(() => setStatus("failed"), PREVIEW_READY_TIMEOUT_MS);
     function receive(event: MessageEvent<unknown>) {
-      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow)
+      if (
+        event.origin !== window.location.origin ||
+        event.source !== frame.current?.contentWindow
+      ) {
         return;
+      }
       const message = parseObservationMessage(event.data);
       if (!message) {
         const request = scenarioRequest.safeParse(event.data);
-        if (request.success && request.data.instanceId === instanceId)
+        if (request.success && request.data.instanceId === instanceId) {
           chooseScenario(request.data.fixture, request.data.state);
+        }
         return;
       }
       if (message.instanceId !== instanceId) return;

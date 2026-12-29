@@ -109,8 +109,9 @@ function ProvidersPane({
     if (!query || !profile?.embeddingCapable) return;
     const available = profile.defaultEmbeddingModel;
     const saved = selected?.provider === id ? selected.model : undefined;
-    if (matchesRole("embedding"))
+    if (matchesRole("embedding")) {
       return saved ?? available ?? t("providers.embedding.byName");
+    }
     return [saved, available].find((name) => name && matches(name));
   };
   const hasRoles = usable?.length || utility.value?.model || selected;
@@ -188,8 +189,11 @@ function ProvidersPane({
                 isOpen={providerId === id}
                 open={open(provider)}
                 control={(control) => {
-                  if (control) controls.current.set(id, control);
-                  else controls.current.delete(id);
+                  if (control) {
+                    controls.current.set(id, control);
+                  } else {
+                    controls.current.delete(id);
+                  }
                 }}
                 t={t}
               />
@@ -230,8 +234,9 @@ function ProvidersPane({
               [configured, available, unavailable].some((group) =>
                 group?.some(({ id }) => id === subject.provider),
               )
-        )
+        ) {
           return null;
+        }
         return (
           <CommandFeedback
             key={resource}
@@ -338,8 +343,9 @@ function ProvidersPane({
             }
             finalFocus={() => returnToProvider(task.provider.id)}
             onConfirm={async () => {
-              if (await settings.disconnect(context, task.provider))
+              if (await settings.disconnect(context, task.provider)) {
                 finish(t("providers.said.disconnected"));
+              }
             }}
             onCancel={() => {
               settings.dismissRefusal(task.provider.id);

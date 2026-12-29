@@ -263,11 +263,12 @@ export function PendingCommands({
     read.type === "ready" ? read.commands.map((command) => ({ command, isPending: true })) : [];
   const outcome = observation && observation.type !== "checking" ? observation : undefined;
   // Its answer is told where it was asked for. The command is gone a moment before.
-  if (observation && !rows.some(({ command }) => command.idempotencyKey === observation.key))
+  if (observation && !rows.some(({ command }) => command.idempotencyKey === observation.key)) {
     rows.push({
       command: { idempotencyKey: observation.key, binding: observation.binding },
       isPending: !outcome,
     });
+  }
   const own = components.type === "ready" ? components.commands : [];
   const isUnread = read.type === "failed" || components.type === "failed";
   if (!rows.length && !own.length && !isUnread) return null;

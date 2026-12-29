@@ -55,27 +55,35 @@ export function artifactDocument(html, base = "/") {
   };
   const readLink = (attrs) => {
     const rel = (attrs.rel ?? "").toLowerCase().split(/\s+/);
-    for (const [token, key] of LINK_GROUPS)
+    for (const [token, key] of LINK_GROUPS) {
       if (rel.includes(token)) document[key].push(path(attrs.href));
+    }
   };
   const visit = (node) => {
     const attrs = Object.fromEntries((node.attrs ?? []).map(({ name, value }) => [name, value]));
     if (node.tagName === "script") readScript(node, attrs);
     if (node.tagName === "link" && attrs.href) readLink(attrs);
-    if (node.tagName !== "template") for (const child of node.childNodes ?? []) visit(child);
+    if (node.tagName !== "template") {
+      for (const child of node.childNodes ?? []) {
+        visit(child);
+      }
+    }
   };
   visit(parse(html));
-  for (const [specifier, url] of Object.entries(document.imports))
+  for (const [specifier, url] of Object.entries(document.imports)) {
     document.imports[specifier] = path(url);
+  }
   return document;
 }
 
 function artifactDeclaration(note, importKind, specifier) {
   const group = note.startsWith("@flame-lazy:") ? note.slice("@flame-lazy:".length) : undefined;
-  if (note !== "@flame-startup" && !Object.hasOwn(LAZY_GROUPS, group))
+  if (note !== "@flame-startup" && !Object.hasOwn(LAZY_GROUPS, group)) {
     throw new Error(`unknown artifact annotation: ${note}`);
-  if (!group && importKind !== "ImportExpression")
+  }
+  if (!group && importKind !== "ImportExpression") {
     throw new Error("startup annotations require an immediate dynamic import");
+  }
   return { specifier, kind: group ? "lazy" : "startup", ...(group ? { group } : {}) };
 }
 
@@ -91,8 +99,9 @@ export function artifactGraph() {
     if (id.startsWith("data:")) return `data:${artifactDigest(id)}`;
     const normalized = slash(id);
     const dependency = normalized.lastIndexOf("/node_modules/");
-    if (dependency >= 0)
+    if (dependency >= 0) {
       return `${isAbsolute(id) ? "" : "virtual:"}npm:${normalized.slice(dependency + "/node_modules/".length)}`;
+    }
     if (isAbsolute(id)) return slash(relative(config.root, id));
     if (id.startsWith("\0") && isAbsolute(id.slice(1))) return `virtual:${sourceId(id.slice(1))}`;
     return `virtual:${artifactDigest(normalized.replaceAll(slash(config.root), "<root>"))}`;
@@ -116,7 +125,9 @@ export function artifactGraph() {
       directory = parent;
     }
     const name = packageNames.get(directory);
-    for (const path of visited) packageNames.set(path, name);
+    for (const path of visited) {
+      packageNames.set(path, name);
+    }
     return name;
   };
   return {
@@ -163,8 +174,9 @@ export function artifactGraph() {
             (comment) => comment.start >= node.start && comment.end <= source.start,
           );
           for (const comment of notes) {
-            if (notes.length !== 1 || source.type !== "StringLiteral")
+            if (notes.length !== 1 || source.type !== "StringLiteral") {
               throw new Error(`artifact annotation needs one literal import: ${id}`);
+            }
             consumed.add(comment);
             imports.push(artifactDeclaration(comment.value.trim(), node.type, source.value));
           }
@@ -174,21 +186,27 @@ export function artifactGraph() {
           annotate(node);
           for (const [key, child] of Object.entries(node)) {
             if (key === "loc" || key.endsWith("Comments") || key === "comments") continue;
-            if (Array.isArray(child)) child.forEach(visit);
-            else if (child && typeof child === "object") visit(child);
+            if (Array.isArray(child)) {
+              child.forEach(visit);
+            } else if (child && typeof child === "object") {
+              visit(child);
+            }
           }
         };
         visit(ast.program);
-        if (consumed.size !== markers.length)
+        if (consumed.size !== markers.length) {
           throw new Error(`artifact annotation is not attached to an import: ${id}`);
+        }
         const resolved = [];
         for (const entry of imports) {
           const target = await this.resolve(entry.specifier, id, { skipSelf: true });
-          if (!target || target.external)
+          if (!target || target.external) {
             throw new Error(`artifact source did not resolve: ${entry.specifier}`);
+          }
           const css = isStylesheetRequest(target.id);
-          if (entry.group && (LAZY_GROUPS[entry.group].kind === "css") !== css)
+          if (entry.group && (LAZY_GROUPS[entry.group].kind === "css") !== css) {
             throw new Error(`artifact group and source type disagree: ${entry.specifier}`);
+          }
           if (css) cssSources.set(sourceId(target.id), target.id);
           resolved.push({
             kind: entry.kind,
@@ -227,8 +245,9 @@ export function artifactGraph() {
         )) {
           if (entry.name.startsWith(".")) continue;
           const absolute = join(parent, entry.name);
-          if (entry.isDirectory()) walk(absolute);
-          else if (entry.isFile()) {
+          if (entry.isDirectory()) {
+            walk(absolute);
+          } else if (entry.isFile()) {
             const path = slash(relative(directory, absolute));
             const bytes = readFileSync(absolute);
             files[path] = {
@@ -247,16 +266,19 @@ export function artifactGraph() {
       );
       const edge = (dependency, importer) => {
         let path = document.imports[dependency] ?? dependency;
-        if (!Object.hasOwn(files, path) && path.startsWith("."))
+        if (!Object.hasOwn(files, path) && path.startsWith(".")) {
           path = slash(join(dirname(importer), path));
+        }
         checkArtifactPath(path);
-        if (!Object.hasOwn(files, path))
+        if (!Object.hasOwn(files, path)) {
           throw new Error(`missing emitted dependency: ${dependency}`);
+        }
         return path;
       };
       for (const file of Object.values(files)) {
-        for (const key of ["imports", "dynamicImports", "css", "assets"])
+        for (const key of ["imports", "dynamicImports", "css", "assets"]) {
           if (file[key]) file[key] = file[key].map((path) => edge(path, file.path));
+        }
       }
       for (const path of [
         ...document.scripts.map((script) => script.path),
@@ -265,8 +287,9 @@ export function artifactGraph() {
         ...document.preload,
         ...document.prefetch,
         ...Object.values(document.imports),
-      ])
+      ]) {
         edge(path, "index.html");
+      }
       const cssImporters = {};
       const pendingCss = [...cssSources.values()];
       const cssContains = {};
@@ -287,8 +310,9 @@ export function artifactGraph() {
           (importer) => !importer.split("?")[0].endsWith(".css") || isStylesheetRequest(importer),
         );
         cssImporters[sourceId(id)] = importers ? importers.map(sourceId).toSorted() : null;
-        for (const importer of importers ?? [])
+        for (const importer of importers ?? []) {
           if (isStylesheetRequest(importer)) pendingCss.push(importer);
+        }
       }
       const graph = {
         document,

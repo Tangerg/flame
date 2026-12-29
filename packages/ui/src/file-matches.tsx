@@ -98,8 +98,9 @@ function move(event: KeyboardEvent<HTMLDivElement>) {
     event.metaKey ||
     event.ctrlKey ||
     event.altKey
-  )
+  ) {
     return;
+  }
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const rows = rowsOf(event.currentTarget);
   const index = rows.findIndex((row) => row === event.target);
@@ -125,11 +126,12 @@ function matchWords(highlight: FileMatchesProps["highlight"]) {
   const words = highlight?.words
     .filter(Boolean)
     .map((word) => word.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
-  if (words?.length)
+  if (words?.length) {
     return new RegExp(
       `(${words.join("|")})`,
       highlight?.ignoreCase ? "iu" : "u",
     );
+  }
 }
 
 function MatchedText({ text, words }: { text: string; words?: RegExp }) {

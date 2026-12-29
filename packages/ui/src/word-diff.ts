@@ -18,9 +18,13 @@ export function wordDiff(original: string, revised: string, locale?: string) {
   for (const { value, added, removed } of changes) {
     for (const token of value) {
       if (!/[\p{L}\p{N}]/u.test(token)) continue;
-      if (removed) deleted++;
-      else if (added) inserted++;
-      else shared++;
+      if (removed) {
+        deleted++;
+      } else if (added) {
+        inserted++;
+      } else {
+        shared++;
+      }
     }
   }
   if (shared < deleted && shared < inserted) return [{ original, revised }];
@@ -34,9 +38,11 @@ export function wordDiff(original: string, revised: string, locale?: string) {
   }
   changes.forEach(({ value, removed, added }, i) => {
     const text = value.join("");
-    if (removed) before += text;
-    else if (added) after += text;
-    else if (
+    if (removed) {
+      before += text;
+    } else if (added) {
+      after += text;
+    } else if (
       before &&
       after &&
       /^[^\S\r\n]+$/u.test(text) &&

@@ -212,8 +212,9 @@ export function useSkills(context: WorkbenchContext, t: Translate) {
           setOpened((current) =>
             current?.record.id === id ? undefined : current,
           );
-          if (decision === "approve" && state !== "published")
+          if (decision === "approve" && state !== "published") {
             return { title: t("unpublished", { name }) };
+          }
           setSaid(t(`said.${decision}`, { name }));
         },
       );

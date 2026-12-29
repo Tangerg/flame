@@ -74,8 +74,9 @@ export function useDocumentDraft<Format extends DraftFormat>(
     editor: {
       draft: snapshot?.value,
       onDraft: (update: DraftUpdate<DraftOperation<Format>>) => {
-        if (id !== undefined)
+        if (id !== undefined) {
           store.update(id, (current) => draftOrAbsent(update(current)));
+        }
       },
     },
   };

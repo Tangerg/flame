@@ -27,14 +27,18 @@ export async function runtimeSessionMaterial(
   const items: Item[] = [];
   const media = new Map<string, MediaPart>();
   const addMedia = async (blocks: Parameters<RecordedContents["media"]>[1]) => {
-    for (const [ref, part] of await contents.media(client, blocks, signal)) media.set(ref, part);
+    for (const [ref, part] of await contents.media(client, blocks, signal)) {
+      media.set(ref, part);
+    }
   };
   for (const recorded of observed.items.items.toReversed()) {
     const item = await contents.item(client, recorded, signal);
     if (item.body.type === "message") await addMedia(item.body.blocks);
     items.push(item);
   }
-  for (const { blocks } of inputs) await addMedia(blocks);
+  for (const { blocks } of inputs) {
+    await addMedia(blocks);
+  }
   signal?.throwIfAborted();
   return {
     snapshot: {

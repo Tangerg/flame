@@ -33,8 +33,12 @@ function input(
 }
 
 function frozen(pane: XmlNode | undefined) {
-  if (!pane || !["frozen", "frozenSplit"].includes(pane.attributes.state ?? ""))
+  if (
+    !pane ||
+    !["frozen", "frozenSplit"].includes(pane.attributes.state ?? "")
+  ) {
     return { rows: 0, columns: 0 };
+  }
   const split = (value: string | undefined) =>
     value && /^[0-9]+$/u.test(value) ? Number(value) : 0;
   return {

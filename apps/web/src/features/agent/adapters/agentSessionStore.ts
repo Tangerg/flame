@@ -169,8 +169,9 @@ export function createAgentSessionStore() {
 
         establishOutcomeReads: (sessions) => {
           const { readOutcomes, readChildFailures } = get();
-          if (persistence.scope === null || (readOutcomes !== null && readChildFailures !== null))
+          if (persistence.scope === null || (readOutcomes !== null && readChildFailures !== null)) {
             return;
+          }
           // An initial catalog sets the baseline for this client. Later catalog
           // reads preserve unseen results even when they finished offline.
           const roots: Record<string, RunOutcomeRead> = {};

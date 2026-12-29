@@ -58,12 +58,14 @@ export function readRunAdmission(
   const itemId = ref("Item");
   if (!sessionId || !runId) mismatch("receipt.refs");
   if ("target" in params) {
-    if (params.target.kind === "existing" && params.target.sessionId !== sessionId)
+    if (params.target.kind === "existing" && params.target.sessionId !== sessionId) {
       mismatch("receipt.refs");
+    }
     if (!itemId) mismatch("receipt.refs");
   } else if ("runId" in params) {
-    if (sessionId !== params.sessionId || runId !== params.runId || itemId)
+    if (sessionId !== params.sessionId || runId !== params.runId || itemId) {
       mismatch("receipt.refs");
+    }
   } else if (
     sessionId !== params.sessionId ||
     runId !== params.rootRunId ||
@@ -91,8 +93,9 @@ export function checkRunDelivery(
       value.runId !== runId ||
       value.userItemId !== itemId ||
       (params.target.kind === "existing" && value.historyId !== params.target.historyId)
-    )
+    ) {
       mismatch("decision.value");
+    }
   }
   if ("resolutions" in value && value.rootRunId !== runId) mismatch("decision.value.rootRunId");
   const delivery = "origin" in value ? value : value.delivery;
@@ -101,6 +104,7 @@ export function checkRunDelivery(
   if (
     delivery?.userItemId !== itemId ||
     (delivery && (delivery.rootRunId !== runId || delivery.origin !== expectedOrigin))
-  )
+  ) {
     mismatch("decision.value.delivery");
+  }
 }

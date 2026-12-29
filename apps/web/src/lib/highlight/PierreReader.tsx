@@ -140,9 +140,9 @@ export function PierreReader({
   useLayoutEffect(() => {
     const view = viewer.current;
     if (!visible || !view) return;
-    if (place.source?.firstLine === firstLine)
+    if (place.source?.firstLine === firstLine) {
       view.scrollToAnchor(place.source.anchor as ScrollAnchor);
-    else if (goal.current)
+    } else if (goal.current) {
       view.scrollTo({
         type: "line",
         id: path,
@@ -150,7 +150,9 @@ export function PierreReader({
         align: "center",
         behavior: arrived.current ? "smooth-auto" : "instant",
       });
-    else view.scrollTo({ type: "position", position: 0, behavior: "instant" });
+    } else {
+      view.scrollTo({ type: "position", position: 0, behavior: "instant" });
+    }
     arrived.current = true;
     return () => {
       const anchor = view.captureScrollAnchor();
@@ -206,12 +208,13 @@ export function PierreReader({
           selection.selectAll();
           return;
         }
-        if (!wrapped)
+        if (!wrapped) {
           scrollWithHorizontalArrow(
             event,
             (delta) => drawn.instance.setCodeScrollLeft(drawn.instance.getCodeScrollLeft() + delta),
             region,
           );
+        }
         scrollReaderWithForeignSelection(event, "vertical", "local", region);
       }}
       onCopy={(event) => selection.copy(event)}

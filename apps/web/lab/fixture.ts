@@ -34,8 +34,9 @@ try {
     const failure = failurePresentation(query, "fixture");
     const reader = document.createElement("main");
     reader.className = failureRootProps.className ?? "";
-    for (const [name, value] of Object.entries(failure.variables))
+    for (const [name, value] of Object.entries(failure.variables)) {
       reader.style.setProperty(name, value);
+    }
     reader.style.colorScheme = failure.scheme;
     reader.lang = failure.locale;
     reader.setAttribute("role", "alert");

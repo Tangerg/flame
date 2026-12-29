@@ -23,8 +23,9 @@ export function filename(title: string, extension: string): string {
     if (Buffer.byteLength(stem + character) > 180) break;
     stem += character;
   }
-  if (!stem || /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(stem))
+  if (!stem || /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu.test(stem)) {
     stem = `deliverable${stem ? `-${stem}` : ""}`;
+  }
   return `${stem}.${extension}`;
 }
 
@@ -85,10 +86,11 @@ export class Document {
     if (
       initial.parent ||
       !["create", "import", "copy"].includes(initial.operation)
-    )
+    ) {
       throw new Error(
         "deliverables: initial revision must create a deliverable",
       );
+    }
     return new Document({
       id: initial.documentId,
       title,
@@ -104,11 +106,12 @@ export class Document {
   }
 
   requireHead(expected: string): void {
-    if (this.#header.head !== expected)
+    if (this.#header.head !== expected) {
       throw refusal(
         "revision_conflict",
         "the deliverable changed; inspect its current revision before editing",
       );
+    }
   }
 
   revise(next: Revision): Document {
@@ -118,10 +121,11 @@ export class Document {
       next.format !== this.#header.format ||
       !["edit", "recalculate", "restore"].includes(next.operation) ||
       next.id === next.parent
-    )
+    ) {
       throw new Error(
         "deliverables: revision ancestry or format differs from its document",
       );
+    }
     this.requireHead(next.parent);
     return new Document({ ...this.#header, head: next.id });
   }

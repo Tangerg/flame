@@ -41,10 +41,12 @@ export async function readWorkInboxRuns(
   previous?: InboxRuns,
 ): Promise<InboxRuns> {
   const unread = new Map<string, Partial<SessionLabel>>();
-  for (const item of previous?.requests ?? [])
+  for (const item of previous?.requests ?? []) {
     unread.set(item.request.sessionId, item);
-  for (const issue of previous?.issues ?? [])
+  }
+  for (const issue of previous?.issues ?? []) {
     unread.set(issue.sessionId, issue);
+  }
   const issues = new Map<string, Issue>();
   const active = new Map<
     string,
@@ -68,7 +70,7 @@ export async function readWorkInboxRuns(
       const latest = latestSessionOutcome(card);
       if (!latest) return;
       const state = runAttention(latest.outcome);
-      if (state)
+      if (state) {
         issues.set(session.id, {
           id: latest.runId,
           sessionId: session.id,
@@ -78,6 +80,7 @@ export async function readWorkInboxRuns(
           outcome: latest.outcome,
           state,
         });
+      }
     });
     unread.clear();
   } catch (error) {

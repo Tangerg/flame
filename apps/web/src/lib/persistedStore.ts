@@ -45,8 +45,11 @@ export class ScopedPersistence<State> {
     try {
       const retained = scope === null ? undefined : this.#snapshots.get(scope);
       if (scope !== null) this.#snapshots.delete(scope);
-      if (retained) store.setState(retained);
-      else void store.persist.rehydrate();
+      if (retained) {
+        store.setState(retained);
+      } else {
+        void store.persist.rehydrate();
+      }
     } finally {
       this.#restoring = false;
     }

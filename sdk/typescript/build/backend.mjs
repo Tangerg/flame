@@ -12,8 +12,9 @@ export async function buildBackend({
   directory,
   entryFileName = "start.mjs",
 }) {
-  if (!/^[a-zA-Z0-9._-]+\.mjs$/.test(entryFileName))
+  if (!/^[a-zA-Z0-9._-]+\.mjs$/.test(entryFileName)) {
     throw new TypeError("backend entry file must be an mjs filename");
+  }
   const root = await realpath(project);
   const entry = resolve(root, input);
   const bootstrap = "\0flame:backend-bootstrap";
@@ -30,17 +31,19 @@ export async function buildBackend({
       {
         name: "flame-backend-bootstrap",
         resolveId(id) {
-          if (id.endsWith(".node"))
+          if (id.endsWith(".node")) {
             throw new Error(
               "portable managed backends cannot contain native addons",
             );
+          }
           if (id === bootstrap) return id;
           if (id === "flame:bootstrap-sdk") return sdk;
           if (id === "flame:author-backend") return entry;
         },
         load(id) {
-          if (id === bootstrap)
+          if (id === bootstrap) {
             return `import { startBackend } from "flame:bootstrap-sdk";\nawait startBackend({ load: () => import("flame:author-backend") });\n`;
+          }
         },
       },
     ],
@@ -61,10 +64,11 @@ export async function buildBackend({
         [...output.imports, ...output.dynamicImports].some(
           (id) => !files.has(id) && !isBuiltin(id),
         )
-      )
+      ) {
         throw new Error(
           "backend output contains an unpackaged external module",
         );
+      }
     }
   } finally {
     await bundle.close();
@@ -79,14 +83,16 @@ function sourceMap(project) {
     const path = relative(project, file);
     const parts = path.split(sep);
     const dependency = parts.indexOf("node_modules");
-    if (dependency >= 0)
+    if (dependency >= 0) {
       return {
         name: "dependencies/" + parts.slice(dependency + 1).join("/"),
         ignored: true,
       };
+    }
 
-    if (!isAbsolute(path) && parts[0] !== "..")
+    if (!isAbsolute(path) && parts[0] !== "..") {
       return { name: "author/" + parts.join("/"), ignored: false };
+    }
 
     // The compiler follows workspace links. Use the owning package name
     // without changing module resolution or exposing the checkout path.
@@ -94,8 +100,9 @@ function sourceMap(project) {
     if (!manifest) throw new Error(`backend source has no package: ${file}`);
     if (!packageNames.has(manifest)) {
       const { name } = JSON.parse(readFileSync(manifest, "utf8"));
-      if (!name)
+      if (!name) {
         throw new Error(`backend source package has no name: ${manifest}`);
+      }
       packageNames.set(manifest, name);
     }
     const tail = relative(dirname(manifest), file).split(sep).join("/");

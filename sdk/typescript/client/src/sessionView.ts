@@ -9,8 +9,9 @@ export function latestSessionOutcome(card: SessionCard) {
     lastRootId &&
     lastRootOutcome &&
     compareRuntimeInstants(session.lastActivityAt, session.createdAt) > 0
-  )
+  ) {
     return { runId: lastRootId, outcome: lastRootOutcome, activityAt: session.lastActivityAt };
+  }
 }
 
 function compareDecimal(left: string, right: string) {

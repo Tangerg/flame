@@ -26,8 +26,9 @@ describe("Web history actions through Runtime", () => {
     const archive = await readArchive(fixture.client, card.session.id);
     const client = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "history.previewRestore")
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "history.previewRestore") {
         return response;
+      }
       const body = (await response.json()) as { result: RestorePreview };
       expect(body.result.existing?.sessionId).toBe(card.session.id);
       delete body.result.existing;
@@ -123,8 +124,9 @@ describe("Web history actions through Runtime", () => {
     } finally {
       web.dispose();
       await client.close();
-      for (const id of sessions)
+      for (const id of sessions) {
         await fixture.client.sessions.delete(await fixture.deletionTarget(id));
+      }
     }
   }, 30_000);
 
@@ -523,8 +525,9 @@ describe("Web history actions through Runtime", () => {
       await within(gate.closed.promise, "the first turn giving up its provider");
       const { items: runs } = await fixture.client.runs.list({ sessionId });
       const [rerun] = runs;
-      if (runs.length !== 1 || !rerun || rerun.id === started.runId)
+      if (runs.length !== 1 || !rerun || rerun.id === started.runId) {
         throw new Error("the edited message did not replace the turn");
+      }
       await awaitRun(fixture.client, { sessionId, historyId: rerun.historyId, runId: rerun.id });
       await expect
         .poll(() => selectCurrentRootRun(dependencies.view.getCurrentView())?.status)

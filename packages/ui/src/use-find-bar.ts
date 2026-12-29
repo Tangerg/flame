@@ -16,13 +16,17 @@ interface FindOptions {
 
 function rememberFocus(capture: FindOptions["captureFocusReturn"]) {
   const origin = document.activeElement;
-  if (!(origin instanceof HTMLElement) || origin === document.body)
+  if (!(origin instanceof HTMLElement) || origin === document.body) {
     return () => false;
+  }
   const restore = capture?.(origin);
   return () => {
     if (!availableFocusTarget(origin)) return false;
-    if (restore) restore();
-    else origin.focus({ preventScroll: true });
+    if (restore) {
+      restore();
+    } else {
+      origin.focus({ preventScroll: true });
+    }
     return origin.ownerDocument.activeElement === origin;
   };
 }
@@ -60,13 +64,15 @@ export function useFindBar({
     if (!input || !opening) return;
     const { initial } = opening;
     input.focus();
-    if (initial)
+    if (initial) {
       input.setSelectionRange(
         initial.selectionStart,
         initial.selectionEnd,
         initial.selectionDirection,
       );
-    else input.select();
+    } else {
+      input.select();
+    }
   }, [opening]);
 
   const dismiss = useCallback(() => setOpening(null), []);
@@ -78,17 +84,20 @@ export function useFindBar({
     const page = bar.ownerDocument;
     const active = page.activeElement;
     if (active && active !== page.body && !bar.contains(active)) return;
-    if (returnFocus) returnFocus();
-    else if (!opening.restoreFocus())
+    if (returnFocus) {
+      returnFocus();
+    } else if (!opening.restoreFocus()) {
       bar
         .closest<HTMLElement>('[role="region"]')
         ?.focus({ preventScroll: true });
+    }
   }
 
   function captureInput(): FindBarInput | undefined {
     const input = inputRef.current;
-    if (!opening || !input || input.ownerDocument.activeElement !== input)
+    if (!opening || !input || input.ownerDocument.activeElement !== input) {
       return;
+    }
     return {
       value: input.value,
       selectionStart: input.selectionStart ?? input.value.length,

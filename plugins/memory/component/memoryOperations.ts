@@ -8,8 +8,9 @@ import {
 export function bindMemoryOperations(
   context: Parameters<typeof bindOperations>[0],
 ) {
-  if (!context.binding)
+  if (!context.binding) {
     throw new Error("Memory requires its declared callable contribution");
+  }
   const operations = bindOperations<MethodInputs, MethodOutputs>(
     context,
     CAPABILITY_JSON,

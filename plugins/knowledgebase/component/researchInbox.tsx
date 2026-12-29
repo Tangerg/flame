@@ -228,7 +228,7 @@ function ProjectReviews({
         </RecordMeta>
       ) : undefined,
     };
-    if (!notices.length)
+    if (!notices.length) {
       return (
         <RecordEntry
           key={id}
@@ -237,6 +237,7 @@ function ProjectReviews({
           onOpen={(row) => context.views?.open(RESEARCH_VIEW, id, row)}
         />
       );
+    }
     return (
       <ListRow key={id}>
         <RecordDisclosure {...summary}>

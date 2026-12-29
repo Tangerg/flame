@@ -19,8 +19,9 @@ function readReloadFocus(window: Window): ReloadFocus | undefined {
       request?.href === window.location.href &&
       typeof request.viewId === "string" &&
       typeof request.runtimeStore === "string"
-    )
+    ) {
       return { href: request.href, viewId: request.viewId, runtimeStore: request.runtimeStore };
+    }
   } catch {
     // Window storage can be unavailable. The material still loads from its URL.
   }

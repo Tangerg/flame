@@ -46,7 +46,7 @@ export function ChoiceMenuExample({ variant, locale, observe }: LabExampleProps)
     setValue(next);
     observe("note", next ?? null);
   }
-  if (!clear && variant !== views.createChoice.id && variant !== views.loading.id)
+  if (!clear && variant !== views.createChoice.id && variant !== views.loading.id) {
     return (
       <ChoiceMenu
         label={copy.chooseNote}
@@ -56,6 +56,7 @@ export function ChoiceMenuExample({ variant, locale, observe }: LabExampleProps)
         isPending={variant === views.pending.id}
       />
     );
+  }
   return (
     <div {...stylex.props(styles.stack)}>
       <div {...stylex.props(styles.row)}>
@@ -277,8 +278,11 @@ export function ReaderDialogExample({ variant, locale, observe }: LabExampleProp
                 failure: refused ? copy.readerFailure : undefined,
                 onClick: () => {
                   observe("save", refused);
-                  if (refused) change(false);
-                  else setRefused(true);
+                  if (refused) {
+                    change(false);
+                  } else {
+                    setRefused(true);
+                  }
                 },
               }
             : undefined

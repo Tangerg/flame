@@ -50,10 +50,11 @@ function indexLists(surface: SurfaceModel, closed: boolean) {
     const path = draftListPath.safeParse(
       properties.action.functionCall.args?.path,
     );
-    if (!path.success)
+    if (!path.success) {
       throw new InvalidBinding(
         "list operations require a top-level draft list",
       );
+    }
     lists.add(path.data);
     required.add(path.data);
   }
@@ -63,10 +64,12 @@ function indexLists(surface: SurfaceModel, closed: boolean) {
     const keys = Array.isArray(items)
       ? recordKeys(items, { field: "id" })
       : undefined;
-    if (keys) keyed.set(list, keys);
-    else if (required.has(list)) {
-      if (closed)
+    if (keys) {
+      keyed.set(list, keys);
+    } else if (required.has(list)) {
+      if (closed) {
         throw new InvalidBinding("editable lists require unique string ids");
+      }
       keyed.set(list, new Map());
     }
   }
@@ -120,13 +123,16 @@ export function admitBindings(
       props.selection ||
       (props.action?.functionCall && !list && !reset)
     ) {
-      if (typeof path !== "string" || !path || path === ".")
+      if (typeof path !== "string" || !path || path === ".") {
         throw new InvalidBinding("expected an editable field");
+      }
       if (path.startsWith("/")) {
-        if (!isDraftPath(path))
+        if (!isDraftPath(path)) {
           throw new InvalidBinding("editable values must bind below /draft");
-        if (keyedLists.has(path.split("/", 3).join("/")))
+        }
+        if (keyedLists.has(path.split("/", 3).join("/"))) {
           throw new InvalidBinding("edit keyed items through a list template");
+        }
         if (!validDefault(model.get(path))) waiting?.add(id);
         if (waiting) {
           // A numeric position can refer to a different row on the next update.
@@ -171,8 +177,9 @@ export function admitBindings(
     ) {
       const { list } = scope;
       for (const [key, index] of keyedLists.get(list)!) {
-        if (--budget < 0)
+        if (--budget < 0) {
           throw new InterfaceLimit("expanded fields exceed display capacity");
+        }
         const at = list + "/" + index;
         if (rowField && !validDefault(model.get(at + "/" + rowField))) continue;
         if (!waiting || !complete || typeof key !== "string") continue;
@@ -185,31 +192,39 @@ export function admitBindings(
               model.hasPath(at + "/" + read) ||
               isEdited?.(read, row),
           )
-        )
+        ) {
           allow(at);
+        }
       }
     }
 
     const template = props.children;
     if (isJSONObject(template) && typeof template.path === "string") {
       const path = template.path;
-      if (path.includes("//") || path.endsWith("/"))
+      if (path.includes("//") || path.endsWith("/")) {
         throw new InvalidBinding("expected a canonical template path");
+      }
       if (path.startsWith("/")) {
         const list = path.split("/", 3).join("/");
-        if (keyedLists.has(list) && path !== list)
+        if (keyedLists.has(list) && path !== list) {
           throw new InvalidBinding(
             "bind nested lists relative to a keyed item",
           );
+        }
         scope = keyedLists.has(path)
           ? { list: path }
           : isDraftPath(path)
             ? "draft"
             : "readonly";
-      } else if (scope === "root") scope = "readonly";
-      else if (path !== "." && typeof scope === "object") scope = "draft";
+      } else if (scope === "root") {
+        scope = "readonly";
+      } else if (path !== "." && typeof scope === "object") {
+        scope = "draft";
+      }
     }
-    for (const child of graph.getChildIds(id)) visit(child, scope);
+    for (const child of graph.getChildIds(id)) {
+      visit(child, scope);
+    }
   }
 
   visit(surface.rootId, "root");

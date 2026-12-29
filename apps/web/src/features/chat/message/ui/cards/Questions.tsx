@@ -101,8 +101,11 @@ export function Questions({
 
   const goOn = (answers: QuestionDraft) => {
     setDraft(answers);
-    if (last) submit(questionAnswer(answers));
-    else setIndex(index + 1);
+    if (last) {
+      submit(questionAnswer(answers));
+    } else {
+      setIndex(index + 1);
+    }
   };
 
   return (

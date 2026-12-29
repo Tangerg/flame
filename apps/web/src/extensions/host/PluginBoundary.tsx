@@ -59,8 +59,9 @@ function PluginFailure({
   const root = useRef<HTMLDivElement>(null);
   const retry = () => {
     const retiring = root.current;
-    if (retiring)
+    if (retiring) {
       handoffFocus(retiring, retiring.parentElement?.closest<HTMLElement>("[tabindex]"));
+    }
     onRetry();
   };
   return (

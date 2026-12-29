@@ -34,8 +34,9 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
     event.metaKey ||
     isImeKey(event.nativeEvent) ||
     !list.contains(target as Node)
-  )
+  ) {
     return;
+  }
   const rows = Array.from(
     list.querySelectorAll<HTMLButtonElement>('[data-slot="nav-row"]'),
   );

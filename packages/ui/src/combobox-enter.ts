@@ -9,8 +9,9 @@ function revealOffscreenOption(
   const bounds = option.getBoundingClientRect();
   const top = viewport.getBoundingClientRect().top + viewport.clientTop;
   const bottom = top + viewport.clientHeight;
-  if (!bounds.height || (bounds.bottom > top && bounds.top < bottom))
+  if (!bounds.height || (bounds.bottom > top && bounds.top < bottom)) {
     return false;
+  }
   const delta =
     bounds.top < top
       ? bounds.top - top
@@ -35,8 +36,9 @@ export function guardComboboxEnter(
     event.shiftKey ||
     event.altKey ||
     event.metaKey
-  )
+  ) {
     return;
+  }
   const input = event.currentTarget;
   const id = input.getAttribute("aria-activedescendant");
   const option = id ? input.ownerDocument.getElementById(id) : null;

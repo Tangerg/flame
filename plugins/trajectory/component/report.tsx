@@ -65,12 +65,14 @@ function useExpandedRecords(rows: readonly ObservationRow[]): ExpandedRecords {
         setExpanded((current) => {
           if (current.has(key) === open) return current;
           const next = new Map(current);
-          if (open)
+          if (open) {
             next.set(key, {
               evidenceOpen: false,
               sourcePosition: { current: null },
             });
-          else next.delete(key);
+          } else {
+            next.delete(key);
+          }
           return next;
         }),
       setEvidenceOpen: (key, open) =>

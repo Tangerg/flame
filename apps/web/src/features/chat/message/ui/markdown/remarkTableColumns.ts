@@ -16,15 +16,17 @@ export function remarkTableColumns(
     for (const node of tree.children) {
       if (node.type !== "paragraph" || !node.position) continue;
       const { start, end } = node.position;
-      if (start.offset === undefined || source[start.offset] !== "|" || end.line - start.line < 2)
+      if (start.offset === undefined || source[start.offset] !== "|" || end.line - start.line < 2) {
         continue;
+      }
       const [header, rule, ...rows] = source.slice(start.offset, end.offset).split(/\r?\n/);
       if (
         !header?.trimEnd().endsWith("|") ||
         !rule ||
         !/^\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/.test(rule)
-      )
+      ) {
         continue;
+      }
       const width = tableColumnCount(header);
       if (width < 2 || Math.abs(tableColumnCount(rule) - width) !== 1) continue;
       // GFM silently drops excess cells. Never guess when the data disagrees.

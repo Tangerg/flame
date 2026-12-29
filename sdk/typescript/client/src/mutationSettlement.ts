@@ -60,10 +60,11 @@ export function createMutationSettler(): MutationSettler {
         !Number.isInteger(timeoutMs) ||
         timeoutMs <= 0 ||
         timeoutMs > MAXIMUM_MUTATION_ATTEMPT_TIMEOUT_MS
-      )
+      ) {
         return Promise.reject(
           new RangeError("mutation attempt timeout must be within the platform timer range"),
         );
+      }
       const ownership = options.parent
         ? AbortSignal.any([options.parent, lifetime.signal])
         : lifetime.signal;

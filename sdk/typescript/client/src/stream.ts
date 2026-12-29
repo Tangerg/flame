@@ -77,8 +77,11 @@ function eventStream<T>(channel: PushPullChannel<T>, parent?: AbortSignal) {
     channel.cancel();
     stop();
   };
-  if (parent?.aborted) dispose();
-  else parent?.addEventListener("abort", dispose, { once: true });
+  if (parent?.aborted) {
+    dispose();
+  } else {
+    parent?.addEventListener("abort", dispose, { once: true });
+  }
 
   return {
     signal,
@@ -110,8 +113,9 @@ export function streamShellOutput(signal?: AbortSignal) {
         start.shell.id !== shellId ||
         start.shell.sessionId !== request.sessionId ||
         start.from !== (request.offset ?? "0")
-      )
+      ) {
         throw mismatch();
+      }
       let at = start.from;
       let more = true;
       const end = (error?: Error) =>
@@ -271,8 +275,9 @@ export function streamCatalog(signal?: AbortSignal) {
           );
           return;
         }
-        if (!channel.tryPush(event))
+        if (!channel.tryPush(event)) {
           stream.fail(new RpcConnectionError("catalog event consumer exceeded its bounded inbox"));
+        }
       };
       const invalidate = observeNotifications(CATALOG_INVALIDATE, {
         next: (invalidate) => enqueue({ invalidate }),

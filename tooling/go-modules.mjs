@@ -58,8 +58,9 @@ export async function prepareGoDependencies(repository, env) {
     for (const { directory } of goWorkspaceMembers(repository)) {
       const prepared = await mkdtemp(join(scratch, "module-"));
       await cp(join(directory, "go.mod"), join(prepared, "go.mod"));
-      if (existsSync(join(directory, "go.sum")))
+      if (existsSync(join(directory, "go.sum"))) {
         await cp(join(directory, "go.sum"), join(prepared, "go.sum"));
+      }
       // Downloads may add checksums; the checked-out manifests must not change.
       // The member stays the module root so its checkout replacements resolve.
       run(
@@ -115,10 +116,11 @@ export async function moduleArtifacts({
     const mod = tooling.Require?.find(
       (dependency) => dependency.Path === "golang.org/x/mod",
     )?.Version;
-    if (!mod)
+    if (!mod) {
       throw new Error(
         "module proxy requires tooling's selected golang.org/x/mod",
       );
+    }
     await writeFile(
       join(bootstrap, "go.mod"),
       `module flame.invalid/module-proxy\n\ngo ${tooling.Go}\n\nrequire golang.org/x/mod ${mod}\n`,
@@ -145,12 +147,14 @@ export async function moduleArtifacts({
       toolEnv,
     );
     const manifest = await manifestAt(`${sdkDirectory}/go.mod`);
-    if (manifest.Module.Path !== sdkModule)
+    if (manifest.Module.Path !== sdkModule) {
       throw new Error(
         `module proxy: ${sdkDirectory} must declare ${sdkModule}`,
       );
-    if (manifest.Replace?.length)
+    }
+    if (manifest.Replace?.length) {
       throw new Error("module proxy: the Go SDK must not replace dependencies");
+    }
     const published = JSON.parse(
       run(
         tool,

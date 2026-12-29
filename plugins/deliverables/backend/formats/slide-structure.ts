@@ -50,8 +50,8 @@ function emptyTag(node: XmlNode, attributes: Record<string, string>): string {
 export function reachableParts(archive: OfficePackage): Set<string> {
   const reached = new Set<string>();
   const pending = [""];
-  while (pending.length)
-    for (const relation of relations(archive, pending.pop()!))
+  while (pending.length) {
+    for (const relation of relations(archive, pending.pop()!)) {
       if (
         relation.target &&
         archive.parts.has(relation.target) &&
@@ -60,6 +60,8 @@ export function reachableParts(archive: OfficePackage): Set<string> {
         reached.add(relation.target);
         pending.push(relation.target);
       }
+    }
+  }
   return reached;
 }
 
@@ -157,8 +159,9 @@ function copyPart(
 
 function nextRelationshipId(archive: OfficePackage, part: string): string {
   const used = new Set(relations(archive, part).map((relation) => relation.id));
-  for (let number = used.size + 1; ; number++)
+  for (let number = used.size + 1; ; number++) {
     if (!used.has(`rId${number}`)) return `rId${number}`;
+  }
 }
 
 // Lists a new slide part after another slide, or first; it joins that slide's
@@ -192,8 +195,9 @@ function listSlide(
   ]);
   const used = new Set(slides.map((entry) => Number(entry.node.attributes.id)));
   let identity = Math.max(255, ...used) + 1;
-  if (identity >= 2147483648)
-    for (identity = 256; used.has(identity); identity++);
+  if (identity >= 2147483648) {
+    for (identity = 256; used.has(identity); identity++) {}
+  }
   const reference = Object.keys(template.node.attributes).find(
     (name) =>
       name !== "id" &&
@@ -292,13 +296,15 @@ function deleteSlide(archive: OfficePackage, slide: string): void {
         value === entry.relation,
     ),
   );
-  if (references.length !== 1)
+  if (references.length !== 1) {
     throw new Error("a custom show uses this slide; remove it there first");
+  }
   const notes = relations(archive, slide).find(
     (relation) => relation.type === "notesSlide",
   )?.target;
-  if (incomingLinks(archive, slide, notes).length)
+  if (incomingLinks(archive, slide, notes).length) {
     throw new Error("another part links to this slide; remove that link first");
+  }
   archive.patch(MAIN_PARTS.pptx, [
     { start: entry.node.start, end: entry.node.end, value: "" },
     ...sectionEntries(document, entry.node.attributes.id!).map((node) => ({
@@ -327,35 +333,41 @@ export function restructureSlides(
   const targets = operations.flatMap((operation) =>
     operation.type === "insertSlide" ? [] : [operation.id],
   );
-  if (new Set(targets).size !== targets.length)
+  if (new Set(targets).size !== targets.length) {
     throw new Error(
       "one slide may be duplicated or deleted only once per revision",
     );
+  }
   const { slides } = slideList(archive);
   const known = (id: string) => slides.some((slide) => slide.id === id);
   const layouts = new Set(slideLayouts(archive).map((layout) => layout.id));
-  for (const operation of operations)
+  for (const operation of operations) {
     if (operation.type === "insertSlide") {
-      if (operation.after !== undefined && !known(operation.after))
+      if (operation.after !== undefined && !known(operation.after)) {
         throw new Error(
           "slide identifier does not belong to this presentation",
         );
-      if (!layouts.has(operation.layout))
+      }
+      if (!layouts.has(operation.layout)) {
         throw new Error("slide layout does not belong to this presentation");
-    } else if (!known(operation.id))
+      }
+    } else if (!known(operation.id)) {
       throw new Error("slide identifier does not belong to this presentation");
+    }
+  }
   const deletions = operations.filter(
     (operation) => operation.type === "deleteSlide",
   );
-  if (deletions.length >= slides.length)
+  if (deletions.length >= slides.length) {
     throw new Error("a presentation must retain at least one slide");
+  }
   const before = reachableParts(archive);
   // Slides inserted after the same slide keep their operation order.
   const inserted = new Map<string | undefined, string>();
-  for (const operation of operations)
-    if (operation.type === "duplicateSlide")
+  for (const operation of operations) {
+    if (operation.type === "duplicateSlide") {
       duplicateSlide(archive, operation.id);
-    else if (operation.type === "insertSlide")
+    } else if (operation.type === "insertSlide") {
       inserted.set(
         operation.after,
         insertSlide(
@@ -364,6 +376,10 @@ export function restructureSlides(
           inserted.get(operation.after) ?? operation.after,
         ),
       );
-  for (const operation of deletions) deleteSlide(archive, operation.id);
+    }
+  }
+  for (const operation of deletions) {
+    deleteSlide(archive, operation.id);
+  }
   pruneParts(archive, before);
 }

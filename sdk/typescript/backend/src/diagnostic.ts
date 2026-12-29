@@ -71,7 +71,9 @@ export function failureDiagnostic(summary: string, failure: unknown): string {
     const category = errorCategory(value);
     append(`  ${relation}: ${category}\n`);
 
-    for (const frame of sourceFrames(value)) append(frame);
+    for (const frame of sourceFrames(value)) {
+      append(frame);
+    }
     const cause = Object.getOwnPropertyDescriptor(value, "cause");
     if (cause && "value" in cause) visit(cause.value, "caused by");
     const members: unknown = Object.getOwnPropertyDescriptor(
@@ -106,16 +108,18 @@ export function reportFailure(summary: string, cause: unknown): void {
 }
 
 function errorCategory(value: Error): string {
-  if (value instanceof Refusal)
+  if (value instanceof Refusal) {
     return `${value.code}: ${value.message.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")}`;
+  }
   const name =
     typeof value.name === "string" &&
     /^(?:Error|[A-Za-z][A-Za-z0-9]{0,58}Error)$/.test(value.name)
       ? value.name
       : "Error";
   const code: unknown = Object.getOwnPropertyDescriptor(value, "code")?.value;
-  if (typeof code !== "string" || !/^(?:ERR_|E)[A-Z0-9_]{1,64}$/.test(code))
+  if (typeof code !== "string" || !/^(?:ERR_|E)[A-Z0-9_]{1,64}$/.test(code)) {
     return name;
+  }
   // SQLite describes the code, not the statement or its values.
   const description: unknown =
     code === "ERR_SQLITE_ERROR" &&

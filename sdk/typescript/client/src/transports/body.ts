@@ -16,8 +16,11 @@ export function bodyCancellation(
     // The reader owner joins this same cancellation before releasing the lock.
     void cancel(signal?.reason).catch(() => undefined);
   };
-  if (signal?.aborted) abort();
-  else signal?.addEventListener("abort", abort, { once: true });
+  if (signal?.aborted) {
+    abort();
+  } else {
+    signal?.addEventListener("abort", abort, { once: true });
+  }
   return {
     cancel,
     detach() {
@@ -40,12 +43,13 @@ export function isPrimaryFailure(primary: unknown, candidate: unknown): boolean 
 
 export function retainCleanupFailure(primary: unknown, cleanup: unknown): unknown {
   if (isPrimaryFailure(primary, cleanup)) return primary;
-  if (!(primary instanceof Error))
+  if (!(primary instanceof Error)) {
     return new AggregateError(
       [primary, cleanup],
       "response cleanup failed after its primary failure",
       { cause: primary },
     );
+  }
   primary.cause = Object.hasOwn(primary, "cause")
     ? new AggregateError(
         [primary.cause, cleanup],

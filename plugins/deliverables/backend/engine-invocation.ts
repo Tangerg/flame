@@ -71,11 +71,12 @@ export class RenderInvocation {
     format: Format,
   ): Promise<{ report: EngineRenderReport; files: RenderFile[] }> {
     const { input, directory } = this;
-    if (!FORMATS.includes(format))
+    if (!FORMATS.includes(format)) {
       throw refusal(
         "engine_format",
         "The requested rendering format is unsupported.",
       );
+    }
     const office = format === "pdf" ? undefined : await this.#office();
     const pdfinfo = await this.#program("pdfinfo");
     const pdftoppm = await this.#program("pdftoppm");
@@ -143,8 +144,9 @@ export class RenderInvocation {
           "Text extraction was not performed because its tool is not configured.",
       });
     }
-    if (pdftotext)
+    if (pdftotext) {
       checks.push(...textChecks(extraction.text, extraction.truncated));
+    }
     return {
       report: {
         platform: this.platform,
@@ -175,11 +177,12 @@ export class RenderInvocation {
     await writeFile(source, input, { flag: "wx", mode: 0o600 });
     const outputPath = await this.#convert(office, source, "xlsx");
     const output = await readOutput(outputPath, LIMITS.fileBytes);
-    if (output[0] !== 0x50 || output[1] !== 0x4b)
+    if (output[0] !== 0x50 || output[1] !== 0x4b) {
       throw refusal(
         "engine_output_invalid",
         "LibreOffice did not produce an XLSX package.",
       );
+    }
     return {
       bytes: output,
       report: {
@@ -204,11 +207,12 @@ export class RenderInvocation {
     args: string[],
     maximumFileBytes: number = LIMITS.fileBytes,
   ) {
-    if (maximumFileBytes < 1)
+    if (maximumFileBytes < 1) {
       throw refusal(
         "engine_output_limit",
         "The rendered assets exceeded their aggregate byte limit.",
       );
+    }
     const plan = confinedPlan(
       this.platform,
       this.directory,
@@ -237,11 +241,12 @@ export class RenderInvocation {
         cause === this.signal.reason &&
         cause instanceof Refusal &&
         cause.code === "engine_timeout"
-      )
+      ) {
         throw refusal(
           "engine_timeout",
           `the rendering deadline expired while running ${tool.name}`,
         );
+      }
       throw cause;
     }
   }
@@ -260,11 +265,12 @@ export class RenderInvocation {
       .split(/\r?\n/u)
       .map((line) => line.trim())
       .find(Boolean);
-    if (!version || version.length > 512)
+    if (!version || version.length > 512) {
       throw refusal(
         "engine_version",
         "The confined tool did not report a bounded version identity.",
       );
+    }
     return {
       name:
         tool.name === "office"
@@ -390,8 +396,9 @@ export class RenderInvocation {
               },
         );
       } catch (cause) {
-        if (!(cause instanceof Refusal) || cause.code !== "process_failed")
+        if (!(cause instanceof Refusal) || cause.code !== "process_failed") {
           throw cause;
+        }
         checks.push({
           code: "ocr_failed",
           severity: "error",

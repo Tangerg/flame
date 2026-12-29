@@ -289,7 +289,7 @@ export function StepsExample(props: LabExampleProps) {
 export function EmptyStateExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [created, setCreated] = useState(false);
-  if (created)
+  if (created) {
     return (
       <div {...stylex.props(styles.stack)}>
         <p role="status">{copy.exampleAdded}</p>
@@ -304,6 +304,7 @@ export function EmptyStateExample({ variant, locale, observe }: LabExampleProps)
         </Button>
       </div>
     );
+  }
   return (
     <EmptyState
       icon={Bell}

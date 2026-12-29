@@ -30,8 +30,9 @@ function validNativeTurn(value: unknown): value is NativeTurn {
     typeof value !== "object" ||
     Array.isArray(value) ||
     Object.keys(value).sort().join(",") !== "callId,sessionId,turnId"
-  )
+  ) {
     return false;
+  }
   return Object.values(value).every(
     (entry) =>
       typeof entry === "string" &&
@@ -71,8 +72,9 @@ function validRecord(value: unknown): value is OwnershipRecord {
     typeof value !== "object" ||
     Array.isArray(value) ||
     Object.keys(value).sort().join(",") !== "nativeTurn,owner,pid,platform"
-  )
+  ) {
     return false;
+  }
   const record = value as Record<string, unknown>;
   return (
     typeof record.owner === "string" &&
@@ -117,18 +119,21 @@ async function readRecord(path: string): Promise<OwnershipRecord | undefined> {
   }
   try {
     const stat = await file.stat();
-    if (!stat.isFile() || stat.size > RECORD_BYTES)
+    if (!stat.isFile() || stat.size > RECORD_BYTES) {
       throw new Error("computer: invalid engine ownership record");
+    }
     const bytes = await readBounded(file, RECORD_BYTES);
-    if (bytes.length > RECORD_BYTES)
+    if (bytes.length > RECORD_BYTES) {
       throw new Error("computer: engine ownership record exceeds capacity");
+    }
     const record: unknown = JSON.parse(
       new TextDecoder("utf-8", { fatal: true }).decode(bytes),
     );
-    if (!validRecord(record))
+    if (!validRecord(record)) {
       throw new Error(
         "computer: engine ownership requires manual reconciliation",
       );
+    }
     return record;
   } catch (cause) {
     throw new Error(
@@ -208,18 +213,21 @@ export class EngineOwnership {
     await guarded(path, async () => {
       const previous = await readRecord(path);
       if (previous) {
-        if (previous.nativeTurn !== null)
+        if (previous.nativeTurn !== null) {
           throw new Error(
             "computer: previous native turn cleanup is unconfirmed; reconcile the control target before opening another lease",
           );
-        if (previous.pid === null)
+        }
+        if (previous.pid === null) {
           throw new Error(
             "computer: engine spawn is unconfirmed; reconcile its ownership record before retrying",
           );
-        if (processExists(previous.pid))
+        }
+        if (processExists(previous.pid)) {
           throw new Error(
             "computer: previous engine process group is still present; stop it before opening another control lease",
           );
+        }
         await unlink(path);
         await syncDirectory(path);
       }
@@ -236,21 +244,24 @@ export class EngineOwnership {
   async commit(pid: number): Promise<void> {
     await guarded(this.#path, async () => {
       const record = await this.#record();
-      if (record.pid !== null)
+      if (record.pid !== null) {
         throw new Error("computer: engine ownership already has a process");
+      }
       await this.#replace({ ...record, pid });
     });
   }
 
   async admitNative(turn: NativeTurn): Promise<void> {
-    if (!validNativeTurn(turn))
+    if (!validNativeTurn(turn)) {
       throw new Error("computer: invalid native turn identity");
+    }
     await guarded(this.#path, async () => {
       const record = await this.#record();
-      if (record.pid === null || record.nativeTurn !== null)
+      if (record.pid === null || record.nativeTurn !== null) {
         throw new Error(
           "computer: native turn admission has no exclusive process owner",
         );
+      }
       await this.#replace({ ...record, nativeTurn: { ...turn } });
     });
   }
@@ -261,10 +272,11 @@ export class EngineOwnership {
       if (
         record.nativeTurn === null ||
         !sameNativeTurn(record.nativeTurn, turn)
-      )
+      ) {
         throw new Error(
           "computer: native cleanup does not match its original turn",
         );
+      }
       await this.#replace({ ...record, nativeTurn: null });
     });
   }
@@ -278,8 +290,9 @@ export class EngineOwnership {
 
   async #record(): Promise<OwnershipRecord> {
     const record = await readRecord(this.#path);
-    if (!record || record.owner !== this.#owner)
+    if (!record || record.owner !== this.#owner) {
       throw new Error("computer: engine ownership changed outside its owner");
+    }
     return record;
   }
 
@@ -287,18 +300,21 @@ export class EngineOwnership {
     if (this.#released) return;
     await guarded(this.#path, async () => {
       const record = await this.#record();
-      if (record.pid !== null && record.pid !== pid)
+      if (record.pid !== null && record.pid !== pid) {
         throw new Error(
           "computer: engine process differs from its ownership record",
         );
-      if (record.nativeTurn !== null)
+      }
+      if (record.nativeTurn !== null) {
         throw new Error(
           "computer: native turn cleanup is unconfirmed; ownership was retained",
         );
-      if (pid !== undefined && processExists(pid))
+      }
+      if (pid !== undefined && processExists(pid)) {
         throw new Error(
           "computer: engine process group exit is unconfirmed; ownership was retained",
         );
+      }
       await unlink(this.#path);
       await syncDirectory(this.#path);
       this.#released = true;

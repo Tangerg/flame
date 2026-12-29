@@ -35,19 +35,23 @@ async function exists(path) {
 
 async function hash(path, algorithm = "sha256", encoding = "hex") {
   const digest = createHash(algorithm);
-  for await (const chunk of createReadStream(path)) digest.update(chunk);
+  for await (const chunk of createReadStream(path)) {
+    digest.update(chunk);
+  }
   return digest.digest(encoding);
 }
 
 async function verify(directory, target) {
-  if ((await realpath(directory)) !== directory)
+  if ((await realpath(directory)) !== directory) {
     throw new Error("Office installation must be canonical");
+  }
   const manifest = join(directory, "prebuilds.json");
   if (
     (await lstat(manifest)).isSymbolicLink() ||
     (await hash(manifest)) !== target.manifestSha256
-  )
+  ) {
     throw new Error("Office release manifest checksum mismatch");
+  }
   const { files } = JSON.parse(await readFile(manifest, "utf8"));
   for (const [name, checksum] of Object.entries(files)) {
     const file = join(directory, name);
@@ -55,8 +59,9 @@ async function verify(directory, target) {
       (await realpath(file)) !== file ||
       !(await lstat(file)).isFile() ||
       (await hash(file)) !== checksum
-    )
+    ) {
       throw new Error(`Office installation checksum mismatch: ${name}`);
+    }
   }
   await access(join(directory, release.executable), constants.X_OK);
 }
@@ -68,10 +73,12 @@ export async function stageOffice({
   cache = fileURLToPath(new URL("../out/office-artifacts", import.meta.url)),
 }) {
   const target = release.targets[arch];
-  if (!target)
+  if (!target) {
     throw new Error(`macOS Office has no selected artifact for ${arch}`);
-  if (!output || resolve(output) !== output)
+  }
+  if (!output || resolve(output) !== output) {
     throw new Error("Office output must be absolute");
+  }
   await mkdir(output, { recursive: true });
   const destination = join(
     await realpath(output),
@@ -84,20 +91,23 @@ export async function stageOffice({
   await mkdir(cache, { recursive: true });
   const archive = join(cache, new URL(target.url).pathname.split("/").at(-1));
   if (!(await exists(archive))) {
-    if (offline)
+    if (offline) {
       throw new Error(`missing prepared Office artifact: ${archive}`);
+    }
     const response = await fetch(target.url, {
       redirect: "error",
       signal: AbortSignal.timeout(120_000),
     });
-    if (!response.ok)
+    if (!response.ok) {
       throw new Error(`Office artifact download failed (${response.status})`);
+    }
     const bytes = Buffer.from(await response.arrayBuffer());
     if (
       `sha512-${createHash("sha512").update(bytes).digest("base64")}` !==
       target.integrity
-    )
+    ) {
       throw new Error("downloaded Office artifact checksum mismatch");
+    }
     const download = await mkdtemp(join(cache, ".office-download-"));
     try {
       await writeFile(join(download, "archive"), bytes, { flag: "wx" });
@@ -106,8 +116,11 @@ export async function stageOffice({
       await rm(download, { recursive: true, force: true });
     }
   }
-  if (`sha512-${await hash(archive, "sha512", "base64")}` !== target.integrity)
+  if (
+    `sha512-${await hash(archive, "sha512", "base64")}` !== target.integrity
+  ) {
     throw new Error("prepared Office artifact checksum mismatch");
+  }
   const stage = await mkdtemp(join(dirname(destination), ".office-stage-"));
   try {
     execFileSync("tar", [

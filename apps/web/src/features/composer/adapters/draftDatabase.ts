@@ -237,16 +237,17 @@ export class DraftDatabase {
               });
             }
           }
-          for (const revision of previousRevisions)
+          for (const revision of previousRevisions) {
             bodyStore.delete([runtimeStore, session, revision]);
+          }
           if (
             content.isEmpty &&
             !beforeEditor.length &&
             !afterEditor.length &&
             !deliveries.has(session)
-          )
+          ) {
             draftStore.delete([runtimeStore, session]);
-          else
+          } else {
             draftStore.put({
               runtimeStore,
               session,
@@ -255,6 +256,7 @@ export class DraftDatabase {
               beforeEditor: beforeEditor.map(storedAttachment),
               afterEditor: afterEditor.map(storedAttachment),
             });
+          }
         } catch (cause) {
           abort(cause);
         }

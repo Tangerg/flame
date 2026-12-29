@@ -100,8 +100,9 @@ export function externalURL(value: string): string | undefined {
       !["https:", "http:"].includes(url.protocol) ||
       url.username ||
       url.password
-    )
+    ) {
       return undefined;
+    }
     return url.href;
   } catch {
     return undefined;
@@ -147,10 +148,12 @@ function Media({
     [kind, data],
   );
   const label = t(`result.${kind}`);
-  if (failed && kind === "audio")
+  if (failed && kind === "audio") {
     return <Notice>{t("result.audioUnavailable")}</Notice>;
-  if (failed)
+  }
+  if (failed) {
     return <ImageNotice label={label} detail={t("result.imageUnavailable")} />;
+  }
   return (
     <span onErrorCapture={() => setFailed(true)}>
       {kind === "image" ? (
@@ -210,15 +213,16 @@ function ResourceLink({
 function Content({ value, t }: { value: unknown; t: Translate }) {
   if (isJSONObject(value)) {
     const { type, uri, resource } = value;
-    if (type === "text" && typeof value.text === "string")
+    if (type === "text" && typeof value.text === "string") {
       return (
         value.text && (
           <Source value={value.text} label={t("result.output")} t={t} />
         )
       );
+    }
     const media = mediaOf(value.mimeType, value.data);
     if (media && media.kind === type) return <Media value={media} t={t} />;
-    if (type === "resource_link" && typeof uri === "string")
+    if (type === "resource_link" && typeof uri === "string") {
       return (
         <ResourceLink
           uri={uri}
@@ -226,9 +230,10 @@ function Content({ value, t }: { value: unknown; t: Translate }) {
           description={text(value.description)}
         />
       );
+    }
     if (type === "resource" && isJSONObject(resource)) {
       const name = text(resource.uri);
-      if (typeof resource.text === "string")
+      if (typeof resource.text === "string") {
         return (
           <Source
             value={resource.text}
@@ -236,14 +241,16 @@ function Content({ value, t }: { value: unknown; t: Translate }) {
             t={t}
           />
         );
+      }
       const media = mediaOf(resource.mimeType, resource.blob);
-      if (media)
+      if (media) {
         return (
           <div>
             <Media value={media} t={t} />
             {name && <RecordMeta>{name}</RecordMeta>}
           </div>
         );
+      }
     }
   }
   return (
@@ -289,15 +296,17 @@ function requestOf(
   { locale, t }: Pick<View, "locale" | "t">,
 ) {
   const input = parsed(inputJSON);
-  if (method === METHODS.execute && input.tool === "js_reset")
+  if (method === METHODS.execute && input.tool === "js_reset") {
     return { reset: true };
-  if (method === METHODS.open)
+  }
+  if (method === METHODS.open) {
     return {
       fact: [
         t("open.duration"),
         formatMinutes(locale, projectNumber(input.leaseSeconds as JSONNumber)),
       ] as const,
     };
+  }
   if (method === METHODS.reply) {
     const { action, _meta } = parsed(input.responseJSON);
     const scope = parsed(_meta).persist;

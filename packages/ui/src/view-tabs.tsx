@@ -125,8 +125,9 @@ const sortSensors = [
     preventActivation: ({ target }) =>
       !(target instanceof Element && target.closest('[role="tab"]')),
     activationConstraints(event, source) {
-      if (event.pointerType === "mouse")
+      if (event.pointerType === "mouse") {
         return [new PointerActivationConstraints.Distance({ value: 5 })];
+      }
       const defaults = PointerSensor.defaults.activationConstraints;
       return typeof defaults === "function"
         ? defaults(event, source)
@@ -278,8 +279,9 @@ function TabLabel({
             data-chrome-focus=""
             onFocus={(event) => {
               // A pointer press may turn into a drag. Only a completed click should switch views.
-              if (event.currentTarget.matches(":active"))
+              if (event.currentTarget.matches(":active")) {
                 event.preventBaseUIHandler();
+              }
             }}
             onClick={({ currentTarget }) => {
               if (selected) revealActiveTab(currentTarget);
@@ -339,8 +341,9 @@ function restoreReorderFocus(strip: HTMLElement, handle: HTMLElement) {
     document.hasFocus() &&
     strip.contains(handle) &&
     (focused === document.body || focused === document.documentElement)
-  )
+  ) {
     handoffFocus(focused, handle);
+  }
 }
 
 function SortableList({
@@ -377,8 +380,9 @@ function SortableList({
       const grip = origin.current?.handle;
       if (!grip) return;
       requestAnimationFrame(() => {
-        if (viewport.current && grip === origin.current?.handle)
+        if (viewport.current && grip === origin.current?.handle) {
           restoreReorderFocus(viewport.current, grip);
+        }
       });
     },
     onDragEnd({ canceled }) {
@@ -439,8 +443,9 @@ function ViewTabList({
     };
   }, [visible]);
   function move(id: string, index: number) {
-    if (!active.current || !reorder || !tabs.some((tab) => tab.id === id))
+    if (!active.current || !reorder || !tabs.some((tab) => tab.id === id)) {
       return false;
+    }
     const message = reorder.onMove(id, index);
     if (message === null) return false;
     setAnnouncement(message);
@@ -460,8 +465,9 @@ function ViewTabList({
     if (!active.current || !root) return false;
     const doc = root.ownerDocument;
     const focused = doc.activeElement;
-    if (focused !== doc.body && !focused?.closest("[data-view-tab-menu]"))
+    if (focused !== doc.body && !focused?.closest("[data-view-tab-menu]")) {
       return false;
+    }
     if (restoreFocus?.()) return false;
     return activeViewTab(root) ?? false;
   }
@@ -498,8 +504,11 @@ function ViewTabList({
             return (opened && activeViewTab(button)) || true;
           }}
           onOpen={(id, button) => {
-            if (id === value) revealActiveTab(button);
-            else onValueChange?.(id);
+            if (id === value) {
+              revealActiveTab(button);
+            } else {
+              onValueChange?.(id);
+            }
           }}
         />
       }
@@ -536,13 +545,18 @@ function ViewTabList({
             !active.current ||
             !reorder ||
             !isSortableOperation(event.operation)
-          )
+          ) {
             return;
+          }
           const { source, target } = event.operation;
           if (!source) return;
           const tab = tabs.find(({ id }) => id === source.id);
-          if (tab && (event.canceled || !target || !move(tab.id, source.index)))
+          if (
+            tab &&
+            (event.canceled || !target || !move(tab.id, source.index))
+          ) {
             setAnnouncement(reorder.unchangedLabel(tab.title));
+          }
         }}
       >
         <SortableList

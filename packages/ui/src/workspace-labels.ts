@@ -6,9 +6,14 @@ export function distinctIdPrefixes(
     id.slice(0, 7),
   ).values()) {
     let length = 7;
-    while (new Set(group.map((id) => id.slice(0, length))).size < group.length)
+    while (
+      new Set(group.map((id) => id.slice(0, length))).size < group.length
+    ) {
       length++;
-    for (const id of group) codes.set(id, id.slice(0, length));
+    }
+    for (const id of group) {
+      codes.set(id, id.slice(0, length));
+    }
   }
   return codes;
 }

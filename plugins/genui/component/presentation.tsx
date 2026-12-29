@@ -57,14 +57,16 @@ export function PendingView({
   const { t } = useDisplay();
   const { label, width, height, weight } = values;
   const description = t("block.preview");
-  if (kind === "table")
+  if (kind === "table") {
     return <SkeletonList label={description} variant="label" />;
+  }
   if (kind === "diff") return <SkeletonText label={description} />;
   const flexGrow = typeof weight === "number" ? weight : undefined;
-  if (kind === "field")
+  if (kind === "field") {
     return (
       <SkeletonForm label={description} style={{ width: "16rem", flexGrow }} />
     );
+  }
   const diagram = kind === "diagram";
   const preferred =
     kind === "metric" ? "12em" : kind === "line" ? "10em" : "100%";

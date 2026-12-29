@@ -52,7 +52,7 @@ export function ScheduleList({
   filters: Filters;
 }) {
   const { t } = row;
-  if (!shown.length)
+  if (!shown.length) {
     return (
       <EmptyState
         icon={CalendarClock}
@@ -67,6 +67,7 @@ export function ScheduleList({
         }
       />
     );
+  }
   return (
     <RecordGroup variant="list">
       {shown.map((item) => (

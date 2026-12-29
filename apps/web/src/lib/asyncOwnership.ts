@@ -18,8 +18,11 @@ export function settleBeforeAbort<T>(
 ): Promise<T | typeof ASYNC_OWNERSHIP_RETIRED> {
   return new Promise((resolve, reject) => {
     const onAbort = () => resolve(ASYNC_OWNERSHIP_RETIRED);
-    if (signal.aborted) onAbort();
-    else signal.addEventListener("abort", onAbort, { once: true });
+    if (signal.aborted) {
+      onAbort();
+    } else {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
     void operation
       .then(resolve, reject)
       .finally(() => signal.removeEventListener("abort", onAbort));

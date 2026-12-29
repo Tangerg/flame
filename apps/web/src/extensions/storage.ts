@@ -55,7 +55,9 @@ export function createStorage(pluginName: string): KeyValueStore {
           const key = storage.key(i);
           if (key?.startsWith(prefix)) doomed.push(key);
         }
-        for (const key of doomed) storage.removeItem(key);
+        for (const key of doomed) {
+          storage.removeItem(key);
+        }
       });
     },
 

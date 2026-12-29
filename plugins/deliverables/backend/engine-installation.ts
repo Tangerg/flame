@@ -58,20 +58,24 @@ export function configuration(environment: NodeJS.ProcessEnv): Configuration {
   >) {
     const value = environment[setting] ?? "";
     tools[tool] = value;
-    if (value && !absolute(value))
+    if (value && !absolute(value)) {
       issues.push(`${setting} must be an absolute normalized executable path.`);
+    }
   }
   const tessdata = environment[TESSDATA] ?? "";
-  if (tessdata && !absolute(tessdata))
+  if (tessdata && !absolute(tessdata)) {
     issues.push(`${TESSDATA} must be an absolute normalized directory.`);
-  if (Boolean(tessdata) !== Boolean(tools.tesseract))
+  }
+  if (Boolean(tessdata) !== Boolean(tools.tesseract)) {
     issues.push(
       `${TESSDATA} and ${ENGINE_SETTINGS.tesseract} must be configured together.`,
     );
-  if (tools.tesseract && !tools.pdftotext)
+  }
+  if (tools.tesseract && !tools.pdftotext) {
     issues.push(
       `${ENGINE_SETTINGS.tesseract} requires ${ENGINE_SETTINGS.pdftotext}.`,
     );
+  }
   let roots: string[] = [];
   if (environment.FLAME_DELIVERABLES_TOOL_ROOTS) {
     try {
@@ -87,8 +91,9 @@ export function configuration(environment: NodeJS.ProcessEnv): Configuration {
             !absolute(root) ||
             GENERAL_ROOTS.has(root),
         )
-      )
+      ) {
         throw new Error("invalid roots");
+      }
       roots = [...new Set(value as string[])].sort();
     } catch {
       issues.push(
@@ -113,11 +118,12 @@ export async function installedExecutable(
   roots: readonly string[],
 ): Promise<string> {
   const configured = configuration.tools[name];
-  if (!configured)
+  if (!configured) {
     throw refusal(
       "engine_not_configured",
       `${ENGINE_SETTINGS[name]} is required for this operation.`,
     );
+  }
   const invalid = () =>
     refusal(
       "engine_configuration",
@@ -130,13 +136,15 @@ export async function installedExecutable(
       !info.isFile() ||
       info.isSymbolicLink() ||
       !roots.some((root) => within(root, path))
-    )
+    ) {
       throw invalid();
+    }
     await access(path, constants.X_OK);
     return path;
   } catch (cause) {
-    if (hasErrorCode(cause, "ENOENT", "ENOTDIR", "ELOOP", "EACCES", "EPERM"))
+    if (hasErrorCode(cause, "ENOENT", "ENOTDIR", "ELOOP", "EACCES", "EPERM")) {
       throw invalid();
+    }
     throw cause;
   }
 }
@@ -156,11 +164,12 @@ export async function requireTessdata(
       if (!hasErrorCode(cause, "ENOENT", "ENOTDIR")) throw cause;
     }
   }
-  if (!admitted)
+  if (!admitted) {
     throw refusal(
       "engine_configuration",
       `${TESSDATA} must identify an admitted directory containing eng.traineddata.`,
     );
+  }
 }
 
 export async function requireConfinement(): Promise<void> {

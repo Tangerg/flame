@@ -48,8 +48,11 @@ function claimCallout(quote: Blockquote, source: string): void {
   if (text?.type !== "text") return;
   const marker = readCalloutMarker(text.value);
   if (marker?.kind !== authored.kind) return;
-  if (marker.rest) text.value = marker.rest;
-  else lead.children.splice(0, lead.children[1]?.type === "break" ? 2 : 1);
+  if (marker.rest) {
+    text.value = marker.rest;
+  } else {
+    lead.children.splice(0, lead.children[1]?.type === "break" ? 2 : 1);
+  }
   if (lead.children.length === 0) quote.children.shift();
   quote.data = { ...quote.data, hProperties: { dataCallout: marker.kind } };
 }
@@ -72,8 +75,9 @@ const HOLDS_BLOCKS = new Set([
 export function remarkFenceNotes() {
   return (tree: Root): void => {
     visit(tree, "code", (code) => {
-      if (code.meta)
+      if (code.meta) {
         code.data = { ...code.data, hProperties: { dataNote: code.meta } };
+      }
     });
   };
 }
@@ -82,8 +86,9 @@ export function remarkFenceNotes() {
 export function remarkLiteralHtml() {
   return (tree: Root): void => {
     visit(tree, "html", (html, index, parent) => {
-      if (!parent || index === undefined || !HOLDS_BLOCKS.has(parent.type))
+      if (!parent || index === undefined || !HOLDS_BLOCKS.has(parent.type)) {
         return;
+      }
       parent.children[index] = {
         type: "paragraph",
         position: html.position,
@@ -120,8 +125,9 @@ export function remarkOneLine(this: { data(): object }) {
 export function visibleText(children: ReactNode): string {
   return Children.toArray(children)
     .map((child) => {
-      if (typeof child === "string" || typeof child === "number")
+      if (typeof child === "string" || typeof child === "number") {
         return String(child);
+      }
       return isValidElement<{ children?: ReactNode }>(child)
         ? visibleText(child.props.children)
         : "";

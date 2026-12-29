@@ -53,8 +53,9 @@ export function useReveal(
       if (!row) return;
       pending.current = null;
       const { scrollTop, clientHeight } = viewport;
-      if (row.y < scrollTop || row.maxY > scrollTop + clientHeight)
+      if (row.y < scrollTop || row.maxY > scrollTop + clientHeight) {
         viewport.scrollTop = row.y - (clientHeight - row.height) / 2;
+      }
     },
     cancel() {
       pending.current = null;
@@ -138,25 +139,30 @@ export function TreeScrollPort({
           returningPath === null ||
           target === viewport ||
           !viewport.contains(target)
-        )
+        ) {
           return;
+        }
         setReturningPath(null);
         if (
           !(target instanceof HTMLElement) ||
           target.dataset.filePath !== returningPath
-        )
+        ) {
           return;
+        }
         const bounds = target.getBoundingClientRect();
         const top = viewport.getBoundingClientRect().top + viewport.clientTop;
         const bottom = top + viewport.clientHeight;
-        if (bounds.top < top) viewport.scrollTop += bounds.top - top;
-        else if (bounds.bottom > bottom)
+        if (bounds.top < top) {
+          viewport.scrollTop += bounds.top - top;
+        } else if (bounds.bottom > bottom) {
           viewport.scrollTop += bounds.bottom - bottom;
+        }
       }}
       onBlurCapture={(event) => {
         props.onBlurCapture?.(event);
-        if (!event.currentTarget.contains(event.relatedTarget))
+        if (!event.currentTarget.contains(event.relatedTarget)) {
           setReturningPath(null);
+        }
       }}
     />
   );

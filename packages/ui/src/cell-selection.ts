@@ -12,8 +12,9 @@ export interface CellRange {
 
 export function columnName(column: number): string {
   let name = "";
-  for (let rest = column; rest > 0; rest = Math.floor((rest - 1) / 26))
+  for (let rest = column; rest > 0; rest = Math.floor((rest - 1) / 26)) {
     name = String.fromCharCode(65 + ((rest - 1) % 26)) + name;
+  }
   return name;
 }
 
@@ -23,8 +24,9 @@ export function cellAddress({ row, column }: CellPoint): string {
     row < 1 ||
     !Number.isSafeInteger(column) ||
     column < 1
-  )
+  ) {
     throw new RangeError("Cell coordinates must be positive integers");
+  }
   return `${columnName(column)}${row}`;
 }
 

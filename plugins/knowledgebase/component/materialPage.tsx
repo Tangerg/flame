@@ -113,7 +113,7 @@ export function MaterialPage({
   const goTo = (page: number) =>
     onTurn({ ...newest, revision: opened.revision, page });
 
-  if (refusalCode(reading.error) === "not_found")
+  if (refusalCode(reading.error) === "not_found") {
     return (
       <EmptyState
         icon={Library}
@@ -125,6 +125,7 @@ export function MaterialPage({
         }
       />
     );
+  }
 
   const pdf = document?.pdf;
   const text = value?.text ?? "";

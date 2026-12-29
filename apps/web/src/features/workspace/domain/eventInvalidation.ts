@@ -43,18 +43,20 @@ export function workspaceQueryAffected(
   params: WorkspaceQueryScope | undefined,
   event: WorkspaceInvalidationEvent,
 ): boolean {
-  if (target === "sessionShells")
+  if (target === "sessionShells") {
     return (
       !event.sessionIds?.length || !params?.sessionId || event.sessionIds.includes(params.sessionId)
     );
+  }
   if (!FILE_TARGETS.has(target)) return true;
   if (!event.topics.includes("workspace")) return true;
   if (
     event.workspaceIds?.length &&
     params?.workspaceId &&
     !event.workspaceIds.includes(params.workspaceId)
-  )
+  ) {
     return false;
+  }
   if (target !== "fileRead" && target !== "fileList") return true;
   return pathInScope(target, params?.path, params?.cwd, event);
 }
@@ -122,7 +124,9 @@ export function workspaceInvalidations(
   const table: Partial<Record<TopicName, readonly WorkspaceInvalidationTarget[]>> =
     TOPIC_INVALIDATIONS;
   for (const topic of event.topics) {
-    for (const target of table[topic] ?? []) targets.add(target);
+    for (const target of table[topic] ?? []) {
+      targets.add(target);
+    }
   }
   return [...targets];
 }

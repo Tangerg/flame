@@ -162,8 +162,9 @@ export function createRuntimeConnection(host: ClientHost, storage: MutationJourn
         projection.stream.connectionGeneration() !== generation ||
         generation.process.endpoint !== endpoint ||
         !capabilities
-      )
+      ) {
         throw new GenerationRetiredError("browser_realm");
+      }
       if (source) {
         if (!browser) throw new TypeError("Component acquisition requires an active browser use");
         const client = await connectComponentClient(

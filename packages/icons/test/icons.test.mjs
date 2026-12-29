@@ -39,8 +39,9 @@ test("SVG downloads and React components carry the same paths, weights and paint
         createElement(glyphs[icon.component], { size: grid }),
       );
       assert.equal([...rendered.matchAll(/<path /g)].length, paths.length);
-      for (const [, attributes] of paths)
+      for (const [, attributes] of paths) {
         assert.ok(rendered.includes(`<path ${attributes}`));
+      }
       assert.doesNotMatch(text, /mask|filter|clipPath|<image/);
     }
   }
@@ -81,8 +82,9 @@ test("one named import excludes unrelated drawings and the catalog", async () =>
     const { output } = await bundle.generate({ format: "esm" });
     const code = output.map((chunk) => chunk.code ?? "").join("\n");
     assert.ok(code.includes('"BellOff"'));
-    for (const icon of icons.filter((icon) => icon.component !== "BellOff"))
+    for (const icon of icons.filter((icon) => icon.component !== "BellOff")) {
       assert.ok(!code.includes(`"${icon.component}"`));
+    }
     assert.ok(!code.includes("notification"));
   } finally {
     await bundle.close();

@@ -86,8 +86,9 @@ const bundle = await rolldown({
   external(id, _importer, resolved) {
     if (id === entry) return false;
     if (resolved) return !sources.has(id);
-    if (isAbsolute(id) || id.startsWith(".") || id.startsWith("@/"))
+    if (isAbsolute(id) || id.startsWith(".") || id.startsWith("@/")) {
       return false;
+    }
     const name = id
       .split("/")
       .slice(0, id.startsWith("@") ? 2 : 1)
@@ -96,8 +97,12 @@ const bundle = await rolldown({
   },
   checks: { circularDependency: true },
   onLog(level, log, logDefault) {
-    if (log.code === "CIRCULAR_DEPENDENCY" || log.code === "UNRESOLVED_IMPORT")
+    if (
+      log.code === "CIRCULAR_DEPENDENCY" ||
+      log.code === "UNRESOLVED_IMPORT"
+    ) {
       throw new Error(log.message);
+    }
     logDefault(level, log);
   },
   plugins: [
@@ -119,12 +124,13 @@ const bundle = await rolldown({
         }
       },
       async load(id) {
-        if (id === entry)
+        if (id === entry) {
           return (
             [...sources]
               .map((path) => `import ${JSON.stringify(path)};`)
               .join("\n") + "\nexport default true;"
           );
+        }
         return {
           code: importsOnly(id, await readFile(id, "utf8")),
           moduleType: "js",

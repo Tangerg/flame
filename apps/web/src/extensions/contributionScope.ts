@@ -66,8 +66,9 @@ export class ContributionScope<Owner extends LifetimeContext = LifetimeContext> 
     return {
       remove,
       update: (value) => {
-        if (point.keying === "single" && domainKey(point, value, options) !== key)
+        if (point.keying === "single" && domainKey(point, value, options) !== key) {
           throw new Error(`extension contribution "${point.id}" cannot change its key`);
+        }
         update(value);
       },
     };

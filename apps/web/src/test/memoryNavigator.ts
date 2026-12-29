@@ -25,12 +25,15 @@ export function createMemoryNavigator(
   const commit = (next: AppLocation, replace: boolean): void => {
     const previous = current();
     if (sameLocation(previous, next)) return;
-    if (replace) history[index] = next;
-    else {
+    if (replace) {
+      history[index] = next;
+    } else {
       history = [...history.slice(0, index + 1), next];
       index = history.length - 1;
     }
-    for (const listener of listeners) listener(next, previous);
+    for (const listener of listeners) {
+      listener(next, previous);
+    }
   };
 
   const step = (delta: number): void => {
@@ -38,7 +41,9 @@ export function createMemoryNavigator(
     if (target < 0 || target >= history.length) return;
     const previous = current();
     index = target;
-    for (const listener of listeners) listener(current(), previous);
+    for (const listener of listeners) {
+      listener(current(), previous);
+    }
   };
 
   const subscribe = (

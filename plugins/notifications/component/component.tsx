@@ -150,7 +150,7 @@ export function NotificationSettings({
   }
 
   if (!preferences) return null;
-  if (!preferences.value)
+  if (!preferences.value) {
     return (
       <Notice
         status="danger"
@@ -163,6 +163,7 @@ export function NotificationSettings({
         {failureText(preferences.error, t)}
       </Notice>
     );
+  }
 
   const blocked = authorization === "denied" || authorization === "unsupported";
   return (

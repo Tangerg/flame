@@ -23,8 +23,9 @@ export function sliderRange(min: number, max: number, steps = 1000) {
     !Number.isFinite(span) ||
     !Number.isSafeInteger(steps) ||
     steps < 1
-  )
+  ) {
     return;
+  }
   // Interpolate on integer decimal endpoints when possible. A repeated addition
   // of the rounded step would drift across the same stops in the other direction.
   const unit = decimalScale(min, max);
@@ -58,8 +59,9 @@ export function handleTrack(
   { min, max }: SliderRange,
 ) {
   const cross = handle.axis === "y" ? handle.x : handle.y;
-  if ("start" in handle)
+  if ("start" in handle) {
     return { axis: handle.axis, cross, start: handle.start, end: handle.end };
+  }
   const scale = handle.scale ?? 1;
   const origin = handle.axis === "y" ? handle.y : handle.x;
   const extent = {

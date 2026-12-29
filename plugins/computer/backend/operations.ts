@@ -110,11 +110,12 @@ export class Operations {
           reply: string | null;
         }
       | undefined;
-    if (!row)
+    if (!row) {
       throw refusal(
         "operation_not_found",
         "computer operation is not in the log",
       );
+    }
     return {
       id,
       method: row.method,

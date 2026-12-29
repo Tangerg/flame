@@ -35,7 +35,9 @@ interface AgentCommandEffect {
 export function createAgentCommands() {
   const observers = new Set<() => void>();
   function notify() {
-    for (const observe of observers) observe();
+    for (const observe of observers) {
+      observe();
+    }
   }
 
   class AgentCommandOwner {
@@ -179,8 +181,9 @@ export function createAgentCommands() {
 
     /** Sends again what left from this window. What an earlier one left waits for a word. */
     resumeSteers(): void {
-      for (const [messageId, { sentHere }] of [...this.#steers])
+      for (const [messageId, { sentHere }] of [...this.#steers]) {
         if (sentHere) this.retrySteer(messageId);
+      }
     }
 
     retrySteer(messageId: string): Promise<AgentInputSettlement> | undefined {
@@ -206,7 +209,9 @@ export function createAgentCommands() {
       this.#rollbacks.clear();
       notify();
       this.#steers.clear();
-      for (const effect of [...this.#effects]) effect.rollback();
+      for (const effect of [...this.#effects]) {
+        effect.rollback();
+      }
     }
   }
 

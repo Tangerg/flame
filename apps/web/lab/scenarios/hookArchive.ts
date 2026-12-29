@@ -74,11 +74,12 @@ export class VisualHooks {
   }
 
   list(): Hooks {
-    if (this.#state === "broken")
+    if (this.#state === "broken") {
       throw new VisualRefusal(
         "hooks_invalid",
         `${GLOBAL}: line 4: invalid character ',' at start of value`,
       );
+    }
     return {
       version: `hooks@${this.#version}`,
       root: { id: "scope", label: "scope", hostPath: "/Users/visual/scope" },
@@ -111,8 +112,9 @@ export class VisualHooks {
       this.#version += 1;
     }
     try {
-      if (version !== this.list().version)
+      if (version !== this.list().version) {
         throw new VisualRefusal("workspace_changed", "workspace_changed", true);
+      }
       this.#trusted = trusted;
       this.#version += 1;
       if (mishap === "lost") throw new VisualLostReply(this.list());

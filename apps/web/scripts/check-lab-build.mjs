@@ -14,8 +14,9 @@ for (const entry of entries) {
   if (!sheets.size) throw new Error(`lab document has no stylesheet: ${entry}`);
   for (const href of sheets) {
     const stylesheet = path.join(output, new URL(href, "https://lab.invalid/lab/").pathname);
-    if (!(await readFile(stylesheet, "utf8")).trim())
+    if (!(await readFile(stylesheet, "utf8")).trim()) {
       throw new Error(`lab document has an empty stylesheet: ${entry}`);
+    }
   }
   shared = shared ? shared.intersection(sheets) : sheets;
 }

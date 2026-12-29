@@ -8,7 +8,9 @@ function ranges(pages: readonly number[]) {
   const parts: string[] = [];
   for (let i = 0; i < pages.length; i++) {
     const first = pages[i]!;
-    while (pages[i + 1] === pages[i]! + 1) i++;
+    while (pages[i + 1] === pages[i]! + 1) {
+      i++;
+    }
     parts.push(first === pages[i] ? String(first) : first + "–" + pages[i]);
   }
   return parts;

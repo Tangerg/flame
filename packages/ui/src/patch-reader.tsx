@@ -85,12 +85,14 @@ export function PatchReader({
       )}
       {patches.map((part, index) => {
         const key = file.path + ":" + index;
-        if (part.kind === "binary")
+        if (part.kind === "binary") {
           return <Metadata key={key}>{labels.binary}</Metadata>;
-        if (part.kind === "metadata")
+        }
+        if (part.kind === "metadata") {
           return file.previous ? null : (
             <Metadata key={key}>{labels.noTextChanges}</Metadata>
           );
+        }
         return (
           <DiffBody
             key={key}

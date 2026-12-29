@@ -92,8 +92,9 @@ export function ClaimPage({
     { subject: String(revision) },
   );
   const { claim, quotes = [] } = reading.value ?? {};
-  if (refusalCode(reading.error) === "not_found")
+  if (refusalCode(reading.error) === "not_found") {
     return <EmptyState icon={Lightbulb} title={t("claim.gone")} />;
+  }
   const isNewest = !head || claim?.revision === head.revision;
   return (
     <>

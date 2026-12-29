@@ -108,8 +108,9 @@ export function ProjectReviews({
           part !== "changes" ||
           event.defaultPrevented ||
           !isFindKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         reader.current?.find?.();
       }}

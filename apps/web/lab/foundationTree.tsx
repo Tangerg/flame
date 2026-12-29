@@ -86,7 +86,7 @@ export function FileTreeExample({ variant, locale, observe }: LabExampleProps) {
             if (path === "notes/archive") return { entries: [entry(index)] };
             if (path !== "notes") return { entries: [] };
             if (variant === views.loading.id) return { busy: true };
-            if (retry && !ready)
+            if (retry && !ready) {
               return {
                 entries: notes.slice(0, 2),
                 failure: {
@@ -97,7 +97,8 @@ export function FileTreeExample({ variant, locale, observe }: LabExampleProps) {
                   },
                 },
               };
-            if (partial && !ready)
+            }
+            if (partial && !ready) {
               return {
                 entries: notes.slice(0, 2),
                 more: {
@@ -108,6 +109,7 @@ export function FileTreeExample({ variant, locale, observe }: LabExampleProps) {
                   },
                 },
               };
+            }
             return { entries: scrolling ? [...pages, ...notes] : notes };
           }}
           onOpen={(path, _origin, restore) => {

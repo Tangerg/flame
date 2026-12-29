@@ -33,9 +33,9 @@ createServer(async (request, response) => {
       error.code === "ENOENT" ||
       error.code === "EISDIR" ||
       error instanceof URIError
-    )
+    ) {
       response.writeHead(404).end();
-    else {
+    } else {
       console.error(error);
       response.writeHead(500).end();
     }

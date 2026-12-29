@@ -66,13 +66,18 @@ export function createAgentViewSelectors(
       const entry = state.sessions[this.sessionId];
       // React can read the same external snapshot repeatedly. Project each
       // watch frame once so its transient messages keep their row identities.
-      if (entry?.view === this.previous?.view && entry?.previews === this.previous?.previews)
+      if (entry?.view === this.previous?.view && entry?.previews === this.previous?.previews) {
         return this.rows;
+      }
       this.previous = entry;
       const view = entry?.view ?? EMPTY_AGENT_SESSION_VIEW;
       const rows = buildTranscriptRows(entry ? withSessionPreviews(view, entry.previews) : view);
-      if (rows.length !== this.rows.length || !rows.every((row, index) => row === this.rows[index]))
+      if (
+        rows.length !== this.rows.length ||
+        !rows.every((row, index) => row === this.rows[index])
+      ) {
         this.rows = rows;
+      }
       return this.rows;
     }
   }

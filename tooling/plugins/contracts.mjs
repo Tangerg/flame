@@ -34,8 +34,9 @@ async function exists(path) {
 
 export async function contractSources(project, plan) {
   const { backend, components, contributions = [] } = plan.declaration;
-  if (contributions.length && !backend)
+  if (contributions.length && !backend) {
     throw new Error("contract contributions require a declared backend");
+  }
   // A native backend publishes its contracts from Go.
   if (!isManaged(plan)) return [];
   const contracts = new Set(
@@ -43,13 +44,15 @@ export async function contractSources(project, plan) {
   );
   const directories = new Set();
   for (const resource of contracts) {
-    if (!resource.endsWith(".json"))
+    if (!resource.endsWith(".json")) {
       throw new Error("published contract must be a JSON resource");
+    }
     const directory = dirname(resource);
-    if (directories.has(directory))
+    if (directories.has(directory)) {
       throw new Error(
         "independent contracts require separate projection directories",
       );
+    }
     directories.add(directory);
   }
   const componentContracts = new Set();
@@ -64,10 +67,11 @@ export async function contractSources(project, plan) {
         const contract = named.get(component.contribution);
         if (contract) componentContracts.add(contract);
       }
-      if (componentContracts.size !== 1)
+      if (componentContracts.size !== 1) {
         throw new Error(
           "component generation requires one contract projection owner",
         );
+      }
     }
   }
   return Promise.all(
@@ -79,10 +83,11 @@ export async function contractSources(project, plan) {
         exists(json),
         exists(source),
       ]);
-      if (hasJSON === hasSource)
+      if (hasJSON === hasSource) {
         throw new Error(
           "each published contract requires exactly one JSON or TypeScript source",
         );
+      }
       return {
         resource,
         source: hasSource ? source : json,
@@ -153,10 +158,11 @@ async function stageContract(temporary, project, resources, tool, contract) {
   const filename = basename(resource);
   if (filename !== capabilityFilename) {
     const target = join(output, filename);
-    if (await exists(target))
+    if (await exists(target)) {
       throw new Error(
         "contract resource collides with another generated projection",
       );
+    }
     await rename(join(output, capabilityFilename), target);
   }
   return [
@@ -168,8 +174,9 @@ async function stageContract(temporary, project, resources, tool, contract) {
 async function projectedFiles(staged, root, directory) {
   const files = [];
   for (const entry of await readdir(staged, { withFileTypes: true })) {
-    if (!entry.isFile())
+    if (!entry.isFile()) {
       throw new Error(`contract generator emitted a non-file: ${entry.name}`);
+    }
     files.push({
       staged: join(staged, entry.name),
       target: await resolvePackageResource(
@@ -185,8 +192,9 @@ async function preparePublication(staging, outputs) {
   const targets = new Set();
   const directories = new Set();
   for (const { target } of outputs) {
-    if (targets.has(target))
+    if (targets.has(target)) {
       throw new Error(`multiple contract projections claim ${target}`);
+    }
     targets.add(target);
     for (
       let parent = dirname(target);
@@ -200,10 +208,11 @@ async function preparePublication(staging, outputs) {
   const backups = join(staging, "previous");
   await mkdir(backups);
   for (const [index, output] of outputs.entries()) {
-    if (directories.has(output.target))
+    if (directories.has(output.target)) {
       throw new Error(
         `contract projection also names a directory: ${output.target}`,
       );
+    }
     let existing;
     try {
       existing = await lstat(output.target);
@@ -211,15 +220,17 @@ async function preparePublication(staging, outputs) {
       if (error.code !== "ENOENT") throw error;
       continue;
     }
-    if (!existing.isFile())
+    if (!existing.isFile()) {
       throw new Error(
         `contract projection requires a regular file: ${output.target}`,
       );
+    }
     output.previous = join(backups, String(index));
     await copyFile(output.target, output.previous);
   }
-  for (const { target } of outputs)
+  for (const { target } of outputs) {
     await mkdir(dirname(target), { recursive: true });
+  }
 }
 
 export async function generateContracts(project, tool) {
@@ -253,8 +264,11 @@ export async function generateContracts(project, tool) {
       const restoreErrors = [];
       for (const { target, previous } of written.reverse()) {
         try {
-          if (previous) await rename(previous, target);
-          else await unlink(target);
+          if (previous) {
+            await rename(previous, target);
+          } else {
+            await unlink(target);
+          }
         } catch (restoreError) {
           restoreErrors.push(restoreError);
         }

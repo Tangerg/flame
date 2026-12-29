@@ -28,8 +28,9 @@ export function worksheetCells(document: XmlDocument): Map<string, XmlNode> {
     isSheetElement(node, "c"),
   )) {
     const address = node.attributes.r;
-    if (!address || result.has(address))
+    if (!address || result.has(address)) {
       throw new Error("worksheet contains missing or duplicate cell addresses");
+    }
     cellAddress(address);
     result.set(address, node);
   }
@@ -52,8 +53,9 @@ export function inspectWorkbook(archive: OfficePackage): Inspection {
       const id = `${sheet.part}!${address}`;
       const description = cellDescription(cell, strings);
       report.item(id, "cell", description);
-      if (JSON.parse(description).representation === "native_decimal")
+      if (JSON.parse(description).representation === "native_decimal") {
         decimalText++;
+      }
       cells++;
       const formula = cell.children.find((node) => isSheetElement(node, "f"));
       if (formula) {
@@ -61,8 +63,9 @@ export function inspectWorkbook(archive: OfficePackage): Inspection {
         if (
           !cell.children.some((node) => isSheetElement(node, "v")) ||
           cellValue(cell, strings).type === "blank"
-        )
+        ) {
           missing++;
+        }
       }
       if (cell.attributes.t === "e") {
         errors++;
@@ -85,24 +88,26 @@ export function inspectWorkbook(archive: OfficePackage): Inspection {
       /^xl\/charts\/chart[0-9]+\.xml$/u.test(part),
     ).length,
   });
-  if (missing)
+  if (missing) {
     report.check(
       "formula_cache_missing",
       "warning",
       `${missing} formula cells have no calculated result. Recalculate the exact revision before delivery.`,
     );
-  else if (formulas)
+  } else if (formulas) {
     report.check(
       "formula_cache_observed",
       "info",
       "Formula caches are present. Imported caches are observations, not proof of fresh calculation.",
     );
-  if (decimalText)
+  }
+  if (decimalText) {
     report.check(
       "native_decimal_text",
       "warning",
       `${decimalText} numeric cells are projected as their exact native decimal text because JavaScript numeric projection would lose information.`,
     );
+  }
   return report.finish();
 }
 
@@ -149,8 +154,9 @@ export function cellMarkup(
 }
 
 export function workbookCSV(archive: OfficePackage, sheetPart: string): string {
-  if (!workbookSheets(archive).some((sheet) => sheet.part === sheetPart))
+  if (!workbookSheets(archive).some((sheet) => sheet.part === sheetPart)) {
     throw new Error("worksheet does not belong to this workbook");
+  }
   const strings = sharedStrings(archive);
   const cells = worksheetCells(archive.xml(sheetPart));
   let lastRow = 0;
@@ -160,8 +166,9 @@ export function workbookCSV(archive: OfficePackage, sheetPart: string): string {
     lastRow = Math.max(lastRow, position.row);
     lastColumn = Math.max(lastColumn, position.column);
   }
-  if (lastRow * lastColumn > contentLimits.cells)
+  if (lastRow * lastColumn > contentLimits.cells) {
     throw new Error("CSV rectangle exceeds the cell limit");
+  }
   const rows = [];
   for (let row = 1; row <= lastRow; row++) {
     const values = [];
@@ -173,12 +180,14 @@ export function workbookCSV(archive: OfficePackage, sheetPart: string): string {
         const cached = cell.children.find((node) => isSheetElement(node, "v"));
         const formula = cell.children.some((node) => isSheetElement(node, "f"));
         const decoded = cellValue(cell, strings);
-        if (decoded.type === "error")
+        if (decoded.type === "error") {
           throw new Error("CSV export refuses spreadsheet error cells");
-        if (formula && (!cached || decoded.type === "blank"))
+        }
+        if (formula && (!cached || decoded.type === "blank")) {
           throw new Error(
             "CSV export requires calculated formula values without errors",
           );
+        }
         value =
           decoded.type === "blank"
             ? ""

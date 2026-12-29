@@ -69,7 +69,7 @@ export function ClaimList({
   onClear(): void;
   t: Translate;
 }) {
-  if (claims.length === 0 && !draft)
+  if (claims.length === 0 && !draft) {
     return (
       <EmptyState
         icon={Lightbulb}
@@ -78,6 +78,7 @@ export function ClaimList({
         action={addButton}
       />
     );
+  }
   const shown = claims.filter(({ statement = "" }) =>
     contains(statement, search),
   );

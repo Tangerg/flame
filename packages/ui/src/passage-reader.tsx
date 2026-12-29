@@ -237,8 +237,9 @@ export function PassageReader({
   const takeSelection = useEffectEvent((pressed: boolean) => {
     const reader = content.current!;
     const selection = reader.ownerDocument.getSelection();
-    if (!selection?.rangeCount || !reader.contains(selection.anchorNode))
+    if (!selection?.rangeCount || !reader.contains(selection.anchorNode)) {
       return;
+    }
     const selected = selectedSourceRange(reader, text);
     // Only a press takes the choice back. A selection also collapses by itself,
     // once the text it was in goes.
@@ -288,8 +289,9 @@ export function PassageReader({
     chosenHere.current = passage;
     if (!passage) {
       const selection = reader.ownerDocument.getSelection();
-      if (!isOwn && reader.contains(selection?.anchorNode ?? null))
+      if (!isOwn && reader.contains(selection?.anchorNode ?? null)) {
         selection!.removeAllRanges();
+      }
       return;
     }
     if (excerpt === undefined) return;
@@ -316,8 +318,11 @@ export function PassageReader({
     const line = tabStop.current;
     if (!line || line.ownerDocument.activeElement !== line) return;
     const region = nearestVerticalScrollport(line);
-    if (region) bringIntoView(line, region, bar.current);
-    else line.scrollIntoView({ block: "nearest" });
+    if (region) {
+      bringIntoView(line, region, bar.current);
+    } else {
+      line.scrollIntoView({ block: "nearest" });
+    }
   }, [place, excerpt]);
 
   function pressNumber(event: MouseEvent<HTMLElement>) {
@@ -352,8 +357,9 @@ export function PassageReader({
       event.ctrlKey ||
       event.metaKey ||
       !numberOf(event.target)
-    )
+    ) {
       return;
+    }
     const next = {
       ArrowUp: place - 1,
       ArrowDown: place + 1,
@@ -366,8 +372,11 @@ export function PassageReader({
     const number = numberAt(content.current!, next);
     number.focus({ preventScroll: true });
     setPlace(next);
-    if (event.shiftKey) extendTo(next);
-    else anchor.current = next;
+    if (event.shiftKey) {
+      extendTo(next);
+    } else {
+      anchor.current = next;
+    }
   }
 
   return (

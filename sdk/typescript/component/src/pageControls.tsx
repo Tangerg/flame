@@ -27,8 +27,9 @@ export function PageControls({
   const controls = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const target = start?.first.current;
-    if (controls.current && target && handoffFocus(controls.current, target))
+    if (controls.current && target && handoffFocus(controls.current, target)) {
       target.scrollIntoView({ block: "center" });
+    }
   }, [start?.page, start?.first]);
   if (!previous && !next) return null;
   const pages = [

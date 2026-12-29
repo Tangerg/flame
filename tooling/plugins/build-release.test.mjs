@@ -81,8 +81,9 @@ test("managed release bytes are independent of the checkout name", async () => {
       directory,
     });
     const files = new Map();
-    for (const file of await readdir(directory))
+    for (const file of await readdir(directory)) {
       files.set(file, await readFile(join(directory, file)));
+    }
     return files;
   }
   try {
@@ -90,8 +91,9 @@ test("managed release bytes are independent of the checkout name", async () => {
     const second = await build("packages/second");
     assert.ok(first.has("start.mjs"));
     assert.deepEqual([...first.keys()].sort(), [...second.keys()].sort());
-    for (const [file, bytes] of first)
+    for (const [file, bytes] of first) {
       assert.ok(bytes.equals(second.get(file)), file);
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -165,7 +167,7 @@ for (const [kind, content, problem] of [
     /require must name/,
   ],
   ["native addon", 'import "./binding.node";', /native addons/],
-])
+]) {
   test(`portable backend refuses ${kind} before publication`, async () => {
     const directory = await mkdtemp(join(tmpdir(), "flame-backend-closure-"));
     try {
@@ -185,6 +187,7 @@ for (const [kind, content, problem] of [
       await rm(directory, { recursive: true, force: true });
     }
   });
+}
 
 test("replacement refuses to erase the author project", async () => {
   const root = await mkdtemp(join(tmpdir(), "flame-release-"));

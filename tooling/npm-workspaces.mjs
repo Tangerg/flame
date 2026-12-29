@@ -22,8 +22,9 @@ export function dependencyOrder(packages) {
   const seen = new Set();
   const add = (workspace) => {
     if (seen.has(workspace.name)) return;
-    if (visiting.has(workspace.name))
+    if (visiting.has(workspace.name)) {
       throw new Error(`workspace dependency cycle: ${workspace.name}`);
+    }
     visiting.add(workspace.name);
     for (const name of new Set([
       ...Object.keys(workspace.dependencies ?? {}),
@@ -45,9 +46,11 @@ const exportsBuildOutput = (workspace) =>
   workspace.scripts?.build !== undefined &&
   JSON.stringify(workspace.exports ?? {}).includes('"./dist/');
 export async function buildShared(repository = root) {
-  for (const workspace of dependencyOrder(await workspaces(repository)))
-    if (exportsBuildOutput(workspace))
+  for (const workspace of dependencyOrder(await workspaces(repository))) {
+    if (exportsBuildOutput(workspace)) {
       run("npm", ["run", "build"], workspace.directory);
+    }
+  }
 }
 
 export async function linkDependencies(repository, packages) {

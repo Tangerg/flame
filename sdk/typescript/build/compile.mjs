@@ -12,8 +12,9 @@ const packagedModules = {
       id.endsWith(".json") ||
       id.endsWith(".png") ||
       !possibleRequest.test(code)
-    )
+    ) {
       return;
+    }
     const lang = id.endsWith(".tsx")
       ? "tsx"
       : id.endsWith(".jsx")
@@ -33,14 +34,16 @@ export function compile(options) {
       if (
         warning.code === "UNRESOLVED_IMPORT" ||
         warning.code === "UNRESOLVED_ENTRY"
-      )
+      ) {
         throw new Error(warning.message);
+      }
       if (
         options.platform === "browser" &&
         warning.code === "MODULE_LEVEL_DIRECTIVE" &&
         warning.message.includes("use client")
-      )
+      ) {
         return;
+      }
       report(warning);
     },
   });

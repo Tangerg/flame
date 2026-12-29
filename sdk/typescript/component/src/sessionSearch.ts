@@ -20,8 +20,9 @@ export function createSessionSearchCatalog(
 ) {
   const tasks = new Map<string, string>();
   for (const { worktree, path } of entries) {
-    if (worktree && path && !tasks.has(path))
+    if (worktree && path && !tasks.has(path)) {
       tasks.set(path, workspaceLabels([path]).get(path)!);
+    }
   }
   const codes = distinctIdPrefixes(tasks.values());
   const labels = workspaceLabels(

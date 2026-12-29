@@ -29,15 +29,17 @@ export function verifyCommandReceipt(
     receipt.key !== key ||
     receipt.method !== method ||
     !receipt.requestId
-  )
+  ) {
     mismatch("receipt");
+  }
   if (binding) {
     if (
       !receipt.source ||
       receipt.operation !== binding.operation ||
       canonicalJSON(receipt.source) !== canonicalJSON(binding.source)
-    )
+    ) {
       mismatch("receipt.source");
+    }
   } else if (receipt.source || receipt.operation !== undefined) {
     mismatch("receipt.operation");
   }
@@ -112,14 +114,21 @@ export async function inspectCommand(
     case "expired":
       throw MutationLookupError.observed(result);
     case "accepted":
-      if (!receipt || !result.outcome || !body || (body.state === "included") !== Boolean(decision))
+      if (
+        !receipt ||
+        !result.outcome ||
+        !body ||
+        (body.state === "included") !== Boolean(decision)
+      ) {
         mismatch("body");
+      }
       if (
         decision &&
         (result.outcome !== decision.state ||
           canonicalJSON(receipt) !== canonicalJSON(decision.receipt))
-      )
+      ) {
         mismatch("decision");
+      }
       return result;
   }
 }

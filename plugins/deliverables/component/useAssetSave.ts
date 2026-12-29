@@ -73,13 +73,15 @@ export function useAssetSave(
         if (!signal.aborted) tell({ kind: "save", result, filename });
       } catch (error) {
         if (!signal.aborted) {
-          if (controller.signal.aborted)
+          if (controller.signal.aborted) {
             tell({
               kind: "save",
               result: "canceled",
               filename,
             });
-          else tell({ kind: "asset", asset, filename, error });
+          } else {
+            tell({ kind: "asset", asset, filename, error });
+          }
         }
       } finally {
         saving.active = false;

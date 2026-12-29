@@ -94,12 +94,13 @@ async function resolveBody(client: FlameClient, item: Item, signal?: AbortSignal
     const blocks = body.type === "message" ? body.blocks : body.result;
     if (blocks?.some((block) => block.kind === "excerpt")) {
       const full: Block[] = [];
-      for (const block of blocks)
+      for (const block of blocks) {
         full.push(
           block.kind === "excerpt"
             ? { kind: "text", text: await readText(client, block.content, signal) }
             : block,
         );
+      }
       body = body.type === "message" ? { ...body, blocks: full } : { ...body, result: full };
     }
   }
@@ -173,8 +174,9 @@ async function draftPart(
     case "image":
     case "attachment": {
       const part = await readMedia(client, block, signal);
-      if (part.kind === "attachment")
+      if (part.kind === "attachment") {
         part.data = (await client.content.read(part.content, signal)).toBase64();
+      }
       return part;
     }
     case "link":
@@ -188,6 +190,8 @@ async function draftPart(
 
 export async function openingDraft(client: FlameClient, blocks: Block[], signal?: AbortSignal) {
   const parts: DraftPart[] = [];
-  for (const block of blocks) parts.push(await draftPart(client, block, signal));
+  for (const block of blocks) {
+    parts.push(await draftPart(client, block, signal));
+  }
   return parts;
 }

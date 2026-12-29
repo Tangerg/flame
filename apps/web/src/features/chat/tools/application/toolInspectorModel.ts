@@ -33,10 +33,12 @@ export function toolInspectorModel(
     : emptyBody();
   const result = formatToolInspectorBody(tool.result, tool.status === "running");
   if (result.text || tool.status !== "ok") return { args, result };
-  if (tool.readWithoutLines === "past-end")
+  if (tool.readWithoutLines === "past-end") {
     return { args, result, emptyResult: "toolInspector.readPastEnd" };
-  if (!tool.readWithoutLines && tool.lines !== undefined && tool.result === "")
+  }
+  if (!tool.readWithoutLines && tool.lines !== undefined && tool.result === "") {
     return { args, result, emptyResult: "toolInspector.blankReadLine" };
+  }
   return { args, result, emptyResult: "toolInspector.noResult" };
 }
 

@@ -9,11 +9,12 @@ import {
 
 const mode = process.env.COMPUTER_FIXTURE_MODE;
 const log = (value) => {
-  if (process.env.COMPUTER_FIXTURE_LOG)
+  if (process.env.COMPUTER_FIXTURE_LOG) {
     appendFileSync(
       process.env.COMPUTER_FIXTURE_LOG,
       JSON.stringify(value) + "\n",
     );
+  }
 };
 const server = new Server(
   { name: "computer-engine-fixture", version: "1" },
@@ -108,10 +109,11 @@ server.setRequestHandler(CallToolRequestSchema, ({ params }, extra) => {
   return script(extra);
 });
 
-if (mode === "missing-instructions")
+if (mode === "missing-instructions") {
   process.stderr.write(
     "permission denied: private-fixture-secret\n" + "x".repeat(8192),
   );
+}
 log({ kind: "start", pid: process.pid });
 async function finish() {
   for (const worker of workers) {

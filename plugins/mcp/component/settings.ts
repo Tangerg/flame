@@ -94,7 +94,9 @@ export class MCPSettings {
     source.signal.addEventListener(
       "abort",
       () => {
-        for (const read of this.#reads.values()) read.abort();
+        for (const read of this.#reads.values()) {
+          read.abort();
+        }
         this.#reads.clear();
         this.#import = undefined;
         this.#snapshot = initial();
@@ -132,21 +134,24 @@ export class MCPSettings {
     );
     return () => {
       stop();
-      for (const server of this.#snapshot.authorizations.keys())
+      for (const server of this.#snapshot.authorizations.keys()) {
         this.#reads.get(`authorization:${server}`)?.abort();
+      }
       this.#snapshot = { ...this.#snapshot, authorizations: new Map() };
     };
   }
   refresh(context: SettingsContext, signal = context.signal) {
     this.readServers(context, signal);
-    for (const [server, authorization] of this.#snapshot.authorizations)
-      if (shouldObserveAuthorization(authorization))
+    for (const [server, authorization] of this.#snapshot.authorizations) {
+      if (shouldObserveAuthorization(authorization)) {
         this.readAuthorization(
           context,
           server,
           authorization.attemptId,
           signal,
         );
+      }
+    }
   }
   readServers(context: SettingsContext, signal = context.signal) {
     this.#read(
@@ -337,8 +342,9 @@ export class MCPSettings {
   /** An import that stopped halfway goes on with its text. */
   beginImport(context: SettingsContext) {
     const { importProgress } = this.#snapshot;
-    if (importProgress?.completed === importProgress?.total)
+    if (importProgress?.completed === importProgress?.total) {
       this.setImportText(context, "");
+    }
   }
   setImportText(context: SettingsContext, text: string) {
     this.#assert(context);
@@ -377,8 +383,9 @@ export class MCPSettings {
   recover(context: SettingsContext, key: string) {
     this.#assert(context);
     const command = this.#snapshot.commands.get(key);
-    if (command?.phase !== "unknown" || command.checking)
+    if (command?.phase !== "unknown" || command.checking) {
       return Promise.resolve(false);
+    }
     return this.#run(context, key, { ...command, checking: true });
   }
   #start(context: SettingsContext, key: string, batch: CommandBatch) {
@@ -391,8 +398,9 @@ export class MCPSettings {
         (resource) =>
           this.busy(resource) || this.#snapshot.probing.has(resource),
       )
-    )
+    ) {
       return Promise.resolve(false);
+    }
     this.#feedback(key);
     return this.#run(context, key, { phase: "running", batch });
   }
@@ -414,8 +422,9 @@ export class MCPSettings {
           this.#command(key, { phase: "unknown", batch, error });
         } else {
           batch.releaseOriginal();
-          if (!observationCanceled)
+          if (!observationCanceled) {
             this.#feedback(key, { kind: "error", error });
+          }
           this.#command(key);
           // What was refused may have changed since it was read.
           if (!context.signal.aborted) this.refresh(context);
@@ -450,10 +459,14 @@ export class MCPSettings {
           { attemptId },
           signal,
         );
-        if (detail.attempt.id !== attemptId || detail.attempt.server !== server)
+        if (
+          detail.attempt.id !== attemptId ||
+          detail.attempt.server !== server
+        ) {
           throw new Error(
             "MCP authorization status belongs to another attempt",
           );
+        }
         return detail;
       },
       (read) => {
@@ -482,8 +495,13 @@ export class MCPSettings {
     execute: (signal: AbortSignal) => Promise<T>,
     accept: (read: Read<T>) => void,
   ) {
-    if (this.#source.signal.aborted || context.signal.aborted || parent.aborted)
+    if (
+      this.#source.signal.aborted ||
+      context.signal.aborted ||
+      parent.aborted
+    ) {
       return;
+    }
     this.#assert(context);
     this.#reads.get(key)?.abort();
     const controller = new AbortController();
@@ -501,8 +519,9 @@ export class MCPSettings {
         const data = await execute(signal);
         if (!signal.aborted) accept({ phase: "ready", data });
       } catch (error) {
-        if (!signal.aborted)
+        if (!signal.aborted) {
           accept({ phase: "failed", data: previous?.data, error });
+        }
       } finally {
         if (this.#reads.get(key) === controller) this.#reads.delete(key);
         if (!signal.aborted) this.#publish();
@@ -518,20 +537,27 @@ export class MCPSettings {
       component.installationId !== this.#source.component.installationId ||
       component.release !== this.#source.component.release ||
       component.componentId !== this.#source.component.componentId
-    )
+    ) {
       throw new Error("mcp settings belong to another installed source");
+    }
   }
   #command(key: string, value?: ActiveCommand) {
     const commands = new Map(this.#snapshot.commands);
-    if (value) commands.set(key, value);
-    else commands.delete(key);
+    if (value) {
+      commands.set(key, value);
+    } else {
+      commands.delete(key);
+    }
     this.#snapshot = { ...this.#snapshot, commands };
     this.#publish();
   }
   #feedback(key: string, value?: Feedback) {
     const feedback = new Map(this.#snapshot.feedback);
-    if (value) feedback.set(key, value);
-    else feedback.delete(key);
+    if (value) {
+      feedback.set(key, value);
+    } else {
+      feedback.delete(key);
+    }
     this.#snapshot = { ...this.#snapshot, feedback };
   }
   #publish() {
@@ -539,6 +565,8 @@ export class MCPSettings {
       ...this.#snapshot,
       importProgress: this.#import?.progress,
     };
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

@@ -19,11 +19,13 @@ export function cellAddress(value: string): CellAddress {
   const match = /^([A-Z]{1,3})([1-9][0-9]{0,6})$/u.exec(value);
   if (!match) throw new Error("invalid spreadsheet cell address");
   let column = 0;
-  for (const letter of match[1]!)
+  for (const letter of match[1]!) {
     column = column * 26 + letter.charCodeAt(0) - 64;
+  }
   const row = Number(match[2]);
-  if (column > xlsxBounds.columns || row > xlsxBounds.rows)
+  if (column > xlsxBounds.columns || row > xlsxBounds.rows) {
     throw new Error("spreadsheet cell is outside XLSX dimensions");
+  }
   return { column, row };
 }
 export function addressName(column: number, row: number): string {
@@ -39,8 +41,9 @@ export function cellRange(value: string): CellRange {
   const [first, last] = value.split(":");
   const start = cellAddress(first!);
   const end = cellAddress(last!);
-  if (start.column > end.column || start.row > end.row)
+  if (start.column > end.column || start.row > end.row) {
     throw new Error("spreadsheet range bounds are reversed");
+  }
   return { start, end };
 }
 export function rangeContains(range: CellRange, point: CellAddress): boolean {
@@ -53,12 +56,15 @@ export function rangeContains(range: CellRange, point: CellAddress): boolean {
 }
 export function rangeAddresses(value: string, maximum = 50_000): string[] {
   const { start, end } = cellRange(value);
-  if ((end.row - start.row + 1) * (end.column - start.column + 1) > maximum)
+  if ((end.row - start.row + 1) * (end.column - start.column + 1) > maximum) {
     throw new Error("spreadsheet range exceeds the supported cell count");
+  }
   const result = [];
-  for (let row = start.row; row <= end.row; row++)
-    for (let column = start.column; column <= end.column; column++)
+  for (let row = start.row; row <= end.row; row++) {
+    for (let column = start.column; column <= end.column; column++) {
       result.push(addressName(column, row));
+    }
+  }
   return result;
 }
 // SpreadsheetML string items (CT_Rst) keep body text in direct <t> elements or
@@ -91,8 +97,9 @@ export function cellDescription(
   if (!cell) return "";
   const formula = cell.children.find((node) => isSheetElement(node, "f"));
   if (formula) {
-    if (formula.attributes.t === "shared" && !formula.text)
+    if (formula.attributes.t === "shared" && !formula.text) {
       return JSON.stringify({ type: "formula", shared: formula.attributes.si });
+    }
     return JSON.stringify({ type: "formula", value: `=${formula.text}` });
   }
   return JSON.stringify(cellValue(cell, strings));
@@ -104,8 +111,9 @@ type CellProjection =
   | { type: "number"; value: string; representation: "native_decimal" };
 
 function booleanCell(value: string | undefined): CellProjection {
-  if (value !== "0" && value !== "1")
+  if (value !== "0" && value !== "1") {
     throw new Error("invalid spreadsheet boolean value");
+  }
   return { type: "boolean", value: value === "1" };
 }
 
@@ -145,8 +153,9 @@ function sharedString(index: string | undefined, strings: string[]): string {
     index && /^(?:0|[1-9][0-9]*)$/u.test(index)
       ? strings[Number(index)]
       : undefined;
-  if (value === undefined)
+  if (value === undefined) {
     throw new Error("spreadsheet references a missing shared string");
+  }
   return value;
 }
 
@@ -157,8 +166,9 @@ function numericCell(value: string): CellProjection {
       value,
     ) ||
     !Number.isFinite(Number(value))
-  )
+  ) {
     throw new Error("invalid numeric spreadsheet cell");
+  }
   try {
     return { type: "number", value: projectNumber(parseJSON(value)) };
   } catch (error) {
@@ -166,8 +176,9 @@ function numericCell(value: string): CellProjection {
       error instanceof SyntaxError ||
       error instanceof RangeError ||
       error instanceof TypeError
-    ))
+    )) {
       throw error;
+    }
     return { type: "number", value, representation: "native_decimal" };
   }
 }
@@ -190,8 +201,9 @@ export function workbookSheets(
       !relation ||
       !relation.attributes.Type?.endsWith("/worksheet") ||
       !sheet.attributes.name
-    )
+    ) {
       throw new Error("workbook contains an unsupported sheet relationship");
+    }
     const part = relationshipTarget(
       MAIN_PARTS.xlsx,
       relation.attributes.Target!,
@@ -203,8 +215,9 @@ export function workbookSheets(
           entry.name.toLocaleLowerCase("en-US") ===
             sheet.attributes.name!.toLocaleLowerCase("en-US"),
       )
-    )
+    ) {
       throw new Error("duplicate worksheet identity");
+    }
     result.push({ name: sheet.attributes.name, part });
   }
   return result;

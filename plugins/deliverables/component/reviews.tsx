@@ -35,7 +35,9 @@ async function readReviews(
       { limit: LIMITS.pageSize, ...(before ? { before } : {}) },
       signal,
     );
-    for (const document of page.entries) heads.set(document.head, document);
+    for (const document of page.entries) {
+      heads.set(document.head, document);
+    }
     before = page.next;
   } while (before !== undefined);
   if (!heads.size) return [];
@@ -60,11 +62,13 @@ async function readReviews(
       for await (const page of results.pages()) {
         for (const { sessionId, content, blocks, structured } of page.items) {
           let payload = structured;
-          if (content)
+          if (content) {
             payload = new TextDecoder("utf-8", { fatal: true }).decode(
               await context.runtime.content.read(content, signal),
             );
-          else if (blocks[0]?.kind === "text") payload = blocks[0].text;
+          } else if (blocks[0]?.kind === "text") {
+            payload = blocks[0].text;
+          }
           const revision = producedRevision(payload);
           if (revision?.operation !== operation) continue;
           const document = heads.get(revision.id);
@@ -119,8 +123,9 @@ export function DeliverableReviews({ context, locale }: PluginComponentProps) {
       );
     };
     const warn = (error: unknown) => {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         console.error("deliverables: pending reviews unavailable", error);
+      }
     };
     const stopStorage = subscribeViewedRevisions(installation, publish);
     void context
@@ -129,8 +134,9 @@ export function DeliverableReviews({ context, locale }: PluginComponentProps) {
         if (
           !capabilities.features.includes("toolResultHistory") ||
           signal.aborted
-        )
+        ) {
           return;
+        }
         const includeChildren = capabilities.features.includes("childRuns");
         await watchRuntimeTopics(
           context.runtime,

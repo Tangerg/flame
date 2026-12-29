@@ -62,13 +62,14 @@ function ParagraphText({ paragraph }: { paragraph: ParagraphView }) {
 }
 
 function blockContent(block: Exclude<BlockView, ParagraphView>, t: Translate) {
-  if (block.kind === "other")
+  if (block.kind === "other") {
     return (
       <Metadata>
         {t("docs.other", { element: block.element })}
         {block.text ? " · " + block.text : ""}
       </Metadata>
     );
+  }
   return (
     <table
       data-slot="prose-table"
@@ -192,8 +193,9 @@ export function documentBlock(
       />
     ),
   } satisfies Pick<EditorBlock, "key" | "change" | "actions">;
-  if (block.kind !== "paragraph")
+  if (block.kind !== "paragraph") {
     return { ...base, content: blockContent(block, t) };
+  }
   return {
     ...base,
     paragraph: {

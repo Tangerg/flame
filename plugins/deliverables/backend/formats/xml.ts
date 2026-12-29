@@ -39,14 +39,16 @@ export interface XmlPatch {
 }
 
 export function parseXML(bytes: Uint8Array | string): XmlDocument {
-  if (typeof bytes !== "string" && bytes.byteLength > contentLimits.xmlBytes)
+  if (typeof bytes !== "string" && bytes.byteLength > contentLimits.xmlBytes) {
     throw new Error("XML part exceeds the byte limit");
+  }
   const source =
     typeof bytes === "string"
       ? bytes
       : new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  if (Buffer.byteLength(source, "utf8") > contentLimits.xmlBytes)
+  if (Buffer.byteLength(source, "utf8") > contentLimits.xmlBytes) {
     throw new Error("XML part exceeds the byte limit");
+  }
   const parser = new SaxesParser({ xmlns: true });
   const stack: XmlNode[] = [];
   const nodes: XmlNode[] = [];
@@ -58,8 +60,9 @@ export function parseXML(bytes: Uint8Array | string): XmlDocument {
     throw new Error("XML processing instructions are not admitted");
   });
   parser.on("xmldecl", (declaration) => {
-    if (declaration.encoding && !/^utf-?8$/iu.test(declaration.encoding))
+    if (declaration.encoding && !/^utf-?8$/iu.test(declaration.encoding)) {
       throw new Error("only UTF-8 XML parts are admitted");
+    }
   });
   parser.on("error", (error) => {
     throw new Error("invalid XML part", { cause: error });
@@ -68,8 +71,9 @@ export function parseXML(bytes: Uint8Array | string): XmlDocument {
     if (
       nodes.length >= contentLimits.structureNodes ||
       stack.length >= contentLimits.nestingDepth
-    )
+    ) {
       throw new Error("XML structure exceeds the node or depth limit");
+    }
     const node: XmlNode = {
       name: tag.name,
       local: tag.local,
@@ -94,8 +98,11 @@ export function parseXML(bytes: Uint8Array | string): XmlDocument {
       text: "",
       children: [],
     };
-    if (stack.length) stack.at(-1)!.children.push(node);
-    else root = node;
+    if (stack.length) {
+      stack.at(-1)!.children.push(node);
+    } else {
+      root = node;
+    }
     nodes.push(node);
     stack.push(node);
   });
@@ -128,8 +135,9 @@ export function escapeXML(value: string): string {
         (code < 32 && ![9, 10, 13].includes(code))
       );
     })
-  )
+  ) {
     throw new Error("text contains characters forbidden in XML");
+  }
   return value
     .replace(/&/gu, "&amp;")
     .replace(/</gu, "&lt;")
@@ -144,8 +152,9 @@ export function patchXML(source: string, patches: XmlPatch[]): string {
   for (const patch of [...patches].sort(
     (a, b) => b.start - a.start || b.end - a.end,
   )) {
-    if (patch.start < 0 || patch.end < patch.start || patch.end > previous)
+    if (patch.start < 0 || patch.end < patch.start || patch.end > previous) {
       throw new Error("native edits overlap or target an invalid XML span");
+    }
     result =
       result.slice(0, patch.start) + patch.value + result.slice(patch.end);
     previous = patch.start;

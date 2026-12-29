@@ -117,11 +117,12 @@ function history(doc: Document): Revision[] {
       native: { id, filename, mime: MIME[doc.format], size, sha256: id },
     };
   }
-  if (doc === dispatch)
+  if (doc === dispatch) {
     return dispatchVersions.map((id, i) => ({
       ...revision(id, dispatchVersions[i + 1]),
       createdAt: ago(i === 2 ? 2 : i + 1),
     }));
+  }
   return [revision(doc.head, previous), ...(previous ? [revision(previous)] : [])];
 }
 
@@ -364,8 +365,9 @@ function documentLayout(doc: Document, revision: Revision, state: VisualDocument
     const last = "Send tracking details by email.";
     const i = dispatchVersions.indexOf(revision.id);
     if (i === 0) return wordLayout(["Delivery window", "Orders close at noon.", last]);
-    if (i === 1)
+    if (i === 1) {
       return wordLayout(["Shipping schedule", "Freeze the list at 9 am.", last], ["3", "4", "2"]);
+    }
     return wordLayout(
       ["Shipping schedule", `Pack ${60 - i} orders.`, "Check the loading bay.", last],
       ["3", revision.id, "5", "2"],
@@ -405,7 +407,7 @@ function proposedEdits(drafts: boolean): Suggestion[] {
     createdAt: ago(revision === doc.head ? 1 : 6),
     status: "pending" as const,
   });
-  if (drafts)
+  if (drafts) {
     return [
       offer(
         "f",
@@ -423,6 +425,7 @@ function proposedEdits(drafts: boolean): Suggestion[] {
         history(word)[1]!.id,
       ),
     ];
+  }
   return [
     offer(
       "f",
@@ -595,22 +598,25 @@ const SCAN_CHECKS: Check[] = [
   },
 ];
 function inspectionChecks(format: Document["format"]): Check[] {
-  if (format === "pdf")
+  if (format === "pdf") {
     return [
       { code: "visual_review_required", severity: "warning", message: "Check the page layout." },
     ];
+  }
   const checks: Check[] = [
     { code: "package_admitted", severity: "info", message: "File structure accepted." },
     { code: "layout_unverified", severity: "warning", message: "Check the layout in a preview." },
   ];
-  if (format === "xlsx")
-    for (const { sheet, column, row } of FORMULA_ERRORS)
+  if (format === "xlsx") {
+    for (const { sheet, column, row } of FORMULA_ERRORS) {
       checks.push({
         code: "formula_error",
         severity: "error",
         location: sheet + "!" + column + row,
         message: "Spreadsheet error: #DIV/0!",
       });
+    }
+  }
   return checks;
 }
 const OFFICE_PREVIEWS = ["6".repeat(64), "6".repeat(8) + "7".repeat(56)];
@@ -691,9 +697,10 @@ export class VisualDocuments {
     private state: VisualDocumentState | undefined,
     private readonly changed: () => void,
   ) {
-    if (state === "suggestions" || state === "lost" || state === "conflict" || state === "drafts")
+    if (state === "suggestions" || state === "lost" || state === "conflict" || state === "drafts") {
       this.#suggestions = proposedEdits(state === "drafts");
-    if (state === "reviews")
+    }
+    if (state === "reviews") {
       this.#reviews = [
         reviewed(
           RENDERS[0]!,
@@ -720,11 +727,15 @@ export class VisualDocuments {
           1.5,
         ),
       ];
+    }
   }
 
   #record(thread: Thread) {
-    if (thread.version === 1) this.#threads.unshift(thread);
-    else this.#threads = this.#threads.map((entry) => (entry.id === thread.id ? thread : entry));
+    if (thread.version === 1) {
+      this.#threads.unshift(thread);
+    } else {
+      this.#threads = this.#threads.map((entry) => (entry.id === thread.id ? thread : entry));
+    }
     return this.#confirm(thread);
   }
 
@@ -813,8 +824,9 @@ export class VisualDocuments {
           offer?.asset.id === assetId
             ? offer
             : (await this.#pages)?.find(({ asset }) => asset.id === assetId);
-        if (!page || Number(offset) !== 0)
+        if (!page || Number(offset) !== 0) {
           return refuse("not_found", "This asset is unavailable.", operation);
+        }
         if (this.state === "page-failed" && page.asset.filename === "page-2.png") {
           this.state = undefined;
           return refuse("unavailable", "This preview is temporarily unavailable.", operation);
@@ -822,16 +834,18 @@ export class VisualDocuments {
         return page;
       }
     }
-    if (!input || typeof input !== "object" || !("id" in input))
+    if (!input || typeof input !== "object" || !("id" in input)) {
       return refuse(
         "unavailable",
         "This action is not recorded in the document fixture.",
         operation,
       );
+    }
     const { id, revision: version } = input as ReadV1Input;
     const doc = documents.find((item) => item.id === id);
-    if (!doc || this.state === "empty")
+    if (!doc || this.state === "empty") {
       return refuse("not_found", "Document not found.", operation);
+    }
     const revisions = history(doc);
     const revision = revisions.find((entry) => entry.id === (version ?? doc.head));
     if (!revision) return refuse("not_found", "Revision not found.", operation);
@@ -895,8 +909,9 @@ export class VisualDocuments {
         if (!thread) return refuse("thread_not_found", "Thread not found.", operation);
         const next = { ...thread, version: thread.version + 1, updatedAt: ago(0) };
         if ("body" in target) {
-          if (thread.messages.length >= LIMITS.threadMessages)
+          if (thread.messages.length >= LIMITS.threadMessages) {
             return refuse("thread_capacity", "Thread is full.", operation);
+          }
           return this.#record({
             ...next,
             messages: [
@@ -928,8 +943,9 @@ export class VisualDocuments {
           });
           return refuse("thread_conflict", "A reply arrived during review.", operation);
         }
-        if (Number(target.expectedVersion) !== thread.version)
+        if (Number(target.expectedVersion) !== thread.version) {
           return refuse("thread_conflict", "Thread changed.", operation);
+        }
         return this.#record({
           ...next,
           status: operation === METHODS.resolve ? "resolved" : "open",
@@ -949,8 +965,9 @@ export class VisualDocuments {
           (item) => item.documentId === id && item.id === target.suggestion,
         );
         const item = this.#suggestions[index];
-        if (!item || item.status !== "pending")
+        if (!item || item.status !== "pending") {
           return refuse("suggestion_state", "This suggestion is no longer pending.", operation);
+        }
         const settledAt = ago(0);
         if (this.state === "conflict") {
           this.state = undefined;
@@ -963,8 +980,9 @@ export class VisualDocuments {
         if (
           (target.outcome === "adopted") !== chosen.length > 0 ||
           chosen.some((choice, i) => choice >= count || choice <= (chosen[i - 1] ?? -1))
-        )
+        ) {
           return refuse("invalid_suggestion", "Choose edits in the original order.", operation);
+        }
         const settled = { ...item, status: target.outcome, chosen, settledAt };
         this.#suggestions[index] = settled;
         return this.#confirm(settled);
@@ -972,27 +990,31 @@ export class VisualDocuments {
       case METHODS.blocks:
       case METHODS.slides:
       case METHODS.sheets:
-        if (doc === dispatch && revision.id === dispatchVersions[2])
+        if (doc === dispatch && revision.id === dispatchVersions[2]) {
           await new Promise((resolve) => setTimeout(resolve, 1600));
-        if (doc.format !== "pdf")
+        }
+        if (doc.format !== "pdf") {
           return {
             document: doc,
             revision: revision.id,
             sourceSha256: revision.sha256,
             layoutJSON: JSON.stringify(documentLayout(doc, revision, this.state)),
           } satisfies Result<"blocks">;
+        }
         break;
       case METHODS.review: {
         const { renderId, pages, verdict, notes } = input as ReviewV1Input;
-        if (doc !== report || !RENDERS.includes(renderId))
+        if (doc !== report || !RENDERS.includes(renderId)) {
           return refuse("render_not_found", "Preview not found.", operation);
+        }
         const selected = pages.map(Number);
         if (
           !selected.length ||
           new Set(selected).size !== selected.length ||
           selected.some((n) => n < 1 || n > REPORT_PAGES.length)
-        )
+        ) {
           return refuse("invalid_review", "Choose pages from this preview.", operation);
+        }
         const record = reviewed(renderId, selected, verdict, notes);
         this.#reviews.push(record);
         return this.#confirm(record.assessment);
@@ -1000,8 +1022,9 @@ export class VisualDocuments {
       case METHODS.export: {
         const { kind, renderId, sheetPart } = input as ExportV1Input;
         const sheet = layouts.xlsx.sheets.find(({ id }) => id === sheetPart);
-        if (kind === "csv" && !sheet)
+        if (kind === "csv" && !sheet) {
           return refuse("invalid_csv_source", "Select a worksheet.", operation);
+        }
         const title = doc.title.replace(/\.(docx|pptx|xlsx)$/i, "");
         const source = JSON.stringify({ id, revision: revision.id, renderId, sheetPart, kind });
         const file =
@@ -1042,7 +1065,7 @@ export class VisualDocuments {
             ],
           })),
         );
-        if (operation === METHODS.read)
+        if (operation === METHODS.read) {
           return {
             document: doc,
             revision,
@@ -1063,6 +1086,7 @@ export class VisualDocuments {
               truncated: false,
             }),
           } satisfies Result<"read">;
+        }
         const { assessmentId } = input as AssessmentV1Input;
         const record = this.#reviews.find(
           ({ header }) => header.id === assessmentId && header.revision === revision.id,

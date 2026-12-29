@@ -69,8 +69,9 @@ export function Markdown({ size, children, ...options }: MarkdownProps) {
 /** Emphasis and code in a line of text. Everything else in it stays as written. */
 export function InlineMarkdown({ children }: { children: string }) {
   const renderers = useRenderers();
-  if (typeof renderers === "object")
+  if (typeof renderers === "object") {
     return <renderers.MarkdownLine>{children}</renderers.MarkdownLine>;
+  }
   return (
     <span {...stylex.props(renderers === "waiting" && styles.waiting)}>
       {children}

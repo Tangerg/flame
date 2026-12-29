@@ -60,8 +60,9 @@ const terminalStyles = `${terminalCSS}
 export function TerminalView(props: PluginComponentProps) {
   const { context, locale } = props;
   const t = useTranslator(catalogs, locale);
-  if (!context.sessionId || !context.workspace)
+  if (!context.sessionId || !context.workspace) {
     return <EmptyState icon={TerminalSquare} title={t("choose")} />;
+  }
   const path = context.workspace.hostPath;
   return (
     <TerminalTabs
@@ -295,8 +296,9 @@ function TerminalPane({
           if (seq <= written.current) send({ type: "ack", seq });
           return;
         }
-        if (seq !== queued.current + 1)
+        if (seq !== queued.current + 1) {
           throw new Error("terminal output sequence was interrupted");
+        }
         queued.current = seq;
         screen.current.terminal.write(
           Uint8Array.from(atob(message.data), (byte) => byte.charCodeAt(0)),
@@ -366,8 +368,9 @@ function TerminalPane({
       // The Dock can briefly lay out a retained pane at its collapsed width.
       // Resizing to the addon's minimum would reflow the live terminal buffer.
       if (!size || size.cols <= 2 || size.rows <= 1) return;
-      if (terminal.options.fontSize !== fontSize)
+      if (terminal.options.fontSize !== fontSize) {
         terminal.options.fontSize = fontSize;
+      }
       fit.fit();
       if (initial.current) {
         initial.current = false;
@@ -378,8 +381,9 @@ function TerminalPane({
       if (
         lastSize.current !== signature &&
         send({ type: "resize", width: terminal.cols, height: terminal.rows })
-      )
+      ) {
         lastSize.current = signature;
+      }
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
@@ -426,14 +430,14 @@ function TerminalPane({
   function jump(trigger: HTMLElement, result: CommandResult) {
     const terminal = screen.current?.terminal;
     if (!terminal) return;
-    if (result.marker.isDisposed || terminal.buffer.active.type !== "normal")
+    if (result.marker.isDisposed || terminal.buffer.active.type !== "normal") {
       capture(
         trigger,
         t("status") + " " + result.status,
         result.text,
         result.directory,
       );
-    else {
+    } else {
       terminal.scrollToLine(result.marker.line);
       terminal.focus();
     }
@@ -648,12 +652,13 @@ function TerminalPane({
                   screen.current?.terminal.getSelection() ?? "",
                 ),
               onScreen: (trigger) => {
-                if (screen.current)
+                if (screen.current) {
                   capture(
                     trigger,
                     t("screen"),
                     screenText(screen.current.terminal),
                   );
+                }
               },
             }
           }

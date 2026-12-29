@@ -31,8 +31,9 @@ export async function checkAll(checks) {
       failures.push(`${name}: ${error.message}`);
     }
   }
-  if (failures.length > 0)
+  if (failures.length > 0) {
     throw new Error(
       ["failed checks:", ...failures].join("\n").replaceAll("\n", "\n  "),
     );
+  }
 }

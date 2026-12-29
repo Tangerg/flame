@@ -23,6 +23,8 @@ export class CommandActivity<T extends object> {
 
   #publish(command: T | undefined) {
     this.#active = command;
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

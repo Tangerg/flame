@@ -66,9 +66,13 @@ export function createWorkingDirectoryPicker(
       return;
     }
     if (current !== choice) return;
-    if (path) await settle(choice, path);
-    else if (useDialog.getState().selection) publish({ ...choice, busy: false });
-    else cancel();
+    if (path) {
+      await settle(choice, path);
+    } else if (useDialog.getState().selection) {
+      publish({ ...choice, busy: false });
+    } else {
+      cancel();
+    }
   }
 
   const access: WorkingDirectoryAccess = {
@@ -95,12 +99,14 @@ export function createWorkingDirectoryPicker(
       if (current && !current.busy) publish({ ...current, path, error: null });
     },
     browse() {
-      if (current?.canBrowse && !current.busy)
+      if (current?.canBrowse && !current.busy) {
         void browse(publish({ ...current, busy: true, error: null }));
+      }
     },
     confirm() {
-      if (current?.path.trim() && !current.busy)
+      if (current?.path.trim() && !current.busy) {
         void settle(publish({ ...current, busy: true, error: null }), current.path);
+      }
     },
     cancel,
   };

@@ -241,17 +241,19 @@ function catalogSections<Item extends CatalogPickerItem>(
     recent.push(item);
     rest.delete(id);
   }
-  if (!items.some((item) => item.group))
+  if (!items.some((item) => item.group)) {
     return [{ items: [...recent, ...rest.values()] }];
+  }
 
   const sections: CatalogSection<Item>[] = [];
-  if (recent.length)
+  if (recent.length) {
     sections.push({
       heading: recentLabel
         ? { id: "recent", label: recentLabel, recent: true }
         : undefined,
       items: recent,
     });
+  }
   const groups = Map.groupBy(rest.values(), (item) => item.group?.id);
   for (const options of groups.values()) {
     const group = options[0]!.group;
@@ -416,8 +418,9 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
       event.metaKey ||
       event.altKey ||
       event.shiftKey
-    )
+    ) {
       return;
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       // Enter through the row so GridList updates its focused key before focusing the child.
       const choices = listRef.current?.querySelectorAll<HTMLElement>(
@@ -440,8 +443,9 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
     }
   }
   useLayoutEffect(() => {
-    if (open && showingDetails)
+    if (open && showingDetails) {
       detailBackRef.current?.focus({ preventScroll: true });
+    }
     if (open && !showingDetails && wasShowingDetails.current) {
       const target = detailOrigin.current?.isConnected
         ? detailOrigin.current
@@ -469,8 +473,9 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
       focusMode="child"
       allowsArrowNavigation
       onPointerMove={(event) => {
-        if (hoveredId !== item.id && event.pointerType !== "touch")
+        if (hoveredId !== item.id && event.pointerType !== "touch") {
           setHoveredId(item.id);
+        }
       }}
       onPointerLeave={() => setHoveredId(undefined)}
       {...stylex.props(
@@ -492,8 +497,11 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
               aria-current={item.active || undefined}
               aria-description={item.warning}
               onClick={(event) => {
-                if (!actions || event.detail === 0) confirmChoice(item);
-                else onSelect(item);
+                if (!actions || event.detail === 0) {
+                  confirmChoice(item);
+                } else {
+                  onSelect(item);
+                }
               }}
               {...stylex.props(
                 floatingRow(item.leading ? "pick" : "pickPlain", "md"),
@@ -573,8 +581,9 @@ export function RankedCatalogPicker<Item extends CatalogPickerItem>({
               event.key !== "Escape" ||
               isImeKey(event.nativeEvent) ||
               !listRef.current?.contains(event.target as Node)
-            )
+            ) {
               return;
+            }
             event.preventDefault();
             event.stopPropagation();
             changeOpen(false);

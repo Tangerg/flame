@@ -43,8 +43,11 @@ export function useReviewView({
   const fold = useCallback((path: string, collapsed: boolean | undefined) => {
     setFolds((current) => {
       const next = new Map(current);
-      if (collapsed === undefined) next.delete(path);
-      else next.set(path, collapsed);
+      if (collapsed === undefined) {
+        next.delete(path);
+      } else {
+        next.set(path, collapsed);
+      }
       return next;
     });
   }, []);

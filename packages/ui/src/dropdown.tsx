@@ -405,9 +405,10 @@ function DropdownItem({
     ),
   };
   if (submenu) return <BaseMenu.SubmenuTrigger {...shared} />;
-  if (selection.mode === "single" && id !== undefined)
+  if (selection.mode === "single" && id !== undefined) {
     return <BaseMenu.RadioItem value={id} closeOnClick {...shared} />;
-  if (selection.mode === "multiple" && id !== undefined)
+  }
+  if (selection.mode === "multiple" && id !== undefined) {
     return (
       <BaseMenu.CheckboxItem
         checked={selected}
@@ -415,6 +416,7 @@ function DropdownItem({
         {...shared}
       />
     );
+  }
   return <BaseMenu.Item {...shared} />;
 }
 
@@ -560,13 +562,15 @@ function ContextMenuTrigger({
           !(event.target instanceof Element) ||
           !event.currentTarget.contains(event.target) ||
           onOpenForTarget?.(event.target, event.currentTarget) === false
-        )
+        ) {
           event.preventBaseUIHandler();
+        }
       }}
       onKeyDownCapture={(event) => {
         onKeyDownCapture?.(event);
-        if (event.defaultPrevented || event.key !== "F10" || !event.shiftKey)
+        if (event.defaultPrevented || event.key !== "F10" || !event.shiftKey) {
           return;
+        }
         if (!event.currentTarget.contains(event.target as Node)) return;
         event.preventDefault();
         const target = event.target as HTMLElement;

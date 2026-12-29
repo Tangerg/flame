@@ -427,8 +427,9 @@ function positionPanelBody(
 ) {
   const top =
     position === "end" ? frame.limit : Math.min(position, frame.limit);
-  if (Math.abs(frame.top - top) > SCROLL_EDGE_TOLERANCE)
+  if (Math.abs(frame.top - top) > SCROLL_EDGE_TOLERANCE) {
     body.scrollTo({ top, behavior: "instant" });
+  }
 }
 
 function heldPanelPosition(position: PanelBodyPosition, frame: PanelBodyFrame) {
@@ -492,8 +493,9 @@ class PanelBodyLayout extends Component<
       previous.compact === compact ||
       previous.viewport !== viewport ||
       previous.scrollKey !== scrollKey
-    )
+    ) {
       return null;
+    }
 
     const body = viewport?.current;
     if (!body?.isConnected) return null;
@@ -506,8 +508,9 @@ class PanelBodyLayout extends Component<
         ? panelPositionAtSameWidth(settled, frame)
         : settled.position
       : nativePanelPosition(frame);
-    if (position === 0 || (scrollKey === undefined && position !== "end"))
+    if (position === 0 || (scrollKey === undefined && position !== "end")) {
       return null;
+    }
     return {
       body,
       position,
@@ -527,8 +530,9 @@ class PanelBodyLayout extends Component<
         this.tracking.body !== viewport?.current ||
         this.tracking.scrollKey !== scrollKey ||
         previous.compact !== compact)
-    )
+    ) {
       this.stopTracking();
+    }
     this.observeBody(snapshot);
   }
 
@@ -539,8 +543,9 @@ class PanelBodyLayout extends Component<
     if (
       !body?.isConnected ||
       (scrollKey === undefined && snapshot?.body !== body)
-    )
+    ) {
       return;
+    }
 
     // A new observer for an explicit density change runs after host pane sizing.
     let densityMove = snapshot?.body === body ? snapshot : null;
@@ -589,13 +594,15 @@ class PanelBodyLayout extends Component<
       scrollKey,
       stop() {
         observer.disconnect();
-        if (scrollKey !== undefined)
+        if (scrollKey !== undefined) {
           body.removeEventListener("scroll", onScroll);
+        }
       },
     };
     this.tracking = tracking;
-    if (scrollKey !== undefined)
+    if (scrollKey !== undefined) {
       body.addEventListener("scroll", onScroll, { passive: true });
+    }
     observer.observe(body);
   }
 
@@ -699,8 +706,9 @@ export function Panel({
           if (
             currentTarget.contains(target) &&
             !outlet.current?.contains(target)
-          )
+          ) {
             previous.current = target;
+          }
         }}
         {...stylex.props(
           styles.content,

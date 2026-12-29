@@ -43,8 +43,9 @@ export function useViewPlace<E extends HTMLElement>(
   useLayoutEffect(() => {
     if (key === shown.current) return;
     shown.current = key;
-    if (key !== undefined && scroller.current)
+    if (key !== undefined && scroller.current) {
       scroller.current.scrollTop = places.get(key) ?? 0;
+    }
   }, [key, places]);
   return {
     scroller,
@@ -52,8 +53,9 @@ export function useViewPlace<E extends HTMLElement>(
       key === undefined
         ? undefined
         : () => {
-            if (shown.current !== undefined && scroller.current)
+            if (shown.current !== undefined && scroller.current) {
               places.set(shown.current, scroller.current.scrollTop);
+            }
           },
   };
 }

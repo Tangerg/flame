@@ -55,7 +55,7 @@ function TurnEnd({
   onReconnect: (() => void) | undefined;
   t: Translate;
 }) {
-  if (status === "unconfirmed")
+  if (status === "unconfirmed") {
     return (
       <Notice
         status="warning"
@@ -64,6 +64,7 @@ function TurnEnd({
         {t("turn.unconfirmed", { agent })}
       </Notice>
     );
+  }
   switch (stopReason) {
     case "cancelled":
       return <ActivityLine icon={Stop} label={t("turn.stopped")} />;
@@ -151,7 +152,7 @@ function Unsaid({
   isStarting: boolean;
   t: Translate;
 }) {
-  if (value)
+  if (value) {
     return (
       <PanelCenter>
         <EmptyState
@@ -161,8 +162,10 @@ function Unsaid({
         />
       </PanelCenter>
     );
-  if (error === undefined)
+  }
+  if (error === undefined) {
     return <TranscriptLoading label={t("common.loading")} />;
+  }
   const isGone = refusalCode(error) === "session_unavailable";
   return (
     <PanelCenter role="status">
@@ -282,9 +285,13 @@ export function SessionPage({
   function send() {
     setSending(true);
     setPart("talk");
-    if (isNew) start.onStart();
-    else if (talk?.connected) say(turn);
-    else void connect.send({ id }, ({ turn }) => say(turn));
+    if (isNew) {
+      start.onStart();
+    } else if (talk?.connected) {
+      say(turn);
+    } else {
+      void connect.send({ id }, ({ turn }) => say(turn));
+    }
   }
 
   function reconnect() {

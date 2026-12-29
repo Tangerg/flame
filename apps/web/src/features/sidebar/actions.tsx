@@ -61,11 +61,12 @@ function ResourcesMenu() {
               key={id}
               aria-current={activeViewId === id ? "page" : undefined}
               onClick={() => {
-                if (workspace.navigation.activeViewId() !== id)
+                if (workspace.navigation.activeViewId() !== id) {
                   workspace.navigation.openView(id, {
                     placement: "main",
                     origin: trigger.current ?? undefined,
                   });
+                }
               }}
             >
               {label}

@@ -54,8 +54,9 @@ async function displayServer(
     if (
       servers.phase === "ready" &&
       servers.data.some(({ name, version }) => name === target.name && version === target.version)
-    )
+    ) {
       displayed.resolve();
+    }
   });
   try {
     settings.readServers(context);
@@ -73,7 +74,9 @@ async function serveMCP(admit: (request: IncomingMessage, method: string) => Pro
       return;
     }
     const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(Buffer.from(chunk));
+    for await (const chunk of request) {
+      chunks.push(Buffer.from(chunk));
+    }
     const message = JSON.parse(Buffer.concat(chunks).toString()) as {
       method: string;
       id?: string | number;

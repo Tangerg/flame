@@ -30,12 +30,15 @@ async function exists(path) {
 async function verifyNode(directory, target) {
   const executable = join(directory, target.executable);
   const info = await lstat(executable);
-  if ((await realpath(executable)) !== executable)
+  if ((await realpath(executable)) !== executable) {
     throw new Error("Node deployment executable path is redirected");
-  if (!info.isFile() || (info.mode & 0o111) === 0)
+  }
+  if (!info.isFile() || (info.mode & 0o111) === 0) {
     throw new Error("Node deployment requires a regular executable file");
-  if (hash(await readFile(executable)) !== target.executableSha256)
+  }
+  if (hash(await readFile(executable)) !== target.executableSha256) {
     throw new Error("Node deployment executable checksum mismatch");
+  }
   return executable;
 }
 
@@ -57,20 +60,23 @@ async function verifiedArchive(cache, version, target, offline) {
     if (hash(await readFile(archive)) === target.archiveSha256) return archive;
     if (offline) throw new Error("prepared Node artifact checksum mismatch");
   } else {
-    if (offline)
+    if (offline) {
       throw new Error(
         `missing prepared Node artifact ${target.archive}; run make setup`,
       );
+    }
   }
   const response = await fetch(
     `https://nodejs.org/dist/v${version}/${target.archive}`,
     { redirect: "error", signal: AbortSignal.timeout(60_000) },
   );
-  if (!response.ok)
+  if (!response.ok) {
     throw new Error(`Node artifact download failed (${response.status})`);
+  }
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (hash(bytes) !== target.archiveSha256)
+  if (hash(bytes) !== target.archiveSha256) {
     throw new Error("downloaded Node artifact checksum mismatch");
+  }
   await cacheArchive(archive, bytes);
   return archive;
 }
@@ -100,17 +106,20 @@ export async function stageNode({
     release ?? JSON.parse(await readFile(join(root, nodeReleasePath), "utf8"));
   const key = `${os}-${arch}`,
     target = targets[key];
-  if (!target)
+  if (!target) {
     throw new Error(`managed Node has no selected artifact for ${key}`);
-  if (!output || resolve(output) !== output)
+  }
+  if (!output || resolve(output) !== output) {
     throw new Error("companion output must be absolute");
+  }
   await mkdir(output, { recursive: true });
   const distribution = await realpath(output);
   const runtimes = join(distribution, "runtimes");
   for (const directory of [runtimes, join(runtimes, "node")]) {
     await mkdir(directory, { recursive: true });
-    if ((await realpath(directory)) !== directory)
+    if ((await realpath(directory)) !== directory) {
       throw new Error("Node deployment directory is redirected");
+    }
   }
   const destination = join(runtimes, "node", key);
   if (await exists(destination)) return verifyNode(destination, target);

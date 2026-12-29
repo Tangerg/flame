@@ -45,8 +45,9 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
 export function UsageReports({ context, locale }: PluginComponentProps) {
   const bound = useMemo(() => {
-    if (!context.binding)
+    if (!context.binding) {
       throw new Error("Saved usage reports require their declared backend");
+    }
     return { ...context, binding: context.binding };
   }, [context]);
   const { installationId, release, contributionId } = bound.binding;

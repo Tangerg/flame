@@ -42,8 +42,9 @@ export function suggestionDraft<T, Operation>(
   for (let i = choices.length - 1; i >= 0; i--) {
     const choice = choices[i]!;
     const position = positions.get(canonicalJSON(operations[choice]))?.pop();
-    if (position !== undefined)
+    if (position !== undefined) {
       origins.push({ step, position, choice, suggestion: id });
+    }
   }
   return { draft: { ...next, origins }, replaces };
 }

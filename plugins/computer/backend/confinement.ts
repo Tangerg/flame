@@ -48,13 +48,15 @@ async function probe(
     child.once("close", resolve);
   });
   lifetime.removeEventListener("abort", abort);
-  if (failure)
+  if (failure) {
     throw new Error("computer: sandbox confinement probe failed", {
       cause: failure,
     });
+  }
   lifetime.throwIfAborted();
-  if (status !== 12)
+  if (status !== 12) {
     throw new Error("computer: required kernel confinement is unavailable");
+  }
 }
 
 export async function verifyConfinement(
@@ -62,8 +64,9 @@ export async function verifyConfinement(
   signal: AbortSignal,
 ): Promise<void> {
   signal.throwIfAborted();
-  if (process.platform !== "linux" && process.platform !== "darwin")
+  if (process.platform !== "linux" && process.platform !== "darwin") {
     throw new Error("computer: native kernel confinement is unsupported");
+  }
   const filesystem = sandboxFilesystem(options.sandbox);
   const profile = `permissions.node_repl={filesystem = {${Object.entries(
     filesystem,

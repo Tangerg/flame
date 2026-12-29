@@ -30,8 +30,9 @@ export function FrameFields({
             text === "" ||
             (extent && Number(text) < 0) ||
             !frameSchema.shape[field].safeParse(emu(text)).success
-          )
+          ) {
             return t(extent ? "slides.frame.extent" : "slides.frame.invalid");
+          }
         }}
         onCommit={(text) => {
           const next = emu(text);

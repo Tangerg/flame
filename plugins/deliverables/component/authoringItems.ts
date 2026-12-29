@@ -15,8 +15,9 @@ export type AuthoringState = Pick<
 export function cell(text: string): CellValue {
   if (text.startsWith("=")) return { type: "formula", value: text };
   if (text === "") return { type: "blank" };
-  if (/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u.test(text))
+  if (/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u.test(text)) {
     return { type: "number", value: projectNumber(parseJSON(text)) };
+  }
   return { type: "string", value: text };
 }
 
@@ -53,10 +54,12 @@ export function itemDraftText(
 
 function cellDraftValue({ valueType, text }: ItemDraft): unknown {
   if (valueType === "blank") return { type: "blank" };
-  if (valueType === "number")
+  if (valueType === "number") {
     return { type: valueType, value: projectNumber(parseJSON(text.trim())) };
-  if (valueType === "boolean")
+  }
+  if (valueType === "boolean") {
     return { type: valueType, value: text === "true" };
+  }
   return { type: valueType, value: text };
 }
 

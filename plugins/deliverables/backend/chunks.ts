@@ -25,12 +25,17 @@ export class Chunks {
   }
 
   write(file: string, bytes: Uint8Array): void {
-    for (let offset = 0; offset < bytes.byteLength; offset += LIMITS.chunkBytes)
+    for (
+      let offset = 0;
+      offset < bytes.byteLength;
+      offset += LIMITS.chunkBytes
+    ) {
       this.append(
         file,
         offset,
         bytes.subarray(offset, offset + LIMITS.chunkBytes),
       );
+    }
   }
 
   size(file: string): number {

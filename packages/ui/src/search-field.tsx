@@ -72,8 +72,9 @@ export function SearchBox({
             empty ||
             input.readOnly ||
             isImeKey(event.nativeEvent)
-          )
+          ) {
             return;
+          }
           event.preventDefault();
           event.stopPropagation();
           onClear();

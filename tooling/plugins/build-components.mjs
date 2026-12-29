@@ -14,8 +14,9 @@ const { values } = parseArgs({
   },
 });
 if (values.project || values.resources) {
-  if (!values.project || !values.resources)
+  if (!values.project || !values.resources) {
     throw new Error("--project and --resources are used together");
+  }
   const plan = await readBuildPlan(resolve(values.project));
   await buildDeclaredComponent(plan, resolve(values.resources));
 } else {

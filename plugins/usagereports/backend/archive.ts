@@ -32,11 +32,12 @@ export class Archive {
     const { saved } = this.#db
       .prepare("SELECT count(*) AS saved FROM reports")
       .get()!;
-    if ((saved as bigint) >= LIMITS.maxReports)
+    if ((saved as bigint) >= LIMITS.maxReports) {
       throw new Refusal(
         "archive_capacity",
         "remove a saved report before capturing another",
       );
+    }
     this.#db
       .prepare("INSERT INTO reports(report) VALUES(?)")
       .run(this.#report.of(report));

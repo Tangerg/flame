@@ -124,7 +124,7 @@ function FoundInContents({
   t: Translate;
 }) {
   const { matches, error } = contents;
-  if (contents.query !== search)
+  if (contents.query !== search) {
     return (
       <RecordGroup variant="list">
         <RecordButton onClick={() => void contents.search(search)}>
@@ -135,6 +135,7 @@ function FoundInContents({
         </RecordButton>
       </RecordGroup>
     );
+  }
   return (
     <PanelSection title={t("contents")}>
       {error !== undefined ? (
@@ -185,7 +186,7 @@ export function MaterialList({
   onClear(): void;
   t: Translate;
 }) {
-  if (materials.length === 0)
+  if (materials.length === 0) {
     return (
       <EmptyState
         icon={Library}
@@ -194,6 +195,7 @@ export function MaterialList({
         action={addButton}
       />
     );
+  }
   const shown = materials.filter(({ displayTitle, source }) =>
     contains(`${displayTitle} ${source}`, search),
   );
@@ -214,7 +216,7 @@ export function MaterialList({
     </RecordGroup>
   );
   const found = contents.query === search ? contents.matches : undefined;
-  if (search && shown.length === 0 && found?.length === 0)
+  if (search && shown.length === 0 && found?.length === 0) {
     return (
       <NoMatch
         icon={Library}
@@ -223,6 +225,7 @@ export function MaterialList({
         t={t}
       />
     );
+  }
   return (
     <>
       {search && (

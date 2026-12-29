@@ -213,8 +213,9 @@ export function RecordPanel({
     const before = shown.current;
     shown.current = { id, row };
     if (opened) {
-      if (before?.id !== id || before?.row !== row)
+      if (before?.id !== id || before?.row !== row) {
         openedFrom(row && !("current" in row) ? row : region);
+      }
       // Whoever opened the panel with the record decides where the focus goes.
       if (before && before.id !== id) {
         const target = opened.initialFocus?.current;
@@ -231,11 +232,13 @@ export function RecordPanel({
     if (activeElement !== page && !region.contains(activeElement)) return;
     const from = before?.row;
     let place = from && "current" in from ? from.current : from;
-    if (!availableFocusTarget(place) && list.current)
+    if (!availableFocusTarget(place) && list.current) {
       place = recordRow(list.current, returning);
+    }
     if (!availableFocusTarget(place)) place = finalFocus() || region;
-    if (place === region && listPending)
+    if (place === region && listPending) {
       shown.current = { awaiting: returning, row: from };
+    }
     place.focus({ preventScroll: true });
     if (place !== region && region.contains(place)) reveal(place);
   }, [id, row, listPending]);
@@ -253,8 +256,9 @@ export function RecordPanel({
       onKeyDown={(event) => {
         onKeyDown?.(event);
         const reader = opened?.reader;
-        if (reader?.source.current)
+        if (reader?.source.current) {
           selectAllInReader(event, reader.source.current);
+        }
         if (
           !opened ||
           event.key !== "Escape" ||
@@ -262,13 +266,17 @@ export function RecordPanel({
           isImeKey(event.nativeEvent) ||
           // A dialog opened from here is not inside.
           !event.currentTarget.contains(event.target as Node)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat) return;
-        if (reader?.clearSelection) reader.clearSelection();
-        else if (!opened.backDisabled) opened.onBack();
+        if (reader?.clearSelection) {
+          reader.clearSelection();
+        } else if (!opened.backDisabled) {
+          opened.onBack();
+        }
       }}
       controls={
         opened ? (

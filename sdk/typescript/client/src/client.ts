@@ -81,8 +81,9 @@ export function observeNotifications<M extends WireNotificationName>(
       let params: WireNotificationParams[M];
       try {
         const violations = validateNotificationParams(kind, message.params);
-        if (violations.length > 0)
+        if (violations.length > 0) {
           throw new RpcProtocolError(`${kind} params`, violations, metadata?.requestId);
+        }
         const value = projectNotificationParams(kind, message.params);
         if (kind === STREAM_ERROR) {
           const { failure, reconnect } = value as WireNotificationParams[typeof STREAM_ERROR];
@@ -279,13 +280,14 @@ export function readMethodResult(
   }
   if (violations.length) throw new RpcProtocolError(`${method} result`, violations, requestId);
   const mismatch = acknowledge?.(result);
-  if (mismatch !== undefined)
+  if (mismatch !== undefined) {
     throw protocolViolation(
       `${method} result`,
       `${method}.result.${mismatch}`,
       "must match the request",
       requestId,
     );
+  }
   try {
     return delivery === "json"
       ? canonicalJSON(result)
@@ -309,8 +311,9 @@ function assertCallOptions<M extends WireMethodName>(
 ): void {
   const requiresIdempotency =
     wireMethodRequiresIdempotency(method) || isPluginDeliveryMethod(method);
-  if (callOptions.observe && !isWireStreamingMethodName(method))
+  if (callOptions.observe && !isWireStreamingMethodName(method)) {
     throw new TypeError("notification observation requires a streaming method");
+  }
   if (callOptions.idempotencyKey !== undefined && !requiresIdempotency) {
     throw new TypeError(`${method} does not accept an idempotency key`);
   }
@@ -367,7 +370,9 @@ export function createRpcClient(
     connectionFailure = failure;
     const outstanding = [...requests.values()];
     requests.clear();
-    for (const request of outstanding) endRequest(request, failure);
+    for (const request of outstanding) {
+      endRequest(request, failure);
+    }
   }
 
   const receiveLoop = (async () => {
@@ -397,11 +402,13 @@ export function createRpcClient(
             () => consumers.delete(delivered),
           );
         }
-        if (event.consumed) event.consumed(delivered ?? Promise.resolve());
-        else if (delivered)
+        if (event.consumed) {
+          event.consumed(delivered ?? Promise.resolve());
+        } else if (delivered) {
           void delivered.catch((cause: unknown) =>
             failConnection(new RpcConnectionError(errorMessage(cause))),
           );
+        }
       }
       failConnection(new RpcTransportError("transport stream ended"));
     } catch (err) {
@@ -473,16 +480,18 @@ export function createRpcClient(
       key === undefined ? undefined : waitMs === undefined ? { key } : { key, waitMs };
     if (command) {
       const violations = validateWire("CommandIn", command);
-      if (violations.length)
+      if (violations.length) {
         throw new TypeError(`Invalid command options: ${violations[0]?.detail}`);
+      }
     }
     const scope = negotiatedScope?.();
     if (
       scope !== undefined &&
       callOptions.idempotencyNamespace !== undefined &&
       scope !== callOptions.idempotencyNamespace
-    )
+    ) {
       throw new TypeError("Command belongs to a different runtime scope");
+    }
     const expectedScope = scope ?? callOptions.idempotencyNamespace;
     if (method !== "runtime.describe" && !scope && transport.needsDiscovery) {
       await request("runtime.describe", {}, { signal: callOptions.signal });
@@ -506,8 +515,11 @@ export function createRpcClient(
       };
       const onAbort = () => {
         const request = requests.get(id);
-        if (request?.state === "awaiting") rejectAwaiting(new RpcCancellationError(signal?.reason));
-        else requests.delete(id);
+        if (request?.state === "awaiting") {
+          rejectAwaiting(new RpcCancellationError(signal?.reason));
+        } else {
+          requests.delete(id);
+        }
       };
       requests.set(id, {
         state: "awaiting",
@@ -593,8 +605,9 @@ export function createRpcClient(
       } catch (error) {
         failures.push(error);
       }
-      for (const outcome of await Promise.allSettled(consumers))
+      for (const outcome of await Promise.allSettled(consumers)) {
         if (outcome.status === "rejected") failures.push(outcome.reason);
+      }
       failures.push(...observerFailures);
       if (failures.length === 1) throw failures[0];
       if (failures.length > 1) throw new AggregateError(failures, "rpc client shutdown failed");

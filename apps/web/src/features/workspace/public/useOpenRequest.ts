@@ -20,8 +20,11 @@ export function useOpenRequest() {
       origin?: HTMLElement,
     ) => {
       setReveal({ kind: "request", sessionId, itemId, childRunId });
-      if (childRunId) workspace.navigation.openSubagentRun(childRunId, origin);
-      else showTranscript(sessionId);
+      if (childRunId) {
+        workspace.navigation.openSubagentRun(childRunId, origin);
+      } else {
+        showTranscript(sessionId);
+      }
     };
   }, [workspace, setReveal, showTranscript]);
 }

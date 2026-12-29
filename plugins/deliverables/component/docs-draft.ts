@@ -40,16 +40,20 @@ const isLow = (code: number) => code >= 0xdc00 && code <= 0xdfff;
 function changedSpan(current: string, next: string) {
   const limit = Math.min(current.length, next.length);
   let prefix = 0;
-  while (prefix < limit && current[prefix] === next[prefix]) prefix++;
+  while (prefix < limit && current[prefix] === next[prefix]) {
+    prefix++;
+  }
   if (prefix > 0 && isHigh(current.charCodeAt(prefix - 1))) prefix--;
   let suffix = 0;
   while (
     suffix < limit - prefix &&
     current[current.length - 1 - suffix] === next[next.length - 1 - suffix]
-  )
+  ) {
     suffix++;
-  if (suffix > 0 && isLow(current.charCodeAt(current.length - suffix)))
+  }
+  if (suffix > 0 && isLow(current.charCodeAt(current.length - suffix))) {
     suffix--;
+  }
   return {
     start: prefix,
     end: current.length - suffix,
@@ -329,8 +333,9 @@ function reconcileText(
     .find((entry) => entry.id === operation.id);
   if (!run) return { operation, status: "missing" };
   if (run.text === operation.text) return { operation, status: "applied" };
-  if (run.text === operation.expect)
+  if (run.text === operation.expect) {
     return { operation, status: "clean", rebased: operation };
+  }
   return {
     operation,
     status: "conflict",
@@ -350,10 +355,12 @@ function reconcileBlock(
     operation.type === "setParagraphStyle" &&
     block.kind === "paragraph" &&
     styleOf(block.style) === operation.style
-  )
+  ) {
     return { operation, status: "applied" };
-  if (block.expect === expect)
+  }
+  if (block.expect === expect) {
     return { operation, status: "clean", rebased: operation };
+  }
   return {
     operation,
     status: "conflict",
@@ -371,10 +378,11 @@ export function reconcile(
 ): Reconciliation<DocOperation>[] {
   return operations.map((operation) => {
     if (operation.type === "replaceText") return reconcileText(head, operation);
-    if (operation.type === "insertParagraph")
+    if (operation.type === "insertParagraph") {
       return operation.after === undefined
         ? { operation, status: "clean", rebased: operation }
         : reconcileBlock(head, operation, operation.after, operation.expect!);
+    }
     return reconcileBlock(head, operation, operation.id, operation.expect);
   });
 }

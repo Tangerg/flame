@@ -73,13 +73,14 @@ function ConnectionNotice({
   });
 
   const authorizationUrl = signIn?.read.data?.authorizationUrl;
-  if (isSigningIn && isWebAddress(authorizationUrl))
+  if (isSigningIn && isWebAddress(authorizationUrl)) {
     return (
       <Notice action={{ label: t("mcp.signIn.open"), href: authorizationUrl }}>
         {t("mcp.signIn.continue")}
       </Notice>
     );
-  if (isSigningIn && signIn?.read.phase === "failed")
+  }
+  if (isSigningIn && signIn?.read.phase === "failed") {
     return (
       <ReadFailure
         read={signIn.read}
@@ -89,8 +90,10 @@ function ConnectionNotice({
         }
       />
     );
-  if (settings.unanswered(server.name) || (!isSigningIn && !problem))
+  }
+  if (settings.unanswered(server.name) || (!isSigningIn && !problem)) {
     return null;
+  }
 
   const target = directoryTarget(server);
   const authorize = isSigningIn || problem?.recovery === "reauthorize";

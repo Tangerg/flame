@@ -20,14 +20,21 @@ function install(
   schema: readonly string[],
 ): void {
   const empty = definitions(connection) === "[]";
-  if (empty) for (const statement of schema) connection.exec(statement);
+  if (empty) {
+    for (const statement of schema) {
+      connection.exec(statement);
+    }
+  }
   using model = new DatabaseSync(":memory:");
-  for (const statement of schema) model.exec(statement);
-  if (definitions(connection) !== definitions(model))
+  for (const statement of schema) {
+    model.exec(statement);
+  }
+  if (definitions(connection) !== definitions(model)) {
     throw new Refusal(
       "schema_changed",
       `${path} was created with another schema; use a new file`,
     );
+  }
 }
 
 /**
@@ -63,8 +70,9 @@ export class Database {
         ...pragmas,
         "locking_mode=EXCLUSIVE",
         "synchronous=FULL",
-      ])
+      ]) {
         connection.exec(`PRAGMA ${pragma}`);
+      }
       database.transaction(() => install(connection, path, schema));
       return database;
     } catch (cause) {

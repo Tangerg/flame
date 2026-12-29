@@ -55,8 +55,9 @@ function readJsonChanges(
     if (!(error instanceof SyntaxError)) throw error;
     return { error: t("plugins.configuration.jsonObject") };
   }
-  if (value === null || typeof value !== "object" || Array.isArray(value))
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return { error: t("plugins.configuration.jsonObject") };
+  }
 
   const invalidField = (field: string, reason = t("plugins.configuration.declaredField")) => ({
     error: t("plugins.configuration.jsonField", { field, reason }),

@@ -35,8 +35,9 @@ export function checkArtifactPath(path) {
     isAbsolute(path) ||
     path.includes("\\") ||
     path.split("/").some((part) => !part || part === "." || part === "..")
-  )
+  ) {
     throw new Error(`invalid artifact path: ${path}`);
+  }
 }
 
 function moduleFiles(graph, source) {
@@ -53,14 +54,17 @@ function staticClosure(graph, roots) {
     const file = graph.files[path];
     if (!file) throw new Error(`missing artifact: ${path}`);
     js.add(path);
-    for (const dependency of file.imports ?? [])
+    for (const dependency of file.imports ?? []) {
       visit(graph.document.imports[dependency] ?? dependency);
+    }
     for (const stylesheet of file.css ?? []) {
       if (!graph.files[stylesheet]) throw new Error(`missing stylesheet: ${stylesheet}`);
       css.add(stylesheet);
     }
   };
-  for (const path of roots) visit(path);
+  for (const path of roots) {
+    visit(path);
+  }
   return { js, css };
 }
 
@@ -73,27 +77,33 @@ export function analyzeArtifactGraph(graph) {
     ...document.scripts.map((script) => script.path),
     ...document.modulepreloads,
   ]);
-  for (const path of document.stylesheets) bootstrap.css.add(path);
+  for (const path of document.stylesheets) {
+    bootstrap.css.add(path);
+  }
   const bootstrapModules = new Set(
     [...bootstrap.js].flatMap((path) => graph.files[path].modules ?? []),
   );
   for (const path of bootstrap.js) {
     const file = graph.files[path];
     for (const source of file.modules ?? []) {
-      if (!Object.hasOwn(file.modulePackages ?? {}, source))
+      if (!Object.hasOwn(file.modulePackages ?? {}, source)) {
         errors.push(`bootstrap module has no package identity: ${source}`);
+      }
       const name = file.modulePackages?.[source];
-      if (BOOTSTRAP_FORBIDDEN.has(name) && source !== graph.browserPolicy)
+      if (BOOTSTRAP_FORBIDDEN.has(name) && source !== graph.browserPolicy) {
         errors.push(`bootstrap-only graph contains ${name} source ${source} in ${path}`);
+      }
     }
   }
   for (const entry of starts) {
-    if (!bootstrapModules.has(entry.importer))
+    if (!bootstrapModules.has(entry.importer)) {
       errors.push(`startup importer is outside the bootstrap graph: ${entry.importer}`);
-    if (bootstrapModules.has(entry.source))
+    }
+    if (bootstrapModules.has(entry.source)) {
       errors.push(
         `the immediate main source is already in the bootstrap-only graph: ${entry.source}`,
       );
+    }
   }
   const immediate = starts.flatMap((entry) => {
     const files = moduleFiles(graph, entry.source);
@@ -101,8 +111,12 @@ export function analyzeArtifactGraph(graph) {
     return files;
   });
   const startup = staticClosure(graph, [...bootstrap.js, ...immediate]);
-  for (const script of document.scripts) startup.js.add(script.path);
-  for (const path of document.stylesheets) startup.css.add(path);
+  for (const script of document.scripts) {
+    startup.js.add(script.path);
+  }
+  for (const path of document.stylesheets) {
+    startup.css.add(path);
+  }
   const startupModules = new Set(
     [...startup.js]
       .flatMap((path) => [graph.files[path]?.facade, ...(graph.files[path]?.modules ?? [])])
@@ -125,16 +139,20 @@ export function analyzeArtifactGraph(graph) {
     );
     const roots = new Set();
     for (const entry of declarations) {
-      if (!moduleFiles(graph, entry.importer).length)
+      if (!moduleFiles(graph, entry.importer).length) {
         errors.push(`${policy.label}: declaring source was not emitted: ${entry.importer}`);
+      }
       if (policy.kind === "module") {
         const files = moduleFiles(graph, entry.source);
         if (!files.length) errors.push(`${policy.label}: no chunk found for ${entry.source}`);
-        if (startupModules.has(entry.source) || files.some((path) => requested.has(path)))
+        if (startupModules.has(entry.source) || files.some((path) => requested.has(path))) {
           errors.push(
             `${policy.label}: declared source is on the startup or HTML request path: ${entry.source}`,
           );
-        for (const path of files) roots.add(path);
+        }
+        for (const path of files) {
+          roots.add(path);
+        }
       } else {
         if (!graph.cssContains) errors.push(`${policy.label}: CSS inclusion provenance is missing`);
         const visitedCss = new Set();
@@ -147,23 +165,27 @@ export function analyzeArtifactGraph(graph) {
             return;
           }
           for (const importer of sourceImporters) {
-            if (startupModules.has(importer))
+            if (startupModules.has(importer)) {
               errors.push(`${policy.label}: CSS source ${source} has startup importer ${importer}`);
+            }
             if (Object.hasOwn(graph.cssImporters, importer)) inspectCss(importer);
           }
-          for (const [owner, dependencies] of Object.entries(graph.cssContains ?? {}))
+          for (const [owner, dependencies] of Object.entries(graph.cssContains ?? {})) {
             if (dependencies.includes(source)) inspectCss(owner);
+          }
         };
         inspectCss(entry.source);
         const importers = moduleFiles(graph, entry.importer);
         const stylesheets = importers.flatMap((path) => graph.files[path].css ?? []);
-        if (!stylesheets.length)
+        if (!stylesheets.length) {
           errors.push(`${policy.label}: no emitted CSS mapping for ${entry.source}`);
+        }
         for (const path of stylesheets) {
-          if (requested.has(path))
+          if (requested.has(path)) {
             errors.push(
               `${policy.label}: index.html references or startup imports ${path} — it must stay lazy`,
             );
+          }
           roots.add(path);
         }
       }
@@ -207,16 +229,19 @@ export function readArtifactGraph(directory) {
   for (const [path, file] of Object.entries(graph.files)) {
     checkArtifactPath(path);
     if (file.path !== path) throw new Error(`artifact identity disagrees with its path: ${path}`);
-    for (const key of ["imports", "dynamicImports", "css", "assets"])
+    for (const key of ["imports", "dynamicImports", "css", "assets"]) {
       for (const dependency of file[key] ?? []) {
         checkArtifactPath(dependency);
-        if (!Object.hasOwn(graph.files, dependency))
+        if (!Object.hasOwn(graph.files, dependency)) {
           throw new Error(`missing emitted dependency: ${dependency}`);
+        }
       }
+    }
     const absolute = resolve(directory, path);
     const bytes = readFileSync(absolute);
-    if (bytes.length !== file.bytes || artifactDigest(bytes) !== file.sha256)
+    if (bytes.length !== file.bytes || artifactDigest(bytes) !== file.sha256) {
       throw new Error(`artifact graph is stale: ${path}`);
+    }
   }
   return graph;
 }

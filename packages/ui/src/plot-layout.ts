@@ -37,7 +37,7 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /** A label's graphemes and their estimated widths in ems, before anything is laid out. */
 export function* measureLabel(label: string) {
-  for (const { segment, index } of graphemes.segment(label))
+  for (const { segment, index } of graphemes.segment(label)) {
     yield {
       end: index + segment.length,
       width: /[^\x00-\xff]/u.test(segment)
@@ -48,11 +48,14 @@ export function* measureLabel(label: string) {
             ? 0.32
             : 0.62,
     };
+  }
 }
 
 function labelWidth(label: string) {
   let total = 0;
-  for (const { width } of measureLabel(label)) total += width;
+  for (const { width } of measureLabel(label)) {
+    total += width;
+  }
   return total;
 }
 
@@ -91,8 +94,9 @@ function numericTicks(
 /** The distance between the closest two of the ascending `values`. */
 function closest(values: readonly number[]) {
   let distance = Infinity;
-  for (let i = 1; i < values.length; i++)
+  for (let i = 1; i < values.length; i++) {
     distance = Math.min(distance, values[i]! - values[i - 1]!);
+  }
   return distance;
 }
 
@@ -174,10 +178,11 @@ export function plotLayout(
   if (zero) values.push(0);
   if (threshold) values.push(threshold.value);
   if (band) values.push(band.from, band.to);
-  for (const row of rows)
+  for (const row of rows) {
     for (const v of row.values) {
       if (v) values.push(v.value, v.end ?? v.value);
     }
+  }
   let min = Math.min(...values);
   let max = Math.max(...values);
   if (min === max) {
@@ -244,7 +249,9 @@ export function plotLayout(
     labels.push({ at: x(first), label: rows[0]!.label });
   } else if (axis === "time") {
     labels.push(...timeTicks(x, positions, count, font, locale));
-  } else labels.push(...numericTicks(x, count, locale));
+  } else {
+    labels.push(...numericTicks(x, count, locale));
+  }
   return {
     width,
     height,

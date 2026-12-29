@@ -23,18 +23,31 @@ function createViewedFiles() {
     ) {
       const previous = sessions.get(scope);
       const files = new Map(previous?.[mode]);
-      if (version) files.set(path, version);
-      else files.delete(path);
+      if (version) {
+        files.set(path, version);
+      } else {
+        files.delete(path);
+      }
       const next = { ...previous };
-      if (files.size) next[mode] = files;
-      else delete next[mode];
-      if (Object.keys(next).length) sessions.set(scope, next);
-      else sessions.delete(scope);
-      for (const listener of listeners) listener();
+      if (files.size) {
+        next[mode] = files;
+      } else {
+        delete next[mode];
+      }
+      if (Object.keys(next).length) {
+        sessions.set(scope, next);
+      } else {
+        sessions.delete(scope);
+      }
+      for (const listener of listeners) {
+        listener();
+      }
     },
     clear() {
       sessions.clear();
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
       listeners.clear();
     },
   };

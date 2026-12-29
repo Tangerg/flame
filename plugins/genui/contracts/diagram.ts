@@ -176,8 +176,9 @@ export function* drawingMembers(
 ): Generator<{ shape: ShapeDefinition; keyedParent: boolean }> {
   for (const shape of shapes) {
     yield { shape, keyedParent };
-    if (shape.kind === "group")
+    if (shape.kind === "group") {
       yield* drawingMembers(shape.shapes, shape.key !== undefined);
+    }
     if (shape.kind === "repeat") yield* drawingMembers(shape.shapes, true);
   }
 }

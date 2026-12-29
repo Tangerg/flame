@@ -139,10 +139,11 @@ export const controls = {
     const model = context.dataContext.dataModel;
     useLayoutEffect(() => {
       if (!failure) return;
-      if (failure !== "failed")
+      if (failure !== "failed") {
         return effect(() => {
           if (!hasUnfinishedEdit(model, failure.list)) setFailure(undefined);
         });
+      }
       const subscription = model.subscribe("/", () => setFailure(undefined));
       return () => subscription.unsubscribe();
     }, [failure, model]);
@@ -159,8 +160,9 @@ export const controls = {
         if (
           error.code !== "EXPRESSION_ERROR" &&
           error.code !== "EXECUTION_ERROR"
-        )
+        ) {
           return;
+        }
         const list = error.details?.unfinishedList;
         setFailure(typeof list === "string" ? { list } : "failed");
       });
@@ -214,8 +216,9 @@ export const controls = {
         )}
       </>
     );
-    if (!external && !context.componentModel.properties["@checks"])
+    if (!external && !context.componentModel.properties["@checks"]) {
       return button;
+    }
     return (
       <RecordGroup
         style={{ ...placement, flexGrow: props.weight, justifyItems: "start" }}

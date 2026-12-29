@@ -65,8 +65,9 @@ export function mergeSuggestion(
 export function parseEntry(text: string): CellValue {
   if (text === "") return blank;
   if (text.startsWith("'")) return { type: "string", value: text.slice(1) };
-  if (text.startsWith("=") && text.length > 1)
+  if (text.startsWith("=") && text.length > 1) {
     return { type: "formula", value: text };
+  }
   if (/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u.test(text)) {
     try {
       return { type: "number", value: projectNumber(parseJSON(text)) };
@@ -74,8 +75,9 @@ export function parseEntry(text: string): CellValue {
       if (!(error instanceof RangeError)) throw error;
     }
   }
-  if (/^(?:true|false)$/iu.test(text))
+  if (/^(?:true|false)$/iu.test(text)) {
     return { type: "boolean", value: text.toLowerCase() === "true" };
+  }
   return { type: "string", value: text };
 }
 
@@ -103,14 +105,17 @@ export function reconcile(
 ): Reconciliation<CellOperation>[] {
   return operations.map((operation): Reconciliation<CellOperation> => {
     const { sheet } = splitCellId(operation.id);
-    if (!head.sheets.some((entry) => entry.id === sheet))
+    if (!head.sheets.some((entry) => entry.id === sheet)) {
       return { operation, status: "missing" };
+    }
     const current = cellOf(head, operation.id);
     const expect = current?.expect ?? "";
-    if (same(current ? current.input : blank, operation.value))
+    if (same(current ? current.input : blank, operation.value)) {
       return { operation, status: "applied" };
-    if (expect === operation.expect)
+    }
+    if (expect === operation.expect) {
       return { operation, status: "clean", rebased: operation };
+    }
     return {
       operation,
       status: "conflict",

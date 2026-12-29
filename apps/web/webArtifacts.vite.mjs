@@ -17,8 +17,9 @@ const isPrivate = (name) => name.split("/").some((part) => part.startsWith("."))
 const within = (root, name) => {
   const target = resolve(root, name);
   const path = relative(root, target);
-  if (path === ".." || path.startsWith(`..${sep}`))
+  if (path === ".." || path.startsWith(`..${sep}`)) {
     throw new Error("web artifact escapes its root");
+  }
   return target;
 };
 
@@ -136,8 +137,9 @@ export function webArtifacts() {
           const file = artifacts[name];
           if (!file.document) return next();
           const bytes = await readFile(within(root, name));
-          if (digest(bytes) !== file.sha256)
+          if (digest(bytes) !== file.sha256) {
             throw new Error("web document differs from its artifact policy");
+          }
           const rendered = documentResponse(
             manifest,
             bytes.toString("utf8"),
@@ -163,20 +165,23 @@ export function webArtifacts() {
             typeof file.preliminaryFileName === "string" &&
             /!~\{[A-Za-z0-9_$]{1,17}\}~/.test(file.preliminaryFileName) &&
             file.preliminaryFileName !== file.fileName
-          )
+          ) {
             fingerprint = "bundler";
+          }
           if (addressed.has(file.fileName)) {
-            if (addressed.get(file.fileName) !== sha256)
+            if (addressed.get(file.fileName) !== sha256) {
               throw new Error(
                 `content-addressed web asset was changed after naming: ${file.fileName} (named ${addressed.get(file.fileName)}, final ${sha256})`,
               );
+            }
             fingerprint = "sha256";
           }
           artifacts[file.fileName] = artifactIdentity(file.fileName, bytes, sha256, fingerprint);
         }
         for await (const { fileName, source } of publicAssets(config.publicDir)) {
-          if (Object.hasOwn(artifacts, fileName))
+          if (Object.hasOwn(artifacts, fileName)) {
             throw new Error(`public web asset conflicts with a bundled artifact: ${fileName}`);
+          }
           this.emitFile({ type: "asset", fileName, source });
           artifacts[fileName] = artifactIdentity(fileName, source, digest(source));
         }

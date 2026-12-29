@@ -104,7 +104,7 @@ export function InlineToolResult({
 function ownResult(tool: ToolCall, t: Translate, root?: string): ReactNode {
   const name = builtinToolName(tool);
   const changes = toolFileChanges(tool);
-  if (changes.length > 0 && (name === "apply_patch" || changes.some((file) => file.patch)))
+  if (changes.length > 0 && (name === "apply_patch" || changes.some((file) => file.patch))) {
     return (
       <PatchPreview
         omitSingleHeading
@@ -117,13 +117,15 @@ function ownResult(tool: ToolCall, t: Translate, root?: string): ReactNode {
         }))}
       />
     );
+  }
   if (name === "delegate_task") {
     const text = tool.status === "ok" ? tool.result : toolArguments(tool)?.instructions;
     return typeof text === "string" && text ? <ToolReply text={text} /> : undefined;
   }
   if (tool.status !== "ok" || !tool.result) return undefined;
-  if (name === "read" && tool.lines && !tool.readWithoutLines)
+  if (name === "read" && tool.lines && !tool.readWithoutLines) {
     return <ToolReadLines path={tool.fn} source={tool.result} start={tool.range?.start ?? 1} />;
+  }
   const found = tool.resultShape === "search" ? searchToolResult(tool.result) : undefined;
   return (
     found && <ToolMatches label={tool.fn} pattern={toolArguments(tool)?.pattern} result={found} />

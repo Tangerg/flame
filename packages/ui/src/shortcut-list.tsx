@@ -361,8 +361,9 @@ export function ShortcutList({
       !shown.some(({ items }) =>
         items.some((item) => item.editable && item.id === editing.commandId),
       ))
-  )
+  ) {
     setEditing(null);
+  }
   return (
     <SearchList
       className={stylex.props(styles.rows).className}

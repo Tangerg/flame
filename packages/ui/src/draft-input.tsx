@@ -70,8 +70,9 @@ export function DraftInput({
           event.key !== "Enter" ||
           event.shiftKey ||
           isImeKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         if (!props.readOnly && !event.repeat) onSend();
       }}

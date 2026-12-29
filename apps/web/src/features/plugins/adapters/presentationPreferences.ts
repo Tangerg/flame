@@ -28,7 +28,9 @@ export function createPresentationPreferences(useStoreNamespace: () => string | 
 
   function invalidate() {
     snapshot = undefined;
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   }
 
   function storageChanged(event: StorageEvent) {
@@ -68,8 +70,11 @@ export function createPresentationPreferences(useStoreNamespace: () => string | 
     function choose(target: string, id: string | null) {
       if (namespace === null) return;
       const key = preferenceKey(namespace, kind, target);
-      if (id === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, id);
+      if (id === null) {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, id);
+      }
       // Storage events notify only the other documents.
       invalidate();
     }

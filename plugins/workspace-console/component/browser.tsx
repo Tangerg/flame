@@ -34,8 +34,9 @@ import { useWebKit } from "./webkit";
 export function BrowserView(props: PluginComponentProps) {
   const { context, locale } = props;
   const t = useTranslator(catalogs, locale);
-  if (!context.sessionId || !context.workspace)
+  if (!context.sessionId || !context.workspace) {
     return <EmptyState icon={Globe} title={t("choose")} />;
+  }
   return (
     <BrowserPane
       key={JSON.stringify([
@@ -99,12 +100,13 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           : undefined,
       );
     }
-    if (state.screenshot)
+    if (state.screenshot) {
       show({
         kind: "screenshot",
         title: state.title,
         image: state.screenshot,
       });
+    }
   });
   const { preview, run } = native;
 
@@ -123,8 +125,9 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           message.document !== frame?.document &&
           message.url &&
           message.url !== "about:blank"
-        )
+        ) {
           settleAddress(true);
+        }
         setFrame(message);
       }
       if (
@@ -132,9 +135,10 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
         (message.code === "navigation_failed" ||
           message.code === "navigation_timeout" ||
           message.code === "input_denied")
-      )
+      ) {
         settleAddress(false);
-      if (message.type === "snapshot")
+      }
+      if (message.type === "snapshot") {
         show(
           message.data
             ? {
@@ -150,6 +154,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               }
             : undefined,
         );
+      }
     },
     t,
   );
@@ -161,13 +166,19 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const engine = preview ? "WebKit" : "Chrome";
   const [stoppedEngine, setStoppedEngine] = useState<Engine>();
   function dismissError() {
-    if (native.error) native.clearError();
-    else dismissChromeError();
+    if (native.error) {
+      native.clearError();
+    } else {
+      dismissChromeError();
+    }
   }
   function history(action: "back" | "forward" | "reload") {
     setEntry(undefined);
-    if (preview) run(() => preview.perform(action));
-    else send({ type: action });
+    if (preview) {
+      run(() => preview.perform(action));
+    } else {
+      send({ type: action });
+    }
   }
   useEffect(() => {
     if (!ready) {
@@ -178,8 +189,11 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   function stop() {
     setStopping(false);
     setStoppedEngine(engine);
-    if (preview) native.close();
-    else close();
+    if (preview) {
+      native.close();
+    } else {
+      close();
+    }
     setEntry(undefined);
     setFrame(undefined);
     setSnapshot(undefined);
@@ -249,7 +263,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     if (!preview && !send({ type: "navigate", url: entry.value })) return;
     const request: AddressEntry = { ...entry, kind: "submitted" };
     setEntry(request);
-    if (preview)
+    if (preview) {
       run(
         () => preview.perform("navigate", entry.value),
         () =>
@@ -257,6 +271,7 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
             current === request ? { ...entry, kind: "editing" } : current,
           ),
       );
+    }
   }, [entry, preview, ready, run, send, visible]);
 
   const unreachable = chromeReady && frame?.unreachable;
@@ -301,19 +316,24 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
           : undefined
       }
       onSelection={() => {
-        if (preview) run(() => preview.perform("selection"));
-        else if (frame) send({ type: "selection", document: frame.document });
+        if (preview) {
+          run(() => preview.perform("selection"));
+        } else if (frame) {
+          send({ type: "selection", document: frame.document });
+        }
       }}
       onScreenshot={
         context.composer?.addImage &&
         (() => {
-          if (preview) run(() => preview.perform("screenshot"));
-          else if (frame)
+          if (preview) {
+            run(() => preview.perform("screenshot"));
+          } else if (frame) {
             show({
               kind: "screenshot",
               title: frame.title,
               image: frame.data,
             });
+          }
         })
       }
       t={t}

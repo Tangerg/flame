@@ -67,8 +67,9 @@ export function Composer({
     const list = new Intl.ListFormat(locale);
     const names = (items: File[]) => list.format(items.map((file) => file.name));
     const details: string[] = [];
-    if (otherFiles.length > 0)
+    if (otherFiles.length > 0) {
       details.push(t("composer.drop.unsupportedType", { files: names(otherFiles) }));
+    }
     if (images.length > 0) {
       details.push(
         t(acceptsImages ? "composer.drop.reading" : "composer.drop.unsupportedModel", {

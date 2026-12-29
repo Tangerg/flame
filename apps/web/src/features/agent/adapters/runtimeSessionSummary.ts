@@ -63,8 +63,9 @@ async function failedChildren(client: FlameClient, card: SessionCard, signal?: A
       !child.finishedAt ||
       !child.outcome ||
       !child.rootRunId
-    )
+    ) {
       continue;
+    }
     const type = child.outcome.kind;
     if (type !== "failed" && type !== "timedOut" && type !== "lost") continue;
     if (compareRuntimeInstants(child.finishedAt, createdAt) < 0) continue;

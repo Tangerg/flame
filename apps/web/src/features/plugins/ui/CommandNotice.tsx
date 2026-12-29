@@ -17,7 +17,7 @@ export function CommandNotice({
   remedy?: NoticeAction;
 }) {
   const t = useT();
-  if (command?.phase === "refused")
+  if (command?.phase === "refused") {
     return (
       <Notice status="danger" title={title} action={remedy}>
         {isErrorType(command.error, "version_conflict")
@@ -25,6 +25,7 @@ export function CommandNotice({
           : failureText(command.error, t("common.failed"))}
       </Notice>
     );
+  }
   if (command?.phase !== "unanswered") return null;
   return (
     <Notice

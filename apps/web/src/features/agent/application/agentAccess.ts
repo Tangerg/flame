@@ -54,8 +54,9 @@ export function createAgentAccess(dependencies: AgentDependencies) {
         signal,
         async (reading) => (await dependencies.runtime.loadSessionSummary(id, reading)) !== null,
       );
-      if (opened === "opened" && options?.refreshHistory && !signal.aborted)
+      if (opened === "opened" && options?.refreshHistory && !signal.aborted) {
         await synchronizeRewrittenSessionView(dependencies, id);
+      }
       return opened;
     },
     getAgentSessionLifecycleSnapshot: dependencies.state.getLifecycleSnapshot.bind(
@@ -87,8 +88,9 @@ export function createAgentAccess(dependencies: AgentDependencies) {
           const { restoredHistoryId, ...result } = await owner.run(original.recover);
           owner.assertCurrent();
           if (result.forkedId) {
-            if (dependencies.state.getActiveSessionId() === sessionId)
+            if (dependencies.state.getActiveSessionId() === sessionId) {
               dependencies.state.selectSession(result.forkedId);
+            }
           } else {
             void refreshAfterRollback(dependencies, owner, sessionId, restoredHistoryId);
           }

@@ -192,9 +192,10 @@ function Toggle({
   if (!ask) throw new Error("ToolStrip.Toggle needs a ToolStrip");
   const canAsk = !!confirm && !pressed && !disabled;
   useLayoutEffect(() => {
-    if (canAsk)
+    if (canAsk) {
       return () =>
         ask((current) => (current?.trigger === trigger ? null : current));
+    }
   }, [canAsk, ask]);
   const text = pressed && pressedLabel ? pressedLabel : label;
   return (
@@ -207,9 +208,11 @@ function Toggle({
       aria-pressed={pressed}
       aria-haspopup={confirm && !pressed ? "dialog" : undefined}
       onClick={() => {
-        if (canAsk && confirm)
+        if (canAsk && confirm) {
           ask({ label, confirm, trigger, enable: () => onPressedChange(true) });
-        else onPressedChange(!pressed);
+        } else {
+          onPressedChange(!pressed);
+        }
       }}
     />
   );

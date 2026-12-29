@@ -212,7 +212,7 @@ function CheckRow({ check, t }: { check: Check; t: Translate }) {
       {word}
     </RecordMeta>
   );
-  if (!local?.output)
+  if (!local?.output) {
     return (
       <ListRow>
         <RecordHeading
@@ -222,6 +222,7 @@ function CheckRow({ check, t }: { check: Check; t: Translate }) {
         />
       </ListRow>
     );
+  }
   return (
     <ListRow>
       <Disclosure

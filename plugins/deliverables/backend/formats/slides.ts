@@ -42,12 +42,14 @@ export function slideList(archive: OfficePackage) {
       node.local !== "sldId" ||
       relation?.type !== "slide" ||
       !relation.target
-    )
+    ) {
       throw new Error("invalid presentation slide relationship");
+    }
     return { node, id: relation.target, relation: relation.id };
   });
-  if (new Set(slides.map((slide) => slide.id)).size !== slides.length)
+  if (new Set(slides.map((slide) => slide.id)).size !== slides.length) {
     throw new Error("presentation contains duplicate slide references");
+  }
   return { document, list, slides };
 }
 
@@ -73,8 +75,9 @@ export function shapeTree(document: XmlDocument): XmlNode {
 
 function nonVisual(node: XmlNode): XmlNode | undefined {
   for (const entry of node.children) {
-    if (entry.uri === namespaces.presentation && entry.local === "cNvPr")
+    if (entry.uri === namespaces.presentation && entry.local === "cNvPr") {
       return entry;
+    }
     const found = nonVisual(entry);
     if (found) return found;
   }
@@ -91,8 +94,9 @@ function slideElements(part: string, document: XmlDocument): SlideElement[] {
     if (
       node.uri === namespaces.presentation &&
       ["nvGrpSpPr", "grpSpPr", "extLst"].includes(node.local)
-    )
+    ) {
       return [];
+    }
     const identity = nonVisual(node);
     if (!identity || !/^[0-9]+$/u.test(identity.attributes.id ?? "")) return [];
     return [
@@ -111,20 +115,22 @@ export function resolveElement(archive: OfficePackage, id: string) {
   if (
     separator < 0 ||
     !slideList(archive).slides.some((slide) => slide.id === part)
-  )
+  ) {
     throw new Error(
       "slide element identifier does not belong to this presentation",
     );
+  }
   const document = archive.xml(part);
   const matches = slideElements(part, document).filter(
     (element) => element.id === id,
   );
-  if (matches.length !== 1)
+  if (matches.length !== 1) {
     throw new Error(
       matches.length
         ? "slide element identifier is ambiguous in this revision"
         : "slide element does not exist in this revision",
     );
+  }
   return { part, document, element: matches[0]! };
 }
 
@@ -145,8 +151,9 @@ export function propertiesNode(node: XmlNode): XmlNode | undefined {
 }
 
 export function transformNode(node: XmlNode): XmlNode | undefined {
-  if (node.local === "graphicFrame")
+  if (node.local === "graphicFrame") {
     return child(node, namespaces.presentation, "xfrm");
+  }
   return child(propertiesNode(node), namespaces.drawing, "xfrm");
 }
 
@@ -264,8 +271,9 @@ export function chartPart(
   const relation = relations(archive, slidePart).find(
     (entry) => entry.id === id,
   );
-  if (relation?.type !== "chart" || !relation.target)
+  if (relation?.type !== "chart" || !relation.target) {
     throw new Error("slide chart relationship is invalid");
+  }
   return relation.target;
 }
 
@@ -286,8 +294,9 @@ function elementKind(node: XmlNode, hasText: boolean): ElementView["kind"] {
         "graphicData",
       )?.attributes.uri;
       if (uri === namespaces.chart) return "chart";
-      if (uri === "http://schemas.openxmlformats.org/drawingml/2006/table")
+      if (uri === "http://schemas.openxmlformats.org/drawingml/2006/table") {
         return "table";
+      }
       return "other";
     }
     default:
@@ -321,15 +330,15 @@ function notes(archive: OfficePackage, slidePart: string) {
 /** Layouts are reached through the masters the presentation lists. */
 export function slideLayouts(archive: OfficePackage) {
   const layouts = new Map<string, string>();
-  for (const master of relations(archive, MAIN_PARTS.pptx))
-    if (master.type === "slideMaster" && master.target)
-      for (const layout of relations(archive, master.target))
+  for (const master of relations(archive, MAIN_PARTS.pptx)) {
+    if (master.type === "slideMaster" && master.target) {
+      for (const layout of relations(archive, master.target)) {
         if (
           layout.type === "slideLayout" &&
           layout.target &&
           archive.parts.has(layout.target) &&
           !layouts.has(layout.target)
-        )
+        ) {
           layouts.set(
             layout.target,
             child(
@@ -338,6 +347,10 @@ export function slideLayouts(archive: OfficePackage) {
               "cSld",
             )?.attributes.name ?? "",
           );
+        }
+      }
+    }
+  }
   return [...layouts].map(([id, name]) => ({ id, name }));
 }
 
@@ -355,15 +368,16 @@ export function slideLayout(archive: OfficePackage): SlideLayout {
         const placed = elementFrame(archive, slide.id, node);
         const rotation = transformNode(node)?.attributes.rot;
         const part = chartPart(archive, slide.id, node);
-        if (part && isSlideChartPart(part))
+        if (part && isSlideChartPart(part)) {
           text.push(
             ...textNodes(archive, part).nodes.map((run, index) => ({
               id: textRunId(part, index),
               text: run.text,
             })),
           );
+        }
         let chart: ElementView["chart"];
-        if (part)
+        if (part) {
           try {
             const model = readChart(archive, part);
             chart = {
@@ -375,6 +389,7 @@ export function slideLayout(archive: OfficePackage): SlideLayout {
           } catch {
             // Unsupported chart structures stay visible but expose no editable data.
           }
+        }
         return {
           id,
           kind: elementKind(node, text.length > 0),
@@ -413,12 +428,15 @@ export function relativeTarget(source: string, target: string): string {
   const from = source.split("/").slice(0, -1);
   const to = target.split("/");
   let shared = 0;
-  while (shared < from.length && from[shared] === to[shared]) shared++;
+  while (shared < from.length && from[shared] === to[shared]) {
+    shared++;
+  }
   const result = [
     ...from.slice(shared).map(() => ".."),
     ...to.slice(shared),
   ].join("/");
-  if (relationshipTarget(source, result) !== target)
+  if (relationshipTarget(source, result) !== target) {
     throw new Error("package relationship target cannot be expressed");
+  }
   return result;
 }

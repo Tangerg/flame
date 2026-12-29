@@ -77,8 +77,9 @@ function readUsage(
   { signal, invocation }: CallContext,
   period: Period,
 ): Promise<Report["summary"]> {
-  if (!runtime)
+  if (!runtime) {
     throw new Error("usage reports: Runtime accounting is unavailable");
+  }
   const until = new Date();
   const from = new Date(until.getTime() - DAYS[period] * 86_400_000);
   return runtime["usage.report"]!(

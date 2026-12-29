@@ -43,8 +43,9 @@ export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | u
     };
     if (installation.realization === "unavailable") return { kind: "unverified", ...source };
     if (!entry) return { kind: "removed", ...source };
-    if (!installation.enabled)
+    if (!installation.enabled) {
       return { kind: "disabled", ...source, installationId: installation.id };
+    }
     return { kind: "failed", ...source };
   };
 }

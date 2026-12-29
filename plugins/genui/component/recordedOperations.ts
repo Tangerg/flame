@@ -24,15 +24,18 @@ export async function recordedOperations(
       body.tool.origin !== "plugin" ||
       body.tool.installationId !== context.component.installationId ||
       body.tool.name !== OPERATIONS_TOOL
-    )
+    ) {
       continue;
+    }
     const details = await toolDetails(context, body, signal);
-    if (!isJSONObject(details) || !Object.hasOwn(details, "operation"))
+    if (!isJSONObject(details) || !Object.hasOwn(details, "operation")) {
       continue;
+    }
     const operation = operationRecord.parse(details.operation);
     if (!ids.has(operation.id)) continue;
-    if (found.has(operation.id))
+    if (found.has(operation.id)) {
       throw new Error("genui: ambiguous action reference");
+    }
     found.set(operation.id, operation);
   }
   if (found.size !== ids.size) return;

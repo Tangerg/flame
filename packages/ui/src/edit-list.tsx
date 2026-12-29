@@ -99,7 +99,7 @@ export function EditList<Target>({
       },
     };
   });
-  if (selection)
+  if (selection) {
     return (
       <ChoiceList
         multiple
@@ -108,13 +108,14 @@ export function EditList<Target>({
         {...selection}
       />
     );
+  }
   return (
     <>
       <RecordGroup variant="list" aria-label={label}>
         {entries.map(({ item, option }) => {
           const { target, key } = item;
           const ref = refFor(item);
-          if (target !== undefined && onOpen)
+          if (target !== undefined && onOpen) {
             return (
               <RecordButton
                 key={key}
@@ -126,6 +127,7 @@ export function EditList<Target>({
                 {option.content}
               </RecordButton>
             );
+          }
           return (
             <div
               key={key}

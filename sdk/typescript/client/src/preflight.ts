@@ -49,8 +49,9 @@ function matches(condition: WireCapabilityCondition, params: unknown): boolean {
 function lookup(params: unknown, path: string): unknown {
   let value = params;
   for (const segment of path.split(".")) {
-    if (typeof value !== "object" || value === null || !Object.hasOwn(value, segment))
+    if (typeof value !== "object" || value === null || !Object.hasOwn(value, segment)) {
       return undefined;
+    }
     value = (value as Record<string, unknown>)[segment];
   }
   return value;

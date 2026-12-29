@@ -53,15 +53,19 @@ function styled(style: TextStyle, params: string): TextStyle {
   for (let index = 0; index < codes.length; index++) {
     const code = Number.parseInt(codes[index]!, 10) || 0;
     const ink = inkCode(code);
-    if (ink) next = { ...next, ink };
+    if (ink) {
+      next = { ...next, ink };
+    }
     // Extended colours carry their own arguments: 5;n, 2;r;g;b or colons.
-    else if (code === 38 || code === 48)
+    else if (code === 38 || code === 48) {
       index += codes[index]!.includes(":")
         ? 0
         : codes[index + 1] === "5"
           ? 2
           : 4;
-    else next = SGR[code]?.(next) ?? next;
+    } else {
+      next = SGR[code]?.(next) ?? next;
+    }
   }
   return next;
 }
@@ -101,11 +105,15 @@ export class TerminalText {
     )) {
       this.#write(text.slice(at, index));
       at = index + control.length;
-      if (control.endsWith("\n")) this.#break();
-      else if (control === "\r") this.#returned = true;
-      else if (final === "m" && /^[\d;:]*$/.test(params!))
+      if (control.endsWith("\n")) {
+        this.#break();
+      } else if (control === "\r") {
+        this.#returned = true;
+      } else if (final === "m" && /^[\d;:]*$/.test(params!)) {
         this.#style = styled(this.#style, params!);
-      else if (final === "K") this.#erase(params!);
+      } else if (final === "K") {
+        this.#erase(params!);
+      }
     }
     this.#write(text.slice(at));
   }
@@ -139,8 +147,9 @@ export class TerminalText {
 
   #erase(params: string): void {
     const all = params === "2";
-    if (all || (this.#returned && (params === "" || params === "0")))
+    if (all || (this.#returned && (params === "" || params === "0"))) {
       this.#open = [];
+    }
   }
 }
 

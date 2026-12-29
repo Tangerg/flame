@@ -104,8 +104,9 @@ export function createRunCommands(
             attemptSignal?.aborted &&
             attemptSignal.reason instanceof DOMException &&
             attemptSignal.reason.name === "TimeoutError";
-          if (!timeout && (attemptSignal?.aborted || !mutationSettlementIsUnknown(error)))
+          if (!timeout && (attemptSignal?.aborted || !mutationSettlementIsUnknown(error))) {
             throw error;
+          }
           const record = await lookup(
             method,
             prepared,
@@ -175,11 +176,12 @@ export function createRunCommands(
           .pendingCommands()
           .filter((command) => {
             if (sessionId === undefined) return true;
-            if (command.operation === "start")
+            if (command.operation === "start") {
               return (
                 command.params.target.kind === "existing" &&
                 command.params.target.sessionId === sessionId
               );
+            }
             return command.params.sessionId === sessionId;
           })
           .map((command) => recoverCommand(command, signal)),

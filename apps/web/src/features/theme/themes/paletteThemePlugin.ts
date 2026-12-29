@@ -29,8 +29,9 @@ export function paletteThemePlugin(
             next.layout !== previous.layout ||
             next.paperTexture !== previous.paperTexture ||
             next.paperTextureStrength !== previous.paperTextureStrength
-          )
+          ) {
             contribution.update(derive(next));
+          }
         }),
       );
     },

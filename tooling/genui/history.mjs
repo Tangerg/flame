@@ -69,8 +69,9 @@ function inspect(surface, edits) {
       const initial = digest(root.toJSON());
       const changes = [];
       for (const { path, value } of edits) {
-        if (!dataModel.hasPath(path))
+        if (!dataModel.hasPath(path)) {
           throw new Error("unknown replay draft field");
+        }
         dataModel.set(path, value);
         changes.push(digest(root.toJSON()));
       }
@@ -101,10 +102,11 @@ export async function history(responses, file) {
         !isDraftPath(edit.path) ||
         !Object.hasOwn(edit, "value"),
     )
-  )
+  ) {
     throw new Error(
       "expected a list of draft edits with block, path and value",
     );
+  }
   const blocks = [];
   const release = await version();
   const perBlock = Map.groupBy(edits, (edit) => edit.block);
@@ -119,8 +121,9 @@ export async function history(responses, file) {
       );
     },
     result(count) {
-      if (edits.some((edit) => edit.block > count))
+      if (edits.some((edit) => edit.block > count)) {
         throw new Error("unknown render block for draft edit");
+      }
       return {
         release,
         source: digest(responses.map(({ text }) => text)),
@@ -133,8 +136,9 @@ export async function history(responses, file) {
 
 export function compareHistory(baseline, current) {
   const previous = new Map(baseline.map((row) => [row.runId, row]));
-  if (previous.size !== baseline.length)
+  if (previous.size !== baseline.length) {
     throw new Error("duplicate historical run");
+  }
   const results = current.map(({ id, runId, history, blocks }) => {
     const before = previous.get(runId);
     if (
@@ -143,8 +147,9 @@ export function compareHistory(baseline, current) {
       before.id !== id ||
       history.source !== before.history.source ||
       history.edits !== before.history.edits
-    )
+    ) {
       throw new Error("replay the same captured runs with identical edits");
+    }
     previous.delete(runId);
     const changes = [];
     for (let i = 0; i < Math.max(before.blocks.length, blocks.length); i++) {

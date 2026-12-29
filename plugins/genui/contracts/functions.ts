@@ -41,8 +41,9 @@ function bounded(value: number, min: unknown, max: unknown) {
 function calendarDay(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value)) return;
   const time = Date.parse(value);
-  if (Number.isFinite(time) && new Date(time).toISOString().startsWith(value))
+  if (Number.isFinite(time) && new Date(time).toISOString().startsWith(value)) {
     return time;
+  }
 }
 
 const dayMs = 86_400_000;
@@ -78,8 +79,9 @@ const action = {
 
 function target(context: DataContext, path: string) {
   const resolved = context.resolvePath(path);
-  if (!isDraftPath(resolved) || !context.isActionExecution)
+  if (!isDraftPath(resolved) || !context.isActionExecution) {
     throw new A2uiExpressionError("expected a button action below /draft");
+  }
   return resolved;
 }
 
@@ -91,10 +93,11 @@ export const draftListPath = fieldPath.refine(
 function list(context: DataContext, path: string) {
   const items = context.dataModel.get<unknown>(target(context, path));
   const keys = Array.isArray(items) && recordKeys(items, { field: "id" });
-  if (!Array.isArray(items) || !keys)
+  if (!Array.isArray(items) || !keys) {
     throw new A2uiExpressionError(
       "expected a draft list with unique string ids",
     );
+  }
   return { items, keys };
 }
 
@@ -106,12 +109,14 @@ function editPosition(
 ) {
   const { items, keys } = list(context, path);
   const index = typeof id === "string" ? keys.get(id) : undefined;
-  if (index === undefined)
+  if (index === undefined) {
     throw new A2uiExpressionError("the selected list item is unavailable");
-  if (hasUnfinishedEdit(context.dataModel, path))
+  }
+  if (hasUnfinishedEdit(context.dataModel, path)) {
     throw new A2uiExpressionError("finish the pending list edit", undefined, {
       unfinishedList: path,
     });
+  }
   const next = items.slice();
   const [item] = next.splice(index, 1);
   if (direction) {
@@ -141,8 +146,9 @@ export const listActions = [
       if (
         Object.hasOwn(item, "id") ||
         items.length >= MAX_DYNAMIC_CHILD_LIST_SIZE
-      )
+      ) {
         throw new A2uiExpressionError("cannot append this list item", "append");
+      }
       const next = [...items, { ...item, id: crypto.randomUUID() }];
       const draft = context.dataModel.get<unknown>("/draft");
       if (!isJSONObject(draft)) throw new A2uiExpressionError("missing draft");
@@ -183,8 +189,9 @@ export const resetDraft = createFunctionImplementation(
     schema: z.object({}).strict(),
   },
   (_, context) => {
-    if (!context.isActionExecution)
+    if (!context.isActionExecution) {
       throw new A2uiExpressionError("reset requires a button action");
+    }
     restoreDraft(context.dataModel);
   },
 );
@@ -230,11 +237,12 @@ export const localActions = [
       const current = context.dataModel.get<unknown>(key);
       const next = calculate("add", current, delta);
       const result = next === null ? null : bounded(next, min, max);
-      if (result === null)
+      if (result === null) {
         throw new A2uiExpressionError(
           "cannot adjust an unavailable number",
           "adjustValue",
         );
+      }
       context.set(key, typeof current === "string" ? String(result) : result);
     },
   ),
@@ -278,8 +286,9 @@ export const expressions = [
         f === undefined ||
         f < 0 ||
         f > 1
-      )
+      ) {
         return null;
+      }
       return projectEstimate(
         Estimate.sub(1, f).times(x).plus(Estimate.mul(f, y)),
       );
@@ -384,8 +393,9 @@ export const expressions = [
         start === undefined ||
         offset === undefined ||
         !Number.isSafeInteger(offset)
-      )
+      ) {
         return null;
+      }
       const result = new Date(start + offset * dayMs);
       const year = result.getUTCFullYear();
       return year >= 0 && year <= 9999

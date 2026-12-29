@@ -250,12 +250,13 @@ function DisclosureIndicator({
     "data-slot": "disclosure-indicator",
     "data-expanded": expanded ? "" : undefined,
   };
-  if (children)
+  if (children) {
     return (
       <span {...state} className={clsx(slots.indicator(expanded), className)}>
         {children}
       </span>
     );
+  }
   return (
     <ChevronDown
       {...state}

@@ -145,8 +145,9 @@ export function useNoticeActionFocus(finalFocus?: NoticeAction["finalFocus"]) {
             action,
             typeof target === "function" ? target() : target?.current,
           )
-        )
+        ) {
           return;
+        }
         if (handoffFocus(action, panel?.previous?.current)) return;
         if (handoffFocus(action, panel?.body.current)) return;
         handoffFocus(
@@ -162,12 +163,13 @@ export function useNoticeActionFocus(finalFocus?: NoticeAction["finalFocus"]) {
 function WayForward({ label, finalFocus, ...action }: NoticeAction) {
   const ref = useNoticeActionFocus(finalFocus);
   const placement = stylex.props(styles.action);
-  if (action.href === undefined)
+  if (action.href === undefined) {
     return (
       <Button ref={ref} variant="tertiary" size="sm" {...action} {...placement}>
         {label}
       </Button>
     );
+  }
   return (
     <a
       ref={ref}

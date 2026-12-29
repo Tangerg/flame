@@ -20,8 +20,9 @@ const options = {
 
 export function stylexPlugin() {
   const plugin = stylex.vite(options);
-  if (typeof plugin.__stylexCollectCss !== "function")
+  if (typeof plugin.__stylexCollectCss !== "function") {
     throw new Error("stylex CSS collector is unavailable");
+  }
   let config;
   let stylesheet;
   return {

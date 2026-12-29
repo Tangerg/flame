@@ -80,8 +80,9 @@ export function useProjections(
               { ...input, before: value.next },
               lifetime,
             );
-            if (Array.isArray(page) || !("entries" in page))
+            if (Array.isArray(page) || !("entries" in page)) {
               throw new Error("deliverables: expected an annotation page");
+            }
             value = { ...page, entries: [...value.entries, ...page.entries] };
           }
         }
@@ -92,7 +93,7 @@ export function useProjections(
         }));
         return value;
       } catch (error) {
-        if (!lifetime.aborted)
+        if (!lifetime.aborted) {
           setProjections((previous) => {
             const existing = previous ?? {};
             return {
@@ -106,6 +107,7 @@ export function useProjections(
               },
             };
           });
+        }
       }
     },
     [operations, requests, setProjections, signal],

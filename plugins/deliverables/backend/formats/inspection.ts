@@ -68,8 +68,9 @@ export class InspectionReport {
     if (
       Buffer.byteLength(JSON.stringify(this.result), "utf8") >
       contentLimits.inspectionBytes
-    )
+    ) {
       throw new Error("inspection exceeds its report byte limit");
+    }
     return this.result;
   }
 }

@@ -36,8 +36,9 @@ export function pluginContract(text: string) {
     !isPluginComposition(contract.composition) ||
     !("scope" in contract) ||
     typeof contract.scope !== "string"
-  )
+  ) {
     throw new TypeError("Plugin call requires a callable contract");
+  }
   return {
     reference: contract.reference,
     composition: contract.composition,
@@ -68,13 +69,14 @@ export function verifyUpload(
     !value.ref ||
     value.sha256 !== upload.sha256 ||
     value.bytes !== String(upload.data.byteLength)
-  )
+  ) {
     throw protocolViolation(
       "Content receipt",
       "$",
       "Receipt does not match the uploaded bytes",
       id,
     );
+  }
   return result;
 }
 

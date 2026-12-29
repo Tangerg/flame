@@ -13,7 +13,9 @@ export function reportInteraction(
   let pending: ReturnType<CapturedInteraction["pending"]>;
   function publish(value: typeof pending, resolution?: InteractionResolution) {
     pending = value;
-    for (const notify of listeners) notify(resolution);
+    for (const notify of listeners) {
+      notify(resolution);
+    }
   }
   return {
     source: { runId: "original-run", itemId: "original-item", blockId },
@@ -50,10 +52,11 @@ export function reportInteraction(
         },
       };
       publish(receipt);
-      if (mode === "reconnect")
+      if (mode === "reconnect") {
         window.setTimeout(() => {
           if (!signal.aborted && pending === receipt) accept(true);
         }, 5000);
+      }
       return receipt;
     },
   };

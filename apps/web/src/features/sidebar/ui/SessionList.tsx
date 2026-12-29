@@ -14,8 +14,9 @@ function distinctFolderLabels(sessions: readonly WorkSession[]): string[] | unde
       ({ workspace, worktreeName }) =>
         !workspace.path || (workspace.kind === "task" && !worktreeName),
     )
-  )
+  ) {
     return undefined;
+  }
   const labels = workspaceLabels(
     sessions.flatMap(({ workspace, worktreeName }) => (worktreeName ? [] : [workspace.path])),
   );
@@ -24,7 +25,9 @@ function distinctFolderLabels(sessions: readonly WorkSession[]): string[] | unde
   );
   // Leave out shared directory names when the title already ties these rows together.
   while (parts.every((path) => path.length > 1 && path.at(-1) === parts[0]?.at(-1))) {
-    for (const path of parts) path.pop();
+    for (const path of parts) {
+      path.pop();
+    }
   }
   const names = parts.map((path) => path.join("/"));
   return new Set(names).size === names.length ? names : undefined;
@@ -41,8 +44,11 @@ function repeatedTitleQualifiers(sessions: readonly WorkSession[], t: Translate,
   for (const session of sessions) {
     const title = sessionDisplayTitle(t, session.title);
     const matches = byTitle.get(title);
-    if (matches) matches.push(session);
-    else byTitle.set(title, [session]);
+    if (matches) {
+      matches.push(session);
+    } else {
+      byTitle.set(title, [session]);
+    }
   }
 
   const qualifiers = new Map<string, { detail: string } | { note: string }>();

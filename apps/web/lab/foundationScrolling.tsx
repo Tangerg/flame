@@ -74,7 +74,7 @@ function MonthButtons({ locale, observe }: LabExampleProps) {
 
 export function ScrollRegionExample(props: LabExampleProps) {
   const copy = foundationMessages[props.locale];
-  if (props.variant === views.monthLinks.id)
+  if (props.variant === views.monthLinks.id) {
     return (
       <ScrollRegion label={copy.month} focusMode="overflow" data-focus-inset="">
         <div {...stylex.props(styles.row)}>
@@ -82,6 +82,7 @@ export function ScrollRegionExample(props: LabExampleProps) {
         </div>
       </ScrollRegion>
     );
+  }
   const times = copy.readerJournal.split("\n\n").map((entry) => entry.split("\n")[0]);
   return (
     <p>

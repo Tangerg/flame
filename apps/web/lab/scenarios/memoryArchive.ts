@@ -223,8 +223,9 @@ export class VisualMemory {
         );
         if (kept?.status === "active") return { item: structuredClone(kept), changed: false };
         if (kept) return { item: this.#replace(kept, { status: "active" }), changed: true };
-        if (this.#items.length >= CAPACITY)
+        if (this.#items.length >= CAPACITY) {
           refuse("target_full", "agentmemory: target is full", operation);
+        }
         const added = item(scope, Date.now(), new Date().toISOString(), content, {
           origin: "user",
           sessionId: "",
@@ -237,12 +238,13 @@ export class VisualMemory {
           input as MethodInputs[typeof METHODS.update];
         const current = this.#item(id, expectedRevision, operation);
         if (content !== undefined) this.#admit(content, operation);
-        if (this.#items.some((other) => other !== current && other.content === content))
+        if (this.#items.some((other) => other !== current && other.content === content)) {
           refuse(
             "duplicate_content",
             "agentmemory: content already belongs to another item in this target",
             operation,
           );
+        }
         return this.#replace(current, {
           pinned: pinned ?? current.pinned,
           ...(content !== undefined && {
@@ -256,10 +258,14 @@ export class VisualMemory {
       case METHODS.review: {
         const { id, expectedRevision, decision } = input as MethodInputs[typeof METHODS.review];
         const current = this.#item(id, expectedRevision, operation);
-        if (current.status !== "pending")
+        if (current.status !== "pending") {
           refuse("not_pending", "agentmemory: item is not pending review", operation);
-        if (decision === "approve") this.#replace(current, { status: "active" });
-        else this.#items = this.#items.filter((other) => other !== current);
+        }
+        if (decision === "approve") {
+          this.#replace(current, { status: "active" });
+        } else {
+          this.#items = this.#items.filter((other) => other !== current);
+        }
         return {};
       }
       case METHODS.delete: {
@@ -274,19 +280,21 @@ export class VisualMemory {
   }
 
   #admit(content: string, operation: string) {
-    if ([...content].length > MAX_CONTENT)
+    if ([...content].length > MAX_CONTENT) {
       refuse(
         "invalid_input",
         "memory: invalid input: item content exceeds 4096 Unicode characters",
         operation,
       );
+    }
   }
 
   #item(id: string, expectedRevision: Item["revision"], operation: string): Item {
     const found = this.#items.find((candidate) => candidate.id === id);
     if (!found) return refuse("not_found", "agentmemory: item not found", operation);
-    if (Number(expectedRevision) !== Number(found.revision))
+    if (Number(expectedRevision) !== Number(found.revision)) {
       return refuse("revision_conflict", "agentmemory: item revision changed", operation);
+    }
     return found;
   }
 

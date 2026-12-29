@@ -23,8 +23,9 @@ const MAX_COLUMNS = 16_384;
 export function pointOf(ref: string): CellPoint {
   const match = /^([A-Z]+)([0-9]+)$/u.exec(ref)!;
   let column = 0;
-  for (const letter of match[1]!)
+  for (const letter of match[1]!) {
     column = column * 26 + letter.charCodeAt(0) - 64;
+  }
   return { row: Number(match[2]), column };
 }
 
@@ -67,8 +68,9 @@ export function readRange(text: string) {
   if (
     !cellAddressSchema.safeParse(ref).success &&
     !cellRangeSchema.safeParse(ref).success
-  )
+  ) {
     return;
+  }
   const { start, end } = rangeOf(ref);
   if (inGrid(start) && inGrid(end)) return cellBounds(start, end);
 }
@@ -104,7 +106,7 @@ function display(
   saved: SheetCellView | undefined,
   edited: CellValue | undefined,
 ): { text: string; pending: boolean; numeric: boolean } {
-  if (edited)
+  if (edited) {
     return edited.type === "formula"
       ? { text: edited.value, pending: true, numeric: false }
       : {
@@ -112,9 +114,11 @@ function display(
           pending: false,
           numeric: edited.type === "number",
         };
+  }
   if (!saved) return { text: "", pending: false, numeric: false };
-  if (saved.input?.type === "formula" && saved.shown.type === "blank")
+  if (saved.input?.type === "formula" && saved.shown.type === "blank") {
     return { text: saved.input.value, pending: true, numeric: false };
+  }
   return {
     text: shownText(saved.shown),
     pending: false,

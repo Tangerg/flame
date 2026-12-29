@@ -49,8 +49,9 @@ async function authorProject(declaration, verify) {
       ["author-generate.mjs", "generate.mjs"],
       ["build.mjs", "build.mjs"],
       ["contracts.mjs", "contracts.mjs"],
-    ])
+    ]) {
       await cp(new URL(source, import.meta.url), join(directory, target));
+    }
     await verify(directory);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -433,8 +434,9 @@ test("root generation follows declared names and leaves native contract owners t
       await readFile(join(directory, "calls.txt"), "utf8"),
       "called\n",
     );
-    for (const project of [managed, native, toolOnly])
+    for (const project of [managed, native, toolOnly]) {
       await noTemporaryFiles(project);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

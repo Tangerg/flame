@@ -129,8 +129,9 @@ export function useInspectionFocus({
           !(origin instanceof HTMLElement) ||
           origin.ownerDocument !== doc ||
           (!opener && !workspace.contains(origin))
-        )
+        ) {
           return;
+        }
         const restoreEditor = composerAccess.captureEditorFocusReturn(origin);
         const resumeDraft =
           opener && !restoreEditor ? composerAccess.captureEditorFocusReturn() : null;
@@ -168,8 +169,9 @@ export function useInspectionFocus({
       request.conversationKey !== conversationKey ||
       request.inspection !== inspection ||
       request.dockViewId !== dockViewId
-    )
+    ) {
       return;
+    }
     const doc = conversation.ownerDocument;
     if (doc.activeElement === request.origin || doc.activeElement === doc.body) {
       request.focus();
@@ -189,8 +191,9 @@ export function useInspectionFocus({
     const openingLauncher = inspection.viewId === WORKSPACE_DOCK_LAUNCHER;
     const isDockInspection = mainViewId === null && dockViewId === inspection.viewId;
     const isMainInspection = mainViewId === inspection.viewId;
-    if (delivered.current === inspection || !material || (!isDockInspection && !isMainInspection))
+    if (delivered.current === inspection || !material || (!isDockInspection && !isMainInspection)) {
       return;
+    }
     delivered.current = inspection;
     const target = openingLauncher ? (launcherRef.current ?? material) : material;
     const doc = target.ownerDocument;
@@ -216,8 +219,9 @@ export function useInspectionFocus({
         conversationVisible: fullPaneViewId === null,
         subagentRunId,
       })
-    )
+    ) {
       return;
+    }
     const doc = request.origin.ownerDocument;
     if (
       (doc.activeElement === returning.activeElement || doc.activeElement === doc.body) &&
@@ -226,8 +230,11 @@ export function useInspectionFocus({
       const { origin } = destination;
       if (origin?.isConnected) {
         const restoreEditor = composerAccess.captureEditorFocusReturn(origin);
-        if (!restoreEditor) origin.focus();
-        else if (!isConcealed(origin)) restoreEditor();
+        if (!restoreEditor) {
+          origin.focus();
+        } else if (!isConcealed(origin)) {
+          restoreEditor();
+        }
       }
       if (!origin || doc.activeElement !== origin) {
         (fullPaneViewId !== null
@@ -268,8 +275,9 @@ export function useInspectionFocus({
         previous.fullPaneViewId === fullPaneViewId &&
         (dockVisible || !previous.dockVisible)) ||
       returningRef.current
-    )
+    ) {
       return;
+    }
     const dockTarget = showingLauncher ? launcherRef.current : activeViewTab(dockRef.current);
     const target = (launcherMoved ? dockTarget : null) ?? presentationRef.current;
     if (!target) return;
@@ -284,8 +292,9 @@ export function useInspectionFocus({
           active === settingsReturning.activeElement &&
           (isConcealed(active) || active.closest('[data-slot="workspace-window-header"]')))) &&
       settingsReturning.restore()
-    )
+    ) {
       return;
+    }
     if (staysBesideFile(active)) return;
     // A presentation change hides owned content before WebKit settles focus:
     // Settings covers the workspace, including the header outside the two panes.
@@ -330,8 +339,9 @@ export function useInspectionFocus({
               workspaceAccess.navigation.dock().tabs,
             );
             returningRef.current = { inspection, destination, activeElement, conversationKey };
-            if (!returnFromWorkspaceInspection(workspaceAccess, inspection))
+            if (!returnFromWorkspaceInspection(workspaceAccess, inspection)) {
               returningRef.current = null;
+            }
           },
         }
       : undefined;
@@ -385,8 +395,9 @@ export function useInspectionFocus({
             event.defaultPrevented ||
             isImeKey(event.nativeEvent) ||
             !event.currentTarget.contains(event.target as Node)
-          )
+          ) {
             return;
+          }
           event.preventDefault();
           event.stopPropagation();
           leaveMaterial();

@@ -176,8 +176,9 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
         if (
           log.at(-1)?.message.includes(cleanupError) ||
           log.at(-1)?.detail?.includes(cleanupError)
-        )
+        ) {
           cleanupReported.resolve();
+        }
       });
       vi.stubGlobal("CSS", { supports: () => false });
       let attempts = 0;
@@ -251,8 +252,11 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
         admit.resolve();
         rollback.resolve();
         try {
-          if (host && phase === "failed cleanup") await expect(stopKernel(host)).rejects.toThrow();
-          else if (host) await stopKernel(host);
+          if (host && phase === "failed cleanup") {
+            await expect(stopKernel(host)).rejects.toThrow();
+          } else if (host) {
+            await stopKernel(host);
+          }
         } finally {
           inject.mockRestore();
           stopReports();
@@ -269,8 +273,9 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     const [provider] = await fixture.client.bindings
       .roles({ role: "flame.compaction.v1" })
       .autoPagingToArray();
-    if (!provider?.resolved)
+    if (!provider?.resolved) {
       throw new Error("Runtime did not select its bundled compaction provider");
+    }
     const request = { role: provider.role, version: provider.version, selected: provider.resolved };
     const checking = Promise.withResolvers<void>();
     const releaseCheck = Promise.withResolvers<void>();
@@ -354,8 +359,9 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
         failRelease &&
         (JSON.parse(String(init?.body)) as { params: { installationId: string } }).params
           .installationId === failed.id
-      )
+      ) {
         return new Response(null, { status: 503 });
+      }
       return fetch(url, init);
     });
     const web = openWebSession(client, "");
@@ -477,8 +483,11 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
       const close = observer.subscribe(({ data, error, isFetchedAfterMount, isFetching }) => {
         const installation = data?.find(({ id }) => id === initial.id);
         if (installation) observed.push(installation.enabled);
-        if (error) refreshed.reject(error);
-        else if (isFetchedAfterMount && !isFetching) refreshed.resolve();
+        if (error) {
+          refreshed.reject(error);
+        } else if (isFetchedAfterMount && !isFetching) {
+          refreshed.resolve();
+        }
       });
       try {
         release.resolve();

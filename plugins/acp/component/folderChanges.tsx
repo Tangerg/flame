@@ -69,11 +69,13 @@ export function FolderChanges({
   );
   const failed = folder.error === undefined ? reading : folder;
 
-  if (files && files.length > 0)
+  if (files && files.length > 0) {
     return <ReviewBody view={view} label={t("part.changes")} files={files} />;
+  }
   if (files) return <Alone title={t("changes.none")} />;
-  if (failed.error === undefined)
+  if (failed.error === undefined) {
     return <ReviewLoading label={t("common.loading")} />;
+  }
   const isWithoutGit = isErrorType(failed.error, "vcs_unavailable");
   return (
     <Alone

@@ -53,14 +53,17 @@ interface PlanInput {
 
 function assertBounds(bounds: ProcessBounds): void {
   const { writable, ...resources } = bounds;
-  if (typeof writable !== "boolean")
+  if (typeof writable !== "boolean") {
     throw new TypeError("deliverables: process write authority is required");
-  for (const [name, value] of Object.entries(resources))
+  }
+  for (const [name, value] of Object.entries(resources)) {
     if (
       !Number.isSafeInteger(value) ||
       value < (name === "maximumFileBytes" ? 0 : 1)
-    )
+    ) {
       throw new RangeError(`deliverables: invalid process bound ${name}`);
+    }
+  }
 }
 
 function confinedEnvironment(
@@ -108,9 +111,12 @@ function linuxPlan({
     "--dir",
     "/etc",
   ];
-  for (const root of [...SYSTEM_ROOTS.linux, ...SYSTEM_FILES])
+  for (const root of [...SYSTEM_ROOTS.linux, ...SYSTEM_FILES]) {
     commandArgs.push("--ro-bind-try", root, root);
-  for (const root of roots) commandArgs.push("--ro-bind", root, root);
+  }
+  for (const root of roots) {
+    commandArgs.push("--ro-bind", root, root);
+  }
   commandArgs.push(
     bounds.writable ? "--bind" : "--ro-bind",
     directory.root,
@@ -122,11 +128,14 @@ function linuxPlan({
     directory.root,
     "--clearenv",
   );
-  if (!bounds.writable)
-    for (const root of ["/", "/tmp", "/dev"])
+  if (!bounds.writable) {
+    for (const root of ["/", "/tmp", "/dev"]) {
       commandArgs.push("--remount-ro", root);
-  for (const [name, value] of Object.entries(env))
+    }
+  }
+  for (const [name, value] of Object.entries(env)) {
     commandArgs.push("--setenv", name, value);
+  }
   commandArgs.push(
     "--",
     "/usr/bin/prlimit",
@@ -151,7 +160,7 @@ function linuxPlan({
 // Canonical path resolution needs ancestor metadata, without sibling data.
 function ancestorDirectories(paths: readonly string[]): string[] {
   const ancestors = new Set<string>();
-  for (const path of paths)
+  for (const path of paths) {
     for (
       let parent = dirname(path);
       !ancestors.has(parent);
@@ -160,6 +169,7 @@ function ancestorDirectories(paths: readonly string[]): string[] {
       ancestors.add(parent);
       if (parent === "/") break;
     }
+  }
   return [...ancestors];
 }
 

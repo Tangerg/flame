@@ -66,8 +66,9 @@ export const VISUAL_FOLLOWED_SESSION: SessionCard = {
 };
 
 function recordedTrigger(state: VisualFileWatchState): Trigger {
-  if (state === "elsewhere")
+  if (state === "elsewhere") {
     return { ...TRIGGER, targetSessionId: VISUAL_FOLLOWED_SESSION.session.id };
+  }
   if (state === "deleted") return { ...TRIGGER, targetSessionId: "session-deleted" };
   if (state !== "separate") return TRIGGER;
   const { targetSessionId: _, ...rule } = TRIGGER;
@@ -285,10 +286,12 @@ export class VisualFileWatch {
       this.#status = { phase: "watching", revision: this.#settings.revision };
       this.changed();
     }
-    if (Number(expectedRevision) !== Number(this.#settings.revision))
+    if (Number(expectedRevision) !== Number(this.#settings.revision)) {
       refuse("revision_conflict", "filewatch: configuration revision differs", METHODS.configure);
-    if (trigger && !trigger.paths.every(cleanPath))
+    }
+    if (trigger && !trigger.paths.every(cleanPath)) {
       refuse("invalid_trigger", "filewatch: invalid trigger", METHODS.configure);
+    }
     const applied = this.#settings.revision;
     const revision = Number(applied) + 1;
     this.#settings = trigger ? { revision, trigger: structuredClone(trigger) } : { revision };

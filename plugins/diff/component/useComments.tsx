@@ -115,8 +115,9 @@ export function useComments({
 
   function keep(next: readonly ReviewComment[]): boolean {
     const id = attached && review ? review.id : crypto.randomUUID();
-    if (next.length === 0) references?.remove(id);
-    else if (!put(id, next)) {
+    if (next.length === 0) {
+      references?.remove(id);
+    } else if (!put(id, next)) {
       onRefusal(true);
       return false;
     }
@@ -138,8 +139,9 @@ export function useComments({
 
   function edit(next: Editing, text = "") {
     // Starting elsewhere keeps what was being written.
-    if (editing && written.current.trim())
+    if (editing && written.current.trim()) {
       if (!save(editing, written.current.trim())) return;
+    }
     written.current = text;
     view.focusNote(next.id);
     setEditing(next);
@@ -185,7 +187,7 @@ export function useComments({
     const place = places.get(id);
     if (!place) return null;
     const kept = comments.find((comment) => comment.id === id);
-    if (editing?.id === id)
+    if (editing?.id === id) {
       return (
         <ReviewNoteEditor
           key={id}
@@ -208,6 +210,7 @@ export function useComments({
           onCancel={() => closeEditor(id, kept !== undefined)}
         />
       );
+    }
     return (
       kept && (
         <ReviewNote

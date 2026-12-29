@@ -71,18 +71,21 @@ export async function waitUntilReady(
       const response = await fetch(`${baseUrl}/health/ready`, { signal });
       await response.arrayBuffer();
       if (response.ok) return;
-      if (response.status !== runtimeNotReadyStatus)
+      if (response.status !== runtimeNotReadyStatus) {
         throw new Error(`unexpected runtime readiness status ${response.status}`);
+      }
     } catch (cause) {
-      if (signal.aborted)
+      if (signal.aborted) {
         throw new Error(`runtime did not become ready: ${processError()}`, { cause });
+      }
       if (!(
         cause instanceof TypeError &&
         cause.cause instanceof Error &&
         "code" in cause.cause &&
         cause.cause.code === "ECONNREFUSED"
-      ))
+      )) {
         throw cause;
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, readinessPollMilliseconds));
   }
@@ -100,10 +103,11 @@ export async function observeInvalidation<T>(
     while (true) {
       const result = await Promise.race([iterator.next(), deadline.promise]);
       if (result.done) throw new Error(`runtime event stream ended before ${detail}`);
-      if (!result.value.invalidate)
+      if (!result.value.invalidate) {
         throw new Error(
           `unexpected catalog resync before ${detail}: ${result.value.resync.reason}`,
         );
+      }
       const observation = await Promise.race([observe(result.value.invalidate), deadline.promise]);
       if (observation !== undefined) return observation;
     }
@@ -192,8 +196,9 @@ export async function installedBackendsSettled(client: FlameClient) {
     const backends = await client.backends.list().autoPagingToArray();
     return backends.every(({ state }) => state !== "starting") || undefined;
   };
-  if (!(await ready()))
+  if (!(await ready())) {
     await observeInvalidation(events, "installed backends", ready, processStartupMilliseconds);
+  }
   await close();
 }
 
@@ -244,8 +249,9 @@ export function waitForMCPConnection(
   server: string,
 ) {
   return observeInvalidation(events, `MCP ${server} connection`, async (event) => {
-    if (event.topic.name !== "mcp" || event.ref?.type !== "Server" || event.ref.id !== server)
+    if (event.topic.name !== "mcp" || event.ref?.type !== "Server" || event.ref.id !== server) {
       return;
+    }
     const { items } = await client.mcp.servers({ server });
     return items.find(({ state }) => state === "ready");
   });
@@ -308,8 +314,9 @@ export function awaitRun(
       (await client.runs.get(runKey(target), signal)).run;
     if (run.historyId !== target.historyId) throw new Error("run appeared in a different history");
     if (run.status === status) return run;
-    if (run.status === "finished")
+    if (run.status === "finished") {
       throw new Error(`expected ${status}, run finished with ${JSON.stringify(run.outcome)}`);
+    }
     return undefined;
   });
 }
@@ -347,11 +354,13 @@ export function response(set: WaitingSet, ...answers: Answer[]): RespondRunReque
 
 export function answerText(set: WaitingSet, text: string) {
   const [question] = set.requests;
-  if (set.requests.length !== 1 || question?.kind !== "question")
+  if (set.requests.length !== 1 || question?.kind !== "question") {
     throw new Error("expected one question");
+  }
   const [field] = question.options.fields;
-  if (question.options.fields.length !== 1 || field?.kind !== "text")
+  if (question.options.fields.length !== 1 || field?.kind !== "text") {
     throw new Error("expected one text field");
+  }
   return response(set, {
     requestId: question.id,
     decision: "answer",
@@ -361,15 +370,17 @@ export function answerText(set: WaitingSet, text: string) {
 
 export function onlyApproval(set: WaitingSet) {
   const [request] = set.requests;
-  if (set.requests.length !== 1 || request?.kind !== "approval")
+  if (set.requests.length !== 1 || request?.kind !== "approval") {
     throw new Error("expected a single approval");
+  }
   return request;
 }
 
 export async function providerTarget(client: FlameClient, provider: string) {
   const { items, next } = await client.providers.list({ provider });
-  if (items.length !== 1 || items[0]?.id !== provider || next)
+  if (items.length !== 1 || items[0]?.id !== provider || next) {
     throw new Error("missing or ambiguous provider " + provider);
+  }
   return { provider, version: items[0].version };
 }
 

@@ -13,8 +13,9 @@ function parseMessages(kept: unknown): Messages | undefined {
   if (!isJSONObject(kept)) return;
   const messages: Record<string, Message> = {};
   for (const [place, value] of Object.entries(kept)) {
-    if (typeof value === "string") messages[place] = value;
-    else if (isJSONObject(value) && typeof value.text === "string") {
+    if (typeof value === "string") {
+      messages[place] = value;
+    } else if (isJSONObject(value) && typeof value.text === "string") {
       const { text, pending, origin } = value;
       messages[place] = {
         text,
@@ -50,17 +51,20 @@ export function useMessages(context: WorkbenchContext, operations: Operations) {
     if (!messages || context.signal.aborted) return;
     const stop: Array<() => void> = [];
     for (const [id, message] of Object.entries(messages)) {
-      if (id === NEW || typeof message === "string" || !message.pending)
+      if (id === NEW || typeof message === "string" || !message.pending) {
         continue;
+      }
       const key = message.pending;
       stop.push(
         operations.observeRecovery(METHODS.prompt, key, (result) => {
           setMessages((current) => {
             const draft = current?.[id];
-            if (!draft || typeof draft === "string" || draft.pending !== key)
+            if (!draft || typeof draft === "string" || draft.pending !== key) {
               return current;
-            if (result.type === "confirmed" && result.output.id === id)
+            }
+            if (result.type === "confirmed" && result.output.id === id) {
               return without(current, id);
+            }
             return { ...current, [id]: draft.text };
           });
         }),
@@ -106,11 +110,12 @@ export function useMessages(context: WorkbenchContext, operations: Operations) {
             const sent =
               key === undefined ? message === draft : pending === key;
             if (sent) return without(current, place);
-            if (created && !current[created] && !pending)
+            if (created && !current[created] && !pending) {
               return {
                 ...without(current, place),
                 [created]: typeof message === "string" ? message : message.text,
               };
+            }
             return current;
           });
         },

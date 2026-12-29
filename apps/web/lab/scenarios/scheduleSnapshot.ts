@@ -146,16 +146,21 @@ export class VisualSchedules {
       (operation === METHODS.update || operation === METHODS.delete)
     ) {
       const { id, expectedRevision } = input as MethodInputs[typeof METHODS.delete];
-      if (command === "removed") this.#change(METHODS.delete, input);
-      else this.#update({ id, expectedRevision, ...MOVED });
+      if (command === "removed") {
+        this.#change(METHODS.delete, input);
+      } else {
+        this.#update({ id, expectedRevision, ...MOVED });
+      }
       this.changed();
     }
     const result = this.#change(operation, input);
-    if (command === "superseded" && "cron" in result)
+    if (command === "superseded" && "cron" in result) {
       this.#update({ id: result.id, expectedRevision: result.revision, ...MOVED });
+    }
     this.changed();
-    if (command === "lost" || command === "superseded")
+    if (command === "lost" || command === "superseded") {
       throw new VisualLostReply({ output: result });
+    }
     return result;
   }
 
@@ -213,20 +218,23 @@ export class VisualSchedules {
       revision: Number(row.revision) + 1,
       modelSelection: { ...row.modelSelection, ...modelSelection },
     });
-    if (enabled ?? row.nextRunAt !== undefined)
+    if (enabled ?? row.nextRunAt !== undefined) {
       row.nextRunAt =
         next.cron === MOVED.cron && next.timeZone === MOVED.timeZone
           ? "2026-08-01T07:45:00Z"
           : NEXT_RUN;
-    else delete row.nextRunAt;
+    } else {
+      delete row.nextRunAt;
+    }
     return structuredClone(row);
   }
 
   #row(id: string, operation: string, expectedRevision?: Schedule["revision"]): Schedule {
     const row = this.#rows.find((candidate) => candidate.id === id);
     if (!row) return refuse("not_found", "schedule: not found", operation);
-    if (expectedRevision !== undefined && Number(expectedRevision) !== Number(row.revision))
+    if (expectedRevision !== undefined && Number(expectedRevision) !== Number(row.revision)) {
       return refuse("revision", "schedule: revision conflict", operation);
+    }
     return row;
   }
 
@@ -235,13 +243,17 @@ export class VisualSchedules {
     operation: string,
   ) {
     const fields = cron.trim().split(/\s+/);
-    if (fields.length !== 5 || !fields.every((field) => CRON_FIELD.test(field)))
+    if (fields.length !== 5 || !fields.every((field) => CRON_FIELD.test(field))) {
       refuse("invalid_cron", `schedule: invalid cron "${cron}"`, operation);
-    if (!isTimeZone(timeZone))
+    }
+    if (!isTimeZone(timeZone)) {
       refuse("invalid_time_zone", `schedule: invalid time zone "${timeZone}"`, operation);
-    if (projectId && !VISUAL_PROJECTS.some(({ id }) => id === projectId))
+    }
+    if (projectId && !VISUAL_PROJECTS.some(({ id }) => id === projectId)) {
       refuse("invalid_project", "schedule: invalid project", operation);
-    if (cwd && cwd !== VISUAL_WORKSPACE_PATH)
+    }
+    if (cwd && cwd !== VISUAL_WORKSPACE_PATH) {
       refuse("workspace", "schedules: workspace is unavailable", operation);
+    }
   }
 }

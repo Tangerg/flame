@@ -20,8 +20,9 @@ export function InsertMenuExample({ locale, variant, observe }: LabExampleProps)
     return () => {
       if (field.current !== input) return false;
       input.focus();
-      if (text === undefined) input.setSelectionRange(start, end);
-      else {
+      if (text === undefined) {
+        input.setSelectionRange(start, end);
+      } else {
         input.setRangeText(text, start ?? 0, end ?? 0, "end");
         setValue(input.value);
         observe("insert", text);

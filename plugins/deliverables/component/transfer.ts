@@ -5,8 +5,9 @@ import type { Asset } from "./types";
 
 export function boundedInteger(value: unknown, maximum: number): number {
   const integer = Number(value);
-  if (!Number.isSafeInteger(integer) || integer < 0 || integer > maximum)
+  if (!Number.isSafeInteger(integer) || integer < 0 || integer > maximum) {
     throw new Error("deliverables: transfer integer exceeds its bound");
+  }
   return integer;
 }
 
@@ -18,10 +19,13 @@ export async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 }
 
 export function encodeChunk(bytes: Uint8Array): string {
-  if (!bytes.length || bytes.length > LIMITS.chunkBytes)
+  if (!bytes.length || bytes.length > LIMITS.chunkBytes) {
     throw new Error("deliverables: upload chunk exceeds its bound");
+  }
   let binary = "";
-  for (const value of bytes) binary += String.fromCharCode(value);
+  for (const value of bytes) {
+    binary += String.fromCharCode(value);
+  }
   return btoa(binary);
 }
 
@@ -50,20 +54,22 @@ function admittedChunk(
     boundedInteger(chunk.offset, size) !== offset ||
     chunk.base64.length > Math.ceil(LIMITS.chunkBytes / 3) * 4 ||
     !BASE64.test(chunk.base64)
-  )
+  ) {
     throw new Error(
       "deliverables: download differs from the captured asset or offset",
     );
+  }
   const binary = atob(chunk.base64);
   const next = boundedInteger(chunk.next, size);
   if (
     !binary.length ||
     next !== offset + binary.length ||
     chunk.done !== (next === size)
-  )
+  ) {
     throw new Error(
       "deliverables: download is not a contiguous bounded transfer",
     );
+  }
   return { binary, next };
 }
 
@@ -84,14 +90,16 @@ export async function downloadAsset(
     const chunk = await download({ assetId: asset.id, offset }, signal);
     signal.throwIfAborted();
     const { binary, next } = admittedChunk(chunk, asset, size, offset);
-    for (let index = 0; index < binary.length; index++)
+    for (let index = 0; index < binary.length; index++) {
       bytes[offset + index] = binary.charCodeAt(index);
+    }
     offset = next;
     progress?.(offset, size);
   }
   const actual = await sha256(bytes);
   signal.throwIfAborted();
-  if (actual !== asset.sha256)
+  if (actual !== asset.sha256) {
     throw new Error("deliverables: downloaded bytes fail the captured SHA-256");
+  }
   return bytes;
 }

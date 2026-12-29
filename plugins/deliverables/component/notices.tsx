@@ -145,10 +145,12 @@ export function DialogNotice({
   t: Translate;
 }) {
   const [previous] = useState(state.notice);
-  if (state.commands.some((command) => command.state === "recoverable"))
+  if (state.commands.some((command) => command.state === "recoverable")) {
     return <Notice status="warning">{t("command.recoverAfterClose")}</Notice>;
-  if (state.notice?.kind === "error" && state.notice !== previous)
+  }
+  if (state.notice?.kind === "error" && state.notice !== previous) {
     return <CommandError notice={state.notice} state={state} t={t} />;
+  }
   return null;
 }
 
@@ -343,11 +345,12 @@ export function Notices({
             state.selection?.revision !== notice.revision.id && (
               <Button
                 onClick={() => {
-                  if (notice.revision)
+                  if (notice.revision) {
                     state.open({
                       id: notice.revision.documentId,
                       revision: notice.revision.id,
                     });
+                  }
                 }}
                 variant="ghost"
               >

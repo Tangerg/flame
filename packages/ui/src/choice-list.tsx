@@ -195,8 +195,9 @@ export function ChoiceList<Value extends string>({
       event.nativeEvent.isComposing ||
       event.nativeEvent.keyCode === 229 ||
       !/^[1-9]$/.test(event.key)
-    )
+    ) {
       return;
+    }
     const index = Number(event.key) - 1;
     const option = options[index];
     if (!option) return;
@@ -210,7 +211,9 @@ export function ChoiceList<Value extends string>({
 
   function changeMultiple(next: string[]) {
     const known = new Set<string>(value);
-    for (const option of options) known.add(option.value);
+    for (const option of options) {
+      known.add(option.value);
+    }
     onValueChange(next.filter((item): item is Value => known.has(item)));
   }
 

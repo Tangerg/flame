@@ -65,15 +65,17 @@ export function hasControl(value: string): boolean {
 function checkExtra(buffer: Buffer): void {
   let position = 0;
   while (position < buffer.length) {
-    if (position + 4 > buffer.length)
+    if (position + 4 > buffer.length) {
       throw new Error("invalid ZIP extra field");
+    }
     const id = buffer.readUInt16LE(position);
     const length = buffer.readUInt16LE(position + 2);
     if (id === 1) throw new Error("ZIP64 packages are not admitted");
     position += 4 + length;
   }
-  if (position !== buffer.length)
+  if (position !== buffer.length) {
     throw new Error("invalid ZIP extra field length");
+  }
 }
 
 interface CentralDirectory {
@@ -97,12 +99,14 @@ interface CentralRecord {
 
 function locateEndRecord(buffer: Buffer): number {
   const lowest = Math.max(0, buffer.length - endRecordSearchBytes);
-  for (let end = buffer.length - endRecordBytes; end >= lowest; end--)
+  for (let end = buffer.length - endRecordBytes; end >= lowest; end--) {
     if (
       buffer.readUInt32LE(end) === signatures.end &&
       end + endRecordBytes + buffer.readUInt16LE(end + 20) === buffer.length
-    )
+    ) {
       return end;
+    }
+  }
   throw new Error("ZIP end directory is missing");
 }
 
@@ -111,18 +115,21 @@ function readCentralDirectory(
   budget: InflationBudget,
 ): CentralDirectory {
   const end = locateEndRecord(buffer);
-  if (buffer.readUInt16LE(end + 4) || buffer.readUInt16LE(end + 6))
+  if (buffer.readUInt16LE(end + 4) || buffer.readUInt16LE(end + 6)) {
     throw new Error("multi-disk ZIP packages are not admitted");
+  }
   const count = buffer.readUInt16LE(end + 10);
   if (
     count !== buffer.readUInt16LE(end + 8) ||
     count === 0xffff ||
     budget.parts + count > contentLimits.packageParts
-  )
+  ) {
     throw new Error("ZIP part count exceeds the limit or is invalid");
+  }
   const start = buffer.readUInt32LE(end + 16);
-  if (start + buffer.readUInt32LE(end + 12) !== end)
+  if (start + buffer.readUInt32LE(end + 12) !== end) {
     throw new Error("invalid ZIP central directory bounds");
+  }
   return { start, end, count };
 }
 
@@ -135,8 +142,9 @@ function readCentralRecord(
   if (
     cursor + centralHeaderBytes > directory.end ||
     buffer.readUInt32LE(cursor) !== signatures.central
-  )
+  ) {
     throw new Error("invalid ZIP directory record");
+  }
   const flags = buffer.readUInt16LE(cursor + 8);
   const method = buffer.readUInt16LE(cursor + 10);
   const unixType = (buffer.readUInt32LE(cursor + 38) >>> 16) & 0xf000;
@@ -144,24 +152,28 @@ function readCentralRecord(
     (flags & ~admittedFlags) !== 0 ||
     (method !== methods.stored && method !== methods.deflated) ||
     buffer.readUInt16LE(cursor + 34) !== 0
-  )
+  ) {
     throw new Error("encrypted or unsupported ZIP entry");
-  if (unixType && unixType !== unixRegularFile && unixType !== unixDirectory)
+  }
+  if (unixType && unixType !== unixRegularFile && unixType !== unixDirectory) {
     throw new Error("non-file ZIP entry is not admitted");
+  }
   const nameStart = cursor + centralHeaderBytes;
   const extraStart = nameStart + buffer.readUInt16LE(cursor + 28);
   const extraEnd = extraStart + buffer.readUInt16LE(cursor + 30);
   const next = extraEnd + buffer.readUInt16LE(cursor + 32);
-  if (next > directory.end)
+  if (next > directory.end) {
     throw new Error("ZIP directory entry exceeds bounds");
+  }
   const rawName = buffer.subarray(nameStart, extraStart);
   const name = utf8.decode(rawName);
   const isDirectory = name.endsWith("/");
   const normalized = isDirectory ? name.slice(0, -1) : name;
   // Case-insensitive file systems would merge parts that differ only in case.
   const key = normalized.toLocaleLowerCase("en-US");
-  if (!safePath(normalized) || names.has(key))
+  if (!safePath(normalized) || names.has(key)) {
     throw new Error("unsafe or duplicate ZIP part name");
+  }
   names.add(key);
   checkExtra(buffer.subarray(extraStart, extraEnd));
   return {
@@ -190,8 +202,9 @@ function localRecordEnd(
       buffer.readUInt32LE(record.offset + 14) !== record.checksum ||
       buffer.readUInt32LE(record.offset + 18) !== record.compressed ||
       buffer.readUInt32LE(record.offset + 22) !== record.expanded
-    )
+    ) {
       throw new Error("ZIP local sizes or checksum disagree");
+    }
     return dataEnd;
   }
   const descriptor =
@@ -201,8 +214,9 @@ function localRecordEnd(
     buffer.readUInt32LE(descriptor) !== record.checksum ||
     buffer.readUInt32LE(descriptor + 4) !== record.compressed ||
     buffer.readUInt32LE(descriptor + 8) !== record.expanded
-  )
+  ) {
     throw new Error("invalid ZIP data descriptor");
+  }
   return descriptor + 12;
 }
 
@@ -214,8 +228,9 @@ function inflateEntry(
   if (
     record.expanded > contentLimits.fileBytes ||
     budget.bytes + record.expanded > contentLimits.expandedBytes
-  )
+  ) {
     throw new Error("ZIP expansion exceeds the byte limit");
+  }
   const output =
     record.method === methods.stored
       ? Buffer.from(input)
@@ -229,8 +244,9 @@ function inflateEntry(
     output.length !== record.expanded ||
     crc32(output) !== record.checksum ||
     (record.isDirectory && output.length !== 0)
-  )
+  ) {
     throw new Error("ZIP content does not match its declared size or checksum");
+  }
   return output;
 }
 
@@ -244,8 +260,9 @@ function readEntry(
   if (
     offset + localHeaderBytes > limit ||
     buffer.readUInt32LE(offset) !== signatures.local
-  )
+  ) {
     throw new Error("invalid ZIP local header");
+  }
   const nameStart = offset + localHeaderBytes;
   const extraStart = nameStart + buffer.readUInt16LE(offset + 26);
   const dataStart = extraStart + buffer.readUInt16LE(offset + 28);
@@ -255,8 +272,9 @@ function readEntry(
     buffer.readUInt16LE(offset + 6) !== record.flags ||
     buffer.readUInt16LE(offset + 8) !== record.method ||
     !buffer.subarray(nameStart, extraStart).equals(record.rawName)
-  )
+  ) {
     throw new Error("ZIP local and central records disagree");
+  }
   checkExtra(buffer.subarray(extraStart, dataStart));
   const end = localRecordEnd(buffer, record, dataEnd, limit);
   const output = inflateEntry(
@@ -275,20 +293,23 @@ function assertContiguous(
 ): void {
   let previous = 0;
   for (const span of spans.sort((a, b) => a.start - b.start)) {
-    if (span.start !== previous)
+    if (span.start !== previous) {
       throw new Error("ZIP entries overlap or contain unaccounted data");
+    }
     previous = span.end;
   }
-  if (previous !== directoryStart)
+  if (previous !== directoryStart) {
     throw new Error("ZIP payload does not match the central directory");
+  }
 }
 
 export function decodeArchive(
   bytes: Uint8Array,
   budget: InflationBudget,
 ): Map<string, Uint8Array> {
-  if (bytes.byteLength > contentLimits.fileBytes)
+  if (bytes.byteLength > contentLimits.fileBytes) {
     throw new Error("native file exceeds the byte limit");
+  }
   const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const directory = readCentralDirectory(buffer, budget);
   const parts = new Map<string, Uint8Array>();
@@ -304,8 +325,9 @@ export function decodeArchive(
     spans.push({ start: record.offset, end: entry.end });
     cursor = record.next;
   }
-  if (cursor !== directory.end)
+  if (cursor !== directory.end) {
     throw new Error("ZIP directory has unaccounted entries");
+  }
   assertContiguous(spans, directory.start);
   return parts;
 }
@@ -314,23 +336,26 @@ export function encodeArchive(
   parts: ReadonlyMap<string, Uint8Array>,
   maximumFileBytes: number = contentLimits.fileBytes,
 ): Uint8Array {
-  if (parts.size > contentLimits.packageParts)
+  if (parts.size > contentLimits.packageParts) {
     throw new Error("ZIP part count exceeds the limit");
+  }
   const payload: Buffer[] = [];
   const directory: Buffer[] = [];
   let offset = 0;
   let expanded = 0;
   const names = new Set<string>();
   for (const [name, bytes] of parts) {
-    if (!safePath(name) || names.has(name.toLocaleLowerCase("en-US")))
+    if (!safePath(name) || names.has(name.toLocaleLowerCase("en-US"))) {
       throw new Error("unsafe or duplicate ZIP part name");
+    }
     names.add(name.toLocaleLowerCase("en-US"));
     expanded += bytes.byteLength;
     if (
       expanded > contentLimits.expandedBytes ||
       bytes.byteLength > contentLimits.fileBytes
-    )
+    ) {
       throw new Error("ZIP expansion exceeds the byte limit");
+    }
     const encodedName = Buffer.from(name, "utf8");
     const compressed = deflateRawSync(bytes, { level: 6 });
     const checksum = crc32(bytes);
@@ -368,7 +393,8 @@ export function encodeArchive(
   end.writeUInt32LE(directoryBytes.length, 12);
   end.writeUInt32LE(offset, 16);
   const result = Buffer.concat([...payload, directoryBytes, end]);
-  if (result.length > maximumFileBytes)
+  if (result.length > maximumFileBytes) {
     throw new Error("archive exceeds the byte limit");
+  }
   return result;
 }

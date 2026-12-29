@@ -143,8 +143,9 @@ export class Engine {
 
   private constructor(config: EngineConfig, hooks: EngineHooks) {
     const metadata = parseFrozenJSON(config.env.NODE_REPL_REQUEST_META ?? "{}");
-    if (!isJSONObject(metadata))
+    if (!isJSONObject(metadata)) {
       throw new Error("computer: engine request metadata must be an object");
+    }
     this.#requestMeta = metadata;
     this.#hooks = hooks;
     this.#process = new EngineProcess(config);
@@ -199,19 +200,22 @@ export class Engine {
           (name) =>
             listed.tools.filter((tool) => tool.name === name).length !== 1,
         )
-      )
+      ) {
         throw new Error(
           "computer: engine instructions or lifecycle tools are incomplete",
         );
+      }
       for (const tool of listed.tools.filter((tool) =>
         REQUIRED_ENGINE_TOOLS.includes(tool.name),
       )) {
-        if (tool.execution?.taskSupport === "required")
+        if (tool.execution?.taskSupport === "required") {
           throw new Error(
             "computer: engine controls require synchronous invocation",
           );
-        if (tool.outputSchema)
+        }
+        if (tool.outputSchema) {
           engine.#outputs.set(tool.name, compileSchema(tool.outputSchema));
+        }
       }
       engine.#surface = Object.freeze({
         instructions,
@@ -275,8 +279,9 @@ export class Engine {
   }
 
   surface(): Readonly<EngineSurface> {
-    if (!this.#surface)
+    if (!this.#surface) {
       throw new Error("computer: engine has no captured surface");
+    }
     return this.#surface;
   }
 
@@ -323,20 +328,23 @@ export class Engine {
     scope: EngineCallScope,
   ): Promise<EngineResult> {
     this.#lifetime.signal.throwIfAborted();
-    if (!this.#surface || this.#active)
+    if (!this.#surface || this.#active) {
       throw new Error(
         "computer: engine already has an active control operation",
       );
+    }
     if (
       !isEngineTool(tool) ||
       ![scope.sessionId, scope.turnId, scope.callId].every(ownedIdentity)
-    )
+    ) {
       throw new Error(
         "computer: engine call requires its owned control identities",
       );
+    }
     const input = freezeJSON(args);
-    if (!isJSONObject(input))
+    if (!isJSONObject(input)) {
       throw new Error("computer: tool arguments must be an object");
+    }
     const milliseconds = callMilliseconds(tool, input);
     scope.onDispatch();
     this.#process.beginTurn(scope);
@@ -380,8 +388,9 @@ export class Engine {
       if (
         Buffer.byteLength(stringifyJSON(received)) >
         LIMITS.maxResultBytes - 1024
-      )
+      ) {
         throw new Error("computer: engine result exceeds its bound");
+      }
       result = received;
     } catch (cause) {
       failure = new Error("computer: engine action outcome is unconfirmed", {
@@ -401,23 +410,26 @@ export class Engine {
           { cause },
         );
         this.#retire(cleanupFailure);
-        if (failure)
+        if (failure) {
           failure = new AggregateError(
             [failure, cleanupFailure],
             "computer: engine action and cleanup are unconfirmed",
           );
-        else failure = cleanupFailure;
+        } else {
+          failure = cleanupFailure;
+        }
       }
       if (this.#lifetime.signal.aborted) {
         try {
           await this.#stopProcess();
         } catch (cause) {
           cleanup = "unconfirmed";
-          if (!failure)
+          if (!failure) {
             failure = new Error(
               "computer: engine process cleanup is unconfirmed",
               { cause },
             );
+          }
         }
       }
       this.#active = undefined;
@@ -426,11 +438,12 @@ export class Engine {
     if (result !== undefined) return { result, cleanup };
     // The turn and the process have ended, so nothing of the operation is left
     // running.
-    if (cleanup === "ended")
+    if (cleanup === "ended") {
       return {
         result: lostResult("The operation ended without a result."),
         cleanup,
       };
+    }
     throw failure;
   }
 
@@ -445,8 +458,9 @@ export class Engine {
     );
     const admitOutput = this.#outputs.get(params.name);
     if (admitOutput && !result.isError) {
-      if (!Object.hasOwn(result, "structuredContent"))
+      if (!Object.hasOwn(result, "structuredContent")) {
         throw new Error("computer: engine omitted declared structured output");
+      }
       admitOutput(result.structuredContent);
     }
     return result;
@@ -480,8 +494,9 @@ export class Engine {
         },
         { timeout: CLEANUP_MS },
       );
-      if (ended.isError)
+      if (ended.isError) {
         throw new Error("computer: engine refused turn cleanup");
+      }
     } catch (cause) {
       failures.push(cause);
     }
@@ -490,11 +505,12 @@ export class Engine {
     } catch (cause) {
       failures.push(cause);
     }
-    if (failures.length)
+    if (failures.length) {
       throw new AggregateError(
         failures,
         "computer: engine turn cleanup is unconfirmed",
       );
+    }
   }
 
   #stopProcess(): Promise<void> {

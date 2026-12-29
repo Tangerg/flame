@@ -17,16 +17,18 @@ export function passageText(
 ): string | undefined {
   const lines = text.split("\n");
   if (firstLine < 1 || lastLine < firstLine || lastLine > lines.length) return;
-  if (firstColumn === undefined || lastColumn === undefined)
+  if (firstColumn === undefined || lastColumn === undefined) {
     return lines.slice(firstLine - 1, lastLine).join("\n");
+  }
   const line = [...lines[firstLine - 1]!];
   if (
     firstLine !== lastLine ||
     firstColumn < 1 ||
     lastColumn < firstColumn ||
     lastColumn > line.length
-  )
+  ) {
     return;
+  }
   return line.slice(firstColumn - 1, lastColumn).join("");
 }
 
@@ -48,8 +50,9 @@ export function passageAt(
   if (firstLine !== lastLine) return { firstLine, lastLine };
   const lineStart = text.lastIndexOf("\n", from - 1) + 1;
   const lineEnd = text.indexOf("\n", to);
-  if (from === lineStart && to === (lineEnd < 0 ? text.length : lineEnd))
+  if (from === lineStart && to === (lineEnd < 0 ? text.length : lineEnd)) {
     return { firstLine, lastLine };
+  }
   const firstColumn = characters(text.slice(lineStart, from)) + 1;
   return {
     firstLine,

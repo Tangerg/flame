@@ -27,8 +27,9 @@ export function projectRootRunSettlement(
     before?.status === run.status ||
     before?.status === "finished" ||
     run.status === "running"
-  )
+  ) {
     return null;
+  }
   const outcome = run.status === "finished" ? run.outcome : null;
   const state = terminalRunPresentationState(outcome);
   return {

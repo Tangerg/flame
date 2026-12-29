@@ -96,7 +96,9 @@ function* spans(): Generator<SpanRow> {
       },
     };
   };
-  for (const call of CALLS) yield rpc(call);
+  for (const call of CALLS) {
+    yield rpc(call);
+  }
   for (const { at, ms, call } of RUNS) {
     const trace = hex(32);
     const id = hex(16);

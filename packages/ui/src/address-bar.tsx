@@ -168,8 +168,9 @@ export function AddressBar({
     if (
       target &&
       target.ownerDocument.activeElement === target.ownerDocument.body
-    )
+    ) {
       target.focus();
+    }
   });
   const blocked = isPending || (!!controls && !value.trim());
   const field = (
@@ -191,8 +192,9 @@ export function AddressBar({
           !onRevert ||
           event.currentTarget.readOnly ||
           isImeKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         event.stopPropagation();
         onRevert();

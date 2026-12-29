@@ -389,8 +389,9 @@ export class VisualWorktrees {
 
   startSession(workspaceId: string | undefined, title: string): SessionCard {
     const tree = this.#trees.find(({ location }) => location?.id === workspaceId);
-    if (!tree?.location || tree.sessions.length)
+    if (!tree?.location || tree.sessions.length) {
       throw new Error("Expected an empty recorded worktree");
+    }
     const card = recordedSession(crypto.randomUUID(), tree.location.id, title, minutesAgo(0));
     tree.sessions.push(card);
     tree.location.sessionCount = 1;
@@ -456,8 +457,9 @@ export class VisualWorktrees {
 
   preview(key: TaskKey): Handoff {
     const { task, files } = this.#ready(key);
-    if (!files || this.#staged.has(task.sourceId))
+    if (!files || this.#staged.has(task.sourceId)) {
       throw new VisualRefusal("workspace_changed", "The workspace changed");
+    }
     return {
       preview: {
         id: task.version,
@@ -497,8 +499,9 @@ export class VisualWorktrees {
       this.changed();
     }
     const tree = this.#ready(key);
-    if (tree.sessions.length || tree.files?.length)
+    if (tree.sessions.length || tree.files?.length) {
       throw new VisualRefusal("task_in_use", "The task is in use", true);
+    }
     this.#trees = this.#trees.filter((candidate) => candidate !== tree);
     return this.#completed({ ...tree.task, state: "released", available: false });
   }
@@ -506,8 +509,9 @@ export class VisualWorktrees {
   async create({ sourceId, base, setup }: CreateTaskRequest): Promise<TaskTree> {
     // A setup command holds the reply until it ends, as it does in a Runtime.
     if (setup) await new Promise((resolve) => setTimeout(resolve, 3000));
-    if (base !== "HEAD" && base !== "main")
+    if (base !== "HEAD" && base !== "main") {
       throw new VisualRefusal("invalid_params", "a valid commit or branch is required", true);
+    }
     const tree = visualTree({
       id: crypto.randomUUID().replaceAll("-", ""),
       sourceId,
@@ -535,10 +539,12 @@ export class VisualWorktrees {
   #ready({ taskId, version }: TaskKey): VisualTree {
     const tree = this.#trees.find(({ task }) => task.id === taskId);
     if (!tree) throw new VisualRefusal("not_found", "The task worktree is not registered", true);
-    if (tree.task.version !== version)
+    if (tree.task.version !== version) {
       throw new VisualRefusal("version_conflict", "The task version changed", true);
-    if (tree.task.state !== "ready")
+    }
+    if (tree.task.state !== "ready") {
       throw new VisualRefusal("task_not_ready", "The task is not ready", true);
+    }
     return tree;
   }
 }

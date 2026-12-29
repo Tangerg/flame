@@ -57,8 +57,9 @@ async function receiveStream(
       start.operation !== binding.operation ||
       canonicalJSON(start.source) !== canonicalJSON(binding.source) ||
       canonicalJSON(start.target) !== canonicalJSON(binding.target)
-    )
+    ) {
       mismatch("invocation");
+    }
     const { receipt } = start;
     if (attempt) {
       if (!receipt) mismatch("receipt");
@@ -69,7 +70,9 @@ async function receiveStream(
         attempt.namespace,
         binding,
       );
-    } else if (receipt) mismatch("receipt");
+    } else if (receipt) {
+      mismatch("receipt");
+    }
     let next = 0n;
     const end = (error?: Error) =>
       fail(error ?? new RpcConnectionError("plugin stream ended without a result"));
@@ -94,16 +97,18 @@ async function receiveStream(
               result.kind !== "command" ||
               !result.decision ||
               canonicalJSON(result.decision.receipt) !== canonicalJSON(receipt)
-            )
+            ) {
               mismatch("decision");
+            }
             done.resolve(pluginDecision(result.decision, binding));
           } else {
             if (result.kind !== "query") mismatch("kind");
             const { failure, value } = result;
-            if (failure)
+            if (failure) {
               throw failure.plugin
                 ? pluginRefusal(failure.plugin, binding)
                 : new OperationFailure(failure.code, failureMessage(failure));
+            }
             if (!value) mismatch("value");
             done.resolve(value);
           }
@@ -125,9 +130,11 @@ async function receiveStream(
     };
   };
   try {
-    if (attempt)
+    if (attempt) {
       await wire.dispatchCommand("plugins.stream", request, attempt, { signal, observe });
-    else await wire.callDirect("plugins.stream", request, { signal, observe });
+    } else {
+      await wire.callDirect("plugins.stream", request, { signal, observe });
+    }
     const result = await outcome;
     if ("error" in result) throw result.error;
     return result.value;

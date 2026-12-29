@@ -28,8 +28,9 @@ export function SessionWorkbenchShell(props: SessionWorkbenchShellProps) {
 
   function returnToSession(origin: HTMLElement, id: string) {
     const doc = origin.ownerDocument;
-    if (drawer.collapsed)
+    if (drawer.collapsed) {
       return doc.querySelector<HTMLButtonElement>(".agent-window-sidebar-control button") ?? false;
+    }
     if (origin.isConnected && !isConcealed(origin)) return origin;
     const session = CSS.escape(id);
     const matches = doc.querySelectorAll<HTMLButtonElement>(

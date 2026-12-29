@@ -64,8 +64,12 @@ export function DraftActions({
       data-slot="draft-actions"
       data-follow-up={follow ? "" : undefined}
       onMouseDown={(event) => {
-        if (event.button === 0 && !(event.target as Element).closest("button"))
+        if (
+          event.button === 0 &&
+          !(event.target as Element).closest("button")
+        ) {
           event.preventDefault();
+        }
       }}
       {...stylex.props(styles.actions)}
     >

@@ -159,7 +159,7 @@ export function FindingDraft({
       {side === "LEFT" && <span>{t("side.LEFT")}</span>}
     </RecordMeta>
   );
-  if (resume)
+  if (resume) {
     return (
       <RecordButton
         onClick={() => {
@@ -174,6 +174,7 @@ export function FindingDraft({
         />
       </RecordButton>
     );
+  }
   return (
     <ReviewNoteEditor
       key={`${path} ${side} ${lines.end}`}
@@ -243,8 +244,11 @@ export function Changes({
     // Its lines have no place until the file is open.
     if (noted && isCollapsed(noted.file)) return fold(noted.file.path, false);
     setWanted(undefined);
-    if (noted) reader.current?.reveal(noted.file.path, noted.lines);
-    else setMissing(findings.find(({ id }) => id === wanted)?.path);
+    if (noted) {
+      reader.current?.reveal(noted.file.path, noted.lines);
+    } else {
+      setMissing(findings.find(({ id }) => id === wanted)?.path);
+    }
   }, [wanted, changed, files, findings, fold, setWanted, reader, isCollapsed]);
 
   const writeAbout = useCallback(
@@ -291,9 +295,11 @@ export function Changes({
   }
 
   let body;
-  if (!changed) body = <ReviewLoading label={t("common.loading")} />;
-  else if (files.length === 0) body = <Alone title={t("changes.empty")} />;
-  else
+  if (!changed) {
+    body = <ReviewLoading label={t("common.loading")} />;
+  } else if (files.length === 0) {
+    body = <Alone title={t("changes.empty")} />;
+  } else {
     body = (
       <ReviewBody
         view={view}
@@ -304,6 +310,7 @@ export function Changes({
         comment={comment}
       />
     );
+  }
   return (
     <>
       <Above>

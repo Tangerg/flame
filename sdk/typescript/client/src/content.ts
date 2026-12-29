@@ -45,13 +45,14 @@ export function contentClient(
             signal,
           );
           if (lookup.state !== "absent") {
-            if (lookup.body?.state === "expired")
+            if (lookup.body?.state === "expired") {
               throw new OperationFailure(
                 "content_gone",
                 "The original upload expired",
                 undefined,
                 lookup.receipt,
               );
+            }
             if (!lookup.decision) throw MutationLookupError.observed(lookup);
             const decision = lookup.decision;
             const value = decisionValue(decision);
@@ -72,8 +73,9 @@ export function contentClient(
             (error instanceof RpcTransportError &&
               (phase === "initial" || refusalRegistration(error) === true)) ||
             mutationSettlementIsUnknown(error)
-          )
+          ) {
             throw error;
+          }
           throw new MutationLookupError(error);
         }
       }, signal);

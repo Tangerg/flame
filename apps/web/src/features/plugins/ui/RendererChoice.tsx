@@ -90,8 +90,9 @@ function RendererPicker({
       return { value: id, label: ambiguous ? text + " · " + id : text };
     }),
   ];
-  if (preferred && !candidates.some(({ id }) => id === preferred))
+  if (preferred && !candidates.some(({ id }) => id === preferred)) {
     options.push({ value: preferred, label: t("renderer.unavailable") });
+  }
   return (
     <Select
       aria-label={t("renderer.choose")}

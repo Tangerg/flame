@@ -19,9 +19,13 @@ export const newerDocument = ({ artifact, evidence }: Work) =>
 /** What has changed since a deliverable was accepted. */
 export function workProblems(work: Work, claims: readonly Claim[]) {
   const problems: string[] = [];
-  if (!work.artifact) problems.push("work.changed.gone");
-  else if (newerDocument(work)) problems.push("work.changed.document");
-  if (work.claims.some((claim) => claimProblem(claim, claims)))
+  if (!work.artifact) {
+    problems.push("work.changed.gone");
+  } else if (newerDocument(work)) {
+    problems.push("work.changed.document");
+  }
+  if (work.claims.some((claim) => claimProblem(claim, claims))) {
     problems.push("work.changed.claims");
+  }
   return problems;
 }

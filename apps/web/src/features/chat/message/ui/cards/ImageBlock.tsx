@@ -24,8 +24,9 @@ export function ImageBlock({
   const src = `data:${mime};base64,${data}`;
   const size = useMemo(() => inlineImageSize(src), [src]);
   const [failedSource, setFailedSource] = useState<string | null>(null);
-  if (!isInlineImage(src) || failedSource === src)
+  if (!isInlineImage(src) || failedSource === src) {
     return <ImageNotice detail={t("message.image.unavailable")} styles={ib.unavailable} />;
+  }
   const image = { src, alt: name, width: size?.width, height: size?.height };
   return (
     <ImagePreviewGallery

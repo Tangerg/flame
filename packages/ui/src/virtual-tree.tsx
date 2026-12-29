@@ -166,8 +166,9 @@ function DirectoryFeedback({
     : more?.manual
       ? { label: labels.more, run: more.onLoad }
       : undefined;
-  if (!action && !(path !== undefined && entries && !more && !entries.length))
+  if (!action && !(path !== undefined && entries && !more && !entries.length)) {
     return null;
+  }
   const label = action?.label ?? labels.empty;
   const run = (button: HTMLElement) => {
     const row = button.closest<HTMLElement>('[role="row"]');
@@ -287,12 +288,13 @@ function Row({
         directory
           ? undefined
           : () => {
-              if (origin.current)
+              if (origin.current) {
                 onOpen(
                   path,
                   origin.current,
                   () => restoreFileFocus.current?.(path) ?? false,
                 );
+              }
             }
       }
     >
@@ -423,8 +425,9 @@ export function FileTree({
       event.shiftKey ||
       isImeKey(event.nativeEvent) ||
       !["Enter", "ArrowLeft", "ArrowRight"].includes(event.key)
-    )
+    ) {
       return;
+    }
     const row = event.target;
     if (
       row instanceof HTMLElement &&
@@ -469,8 +472,9 @@ export function FileTree({
             onKeyDownCapture={onTreeKey}
             onOpenForTarget={(target, trigger) => {
               const row = target.closest<HTMLElement>("[data-file-path]");
-              if (!row?.dataset.filePath || !trigger.contains(row))
+              if (!row?.dataset.filePath || !trigger.contains(row)) {
                 return false;
+              }
               setMenuPath(row.dataset.filePath);
               return true;
             }}

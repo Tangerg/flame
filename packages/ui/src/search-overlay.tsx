@@ -185,8 +185,9 @@ export function SearchOverlay({
       open ||
       delivery.completion !== completion ||
       completion !== opening?.completion
-    )
+    ) {
       return;
+    }
     const deliver = delivery.deliver;
     // Keep the intent until reopening: Base UI may still settle its return focus.
     delivery.deliver = undefined;
@@ -213,14 +214,16 @@ export function SearchOverlay({
                   popup?.contains(active)) &&
                 origin.isConnected &&
                 !isConcealed(origin)
-              )
+              ) {
                 restore();
+              }
             },
           };
         }
         // The next committed effect runs after the modal's isolation cleanup.
-        if (pending.current?.completion === opening.completion)
+        if (pending.current?.completion === opening.completion) {
           setCompletion(opening.completion);
+        }
       }}
     >
       <DialogPrimitive.Portal>
@@ -232,8 +235,9 @@ export function SearchOverlay({
           aria-label={label}
           // Keys belong to the query, also after a press beside the results.
           onFocus={(event) => {
-            if (event.target === event.currentTarget)
+            if (event.target === event.currentTarget) {
               queryRef.current?.focus({ preventScroll: true });
+            }
           }}
           finalFocus={() => {
             if (pending.current || opening?.restore) return false;
@@ -243,8 +247,9 @@ export function SearchOverlay({
               active !== document.body &&
               active !== opener &&
               !popupRef.current?.contains(active)
-            )
+            ) {
               return false;
+            }
             return availableFocusTarget(opener)
               ? opener
               : (owner.fallbackFocus?.current ?? null);
@@ -280,8 +285,11 @@ export function SearchOverlay({
                       opener?.isConnected &&
                       !isConcealed(opener)
                     ) {
-                      if (restore) restore();
-                      else opener.focus({ preventScroll: true });
+                      if (restore) {
+                        restore();
+                      } else {
+                        opener.focus({ preventScroll: true });
+                      }
                     }
                     run(opener ?? undefined);
                   },

@@ -142,7 +142,7 @@ function elementItem(
   const { element } = change;
   const key = `${slide} ${element.id}`;
   const named = `${title} · ${element.name || t(`slides.kind.${element.kind}`)}`;
-  if (change.type !== "changed")
+  if (change.type !== "changed") {
     return {
       key,
       title: named,
@@ -151,6 +151,7 @@ function elementItem(
       target:
         change.type === "added" ? { slide, element: element.id } : undefined,
     };
+  }
   const { before } = change;
   return {
     key,
@@ -298,8 +299,9 @@ export function SheetChanges({
 
 export function blockTitle(block: BlockView, t: Translate): string {
   if (block.kind === "table") return t("docs.table");
-  if (block.kind === "other")
+  if (block.kind === "other") {
     return t("docs.other", { element: block.element });
+  }
   return styleName(styleOf(block.style), t);
 }
 
@@ -361,7 +363,7 @@ export function BlockChanges({
         ]
           .filter(Boolean)
           .join(" · ");
-        if (change.type !== "changed")
+        if (change.type !== "changed") {
           return {
             key,
             title,
@@ -372,6 +374,7 @@ export function BlockChanges({
                 : textLine(blockText(block), ""),
             target: change.type === "added" ? block.id : undefined,
           };
+        }
         // Unchanged text still shows, so a style change names its paragraph.
         const text = blockText(block);
         const was = blockText(change.before);

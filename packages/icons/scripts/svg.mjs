@@ -6,8 +6,9 @@ export function readSvg(text, grid, file) {
   function attributes(text, allowed) {
     const attributes = {};
     const residue = text.replace(/\s+([\w-]+)="([^"]*)"/g, (_, key, value) => {
-      if (!allowed.includes(key) || key in attributes)
+      if (!allowed.includes(key) || key in attributes) {
         fail(`unsupported or repeated attribute ${key}`);
+      }
       attributes[key] = value;
       return "";
     });
@@ -37,29 +38,34 @@ export function readSvg(text, grid, file) {
     if (attrs[key] !== value) fail(`expected ${key}="${value}"`);
   }
   const strokeWidth = Number(attrs["stroke-width"]);
-  if (!Number.isFinite(strokeWidth) || strokeWidth <= 0)
+  if (!Number.isFinite(strokeWidth) || strokeWidth <= 0) {
     fail("invalid stroke width");
+  }
   const paths = [];
   const residue = root[2].replace(/<path([^>]*)\/>/g, (_, text) => {
     const attrs = attributes(text, ["d", "stroke-width", "fill"]);
-    if (!attrs.d || !/^[MmLlHhVvCcSsQqTtAaZz0-9.,+\s-]+$/.test(attrs.d))
+    if (!attrs.d || !/^[MmLlHhVvCcSsQqTtAaZz0-9.,+\s-]+$/.test(attrs.d)) {
       fail("invalid path data");
+    }
     const path = { d: attrs.d };
     if (attrs["stroke-width"] !== undefined) {
       path.strokeWidth = Number(attrs["stroke-width"]);
-      if (!Number.isFinite(path.strokeWidth) || path.strokeWidth <= 0)
+      if (!Number.isFinite(path.strokeWidth) || path.strokeWidth <= 0) {
         fail("invalid path stroke width");
+      }
     }
     if (attrs.fill !== undefined) {
-      if (attrs.fill !== "currentColor")
+      if (attrs.fill !== "currentColor") {
         fail('expected path fill="currentColor"');
+      }
       path.fill = attrs.fill;
     }
     paths.push(path);
     return "";
   });
-  if (residue.trim() || !paths.length)
+  if (residue.trim() || !paths.length) {
     fail("expected nonempty path-only drawing");
+  }
   return { grid, strokeWidth, paths };
 }
 

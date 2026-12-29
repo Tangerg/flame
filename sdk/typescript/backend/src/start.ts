@@ -38,8 +38,9 @@ export async function startBackend(options: {
   process.once("SIGINT", shutdown);
   try {
     const loaded = await options.load();
-    if (!(loaded.default instanceof Backend))
+    if (!(loaded.default instanceof Backend)) {
       throw new Error("plugin: module must export its Backend as default");
+    }
     phase = "service";
     await loaded.default.serve();
   } catch (cause) {

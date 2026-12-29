@@ -31,7 +31,9 @@ describe("Go CLI ↔ HTTP Runtime: session fork settlement", () => {
         captured = true;
         void (async () => {
           let document = "";
-          for await (const chunk of reply.setEncoding("utf8")) document += chunk;
+          for await (const chunk of reply.setEncoding("utf8")) {
+            document += chunk;
+          }
           const { result } = JSON.parse(document) as { result?: { value: Forked } };
           if (!result) throw new Error("the original fork did not commit: " + document);
           committed.resolve(result.value.session);

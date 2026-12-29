@@ -22,8 +22,9 @@ export async function readDiff(
     (request.revision !== undefined && comparison.revision !== request.revision) ||
     format !== request.format ||
     (inline === undefined) === (manifest === undefined)
-  )
+  ) {
     throw new Error("Invalid diff response");
+  }
   let files: DiffFile[];
   if (manifest) {
     const bytes = await client.content.read(manifest, signal);
@@ -46,7 +47,8 @@ export async function readDiff(
     (request.changeIds &&
       (files.length !== request.changeIds.length ||
         request.changeIds.some((id) => !returned.has(id))))
-  )
+  ) {
     throw new Error("Diff files do not match the requested changes");
+  }
   return { comparison, format, files };
 }

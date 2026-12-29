@@ -121,8 +121,9 @@ function calloutKind(value: string): CalloutKind {
     value === important.id ||
     value === warning.id ||
     value === caution.id
-  )
+  ) {
     return value;
+  }
   throw new Error(`unknown foundation callout: ${value}`);
 }
 
@@ -303,7 +304,7 @@ export function FigureViewerExample({ variant, locale }: LabExampleProps) {
 export function ImageExample({ variant, locale }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const labels = imageLabels(createTranslator({}, locale));
-  if (variant === views.viewport.id)
+  if (variant === views.viewport.id) {
     return (
       <div {...stylex.props(styles.image)}>
         <ImageViewport
@@ -313,6 +314,7 @@ export function ImageExample({ variant, locale }: LabExampleProps) {
         />
       </div>
     );
+  }
   return <EvidenceImage src={companion} alt={copy.image} labels={labels} />;
 }
 
@@ -411,8 +413,9 @@ export function ImageGridExample({ variant, locale, observe }: LabExampleProps) 
               }),
               async save({ id }) {
                 observe("download", id);
-                if (variant === views.pending.id)
+                if (variant === views.pending.id) {
                   await new Promise((resolve) => setTimeout(resolve, 2000));
+                }
                 if (refuse.current) {
                   refuse.current = false;
                   throw new Error(copy.imageReadOnly);
@@ -469,8 +472,11 @@ export function ImageGalleryExample({ variant, locale, observe }: LabExampleProp
               onClick: () => {
                 const accepted = variant !== views.retry.id || refused;
                 observe("choose", accepted);
-                if (accepted) change(false);
-                else setRefused(true);
+                if (accepted) {
+                  change(false);
+                } else {
+                  setRefused(true);
+                }
               },
             }
       }

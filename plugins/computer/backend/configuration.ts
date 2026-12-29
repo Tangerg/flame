@@ -33,8 +33,9 @@ export interface Configuration {
 }
 
 function absolute(value: string | undefined, label: string): string {
-  if (!value || !isAbsolute(value) || /[\0\r\n]/.test(value))
+  if (!value || !isAbsolute(value) || /[\0\r\n]/.test(value)) {
     throw new Error(`computer: ${label} must be an absolute path`);
+  }
   return value;
 }
 
@@ -49,8 +50,9 @@ type DesktopOverrides = Partial<
 >;
 
 function desktopOverrides(encoded: string): DesktopOverrides {
-  if (Buffer.byteLength(encoded) > 64 * 1024)
+  if (Buffer.byteLength(encoded) > 64 * 1024) {
     throw new Error("computer: desktop environment exceeds its bound");
+  }
   try {
     const value = parseJSON(encoded);
     if (
@@ -59,8 +61,9 @@ function desktopOverrides(encoded: string): DesktopOverrides {
       Object.keys(value).some(
         (key) => !(desktopVariables as readonly string[]).includes(key),
       )
-    )
+    ) {
       throw new Error("unsupported desktop variable");
+    }
     return desktopEnvironment.parse(value);
   } catch (cause) {
     throw new Error("computer: invalid desktop environment", { cause });
@@ -76,8 +79,9 @@ function desktopSelection(
   for (const name of desktopVariables) {
     const value = overrides[name] ?? environment[name];
     if (value === undefined) continue;
-    if (value.includes("\0") || value.startsWith("()"))
+    if (value.includes("\0") || value.startsWith("()")) {
       throw new Error("computer: invalid desktop environment");
+    }
     selected[name] = value;
   }
   return selected;
@@ -90,8 +94,9 @@ export function configuration(
   const browser = enabled(environment.FLAME_COMPUTER_BROWSER, "browser");
   const audio = enabled(environment.FLAME_COMPUTER_AUDIO, "audio");
   if (application === undefined || application === "") {
-    if (browser || audio || environment.FLAME_COMPUTER_DESKTOP_ENVIRONMENT)
+    if (browser || audio || environment.FLAME_COMPUTER_DESKTOP_ENVIRONMENT) {
       throw new Error("computer: options require a selected CUA application");
+    }
     return undefined;
   }
   const selected = desktopSelection(

@@ -64,10 +64,11 @@ export function rollbackSessionFromMessage(
     const { restoredHistoryId: restored, userInput, draftId, acknowledge } = rollback;
     if (userInput) handBack?.(userInput, draftId, acknowledge);
     const refreshed = await refreshAfterRollback(agentAccess, owner, sessionId, restored);
-    if (refreshed && rewrite)
+    if (refreshed && rewrite) {
       await owner.run((signal) =>
         restoredOnPage(agentAccess, sessionId, { restored, replaced: source.historyId }, signal),
       );
+    }
     return { status: "committed" };
   });
 }
@@ -171,7 +172,9 @@ async function seenOnPage<T>(
     const seen = await settleBeforeAbort(promise, signal);
     return seen === ASYNC_OWNERSHIP_RETIRED ? null : seen;
   } finally {
-    for (const stop of leave) stop();
+    for (const stop of leave) {
+      stop();
+    }
   }
 }
 

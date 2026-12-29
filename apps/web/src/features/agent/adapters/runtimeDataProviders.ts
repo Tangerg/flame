@@ -63,8 +63,9 @@ export function registerPendingInputDataProvider(
 function pendingRunInput(request: Request): PendingRunInput {
   const { sessionId, itemId, runId, rootRunId } = request;
   const place = { sessionId, itemId, childRunId: runId === rootRunId ? null : runId };
-  if (request.kind === "question")
+  if (request.kind === "question") {
     return { ...place, type: "question", prompt: request.options.fields[0]!.prompt };
+  }
   if (request.kind !== "approval") return { ...place, type: request.kind };
   const { tool, title, targetLabel } = request.options.proposal;
   // Only a built-in tool names what it acts on; the label of others is their own name.

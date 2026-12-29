@@ -88,8 +88,11 @@ export function createAppNavigation() {
       const next = applyPatch(current, patch);
       if (sameLocation(current, next)) return;
       const href = hrefOf(next);
-      if (options?.replace === true) history.replace(href);
-      else history.push(href);
+      if (options?.replace === true) {
+        history.replace(href);
+      } else {
+        history.push(href);
+      }
     },
     href: (patch) => new URL(hrefOf(applyPatch(readLocation(), patch)), window.location.href).href,
     back: () => history.back(),

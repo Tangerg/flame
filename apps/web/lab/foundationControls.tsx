@@ -289,7 +289,9 @@ export function CommitFieldExample({ variant, locale, observe }: LabExampleProps
         if (numeric) {
           const n = Number(text);
           if (!Number.isInteger(n) || n < 1 || n > 12) return copy.printBounds;
-        } else if (!multiline && !text.trim()) return copy.invalid;
+        } else if (!multiline && !text.trim()) {
+          return copy.invalid;
+        }
       }}
       onCommit={(next) => {
         setValue(next);
@@ -542,7 +544,7 @@ export function SelectExample({ variant, locale, observe }: LabExampleProps) {
     setValue(next);
     observe("valueChange", next);
   };
-  if (variant === views.styles.id)
+  if (variant === views.styles.id) {
     return (
       <div {...stylex.props(styles.stack)}>
         {FIELD_VARIANTS.map((appearance) => (
@@ -560,7 +562,8 @@ export function SelectExample({ variant, locale, observe }: LabExampleProps) {
         ))}
       </div>
     );
-  if (variant === views.searched.id)
+  }
+  if (variant === views.searched.id) {
     return (
       <FormField label={copy.timeZone}>
         <Select
@@ -572,6 +575,7 @@ export function SelectExample({ variant, locale, observe }: LabExampleProps) {
         />
       </FormField>
     );
+  }
   const missing = variant === views.invalid.id && value === null;
   return (
     <FormField label={copy.status} error={missing ? copy.selectRequired : undefined}>

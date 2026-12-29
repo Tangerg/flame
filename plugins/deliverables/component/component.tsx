@@ -111,8 +111,9 @@ function Workspace({ context, locale }: PluginComponentProps) {
       dialog.revision !== document?.revision.id ||
       (dialog.action === "remove" &&
         dialog.revision !== document.document.head))
-  )
+  ) {
     setDialog(undefined);
+  }
   const focus = switching ? undefined : selection;
   const { installationId } = context.component;
   const drafts = {
@@ -404,18 +405,21 @@ function Workspace({ context, locale }: PluginComponentProps) {
           if (
             (saved?.issue && saved.issue.kind !== "read" && saved.value) ||
             annotations.some(({ temporary }) => temporary.has(entry.id))
-          )
+          ) {
             return t("draft.temporary");
+          }
           if (
             saved?.issue?.kind === "clear" ||
             annotations.some(({ uncleared }) => uncleared.has(entry.id))
-          )
+          ) {
             return t("draft.notCleared");
+          }
           if (
             saved?.value?.operations.length ||
             annotations.some(({ hasDraft }) => hasDraft(entry.id))
-          )
+          ) {
             return t("draft.title");
+          }
         }}
         onOpen={openFromArchive}
         locale={locale}

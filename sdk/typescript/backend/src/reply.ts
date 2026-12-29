@@ -19,8 +19,9 @@ export function failureReply({ code, message }: Refusal): CommandReply {
 }
 
 export function admitReply(reply: unknown): CommandReply {
-  if (reply === null || typeof reply !== "object")
+  if (reply === null || typeof reply !== "object") {
     throw new Error("plugin: invalid operation reply");
+  }
   if (Object.hasOwn(reply, "failure")) {
     exactFields(reply, ["failure"]);
     exactFields(reply.failure, ["code", "message"]);
@@ -29,8 +30,9 @@ export function admitReply(reply: unknown): CommandReply {
       !validName(code) ||
       typeof message !== "string" ||
       !message.isWellFormed()
-    )
+    ) {
       throw new Error("plugin: invalid refusal");
+    }
     return { failure: { code, message } };
   }
   exactFields(reply, ["value"]);
@@ -38,7 +40,8 @@ export function admitReply(reply: unknown): CommandReply {
 }
 
 export function decodeReply(reply: CommandReply): unknown {
-  if ("failure" in reply)
+  if ("failure" in reply) {
     throw new Refusal(reply.failure.code, reply.failure.message);
+  }
   return reply.value;
 }

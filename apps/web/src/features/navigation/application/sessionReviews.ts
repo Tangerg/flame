@@ -14,7 +14,9 @@ let links: readonly ReviewLink[] = [];
 
 function publish() {
   links = Array.from(sources.values()).flat();
-  for (const observer of observers) observer();
+  for (const observer of observers) {
+    observer();
+  }
 }
 
 function subscribe(observer: () => void) {

@@ -56,8 +56,9 @@ function readRecordedFileChange(value: unknown): RecordedFileChange | undefined 
     !Number.isSafeInteger(hunks) ||
     hunks < 0 ||
     (change.from !== undefined && typeof change.from !== "string")
-  )
+  ) {
     return undefined;
+  }
   return {
     path: change.path,
     status,

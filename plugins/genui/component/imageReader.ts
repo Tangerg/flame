@@ -32,15 +32,20 @@ async function readBytes(
       const image = images[position];
       if (!image) return;
       const { content } = image;
-      if (!raster.has(content.mediaType) || Number(content.bytes) > imageBytes)
+      if (
+        !raster.has(content.mediaType) ||
+        Number(content.bytes) > imageBytes
+      ) {
         return;
+      }
       return {
         mime: content.mediaType,
         bytes: await context.runtime.content.read(content, signal),
       };
     }
-    if (body.type !== "tool" || body.problem || body.tool.name !== tool)
+    if (body.type !== "tool" || body.problem || body.tool.name !== tool) {
       continue;
+    }
     if (body.resultRef && Number(body.resultRef.bytes) > imageBytes) return;
     const result = await toolDetails(context, body, signal);
     if (!isJSONObject(result) || !Array.isArray(result.content)) return;
@@ -60,11 +65,16 @@ async function readBytes(
       !raster.has(image.mime) ||
       !isJSONObject(image.source) ||
       image.source.kind !== "bytes"
-    )
+    ) {
       return;
+    }
     const data = image.source.bytes;
-    if (typeof data !== "string" || data.length > 4 * Math.ceil(imageBytes / 3))
+    if (
+      typeof data !== "string" ||
+      data.length > 4 * Math.ceil(imageBytes / 3)
+    ) {
       return;
+    }
     return {
       mime: image.mime,
       bytes: Uint8Array.fromBase64(data, { lastChunkHandling: "strict" }),
@@ -78,8 +88,13 @@ export function imageReader(context: SessionComponentContext) {
       .track(async (parent) => {
         const lifetime = AbortSignal.any([parent, signal]);
         const result = await readBytes(context, source, lifetime);
-        if (!result || lifetime.aborted || result.bytes.byteLength > imageBytes)
+        if (
+          !result ||
+          lifetime.aborted ||
+          result.bytes.byteLength > imageBytes
+        ) {
           return;
+        }
         const size = imageSizeFromBytes(result.bytes, result.mime);
         if (!size || size.width * size.height * 4 > imageBytes) return;
         const blob = new Blob([result.bytes], { type: result.mime });
@@ -91,8 +106,9 @@ export function imageReader(context: SessionComponentContext) {
           cause instanceof RpcTransportError ||
           cause instanceof OperationFailure ||
           cause instanceof SyntaxError
-        )
+        ) {
           return undefined;
+        }
         throw cause;
       });
 }

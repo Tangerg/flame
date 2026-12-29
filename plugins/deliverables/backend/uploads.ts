@@ -36,8 +36,9 @@ export class Uploads {
     const row = this.#db
       .prepare("SELECT id,size,sha256 FROM uploads WHERE id=?")
       .get(id);
-    if (!row)
+    if (!row) {
       throw refusal("upload_not_found", "staging upload is no longer retained");
+    }
     return this.#upload(row);
   }
 
@@ -46,11 +47,12 @@ export class Uploads {
   }
 
   begin(id: string, size: number, sha256: string): Upload {
-    if (this.list().length >= LIMITS.uploads)
+    if (this.list().length >= LIMITS.uploads) {
       throw refusal(
         "upload_capacity",
         "discard a staging upload before starting another",
       );
+    }
     this.#db
       .prepare("INSERT INTO uploads(id,size,sha256) VALUES(?,?,?)")
       .run(id, size, sha256);
@@ -59,17 +61,19 @@ export class Uploads {
 
   append(id: string, offset: number, bytes: Uint8Array): Upload {
     const upload = this.get(id);
-    if (upload.received !== offset)
+    if (upload.received !== offset) {
       throw refusal(
         "upload_offset",
         "upload offset differs from its acknowledged bytes",
       );
+    }
     const received = offset + bytes.byteLength;
-    if (received > upload.size)
+    if (received > upload.size) {
       throw refusal(
         "upload_capacity",
         "chunk exceeds its declared upload capacity",
       );
+    }
     this.#chunks.append(id, offset, bytes);
     return { ...upload, received };
   }
@@ -78,8 +82,9 @@ export class Uploads {
     const { changes } = this.#db
       .prepare("DELETE FROM uploads WHERE id=?")
       .run(id);
-    if (!changes)
+    if (!changes) {
       throw refusal("upload_not_found", "staging upload is no longer retained");
+    }
     return true;
   }
 

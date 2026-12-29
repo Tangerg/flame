@@ -58,7 +58,7 @@ export function CommandFeedback({
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
   const command = state.commands.get(resource);
   const feedback = state.feedback.get(resource);
-  if (command?.phase === "unknown")
+  if (command?.phase === "unknown") {
     return (
       <ResultCheck
         title={title}
@@ -70,11 +70,13 @@ export function CommandFeedback({
           if (
             (await settings.recover(context, resource)) &&
             !context.signal.aborted
-          )
+          ) {
             onSettled?.();
+          }
         }}
       />
     );
+  }
   if (feedback?.kind === "error") {
     const { error } = feedback;
     return (
@@ -95,12 +97,14 @@ export function CommandFeedback({
       </Notice>
     );
   }
-  if (feedback?.kind === "untested")
+  if (feedback?.kind === "untested") {
     return <Notice status="warning">{t("mcp.test.needsSaved")}</Notice>;
+  }
   if (!feedback) return null;
   const { problem, toolCount } = feedback.status;
-  if (problem)
+  if (problem) {
     return <Notice status="danger">{t(`mcpStatus.${problem.code}`)}</Notice>;
+  }
   return (
     <Notice status="success" title={t("mcp.connectionOk")}>
       {toolCount !== undefined && t("mcp.toolCount", { count: toolCount })}

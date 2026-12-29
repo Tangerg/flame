@@ -69,13 +69,15 @@ export function bindOperations<
   Outputs extends { [K in keyof Inputs]: unknown },
   Chunks extends { [K in keyof Inputs]?: unknown } = {},
 >(context: OperationContext, contract: string, target: Target) {
-  if (!context.binding || !context.runtime.plugins)
+  if (!context.binding || !context.runtime.plugins) {
     throw new Error("component has no declared callable contribution");
+  }
   const binding = structuredClone(context.binding);
-  if (pluginContract(contract).reference !== binding.contract)
+  if (pluginContract(contract).reference !== binding.contract) {
     throw new Error(
       "component contract differs from its declared contribution",
     );
+  }
   const captured = structuredClone(target);
   const journal = context.runtime.plugins;
   function route<K extends keyof Inputs & string>(
@@ -125,11 +127,13 @@ export function bindOperations<
           canonicalJSON(original.source) !== canonicalJSON(binding) ||
           original.target.scope !== captured.scope ||
           original.target.reference !== captured.reference
-        )
+        ) {
           return [];
+        }
         const identity = { method, idempotencyKey: command.idempotencyKey };
-        if (command.state === "active")
+        if (command.state === "active") {
           return [{ ...identity, state: "active" }];
+        }
         return [
           {
             ...identity,
@@ -182,8 +186,9 @@ export function bindOperations<
           method: original.binding.operation,
           idempotencyKey: original.idempotencyKey,
         };
-        if (original.state === "active")
+        if (original.state === "active") {
           return { ...identity, state: "active" } as const;
+        }
         return {
           ...identity,
           state: "recoverable",

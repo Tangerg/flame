@@ -36,8 +36,9 @@ export function parseVisualDiff(
   const patches = new Map<string, FilePatch>();
   for (const { change, text: source, reason } of diff.files) {
     if (reason) continue;
-    if (!source?.startsWith("diff --git "))
+    if (!source?.startsWith("diff --git ")) {
       throw new Error("workspace diff: expected a Git file patch");
+    }
     const read = previous?.patches.get(change.path);
     patches.set(
       change.path,

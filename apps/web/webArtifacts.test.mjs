@@ -54,8 +54,9 @@ async function fixture(t, color = "#fb6e30", extra = [], cssCodeSplit = true, sh
       {
         name: "fixture-shared-ui",
         resolveId(source) {
-          if (source === "@flame/ui" || source.startsWith("@flame/ui/"))
+          if (source === "@flame/ui" || source.startsWith("@flame/ui/")) {
             return this.resolve(source, fileURLToPath(import.meta.url), { skipSelf: true });
+          }
         },
       },
       webArtifacts(),
@@ -94,14 +95,18 @@ test("the built document and import-map tags use the response nonce placeholder"
         node.attrs.some(
           (attr) => attr.name === "rel" && ["stylesheet", "modulepreload"].includes(attr.value),
         ))
-    )
+    ) {
       elements.push(node);
-    for (const child of node.childNodes ?? []) visit(child);
+    }
+    for (const child of node.childNodes ?? []) {
+      visit(child);
+    }
   };
   visit(parse(html));
   assert(elements.length >= 3);
-  for (const element of elements)
+  for (const element of elements) {
     assert.equal(element.attrs.find((attr) => attr.name === "nonce")?.value, NONCE_PLACEHOLDER);
+  }
   const first = documentResponse(
     policy,
     html,
@@ -153,8 +158,9 @@ test("fingerprints come from emitted asset bytes or actual bundler hash placehol
     const file = files[name];
     const bytes = file.type === "chunk" ? file.code : file.source;
     assert.equal(identity.sha256, hash(bytes));
-    if (identity.fingerprint === "sha256")
+    if (identity.fingerprint === "sha256") {
       assert.equal(name, `assets/${identity.sha256}${extname(name)}`);
+    }
     if (identity.fingerprint === "bundler") {
       assert.equal(file.type, "chunk");
       assert.equal(typeof file.preliminaryFileName, "string");
@@ -209,12 +215,13 @@ test("shared and application atomic styles are published once by the same compil
     .map((file) => file.source)
     .join("\n");
   const classes = stylex.props(vocab.column).className.split(" ");
-  for (const name of classes)
+  for (const name of classes) {
     assert.equal(css.match(new RegExp(`\\.${name}\\b`, "g"))?.length, 1, name);
+  }
   assert.match(css, /box-sizing:\s*border-box/);
 });
 
-for (const cssCodeSplit of [true, false])
+for (const cssCodeSplit of [true, false]) {
   test(`a late CSS mutation cannot be blessed as a content-addressed artifact (split=${cssCodeSplit})`, async (t) => {
     await assert.rejects(
       fixture(
@@ -240,6 +247,7 @@ for (const cssCodeSplit of [true, false])
       /content-addressed web asset was changed after naming/,
     );
   });
+}
 
 test("shared multi-entry CSS is addressed from the final emitted bytes", async (t) => {
   const { files, policy } = await fixture(t, "#fb6e30", [], false);
@@ -248,8 +256,9 @@ test("shared multi-entry CSS is addressed from the final emitted bytes", async (
       file.type === "asset" && file.fileName.endsWith(".css") && !file.names.includes("stylex.css"),
   );
   assert(shared);
-  for (const document of ["index", "component", "fixture"])
+  for (const document of ["index", "component", "fixture"]) {
     assert(files[`${document}.html`].source.includes(shared.fileName));
+  }
   for (const file of Object.values(files)) {
     if (file.type !== "asset" || !file.fileName.endsWith(".css")) continue;
     assert.equal(file.fileName, `assets/${hash(file.source)}.css`);

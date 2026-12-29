@@ -75,8 +75,9 @@ export function RepeatFields({
           onValueChange={(next) => {
             if (next !== "monthly") onMissingDayChange(false);
             setWritten(next === "custom");
-            if (next !== "custom" && next !== repeat.kind)
+            if (next !== "custom" && next !== repeat.kind) {
               put({ ...FIRST[next], kind: next });
+            }
           }}
           options={KINDS.map((value) => ({
             value,
@@ -110,8 +111,11 @@ export function RepeatFields({
           disabled={disabled}
           onValueChange={(day) => {
             onMissingDayChange(day === null);
-            if (day === null) onChange(cron);
-            else put({ day });
+            if (day === null) {
+              onChange(cron);
+            } else {
+              put({ day });
+            }
           }}
           decreaseLabel={t("field.day.earlier")}
           increaseLabel={t("field.day.later")}

@@ -69,8 +69,9 @@ function projectRows(
       ? sourceRecords(value)
           .map((record) => {
             const position = original.get(record);
-            if (position === undefined)
+            if (position === undefined) {
               throw new Error("genui: projected row has no source record");
+            }
             return position;
           })
           .join(", ")
@@ -259,12 +260,13 @@ function RowResults({
   const selected = valueText(selection?.value);
   if (!Array.isArray(data)) return <Metadata>{t("data.unavailable")}</Metadata>;
   const rows = projectRows(data, selection, original);
-  if (!rows)
+  if (!rows) {
     return (
       <Metadata>
         {t(selection ? "data.invalidKeys" : "data.invalidRows")}
       </Metadata>
     );
+  }
   const hidden = selected && !rows.some((row) => row.id === selected);
   // Shared controls expose string IDs. Convert only validated, homogeneous
   // keys at this boundary. Numeric inputs such as Slider cannot be cleared.
@@ -332,7 +334,7 @@ export function DataTable(
       .filter((value) => valueText(value) !== undefined);
     return present.length > 0 && present.every(isJSONNumber);
   });
-  if (sort)
+  if (sort) {
     rows.sort((a, b) =>
       compareCells(
         a.values[sort.column],
@@ -341,6 +343,7 @@ export function DataTable(
         sort.descending,
       ),
     );
+  }
   // The first cell also selects its row, which takes that row's name.
   const namesRow = (column: number) =>
     columns[column]?.kind === "rowHeader" || (column === 0 && !!onSelect);

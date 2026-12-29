@@ -69,8 +69,9 @@ it("repairs a legacy embedded chart table when editing its title and legend", as
     outputType: "uint8array",
     compression: true,
   });
-  if (!(original instanceof Uint8Array))
+  if (!(original instanceof Uint8Array)) {
     throw new Error("presentation encoder returned an unexpected result");
+  }
   const tablePart = "xl/tables/table1.xml";
   const embedded = (bytes: Uint8Array): OfficePackage => {
     const bundle = OfficePackage.open("pptx", bytes);
@@ -220,8 +221,9 @@ native(
       const settings = workbook
         .xml(MAIN_PARTS.xlsx)
         .nodes.find((node) => node.local === "calcPr");
-      if (!formula || !settings)
+      if (!formula || !settings) {
         throw new Error("catalog calculation fixture is incomplete");
+      }
       workbook.patch(sheet, [
         { start: formula.end, end: formula.end, value: "<v>-713</v>" },
       ]);
@@ -321,10 +323,11 @@ native(
       expect(workbooks).toHaveLength(1);
       const workbook = OfficePackage.open("xlsx", workbooks[0]![1]);
       for (const part of workbook.parts.keys()) {
-        if (/^xl\/tables\/[^/]+\.xml$/u.test(part))
+        if (/^xl\/tables\/[^/]+\.xml$/u.test(part)) {
           expect(() =>
             cellRange(workbook.xml(part).root.attributes.ref!),
           ).not.toThrow();
+        }
       }
       const title = first!.elements.find((element) => element.kind === "text")!;
       const chart = first!.elements.find(
@@ -397,8 +400,9 @@ native(
         "South",
         "Converted",
         "Revenue by territory",
-      ])
+      ]) {
         expect(text.split(value)).toHaveLength(3);
+      }
       expect(text).not.toContain("Q1");
       expect(text).not.toContain("Appendix detail");
     } finally {

@@ -76,8 +76,9 @@ export function createInstalledPlugins(
           const failures = retirements.flatMap((result) =>
             result.status === "rejected" ? [result.reason] : [],
           );
-          if (failures.length)
+          if (failures.length) {
             throw new AggregateError(failures, "Installed plugin retirement failed");
+          }
         })
         .then(completion.resolve, completion.reject);
       return disposal;

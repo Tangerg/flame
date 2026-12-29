@@ -106,8 +106,9 @@ describe("Memory commands over Runtime HTTP", () => {
 
       second = openClient(replacementLifetime.signal);
       const pending = second.memory.originalCommand();
-      if (pending?.state !== "recoverable")
+      if (pending?.state !== "recoverable") {
         throw new Error("the replacement client lost the original command");
+      }
       expect(pending).toMatchObject({ method: METHODS.add, idempotencyKey: original.key });
       const retained = await second.runtime.commands.get({ key: original.key });
       const binding = second.runtime.plugins.commands()[0]!.binding;
@@ -180,8 +181,9 @@ describe("Memory commands over Runtime HTTP", () => {
         await expect(memory.submit(method, input)).rejects.toSatisfy(mutationSettlementIsUnknown);
         expect(fault.attempts()).toBe(1);
         const pending = memory.originalCommand();
-        if (pending?.state !== "recoverable" || pending.method !== method)
+        if (pending?.state !== "recoverable" || pending.method !== method) {
           throw new Error("Memory lost the original command");
+        }
         const receipt = await pending.recover();
         expect(fault.attempts()).toBe(1);
         expect(memory.originalCommand()).toBeUndefined();

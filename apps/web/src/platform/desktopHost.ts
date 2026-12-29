@@ -102,8 +102,11 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
     async onNotificationOpened(listener) {
       return binding.on(NotificationOpenedEvent, (data) => {
         const target = NotificationTargetSchema.safeParse(data);
-        if (target.success) listener(target.data);
-        else console.error("[desktop] notification opened without a target:", data);
+        if (target.success) {
+          listener(target.data);
+        } else {
+          console.error("[desktop] notification opened without a target:", data);
+        }
       });
     },
     async guardWindowExit(listener) {

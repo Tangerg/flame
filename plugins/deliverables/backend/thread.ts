@@ -37,11 +37,12 @@ export class Thread {
 
   reply(message: ThreadMessage): Thread {
     const { version, messages } = this.#value;
-    if (messages.length >= LIMITS.threadMessages)
+    if (messages.length >= LIMITS.threadMessages) {
       throw refusal(
         "thread_capacity",
         "the comment thread holds its maximum number of messages",
       );
+    }
     return new Thread({
       ...this.#value,
       version: version + 1,
@@ -64,13 +65,15 @@ export class Thread {
     to: ThreadValue["status"],
     at: string,
   ): Thread {
-    if (expected !== this.#value.version)
+    if (expected !== this.#value.version) {
       throw refusal(
         "thread_conflict",
         "the thread changed, review the latest replies before changing its status",
       );
-    if (this.#value.status !== from)
+    }
+    if (this.#value.status !== from) {
       throw refusal("thread_state", `the comment thread is already ${to}`);
+    }
     return new Thread({
       ...this.#value,
       version: expected + 1,

@@ -14,8 +14,9 @@ export async function projectDeclarationProtocols(repository) {
   );
   const protocol = JSON.parse(await readFile(projection, "utf8"))?.constants
     ?.contractProtocol;
-  if (typeof protocol !== "string" || protocol === "")
+  if (typeof protocol !== "string" || protocol === "") {
     throw new Error(`Missing compiled plugin protocol in ${projection}`);
+  }
 
   for (const base of ["plugins", "examples/plugins"]) {
     const cwd = join(repository, base);

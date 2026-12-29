@@ -25,13 +25,16 @@ export async function publish(repository) {
     }
     if (value.$ref) {
       const name = value.$ref.slice("#/$defs/".length);
-      if (!Object.hasOwn(schema.$defs, name))
+      if (!Object.hasOwn(schema.$defs, name)) {
         throw new Error(`unresolved report type ${name}`);
+      }
       if (Object.hasOwn(definitions, name)) return;
       definitions[name] = schema.$defs[name];
       include(definitions[name]);
     }
-    for (const child of Object.values(value)) include(child);
+    for (const child of Object.values(value)) {
+      include(child);
+    }
   }
   include(output.properties.summary);
   output.$defs = definitions;

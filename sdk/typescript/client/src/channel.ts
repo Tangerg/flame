@@ -62,17 +62,26 @@ export function createPushPullChannel<T>(options: PushPullChannelOptions): PushP
 
   function terminate(outcome: ChannelTermination): void {
     const wasOpen = state.kind === "open";
-    if (outcome.kind === "canceled") buffer.length = 0;
-    else if (!wasOpen) return;
+    if (outcome.kind === "canceled") {
+      buffer.length = 0;
+    } else if (!wasOpen) {
+      return;
+    }
 
     state = outcome;
     if (!wasOpen) return;
     if (outcome.kind === "failed") {
-      for (const producer of producers.splice(0)) producer.reject(outcome.error);
-      for (const waiter of waiters.splice(0)) waiter.reject(outcome.error);
+      for (const producer of producers.splice(0)) {
+        producer.reject(outcome.error);
+      }
+      for (const waiter of waiters.splice(0)) {
+        waiter.reject(outcome.error);
+      }
       return;
     }
-    for (const producer of producers.splice(0)) producer.resolve(false);
+    for (const producer of producers.splice(0)) {
+      producer.resolve(false);
+    }
     for (const waiter of waiters.splice(0)) {
       waiter.resolve({ value: undefined as never, done: true });
     }

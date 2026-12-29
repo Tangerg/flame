@@ -204,7 +204,9 @@ export function registerPackageContributions(
     track(async (owned) => {
       const rows = await client.plugins.list({}, owned).autoPagingToArray();
       const keep = new Set(rows.map((item) => JSON.stringify(releaseID(item))));
-      for (const id of releases.keys()) if (!keep.has(id)) releases.delete(id);
+      for (const id of releases.keys()) {
+        if (!keep.has(id)) releases.delete(id);
+      }
       const results = await Promise.allSettled(
         rows.map(async (item) => ({ ...item, release: await readRelease(releaseID(item)) })),
       );
@@ -212,8 +214,11 @@ export function registerPackageContributions(
       const installations: InstalledPackage[] = [];
       const failures = new Map<string, unknown>();
       results.forEach((result, index) => {
-        if (result.status === "fulfilled") installations.push(result.value);
-        else failures.set(rows[index]!.id, result.reason);
+        if (result.status === "fulfilled") {
+          installations.push(result.value);
+        } else {
+          failures.set(rows[index]!.id, result.reason);
+        }
       });
       const labels = new Map(rows.map(({ id, selected }) => [id, selected]));
       return { installations, failures, labels };
@@ -222,8 +227,9 @@ export function registerPackageContributions(
     key: PACKAGES_KEY,
     fetcher: async (_params?: unknown, caller?: AbortSignal) => {
       const { installations, failures } = await readPackages(caller);
-      for (const [id, error] of failures)
+      for (const [id, error] of failures) {
         reportPluginError(packageScopedId(id, "release"), "setup", error);
+      }
       return installations;
     },
   });
@@ -264,9 +270,11 @@ export function registerPackageContributions(
   const requestRefresh = () => pending.resolve();
   lifetime.defer(
     process.followCatalogs((topics) => {
-      if (topics.includes("bindings"))
-        for (const key of [PROVIDERS_KEY, REQUIREMENTS_KEY])
+      if (topics.includes("bindings")) {
+        for (const key of [PROVIDERS_KEY, REQUIREMENTS_KEY]) {
           void replaceCachedRead({ queryKey: [key] });
+        }
+      }
       if (topics.includes("backends")) void replaceCachedRead({ queryKey: [BACKENDS_KEY] });
       if (topics.includes("plugins")) requestRefresh();
     }),
@@ -336,8 +344,9 @@ export function registerPackageContributions(
             (cause) => !isCancellationReason(lifetime.signal, cause),
           );
           if (unexpected.length === 1) throw unexpected[0];
-          if (unexpected.length > 1)
+          if (unexpected.length > 1) {
             throw new AggregateError(unexpected, "Package realization retirement failed");
+          }
           return;
         }
         const failed: PackageRealizationFailure = {

@@ -33,8 +33,9 @@ export async function* earlierItems(
   signal: AbortSignal,
 ) {
   const { message, runtime } = context;
-  if (message?.role !== "assistant" || !message.runId)
+  if (message?.role !== "assistant" || !message.runId) {
     throw new Error("genui: an assistant message is required");
+  }
   const { sessionId, historyId, runId, itemId } = message;
   const history = { sessionId, historyId };
   const origin = await runtime.items.get({ ...history, itemId }, signal);
@@ -46,8 +47,9 @@ export async function* earlierItems(
     origin.kind !== "assistant" ||
     origin.state !== "settled" ||
     origin.body.type === "restricted"
-  )
+  ) {
     return;
+  }
   for await (const item of runtime.items.list(
     { ...history, runId, kind: [kind], includeChildren: false, order: "desc" },
     signal,
@@ -59,16 +61,18 @@ export async function* earlierItems(
       item.kind !== kind ||
       item.state !== "settled" ||
       BigInt(item.ordinal) >= BigInt(origin.ordinal)
-    )
+    ) {
       continue;
+    }
     let body = item.body;
     if (body.type === "deferred") {
       const raw = await jsonContent(context, body.content, signal);
       const errors = validateWire("ItemBody", raw);
       if (errors.length) throw new RpcProtocolError("deferred item", errors);
       body = raw as ItemBody;
-      if (body.type === "deferred")
+      if (body.type === "deferred") {
         throw new Error("genui: unresolved item body");
+      }
     }
     yield body;
   }

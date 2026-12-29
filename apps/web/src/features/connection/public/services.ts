@@ -15,8 +15,12 @@ export class RuntimeProcess {
   ) {}
 
   announceCatalogs(topics: readonly TopicName[]) {
-    for (const topic of topics) this.#announced.add(topic);
-    for (const listener of this.#listeners) listener(topics);
+    for (const topic of topics) {
+      this.#announced.add(topic);
+    }
+    for (const listener of this.#listeners) {
+      listener(topics);
+    }
   }
 
   /** A late listener starts with everything announced before it. */

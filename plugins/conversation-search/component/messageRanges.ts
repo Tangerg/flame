@@ -42,8 +42,9 @@ function hasHiddenAncestor(
     if (
       isHidden(ancestor, style) ||
       reader.presentationOf(ancestor) === "assistive"
-    )
+    ) {
       return true;
+    }
   }
   return false;
 }
@@ -82,8 +83,9 @@ function collectTextFlows(
     if (
       node.nodeType !== Node.ELEMENT_NODE ||
       isChatSearchHighlightMarker(node)
-    )
+    ) {
       return;
+    }
 
     const element = node as Element;
     const style = getComputedStyle(element);
@@ -102,8 +104,9 @@ function collectTextFlows(
           sourceLine,
           NodeFilter.SHOW_TEXT,
         );
-        for (let text = texts.nextNode(); text; text = texts.nextNode())
+        for (let text = texts.nextNode(); text; text = texts.nextNode()) {
           flow.push({ node: text as Text, collapseSpace: false });
+        }
         endFlow();
       }
       return;
@@ -119,8 +122,9 @@ function collectTextFlows(
     const collapseChildren =
       collapsesHorizontalSpace(style) && !element.closest("code, pre");
     if (!inline) endFlow();
-    for (const child of element.childNodes)
+    for (const child of element.childNodes) {
       visit(child, collapseChildren, line);
+    }
     if (!inline) endFlow();
   };
 
@@ -232,8 +236,9 @@ export function observeMessageChanges(
   const observer = new MutationObserver((records) => {
     if (
       records.some((record) => changesMessage(record, reader.messageSelector))
-    )
+    ) {
       changed();
+    }
   });
   observer.observe(reader.scrollport, {
     childList: true,
@@ -254,15 +259,17 @@ function changesMessage(record: MutationRecord, selector: string): boolean {
   if (
     changedNodes.length > 0 &&
     changedNodes.every(isChatSearchHighlightMarker)
-  )
+  ) {
     return false;
+  }
   const target =
     record.target instanceof Element
       ? record.target
       : record.target.parentElement;
   if (target?.closest(selector)) return true;
-  if (record.type === "attributes" && target?.querySelector(selector))
+  if (record.type === "attributes" && target?.querySelector(selector)) {
     return true;
+  }
   return changedNodes.some(
     (node) =>
       node instanceof Element &&

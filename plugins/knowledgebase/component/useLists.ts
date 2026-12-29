@@ -27,8 +27,9 @@ function nameMaterials(materials: Material[]) {
   const codes = new Map<string, string>();
   for (const group of Map.groupBy(materials, ({ title }) => title).values()) {
     if (group.length === 1) continue;
-    for (const [id, code] of distinctIdPrefixes(group.map(({ id }) => id)))
+    for (const [id, code] of distinctIdPrefixes(group.map(({ id }) => id))) {
       codes.set(id, code);
+    }
   }
   return materials.map((material) => {
     const code = codes.get(material.id);

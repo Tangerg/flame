@@ -2,8 +2,9 @@ import { Engine } from "../engine";
 
 const [fixture, ownershipPath, log] = process.argv.slice(2);
 const notify = process.send?.bind(process);
-if (!fixture || !ownershipPath || !log || !notify)
+if (!fixture || !ownershipPath || !log || !notify) {
   throw new Error("fixture arguments and an IPC channel are required");
+}
 const engine = await Engine.connect(
   {
     command: process.execPath,

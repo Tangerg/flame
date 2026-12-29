@@ -82,21 +82,24 @@ class KeptRecords<T> {
     const previous = this.#observed.get(key);
     const stored = read(key);
     if (previous?.pending && previous.pending.encoded !== stored) {
-      if (stored === undefined || stored === (previous.stored ?? null))
+      if (stored === undefined || stored === (previous.stored ?? null)) {
         return {
           ...previous,
           problem: previous.pending.encoded === null ? "clear" : "write",
         };
-      if (previous.pending.encoded !== null)
+      }
+      if (previous.pending.encoded !== null) {
         return { ...previous, problem: "changed" };
+      }
     }
     if (stored === undefined) {
       const copy = previous ?? { stored, value: undefined };
       this.#observed.set(key, copy);
       return { ...copy, problem: "read" };
     }
-    if (previous?.stored === stored && previous.pending === undefined)
+    if (previous?.stored === stored && previous.pending === undefined) {
       return previous;
+    }
     const value =
       previous?.pending?.encoded === stored
         ? previous.value
@@ -129,8 +132,9 @@ class KeptRecords<T> {
 
   #retry(key: string) {
     const current = this.#current(key);
-    if (current.problem === "write" || current.problem === "clear")
+    if (current.problem === "write" || current.problem === "clear") {
       this.#persist(key, current, current.value);
+    }
     localChanges.dispatchEvent(new Event(this.#prefix));
   }
 
@@ -143,8 +147,11 @@ class KeptRecords<T> {
     ) {
       try {
         if (stored !== encoded) {
-          if (encoded === null) localStorage.removeItem(key);
-          else localStorage.setItem(key, encoded);
+          if (encoded === null) {
+            localStorage.removeItem(key);
+          } else {
+            localStorage.setItem(key, encoded);
+          }
         }
         this.#observed.set(key, { stored: encoded, value });
         return;

@@ -56,8 +56,9 @@ export function viewedPaths(
 export function diffWorkspace(
   captured: WorkspaceComponentContext<"changes">["workspace"],
 ) {
-  if (!captured?.workspaceId || !captured.focus)
+  if (!captured?.workspaceId || !captured.focus) {
     throw new Error("Workspace diff requires a workspace context");
+  }
   const prefix = captured.hostPath.endsWith("/")
     ? captured.hostPath
     : `${captured.hostPath}/`;
@@ -121,12 +122,13 @@ export function useDiffRead({
       setRead({ loading: false, accepted: next });
       return true;
     } catch (cause) {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         setRead((previous) => ({
           ...previous,
           loading: false,
           error: { cause, mode },
         }));
+      }
       return false;
     }
   }, [runtime, componentSignal, track, mode, workspaceId, kept]);

@@ -199,8 +199,9 @@ export function ComponentLab({
             aria-label={t("language")}
             value={selection.locale}
             onValueChange={(locale) => {
-              if (locale === "zh-CN" || locale === "en")
+              if (locale === "zh-CN" || locale === "en") {
                 setSelection((previous) => ({ ...previous, locale }));
+              }
             }}
             options={[
               { value: "zh-CN", label: t("chinese") },
@@ -484,8 +485,9 @@ export function ComponentLab({
                   if (
                     variantId !== null &&
                     story.variants.some((variant) => variant.id === variantId)
-                  )
+                  ) {
                     setSelection((previous) => ({ ...previous, variantId, mode: "inspect" }));
+                  }
                 }}
                 options={story.variants.map((variant) => ({
                   value: variant.id,
@@ -498,8 +500,9 @@ export function ComponentLab({
                 value={selection.viewport}
                 onValueChange={(value) => {
                   const viewport = VIEWPORTS.find(({ id }) => id === value)?.id;
-                  if (viewport)
+                  if (viewport) {
                     setSelection((previous) => ({ ...previous, viewport, mode: "inspect" }));
+                  }
                 }}
                 options={VIEWPORTS.map(({ id }) => ({ value: id, label: t(id) }))}
               />
@@ -508,8 +511,9 @@ export function ComponentLab({
               <Select
                 value={String(selection.fontSize)}
                 onValueChange={(value) => {
-                  if (value && LAB_FONT_SIZES.includes(Number(value)))
+                  if (value && LAB_FONT_SIZES.includes(Number(value))) {
                     setSelection((previous) => ({ ...previous, fontSize: Number(value) }));
+                  }
                 }}
                 options={LAB_FONT_SIZES.map((size) => ({
                   value: String(size),
@@ -521,8 +525,9 @@ export function ComponentLab({
               <Select
                 value={selection.motion}
                 onValueChange={(motion) => {
-                  if (motion === "off" || motion === "full")
+                  if (motion === "off" || motion === "full") {
                     setSelection((previous) => ({ ...previous, motion }));
+                  }
                 }}
                 options={[
                   { value: "off", label: t("motionOff") },

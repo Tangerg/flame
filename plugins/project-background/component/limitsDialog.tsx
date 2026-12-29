@@ -56,8 +56,9 @@ export function LimitsDialog({
       finalFocus={finalFocus}
       onSubmit={() => {
         const { maxActive, maxDailyRuns } = entered;
-        if (maxActive !== null && maxDailyRuns !== null)
+        if (maxActive !== null && maxDailyRuns !== null) {
           onSave({ maxActive, maxDailyRuns });
+        }
       }}
       onClose={onClose}
     >

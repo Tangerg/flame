@@ -23,8 +23,12 @@ export function startObservability(
     disposed = true;
     const fn = teardown;
     teardown = null;
-    if (fn) await close(fn);
-    else if (closing) await closing;
-    else await initialized;
+    if (fn) {
+      await close(fn);
+    } else if (closing) {
+      await closing;
+    } else {
+      await initialized;
+    }
   };
 }

@@ -69,8 +69,11 @@ export function selectDelegatedRunNarratives(
   for (const message of view.messages) {
     if (message.runId === null) continue;
     const bucket = messagesByRunId.get(message.runId);
-    if (bucket === undefined) messagesByRunId.set(message.runId, [message]);
-    else bucket.push(message);
+    if (bucket === undefined) {
+      messagesByRunId.set(message.runId, [message]);
+    } else {
+      bucket.push(message);
+    }
   }
 
   const byItemId: DelegatedRunNarrativesByItemId = {};

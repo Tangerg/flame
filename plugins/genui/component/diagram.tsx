@@ -39,8 +39,9 @@ function resolved(
   const valid = (n: unknown) => coordinate(n, scale);
   const point = ({ x, y }: { x?: unknown; y?: unknown }) =>
     valid(x) && valid(y);
-  if (shape.kind === "polyline" || shape.kind === "polygon")
+  if (shape.kind === "polyline" || shape.kind === "polygon") {
     return shape.points.every(point);
+  }
   if (!point(shape)) return false;
   switch (shape.kind) {
     case "point":
@@ -105,17 +106,20 @@ function geometry(
   if (
     drawingSize(shapes, (rows) => (Array.isArray(rows) ? rows.length : 0)) >
     limits.jsonNodes
-  )
+  ) {
     return "diagram.capacity";
+  }
 
   const keys = new Set<string>();
   let remaining = limits.bytes;
   const encoder = new TextEncoder();
   function fits(shape: { label?: unknown; text?: unknown }) {
-    if (typeof shape.label === "string")
+    if (typeof shape.label === "string") {
       remaining -= encoder.encode(shape.label).length;
-    if ("text" in shape && typeof shape.text === "string")
+    }
+    if ("text" in shape && typeof shape.text === "string") {
       remaining -= encoder.encode(shape.text).length;
+    }
     return remaining >= 0;
   }
   function target(key: unknown, label: unknown) {
@@ -125,8 +129,9 @@ function geometry(
       keys.has(key) ||
       typeof label !== "string" ||
       !label.trim()
-    )
+    ) {
       return false;
+    }
     keys.add(key);
     return true;
   }
@@ -181,8 +186,9 @@ function geometry(
             factor === undefined ||
             !positive(factor) ||
             !positive(scale * factor)
-          )
+          ) {
             return;
+          }
           const key = keyField ? read(i, keyField) : undefined;
           const label = labelField ? read(i, labelField) : undefined;
           if (keyField && !target(key, label)) return "diagram.targets";
@@ -200,8 +206,9 @@ function geometry(
                 text === undefined ||
                 !coordinate(x, scale * factor) ||
                 !coordinate(y, scale * factor)
-              )
+              ) {
                 return;
+              }
               item = { kind: "label", x, y, text, align, tone, emphasis };
             } else {
               if (!resolved(mark, scale * factor)) return;
@@ -227,8 +234,9 @@ function geometry(
         output.push({ kind: "group", shapes: instances });
         continue;
       }
-      if (shape.key !== undefined && !target(shape.key, shape.label))
+      if (shape.key !== undefined && !target(shape.key, shape.label)) {
         return "diagram.targets";
+      }
       if (!fits(shape)) return "diagram.capacity";
       if (shape.kind === "group") {
         if (authored.kind !== "group") return;
@@ -244,8 +252,9 @@ function geometry(
             !coordinate(shape.originY, scale * factor)) ||
           ("translateX" in authored && !coordinate(shape.translateX, scale)) ||
           ("translateY" in authored && !coordinate(shape.translateY, scale))
-        )
+        ) {
           return;
+        }
         const children = project(shape.shapes, authored.shapes, scale * factor);
         if (!Array.isArray(children)) return children;
         output.push(
@@ -288,12 +297,13 @@ export const diagram: Renderers["diagram"] = ({ props, context }) => {
     positive(width) && positive(height)
       ? geometry(shapes, context.componentModel.properties.shapes)
       : "diagram.unavailable";
-  if (typeof drawing === "string")
+  if (typeof drawing === "string") {
     return (
       <Metadata>
         {text(props.label)} · {t(drawing)}
       </Metadata>
     );
+  }
   return (
     <Diagram
       label={text(props.label)}

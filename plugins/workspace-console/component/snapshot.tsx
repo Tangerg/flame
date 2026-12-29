@@ -149,8 +149,11 @@ export function Snapshot(props: PreviewProps & { value?: TextCapture }) {
             context.composer && {
               label: t("attach"),
               onClick: () => {
-                if (context.composer?.addReference(reference(value))) dismiss();
-                else setRefused(true);
+                if (context.composer?.addReference(reference(value))) {
+                  dismiss();
+                } else {
+                  setRefused(true);
+                }
               },
               failure: refused ? t("composerUnavailable") : undefined,
             }
@@ -199,8 +202,11 @@ export function Screenshot(props: PreviewProps & { value?: ScreenCapture }) {
         context.composer?.addImage && {
           label: t("attach"),
           onClick: () => {
-            if (context.composer?.addImage?.(imageFile(value.image))) dismiss();
-            else setRefused(true);
+            if (context.composer?.addImage?.(imageFile(value.image))) {
+              dismiss();
+            } else {
+              setRefused(true);
+            }
           },
           failure: refused ? { message: t("composerUnavailable") } : undefined,
         }

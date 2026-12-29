@@ -50,26 +50,30 @@ const PORTABLE_CONTENT_KEY = "scope/content";
 const MCP_CONTENT_KEY = "mcp/content";
 
 function record(value: unknown): JSONRecord {
-  if (!isJSONObject(value))
+  if (!isJSONObject(value)) {
     throw new Error("computer: tool metadata must be an object");
+  }
   return value;
 }
 
 function metadata(value: unknown): JSONRecord {
   const result = value === undefined ? {} : record(value);
-  if (Object.keys(result).some((key) => !key))
+  if (Object.keys(result).some((key) => !key)) {
     throw new Error("computer: tool metadata keys cannot be empty");
+  }
   return { ...result };
 }
 
 function fields(value: JSONRecord, allowed: string[]): void {
-  if (Object.keys(value).some((key) => !allowed.includes(key)))
+  if (Object.keys(value).some((key) => !allowed.includes(key))) {
     throw new Error("computer: invalid portable tool content metadata");
+  }
 }
 
 function string(value: unknown): string {
-  if (typeof value !== "string")
+  if (typeof value !== "string") {
     throw new Error("computer: tool content string is invalid");
+  }
   return value;
 }
 
@@ -116,13 +120,15 @@ function portableCitation(value: unknown): ToolCitation {
     !target ||
     /^\p{White_Space}|\p{White_Space}$/u.test(target) ||
     (kind !== "uri" && kind !== "reference")
-  )
+  ) {
     throw new Error("computer: tool citation source is invalid");
+  }
   if (kind === "uri") absoluteURI(target);
   const title = citation.title === undefined ? "" : string(citation.title);
   const quote = citation.quote === undefined ? "" : string(citation.quote);
-  if (/^\p{White_Space}|\p{White_Space}$/u.test(title))
+  if (/^\p{White_Space}|\p{White_Space}$/u.test(title)) {
     throw new Error("computer: tool citation title has surrounding whitespace");
+  }
   return {
     source: { kind, value: target },
     ...(title ? { title } : {}),
@@ -147,18 +153,21 @@ function restorePortable(
   delete meta[PORTABLE_CONTENT_KEY];
   const restored =
     portable.metadata == null ? undefined : metadata(portable.metadata);
-  if (restored && Object.hasOwn(restored, MCP_CONTENT_KEY))
+  if (restored && Object.hasOwn(restored, MCP_CONTENT_KEY)) {
     throw new Error("computer: portable metadata cannot nest an MCP envelope");
+  }
   const attributes = restored ? { metadata: restored } : {};
   const name = portable.name === undefined ? "" : string(portable.name);
   const id = portable.media_id === undefined ? "" : string(portable.media_id);
   const mediaMetadata = metadata(portable.media_metadata ?? {});
   const citations = portable.citations;
-  if (citations !== undefined && !Array.isArray(citations))
+  if (citations !== undefined && !Array.isArray(citations)) {
     throw new Error("computer: tool citations must be an array");
+  }
   if (part.kind === "text") {
-    if (name || id || Object.keys(mediaMetadata).length)
+    if (name || id || Object.keys(mediaMetadata).length) {
       throw new Error("computer: text cannot carry portable media attributes");
+    }
     return {
       ...part,
       ...attributes,
@@ -167,10 +176,12 @@ function restorePortable(
         : {}),
     };
   }
-  if (citations?.length)
+  if (citations?.length) {
     throw new Error("computer: citations require text content");
-  if (name && content.type === "resource_link")
+  }
+  if (name && content.type === "resource_link") {
     throw new Error("computer: portable metadata cannot replace the link name");
+  }
   return {
     ...part,
     ...attributes,
@@ -213,13 +224,14 @@ function resourceLinkPart(
     linkSize(content.size);
     envelope.size = content.size;
   }
-  if (content.icons?.length)
+  if (content.icons?.length) {
     envelope.icons = content.icons.map((icon) => ({
       src: icon.src,
       ...(icon.mimeType ? { mimeType: icon.mimeType } : {}),
       ...(icon.sizes?.length ? { sizes: icon.sizes } : {}),
       ...(icon.theme ? { theme: icon.theme } : {}),
     }));
+  }
   return {
     kind: "media",
     media: {
@@ -238,23 +250,26 @@ function embeddedResourcePart(
   const resource = content.resource;
   const text = Object.hasOwn(resource, "text");
   absoluteURI(resource.uri);
-  if (text === Object.hasOwn(resource, "blob"))
+  if (text === Object.hasOwn(resource, "blob")) {
     throw new Error(
       "computer: embedded resource requires one text or blob payload",
     );
+  }
   const mimeType = resource.mimeType ? mime(resource.mimeType) : undefined;
   const origin: JSONRecord = { uri: resource.uri };
   const resourceMeta = metadata(resource._meta);
   if (resource._meta !== undefined) origin._meta = resourceMeta;
   envelope.resource = origin;
-  if (!text)
+  if (!text) {
     return {
       kind: "media",
       media: bytes(string(record(resource).blob), mimeType),
     };
+  }
   const value = string(record(resource).text);
-  if (!value)
+  if (!value) {
     throw new Error("computer: embedded resource text cannot be empty");
+  }
   if (mimeType) origin.mimeType = mimeType;
   return { kind: "text", text: value };
 }
@@ -279,13 +294,15 @@ function contentPart(content: ContentBlock, envelope: JSONRecord): ToolBlock {
 function projectContent(content: ContentBlock): ToolBlock | undefined {
   const meta = metadata(content._meta);
   if (content.type === "text" && !content.text) {
-    if (Object.keys(meta).length || content.annotations)
+    if (Object.keys(meta).length || content.annotations) {
       throw new Error("computer: empty text cannot carry metadata");
+    }
     return undefined;
   }
   const envelope: JSONRecord = { type: content.type };
-  if (content.annotations)
+  if (content.annotations) {
     envelope.annotations = annotationEnvelope(content.annotations);
+  }
   const part = restorePortable(contentPart(content, envelope), content, meta);
   if (content._meta !== undefined) envelope._meta = meta;
   // Only plain text with nothing else to carry round-trips without the
@@ -294,11 +311,12 @@ function projectContent(content: ContentBlock): ToolBlock | undefined {
     content.type !== "text" ||
     Object.keys(meta).length ||
     content.annotations
-  )
+  ) {
     return {
       ...part,
       metadata: { ...part.metadata, [MCP_CONTENT_KEY]: envelope },
     };
+  }
   return part;
 }
 

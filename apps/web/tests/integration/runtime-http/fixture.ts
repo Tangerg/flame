@@ -164,15 +164,17 @@ export function useRuntimeFixture(
   });
   const getInstallation = async (installationId: string) => {
     const { items } = await current().client.plugins.list({ installationId });
-    if (items.length !== 1 || items[0]!.id !== installationId)
+    if (items.length !== 1 || items[0]!.id !== installationId) {
       throw new Error(`installation ${installationId} is unavailable`);
+    }
     return withRelease(items[0]!);
   };
   const packageNamed = async (name: string) => {
     const rows = await current().client.plugins.list().autoPagingToArray();
     const found = rows.filter((row) => row.selected.name === name);
-    if (found.length !== 1)
+    if (found.length !== 1) {
       throw new Error(`expected one distribution package ${name}, got ${found.length}`);
+    }
     return withRelease(found[0]!);
   };
 
@@ -280,13 +282,15 @@ export function useRuntimeFixture(
   const stopRunnerProcess = async () => {
     const owner = processRunner;
     if (!owner) return;
-    if (owner.child.exitCode !== null || owner.child.signalCode !== null)
+    if (owner.child.exitCode !== null || owner.child.signalCode !== null) {
       throw new Error(`runner exited before fixture shutdown: ${runnerOutput}`);
+    }
     const result = await signalProcess(owner, "SIGTERM");
-    if (result.code !== 0 || result.signal !== null)
+    if (result.code !== 0 || result.signal !== null) {
       throw new Error(
         `original runner shutdown failed (${result.code}, ${result.signal}): ${runnerOutput}`,
       );
+    }
     processRunner = undefined;
   };
 
@@ -320,8 +324,9 @@ export function useRuntimeFixture(
     });
     createInterface({ input: child.stderr }).on("line", (line) => {
       processOutput += `${line}\n`;
-      if (line.startsWith(listenerAnnouncement))
+      if (line.startsWith(listenerAnnouncement)) {
         listener.resolve(line.slice(listenerAnnouncement.length));
+      }
     });
     const stopped = owner.exited.then(({ code, signal }) => {
       throw new Error(`Runtime exited before readiness (${code}, ${signal}): ${processOutput}`);
@@ -346,8 +351,9 @@ export function useRuntimeFixture(
   const stopRuntimeProcess = async () => {
     if (!runtime) return;
     const { code, signal } = await signalProcess(runtime, "SIGTERM");
-    if (code !== 0 || signal !== null)
+    if (code !== 0 || signal !== null) {
       throw new Error(`Runtime shutdown failed (${code}, ${signal}): ${processOutput}`);
+    }
   };
 
   const killRuntimeProcess = async () => {
@@ -510,8 +516,9 @@ export function useRuntimeFixture(
         }
       }
       if (failures.length === 1) throw failures[0];
-      if (failures.length > 1)
+      if (failures.length > 1) {
         throw new AggregateError(failures, "runtime HTTP fixture shutdown failed");
+      }
       await removeFixtureDirectory(suiteRoot);
     } finally {
       clearTimeout(deadline);
@@ -582,8 +589,9 @@ export function useRuntimeFixture(
     async workspacePath(workspaceId: string | undefined) {
       if (!workspaceId) throw new Error("session does not have a workspace");
       const { items } = await current().client.workspaces.list({ workspaceId });
-      if (items.length !== 1 || !items[0]?.root.hostPath)
+      if (items.length !== 1 || !items[0]?.root.hostPath) {
         throw new Error("no workspace path for " + workspaceId);
+      }
       return items[0].root.hostPath;
     },
     async resolveWorkspaceId(path: string) {
@@ -604,8 +612,9 @@ export function useRuntimeFixture(
     async program() {
       const programs = await current().client.host.executables().autoPagingToArray();
       const [program] = programs;
-      if (programs.length !== 1 || !program?.enabled)
+      if (programs.length !== 1 || !program?.enabled) {
         throw new Error("Node program not admitted in the test Runtime");
+      }
       return program;
     },
     async stdio(args: string[] = []) {

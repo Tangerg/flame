@@ -25,8 +25,9 @@ function readProfile(value: unknown): TrustedRuntime | undefined {
     !name ||
     typeof store !== "string" ||
     !/^[!-~]+$/.test(store)
-  )
+  ) {
     return undefined;
+  }
   return { endpoint, name, store };
 }
 

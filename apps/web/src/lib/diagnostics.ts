@@ -14,8 +14,11 @@ function errorDetails(error: unknown, seen: Set<Error>): string {
   seen.add(error);
   const parts = [`${error.name}: ${error.message}`, error.stack].filter(Boolean);
   if (error.cause !== undefined) parts.push(`caused by: ${errorDetails(error.cause, seen)}`);
-  if (error instanceof AggregateError)
-    for (const cause of error.errors) parts.push(errorDetails(cause, seen));
+  if (error instanceof AggregateError) {
+    for (const cause of error.errors) {
+      parts.push(errorDetails(cause, seen));
+    }
+  }
   return parts.join("\n");
 }
 

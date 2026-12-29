@@ -122,7 +122,9 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
   // A refusal that has been seen is not worth coming back to.
   useEffect(
     () => () => {
-      for (const subject of commands.snapshot().keys()) commands.forget(subject);
+      for (const subject of commands.snapshot().keys()) {
+        commands.forget(subject);
+      }
     },
     [commands],
   );
@@ -210,14 +212,16 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
     });
     const stop = commands.subscribe(() => {
       const state = commands.snapshot().get(INSTALLING);
-      if (state?.phase === "refused")
+      if (state?.phase === "refused") {
         settle?.({
           level: "warn",
           message: t("plugins.install.failed"),
           detail: failureText(state.error, "") || undefined,
         });
-      if (state?.phase === "unanswered")
+      }
+      if (state?.phase === "unanswered") {
         settle?.({ level: "warn", message: t("common.commandUnknown"), action: show() });
+      }
     });
     const installation = await installPlugin(operations, choice, isolated).finally(stop);
     if (!installation) return;
@@ -330,14 +334,20 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
                     isInDialog={latest?.installation.id === id}
                     isNew={newest === id}
                     triggerRef={(trigger) => {
-                      if (trigger) triggers.current.set(id, trigger);
-                      else triggers.current.delete(id);
+                      if (trigger) {
+                        triggers.current.set(id, trigger);
+                      } else {
+                        triggers.current.delete(id);
+                      }
                     }}
                     onExpandedChange={(isExpanded) =>
                       setExpanded((ids) => {
                         const next = new Set(ids);
-                        if (isExpanded) next.add(id);
-                        else next.delete(id);
+                        if (isExpanded) {
+                          next.add(id);
+                        } else {
+                          next.delete(id);
+                        }
                         return next;
                       })
                     }
@@ -405,13 +415,14 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             onEdit={() => commands.forget(latest.installation.id)}
             onSave={async (request) => {
               const enable = concerned.kind === "enable";
-              if (await configurePlugin(operations, latest.installation, request, { enable }))
+              if (await configurePlugin(operations, latest.installation, request, { enable })) {
                 finish(
                   concerned,
                   enable
                     ? t("plugins.said.enabled", { name: latest.name })
                     : t("plugins.said.saved"),
                 );
+              }
             }}
             onClose={close}
           />
@@ -446,8 +457,9 @@ function InstalledPlugins({ operations }: { operations: PackageOperations }) {
             disabled={isHeld(command)}
             finalFocus={finalFocus}
             onConfirm={async () => {
-              if (await uninstallPlugin(operations, latest.installation))
+              if (await uninstallPlugin(operations, latest.installation)) {
                 finish(concerned, t("plugins.said.uninstalled", { name: latest.name }));
+              }
             }}
             onCancel={close}
           >

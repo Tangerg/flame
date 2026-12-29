@@ -44,9 +44,10 @@ export async function playCompletionChime(signal: AbortSignal): Promise<void> {
     }
   }
   if (failures.length === 1) throw failures[0];
-  if (failures.length > 1)
+  if (failures.length > 1) {
     throw new AggregateError(
       failures,
       "Completion sound playback and release failed.",
     );
+  }
 }

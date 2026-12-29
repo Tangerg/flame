@@ -123,8 +123,9 @@ function preview(
       !output ||
       !transferable(input.cell, operation) ||
       lockOf(output.sheet, output.point)
-    )
+    ) {
       return;
+    }
     const original = output.cell;
     changes.push({
       request: { from, to, expect: original?.expect ?? "" },
@@ -220,11 +221,12 @@ export function WorkbookResults({
         lifetime,
       );
       const result = await operations.query(METHODS.sheets, original, lifetime);
-      if (!lifetime.aborted)
+      if (!lifetime.aborted) {
         setSource({
           revision,
           layout: workbookLayoutSchema.parse(JSON.parse(result.layoutJSON)),
         });
+      }
     }
     void state.context.track(read).catch((reason) => {
       if (!lifetime.aborted) setError(reason);
@@ -262,13 +264,14 @@ export function WorkbookResults({
     const mapping = repeat
       ? previous?.cells
       : sheet && rangeMapping(sheet, range, target, start);
-    if (mapping)
+    if (mapping) {
       return preview(
         sourceCells,
         active.revision.operation,
         targetCells,
         mapping,
       );
+    }
   }, [
     active,
     sheet,

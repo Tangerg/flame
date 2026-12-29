@@ -27,8 +27,11 @@ export function prepareWindowExit(
       confirm(t("window.exit.unconfirmed"), leave);
     });
   };
-  if (hasUnconfirmedDrafts()) confirm(t("window.exit.drafts"), retire);
-  else retire();
+  if (hasUnconfirmedDrafts()) {
+    confirm(t("window.exit.drafts"), retire);
+  } else {
+    retire();
+  }
 }
 
 // A dialog or a filled field holds what a new document could not bring back.
@@ -52,8 +55,9 @@ export function bindUnseenReload(
 ): () => void {
   const attempt = () => {
     const { document } = view;
-    if (!panels.orphaned() || document.hasFocus() || holdsInput(document) || !returnsAlone())
+    if (!panels.orphaned() || document.hasFocus() || holdsInput(document) || !returnsAlone()) {
       return;
+    }
     void panels.reload().catch(panels.report);
   };
   const unsubscribe = panels.subscribeReloadRequired(attempt);
@@ -92,8 +96,11 @@ export function bindDraftExitWarning(
 ): () => void {
   const warn = (event: BeforeUnloadEvent) => event.preventDefault();
   const synchronize = () => {
-    if (drafts.hasUnconfirmedDrafts()) view.addEventListener("beforeunload", warn);
-    else view.removeEventListener("beforeunload", warn);
+    if (drafts.hasUnconfirmedDrafts()) {
+      view.addEventListener("beforeunload", warn);
+    } else {
+      view.removeEventListener("beforeunload", warn);
+    }
   };
   const unsubscribe = drafts.subscribePersistence(synchronize);
   synchronize();

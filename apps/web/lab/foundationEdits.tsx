@@ -7,14 +7,16 @@ import type { LabExampleProps } from "./story";
 
 function passage({ locale, variant }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  if (variant === views.snippet.id)
+  if (variant === views.snippet.id) {
     return {
       language: "ts",
       original: "export const seats = 32;\n",
       revised: "export const seats = 40;\n",
     };
-  if (variant === views.replacement.id)
+  }
+  if (variant === views.replacement.id) {
     return { original: copy.editOldRoom, revised: copy.editNewRoom };
+  }
   return {
     original: copy.originalSentence,
     revised: variant === views.unchanged.id ? copy.originalSentence : copy.revisedSentence,
@@ -82,7 +84,7 @@ export function EditListExample({ locale, variant, observe }: LabExampleProps) {
     describe: (original: string, revised: string) =>
       copy.editDescription.replace("{original}", original).replace("{revised}", revised),
   };
-  if (choices)
+  if (choices) {
     return (
       <EditList
         {...labels}
@@ -97,6 +99,7 @@ export function EditListExample({ locale, variant, observe }: LabExampleProps) {
         }}
       />
     );
+  }
   return (
     <>
       <EditList

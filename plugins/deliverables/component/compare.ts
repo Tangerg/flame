@@ -33,20 +33,26 @@ function pairs<T>(
     comparator: equal,
     timeout: BUDGET_MS,
   });
-  if (!changes)
+  if (!changes) {
     return [
       ...before.map((item) => ({ before: item })),
       ...after.map((item) => ({ after: item })),
     ];
+  }
   const result: Pair<T>[] = [];
   let old = 0;
   let current = 0;
-  for (const change of changes)
+  for (const change of changes) {
     for (let index = 0; index < change.count; index++) {
-      if (change.removed) result.push({ before: before[old++]! });
-      else if (change.added) result.push({ after: after[current++]! });
-      else result.push({ before: before[old++]!, after: after[current++]! });
+      if (change.removed) {
+        result.push({ before: before[old++]! });
+      } else if (change.added) {
+        result.push({ after: after[current++]! });
+      } else {
+        result.push({ before: before[old++]!, after: after[current++]! });
+      }
     }
+  }
   return result;
 }
 
@@ -169,8 +175,9 @@ export function compareSlides(
   return [
     ...after.slides.flatMap((slide): SlideChange[] => {
       const previous = old.get(slide.id);
-      if (!previous)
+      if (!previous) {
         return [{ slide, status: { type: "added" }, notes: [], elements: [] }];
+      }
       const change: SlideChange = {
         slide,
         status: moved.has(slide.id)
@@ -257,18 +264,26 @@ function refineBlocks(
   const flush = () => {
     if (!removed.length && !added.length) return;
     if (removed.length && added.length) {
-      for (const pair of align(removed, added)) result.push(pair);
+      for (const pair of align(removed, added)) {
+        result.push(pair);
+      }
     } else {
-      for (const before of removed) result.push({ before });
-      for (const after of added) result.push({ after });
+      for (const before of removed) {
+        result.push({ before });
+      }
+      for (const after of added) {
+        result.push({ after });
+      }
     }
     removed = [];
     added = [];
   };
   for (const pair of alignment) {
-    if (pair.before === undefined) added.push(pair.after);
-    else if (pair.after === undefined) removed.push(pair.before);
-    else {
+    if (pair.before === undefined) {
+      added.push(pair.after);
+    } else if (pair.after === undefined) {
+      removed.push(pair.before);
+    } else {
       flush();
       result.push(pair);
     }
@@ -287,8 +302,9 @@ function replacementPairs(
       (block, i) =>
         block.kind === "paragraph" && added[i]!.kind === "paragraph",
     )
-  )
+  ) {
     return removed.map((before, i) => ({ before, after: added[i]! }));
+  }
   return [
     ...removed.map((before) => ({ before })),
     ...added.map((after) => ({ after })),

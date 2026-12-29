@@ -116,20 +116,26 @@ export const RateResponse = defineComponent<
         input?.annotationCount,
       );
       if (!result) return;
-      if (result.compare)
+      if (result.compare) {
         setEditor({
           mine: result.compare,
           current: edit(result.accepted),
           choices: {},
         });
-      else if (result.failure) setEditor(result.failure.action);
-      else setEditor(action === "edit" ? edit(result.accepted) : undefined);
+      } else if (result.failure) {
+        setEditor(result.failure.action);
+      } else {
+        setEditor(action === "edit" ? edit(result.accepted) : undefined);
+      }
     }
 
     function start(button: HTMLElement, action: Rating | "edit") {
       openedFrom(button, reviewButton.current ?? button);
-      if (failure?.original) setEditor(failure.action);
-      else void perform(action);
+      if (failure?.original) {
+        setEditor(failure.action);
+      } else {
+        void perform(action);
+      }
     }
 
     return (
@@ -190,8 +196,11 @@ export const RateResponse = defineComponent<
                       (draft && !draft.rating && !draft.text.trim()))
               }
               onSubmit={() => {
-                if (!comparing) void perform(editor);
-                else if (review?.merged) setEditor(review.merged);
+                if (!comparing) {
+                  void perform(editor);
+                } else if (review?.merged) {
+                  setEditor(review.merged);
+                }
               }}
               onClose={() => setEditor(undefined)}
             >

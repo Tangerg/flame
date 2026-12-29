@@ -31,8 +31,9 @@ export function ProjectNameDialog({
     setSave({ kind: "saving" });
     let createdId: string | undefined;
     try {
-      if (project) await access.commands.update(project, { name: trimmed });
-      else {
+      if (project) {
+        await access.commands.update(project, { name: trimmed });
+      } else {
         const creation =
           save.kind === "unconfirmed" ? await save.retry() : await access.commands.create(trimmed);
         if (creation.kind === "unconfirmed") {

@@ -123,8 +123,9 @@ export function AgentAppShell({
           defaultLayout={initial}
           onLayoutChange={({ sidebar = 0 }) => {
             // Slide a full-width sidebar behind the window edge without wrapping its rows.
-            if (sidebar > 0)
+            if (sidebar > 0) {
               drawerRef.current?.style.setProperty("--sidebar-open-width", `${sidebar}cqi`);
+            }
           }}
           onLayoutChanged={(layout, meta) => {
             if (meta.isUserInteraction) onLayoutChanged(meta.requestedLayout ?? layout);

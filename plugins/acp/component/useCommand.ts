@@ -46,8 +46,11 @@ export function useCommand<M extends CommandMethod>(
   const next = useRef<{ key: string; then(output: Output): void }>(undefined);
   const key = original?.idempotencyKey;
   const onRecovery = useEffectEvent((output: Output, key: string) => {
-    if (next.current?.key === key) next.current.then(output);
-    else recovered?.(output, key);
+    if (next.current?.key === key) {
+      next.current.then(output);
+    } else {
+      recovered?.(output, key);
+    }
     next.current = undefined;
   });
   useEffect(() => {
@@ -71,8 +74,11 @@ export function useCommand<M extends CommandMethod>(
       setError(cause);
       const pending = author.originalCommand();
       if (pending?.state === "recoverable") {
-        if (onUnknown) onUnknown(pending.idempotencyKey);
-        else if (then) next.current = { key: pending.idempotencyKey, then };
+        if (onUnknown) {
+          onUnknown(pending.idempotencyKey);
+        } else if (then) {
+          next.current = { key: pending.idempotencyKey, then };
+        }
       }
       return;
     }

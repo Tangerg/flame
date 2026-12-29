@@ -40,13 +40,14 @@ export function visualFeedback(snapshot: RuntimeAgentSessionSnapshot, mode: stri
     return note;
   };
   const competing = mode === "conflict" || mode === "interrupted" || mode === "similar";
-  if (competing)
+  if (competing) {
     append(reply, {
       text:
         mode === "similar"
           ? "The summary covers deployment and rollback.\nPlease link the staging checklist before sign-off."
           : "Please add a source.",
     });
+  }
   if (mode === "history" || mode === "offline") {
     append(reply, { rating: "positive", text: "Clear separation of responsibilities." });
     if (mode === "history") {
@@ -98,12 +99,13 @@ export function visualFeedback(snapshot: RuntimeAgentSessionSnapshot, mode: stri
         mode === "interrupted" &&
         annotations.length === 2 &&
         opinion.supersedesId === annotations[1]?.id
-      )
+      ) {
         append(
           reply,
           { rating: "positive", text: "Please link the published change log." },
           opinion.supersedesId,
         );
+      }
       const target = snapshot.items.find((item) => item.id === opinion.target.id);
       const current = latest(opinion.target.id);
       if (
@@ -114,8 +116,9 @@ export function visualFeedback(snapshot: RuntimeAgentSessionSnapshot, mode: stri
         opinion.digest !== target.evidenceDigest ||
         (opinion.ifAbsent && current) ||
         (opinion.supersedesId && opinion.supersedesId !== current?.id)
-      )
+      ) {
         throw new VisualRefusal("source_changed", "The reply or its feedback changed.", true);
+      }
       const note = append(target, opinion.payload, opinion.supersedesId);
       if (mode === "lost" && annotations.length === 1) throw VisualLostReply.checking(note);
       return note;

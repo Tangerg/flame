@@ -61,7 +61,9 @@ export function useCodeWrap(): boolean {
 export function setCodeWrap(next: boolean): void {
   if (wrapCode === next) return;
   wrapCode = next;
-  for (const listener of wrapListeners) listener();
+  for (const listener of wrapListeners) {
+    listener();
+  }
 }
 
 export interface CodeActionLabels {

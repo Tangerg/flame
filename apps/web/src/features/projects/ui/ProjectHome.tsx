@@ -54,12 +54,13 @@ export function ProjectHome() {
       />
     );
   }
-  if (!project)
+  if (!project) {
     return projects.isPending || projects.isFetching ? (
       <SkeletonText label={t("common.loading")} />
     ) : (
       <EmptyState title={t("projects.home.missing")} />
     );
+  }
   return <LoadedProjectHome key={project.id} project={project} />;
 }
 
@@ -124,8 +125,9 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                       confirmLabel: t("projects.home.browseFiles"),
                       chosen: ({ workspaceId, path }) => {
                         const visit = { workspaceId, cwd: path };
-                        if (!navigation.openFolder(browser.id, visit, project.id, currentTarget))
+                        if (!navigation.openFolder(browser.id, visit, project.id, currentTarget)) {
                           messages.notify("warn", t("workspace.view.unavailable.title"));
+                        }
                       },
                     })
                   }

@@ -22,23 +22,26 @@ const distributionPreset = "preset.json";
 
 async function checkReleaseInventory(directory) {
   const manifestPath = join(directory, releaseManifestName);
-  if (!(await lstat(manifestPath)).isFile())
+  if (!(await lstat(manifestPath)).isFile()) {
     throw new Error(
       `replacement requires a release manifest at ${manifestPath}`,
     );
+  }
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   if (
     typeof manifest?.package !== "string" ||
     typeof manifest.version !== "string" ||
     !Array.isArray(manifest.artifacts) ||
     manifest.artifacts.some((artifact) => typeof artifact?.path !== "string")
-  )
+  ) {
     throw new Error(`invalid release inventory at ${manifestPath}`);
+  }
   const owned = new Set(manifest.artifacts.map(({ path }) => path));
-  if (!owned.has(pluginManifestName))
+  if (!owned.has(pluginManifestName)) {
     throw new Error(
       `release inventory omits ${pluginManifestName} at ${manifestPath}`,
     );
+  }
   owned.add(releaseManifestName);
   for (const entry of await readdir(directory, {
     recursive: true,
@@ -48,11 +51,13 @@ async function checkReleaseInventory(directory) {
     const path = relative(directory, join(entry.parentPath, entry.name))
       .split(sep)
       .join("/");
-    if (!entry.isFile() || !owned.delete(path))
+    if (!entry.isFile() || !owned.delete(path)) {
       throw new Error(`cannot replace unowned path ${join(directory, path)}`);
+    }
   }
-  if (owned.size > 0)
+  if (owned.size > 0) {
     throw new Error(`incomplete release inventory at ${manifestPath}`);
+  }
 }
 
 async function existingCatalog(output, replace) {
@@ -64,18 +69,21 @@ async function existingCatalog(output, replace) {
     throw error;
   }
   if (!replace) throw new Error(`build output already exists at ${output}`);
-  if (!directory.isDirectory())
+  if (!directory.isDirectory()) {
     throw new Error(
       `replacement requires a plugin catalog directory at ${output}`,
     );
+  }
   const entries = await readdir(output, { withFileTypes: true });
-  if (entries.length === 0)
+  if (entries.length === 0) {
     throw new Error(`replacement requires completed releases at ${output}`);
+  }
   for (const entry of entries) {
     const path = join(output, entry.name);
     if (entry.name === distributionPreset && entry.isFile()) continue;
-    if (!entry.isDirectory())
+    if (!entry.isDirectory()) {
       throw new Error(`cannot replace unowned path ${path}`);
+    }
     await checkReleaseInventory(path);
   }
   return true;
@@ -110,8 +118,9 @@ for (const entry of await readdir(source, { withFileTypes: true })) {
 let plan;
 let preset;
 if (values.plugin !== undefined) {
-  if (values.preset !== undefined)
+  if (values.preset !== undefined) {
     throw new Error("--plugin and --preset cannot be combined");
+  }
   plan = [values.plugin];
 } else {
   preset = await readFile(values.preset ?? join(source, distributionPreset));

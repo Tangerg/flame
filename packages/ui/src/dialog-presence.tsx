@@ -23,13 +23,14 @@ export const DialogPresenceContext = createContext<Presence | undefined>(
 export function DialogPresence({ children }: { children: ReactNode }) {
   const present = Children.toArray(children).length > 0;
   const [shown, setShown] = useState({ present, children, opening: 0 });
-  if (shown.present !== present || (present && shown.children !== children))
+  if (shown.present !== present || (present && shown.children !== children)) {
     setShown({
       present,
       children: present ? children : shown.children,
       // A dialog opened again while the last one leaves starts afresh.
       opening: shown.opening + (present && !shown.present ? 1 : 0),
     });
+  }
   const presence = useMemo(
     () => ({
       leaving: !present,

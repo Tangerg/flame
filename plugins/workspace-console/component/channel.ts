@@ -81,17 +81,20 @@ export function consoleEvents(surface: Surface, onStartupTimeout: () => void) {
       return ready;
     },
     read(data: unknown): ConsoleEvent {
-      if (typeof data !== "string")
+      if (typeof data !== "string") {
         throw new Error("expected a text event from the workspace console");
+      }
       const value = channelEvent.parse(JSON.parse(data));
       if (value.type === "ready") {
-        if (ready || Boolean(value.resume) !== (surface === "terminal"))
+        if (ready || Boolean(value.resume) !== (surface === "terminal")) {
           throw new Error("unexpected workspace console readiness");
+        }
         ready = true;
         clearTimeout(startup);
       } else if (!ready) {
-        if (value.type !== "error")
+        if (value.type !== "error") {
           throw new Error("workspace console has not opened");
+        }
         clearTimeout(startup);
       }
       return value;
@@ -238,8 +241,9 @@ export function useConsoleChannel(
         input.type === "reload" ||
         input.type === "back" ||
         input.type === "forward"
-      )
+      ) {
         dismissError();
+      }
       return true;
     },
     [dismissError, setState],
@@ -284,18 +288,20 @@ export function useConsoleChannel(
         await new Promise<void>((resolve) => {
           let displayedDocument: number | undefined;
           const events = consoleEvents(surface, () => {
-            if (!signal.aborted)
+            if (!signal.aborted) {
               setState({ phase: "closed", error: t("unavailable") });
+            }
             attempt.abort();
           });
           const closer = () => {
-            if (socket.readyState === WebSocket.OPEN)
+            if (socket.readyState === WebSocket.OPEN) {
               socket.send(JSON.stringify({ type: "stop" }));
+            }
             socket.close(1000);
           };
           signal.addEventListener("abort", closer, { once: true });
           socket.onopen = () => {
-            if (!signal.aborted)
+            if (!signal.aborted) {
               socket.send(
                 JSON.stringify({
                   type: "open",
@@ -303,6 +309,7 @@ export function useConsoleChannel(
                   resume: token.current,
                 }),
               );
+            }
           };
           socket.onmessage = (e) => {
             if (signal.aborted) return;

@@ -8,8 +8,9 @@ export function resumeInput({ commands, connection, runtime, view }: AgentDepend
   for (const { sessionId, opening } of runtime.resumeOpenings()) {
     void opening.catch((error: unknown) => {
       if (generation && lostConnection(connection, generation, error)) return;
-      if (mutationSettlementIsUnknown(error))
+      if (mutationSettlementIsUnknown(error)) {
         void view.getSession(sessionId)?.synchronize?.("after-live");
+      }
     });
   }
   commands.current().resumeSteers();

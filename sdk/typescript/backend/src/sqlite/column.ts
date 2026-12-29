@@ -23,8 +23,9 @@ function formOf(schema: unknown): unknown {
   if (!isJSONObject(schema)) return schema;
   return Object.fromEntries(
     Object.entries(schema).flatMap(([keyword, value]) => {
-      if (keyword === "properties" || keyword === "$defs")
+      if (keyword === "properties" || keyword === "$defs") {
         return [[keyword, membersOf(value)]];
+      }
       return FORM.has(keyword) ? [[keyword, formOf(value)]] : [];
     }),
   );
@@ -71,8 +72,9 @@ export class JSONColumn<T> {
 
   /** The value of a stored document. */
   from(document: SQLOutputValue | undefined): T {
-    if (typeof document !== "string")
+    if (typeof document !== "string") {
       throw new Error("plugin: the column does not hold a document");
+    }
     return parseJSON(document) as T;
   }
 }

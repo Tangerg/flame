@@ -148,10 +148,11 @@ export class NotificationFeed {
   };
 
   readonly clearAll = (): void => {
-    if (this.#active)
+    if (this.#active) {
       this.#history.setState(({ log }) => ({
         log: log.filter((entry) => entry.operation?.pending),
       }));
+    }
   };
 
   dispose(): void {

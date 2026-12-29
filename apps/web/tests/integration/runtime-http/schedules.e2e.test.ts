@@ -120,8 +120,9 @@ describe("Schedules commands over Runtime HTTP", () => {
       expect(mutationSettlementIsUnknown(await original)).toBe(true);
       expect(second.submit(METHODS.runNow, input)).toBeUndefined();
       const command = second.originalCommand();
-      if (command?.state !== "recoverable")
+      if (command?.state !== "recoverable") {
         throw new Error("the original Schedule command is unavailable");
+      }
       expect(command).toMatchObject({ method: METHODS.runNow, idempotencyKey: delivered[0] });
       expect(resolutions).toEqual([]);
       await expect(command.recover()).resolves.toEqual(receipt);
@@ -218,8 +219,9 @@ describe("Schedules commands over Runtime HTTP", () => {
     let holdOriginal = true;
     const client = fixture.createRuntimeClient((url, init) => {
       const headers = new Headers(init?.headers);
-      if (!holdOriginal || headers.get(HTTP_HEADERS.method) !== "plugins.call")
+      if (!holdOriginal || headers.get(HTTP_HEADERS.method) !== "plugins.call") {
         return fetch(url, init);
+      }
       const { params } = JSON.parse(String(init?.body)) as { params: CallPluginRequest };
       if (params.operation !== METHODS.create) return fetch(url, init);
       holdOriginal = false;
@@ -266,8 +268,9 @@ describe("Schedules commands over Runtime HTTP", () => {
       const original = client.plugins
         .commands()
         .find(({ idempotencyKey }) => idempotencyKey === delayed.key);
-      if (original?.state !== "recoverable")
+      if (original?.state !== "recoverable") {
         throw new Error("the SDK did not retain its undelivered command");
+      }
       await original.retire(replacementLifetime.signal);
       expect(resolutions).toEqual([
         {

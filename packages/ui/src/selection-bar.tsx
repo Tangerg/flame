@@ -81,8 +81,9 @@ export function SelectionBar({
           event.defaultPrevented ||
           isImeKey(event.nativeEvent) ||
           !event.currentTarget.contains(event.target as Node)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         event.stopPropagation();
         if (!event.repeat) clear();

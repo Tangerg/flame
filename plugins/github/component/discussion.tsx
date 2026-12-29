@@ -17,8 +17,12 @@ function current(discussion: readonly Comment[]): Comment[] {
   const comments = new Map<string, Comment>();
   for (const comment of discussion) {
     const known = comments.get(String(comment.id));
-    if (!known || Date.parse(known.updatedAt) <= Date.parse(comment.updatedAt))
+    if (
+      !known ||
+      Date.parse(known.updatedAt) <= Date.parse(comment.updatedAt)
+    ) {
       comments.set(String(comment.id), comment);
+    }
   }
   return [...comments.values()];
 }

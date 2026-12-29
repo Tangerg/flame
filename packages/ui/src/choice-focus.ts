@@ -38,8 +38,9 @@ export function useChoiceFocus(origin?: ChoiceOrigin) {
         trigger.current === opener &&
         ownsPopupFocus(opener, popupRef.current) &&
         !current.restore()
-      )
+      ) {
         opener.focus({ preventScroll: true });
+      }
     });
     return false;
   }
@@ -74,11 +75,13 @@ export function useChoiceFocus(origin?: ChoiceOrigin) {
           !opener ||
           visit.current !== current ||
           trigger.current !== opener
-        )
+        ) {
           return;
+        }
         current.resume = true;
-        if (popupRef.current || opener.ownerDocument.activeElement === opener)
+        if (popupRef.current || opener.ownerDocument.activeElement === opener) {
           finalFocus();
+        }
       };
     },
     finalFocus,

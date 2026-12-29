@@ -35,12 +35,15 @@ export function runtimeServiceInspector(
         info.product !== "flame" ||
         info.revision !== discovery.revision ||
         info.build !== discovery.build
-      )
+      ) {
         throw new Error("Runtime info and discovery identify different builds");
-      if (!liveness.live || readiness.ready !== (readiness.state === "ready"))
+      }
+      if (!liveness.live || readiness.ready !== (readiness.state === "ready")) {
         throw new Error("Invalid Runtime health response");
-      if (!discovery.methods.includes(RUNTIME_WATCH_METHOD))
+      }
+      if (!discovery.methods.includes(RUNTIME_WATCH_METHOD)) {
         throw new Error("Runtime does not support catalog observation");
+      }
       const processGeneration = discovery.instanceId;
       return {
         processGeneration,

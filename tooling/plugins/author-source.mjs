@@ -74,10 +74,11 @@ export function freezeAuthorSource(plugin, requestedRevision) {
     )
       .toString()
       .trim()
-  )
+  ) {
     throw new Error(
       "author export requires all maintained source to be frozen before packing",
     );
+  }
 
   const read = (path) =>
     run("git", ["show", `${revision}:${path}`], root, process.env, true);
@@ -123,8 +124,9 @@ export function freezeAuthorSource(plugin, requestedRevision) {
       .trim()
       .split("\n")
       .filter((path) => allowed.has(path));
-    if (!paths.includes(`${directory}/package`))
+    if (!paths.includes(`${directory}/package`)) {
       throw new Error(`the frozen commit has no package for ${plugin}`);
+    }
     await materialize(paths, output, 2);
   }
 

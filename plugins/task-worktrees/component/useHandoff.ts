@@ -115,12 +115,13 @@ export function useHandoff({
       if (signal.aborted || !accepted) return;
       remember({ digest: accepted.handoff.digest, reading });
       const shown = accepted.reading;
-      if (reading.path !== shown.path || reading.layout !== shown.layout)
+      if (reading.path !== shown.path || reading.layout !== shown.layout) {
         setState({
           taskId,
           phase: "ready",
           accepted: { ...accepted, reading },
         });
+      }
     },
   };
 }

@@ -159,14 +159,17 @@ function Box({
             event.target !== event.currentTarget ||
             event.button !== 0 ||
             loadingLabel
-          )
+          ) {
             return;
+          }
           event.preventDefault();
-          if (onFocusEditor) onFocusEditor();
-          else
+          if (onFocusEditor) {
+            onFocusEditor();
+          } else {
             event.currentTarget
               .querySelector<HTMLTextAreaElement>('[data-slot="draft-input"]')
               ?.focus();
+          }
         }}
       >
         {before}

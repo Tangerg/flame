@@ -68,10 +68,13 @@ export function createAgentState(
       next.storeNamespace === lastLifecycle.storeNamespace &&
       next.activeSessionId === lastLifecycle.activeSessionId &&
       next.openSessionIds === lastLifecycle.openSessionIds
-    )
+    ) {
       return;
+    }
     lastLifecycle = next;
-    for (const listener of lifecycleListeners) listener(next);
+    for (const listener of lifecycleListeners) {
+      listener(next);
+    }
   }
   const stopLifecycle = useAgentSessionStore.subscribe(publishLifecycle);
 
@@ -174,8 +177,9 @@ export function createAgentState(
       if (activeSessionId() === id) useAgentSessionStore.getState().markRunOutcomeRead(id, outcome);
     },
     markChildFailureRead: (id, failure) => {
-      if (activeSessionId() === id)
+      if (activeSessionId() === id) {
         useAgentSessionStore.getState().markChildFailureRead(id, failure);
+      }
     },
     getActiveSessionId: activeSessionId,
     getLifecycleSnapshot,
@@ -196,7 +200,9 @@ export function createAgentState(
       store.forgetOutcomeRead(id);
       store.forgetSessionVisibility(id);
       draft.forgetSession(id);
-      for (const listener of deletedSessionListeners) listener(id);
+      for (const listener of deletedSessionListeners) {
+        listener(id);
+      }
     },
     subscribeDeletedSession: (listener) => {
       deletedSessionListeners.add(listener);

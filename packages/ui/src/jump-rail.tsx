@@ -134,8 +134,9 @@ function markerForKey(event: KeyboardEvent<HTMLDivElement>) {
     event.metaKey ||
     event.shiftKey ||
     isImeKey(event.nativeEvent)
-  )
+  ) {
     return;
+  }
   const button = event.target;
   if (!(button instanceof HTMLButtonElement)) return;
   const strip = event.currentTarget;
@@ -178,8 +179,11 @@ function reveal(strip: HTMLElement, target: HTMLButtonElement) {
   const top = target.offsetTop - inset;
   const bottom =
     target.offsetTop + target.offsetHeight + inset - strip.clientHeight;
-  if (top < strip.scrollTop) strip.scrollTop = top;
-  else if (bottom > strip.scrollTop) strip.scrollTop = bottom;
+  if (top < strip.scrollTop) {
+    strip.scrollTop = top;
+  } else if (bottom > strip.scrollTop) {
+    strip.scrollTop = bottom;
+  }
 }
 
 function followReadingPosition(strip: HTMLElement) {
@@ -196,8 +200,9 @@ function markerAt(strip: HTMLElement, clientY: number) {
     left + width / 2,
     Math.max(top, Math.min(clientY, bottom - 1)),
   );
-  if (target instanceof HTMLButtonElement && strip.contains(target))
+  if (target instanceof HTMLButtonElement && strip.contains(target)) {
     return target;
+  }
 }
 
 export function JumpRail({
@@ -246,8 +251,9 @@ export function JumpRail({
     if (
       next?.dataset.jumpId === undefined ||
       next === (scrubbed.current ?? event.currentTarget)
-    )
+    ) {
       return;
+    }
     scrubbed.current = next;
     showPreview(next.dataset.jumpId);
     onJump(next.dataset.jumpId, "drag");
@@ -263,8 +269,9 @@ export function JumpRail({
       showPreview(null);
       return;
     }
-    if (currentTarget.matches(":focus"))
+    if (currentTarget.matches(":focus")) {
       scrubbed.current.focus({ preventScroll: true });
+    }
     const under = currentTarget.ownerDocument.elementFromPoint(
       clientX,
       clientY,
@@ -301,8 +308,11 @@ export function JumpRail({
         if (!target) return;
         event.preventDefault();
         keyboard.current = true;
-        if (target === event.target) showPreview(target.dataset.jumpId ?? null);
-        else target.focus({ preventScroll: true });
+        if (target === event.target) {
+          showPreview(target.dataset.jumpId ?? null);
+        } else {
+          target.focus({ preventScroll: true });
+        }
         reveal(event.currentTarget, target);
       }}
       onWheel={() => {

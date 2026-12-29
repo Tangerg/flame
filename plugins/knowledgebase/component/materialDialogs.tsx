@@ -94,12 +94,13 @@ export function MaterialDialog({
   function choose(file: File | undefined) {
     command.dismiss();
     setChosen(file && { file });
-    if (file)
+    if (file) {
       void readText(file).then((read) =>
         setChosen((current) =>
           current?.file === file ? { file, read } : current,
         ),
       );
+    }
   }
 
   function submit() {
@@ -112,8 +113,9 @@ export function MaterialDialog({
         isShared,
       );
     } else {
-      if (!pdf?.render || (firstPage !== undefined && !firstPage.trim()))
+      if (!pdf?.render || (firstPage !== undefined && !firstPage.trim())) {
         return;
+      }
       onPDF({
         source: { ...pdf.artifact, render: pdf.render },
         ...(firstPage && { firstPageText: firstPage }),

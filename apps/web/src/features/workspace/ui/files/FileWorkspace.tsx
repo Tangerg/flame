@@ -38,8 +38,9 @@ export function FileWorkspace() {
     inspecting && inspectionSourceViewId(inspection.returnSource) === browser?.viewId;
   const browse = browser && (browser.disclosure !== undefined || !backToBrowser);
 
-  if (!viewer || path === undefined)
+  if (!viewer || path === undefined) {
     return <EmptyState title={t("workspace.view.filePreview.empty")} />;
+  }
 
   const cwd = workspace.status === "ready" ? workspace.cwd : undefined;
   const locally = (action: typeof openLocalFile) =>

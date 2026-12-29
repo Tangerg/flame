@@ -712,13 +712,18 @@ export async function startFakeProvider(
           response.end(
             JSON.stringify({ object: "list", data: [{ id: "invalid model\n", object: "model" }] }),
           );
-        } else if (fault) writeInjectedFailure(response, fault);
-        else writeModels(response);
-      } else if (request.method === "POST" && request.url?.endsWith("/embeddings"))
+        } else if (fault) {
+          writeInjectedFailure(response, fault);
+        } else {
+          writeModels(response);
+        }
+      } else if (request.method === "POST" && request.url?.endsWith("/embeddings")) {
         await writeEmbeddings(request, response);
-      else if (request.method === "POST" && request.url?.endsWith("/chat/completions"))
+      } else if (request.method === "POST" && request.url?.endsWith("/chat/completions")) {
         await answerChat(request, response);
-      else response.writeHead(404).end();
+      } else {
+        response.writeHead(404).end();
+      }
     } catch (error) {
       response.writeHead(500, { "Content-Type": "application/json" });
       response.end(JSON.stringify({ error: { message: String(error) } }));
@@ -735,10 +740,11 @@ export async function startFakeProvider(
   return {
     baseUrl: `http://127.0.0.1:${providerAddress.port}`,
     close: async () => {
-      if (provider.listening)
+      if (provider.listening) {
         await new Promise<void>((resolve, reject) =>
           provider.close((error) => (error ? reject(error) : resolve())),
         );
+      }
     },
   };
 }

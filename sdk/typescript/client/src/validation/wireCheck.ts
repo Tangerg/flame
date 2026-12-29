@@ -64,8 +64,9 @@ export function object(
         return;
       }
       for (const name of Object.keys(value)) {
-        if (!Object.hasOwn(properties, name))
+        if (!Object.hasOwn(properties, name)) {
           out.push({ path: `${path}.${name}`, detail: "must not be present" });
+        }
       }
       stated(value, path, out);
     },
@@ -92,8 +93,9 @@ export function fields(
     (value) => {
       if (!isJSONObject(value)) return value;
       const result = { ...value };
-      for (const [name, check] of Object.entries(properties))
+      for (const [name, check] of Object.entries(properties)) {
         if (value[name] !== undefined) result[name] = projectWireValue(check, value[name]);
+      }
       return result;
     },
   );
@@ -393,7 +395,9 @@ function projectAlternative(branches: readonly WireCheck[], value: unknown): unk
 export function allOf(members: readonly WireCheck[]): WireCheck {
   return withProjection(
     (value, path, out) => {
-      for (const member of members) member(value, path, out);
+      for (const member of members) {
+        member(value, path, out);
+      }
     },
     (value) => members.reduce((result, member) => projectWireValue(member, result), value),
   );

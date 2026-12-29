@@ -28,8 +28,9 @@ const root = createRoot(container);
 try {
   const selection = readSelection(window.location.search, catalog);
   const story = catalog.story(selection.storyId);
-  if (story.kind !== "component")
+  if (story.kind !== "component") {
     throw new Error("Product scenarios require their fixture document");
+  }
   const environment = await createLabEnvironment(selection);
   const { default: Example } = await story.load();
 

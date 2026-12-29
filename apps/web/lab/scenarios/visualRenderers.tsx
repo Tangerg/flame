@@ -68,8 +68,9 @@ export async function visualRenderers(runtimeClient: () => FlameClient, genui = 
             })
           : renderer.component;
         if (entry.placement === "assistantBlockRenderer") {
-          if (declared.kind !== "markdownFence" || !declared.name)
+          if (declared.kind !== "markdownFence" || !declared.name) {
             throw new Error("The assistant block fixture requires a fence name");
+          }
           lifetime.add(
             ASSISTANT_BLOCK_RENDERER,
             {

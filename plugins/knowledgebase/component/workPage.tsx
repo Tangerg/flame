@@ -74,9 +74,10 @@ export function WorkPage({
     { subject: String(isEarlier && revision) },
   );
   const work = isEarlier ? reading.value : listed;
-  if (isEarlier ? refusalCode(reading.error) === "not_found" : !listed)
+  if (isEarlier ? refusalCode(reading.error) === "not_found" : !listed) {
     return <EmptyState icon={FileCheck} title={t("work.gone")} />;
-  if (!work)
+  }
+  if (!work) {
     return (
       <SnapshotStatus
         snapshot={reading}
@@ -85,6 +86,7 @@ export function WorkPage({
         t={t}
       />
     );
+  }
   const { title, artifact, evidence, method, state } = work;
   const newer = newerDocument(work);
   return (

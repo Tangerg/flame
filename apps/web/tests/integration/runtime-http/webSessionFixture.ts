@@ -96,7 +96,9 @@ export async function openWebConversation(
     ...web,
     composer,
     dispose() {
-      for (const stop of stops) stop();
+      for (const stop of stops) {
+        stop();
+      }
       composer.dispose();
       web.dispose();
     },
@@ -139,7 +141,9 @@ function followWebSession(
   ];
   follow();
   return () => {
-    for (const stop of stops) stop();
+    for (const stop of stops) {
+      stop();
+    }
     unbind();
   };
 }
@@ -203,7 +207,9 @@ export async function observeWebCatalog(
       );
       if (done) throw new Error("catalog ended before the change");
       invalidateWorkspaceEvent(web.agent.access, value);
-      for (const topic of value.topics) pending.delete(topic);
+      for (const topic of value.topics) {
+        pending.delete(topic);
+      }
     }
   }
   return advance;

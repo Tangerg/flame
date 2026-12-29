@@ -133,8 +133,9 @@ export function unary(
     case "cosDeg": {
       const degrees = n % 360;
       const radians = (degrees * Math.PI) / 180;
-      if (operation === "sinDeg")
+      if (operation === "sinDeg") {
         return degrees % 180 === 0 ? 0 : Math.sin(radians);
+      }
       return Math.abs(degrees % 180) === 90 ? 0 : Math.cos(radians);
     }
   }

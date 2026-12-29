@@ -59,18 +59,22 @@ export function CompositionBoard({ context }: { context: WorkbenchContext }) {
         const events = subscription.events[Symbol.asyncIterator]();
         try {
           await read();
-          while (!signal.aborted && !(await events.next()).done) await read();
-          if (!signal.aborted)
+          while (!signal.aborted && !(await events.next()).done) {
+            await read();
+          }
+          if (!signal.aborted) {
             throw new Error("Binding observation ended unexpectedly");
+          }
         } finally {
           await events.return?.();
         }
       })
       .catch((error: unknown) => {
-        if (!signal.aborted)
+        if (!signal.aborted) {
           setBoard({
             error: error instanceof Error ? error.message : String(error),
           });
+        }
       });
     return () => controller.abort();
   }, [context, installationId, release, setBoard]);

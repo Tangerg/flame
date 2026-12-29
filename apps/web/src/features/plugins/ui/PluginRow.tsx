@@ -36,8 +36,9 @@ function waitingUpdate({ installation }: ListedPlugin) {
     source.kind !== "catalog" ||
     !distributionDigest ||
     distributionDigest === selected.digest
-  )
+  ) {
     return undefined;
+  }
   const { entryId } = source;
   return { choice: { catalogId: DISTRIBUTION, entryId, sha256: distributionDigest } };
 }
@@ -53,10 +54,12 @@ function PluginProblem({
 }) {
   const t = useT();
   const { realization } = plugin.installation;
-  if (realization === "unavailable")
+  if (realization === "unavailable") {
     return <Notice status="danger">{t("plugins.problem.files")}</Notice>;
-  if (realization === "unsupported")
+  }
+  if (realization === "unsupported") {
     return <Notice status="danger">{t("plugins.problem.unsupported")}</Notice>;
+  }
   if (backend !== "failed") return null;
   return (
     <Notice

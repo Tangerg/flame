@@ -52,8 +52,9 @@ export class Composer {
     const texts = new Map<string, DurableComposerDraft>();
     for (const [sessionId, draft] of this.drafts) {
       const saved = draft.durableContent();
-      if (!saved.content.isEmpty || saved.beforeEditor.length || saved.afterEditor.length)
+      if (!saved.content.isEmpty || saved.beforeEditor.length || saved.afterEditor.length) {
         texts.set(sessionId, saved);
+      }
     }
     return texts;
   }
@@ -89,8 +90,9 @@ export class Composer {
 
   /** The session whose draft holds an attachment. */
   holderOf(attachmentId: string): string | undefined {
-    for (const [sessionId, draft] of this.drafts)
+    for (const [sessionId, draft] of this.drafts) {
       if (draft.attachment(attachmentId)) return sessionId;
+    }
   }
 
   clear(): Composer {

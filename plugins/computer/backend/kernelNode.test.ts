@@ -16,8 +16,9 @@ import { afterEach, expect, it } from "vitest";
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0))
+  for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function file(path: string, source = "", mode = 0o600): string {
@@ -49,12 +50,14 @@ function fixture() {
       new URL("../package/io.github.tangerg.flame/engine", import.meta.url),
     ),
   );
-  for (const path of [workdir, extraction])
+  for (const path of [workdir, extraction]) {
     mkdirSync(path, { recursive: true, mode: 0o700 });
+  }
   const kernel = file(join(extraction, "kernel.js"));
   const worker = file(join(extraction, "trusted-worker.js"));
-  for (const name of ["sky", "browser-desktop"])
+  for (const name of ["sky", "browser-desktop"]) {
     file(join(runtime, "lib/node_modules/@oai", name, "package.json"), "{}");
+  }
   const configuration = {
     runtime,
     node,

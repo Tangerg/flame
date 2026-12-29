@@ -14,8 +14,9 @@ export function submitAgentInput(
   if (agentAccess.commands.current().isEditingSession(sessionId)) return null;
   const target = selectInputTarget(session);
   if (target.kind === "blocked") return null;
-  if (target.kind === "steer")
+  if (target.kind === "steer") {
     return steerRunningTurn(agentAccess, { ...target, sessionId, input });
+  }
   return session.actions.send(input);
 }
 

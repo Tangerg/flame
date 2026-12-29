@@ -57,7 +57,7 @@ export function SteerInputs() {
           />
           <span {...stylex.props(si.input, vocab.min)}>
             {message.blocks.map((block, index) => {
-              if (block.kind === "image")
+              if (block.kind === "image") {
                 return (
                   <img
                     key={index}
@@ -66,6 +66,7 @@ export function SteerInputs() {
                     {...stylex.props(si.image, vocab.hold)}
                   />
                 );
+              }
               const text =
                 block.kind === "text"
                   ? block.text

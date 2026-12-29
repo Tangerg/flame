@@ -91,8 +91,9 @@ export function AcceptDialog({
 
   function submit() {
     setSent(true);
-    if (!document || claimProblem || !name.trim() || !instructions.trim())
+    if (!document || claimProblem || !name.trim() || !instructions.trim()) {
       return;
+    }
     onAccept({
       id,
       expectedRevision: work?.revision ?? 0,

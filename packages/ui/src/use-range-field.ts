@@ -95,7 +95,9 @@ export function useRangeField({
         if (continuous) {
           setEdit(undefined);
           onValueChange(target.valueAsNumber);
-        } else move(target.valueAsNumber);
+        } else {
+          move(target.valueAsNumber);
+        }
       },
       onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
         if (edit === undefined) return input.onKeyDown(event);
@@ -103,8 +105,9 @@ export function useRangeField({
           event.defaultPrevented ||
           event.key !== "Escape" ||
           isImeKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         event.stopPropagation();
         discard();

@@ -50,10 +50,11 @@ function assertLaunchable(config: EngineConfig): void {
     ) ||
     (config.cwd !== undefined &&
       (!isAbsolute(config.cwd) || config.cwd.includes("\0")))
-  )
+  ) {
     throw new Error(
       "computer: engine requires an absolute executable and valid argv",
     );
+  }
 }
 
 function environment(config: EngineConfig): Record<string, string> {
@@ -65,17 +66,19 @@ function environment(config: EngineConfig): Record<string, string> {
       name === TRUSTED_SERVICES ||
       typeof value !== "string" ||
       value.includes("\0")
-    )
+    ) {
       throw new Error("computer: invalid engine environment");
+    }
     env[name] = value;
   }
-  if (config.native)
+  if (config.native) {
     env[TRUSTED_SERVICES] = JSON.stringify({
       sky: config.native.wrapper,
       ...(config.native.browserService
         ? { browser: config.native.browserService }
         : {}),
     });
+  }
   return env;
 }
 
@@ -114,8 +117,9 @@ export class EngineProcess implements Transport {
   }
 
   start(): Promise<void> {
-    if (this.#started || this.#closing || this.#closed)
+    if (this.#started || this.#closing || this.#closed) {
       throw new Error("computer: engine transport cannot restart");
+    }
     this.#started = true;
     this.#opening = Promise.resolve().then(() => this.#launch());
     return this.#opening;
@@ -175,11 +179,12 @@ export class EngineProcess implements Transport {
       }
     });
     child.stdout.on("end", () => {
-      if (this.#frameBytes)
+      if (this.#frameBytes) {
         this.#failed(
           "computer: incomplete engine frame",
           new Error("engine output ended before its frame"),
         );
+      }
     });
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (text: string) => this.#diagnostic(text));
@@ -198,8 +203,9 @@ export class EngineProcess implements Transport {
     ) {
       const end = bytes.indexOf(10, start);
       const fragment = bytes.subarray(start, end < 0 ? bytes.length : end);
-      if (this.#frameBytes + fragment.length > LIMITS.maxResultBytes)
+      if (this.#frameBytes + fragment.length > LIMITS.maxResultBytes) {
         throw new Error("computer: engine frame exceeds capacity");
+      }
       this.#chunks.push(fragment);
       this.#frameBytes += fragment.length;
       if (end < 0) return;
@@ -259,11 +265,13 @@ export class EngineProcess implements Transport {
 
   async send(message: JSONRPCMessage): Promise<void> {
     const child = this.#child;
-    if (!child || this.#closed || this.#closing)
+    if (!child || this.#closed || this.#closing) {
       throw new Error("computer: engine transport is closed");
+    }
     const frame = stringifyJSON(message) + "\n";
-    if (Buffer.byteLength(frame) > LIMITS.maxResultBytes)
+    if (Buffer.byteLength(frame) > LIMITS.maxResultBytes) {
       throw new Error("computer: engine request exceeds frame capacity");
+    }
     await new Promise<void>((resolve, reject) =>
       child.stdin.write(frame, (error) => (error ? reject(error) : resolve())),
     );
@@ -305,8 +313,9 @@ export class EngineProcess implements Transport {
             !(cause.cause instanceof Error) ||
             !("code" in cause.cause) ||
             cause.cause.code !== "EPERM"
-          )
+          ) {
             throw cause;
+          }
           // A denied probe cannot establish exit. Keep its cause until the
           // original close deadline or a later definitive absence observation.
           observationFailure = cause;
@@ -331,18 +340,22 @@ export class EngineProcess implements Transport {
     if (!child?.pid) return;
     try {
       if (process.platform === "win32") {
-        if (child.exitCode === null && child.signalCode === null)
+        if (child.exitCode === null && child.signalCode === null) {
           child.kill(signal);
-      } else process.kill(-child.pid, signal);
+        }
+      } else {
+        process.kill(-child.pid, signal);
+      }
     } catch (cause) {
       if (!(
         cause instanceof Error &&
         "code" in cause &&
         cause.code === "ESRCH"
-      ))
+      )) {
         throw new Error("computer: engine process group could not be stopped", {
           cause,
         });
+      }
     }
   }
 
@@ -366,8 +379,9 @@ export class EngineProcess implements Transport {
               this.#signal("SIGKILL");
               exited = await this.#wait();
             }
-            if (!exited)
+            if (!exited) {
               throw new Error("computer: engine process exit is unconfirmed");
+            }
           }
         } catch (cause) {
           failures.push(cause);
@@ -384,11 +398,12 @@ export class EngineProcess implements Transport {
             }),
           );
         }
-        if (failures.length)
+        if (failures.length) {
           throw new AggregateError(
             failures,
             "computer: engine cleanup is unconfirmed",
           );
+        }
         await this.#ownership?.release(child?.pid);
       } finally {
         this.#notifyClose();

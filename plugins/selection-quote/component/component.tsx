@@ -44,8 +44,9 @@ function quoteReference({
     if (match[0].length >= fence.length) fence = match[0] + "`";
   }
   const block = [fence, body, fence].join("\n");
-  if (source.kind === "tool-output")
+  if (source.kind === "tool-output") {
     return { label: excerpt(body), text: block };
+  }
   const { reference } = source;
   return {
     label: reference.slice(reference.lastIndexOf("/") + 1),

@@ -46,8 +46,9 @@ const invocationOrigins: ReadonlySet<string> = new Set(
 
 // Runtime relays only its own origins, so any other is not a Flame call.
 function flameInvocation(invocation: FrameInvocation): Invocation {
-  if (!invocationOrigins.has(invocation.origin))
+  if (!invocationOrigins.has(invocation.origin)) {
     throw new Error("plugin: unknown invocation origin");
+  }
   return invocation as Invocation;
 }
 
@@ -80,8 +81,9 @@ function runtimeClient(
       source?.installationId !== host?.installationId ||
       source?.release !== host?.release ||
       source?.unitId !== host?.unitId
-    )
+    ) {
       throw new Error("plugin: runtime imports must share the backend host");
+    }
     if (grants[0]) Object.assign(runtime, grants[0].client);
   }
   return host && Object.freeze(runtime);
@@ -111,8 +113,9 @@ export type ReceiptRequest = ReadonlyWire<MethodInputs["receipt"]>;
 // Frame admits these values against the same descriptors that produce the types.
 function receiptRequest(input: unknown): ReceiptRequest {
   const request = input as ReceiptRequest;
-  if (!validName(request.method))
+  if (!validName(request.method)) {
     throw new Error("plugin: invalid receipt method");
+  }
   return request;
 }
 
@@ -249,8 +252,9 @@ function callContext(
 }
 
 export function originalCommand(context: CallContext): CommandEvidence {
-  if (!context.command)
+  if (!context.command) {
     throw new Error("plugin: a query has no command identity");
+  }
   return context.command;
 }
 
@@ -270,8 +274,9 @@ function refusedTool({ code, message }: Refusal): ToolResult {
 // A host that gives up a start closes the connection without a request, so an
 // answer can find no reader. That ends the backend like the end of its input.
 function endedByHost(cause: unknown): void {
-  if (!(cause instanceof Error && "code" in cause && cause.code === "EPIPE"))
+  if (!(cause instanceof Error && "code" in cause && cause.code === "EPIPE")) {
     throw cause;
+  }
 }
 
 async function admitResult(
@@ -335,8 +340,9 @@ export class Backend {
       id === wire.constants.receiptsExport ||
       id === wire.constants.toolsExport ||
       this.#contributions.has(id)
-    )
+    ) {
       throw new Error("plugin: invalid or duplicate contribution");
+    }
     this.#contributions.set(id, contract);
   }
 
@@ -347,8 +353,9 @@ export class Backend {
       !this.#contributions.has(contribution) ||
       !validName(requirement) ||
       this.#requirements.has(slot)
-    )
+    ) {
       throw new Error("plugin: invalid or duplicate requirement");
+    }
     this.#requirements.set(slot, contract);
     return slot;
   }
@@ -368,16 +375,19 @@ export class Backend {
     this.#served = true;
     type Slot = ReturnType<typeof collection<PortableCapability>>;
     const imports: Record<string, Slot> = {};
-    for (const [slot, contract] of fixedImports)
+    for (const [slot, contract] of fixedImports) {
       imports[slot] = collection(contract);
-    for (const [slot, contract] of this.#requirements)
+    }
+    for (const [slot, contract] of this.#requirements) {
       imports[slot] = collection(contract.portable);
+    }
     const exports: Record<string, PortableCapability> = {
       [wire.constants.receiptsExport]: receiptsContract,
       [wire.constants.toolsExport]: toolsContract,
     };
-    for (const [id, contract] of this.#contributions)
+    for (const [id, contract] of this.#contributions) {
       exports[id] = contract.portable;
+    }
     return serve(
       {
         id: wire.constants.unitId,
@@ -432,8 +442,9 @@ class BackendHandlers {
       [wire.constants.receiptsExport]: handlers.#receiptHandlers(),
       [wire.constants.toolsExport]: handlers.#toolHandlers(toolSummary),
     };
-    for (const [id, contract] of contributions)
+    for (const [id, contract] of contributions) {
       exports[id] = handlers.#implement(contract);
+    }
     return exports;
   }
 
@@ -452,8 +463,9 @@ class BackendHandlers {
   ): void {
     this.#assertOpen();
     const { name } = method.descriptor;
-    if (this.#methods.has(name))
+    if (this.#methods.has(name)) {
       throw new Error("plugin: duplicate method implementation");
+    }
     this.#methods.set(name, {
       method,
       invoke: async (input, frame) => {
@@ -471,8 +483,9 @@ class BackendHandlers {
     decode: Decoder<P>,
     handler: (context: CallContext, input: P) => Awaitable<R>,
   ): void {
-    if (method.admitChunk)
+    if (method.admitChunk) {
       throw new Error("plugin: a streaming method needs implementStream");
+    }
     this.#register(method, decode, (context, input) => handler(context, input));
   }
 
@@ -484,8 +497,9 @@ class BackendHandlers {
       input: P,
     ) => AsyncIterable<StreamFrame<C, R>>,
   ): void {
-    if (!method.admitChunk)
+    if (!method.admitChunk) {
       throw new Error("plugin: a unary method needs implement");
+    }
     this.#register(method, decode, (context, input, frame) =>
       this.#stream(handler(context, input), frame),
     );
@@ -515,8 +529,9 @@ class BackendHandlers {
       !title.trim() ||
       typeof description !== "string" ||
       !description.trim()
-    )
+    ) {
       throw new Error("plugin: invalid or duplicate tool");
+    }
     const input = freezeJSON(inputSchema);
     const output = freezeJSON(outputSchema);
     this.#tools.set(name, {
@@ -542,8 +557,9 @@ class BackendHandlers {
     > = {};
     for (const { name } of contract.portable.descriptor.methods) {
       const bound = this.#methods.get(name);
-      if (bound?.method.identity !== contract.portable.method(name).identity)
+      if (bound?.method.identity !== contract.portable.method(name).identity) {
         throw new Error(`plugin: contribution method ${name} is unimplemented`);
+      }
       handlers[name] = bound.invoke;
     }
     return contract.portable.implement(handlers);
@@ -564,8 +580,9 @@ class BackendHandlers {
       try {
         return await run();
       } catch (cause) {
-        if (cause instanceof Refusal)
+        if (cause instanceof Refusal) {
           await this.#receipts?.refuse(command, cause);
+        }
         const retained = await this.#retained(command);
         // The store knows another command under this identity.
         if (!retained && cause instanceof Refusal) throw cause;
@@ -575,15 +592,18 @@ class BackendHandlers {
           cause instanceof Refusal &&
           "failure" in reply &&
           reply.failure.code === cause.code;
-        if (!answered && !context.signal.aborted)
+        if (!answered && !context.signal.aborted) {
           reportFailure(`command "${method}" failed`, cause);
+        }
         return decodeReply(reply);
       }
     });
   }
 
   async #inTurn<T>(id: string, use: () => Promise<T>): Promise<T> {
-    for (let last; (last = this.#turns.get(id));) await last;
+    for (let last; (last = this.#turns.get(id));) {
+      await last;
+    }
     const { promise, resolve } = Promise.withResolvers<void>();
     this.#turns.set(id, promise);
     try {
@@ -616,10 +636,14 @@ class BackendHandlers {
   ): Promise<unknown> {
     let final: { value: unknown } | undefined;
     for await (const part of parts) {
-      if (final)
+      if (final) {
         throw new Error("plugin: stream continued after its final result");
-      if (part.kind === "result") final = { value: part.value };
-      else await frame.emit(part.value);
+      }
+      if (part.kind === "result") {
+        final = { value: part.value };
+      } else {
+        await frame.emit(part.value);
+      }
     }
     if (!final) throw new Error("plugin: stream ended without its result");
     return final.value;
@@ -642,16 +666,18 @@ class BackendHandlers {
       );
     }
     const context = callContext(frame, call.name, admitted, call.execution);
-    if ("command" in tool)
+    if ("command" in tool) {
       return commandResult(tool, () =>
         this.#command(context, () => tool.command.execute(context, admitted)),
       );
+    }
     try {
       return await admitResult(tool, tool.query(context, admitted));
     } catch (cause) {
       if (cause instanceof Refusal) return refusedTool(cause);
-      if (!context.signal.aborted)
+      if (!context.signal.aborted) {
         reportFailure(`tool "${tool.name}" failed`, cause);
+      }
       return toolFailure("failed", `tool "${tool.name}" failed`);
     }
   }
@@ -668,8 +694,9 @@ class BackendHandlers {
 
   #toolHandlers(toolSummary: string | undefined) {
     const tools = [...this.#tools.values()];
-    if (!this.#receipts && tools.some((tool) => "command" in tool))
+    if (!this.#receipts && tools.some((tool) => "command" in tool)) {
       throw new Error("plugin: command tools require receipts");
+    }
     const catalog = freezeJSON({
       ...(toolSummary === undefined ? {} : { summary: toolSummary }),
       tools: tools.map((tool) => tool.definition),

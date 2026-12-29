@@ -77,7 +77,7 @@ export function WorktreeList({
   selectedRow: Ref<HTMLButtonElement>;
   onOpen: OpenWorktree;
 }) {
-  if (!worktrees.length)
+  if (!worktrees.length) {
     return create ? (
       <EmptyState
         icon={GitBranch}
@@ -92,6 +92,7 @@ export function WorktreeList({
         title={emptyReason ?? t("emptySource")}
       />
     );
+  }
 
   const severalRepositories =
     new Set(worktrees.map(({ source }) => source.id)).size > 1;

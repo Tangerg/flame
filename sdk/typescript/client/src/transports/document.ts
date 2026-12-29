@@ -43,8 +43,9 @@ function readProblem(text: string, response: Response): HTTPProblem | undefined 
     (failure.code === "revision_mismatch") !== (supportedRevision !== undefined) ||
     (supportedRevision !== undefined &&
       response.headers.get(HTTP_HEADERS.revision) !== supportedRevision)
-  )
+  ) {
     return undefined;
+  }
   const spec = HTTP_FAILURES[failure.code as keyof typeof HTTP_FAILURES];
   return spec.status === response.status && spec.recovery === failure.recovery
     ? problem
@@ -64,8 +65,9 @@ export function httpFailure(text: string, response: Response): RpcTransportError
 }
 
 export function responseDocumentLimit(configured = DEFAULT_DOCUMENT_BYTES): number {
-  if (!Number.isSafeInteger(configured) || configured <= 0)
+  if (!Number.isSafeInteger(configured) || configured <= 0) {
     throw new RangeError("HTTP document capacity must be a positive safe integer");
+  }
   return configured;
 }
 
@@ -84,12 +86,13 @@ async function readDocumentBytes(
     signal?.throwIfAborted();
     if (chunk.done) return content.subarray(0, used);
     const needed = used + chunk.value.byteLength;
-    if (needed > limit)
+    if (needed > limit) {
       throw new RpcTransportError(
         `${label} exceeds its ${limit}-byte capacity`,
         undefined,
         requestId,
       );
+    }
     // Bound retained memory independently of the peer's chunk count.
     if (needed > content.byteLength) {
       const larger = new Uint8Array(Math.min(limit, Math.max(needed, content.byteLength * 2)));
@@ -118,8 +121,9 @@ export async function readResponseBytes(
   let content: Uint8Array<ArrayBuffer> | undefined;
   let failure: { error: unknown } | undefined;
   const recordCleanupFailure = (cleanup: unknown, operation: object) => {
-    if (!failure || !isPrimaryFailure(failure.error, cleanup))
+    if (!failure || !isPrimaryFailure(failure.error, cleanup)) {
       onCleanupFailure?.(cleanup, operation);
+    }
     failure = { error: failure ? retainCleanupFailure(failure.error, cleanup) : cleanup };
   };
   try {

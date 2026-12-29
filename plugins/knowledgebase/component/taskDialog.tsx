@@ -55,7 +55,7 @@ export function TaskDialog({
       />
     );
   }
-  if (task.kind === "add")
+  if (task.kind === "add") {
     return (
       <MaterialDialog
         {...dialog}
@@ -88,6 +88,7 @@ export function TaskDialog({
         }
       />
     );
+  }
   const { material } = task;
   const { id, project, revision: expectedRevision } = material;
   const latest = materials.find((item) => item.id === id);

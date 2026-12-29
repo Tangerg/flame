@@ -173,8 +173,9 @@ function McpServersPane({
         if (
           state.commands.get(resource)?.phase !== "unknown" &&
           state.feedback.get(resource)?.kind !== "error"
-        )
+        ) {
           return null;
+        }
         const name = serverName(resource);
         if (shown?.some((server) => server.name === name)) return null;
         return (
@@ -262,8 +263,11 @@ function McpServersPane({
             }
             finalFocus={finalFocus}
             onConfirm={async () => {
-              if (await settings.remove(context, directoryTarget(task.server)))
+              if (
+                await settings.remove(context, directoryTarget(task.server))
+              ) {
                 finish(t("mcp.said.deleted"));
+              }
             }}
             onCancel={close}
             feedback={

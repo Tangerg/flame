@@ -20,19 +20,21 @@ for (const grid of [16, 24]) {
   const directory = join(root, "source", String(grid));
   const files = await readdir(directory);
   const expected = [...expectedSources].map((name) => `${name}.svg`).sort();
-  if (JSON.stringify(files.sort()) !== JSON.stringify(expected))
+  if (JSON.stringify(files.sort()) !== JSON.stringify(expected)) {
     throw new Error(`${directory}: source files and catalog disagree`);
+  }
   for (const name of expectedSources) {
     const file = join(directory, `${name}.svg`);
     const master = readSvg(await readFile(file, "utf8"), grid, file);
-    if (master.strokeWidth !== (grid === 16 ? 1.25 : 1.5))
+    if (master.strokeWidth !== (grid === 16 ? 1.25 : 1.5)) {
       throw new Error(`${file}: master stroke weight drifted`);
+    }
     masters.set(`${grid}/${name}`, master);
   }
 }
 for (const family of families) {
   glyphs.push({ ...family, source: family.source ?? family.name });
-  if (family.offLabel !== undefined)
+  if (family.offLabel !== undefined) {
     glyphs.push({
       ...family,
       name: `${family.name}-off`,
@@ -41,10 +43,12 @@ for (const family of families) {
       source: family.name,
       modifier: "slash",
     });
+  }
 }
 for (const field of ["name", "component"]) {
-  if (new Set(glyphs.map((g) => g[field])).size !== glyphs.length)
+  if (new Set(glyphs.map((g) => g[field])).size !== glyphs.length) {
     throw new Error(`duplicate ${field}`);
+  }
 }
 await rm(dist, { recursive: true, force: true });
 await rm(join(root, "react/generated"), { recursive: true, force: true });
@@ -70,11 +74,12 @@ for (const glyph of glyphs) {
       ],
     };
   });
-  for (const master of pair)
+  for (const master of pair) {
     await writeFile(
       join(dist, `svg/${master.grid}/${glyph.name}.svg`),
       writeSvg(master),
     );
+  }
   components.push(
     `export const ${glyph.component} = /* @__PURE__ */ createIcon(${JSON.stringify(glyph.component)}, ${JSON.stringify(pair[0])}, ${JSON.stringify(pair[1])});`,
   );

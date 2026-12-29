@@ -66,21 +66,26 @@ export class ProviderEdit {
     const problems: Problems = {};
     if (!apiKey) {
       const isRequired = profile?.credentialRequired === true;
-      if (!credential.configured && isRequired) problems.apiKey = "missing";
+      if (!credential.configured && isRequired) {
+        problems.apiKey = "missing";
+      }
       // A key stays with the address it was entered for.
       else if (
         credential.configured &&
         this.#isRetargeted &&
         (isRequired || connectionSource !== "launch")
-      )
+      ) {
         problems.apiKey = "retargeted";
+      }
     }
     const suffix = profile?.endpointPolicy?.requiredSuffix;
     if (!baseUrl) {
       if (profile?.endpoint === "required") problems.baseUrl = "missing";
-    } else if (!this.destination) problems.baseUrl = "invalid";
-    else if (suffix && !this.destination.endsWith(suffix))
+    } else if (!this.destination) {
+      problems.baseUrl = "invalid";
+    } else if (suffix && !this.destination.endsWith(suffix)) {
       problems.baseUrl = "suffix";
+    }
     return problems;
   }
 

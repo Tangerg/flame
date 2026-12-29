@@ -339,8 +339,9 @@ export function visualTrajectory(snapshot: RuntimeAgentSessionSnapshot): Trace[]
     const started = item.body.resolution?.at ?? item.createdAt;
     if (item.state === "open") return [row, attempt(started, "started")];
     // The parent gives way while its subagent waits for an answer, then runs the call again.
-    if (item.body.tool.name === "delegate_task")
+    if (item.body.tool.name === "delegate_task") {
       return [row, attempt(started, "incomplete"), attempt(item.finishedAt!, "completed")];
+    }
     return [row, attempt(started, "completed")];
   });
   const calls = visualCalls(snapshot).map((call) => ({

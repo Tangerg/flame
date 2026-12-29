@@ -133,10 +133,11 @@ function StepReader({
       const step = list.current?.children[opened.current];
       if (!(step instanceof HTMLElement)) return;
       const port = ref.current;
-      if (port)
+      if (port) {
         port.scrollTop =
           step.offsetTop -
           Math.max(0, (port.clientHeight - step.offsetHeight) / 2);
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [ref]);

@@ -26,8 +26,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: managed skills", () => {
     });
     await awaitRun(fixture.client, run);
     const [proposal] = await skills.proposals({ workspaceId, status: "open" }).autoPagingToArray();
-    if (!proposal || proposal.author.installationId !== first.id)
+    if (!proposal || proposal.author.installationId !== first.id) {
       throw new Error("Missing original user proposal");
+    }
     const { author, name, version, digest, id: proposalId } = proposal;
     const review = skills.review({
       workspaceId,

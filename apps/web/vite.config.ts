@@ -152,8 +152,9 @@ export default defineConfig({
             },
             {
               name(id: string) {
-                for (const [chunk, paths] of CHUNK_RULES)
+                for (const [chunk, paths] of CHUNK_RULES) {
                   if (paths.some((path) => id.includes(path))) return chunk;
+                }
                 // OpenTelemetry, ONE CHUNK PER PACKAGE, which is not the tidy
                 // grouping it looks like it should be.
                 //

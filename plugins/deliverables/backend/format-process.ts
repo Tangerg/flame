@@ -76,10 +76,11 @@ function unpack(value: string): Uint8Array {
     !bytes.byteLength ||
     bytes.byteLength > LIMITS.fileBytes ||
     bytes.toString("base64") !== value
-  )
+  ) {
     throw new Error(
       "deliverables: format process returned invalid native bytes",
     );
+  }
   return bytes;
 }
 
@@ -94,26 +95,27 @@ export async function serveFormatProcess(): Promise<never> {
     for await (const chunk of process.stdin) {
       const bytes = Buffer.from(chunk as Uint8Array);
       length += bytes.byteLength;
-      if (length > packetBytes)
+      if (length > packetBytes) {
         throw refusal(
           "format_capacity",
           "native format request exceeds its process budget",
         );
+      }
       chunks.push(bytes);
     }
     const input = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Request;
     let response: Response;
-    if (input.operation === "create")
+    if (input.operation === "create") {
       response = {
         bytes: Buffer.from(
           await createFile(input.format, input.contentJSON),
         ).toString("base64"),
       };
-    else if (input.operation === "inspect")
+    } else if (input.operation === "inspect") {
       response = {
         inspection: await inspectFile(input.format, unpack(input.base64)),
       };
-    else if (input.operation === "edit")
+    } else if (input.operation === "edit") {
       response = {
         bytes: Buffer.from(
           await editFile(
@@ -123,38 +125,40 @@ export async function serveFormatProcess(): Promise<never> {
           ),
         ).toString("base64"),
       };
-    else if (input.operation === "validateSuggestion") {
+    } else if (input.operation === "validateSuggestion") {
       await validateSuggestion(
         input.format,
         unpack(input.base64),
         input.operationsJSON,
       );
       response = { validated: true };
-    } else if (input.operation === "slides")
+    } else if (input.operation === "slides") {
       response = { layout: layoutFile(unpack(input.base64)) };
-    else if (input.operation === "sheets")
+    } else if (input.operation === "sheets") {
       response = { sheets: sheetsFile(unpack(input.base64)) };
-    else if (input.operation === "blocks")
+    } else if (input.operation === "blocks") {
       response = { blocks: blocksFile(unpack(input.base64)) };
-    else if (input.operation === "csv")
+    } else if (input.operation === "csv") {
       response = {
         bytes: Buffer.from(
           exportCSV(unpack(input.base64), input.sheetPart),
         ).toString("base64"),
       };
-    else throw new Error("deliverables: unknown format process request");
+    } else {
+      throw new Error("deliverables: unknown format process request");
+    }
     await write(response);
   } catch (cause) {
-    if (cause instanceof Refusal)
+    if (cause instanceof Refusal) {
       await write({ failure: { code: cause.code, message: cause.message } });
-    else if (cause instanceof Error)
+    } else if (cause instanceof Error) {
       await write({
         failure: {
           code: "invalid_native",
           message: cause.message.slice(0, 4096),
         },
       });
-    else {
+    } else {
       process.stderr.write("deliverables: native format operation failed\n");
       process.exit(1);
     }
@@ -164,8 +168,9 @@ export async function serveFormatProcess(): Promise<never> {
 
 async function write(response: Response): Promise<void> {
   const bytes = Buffer.from(JSON.stringify(response));
-  if (bytes.byteLength > packetBytes)
+  if (bytes.byteLength > packetBytes) {
     throw new Error("deliverables: format process output exceeds its budget");
+  }
   await new Promise<void>((resolve, reject) =>
     process.stdout.write(bytes, (error) => (error ? reject(error) : resolve())),
   );
@@ -193,8 +198,9 @@ export class Formats {
   #cleanupFailure?: unknown;
 
   constructor(entry: string) {
-    if (!isAbsolute(entry))
+    if (!isAbsolute(entry)) {
       throw new Error("deliverables: packaged format entry must be absolute");
+    }
     this.#entry = entry;
   }
 
@@ -202,16 +208,18 @@ export class Formats {
     const owned = AbortSignal.any([signal, this.#lifetime.signal]);
     owned.throwIfAborted();
     const data = Buffer.from(JSON.stringify(input));
-    if (data.byteLength > packetBytes)
+    if (data.byteLength > packetBytes) {
       throw refusal(
         "format_capacity",
         "native format request exceeds its process budget",
       );
-    if (this.#admitted >= LIMITS.formatOperations)
+    }
+    if (this.#admitted >= LIMITS.formatOperations) {
       throw refusal(
         "formats_busy",
         "too many native format operations are waiting",
       );
+    }
     this.#admitted++;
     const turn = this.#line;
     const left = Promise.withResolvers<void>();
@@ -246,11 +254,12 @@ export class Formats {
 
   async #invoke(data: Uint8Array, signal: AbortSignal): Promise<Response> {
     const platform = process.platform;
-    if (platform !== "linux" && platform !== "darwin")
+    if (platform !== "linux" && platform !== "darwin") {
       throw refusal(
         "format_platform",
         "bounded native format processing requires Linux or macOS",
       );
+    }
     const entry = await realpath(this.#entry);
     const node = await realpath(process.execPath);
     signal.throwIfAborted();
@@ -272,8 +281,9 @@ export class Formats {
         directory.output,
         directory.home,
         directory.temporary,
-      ])
+      ]) {
         await mkdir(path, { mode: 0o700 });
+      }
       signal.throwIfAborted();
       const plan = confinedPlan(
         platform,
@@ -303,8 +313,9 @@ export class Formats {
         stderrBytes: LIMITS.outputBytes,
       });
       response = responseSchema.parse(JSON.parse(result.stdout));
-      if ("failure" in response)
+      if ("failure" in response) {
         throw new Refusal(response.failure.code, response.failure.message);
+      }
     } catch (cause) {
       if (cause instanceof UnconfirmedProcessExit) {
         this.#cleanupFailure = cause;
@@ -341,10 +352,11 @@ export class Formats {
       { operation: "create", format, contentJSON },
       signal,
     );
-    if (!("bytes" in result))
+    if (!("bytes" in result)) {
       throw new Error(
         "deliverables: format creation did not return native bytes",
       );
+    }
     return unpack(result.bytes);
   }
 
@@ -361,14 +373,16 @@ export class Formats {
       },
       signal,
     );
-    if (!("inspection" in result))
+    if (!("inspection" in result)) {
       throw new Error(
         "deliverables: format inspection did not return observations",
       );
-    if (result.inspection.format !== format)
+    }
+    if (result.inspection.format !== format) {
       throw new Error(
         "deliverables: format inspection returned a different source format",
       );
+    }
     reportText(result.inspection);
     return result.inspection;
   }
@@ -388,8 +402,9 @@ export class Formats {
       },
       signal,
     );
-    if (!("bytes" in result))
+    if (!("bytes" in result)) {
       throw new Error("deliverables: format edit did not return native bytes");
+    }
     return unpack(result.bytes);
   }
 
@@ -408,10 +423,11 @@ export class Formats {
       },
       signal,
     );
-    if (!("validated" in result))
+    if (!("validated" in result)) {
       throw new Error(
         "deliverables: format process did not validate the suggestion",
       );
+    }
   }
 
   #stopAdmission(): void {
@@ -434,10 +450,11 @@ export class Formats {
       { operation: "blocks", base64: Buffer.from(bytes).toString("base64") },
       signal,
     );
-    if (!("blocks" in result))
+    if (!("blocks" in result)) {
       throw new Error(
         "deliverables: block projection did not return a document layout",
       );
+    }
     return result.blocks;
   }
 
@@ -449,10 +466,11 @@ export class Formats {
       { operation: "sheets", base64: Buffer.from(bytes).toString("base64") },
       signal,
     );
-    if (!("sheets" in result))
+    if (!("sheets" in result)) {
       throw new Error(
         "deliverables: sheet projection did not return a workbook layout",
       );
+    }
     return result.sheets;
   }
 
@@ -461,8 +479,9 @@ export class Formats {
       { operation: "slides", base64: Buffer.from(bytes).toString("base64") },
       signal,
     );
-    if (!("layout" in result))
+    if (!("layout" in result)) {
       throw new Error("deliverables: slide projection did not return a layout");
+    }
     return result.layout;
   }
 
@@ -479,8 +498,9 @@ export class Formats {
       },
       signal,
     );
-    if (!("bytes" in result))
+    if (!("bytes" in result)) {
       throw new Error("deliverables: CSV export did not return bytes");
+    }
     return unpack(result.bytes);
   }
 }

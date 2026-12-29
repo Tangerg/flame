@@ -72,7 +72,7 @@ export function WorkList({
   onClear(): void;
   t: Translate;
 }) {
-  if (works.length === 0 && unread.length === 0)
+  if (works.length === 0 && unread.length === 0) {
     return (
       <EmptyState
         icon={FileCheck}
@@ -81,6 +81,7 @@ export function WorkList({
         action={addButton}
       />
     );
+  }
   const shown = works.filter(({ title, method, evidence }) =>
     contains(`${title} ${evidence?.title ?? ""} ${method?.name ?? ""}`, search),
   );

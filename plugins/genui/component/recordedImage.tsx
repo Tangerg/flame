@@ -16,8 +16,9 @@ export function RecordedImage({
     typeof images === "function" ? images : undefined,
   );
   const unavailable = t("image.unavailable");
-  if (typeof source !== "string" || images === "unavailable")
+  if (typeof source !== "string" || images === "unavailable") {
     return <ImageNotice label={alt} detail={unavailable} />;
+  }
   return (
     <AsyncImage
       image={image}

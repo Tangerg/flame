@@ -91,8 +91,11 @@ async function generateRuntimeContract(repository, env) {
       .filter((entry) => entry.isDirectory())
       .sort((left, right) => left.name.localeCompare(right.name));
     for (const publisher of publishers) {
-      if (!existsSync(join(plugins, publisher.name, "contractgen", "main.go")))
+      if (
+        !existsSync(join(plugins, publisher.name, "contractgen", "main.go"))
+      ) {
         continue;
+      }
       const descriptor = join(temporary, `${publisher.name}.json`);
       await writeFile(
         descriptor,
@@ -226,8 +229,9 @@ export async function generate(repository = root) {
   const goAPI = join(repository, "out", "sdk", "go-api.json");
   await mkdir(dirname(goAPI), { recursive: true });
   go(["run", "./tooling/goapi", goAPI]);
-  for (const p of dependencyOrder(await workspaces(repository)))
+  for (const p of dependencyOrder(await workspaces(repository))) {
     if (p.scripts?.generate) run("npm", ["run", "generate"], p.directory, env);
+  }
 }
 
 async function trackedSources(repository) {
@@ -318,8 +322,9 @@ export async function checkGenerated() {
     ]
       .filter(Boolean)
       .join("\n");
-    if (changed)
+    if (changed) {
       throw new Error(`generated files differ; run make generate:\n${changed}`);
+    }
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
@@ -442,16 +447,18 @@ async function goMemberChecks(native) {
         },
       ],
     ];
-    if (suites)
+    if (suites) {
       checks.push([
         `${member} suites`,
         () => testWithDistribution(directory, suites, test, env),
       ]);
-    if (macOS)
+    }
+    if (macOS) {
       checks.push([
         `${member} deployment target`,
         () => checkDeploymentTarget(directory, build, env, macOS),
       ]);
+    }
     return checks;
   });
 }
@@ -484,10 +491,11 @@ async function checkDeploymentTarget(directory, build, env, macOS) {
     true,
   ).toString();
   const minimum = /^\s*minos\s+(\S+)\s*$/m.exec(metadata)?.[1];
-  if (minimum !== macOS.minimumVersion)
+  if (minimum !== macOS.minimumVersion) {
     throw new Error(
       `expected macOS ${macOS.minimumVersion}, found ${minimum ?? "no deployment target"}`,
     );
+  }
 }
 async function setup() {
   const expected = JSON.parse(
@@ -496,8 +504,9 @@ async function setup() {
   const actual = run("go", ["env", "GOVERSION"], root, process.env, true)
     .toString()
     .trim();
-  if (actual !== `go${expected}`)
+  if (actual !== `go${expected}`) {
     throw new Error(`Go ${expected} is required; found ${actual}`);
+  }
   run("npm", ["ci"], root);
   await prepareGoDependencies(root, workspaceGoEnvironment());
   await buildShared();
@@ -528,8 +537,9 @@ async function check() {
 }
 
 async function checkNative() {
-  if (process.platform !== "darwin")
+  if (process.platform !== "darwin") {
     throw new Error("native verification requires the supported macOS host");
+  }
   const output = await mkdtemp(join(tmpdir(), "flame-native-check-"));
   try {
     run(
@@ -565,11 +575,12 @@ async function buildProduct(kind) {
       });
       if (bundle) {
         await cp(bundle, join(candidate, "web"), { recursive: true });
-        if (target.GOOS === "darwin")
+        if (target.GOOS === "darwin") {
           await cp(
             join(root, "tooling/install-user-runtime.sh"),
             join(candidate, "install-user-runtime"),
           );
+        }
       }
     },
   });

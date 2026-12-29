@@ -128,8 +128,9 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   const folder = useRef<HTMLInputElement>(null);
   const message = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
-    if (isFolderRefused && message.current)
+    if (isFolderRefused && message.current) {
       handoffFocus(message.current, folder.current);
+    }
   }, [isFolderRefused]);
 
   function start() {
@@ -174,12 +175,16 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   }
 
   function choose(next: Origin) {
-    if (first.text) first.edit(first.text, next);
-    else setChosen(next);
+    if (first.text) {
+      first.edit(first.text, next);
+    } else {
+      setChosen(next);
+    }
     setFolderMissing(false);
     create.leave();
-    if (!recipient && agents.length === 1 && next.agentId === agents[0]!.id)
+    if (!recipient && agents.length === 1 && next.agentId === agents[0]!.id) {
       folder.current?.focus();
+    }
   }
 
   const startButton = (

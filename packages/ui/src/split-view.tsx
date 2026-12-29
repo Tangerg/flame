@@ -81,16 +81,21 @@ export function SplitView<Item extends ChoiceMenuOption<string>>({
   const neighbor = items[index + 1] ?? items[index - 1];
   const split = beside !== undefined;
   function activate(value: string) {
-    if (value !== active)
+    if (value !== active) {
       onSelectionChange({
         active: value,
         beside: value === beside ? active : beside,
       });
+    }
   }
   function toggle() {
-    if (split) onSelectionChange({ active });
-    else if (neighbor) onSelectionChange({ active, beside: neighbor.value });
-    else if (add) onSelectionChange({ active: add.create(), beside: active });
+    if (split) {
+      onSelectionChange({ active });
+    } else if (neighbor) {
+      onSelectionChange({ active, beside: neighbor.value });
+    } else if (add) {
+      onSelectionChange({ active: add.create(), beside: active });
+    }
   }
   return (
     <div data-slot="split-view" {...stylex.props(styles.root)}>

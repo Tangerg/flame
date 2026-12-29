@@ -876,8 +876,9 @@ export function createMethods(
         const original = mutationJournal
           .pendingRuntimeCommands()
           .find((entry) => entry.method === "feedback.record" && entry.idempotencyKey === key);
-        if (!original)
+        if (!original) {
           throw new MutationJournalOwnershipError("Feedback is not pending for this client");
+        }
         return wire.retryCommand("feedback.record", original, request);
       },
     },

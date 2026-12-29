@@ -89,9 +89,11 @@ export class DraftContent {
       }
       if (!segment.text) continue;
       const last = normalized.at(-1);
-      if (last?.kind === "text")
+      if (last?.kind === "text") {
         normalized[normalized.length - 1] = { kind: "text", text: last.text + segment.text };
-      else normalized.push({ kind: "text", text: segment.text });
+      } else {
+        normalized.push({ kind: "text", text: segment.text });
+      }
     }
     return normalized.length ? new DraftContent(normalized) : DraftContent.EMPTY;
   }

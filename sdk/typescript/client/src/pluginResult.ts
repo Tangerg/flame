@@ -31,14 +31,16 @@ export function pluginRefusal(
   if (
     plugin.operation !== binding.operation ||
     canonicalJSON(plugin.source) !== canonicalJSON(binding.source)
-  )
+  ) {
     mismatch("failure.plugin");
+  }
   return new OperationFailure(plugin.code, plugin.message, plugin, receipt);
 }
 
 export function pluginError(error: unknown, binding: InvocationTarget) {
-  if (isErrorType(error, "plugin_refused") && error.data.plugin)
+  if (isErrorType(error, "plugin_refused") && error.data.plugin) {
     return pluginRefusal(error.data.plugin, binding, error.receipt);
+  }
   return error;
 }
 

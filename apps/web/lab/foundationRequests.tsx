@@ -21,11 +21,15 @@ export function RequestCardExample({ locale, variant, observe }: LabExampleProps
   const disclosure = useRef<RequestCardHandle>(null);
   const returning = useRef(false);
   useLayoutEffect(() => {
-    if (result) reset.current?.focus();
-    else if (returning.current) {
+    if (result) {
+      reset.current?.focus();
+    } else if (returning.current) {
       returning.current = false;
-      if (paged) disclosure.current?.open();
-      else card.current?.focus();
+      if (paged) {
+        disclosure.current?.open();
+      } else {
+        card.current?.focus();
+      }
     }
   }, [result, paged]);
 

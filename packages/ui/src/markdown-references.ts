@@ -66,10 +66,11 @@ export function rehypePlaces(prefix: string) {
         properties.id = `${prefix}${name}`;
         places.add(`${prefix}${name}`);
       }
-      if (Array.isArray(properties.ariaDescribedBy))
+      if (Array.isArray(properties.ariaDescribedBy)) {
         properties.ariaDescribedBy = properties.ariaDescribedBy.map(
           (id) => `${prefix}${id}`,
         );
+      }
     });
     visit(tree, isElement, ({ tagName, properties }) => {
       const { href } = properties;
@@ -79,8 +80,11 @@ export function rehypePlaces(prefix: string) {
       const place = [name, name.toLowerCase()]
         .map((name) => prefix + name)
         .find((id) => places.has(id));
-      if (place) properties.href = `#${place}`;
-      else delete properties.href;
+      if (place) {
+        properties.href = `#${place}`;
+      } else {
+        delete properties.href;
+      }
     });
   };
 }
@@ -98,15 +102,17 @@ export function rehypeFootnoteLabels(prefix: string) {
           if (
             child.type === "element" &&
             child.properties?.id === "footnote-label"
-          )
+          ) {
             child.properties.id = labelId;
+          }
         }
       }
       if (
         node.tagName === "a" &&
         Object.hasOwn(node.properties, "dataFootnoteRef")
-      )
+      ) {
         node.properties.ariaDescribedBy = [labelId];
+      }
     });
   };
 }

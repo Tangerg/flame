@@ -25,8 +25,9 @@ function magnitude(value: unknown) {
     !Number.isFinite(n) ||
     Math.abs(n) > Number.MAX_VALUE / 4 ||
     (n === 0 && !compareQuantities(exact, 0, "eq"))
-  )
+  ) {
     return;
+  }
   return n;
 }
 
@@ -56,8 +57,9 @@ export function RecordPlot({
   const pointLabel = (value: unknown) => readingText(value, locale) ?? missing;
   const { onSelect } = view;
   if (!view.rows.length) return <EmptyRows label={label} />;
-  if (view.rows.length * series.length > limits.jsonNodes)
+  if (view.rows.length * series.length > limits.jsonNodes) {
     return <Metadata>{t("plot.capacity")}</Metadata>;
+  }
   const rule = magnitude(threshold);
   const from = magnitude(band?.from);
   const to = magnitude(band?.to);

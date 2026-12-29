@@ -59,10 +59,11 @@ export function assertSafeFormula(formula: string): void {
     /(?:\b(?:WEBSERVICE|HYPERLINK|IMAGE|RTD|DDE|CALL|EXEC|REGISTER(?:\.ID)?|EVALUATE|SQL\.REQUEST|CUBE[A-Z]*|STOCKHISTORY|PY)\s*\(|\[[^\]]*\][^+*/(),;]*!|\||(?:https?|file|ftp):)/iu.test(
       formula,
     )
-  )
+  ) {
     throw new Error(
       "external-data or active spreadsheet formula is not admitted",
     );
+  }
 }
 
 export function sourceForRelationships(path: string): string {
@@ -82,16 +83,18 @@ export function relationshipTarget(source: string, target: string): string {
     /[\\%]/u.test(target) ||
     hasControl(target) ||
     /^[A-Za-z][A-Za-z0-9+.-]*:/u.test(target)
-  )
+  ) {
     throw new Error("unsafe package relationship target");
+  }
   const path = target.split("#", 1)[0]!;
   const result = posix.normalize(
     path.startsWith("/")
       ? path.slice(1)
       : posix.join(posix.dirname(source), path),
   );
-  if (!safePath(result))
+  if (!safePath(result)) {
     throw new Error("package relationship escapes the archive");
+  }
   return result;
 }
 
@@ -136,8 +139,9 @@ export class OfficePackage {
     budget: InflationBudget = { bytes: 0, parts: 0 },
     depth = 0,
   ): OfficePackage {
-    if (depth > 2)
+    if (depth > 2) {
       throw new Error("nested Office package depth exceeds the limit");
+    }
     const archive = new OfficePackage(format, decodeArchive(bytes, budget));
     archive.validate(budget, depth);
     return archive;
@@ -158,8 +162,9 @@ export class OfficePackage {
    * Patch offsets index the exact source parsed from the part's current bytes.
    */
   patch(path: string, patches: XmlPatch[]): void {
-    if (patches.length)
+    if (patches.length) {
       this.setXML(path, patchXML(this.xml(path).source, patches));
+    }
   }
 
   save(): Uint8Array {
@@ -174,12 +179,14 @@ export class OfficePackage {
       this.admitPayload(path, type, bytes, budget, depth);
       if (!isXMLPart(path, type)) continue;
       const xml = this.xml(path);
-      if (path.endsWith(".rels"))
+      if (path.endsWith(".rels")) {
         mainRelationships += this.admitRelationships(path, xml);
+      }
       this.assertInert(path, xml);
     }
-    if (mainRelationships !== 1)
+    if (mainRelationships !== 1) {
       throw new Error("Office package must have exactly one main relationship");
+    }
   }
 
   private declaredContentTypes(): (path: string) => string | undefined {
@@ -187,8 +194,9 @@ export class OfficePackage {
     if (
       types.root.uri !== namespaces.contentTypes ||
       types.root.local !== "Types"
-    )
+    ) {
       throw new Error("invalid Office content types root");
+    }
     const defaults = new Map<string, string>();
     const overrides = new Map<string, string>();
     for (const node of types.root.children) {
@@ -202,17 +210,19 @@ export class OfficePackage {
         ? node.attributes.Extension
         : node.attributes.PartName;
       const value = node.attributes.ContentType;
-      if (!table || !key || !value || table.has(key))
+      if (!table || !key || !value || table.has(key)) {
         throw new Error("invalid or duplicate Office content type");
+      }
       table.set(key, value);
     }
     if (
       overrides.get(`/${MAIN_PARTS[this.format]}`) !== mainTypes[this.format] ||
       !this.parts.has(MAIN_PARTS[this.format])
-    )
+    ) {
       throw new Error(
         "native file does not match the declared macro-free Office format",
       );
+    }
     return (path) =>
       overrides.get(`/${path}`) ?? defaults.get(path.split(".").at(-1)!);
   }
@@ -224,13 +234,16 @@ export class OfficePackage {
     budget: InflationBudget,
     depth: number,
   ): void {
-    if (path !== CONTENT_TYPES_PART && !contentType)
+    if (path !== CONTENT_TYPES_PART && !contentType) {
       throw new Error("Office part has no content type");
-    if (activePayload.test(`${path} ${contentType}`))
+    }
+    if (activePayload.test(`${path} ${contentType}`)) {
       throw new Error("active or external-data Office payload is not admitted");
+    }
     if (!/\/embeddings\//iu.test(path)) return;
-    if (!path.endsWith(".xlsx") || contentType !== embeddedWorkbookType)
+    if (!path.endsWith(".xlsx") || contentType !== embeddedWorkbookType) {
       throw new Error("only macro-free embedded chart workbooks are admitted");
+    }
     OfficePackage.open("xlsx", bytes, budget, depth + 1);
   }
 
@@ -239,15 +252,18 @@ export class OfficePackage {
     if (
       xml.root.local !== "Relationships" ||
       xml.root.uri !== namespaces.relationships
-    )
+    ) {
       throw new Error("invalid Office relationship root");
+    }
     const source = sourceForRelationships(path);
-    if (source && !this.parts.has(source))
+    if (source && !this.parts.has(source)) {
       throw new Error("orphan Office relationships part");
+    }
     const ids = new Set<string>();
     let main = 0;
-    for (const relation of xml.root.children)
+    for (const relation of xml.root.children) {
       if (this.admitRelationship(source, relation, ids)) main++;
+    }
     return main;
   }
 
@@ -270,23 +286,28 @@ export class OfficePackage {
       !type ||
       !target ||
       ids.has(id)
-    )
+    ) {
       throw new Error("invalid or duplicate Office relationship");
+    }
     ids.add(id);
-    if (activeRelationship.test(type))
+    if (activeRelationship.test(type)) {
       throw new Error("active Office relationship is not admitted");
+    }
     if (mode === "External") {
       assertHyperlink(type, target);
       return false;
     }
-    if (mode && mode !== "Internal")
+    if (mode && mode !== "Internal") {
       throw new Error("invalid Office relationship mode");
+    }
     const destination = relationshipTarget(source, target);
-    if (!this.parts.has(destination))
+    if (!this.parts.has(destination)) {
       throw new Error("Office relationship targets a missing part");
+    }
     if (source || type !== officeDocumentRelationship) return false;
-    if (destination !== MAIN_PARTS[this.format])
+    if (destination !== MAIN_PARTS[this.format]) {
       throw new Error("Office root relationship has an unexpected main part");
+    }
     return true;
   }
 
@@ -297,21 +318,25 @@ export class OfficePackage {
       if (
         node.uri === namespaces.word &&
         ["instrText", "fldSimple"].includes(node.local)
-      )
+      ) {
         fieldInstructions.push(
           node.text + (attribute(node, namespaces.word, "instr") ?? ""),
         );
-      for (const [key, value] of Object.entries(node.attributes))
+      }
+      for (const [key, value] of Object.entries(node.attributes)) {
         if (
           ["src", "href"].includes(key.split(":").at(-1)!) &&
           value &&
           !value.startsWith("#") &&
           !this.parts.has(relationshipTarget(path, value))
-        )
+        ) {
           throw new Error("XML resource attribute leaves the Office package");
+        }
+      }
     }
-    if (externalWordField.test(fieldInstructions.join("")))
+    if (externalWordField.test(fieldInstructions.join(""))) {
       throw new Error("external Word field is not admitted");
+    }
   }
 }
 
@@ -332,6 +357,7 @@ function isFormula(node: XmlNode): boolean {
 }
 
 function assertHyperlink(type: string, target: string): void {
-  if (!type.endsWith("/hyperlink") || !isPassiveHyperlink(target))
+  if (!type.endsWith("/hyperlink") || !isPassiveHyperlink(target)) {
     throw new Error("only passive hyperlinks may leave an Office package");
+  }
 }

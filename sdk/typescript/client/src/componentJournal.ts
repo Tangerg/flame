@@ -76,8 +76,9 @@ export function componentCommands(
           const raw = storage.get(key);
           if (raw === undefined) return [];
           const entry = decodeJournalEntry(raw);
-          if (at < 0 || !entry)
+          if (at < 0 || !entry) {
             throw new MutationJournalStorageError("Invalid component command record");
+          }
           const { namespace, idempotencyKey, command } = entry;
           const query = checkRequest("commands.get", {
             key: idempotencyKey,
@@ -85,8 +86,9 @@ export function componentCommands(
             component: JSON.parse(decodeURIComponent(key.slice(prefix.length, at))),
           });
           const component = query.component!;
-          if (key !== sourcePrefix(owner, component) + mutationEntryKey(entry))
+          if (key !== sourcePrefix(owner, component) + mutationEntryKey(entry)) {
             throw new MutationJournalStorageError("Component command location changed");
+          }
           const method = commandMethod(command);
           const binding = command.kind === "plugin" ? command.binding : undefined;
           const requireOriginal = () => {
@@ -115,9 +117,10 @@ export function componentCommands(
                   evidence.key !== idempotencyKey ||
                   evidence.decision ||
                   (evidence.state === "accepted" && !evidence.receipt)
-                )
+                ) {
                   throw new MutationJournalOwnershipError("Invalid component command evidence");
-                if (evidence.receipt)
+                }
+                if (evidence.receipt) {
                   verifyCommandReceipt(
                     evidence.receipt,
                     method,
@@ -125,6 +128,7 @@ export function componentCommands(
                     namespace,
                     binding,
                   );
+                }
                 const settled =
                   evidence.state === "rejected" ||
                   evidence.state === "retired" ||

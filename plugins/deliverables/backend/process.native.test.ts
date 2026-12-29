@@ -95,8 +95,9 @@ async function createInvocation(parent: string): Promise<PrivateDirectory> {
     directory.output,
     directory.home,
     directory.temporary,
-  ])
+  ]) {
     await mkdir(path, { mode: 0o700 });
+  }
   return directory;
 }
 
@@ -130,8 +131,9 @@ native.each([false, true])(
       server.listen(0, "127.0.0.1");
       await listening;
       const address = server.address();
-      if (!address || typeof address === "string")
+      if (!address || typeof address === "string") {
         throw new Error("native fixture requires an IP listener");
+      }
       const accepted = once(server, "connection");
       const control = createConnection({
         host: "127.0.0.1",
@@ -198,10 +200,11 @@ native.each([false, true])(
       retain = cause instanceof UnconfirmedProcessExit;
       throw cause;
     } finally {
-      if (server.listening)
+      if (server.listening) {
         await new Promise<void>((resolve, reject) => {
           server.close((error) => (error ? reject(error) : resolve()));
         });
+      }
       if (!retain) await rm(root, { recursive: true, force: true });
     }
   },

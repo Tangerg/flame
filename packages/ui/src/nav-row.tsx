@@ -356,8 +356,9 @@ export function NavRow({
       labelRef.current
         ?.closest('[data-slot="nav-row"]')
         ?.matches(":hover, :focus-visible")
-    )
+    ) {
       tooltipActions.current?.close();
+    }
   }, [preview, clipped, text]);
   const stacked = Boolean(detail);
   const wrapped = Boolean(action || toggle);

@@ -412,8 +412,9 @@ export function useTableSort<Row, Column extends string>(
     rows: [...rows].sort((left, right) => {
       const a = valueOf(left, sort.column);
       const b = valueOf(right, sort.column);
-      if (a === undefined || b === undefined)
+      if (a === undefined || b === undefined) {
         return Number(a === undefined) - Number(b === undefined);
+      }
       return (
         turn *
         (typeof a === "number" && typeof b === "number"

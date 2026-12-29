@@ -42,12 +42,14 @@ export function useAsyncFeedback(materialGeneration?: unknown) {
     publish({ state: "busy" });
     try {
       const r = await op();
-      if (lease.current !== admittedLease || !Object.is(generation.current, admittedGeneration))
+      if (lease.current !== admittedLease || !Object.is(generation.current, admittedGeneration)) {
         return;
+      }
       publish(r.ok ? { state: "ok" } : { state: "error", reason: r.error ?? fallback });
     } catch (err) {
-      if (lease.current !== admittedLease || !Object.is(generation.current, admittedGeneration))
+      if (lease.current !== admittedLease || !Object.is(generation.current, admittedGeneration)) {
         return;
+      }
       if (ignoreError?.(err)) {
         publish({ state: "idle" });
         return;

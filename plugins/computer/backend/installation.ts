@@ -34,10 +34,11 @@ const SUPPORTED_HOSTS: Partial<Record<NodeJS.Platform, readonly string[]>> = {
 };
 
 function assertSupportedHost(platform: NodeJS.Platform, arch: string): void {
-  if (!SUPPORTED_HOSTS[platform]?.includes(arch))
+  if (!SUPPORTED_HOSTS[platform]?.includes(arch)) {
     throw new InstallationError(
       "direct CUA supports macOS arm64 and Linux arm64/x64 with X11",
     );
+  }
 }
 
 function isMissingEntry(cause: unknown): boolean {
@@ -67,10 +68,11 @@ function codexToolLayout(
       if (!isMissingEntry(cause)) throw cause;
     }
   }
-  if (layouts.length !== 1)
+  if (layouts.length !== 1) {
     throw new InstallationError(
       "application must contain one complete Codex tool layout",
     );
+  }
   return layouts[0]!;
 }
 
@@ -87,10 +89,11 @@ function assertControlSurface(application: string, resources: string): void {
   if (
     !Array.isArray(enabled) ||
     !REQUIRED_ENGINE_TOOLS.every((name) => enabled.includes(name))
-  )
+  ) {
     throw new InstallationError(
       "application does not declare the required CUA control surface",
     );
+  }
 }
 
 // macOS runs the signed Sky service bundle; both it and the application must
@@ -147,8 +150,9 @@ function regular(
   let resolved: string;
   try {
     resolved = realpathSync(path);
-    if (!within(resolved, root) || !statSync(resolved).isFile())
+    if (!within(resolved, root) || !statSync(resolved).isFile()) {
       throw new Error("not a contained regular file");
+    }
     if (use === "execute") accessSync(resolved, constants.X_OK);
   } catch (cause) {
     throw new InstallationError(
@@ -166,16 +170,19 @@ function readBounded(path: string, maximum = 1024 * 1024): Buffer {
   );
   try {
     const info = fstatSync(fd);
-    if (!info.isFile())
+    if (!info.isFile()) {
       throw new InstallationError("application metadata is not a regular file");
+    }
     const size = info.size;
-    if (size > maximum)
+    if (size > maximum) {
       throw new InstallationError("application metadata exceeds its bound");
+    }
     const result = readExactly(fd, size, 0);
-    if (readSync(fd, Buffer.alloc(1), 0, 1, size))
+    if (readSync(fd, Buffer.alloc(1), 0, 1, size)) {
       throw new InstallationError(
         "application metadata changed while being read",
       );
+    }
     return result;
   } finally {
     closeSync(fd);
@@ -216,8 +223,9 @@ function archiveIndex(fd: number, size: number): ArchiveIndex {
     jsonSize > payloadSize - 4 ||
     jsonSize > MAX_ARCHIVE_HEADER_BYTES ||
     8 + headerSize > size
-  )
+  ) {
     throw new InstallationError("application archive header is invalid");
+  }
   const header = JSON.parse(
     new TextDecoder("utf-8", { fatal: true }).decode(
       readExactly(fd, jsonSize, 16),
@@ -243,17 +251,19 @@ function packageJSONBounds(
     !Number.isSafeInteger(entry.size) ||
     entry.size < 0 ||
     entry.size > MAX_PACKAGE_JSON_BYTES
-  )
+  ) {
     throw new InstallationError("application archive metadata is invalid");
+  }
   const offset = Number(entry.offset);
   if (
     !Number.isSafeInteger(offset) ||
     offset < 0 ||
     index.contentStart + offset + entry.size > size
-  )
+  ) {
     throw new InstallationError(
       "application archive metadata is out of bounds",
     );
+  }
   return { offset: index.contentStart + offset, length: entry.size };
 }
 
@@ -264,8 +274,9 @@ function appMetadata(archive: string): z.infer<typeof appSchema> {
   );
   try {
     const info = fstatSync(fd);
-    if (!info.isFile())
+    if (!info.isFile()) {
       throw new InstallationError("application archive is not a regular file");
+    }
     const { offset, length } = packageJSONBounds(
       archiveIndex(fd, info.size),
       info.size,
@@ -295,14 +306,16 @@ async function system(
     let output = "";
     const settle = () => {
       if (!received || !closed) return;
-      if (failure)
+      if (failure) {
         reject(
           new InstallationError(
             "installed application signature or identity could not be verified",
             failure,
           ),
         );
-      else resolve(output);
+      } else {
+        resolve(output);
+      }
     };
     const child = execFile(
       command,
@@ -343,10 +356,11 @@ async function verifyBundle(
   if (
     !lines.includes(`Identifier=${identifier}`) ||
     !lines.includes("TeamIdentifier=2DC432GLL2")
-  )
+  ) {
     throw new InstallationError(
       "installed application has an unexpected signing identity",
     );
+  }
   await system(
     "/usr/bin/codesign",
     ["--verify", "--deep", "--strict", bundle],
@@ -362,23 +376,26 @@ function capture(application: string): Map<string, Stamp> {
   while (pending.length) {
     const path = pending.pop()!;
     if (files.has(path)) continue;
-    if (files.size >= 50_000)
+    if (files.size >= 50_000) {
       throw new InstallationError(
         "application dependency tree exceeds its bound",
       );
+    }
     const info = lstatSync(path, { bigint: true });
-    if ((info.mode & 0o022n) !== 0n && !info.isSymbolicLink())
+    if ((info.mode & 0o022n) !== 0n && !info.isSymbolicLink()) {
       throw new InstallationError(
         "application dependencies must not be writable by other accounts",
       );
+    }
     if (
       process.getuid &&
       info.uid !== 0n &&
       info.uid !== BigInt(process.getuid())
-    )
+    ) {
       throw new InstallationError(
         "application dependencies have an unexpected owner",
       );
+    }
     files.set(path, [
       info.dev,
       info.ino,
@@ -389,17 +406,21 @@ function capture(application: string): Map<string, Stamp> {
     ]);
     if (info.isSymbolicLink()) {
       const target = realpathSync(path);
-      if (!within(target, application))
+      if (!within(target, application)) {
         throw new InstallationError(
           "application dependency links outside the selected installation",
         );
+      }
       pending.push(target);
     } else if (info.isDirectory()) {
-      for (const child of readdirSync(path)) pending.push(join(path, child));
-    } else if (!info.isFile())
+      for (const child of readdirSync(path)) {
+        pending.push(join(path, child));
+      }
+    } else if (!info.isFile()) {
       throw new InstallationError(
         "application contains an unsupported dependency entry",
       );
+    }
   }
   return files;
 }
@@ -471,12 +492,14 @@ export class Installation {
     const platform = process.platform;
     const arch = process.arch;
     assertSupportedHost(platform, arch);
-    if (!isAbsolute(path))
+    if (!isAbsolute(path)) {
       throw new InstallationError("CUA application path must be absolute");
+    }
     try {
       const application = realpathSync(path);
-      if (!statSync(application).isDirectory())
+      if (!statSync(application).isDirectory()) {
         throw new Error("application is not a directory");
+      }
       const files = capture(application);
       const resources = join(
         application,
@@ -487,10 +510,11 @@ export class Installation {
       const manifest = manifestSchema.parse(
         JSON.parse(readBounded(manifestPath).toString("utf8")),
       );
-      if (manifest.platform !== platform || manifest.arch !== arch)
+      if (manifest.platform !== platform || manifest.arch !== arch) {
         throw new InstallationError(
           "CUA runtime platform or architecture differs from the Runtime host",
         );
+      }
       const node = regular(
         application,
         join(runtime, manifest.node_path),
@@ -502,10 +526,11 @@ export class Installation {
         "execute",
       );
       const modules = realpathSync(join(runtime, manifest.node_modules));
-      if (!within(modules, application))
+      if (!within(modules, application)) {
         throw new InstallationError(
           "CUA modules leave the selected application",
         );
+      }
       const entry = regular(
         application,
         join(modules, "@oai/cua-repl/bin/cua-repl.mjs"),
@@ -561,8 +586,9 @@ export class Installation {
             !observed || stamp.some((value, index) => value !== observed[index])
           );
         })
-      )
+      ) {
         throw new Error("selected files changed");
+      }
     } catch (cause) {
       throw new InstallationError(
         "CUA application changed; close this lease and open a new one without replaying earlier actions",

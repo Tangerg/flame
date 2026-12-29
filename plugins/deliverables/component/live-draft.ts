@@ -111,9 +111,11 @@ export function reviewDraft<Operation>(
       return;
     }
     if (choices[index] === "theirs") return;
-    if (result.status === "conflict" && choices[index] === "mine")
+    if (result.status === "conflict" && choices[index] === "mine") {
       operations.push(result.rebased);
-    else remaining++;
+    } else {
+      remaining++;
+    }
   });
   const next: Draft<Operation> | undefined = remaining
     ? undefined

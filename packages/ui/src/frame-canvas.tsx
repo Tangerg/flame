@@ -183,8 +183,9 @@ export function FrameCanvas({
     (!onFrameChange ||
       gesture.key !== selectedKey ||
       !items.some((item) => item.key === selectedKey && item.frame))
-  )
+  ) {
     setGesture(undefined);
+  }
   if (!(width > 0 && height > 0)) return null;
   function begin(
     event: PointerEvent<HTMLButtonElement>,
@@ -229,14 +230,18 @@ export function FrameCanvas({
       event.metaKey ||
       event.ctrlKey ||
       isImeKey(event.nativeEvent)
-    )
+    ) {
       return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) {
-        if (gesture) setGesture(undefined);
-        else onSelectionChange(null);
+        if (gesture) {
+          setGesture(undefined);
+        } else {
+          onSelectionChange(null);
+        }
       }
       return;
     }
@@ -269,8 +274,9 @@ export function FrameCanvas({
       aria-label={label}
       aria-description={description}
       onClick={(event) => {
-        if (event.target === event.currentTarget && selectedKey !== undefined)
+        if (event.target === event.currentTarget && selectedKey !== undefined) {
           onSelectionChange(null);
+        }
       }}
       style={{ aspectRatio: `${width} / ${height}` }}
       {...stylex.props(styles.canvas)}
@@ -291,20 +297,29 @@ export function FrameCanvas({
               aria-label={accessibleName ?? label}
               onPointerDown={(event) => begin(event, key, frame, angle)}
               onPointerMove={(event) => {
-                if (gesture?.pointer === event.pointerId && gesture.key === key)
+                if (
+                  gesture?.pointer === event.pointerId &&
+                  gesture.key === key
+                ) {
                   setGesture({ ...gesture, preview: frameAt(gesture, event) });
+                }
               }}
               onPointerUp={(event) => {
-                if (gesture?.pointer !== event.pointerId || gesture.key !== key)
+                if (
+                  gesture?.pointer !== event.pointerId ||
+                  gesture.key !== key
+                ) {
                   return;
+                }
                 const next = frameAt(gesture, event);
                 setGesture(undefined);
                 if (
                   active &&
                   sameFrame(gesture.start, frame) &&
                   !sameFrame(frame, next)
-                )
+                ) {
                   onFrameChange?.(key, next);
+                }
               }}
               onPointerCancel={cancel}
               onLostPointerCapture={cancel}

@@ -50,7 +50,9 @@ export function createSessionDraft(
           if (!sessionId || !owned() || navigation.get().session) return false;
           conversationKeys.set(sessionId, draftKey);
           draftKey = crypto.randomUUID();
-          for (const listener of openedListeners) listener(sessionId);
+          for (const listener of openedListeners) {
+            listener(sessionId);
+          }
           // Only the Session changes. What is open around the conversation stays.
           navigation.go({ ...navigation.get(), session: sessionId }, { replace: true });
           return true;

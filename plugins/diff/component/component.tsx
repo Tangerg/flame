@@ -49,8 +49,11 @@ export const WorkspaceDiff = defineComponent<
     value: Value | undefined,
   ) {
     if (source.signal.aborted) return;
-    if (value === undefined) kept.delete(scope);
-    else kept.set(scope, value);
+    if (value === undefined) {
+      kept.delete(scope);
+    } else {
+      kept.set(scope, value);
+    }
   }
 
   return function WorkspaceDiffView({ context, locale }) {

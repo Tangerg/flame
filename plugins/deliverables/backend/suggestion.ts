@@ -28,11 +28,12 @@ export class Suggestion {
     settledAt: string,
   ): SettledSuggestion {
     const value = this.#value;
-    if (value.status !== "pending")
+    if (value.status !== "pending") {
       throw refusal(
         "suggestion_state",
         `the suggestion is already ${value.status}`,
       );
+    }
     const offered = operationsOf(value.operationsJSON).length;
     if (
       (status === "adopted") !== chosen.length > 0 ||
@@ -40,11 +41,12 @@ export class Suggestion {
         (index, position) =>
           index >= offered || (position > 0 && index <= chosen[position - 1]!),
       )
-    )
+    ) {
       throw refusal(
         "invalid_suggestion",
         "choose distinct operations in their original order for adoption only",
       );
+    }
     return { ...value, status, chosen, settledAt };
   }
 
@@ -62,11 +64,12 @@ export class Suggestion {
       value.status !== "adopted" ||
       value.revision !== revision.parent ||
       value.publication
-    )
+    ) {
       throw refusal(
         "invalid_suggestion",
         "the suggestion does not belong to this draft",
       );
+    }
     const offered = operationsOf(value.operationsJSON);
     const choices = links.map(({ choice }) => choice).sort((a, b) => a - b);
     if (
@@ -77,11 +80,12 @@ export class Suggestion {
           position >= edits.length ||
           canonicalJSON(edits[position]) !== canonicalJSON(offered[choice]),
       )
-    )
+    ) {
       throw refusal(
         "invalid_suggestion",
         "the saved edit differs from the adopted operation",
       );
+    }
     return { ...value, publication: { revision: revision.id, choices } };
   }
 }

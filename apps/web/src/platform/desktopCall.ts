@@ -41,7 +41,8 @@ export async function callDesktop<M extends keyof DesktopHostMethods>(
     );
   }
   const reply = contract.result.safeParse(value);
-  if (!reply.success)
+  if (!reply.success) {
     throw new DesktopError("host_failed", `invalid response for ${method}`, { cause: reply.error });
+  }
   return reply.data;
 }

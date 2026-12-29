@@ -32,7 +32,9 @@ try {
   console.log(
     "  These are build-graph byte sets, not first-paint, runtime fetch or evaluation measurements.",
   );
-  for (const error of result.errors) console.error(`  ${error}`);
+  for (const error of result.errors) {
+    console.error(`  ${error}`);
+  }
   if (result.errors.length) {
     console.error("[check-bundle-artifacts] FAIL — a declared artifact boundary was violated.");
     process.exitCode = 1;

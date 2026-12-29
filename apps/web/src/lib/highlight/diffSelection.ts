@@ -22,8 +22,13 @@ export function selectedDiffRange(root: ShadowRoot): Range | null {
   const document = root.ownerDocument;
   const selection = document.getSelection();
   const selected = selection?.getComposedRanges({ shadowRoots: [root] })[0];
-  if (!selected || !root.contains(selected.startContainer) || !root.contains(selected.endContainer))
+  if (
+    !selected ||
+    !root.contains(selected.startContainer) ||
+    !root.contains(selected.endContainer)
+  ) {
     return null;
+  }
   const range = document.createRange();
   range.setStart(selected.startContainer, selected.startOffset);
   range.setEnd(selected.endContainer, selected.endOffset);
@@ -46,10 +51,12 @@ export function copyDiffSelection(
     const slice = document.createRange();
     slice.selectNodeContents(line);
     const beyondLine = range.compareBoundaryPoints(Range.END_TO_END, slice) > 0;
-    if (range.compareBoundaryPoints(Range.START_TO_START, slice) > 0)
+    if (range.compareBoundaryPoints(Range.START_TO_START, slice) > 0) {
       slice.setStart(range.startContainer, range.startOffset);
-    if (range.compareBoundaryPoints(Range.END_TO_END, slice) < 0)
+    }
+    if (range.compareBoundaryPoints(Range.END_TO_END, slice) < 0) {
       slice.setEnd(range.endContainer, range.endOffset);
+    }
     const prefix = document.createRange();
     prefix.selectNodeContents(line);
     prefix.setEnd(slice.startContainer, slice.startOffset);

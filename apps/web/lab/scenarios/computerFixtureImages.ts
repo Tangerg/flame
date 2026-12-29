@@ -22,7 +22,9 @@ export function createComputerFixtureImage({
   context.fillRect(0, 0, width, height);
   context.fillStyle = "#FB6E30";
   for (const x of [inset, width - inset - 8]) {
-    for (const y of [inset, height - inset - 8]) context.fillRect(x, y, 8, 8);
+    for (const y of [inset, height - inset - 8]) {
+      context.fillRect(x, y, 8, 8);
+    }
   }
   context.fillStyle = "#222222";
   context.font = `${fontSize}px sans-serif`;

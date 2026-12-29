@@ -22,8 +22,11 @@ function publishWindowChrome(chrome: Awaited<ReturnType<ClientHost["windowChrome
     GUTTER_PROPERTY,
     hidden ? "0px" : `${chrome.controlsInlineEnd + CONTROL_GAP_PX}px`,
   );
-  if (hidden) root.style.removeProperty(CENTRE_PROPERTY);
-  else root.style.setProperty(CENTRE_PROPERTY, `${chrome.controlsCentreY}px`);
+  if (hidden) {
+    root.style.removeProperty(CENTRE_PROPERTY);
+  } else {
+    root.style.setProperty(CENTRE_PROPERTY, `${chrome.controlsCentreY}px`);
+  }
 }
 
 export function watchWindowChrome(host: Pick<ClientHost, "windowChrome">): () => void {
@@ -37,8 +40,9 @@ export function watchWindowChrome(host: Pick<ClientHost, "windowChrome">): () =>
         if (active && admitted === generation) publishWindowChrome(chrome);
       })
       .catch((error: unknown) => {
-        if (active && admitted === generation)
+        if (active && admitted === generation) {
           console.error("[window] chrome refresh failed:", error);
+        }
       });
   };
   addEventListener("resize", refresh);

@@ -4,7 +4,9 @@ import type { ToolPreviewProps } from "@/features/chat/public/tools/types";
 function freezeResult(value: unknown) {
   if (value === null || typeof value !== "object" || Object.isFrozen(value)) return;
   Object.freeze(value);
-  for (const field of Object.values(value)) freezeResult(field);
+  for (const field of Object.values(value)) {
+    freezeResult(field);
+  }
 }
 
 export function RecordedToolComponent({

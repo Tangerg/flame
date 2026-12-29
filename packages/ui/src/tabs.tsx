@@ -304,8 +304,9 @@ function SelectedTabIndicator({
       );
       previousIndicator.current = position;
       queueMicrotask(() => {
-        if (previousIndicator.current === position)
+        if (previousIndicator.current === position) {
           previousIndicator.current = null;
+        }
       });
     };
   }, [previousIndicator]);

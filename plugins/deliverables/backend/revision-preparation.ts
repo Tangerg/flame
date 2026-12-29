@@ -42,11 +42,12 @@ function file(
 
 function requireRender(assessments: RecordedAssessment[], id: string) {
   const render = assessments.find((assessment) => assessment.id === id);
-  if (render?.kind !== "render")
+  if (render?.kind !== "render") {
     throw refusal(
       "render_not_found",
       "select a retained render of this exact revision",
     );
+  }
   return render;
 }
 
@@ -139,11 +140,12 @@ export class RevisionPreparation {
     const { uploads } = this.#archive;
     const upload = uploads.get(value.uploadId);
     const bytes = uploads.bytes(value.uploadId);
-    if (upload.received !== upload.size || digest(bytes) !== upload.sha256)
+    if (upload.received !== upload.size || digest(bytes) !== upload.sha256) {
       throw refusal(
         "incomplete_upload",
         "native upload is incomplete or differs from its declared SHA-256",
       );
+    }
     const publish = await this.#initial(command, {
       ...value,
       operation: "import",
@@ -183,11 +185,12 @@ export class RevisionPreparation {
       command,
       value,
       async ({ revision, bytes }) => {
-        if (revision.format !== "xlsx")
+        if (revision.format !== "xlsx") {
           throw refusal(
             "invalid_format",
             "recalculation requires a native XLSX revision",
           );
+        }
         const { bytes: recalculated, report } = await this.#engine.recalculate(
           bytes,
           command.signal,
@@ -210,11 +213,12 @@ export class RevisionPreparation {
       header.project !== target.project ||
       header.format !== "xlsx" ||
       target.format !== "xlsx"
-    )
+    ) {
       throw refusal(
         "invalid_format",
         "choose another workbook in this project",
       );
+    }
     source.requireHead(value.source.revision);
     const { revision, bytes } = this.#source(header.id, header.head);
     const layout = await this.#formats.sheets(bytes, command.signal);
@@ -226,11 +230,16 @@ export class RevisionPreparation {
     const occupied = new Set<string>();
     const operations = value.cells.map(({ from, to, expect }) => {
       const cell = inputs.get(from);
-      if (!cell || occupied.has(to) || !transferable(cell, revision.operation))
+      if (
+        !cell ||
+        occupied.has(to) ||
+        !transferable(cell, revision.operation)
+      ) {
         throw refusal(
           "invalid_projection",
           "choose distinct destinations and available workbook values",
         );
+      }
       occupied.add(to);
       return { type: "setCell", id: to, expect, value: cell.shown };
     });
@@ -300,11 +309,12 @@ export class RevisionPreparation {
       value,
       async ({ revision }) => {
         const restored = this.#source(value.id, value.revision);
-        if (restored.revision.sha256 === revision.sha256)
+        if (restored.revision.sha256 === revision.sha256) {
           throw refusal(
             "invalid_restore",
             "the revision's content is already current",
           );
+        }
         return { bytes: restored.bytes };
       },
       { operation: "restore", restored: value.revision },
@@ -342,10 +352,11 @@ export class RevisionPreparation {
     if (
       pdfs.length !== 1 ||
       new Set(assets.map((asset) => asset.filename)).size !== assets.length
-    )
+    ) {
       throw new Error(
         "deliverables: renderer requires one exact PDF and unique derivative filenames",
       );
+    }
     const report = renderReportSchema.parse({
       ...rendered.report,
       sourceRevision: value.revision,
@@ -356,8 +367,9 @@ export class RevisionPreparation {
           ({ filename, mime }) =>
             filename === page.filename && mime === ASSET_MIME.png,
         );
-        if (!image)
+        if (!image) {
           throw new Error("deliverables: rendered page lacks its exact PNG");
+        }
         return {
           number: page.number,
           assetId: image.id,
@@ -368,8 +380,9 @@ export class RevisionPreparation {
     if (
       !report.pages.length ||
       report.pages.some((page, index) => page.number !== index + 1)
-    )
+    ) {
       throw new Error("deliverables: rendered page sequence is incomplete");
+    }
     return this.#assess(
       value,
       {
@@ -396,11 +409,12 @@ export class RevisionPreparation {
     if (
       new Set(pages).size !== pages.length ||
       pages.some((page) => !numbers.has(page))
-    )
+    ) {
       throw refusal(
         "invalid_review",
         "review pages must be unique and belong to the exact render",
       );
+    }
     return this.#assess(
       value,
       {
@@ -440,17 +454,19 @@ export class RevisionPreparation {
       value.renderId !== undefined &&
       value.kind !== "bundle" &&
       !(value.kind === "pdf" && revision.format !== "pdf")
-    )
+    ) {
       throw refusal(
         "invalid_export",
         "renderId only applies to a bundle or an Office PDF",
       );
+    }
     if (value.kind === "csv") {
-      if (revision.format !== "xlsx" || !value.sheetPart)
+      if (revision.format !== "xlsx" || !value.sheetPart) {
         throw refusal(
           "invalid_csv_source",
           "CSV export requires an XLSX revision and its inspected sheetPart",
         );
+      }
       const bytes = await this.#formats.csv(
         this.#archive.bytes(revision.native),
         value.sheetPart,
@@ -461,18 +477,20 @@ export class RevisionPreparation {
         file(command, filename(header.title, "csv"), ASSET_MIME.csv, bytes),
       );
     }
-    if (value.sheetPart !== undefined)
+    if (value.sheetPart !== undefined) {
       throw refusal(
         "invalid_export",
         "sheetPart is only meaningful for CSV export",
       );
+    }
     const native = () =>
       this.#archive.revision(value.id, value.revision).native;
     if (
       value.kind === "native" ||
       (value.kind === "pdf" && revision.format === "pdf")
-    )
+    ) {
       return native;
+    }
     const assessments = this.#archive.assessments(revision);
     const render =
       value.renderId === undefined
@@ -480,11 +498,12 @@ export class RevisionPreparation {
         : requireRender(assessments, value.renderId);
     if (value.kind === "pdf") {
       const pdf = render?.assets.find(({ mime }) => mime === ASSET_MIME.pdf);
-      if (!pdf)
+      if (!pdf) {
         throw refusal(
           "render_required",
           "render this exact native revision before exporting its PDF",
         );
+      }
       return () => this.#archive.asset(pdf.id);
     }
     const { inspection, processing } = this.#archive.evidence(revision);
@@ -510,8 +529,9 @@ export class RevisionPreparation {
         ),
       ],
     ]);
-    for (const asset of render?.assets ?? [])
+    for (const asset of render?.assets ?? []) {
       entries.set(`render/${asset.filename}`, this.#archive.bytes(asset));
+    }
     return this.#attach(
       value,
       file(

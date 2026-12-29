@@ -9,19 +9,22 @@ import { compile } from "./compile.mjs";
 const trailingSpace = /[ \t]+\r?\n/;
 
 export async function buildComponent({ input, output, expectedExports }) {
-  if (typeof output !== "string" || extname(output) !== ".js")
+  if (typeof output !== "string" || extname(output) !== ".js") {
     throw new TypeError("component output must name a .js file");
-  if (expectedExports !== undefined && !Array.isArray(expectedExports))
+  }
+  if (expectedExports !== undefined && !Array.isArray(expectedExports)) {
     throw new TypeError("expected component exports must be an array");
+  }
   const { code, graph } = await compileComponent(input, basename(output));
   const exports = graph.modules[0].exports;
   if (
     expectedExports !== undefined &&
     !isDeepStrictEqual(exports, [...new Set(expectedExports)].sort())
-  )
+  ) {
     throw new Error(
       `component exports must match declared contributions (generated ${exports.join(", ")}, declared ${expectedExports.join(", ")})`,
     );
+  }
   const directory = dirname(output);
   await mkdir(directory, { recursive: true });
   await writeFile(output, code);
@@ -49,10 +52,11 @@ async function compileComponent(input, filename) {
         async resolveId(source, importer) {
           if (!source.endsWith("?raw")) return;
           const resolved = await this.resolve(source.slice(0, -4), importer);
-          if (!resolved || resolved.external)
+          if (!resolved || resolved.external) {
             throw new Error(
               "component text imports must resolve to private files",
             );
+          }
           return `${resolved.id}?raw`;
         },
         async load(id) {
@@ -68,8 +72,9 @@ async function compileComponent(input, filename) {
         name: "flame-component-literal-whitespace",
         generateBundle(_options, outputs) {
           for (const output of Object.values(outputs)) {
-            if (output.type !== "chunk" || !trailingSpace.test(output.code))
+            if (output.type !== "chunk" || !trailingSpace.test(output.code)) {
               continue;
+            }
             const edits = [];
             // Tags observe the raw text. Escape only ordinary string data.
             const tagged = new Set();
@@ -80,21 +85,23 @@ async function compileComponent(input, filename) {
               TemplateLiteral(node) {
                 if (node.expressions.length || tagged.has(node)) return;
                 const { raw, cooked } = node.quasis[0].value;
-                if (trailingSpace.test(raw))
+                if (trailingSpace.test(raw)) {
                   edits.push({
                     start: node.start,
                     end: node.end,
                     text: JSON.stringify(cooked),
                   });
+                }
               },
             }).visit(this.parse(output.code));
             for (const edit of edits.toSorted(
               (left, right) => right.start - left.start,
-            ))
+            )) {
               output.code =
                 output.code.slice(0, edit.start) +
                 edit.text +
                 output.code.slice(edit.end);
+            }
           }
         },
       },
@@ -104,8 +111,9 @@ async function compileComponent(input, filename) {
         // Let tree shaking remove unused branches. Every surviving import
         // still has to be supplied by the Host in the emitted graph.
         resolveId(id, _importer, { kind }) {
-          if (kind === "import-statement" && isBuiltin(id))
+          if (kind === "import-statement" && isBuiltin(id)) {
             return { id, external: true };
+          }
         },
       },
     ],
@@ -123,10 +131,11 @@ async function compileComponent(input, filename) {
       entry.type !== "chunk" ||
       !entry.isEntry ||
       entry.fileName !== filename
-    )
+    ) {
       throw new Error(
         "component compiler must emit the declared entry module only",
       );
+    }
     const module = {
       path: filename,
       imports: entry.imports.toSorted(),
@@ -137,10 +146,11 @@ async function compileComponent(input, filename) {
       ...new Set([...module.imports, ...module.dynamicImports]),
     ].sort();
     for (const dependency of sharedSpecifiers) {
-      if (!profile.modules.includes(dependency))
+      if (!profile.modules.includes(dependency)) {
         throw new Error(
           `could not resolve ${dependency} for browser component output`,
         );
+      }
     }
     const graph = {
       schemaVersion: profile.moduleGraph.schemaVersion,

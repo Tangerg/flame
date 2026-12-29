@@ -14,15 +14,17 @@ function visibleBounds(viewport: HTMLElement): Bounds {
     !viewport.isConnected ||
     !viewport.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
     viewport.closest("[inert],[aria-hidden=true]")
-  )
+  ) {
     return hidden;
+  }
   const { left, top, right, bottom } = viewport.getBoundingClientRect();
   const x = Math.ceil(left);
   const y = Math.ceil(top);
   const width = Math.floor(right) - x;
   const height = Math.floor(bottom) - y;
-  if (width < 2 || height < 2 || x < 0 || y < 0 || right > innerWidth || bottom > innerHeight)
+  if (width < 2 || height < 2 || x < 0 || y < 0 || right > innerWidth || bottom > innerHeight) {
     return hidden;
+  }
   let target: Element = viewport;
   for (;;) {
     const root = target.getRootNode();
@@ -30,8 +32,9 @@ function visibleBounds(viewport: HTMLElement): Bounds {
     for (const surface of root.querySelectorAll(
       ":modal, [popover]:popover-open, [role=dialog]:not([aria-hidden=true]), [role=menu]:not([aria-hidden=true])",
     )) {
-      if (!surface.contains(target) && surface.checkVisibility({ visibilityProperty: true }))
+      if (!surface.contains(target) && surface.checkVisibility({ visibilityProperty: true })) {
         return hidden;
+      }
     }
     const dx = Math.min(8, width / 2),
       dy = Math.min(8, height / 2);
@@ -66,8 +69,9 @@ function followBounds(
         sent.y === next.y &&
         sent.width === next.width &&
         sent.height === next.height
-      )
+      ) {
         return;
+      }
       sending = true;
       await place(next);
       sent = next;

@@ -51,8 +51,9 @@ export function PassageReaderExample(props: LabExampleProps) {
   const { view, dialog } = useExcerpt(props);
   const [passage, setPassage] = useState<Passage | undefined>(() => {
     if (variant === views.range.id) return { firstLine: 16, lastLine: 20 };
-    if (variant === views.characters.id)
+    if (variant === views.characters.id) {
       return { firstLine: 8, lastLine: 8, firstColumn: 1, lastColumn: locale === "en" ? 12 : 4 };
+    }
   });
   function nameOf({ firstLine, lastLine, firstColumn, lastColumn }: Passage) {
     const title =

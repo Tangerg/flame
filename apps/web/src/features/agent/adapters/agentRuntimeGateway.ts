@@ -161,8 +161,9 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
             });
           }
         } else if (command.operation === "steer") {
-          if (observation.type === "unknown")
+          if (observation.type === "unknown") {
             console.warn("[session] original steer query failed:", observation.cause);
+          }
           unresolvedSteers.push(unresolvedSteer(command));
         } else {
           unresolvedOpenings.push(
@@ -204,8 +205,9 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
               if (
                 result.source.sessionId !== sessionId ||
                 result.source.historyId !== intent.historyId
-              )
+              ) {
                 throw new Error("Fork returned another source");
+              }
               return { forkedId: result.session.id };
             },
           },
@@ -257,8 +259,13 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       scope,
       boundary: { position: "before", runId },
     });
-    if (scope !== "files" && openingItemId !== undefined && review.openingItemId !== openingItemId)
+    if (
+      scope !== "files" &&
+      openingItemId !== undefined &&
+      review.openingItemId !== openingItemId
+    ) {
       return null;
+    }
     let key: string | undefined;
     const result = await this.#sessionMutations.settle(
       (signal) => client.history.rollback(review, signal, handoff ? "composer" : undefined),
@@ -296,8 +303,9 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
       result.maintenance.sessionId !== sessionId ||
       result.maintenance.priorHistoryId !== historyId ||
       result.maintenance.state !== "committed"
-    )
+    ) {
       throw new Error("Unexpected history operation");
+    }
     const restoredHistoryId = result.maintenance.historyId;
     if (!acknowledge || !result.draft) {
       acknowledge?.();
@@ -307,8 +315,9 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     if (
       draft.runId !== runId ||
       (openingItemId !== undefined && draft.openingItemId !== openingItemId)
-    )
+    ) {
       throw new Error("Rollback returned an unrelated opening");
+    }
     return {
       restoredHistoryId,
       openingItemId: draft.openingItemId,

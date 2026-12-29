@@ -161,7 +161,7 @@ function RequestedField({
       </FormGroup>
     );
   }
-  if (choices)
+  if (choices) {
     return (
       <FormField {...messages}>
         <Select
@@ -180,6 +180,7 @@ function RequestedField({
         />
       </FormField>
     );
+  }
   const format = "format" in field ? field.format : undefined;
   return (
     <FormField {...messages}>
@@ -222,10 +223,11 @@ export function PermissionCard({
   const refused = permission.refusedFields(contentOf(fields, draft));
   const form = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (attempts)
+    if (attempts) {
       form.current
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
         ?.focus();
+    }
   }, [attempts]);
 
   function respond(next: Answer) {

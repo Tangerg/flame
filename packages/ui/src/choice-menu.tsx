@@ -146,8 +146,9 @@ function ChoiceMenuRoot<Value extends string>({
               disabled={action.disabled}
               aria-haspopup={action.onOpen ? "dialog" : undefined}
               onAfterClose={() => {
-                if (action.onOpen || !group.onAfterClose)
+                if (action.onOpen || !group.onAfterClose) {
                   opener.current?.focus({ preventScroll: true });
+                }
                 if (action.onOpen) return action.onOpen();
                 action.onChoose();
                 group.onAfterClose?.();

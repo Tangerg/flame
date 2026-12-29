@@ -47,8 +47,11 @@ export function useReview(
   );
   function showNewest() {
     shown.current = undefined;
-    if (revision) onNewest();
-    else reading.reload();
+    if (revision) {
+      onNewest();
+    } else {
+      reading.reload();
+    }
   }
   const work = reading.value;
   return {

@@ -83,8 +83,9 @@ function webPage(page: Record<string, unknown>) {
     !isRuneOffset(totalRunes) ||
     totalRunes < offset ||
     !continuesSnapshot(offset, content, totalRunes, nextOffset)
-  )
+  ) {
     return undefined;
+  }
   return {
     snapshotId,
     url,
@@ -98,8 +99,9 @@ function webPage(page: Record<string, unknown>) {
 
 function httpContent(value: unknown): string | undefined {
   const content = record(value);
-  if (Object.keys(content).length !== 2 || typeof content.data !== "string")
+  if (Object.keys(content).length !== 2 || typeof content.data !== "string") {
     return undefined;
+  }
   if (content.encoding === "utf8") return content.data;
   if (content.encoding === "base64") return `base64: ${content.data}`;
   return undefined;
@@ -115,8 +117,9 @@ const HTTP_RESPONSE_MEMBERS = new Set([
 
 // Each recorded header value is its own line, in the order the response had them.
 function httpHeaderLines(value: unknown): string[] | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value))
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
     return undefined;
+  }
   const lines: string[] = [];
   for (const [name, values] of Object.entries(value)) {
     if (!Array.isArray(values) || values.length === 0) return undefined;
@@ -140,8 +143,9 @@ function httpResponseRow(
     !Number.isInteger(status) ||
     typeof duration !== "string" ||
     (truncated !== undefined && typeof truncated !== "boolean")
-  )
+  ) {
     return undefined;
+  }
   const body = httpContent(response.body);
   if (body === undefined) return undefined;
   const headers =
@@ -200,8 +204,9 @@ function searchRows(
     !Array.isArray(result.results) ||
     (result.query !== undefined && typeof result.query !== "string") ||
     Object.keys(result).some((key) => key !== "query" && key !== "results")
-  )
+  ) {
     return;
+  }
   const rows: Row[] = [];
   for (const hit of result.results) {
     const value = record(hit);
@@ -211,8 +216,9 @@ function searchRows(
       Object.entries(value).some(
         ([key, field]) => !SEARCH_FIELDS.has(key) || typeof field !== "string",
       )
-    )
+    ) {
       return;
+    }
     const title = typeof value.title === "string" ? value.title.trim() : "";
     const context = [
       title && title !== value.url ? value.url : undefined,
@@ -263,8 +269,9 @@ export function WebResult({ context, locale }: ToolResultComponentProps) {
   const source = context.toolResult?.result;
   const component = context.component.componentId;
   const reading = useMemo(() => {
-    if (typeof source !== "string")
+    if (typeof source !== "string") {
       throw new Error("A recorded Web result is required");
+    }
     return (
       readResponse(component, source, t) ?? {
         label: t("caption.result"),

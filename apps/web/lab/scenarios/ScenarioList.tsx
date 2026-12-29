@@ -43,8 +43,11 @@ export function ScenarioList({ fixture, state }: Scenario) {
       const bounds = item.getBoundingClientRect();
       const top = list.getBoundingClientRect().top + list.clientTop;
       const bottom = top + list.clientHeight;
-      if (bounds.top < top) list.scrollTop += bounds.top - top;
-      else if (bounds.bottom > bottom) list.scrollTop += bounds.bottom - bottom;
+      if (bounds.top < top) {
+        list.scrollTop += bounds.top - top;
+      } else if (bounds.bottom > bottom) {
+        list.scrollTop += bounds.bottom - bottom;
+      }
     };
     reveal();
     const observer = new ResizeObserver(reveal);
@@ -71,8 +74,9 @@ export function ScenarioList({ fixture, state }: Scenario) {
               event.ctrlKey ||
               event.shiftKey ||
               event.altKey
-            )
+            ) {
               return;
+            }
             event.preventDefault();
             window.parent.postMessage(
               { type: SCENARIO_REQUEST, instanceId, fixture, state: id },

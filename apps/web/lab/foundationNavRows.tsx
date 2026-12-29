@@ -68,7 +68,9 @@ export function NavRowExample({ locale, variant, observe }: LabExampleProps) {
   const journal = copy.readerJournal.split("\n\n").map((entry) => entry.split("\n"));
   const preview = variant === views.navPreview.id;
   if (variant === views.wideName.id || preview) entries[0] = copy.navLongNote;
-  for (let i = 0; i < created; i++) entries.push(copy.readerTitle + " " + (i + 1));
+  for (let i = 0; i < created; i++) {
+    entries.push(copy.readerTitle + " " + (i + 1));
+  }
   const pick = (index: number) => {
     select(index);
     observe("selected", index);
@@ -263,8 +265,11 @@ export function NavListExample({ locale, variant, observe }: LabExampleProps) {
                     label={(fixed ? copy.navUnpin : copy.glancePin).replace("{name}", name)}
                     onClick={() => {
                       setPinned(fixed ? pinned.filter((item) => item !== id) : [id, ...pinned]);
-                      if (fixed) showRecent(true);
-                      else showPinned(true);
+                      if (fixed) {
+                        showRecent(true);
+                      } else {
+                        showPinned(true);
+                      }
                       setOrder([id, ...order.filter((item) => item !== id)]);
                       observe(fixed ? "unpin" : "pin", name);
                     }}

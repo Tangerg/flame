@@ -165,8 +165,9 @@ function mountedWorkspaceViews(
   const mounted = new Set(openViewIds);
   for (let source = inspection; source; source = source.previous) {
     const { returnSource } = source;
-    if (returnSource.kind === "main" && returnSource.viewId !== source.viewId)
+    if (returnSource.kind === "main" && returnSource.viewId !== source.viewId) {
       mounted.add(returnSource.viewId);
+    }
   }
   mounted.delete(WORKSPACE_DOCK_LAUNCHER);
   return mounted;

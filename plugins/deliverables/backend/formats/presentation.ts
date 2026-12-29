@@ -116,8 +116,9 @@ function checkPosition(element: SlideElement, { layout }: Authoring): void {
   if (
     element.x + element.width > layout.width + EDGE_TOLERANCE ||
     element.y + element.height > layout.height + EDGE_TOLERANCE
-  )
+  ) {
     throw new Error("slide element exceeds the selected slide dimensions");
+  }
 }
 
 type MasterElement = NonNullable<
@@ -129,13 +130,14 @@ function masterObject(
   authoring: Authoring,
 ): NonNullable<PptxGenJS.SlideMasterProps["objects"]>[number] {
   checkPosition(element, authoring);
-  if (element.type === "text")
+  if (element.type === "text") {
     return {
       text: {
         text: element.text,
         options: textOptions(element, authoring.font, authoring.language),
       },
     };
+  }
   if (element.type === "image") return { image: imageOptions(element) };
   return element.shape === "line"
     ? { line: shapeOptions(element) }
@@ -148,8 +150,9 @@ function defineMasters(
 ): Set<string> {
   const masters = new Set<string>();
   for (const master of content.masters ?? []) {
-    if (masters.has(master.name))
+    if (masters.has(master.name)) {
       throw new Error("slide master names must be unique");
+    }
     masters.add(master.name);
     authoring.presentation.defineSlideMaster({
       title: master.name,
@@ -168,8 +171,9 @@ function addTable(
   { font }: Authoring,
 ): void {
   const columns = element.rows[0]!.length;
-  if (element.rows.some((row) => row.length !== columns))
+  if (element.rows.some((row) => row.length !== columns)) {
     throw new Error("slide table rows must have equal column counts");
+  }
   slide.addTable(
     element.rows.map((row, index) =>
       row.map((text) => ({
@@ -222,13 +226,15 @@ function addChart(
     element.series.some(
       (series) => series.labels.length !== series.values.length,
     )
-  )
+  ) {
     throw new Error("slide chart labels and values must have equal lengths");
+  }
   if (
     ["pie", "doughnut"].includes(element.chart) &&
     element.series.length !== 1
-  )
+  ) {
     throw new Error("pie and doughnut charts require exactly one series");
+  }
   const values = element.series.flatMap((series) => series.values);
   // A bar axis keeps zero in view when every value sits on one side of it.
   const bar = element.chart === "bar";
@@ -253,10 +259,11 @@ function addScatter(
     element.series.some(
       (series) => series.values.length !== element.xValues.length,
     )
-  )
+  ) {
     throw new Error(
       "every scatter series needs one y value for each shared x value",
     );
+  }
   slide.addChart(
     authoring.presentation.ChartType.scatter,
     [{ name: "x", values: element.xValues }, ...element.series],
@@ -310,8 +317,9 @@ function nameSlides(
     const common = document.root.children.find(
       (node) => node.uri === namespaces.presentation && node.local === "cSld",
     );
-    if (!common)
+    if (!common) {
       throw new Error("presentation encoder omitted the slide content");
+    }
     archive.setXML(
       path,
       patchXML(document.source, [
@@ -343,22 +351,25 @@ export async function createPresentation(json: string): Promise<Uint8Array> {
   };
   const masters = defineMasters(content, authoring);
   for (const authored of content.slides) {
-    if (authored.master && !masters.has(authored.master))
+    if (authored.master && !masters.has(authored.master)) {
       throw new Error("slide references an undeclared master");
+    }
     const slide = presentation.addSlide(
       authored.master ? { masterName: authored.master } : undefined,
     );
     if (authored.background) slide.background = { color: authored.background };
-    for (const element of authored.elements)
+    for (const element of authored.elements) {
       addElement(slide, element, authoring);
+    }
     if (authored.notes) slide.addNotes(authored.notes);
   }
   const result = await presentation.write({
     outputType: "uint8array",
     compression: true,
   });
-  if (!(result instanceof Uint8Array))
+  if (!(result instanceof Uint8Array)) {
     throw new Error("presentation encoder returned an unexpected result");
+  }
   const archive = OfficePackage.open("pptx", result);
   repairChartTables(archive, archive.parts.keys());
   nameSlides(archive, content.slides);
@@ -415,24 +426,27 @@ function framePatch(
   operation: Operation<"setFrame">,
 ): XmlPatch {
   const current = elementFrame(archive, part, node)?.frame;
-  if (!current || canonicalJSON(current) !== canonicalJSON(operation.expect))
+  if (!current || canonicalJSON(current) !== canonicalJSON(operation.expect)) {
     throw new Error(
       "element frame precondition does not match the exact revision",
     );
+  }
   const { x, y, width, height } = operation.frame;
   const transform = transformNode(node);
   const offset = child(transform, namespaces.drawing, "off");
   const extent = child(transform, namespaces.drawing, "ext");
-  if (offset && extent && offset.end <= extent.start)
+  if (offset && extent && offset.end <= extent.start) {
     return {
       start: offset.start,
       end: extent.end,
       value: `<${offset.name} x="${x}" y="${y}"/>${document.source.slice(offset.end, extent.start)}<${extent.name} cx="${width}" cy="${height}"/>`,
     };
+  }
   // An inherited placeholder frame becomes explicit on the slide.
   const properties = propertiesNode(node);
-  if (transform || !properties)
+  if (transform || !properties) {
     throw new Error("element frame cannot be stated on this element");
+  }
   const xfrm = drawingName(document, "xfrm");
   const name = (local: string) => xfrm.name.replace(/xfrm$/u, local);
   const markup = `<${xfrm.name}${xfrm.declaration}><${name("off")} x="${x}" y="${y}"/><${name("ext")} cx="${width}" cy="${height}"/></${xfrm.name}>`;
@@ -446,9 +460,12 @@ function framePatch(
 }
 
 function referencedRelationships(node: XmlNode, found = new Set<string>()) {
-  for (const [name, value] of Object.entries(node.qualifiedAttributes))
+  for (const [name, value] of Object.entries(node.qualifiedAttributes)) {
     if (name.startsWith(`${namespaces.officeRelationships}|`)) found.add(value);
-  for (const entry of node.children) referencedRelationships(entry, found);
+  }
+  for (const entry of node.children) {
+    referencedRelationships(entry, found);
+  }
   return found;
 }
 
@@ -471,8 +488,9 @@ function stageDeletions(
         (patch) =>
           patch.start >= element.node.start && patch.end <= element.node.end,
       )
-    )
+    ) {
       throw new Error("a deleted element cannot also be edited");
+    }
     deleted.add(operation.id);
     add(part, { start: element.node.start, end: element.node.end, value: "" });
     released.set(
@@ -509,8 +527,9 @@ function reorderSlides(
   archive: OfficePackage,
   reorders: Operation<"reorderSlides">[],
 ): void {
-  if (reorders.length > 1)
+  if (reorders.length > 1) {
     throw new Error("slides may be reordered only once per revision");
+  }
   const reorder = reorders[0];
   if (!reorder) return;
   const { document, list, slides } = slideList(archive);
@@ -547,10 +566,11 @@ export async function editPresentation(
     );
   const structural = of("duplicateSlide", "deleteSlide", "insertSlide");
   if (structural.length) {
-    if (structural.length !== operations.length)
+    if (structural.length !== operations.length) {
       throw new Error(
         "duplicateSlide, deleteSlide and insertSlide need a revision without other operation types",
       );
+    }
     restructureSlides(archive, structural);
     return archive.save();
   }
@@ -560,10 +580,11 @@ export async function editPresentation(
     "setChartData",
     "setChartLegend",
   ).map((operation) => `${operation.type} ${operation.id}`);
-  if (new Set(targets).size !== targets.length)
+  if (new Set(targets).size !== targets.length) {
     throw new Error(
       "one element property may be changed only once per revision",
     );
+  }
   const patches = textPatches(archive, of("replaceText"));
   const add = (part: string, patch: XmlPatch) =>
     patches.set(part, [...(patches.get(part) ?? []), patch]);
@@ -576,17 +597,20 @@ export async function editPresentation(
   for (const [part, patch] of additionPatches(
     archive,
     of("addText", "addShape"),
-  ))
+  )) {
     add(part, patch);
+  }
   for (const operation of of("setFrame")) {
-    if (deleted.has(operation.id))
+    if (deleted.has(operation.id)) {
       throw new Error("a deleted element cannot also be edited");
+    }
     const { part, document, element } = resolveElement(archive, operation.id);
     add(part, framePatch(archive, part, document, element.node, operation));
   }
   const charts = of("setChartData", "setChartLegend").flatMap((operation) => {
-    if (deleted.has(operation.id))
+    if (deleted.has(operation.id)) {
       throw new Error("a deleted element cannot also be edited");
+    }
     const { part, element } = resolveElement(archive, operation.id);
     const chart = chartPart(archive, part, element.node);
     if (!chart) throw new Error("the chart operation requires a chart element");
@@ -602,10 +626,13 @@ export async function editPresentation(
     return [];
   });
   const reachable = deleted.size ? reachableParts(archive) : undefined;
-  for (const [part, edits] of patches) archive.patch(part, edits);
+  for (const [part, edits] of patches) {
+    archive.patch(part, edits);
+  }
   repairChartTables(archive, patches.keys());
-  for (const { chart, operation } of charts)
+  for (const { chart, operation } of charts) {
     await setChartData(archive, chart, operation.expect, operation.data);
+  }
   releaseRelationships(archive, released);
   if (reachable) pruneParts(archive, reachable);
   reorderSlides(archive, of("reorderSlides"));

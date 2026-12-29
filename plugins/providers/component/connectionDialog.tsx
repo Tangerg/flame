@@ -25,10 +25,12 @@ function addressHint(
   t: Translate,
 ) {
   const { appendsPath, requiredSuffix } = profile?.endpointPolicy ?? {};
-  if (requiredSuffix)
+  if (requiredSuffix) {
     return t("providers.form.baseUrl.suffix", { suffix: requiredSuffix });
-  if (!fields.baseUrl.trim() && profile?.endpoint !== "required")
+  }
+  if (!fields.baseUrl.trim() && profile?.endpoint !== "required") {
     return t("providers.form.baseUrl.optional");
+  }
   if (!appendsPath) return t("providers.form.baseUrl.version");
   return destination
     ? t("providers.form.baseUrl.sends", { address: destination })
@@ -71,10 +73,12 @@ export function ConnectionDialog({
 
   const keyMessage = () => {
     if (refusesKey) return { error: t("providers.form.apiKey.refused") };
-    if (problems.apiKey && attempted)
+    if (problems.apiKey && attempted) {
       return { error: t(`providers.form.apiKey.${problems.apiKey}`) };
-    if (problems.apiKey === "retargeted")
+    }
+    if (problems.apiKey === "retargeted") {
       return { hint: t("providers.form.apiKey.retargeted") };
+    }
     return {
       hint:
         credential.configured &&
@@ -155,8 +159,11 @@ export function ConnectionDialog({
       disabled={isHeld}
       finalFocus={finalFocus}
       onSubmit={async () => {
-        if (!edit.isValid) setAttempted(true);
-        else if (await settings.save(context, edit)) onDone();
+        if (!edit.isValid) {
+          setAttempted(true);
+        } else if (await settings.save(context, edit)) {
+          onDone();
+        }
       }}
       onClose={() => {
         settings.dismissRefusal(id);

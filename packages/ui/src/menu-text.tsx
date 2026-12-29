@@ -49,8 +49,9 @@ export function Label({ className, ...props }: ComponentPropsWithRef<"span">) {
 export function Header({ className, ...props }: ComponentPropsWithRef<"div">) {
   const GroupLabel = use(HeaderContext);
   const classes = clsx(stylex.props(styles.header).className, className);
-  if (GroupLabel)
+  if (GroupLabel) {
     return <GroupLabel data-slot="header" {...props} className={classes} />;
+  }
   return (
     <header
       data-slot="header"

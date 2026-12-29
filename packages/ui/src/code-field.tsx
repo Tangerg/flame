@@ -66,8 +66,9 @@ export function CodeField({
           event.key !== "Enter" ||
           !(event.metaKey || event.ctrlKey) ||
           isImeKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         event.preventDefault();
         if (!event.repeat) submit();
       }}

@@ -210,7 +210,7 @@ export function SentMessageExample({ locale, variant, observe }: LabExampleProps
   const [text, setText] = useState(copy.readerBody);
   const [draft, setDraft] = useState<string>();
   const edit = useRef<HTMLButtonElement>(null);
-  if (variant !== views.editable.id)
+  if (variant !== views.editable.id) {
     return (
       <SentMessage
         labels={
@@ -221,6 +221,7 @@ export function SentMessageExample({ locale, variant, observe }: LabExampleProps
         {copy.readerJournal}
       </SentMessage>
     );
+  }
   function close(save: boolean) {
     if (save && draft !== undefined) setText(draft);
     setDraft(undefined);
@@ -281,9 +282,10 @@ export function SentMessageExample({ locale, variant, observe }: LabExampleProps
 
 export function ActivityLineExample({ locale, variant }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  if (variant === views.running.id)
+  if (variant === views.running.id) {
     return <ActivityLine detail={{ kind: "path", value: file }} label={copy.readingNotes} />;
-  if (variant === views.warning.id)
+  }
+  if (variant === views.warning.id) {
     return (
       <ActivityLine
         icon={CircleAlert}
@@ -295,6 +297,7 @@ export function ActivityLineExample({ locale, variant }: LabExampleProps) {
         <RecordBody>{copy.missingNotes}</RecordBody>
       </ActivityLine>
     );
+  }
   return (
     <>
       <ActivityLine icon={FileText} detail={{ kind: "path", value: file }} label={copy.readNotes}>

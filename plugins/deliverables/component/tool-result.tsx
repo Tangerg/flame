@@ -33,8 +33,9 @@ export function DeliverableResult({
   const produced = useMemo(() => {
     const revision =
       context.toolResult?.status === "ok" && producedRevision(result);
-    if (!revision)
+    if (!revision) {
       throw new Error("deliverables: a settled revision result is required");
+    }
     return revision;
   }, [context.toolResult?.status, result]);
   const [description, setDescription] = useContextState<{
@@ -53,16 +54,18 @@ export function DeliverableResult({
         { id: produced.documentId, revision: produced.id },
         attempt.signal,
       );
-      if (value.format !== produced.format)
+      if (value.format !== produced.format) {
         throw new Error(
           "deliverables: result format differs from the retained revision",
         );
+      }
       return value;
     };
     void read().then(
       (value) => {
-        if (!attempt.signal.aborted)
+        if (!attempt.signal.aborted) {
           setDescription({ revision: produced.id, value });
+        }
       },
       () => {
         if (!attempt.signal.aborted) setDescription({ revision: produced.id });
@@ -85,7 +88,7 @@ export function DeliverableResult({
         encodeTarget({ document: produced.documentId, revision: produced.id }),
         origin,
       ));
-  if (useInGlance())
+  if (useInGlance()) {
     return current ? (
       <GlanceRow
         icon={FileOutput}
@@ -97,6 +100,7 @@ export function DeliverableResult({
     ) : (
       <SkeletonList variant="compact" count={1} label={t("common.loading")} />
     );
+  }
   return (
     <article aria-label={t("link.result")}>
       <RecordHeading

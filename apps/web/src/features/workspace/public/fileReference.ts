@@ -33,8 +33,9 @@ function readVersion(path: string | null, sha256: string | null): FileQuote | un
     path.includes("\0") ||
     !sha256 ||
     !/^[0-9a-f]{64}$/u.test(sha256)
-  )
+  ) {
     return;
+  }
   return { path, sha256 };
 }
 
@@ -72,8 +73,9 @@ export function readFileReference(link: URL): FileReference | undefined {
     link.password ||
     link.pathname ||
     link.hash
-  )
+  ) {
     return;
+  }
   const version = readVersion(link.searchParams.get("path"), link.searchParams.get("sha256"));
   const start = link.searchParams.get("start");
   const end = link.searchParams.get("end");
@@ -85,11 +87,13 @@ export function readFileReference(link: URL): FileReference | undefined {
     !end ||
     !/^[1-9]\d*$/u.test(end) ||
     link.searchParams.size !== (sessionId ? 5 : 4)
-  )
+  ) {
     return;
+  }
   const startLine = Number(start);
   const endLine = Number(end);
-  if (!Number.isSafeInteger(startLine) || !Number.isSafeInteger(endLine) || endLine < startLine)
+  if (!Number.isSafeInteger(startLine) || !Number.isSafeInteger(endLine) || endLine < startLine) {
     return;
+  }
   return { kind: "file", ...version, sessionId, startLine, endLine };
 }

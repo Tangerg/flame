@@ -13,8 +13,9 @@ function admitDimensions(width: number, height: number): void {
     width > contentLimits.imageDimension ||
     height > contentLimits.imageDimension ||
     width * height > contentLimits.imagePixels
-  )
+  ) {
     throw new Error("image pixel dimensions exceed the supported limits");
+  }
 }
 
 export function hasPNGSignature(bytes: Uint8Array): boolean {
@@ -33,13 +34,16 @@ function pngImageData(bytes: Buffer, interlaced: boolean): Buffer[] {
     const length = bytes.readUInt32BE(offset);
     const type = bytes.toString("latin1", offset + 4, offset + 8);
     const end = offset + length + 12;
-    if (end > bytes.length || type === "IHDR")
+    if (end > bytes.length || type === "IHDR") {
       throw new Error("invalid PNG chunk");
-    if (type === "IDAT" && interlaced)
+    }
+    if (type === "IDAT" && interlaced) {
       compressed.push(bytes.subarray(offset + 8, end - 4));
+    }
     if (type === "IEND") {
-      if (length !== 0 || end !== bytes.length)
+      if (length !== 0 || end !== bytes.length) {
         throw new Error("invalid PNG end");
+      }
       ended = true;
     }
     offset = end;
@@ -54,8 +58,9 @@ function decodePNG(bytes: Buffer): void {
     !hasPNGSignature(bytes) ||
     bytes.readUInt32BE(8) !== 13 ||
     bytes.toString("latin1", 12, 16) !== "IHDR"
-  )
+  ) {
     throw new Error("image does not match PNG format");
+  }
   const width = bytes.readUInt32BE(16);
   const height = bytes.readUInt32BE(20);
   admitDimensions(width, height);
@@ -75,10 +80,12 @@ function decodePNG(bytes: Buffer): void {
 
 export function imageBytes(image: AuthoredImage): Uint8Array {
   const bytes = Buffer.from(image.base64, "base64");
-  if (bytes.length === 0 || bytes.length > maximumImageBytes)
+  if (bytes.length === 0 || bytes.length > maximumImageBytes) {
     throw new Error("image exceeds the byte limit");
-  if (bytes.toString("base64") !== image.base64)
+  }
+  if (bytes.toString("base64") !== image.base64) {
     throw new Error("image must contain canonical base64 data");
+  }
   if (image.mime === "image/png") {
     decodePNG(bytes);
   } else {

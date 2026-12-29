@@ -33,17 +33,19 @@ export function renderReport(
   | { report: RenderReport; error?: undefined }
   | { report?: undefined; error: unknown } {
   try {
-    if (assessment.kind !== "render")
+    if (assessment.kind !== "render") {
       throw new Error("deliverables: assessment is not a render");
+    }
     const report = renderReportSchema.parse(JSON.parse(assessment.reportJSON));
     if (
       report.sourceRevision !== revision.id ||
       report.sourceSha256 !== revision.sha256 ||
       report.pages.some((page, index) => page.number !== index + 1)
-    )
+    ) {
       throw new Error(
         "deliverables: render report differs from the captured revision",
       );
+    }
     return { report };
   } catch (error) {
     return { error };
@@ -52,8 +54,9 @@ export function renderReport(
 
 export function reviewReport(assessment: Assessment, header: ReviewHeader) {
   try {
-    if (assessment.kind !== "review")
+    if (assessment.kind !== "review") {
       throw new Error("deliverables: assessment is not a review");
+    }
     const report = reviewReportSchema.parse(JSON.parse(assessment.reportJSON));
     const { review } = header;
     if (
@@ -65,8 +68,9 @@ export function reviewReport(assessment: Assessment, header: ReviewHeader) {
       report.reviewer.invocationId !== review.reviewer.invocationId ||
       report.pages.length !== review.pages.length ||
       report.pages.some((page, index) => page !== Number(review.pages[index]))
-    )
+    ) {
       throw new Error("deliverables: review differs from the captured record");
+    }
     return { report };
   } catch (error) {
     return { error };

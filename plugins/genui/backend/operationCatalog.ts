@@ -49,8 +49,9 @@ export class OperationCatalog {
         if (
           installation.presentation !== "admitted" ||
           installation.realization !== "available"
-        )
+        ) {
           continue;
+        }
         const release = (await runtime["plugins.release"]!(
           {
             installationId: installation.id,
@@ -63,11 +64,12 @@ export class OperationCatalog {
           const operations = contribution.operations.filter(
             (op) => op.audience === "professional",
           );
-          if (operations.length)
+          if (operations.length) {
             callables.push({
               name: release.summary.name,
               contribution: { ...contribution, operations },
             });
+          }
         }
       }
       cursor = page.next;
@@ -77,8 +79,9 @@ export class OperationCatalog {
 
   describe(contributionId?: string, query?: string) {
     const methods = this.callables.flatMap(({ name, contribution }) => {
-      if (contributionId !== undefined && contribution.id !== contributionId)
+      if (contributionId !== undefined && contribution.id !== contributionId) {
         return [];
+      }
       const { source } = contribution;
       return contribution.operations.map((op) => ({
         installation_id: source.installationId,
@@ -112,11 +115,12 @@ export class OperationCatalog {
     );
     const contribution = matches[0]?.contribution;
     const method = contribution?.operations.find((op) => op.name === name);
-    if (matches.length !== 1 || !contribution || !method)
+    if (matches.length !== 1 || !contribution || !method) {
       throw new Refusal(
         "operation_unavailable",
         "Choose one available method from the operation list.",
       );
+    }
     return { source: contribution.source, method };
   }
 
@@ -132,18 +136,20 @@ export class OperationCatalog {
       name,
     );
     if (method.target === INSTALLATION_SCOPE) {
-      if (target)
+      if (target) {
         throw new Refusal(
           "invalid_target",
           "Omit target for an installation method.",
         );
+      }
       target = { scope: INSTALLATION_SCOPE, reference: installationId };
     }
-    if (!target || target.scope !== method.target)
+    if (!target || target.scope !== method.target) {
       throw new Refusal(
         "invalid_target",
         "Provide the listed scope and the exact target reference.",
       );
+    }
     const doc = (await this.runtime["plugins.contract"]!(
       { source },
       { signal: this.context.signal, invocation: this.context.invocation },
@@ -151,11 +157,12 @@ export class OperationCatalog {
     const signature = doc.signatures?.find(
       (entry) => entry.operation.name === name,
     );
-    if (!signature)
+    if (!signature) {
       throw new Refusal(
         "operation_unavailable",
         "The method signature is unavailable.",
       );
+    }
     const operation = operationRecord.parse({
       id: "op_" + randomBytes(8).toString("hex"),
       binding: { source, operation: method.name, target },

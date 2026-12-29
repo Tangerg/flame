@@ -131,8 +131,9 @@ class DiffPresentation extends Component<DiffPresentationProps, unknown, DiffLin
       file !== previous.file ||
       !lineLayoutChanged(previous, this.props) ||
       current?.file !== file
-    )
+    ) {
       return null;
+    }
     const viewport = closestPanelBody(current.node.host);
     return viewport?.isConnected && viewport.clientHeight > 0 && viewport.scrollTop > 0
       ? firstVisibleLine(current.node, viewport, this.preferredIndex)
@@ -145,8 +146,9 @@ class DiffPresentation extends Component<DiffPresentationProps, unknown, DiffLin
     anchor: DiffLineAnchor | null,
   ) {
     const { file, options, presented, visible } = this.props;
-    if (!visible || file !== previous.file || lineLayoutChanged(previous, this.props))
+    if (!visible || file !== previous.file || lineLayoutChanged(previous, this.props)) {
       this.preferredIndex = undefined;
+    }
     const current = presented.current;
     if (!anchor || current?.file !== file || !anchor.viewport.contains(current.node.host)) return;
 
@@ -199,9 +201,11 @@ export function PierreDiff({
   const root = useRef<PresentedDiff | null>(null);
   const rendered = useCallback(
     (node: HTMLElement, renderer: DiffRenderer, phase: PostRenderPhase) => {
-      if (phase !== "unmount" && node.shadowRoot)
+      if (phase !== "unmount" && node.shadowRoot) {
         root.current = { node: node.shadowRoot, file, renderer };
-      else if (root.current?.node === node.shadowRoot) root.current = null;
+      } else if (root.current?.node === node.shadowRoot) {
+        root.current = null;
+      }
     },
     [file],
   );
@@ -230,19 +234,22 @@ export function PierreDiff({
           const presented = root.current;
           selectAllInReader(event, presented?.node ?? event.currentTarget);
           const renderer = presented?.renderer;
-          if (!wrapped && renderer)
+          if (!wrapped && renderer) {
             scrollWithHorizontalArrow(event, (delta) => {
               renderer.setCodeScrollLeft(renderer.getCodeScrollLeft() + delta);
             });
+          }
           if (
             (event.key === "ArrowUp" || event.key === "ArrowDown") &&
             (!presented || !selectedDiffRange(presented.node))
-          )
+          ) {
             scrollReaderWithLocalArrow(event, "nearest");
+          }
         }}
         onCopy={(event) => {
-          if (visible && root.current)
+          if (visible && root.current) {
             copyDiffSelection(event, root.current.node, root.current.file);
+          }
         }}
       >
         <DiffPresentation file={file} options={options} visible={visible} presented={root} />

@@ -156,15 +156,19 @@ export function mountLocaleBundle(
   dict: Record<string, string>,
 ): () => void {
   if (locale === provisional) dropProvisionalLocale();
-  if (i18next.hasResourceBundle(locale, "translation"))
+  if (i18next.hasResourceBundle(locale, "translation")) {
     throw new Error(`locale "${locale}" already has a dictionary`);
+  }
   i18next.addResourceBundle(locale, "translation", dict);
   mountedSources.set(locale, source);
   if (locale === getLocale()) rememberActiveDictionary(locale);
   return () => {
     mountedSources.delete(locale);
-    if (locale === getLocale()) provisional = locale;
-    else i18next.removeResourceBundle(locale, "translation");
+    if (locale === getLocale()) {
+      provisional = locale;
+    } else {
+      i18next.removeResourceBundle(locale, "translation");
+    }
   };
 }
 

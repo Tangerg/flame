@@ -143,8 +143,13 @@ export function WorkspaceViewStack({
   const measured = useEffectEvent((element: HTMLElement) => {
     const fits = element.clientWidth >= FILE_SPLIT_MIN_WIDTH;
     const focused = element.ownerDocument.activeElement;
-    if (readingFile && !fits && (browser.current?.contains(focused) || focused === trigger.current))
+    if (
+      readingFile &&
+      !fits &&
+      (browser.current?.contains(focused) || focused === trigger.current)
+    ) {
       presentationRef.current?.focus({ preventScroll: true });
+    }
     setSplitFit((previous) =>
       previous?.presentation === presentation && previous.fits === fits
         ? previous
@@ -168,8 +173,9 @@ export function WorkspaceViewStack({
           trigger,
           activate(origin) {
             if (fitsFileSplit) {
-              if (browser.current?.contains(origin.ownerDocument.activeElement))
+              if (browser.current?.contains(origin.ownerDocument.activeElement)) {
                 origin.focus({ preventScroll: true });
+              }
               setBrowserOpen((open) => !open);
             } else {
               workspace.navigation.openView(browserViewId, {
@@ -270,8 +276,9 @@ export function WorkspaceViewStack({
                           if (
                             folderAtView === null &&
                             navigation.dock().tabs.some((tab) => tab.viewId === viewId)
-                          )
+                          ) {
                             navigation.closeDockView(viewId);
+                          }
                         }}
                       />
                     </FileReaderViewContext>

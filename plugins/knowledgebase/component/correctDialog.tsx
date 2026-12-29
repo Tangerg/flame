@@ -106,20 +106,23 @@ export function CorrectDialog({
       refusal === "not_found" ||
       refusal === "retired_document" ||
       (checking && refusalCode(snapshot.error) === "not_found")
-    )
+    ) {
       return t("material.gone");
+    }
     if (
       !samePDF(material, latest) ||
       (result && !samePDF(material, result.document))
-    )
+    ) {
       return t("page.replaced");
+    }
     if (
       result &&
       (result.page !== page ||
         result.document.revision <= revision ||
         result.document.revision < latest.revision)
-    )
+    ) {
       return t("common.confirmChanged");
+    }
     return false;
   }
   const invalidated = invalidation();
@@ -131,8 +134,9 @@ export function CorrectDialog({
   function description() {
     if (comparing) return;
     if (review) return t("page.changed");
-    if (refusal === "revision_conflict" && !pending)
+    if (refusal === "revision_conflict" && !pending) {
       return t(text === original ? "page.same" : "page.unsaved");
+    }
     return t("page.correct.hint");
   }
   return (
@@ -165,8 +169,9 @@ export function CorrectDialog({
       }
       onSubmit={() => {
         if (review) {
-          if (review === "changed") setEdit({ ...edit, review: "choosing" });
-          else if (review !== "choosing") {
+          if (review === "changed") {
+            setEdit({ ...edit, review: "choosing" });
+          } else if (review !== "choosing") {
             command.dismiss();
             setEdit({
               revision,

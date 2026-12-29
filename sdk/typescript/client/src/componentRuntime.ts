@@ -149,8 +149,9 @@ export function componentRuntime(client: ComponentClient, target: ComponentConte
       return { scope: target.scope, runtime: workbenchRuntime(client) } as const;
     case "file": {
       const { workspaceId, path, version } = target;
-      if (!workspaceId || !path || !version || !has("files.read"))
+      if (!workspaceId || !path || !version || !has("files.read")) {
         throw new Error("Missing captured file grant");
+      }
       const file = { workspaceId, path, version };
       return { scope: target.scope, file, runtime: fileComponentRuntime(client, file) } as const;
     }

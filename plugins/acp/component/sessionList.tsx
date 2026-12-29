@@ -11,8 +11,9 @@ function Standing({
   session: SessionSummary;
   t: Translate;
 }) {
-  if (waiting)
+  if (waiting) {
     return <RecordMeta tone="warning">{t("state.waiting")}</RecordMeta>;
+  }
   switch (turn?.status) {
     case "running":
       return <RecordMeta>{t("state.running")}</RecordMeta>;

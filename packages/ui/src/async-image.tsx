@@ -70,8 +70,9 @@ export function useAsyncImage<T>(
           value: { kind: "image", url, width, height, ready: false },
         });
       } catch (error) {
-        if (!lifetime.aborted)
+        if (!lifetime.aborted) {
           setResult({ request, value: { kind: "failed", error } });
+        }
       }
     };
     void load();
@@ -85,8 +86,9 @@ export function useAsyncImage<T>(
     value,
     retry: () => setAttempt((n) => n + 1),
     onLoad() {
-      if (value?.kind === "image" && !value.ready)
+      if (value?.kind === "image" && !value.ready) {
         finish({ ...value, ready: true });
+      }
     },
     onError: () => finish({ kind: "unavailable" }),
   };

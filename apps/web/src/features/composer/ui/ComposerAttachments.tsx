@@ -26,7 +26,9 @@ function textSize(text: string, t: Translate): string {
   const lines = countLines(text);
   if (lines > 1) return t("composer.textAttachment.lines", { count: lines });
   let count = 0;
-  for (const _ of textPreviewSegmenter.segment(text)) count++;
+  for (const _ of textPreviewSegmenter.segment(text)) {
+    count++;
+  }
   return t("composer.textAttachment.chars", { count });
 }
 
@@ -99,8 +101,11 @@ export function ComposerAttachments({ parts, onRemove, editor, composerInput }: 
   const items = parts.map((part): AttachmentEntry => {
     const { id } = part;
     const remove = () => {
-      if (part.kind === "text") editor.current?.removeText(id);
-      else onRemove(id);
+      if (part.kind === "text") {
+        editor.current?.removeText(id);
+      } else {
+        onRemove(id);
+      }
       composerInput.current?.focus({ preventScroll: true });
     };
     const action = { label: t("common.remove"), onClick: remove };
@@ -114,7 +119,7 @@ export function ComposerAttachments({ parts, onRemove, editor, composerInput }: 
             : "composer.image.ready",
         { name },
       );
-      if (part.status === "failed")
+      if (part.status === "failed") {
         return {
           id,
           announcement,
@@ -124,6 +129,7 @@ export function ComposerAttachments({ parts, onRemove, editor, composerInput }: 
             </AttachmentChip>
           ),
         };
+      }
       return {
         id,
         announcement,

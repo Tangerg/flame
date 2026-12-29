@@ -35,8 +35,9 @@ function FindOnRegistration({ sessionId }: { sessionId: string }) {
     for (const installation of settlement?.installations ?? []) {
       if (installation.presentation !== "admitted") continue;
       for (const entry of installation.release.components) {
-        if (entry.placement === "transcriptSearch")
+        if (entry.placement === "transcriptSearch") {
           ids.add(clientCommandId(installation.id, entry.id, "find"));
+        }
       }
     }
     return ids;

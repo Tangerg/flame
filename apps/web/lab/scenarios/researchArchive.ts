@@ -383,7 +383,11 @@ export class VisualResearch {
       const pages = REPORT_PAGES.map((text, index) => (gaps.includes(index + 1) ? "" : text));
       report.texts[0] = `${pages.join("\f")}\f`;
     }
-    if (state === "unindexed") for (const kept of this.#materials) kept.space = "old";
+    if (state === "unindexed") {
+      for (const kept of this.#materials) {
+        kept.space = "old";
+      }
+    }
   }
 
   async call(request: CallPluginRequest): Promise<unknown> {
@@ -468,8 +472,9 @@ export class VisualResearch {
     await wait(operation === METHODS.acceptClaim ? 300 : 900);
     const mishap = this.#mishap;
     if (mishap === "conflict" || mishap === "lost") this.#mishap = undefined;
-    if (mishap === "conflict")
+    if (mishap === "conflict") {
       return refuse("revision_conflict", "knowledge base: document revision changed", operation);
+    }
     const receipt = act();
     this.changed();
     if (mishap === "lost") throw new VisualLostReply({ output: receipt });
@@ -477,27 +482,31 @@ export class VisualResearch {
   }
 
   #embed(operation: string) {
-    if (this.state === "modelless")
+    if (this.state === "modelless") {
       refuse("model_role_unconfigured", "no embedding model is configured", operation);
-    if (this.state === "failing")
+    }
+    if (this.state === "failing") {
       refuse(
         "embedding_failed",
         "knowledge base: the embedding model did not answer: 429",
         operation,
       );
+    }
   }
 
   #find(id: string, operation: string): Kept {
     const kept = this.#materials.find((kept) => kept.id === id);
-    if (!kept || (kept.project && kept.project !== PROJECT))
+    if (!kept || (kept.project && kept.project !== PROJECT)) {
       return refuse("not_found", "knowledge base: document not found", operation);
+    }
     return kept;
   }
 
   #current({ id, expectedRevision }: { id: string; expectedRevision: number }, operation: string) {
     const kept = this.#find(id, operation);
-    if (kept.texts.length !== expectedRevision)
+    if (kept.texts.length !== expectedRevision) {
       return refuse("revision_conflict", "knowledge base: document revision changed", operation);
+    }
     return kept;
   }
 
@@ -538,8 +547,9 @@ export class VisualResearch {
     }
     const text = kept.texts[(revision ?? kept.texts.length) - 1];
     const pages = pagesOf(text ?? "");
-    if (text === undefined || page > pages.length)
+    if (text === undefined || page > pages.length) {
       return refuse("not_found", "knowledge base: document not found", METHODS.material);
+    }
     return {
       document: this.#header(kept, revision),
       page,
@@ -553,12 +563,13 @@ export class VisualResearch {
     await wait(700);
     this.#embed(METHODS.search);
     const shown = this.#materials.filter((kept) => !kept.project || kept.project === project);
-    if (shown.some(({ space }) => space !== "new"))
+    if (shown.some(({ space }) => space !== "new")) {
       return refuse(
         "embedding_space_changed",
         "knowledge base: embedding space changed; reindex the documents",
         METHODS.search,
       );
+    }
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return shown
       .flatMap((kept) =>
@@ -587,12 +598,13 @@ export class VisualResearch {
   #import({ content, expectedRevision }: Input<"importText">) {
     const { id, title, source, text, project } = content;
     const known = this.#materials.find((kept) => kept.id === id);
-    if ((known?.texts.length ?? 0) !== expectedRevision)
+    if ((known?.texts.length ?? 0) !== expectedRevision) {
       return refuse(
         "revision_conflict",
         "knowledge base: document revision changed",
         METHODS.importText,
       );
+    }
     if (known) {
       Object.assign(known, { title, source, space: "new" });
       known.texts.push(text);
@@ -604,19 +616,21 @@ export class VisualResearch {
   }
 
   #importPDF({ id, source, firstPageText, expectedRevision }: Input<"importPDF">) {
-    if (source.render === "0".repeat(64) && !firstPageText)
+    if (source.render === "0".repeat(64) && !firstPageText) {
       return refuse(
         "pdf_text_required",
         "knowledge base: enter text for the first page of this PDF",
         METHODS.importPDF,
       );
+    }
     const known = this.#materials.find((kept) => kept.id === id);
-    if ((known?.texts.length ?? 0) !== expectedRevision)
+    if ((known?.texts.length ?? 0) !== expectedRevision) {
       return refuse(
         "revision_conflict",
         "knowledge base: document revision changed",
         METHODS.importPDF,
       );
+    }
     const title = this.#documents.get(source.id)?.title ?? "Quarterly report, Q3 2026";
     const kept = known ?? material(id, title, title, []);
     kept.pdf = source;
@@ -636,8 +650,9 @@ export class VisualResearch {
       change === "new-pdf" ||
       change === "page-retry"
     ) {
-      if (change === "new-pdf" && kept.pdf) kept.pdf.render = "d".repeat(64);
-      else {
+      if (change === "new-pdf" && kept.pdf) {
+        kept.pdf.render = "d".repeat(64);
+      } else {
         const index = change === "other-page" ? page % pages.length : page - 1;
         pages[index] = "Net revenue reached EUR 91.1 million, up 14.6 %.";
       }
@@ -700,14 +715,16 @@ export class VisualResearch {
   }
 
   #work(id: string): Work {
-    if (this.state === "unread")
+    if (this.state === "unread") {
       throw new VisualRefusal("unavailable", "The deliverables did not answer.");
+    }
     const work = this.#works.find((work) => work.id === id);
     if (!work) return refuse("not_found", "knowledge base: document not found", METHODS.work);
     const claims = work.claims.map(({ id, revision }) => this.#claim(id, revision));
     const known = { id, revision: work.revision, methodVersion: "0".repeat(64), claims };
-    if (claims.some(({ state }) => state === "unavailable"))
+    if (claims.some(({ state }) => state === "unavailable")) {
       return { ...known, title: "", state: "recheck" };
+    }
     const document = this.#documents.get(work.artifact.id);
     const heads = new Map(this.#heads().map(({ id, revision }) => [id, revision]));
     const isCurrent =
@@ -750,13 +767,17 @@ export class VisualResearch {
   #acceptWork({ expectedRevision, project: _, ...accepted }: Input<"acceptWork">) {
     const known = this.#works.findIndex(({ id }) => id === accepted.id);
     const work = { ...accepted, revision: expectedRevision + 1 };
-    if (!this.#documents.has(work.artifact.id))
+    if (!this.#documents.has(work.artifact.id)) {
       this.#documents.set(work.artifact.id, {
         title: "Quarterly report, Q3 2026.docx",
         head: work.artifact.revision,
       });
-    if (known < 0) this.#works.unshift(work);
-    else this.#works[known] = work;
+    }
+    if (known < 0) {
+      this.#works.unshift(work);
+    } else {
+      this.#works[known] = work;
+    }
     return {
       id: work.id,
       revision: work.revision,

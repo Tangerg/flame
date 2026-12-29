@@ -130,8 +130,11 @@ function selectTranscriptMessages(view: AgentSessionView): Message[] {
     if (!message.steer || message.runId !== null || !hasSettledSteerFeedback(message)) continue;
     const runId = message.steer.runId;
     const group = receipts.get(runId);
-    if (group) group.push(message);
-    else receipts.set(runId, [message]);
+    if (group) {
+      group.push(message);
+    } else {
+      receipts.set(runId, [message]);
+    }
   }
   if (receipts.size === 0) return messages;
 
@@ -148,7 +151,9 @@ function selectTranscriptMessages(view: AgentSessionView): Message[] {
     if (group) transcript.push(...group);
     receipts.delete(runId);
   }
-  for (const group of receipts.values()) transcript.push(...group);
+  for (const group of receipts.values()) {
+    transcript.push(...group);
+  }
   return transcript;
 }
 
@@ -243,8 +248,9 @@ class TurnFactCollector {
       this.#toolCalls === undefined &&
       this.#delegatedRuns === undefined &&
       this.#awaiting === undefined
-    )
+    ) {
       return NO_FACTS;
+    }
     return {
       toolCalls: this.#toolCalls ?? NO_TOOL_CALLS,
       delegatedRuns: this.#delegatedRuns ?? NO_DELEGATED_RUNS,
@@ -294,7 +300,9 @@ function readTurnFacts(
 ): { facts: TurnFacts; identities: readonly unknown[] } {
   const collector = new TurnFactCollector(message, known);
   for (let cursor = 0; cursor < collector.pending.length; cursor += 1) {
-    for (const block of collector.pending[cursor]!.blocks) collector.visit(block);
+    for (const block of collector.pending[cursor]!.blocks) {
+      collector.visit(block);
+    }
   }
   return { facts: collector.facts(), identities: collector.identities };
 }

@@ -46,8 +46,9 @@ export function InteractionFeedback({
       view.status === "sent" ||
       view.status === "completed" ||
       view.status === "retired"
-    )
+    ) {
       handoffFocus(button, result.current);
+    }
     result.current?.scrollIntoView({ block: "nearest" });
   }, [trigger, view.status]);
   return (

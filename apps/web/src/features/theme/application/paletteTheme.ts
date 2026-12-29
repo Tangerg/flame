@@ -20,8 +20,9 @@ export function contributePaletteTheme(
         next.layout !== previous.layout ||
         next.paperTexture !== previous.paperTexture ||
         next.paperTextureStrength !== previous.paperTextureStrength
-      )
+      ) {
         contribution.update(paletteThemeContribution(theme, next.accent, next.contrast, next));
+      }
     }),
   );
 }

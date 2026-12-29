@@ -62,7 +62,8 @@ export function isUnrecordedRefusal(error: unknown): error is RpcError | RpcTran
 }
 
 export function mutationSettlementIsUnknown(error: unknown): boolean {
-  if (error instanceof RpcError || error instanceof RpcTransportError)
+  if (error instanceof RpcError || error instanceof RpcTransportError) {
     return refusalRegistration(error) === undefined;
+  }
   return error instanceof MutationLookupError || error instanceof RpcProtocolError;
 }

@@ -21,8 +21,9 @@ export function availableFocusTarget(
     !target?.isConnected ||
     isConcealed(target) ||
     target.matches(":disabled")
-  )
+  ) {
     return false;
+  }
   return target.checkVisibility({ visibilityProperty: true });
 }
 
@@ -34,8 +35,9 @@ export function handoffFocus(
     !source.contains(source.ownerDocument.activeElement) ||
     target?.ownerDocument !== source.ownerDocument ||
     !availableFocusTarget(target)
-  )
+  ) {
     return false;
+  }
   target.focus({ preventScroll: true });
   return target.ownerDocument.activeElement === target;
 }
@@ -48,8 +50,9 @@ export function useFocusExit(onExit: (from: HTMLElement) => void) {
   return useCallback((from: HTMLElement | null) => {
     if (!from) return;
     return () => {
-      if (from.contains(from.ownerDocument.activeElement))
+      if (from.contains(from.ownerDocument.activeElement)) {
         current.current(from);
+      }
     };
   }, []);
 }
@@ -58,8 +61,9 @@ export function useDialogButtonFocus(blocked: boolean) {
   const cancel = useRef<HTMLButtonElement>(null);
   const confirm = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (blocked && confirm.current)
+    if (blocked && confirm.current) {
       handoffFocus(confirm.current, cancel.current);
+    }
   }, [blocked]);
   return { cancel, confirm };
 }
@@ -152,8 +156,9 @@ export function bequeathFocus(record: HTMLElement | null) {
     const heirs = heirsOf(record);
     // By then the owner has placed the focus itself, or the record is back.
     queueMicrotask(() => {
-      if (!record.isConnected && page.activeElement === page.body)
+      if (!record.isConnected && page.activeElement === page.body) {
         firstPresented(heirs)?.focus({ preventScroll: true });
+      }
     });
   };
 }

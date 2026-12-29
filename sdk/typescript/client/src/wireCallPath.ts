@@ -130,8 +130,9 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
       !wireMethodReturnsValue(method) ||
       WIRE_METHOD_POLICY[method].operation === "command" ||
       wireMethodRequiresIdempotency(method)
-    )
+    ) {
       throw new TypeError("exact JSON delivery requires a unary query result");
+    }
     const query = captureRequest(method, params);
     return client.callJSON(method, admitDirect(method, query), callOptions);
   };

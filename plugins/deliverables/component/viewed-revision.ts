@@ -14,8 +14,9 @@ export function viewedRevision(
   try {
     return localStorage.getItem(prefix(installation) + revision) === "1";
   } catch (error) {
-    if (!(error instanceof DOMException && error.name === "SecurityError"))
+    if (!(error instanceof DOMException && error.name === "SecurityError")) {
       throw error;
+    }
     return undefined;
   }
 }
@@ -25,8 +26,9 @@ export function subscribeViewedRevisions(
   listener: () => void,
 ) {
   const storageChanged = (event: StorageEvent) => {
-    if (event.key === null || event.key.startsWith(prefix(installation)))
+    if (event.key === null || event.key.startsWith(prefix(installation))) {
       listener();
+    }
   };
   changes.addEventListener(installation, listener);
   window.addEventListener("storage", storageChanged);
@@ -53,8 +55,11 @@ export function useViewedRevision(
     setViewed(checked: boolean) {
       if (!revision || context.signal.aborted) return;
       const key = prefix(installation) + revision;
-      if (checked) localStorage.setItem(key, "1");
-      else localStorage.removeItem(key);
+      if (checked) {
+        localStorage.setItem(key, "1");
+      } else {
+        localStorage.removeItem(key);
+      }
       changes.dispatchEvent(new Event(installation));
     },
   };

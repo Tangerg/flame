@@ -39,8 +39,9 @@ export function solidFill(seed: string): string {
   if (onWhite < WCAG_AA_NON_TEXT && contrastRatio(seed, "#000000") >= WCAG_AA_TEXT) return seed;
   const tone = toOklch(seed);
   let fill = seed;
-  for (let l = tone.l; l > 0 && contrastRatio(fill, "#ffffff") < WCAG_AA_TEXT; l -= 0.005)
+  for (let l = tone.l; l > 0 && contrastRatio(fill, "#ffffff") < WCAG_AA_TEXT; l -= 0.005) {
     fill = fromOklch({ ...tone, l });
+  }
   return fill;
 }
 
@@ -67,8 +68,9 @@ function legibleTone(
     let l = start.l;
     l > 0 && l < 1 && planes.some((plane) => contrastRatio(color, plane) < required);
     l += away * 0.005
-  )
+  ) {
     color = fromOklch({ ...start, l });
+  }
   return color;
 }
 

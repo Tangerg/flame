@@ -86,8 +86,9 @@ export function useInteractions(external = true) {
 export class InvalidReading extends Error {}
 
 export function text(value: unknown): string {
-  if (typeof value !== "string")
+  if (typeof value !== "string") {
     throw new InvalidReading("genui: expected a resolved string");
+  }
   return value;
 }
 

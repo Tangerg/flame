@@ -131,8 +131,9 @@ export class MCPServerEdit {
       (from?.transport !== "http" ||
         to.transport !== "http" ||
         from.url !== to.url)
-    )
+    ) {
       return undefined;
+    }
     const latest = MCPServerEdit.of(server);
     const changed = this.#changed.map((field) => [
       field,
@@ -202,13 +203,17 @@ export class MCPServerEdit {
   get problems(): Partial<Record<Field, Problem>> {
     const f = this.#entered;
     const problems: Partial<Record<Field, Problem>> = {};
-    if (!f.name) problems.name = { kind: "missing" };
-    else if (!isServerName(f.name)) problems.name = { kind: "invalid" };
+    if (!f.name) {
+      problems.name = { kind: "missing" };
+    } else if (!isServerName(f.name)) {
+      problems.name = { kind: "invalid" };
+    }
     if (f.handshakeMs === null) problems.handshakeMs = { kind: "missing" };
     if (f.transport === "http") {
       if (!isWebAddress(f.url)) problems.url = { kind: "missing" };
-      if (this.#keepsAuthorization(f.authorization) && !this.keepsStored)
+      if (this.#keepsAuthorization(f.authorization) && !this.keepsStored) {
         problems.authorization = { kind: "retargeted" };
+      }
       Object.assign(problems, this.#rowProblem("headers"));
     } else if (f.args) {
       if (!f.executable?.enabled) problems.executable = { kind: "missing" };
@@ -251,9 +256,11 @@ export class MCPServerEdit {
     );
     if (clearsRemoved) {
       const named = new Set(rows.map(({ name }) => canonical(field, name)));
-      for (const name of storedSecrets(this.original)[field])
-        if (!named.has(canonical(field, name)))
+      for (const name of storedSecrets(this.original)[field]) {
+        if (!named.has(canonical(field, name))) {
           edits.push([name, { op: "clear" }]);
+        }
+      }
     }
     return edits.length ? Object.fromEntries(edits) : undefined;
   }
@@ -261,8 +268,9 @@ export class MCPServerEdit {
   #connection(clearsRemoved: boolean): MCPServerDraft["connection"] {
     const f = this.#entered;
     if (f.transport === "stdio") {
-      if (!f.executable || !f.args)
+      if (!f.executable || !f.args) {
         throw new Error("MCP launch settings are required");
+      }
       return {
         transport: f.transport,
         executable: executableRef(f.executable),
@@ -284,8 +292,9 @@ export class MCPServerEdit {
 
   toDraft(): MCPServerDraft {
     const { name, description, handshakeMs } = this.#entered;
-    if (!this.isValid || handshakeMs === null)
+    if (!this.isValid || handshakeMs === null) {
       throw new Error("invalid MCP draft");
+    }
     return {
       name,
       description: description || undefined,
@@ -297,8 +306,9 @@ export class MCPServerEdit {
 
   /** Undefined when the test would lack a stored value, which only the saved server has. */
   toTest(): TestMCPServerRequest | undefined {
-    if (this.original && !this.#connectionChanged)
+    if (this.original && !this.#connectionChanged) {
       return directoryTarget(this.original);
+    }
     const { transport, authorization, headers, environment } = this.#entered;
     const lacksStored =
       transport === "http"
@@ -313,8 +323,9 @@ export class MCPServerEdit {
     const { description, handshakeMs } = this.#entered;
     const update: Partial<UpdateMCPServerRequest> = {};
     if (changed.includes("description")) update.description = description;
-    if (changed.includes("handshakeMs") && handshakeMs !== null)
+    if (changed.includes("handshakeMs") && handshakeMs !== null) {
       update.handshakeMs = handshakeMs;
+    }
     if (this.#connectionChanged) update.connection = this.#connection(true);
     return Object.keys(update).length
       ? { ...directoryTarget(this.original), ...update }

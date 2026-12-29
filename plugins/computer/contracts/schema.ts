@@ -13,8 +13,9 @@ export function portableSchema(
       if (
         zodSchema instanceof z.iso.ZodISODateTime &&
         jsonSchema.format === "date-time"
-      )
+      ) {
         delete jsonSchema.pattern;
+      }
     },
   });
 }

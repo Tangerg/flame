@@ -29,8 +29,9 @@ export class Session {
       !Number.isFinite(Date.parse(openedAt)) ||
       Date.parse(openedAt) >= Date.parse(expiresAt) ||
       !Number.isFinite(Date.parse(expiresAt))
-    )
+    ) {
       throw new Error("computer: invalid control session");
+    }
     this.id = id;
     this.#workerId = workerId;
     this.#openedAt = openedAt;
@@ -51,17 +52,19 @@ export class Session {
     if (
       this.#phase.state !== "opening" ||
       !/^[a-f0-9]{64}$/.test(surfaceDigest)
-    )
+    ) {
       throw new Error("computer: connection cannot advance this session");
+    }
     this.#phase = { state: "ready", surfaceDigest };
   }
 
   assertCurrent(id: string): void {
-    if (id !== this.id)
+    if (id !== this.id) {
       throw refusal(
         "session_replaced",
         "computer control session is no longer current",
       );
+    }
   }
 
   expired(now: number): boolean {
@@ -73,19 +76,21 @@ export class Session {
     operation: Operation,
   ): void {
     this.assertCurrent(input.sessionId);
-    if (this.#phase.state !== "ready")
+    if (this.#phase.state !== "ready") {
       throw refusal(
         "computer_unavailable",
         "computer control session is not ready for another operation",
       );
+    }
     if (
       input.workerId !== this.#workerId ||
       input.surfaceDigest !== this.#phase.surfaceDigest
-    )
+    ) {
       throw refusal(
         "worker_replaced",
         "read the current computer context before using this worker",
       );
+    }
     this.#phase = {
       state: "executing",
       surfaceDigest: this.#phase.surfaceDigest,
@@ -98,17 +103,20 @@ export class Session {
       this.#phase.state === "stopping" ||
       this.#phase.state === "faulted" ||
       this.#phase.state === "closed"
-    )
+    ) {
       return;
-    if (this.#phase.state !== "executing" || this.#phase.operation.id !== id)
+    }
+    if (this.#phase.state !== "executing" || this.#phase.operation.id !== id) {
       throw new Error("computer: operation does not own this completion");
+    }
     if (workerId) this.#workerId = workerId;
     this.#phase = { state: "ready", surfaceDigest: this.#phase.surfaceDigest };
   }
 
   stopping(reason: Reason): void {
-    if (this.#phase.state === "closed" || this.#phase.state === "stopping")
+    if (this.#phase.state === "closed" || this.#phase.state === "stopping") {
       return;
+    }
     this.#phase = {
       state: "stopping",
       reason,
@@ -119,11 +127,12 @@ export class Session {
   }
 
   assertOperation(id: string): void {
-    if (this.#phase.state !== "executing" || this.#phase.operation.id !== id)
+    if (this.#phase.state !== "executing" || this.#phase.operation.id !== id) {
       throw refusal(
         "operation_retired",
         "computer operation is no longer current",
       );
+    }
   }
 
   closed(reason: Reason): void {

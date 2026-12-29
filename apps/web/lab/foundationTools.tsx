@@ -96,8 +96,9 @@ export function ModeMenuExample({ locale, variant, observe }: LabExampleProps) {
           }
           onApply={async (next) => {
             observe("apply", next);
-            if (variant === views.pending.id)
+            if (variant === views.pending.id) {
               await new Promise((resolve) => setTimeout(resolve, 1000));
+            }
             if (variant === views.retry.id && first.current) {
               first.current = false;
               setFailed(true);

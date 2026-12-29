@@ -38,8 +38,9 @@ export type Method = Input<"acceptWork">["method"];
 export type PDFSource = Input<"importPDF">["source"];
 
 export function bindResearch(context: OperationContext) {
-  if (!context.binding)
+  if (!context.binding) {
     throw new Error("Project research requires its own contribution");
+  }
   const operations = bindOperations<MethodInputs, MethodOutputs>(
     context,
     CAPABILITY_JSON,

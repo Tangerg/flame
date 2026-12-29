@@ -59,12 +59,13 @@ export async function prepareDevelopmentTools({
       { cwd: repository },
     );
     execFileSync("tar", ["-xf", archive, "-C", source]);
-    for (const { module, command } of developmentTools)
+    for (const { module, command } of developmentTools) {
       execFileSync("go", ["install", "-mod=readonly", "-trimpath", command], {
         cwd: join(source, module),
         env,
         stdio: "inherit",
       });
+    }
   } finally {
     await rm(source, { recursive: true, force: true });
   }
@@ -78,10 +79,12 @@ export async function prepareGoKit({
   tools,
 }) {
   const allowed = new Set([contractGenerator]);
-  for (const tool of tools)
-    if (!allowed.has(tool))
+  for (const tool of tools) {
+    if (!allowed.has(tool)) {
       throw new Error(`author tool is not public: ${tool}`);
-  for (const filename of ["go.mod", "go.sum"])
+    }
+  }
+  for (const filename of ["go.mod", "go.sum"]) {
     await writeFile(
       join(output, filename),
       readModuleFile(
@@ -90,6 +93,7 @@ export async function prepareGoKit({
         posix.join(pluginsDirectory, filename),
       ),
     );
+  }
   const env = environment(artifacts, offline);
   const run = (args, selected = env) =>
     execFileSync("go", args, { cwd: output, env: selected, stdio: "inherit" });
@@ -98,10 +102,11 @@ export async function prepareGoKit({
     JSON.parse(
       execFileSync("go", ["mod", "edit", "-json"], { cwd: output, env }),
     ).Replace ?? [];
-  if (replaced.some(({ Old }) => Old.Path !== sdk.path))
+  if (replaced.some(({ Old }) => Old.Path !== sdk.path)) {
     throw new Error(
       "Go author exports consume only the Go SDK from this checkout",
     );
+  }
   run([
     "mod",
     "edit",
@@ -118,6 +123,7 @@ export async function prepareGoKit({
     GOSUMDB: "off",
     GOFLAGS: "-mod=vendor",
   };
-  for (const command of ["generate", "test", "build"])
+  for (const command of ["generate", "test", "build"]) {
     run([command, "./..."], vendorEnv);
+  }
 }

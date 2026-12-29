@@ -32,8 +32,11 @@ export function useInsertion(
           ?.elements.map((entry) => entry.id)
       : saved.slides.map((entry) => entry.id);
     const added = ids?.find((id) => !inserted.known.has(id));
-    if (added && inserted.slide) select(inserted.slide, added);
-    else if (added) select(added);
+    if (added && inserted.slide) {
+      select(inserted.slide, added);
+    } else if (added) {
+      select(added);
+    }
   }
   return (operations, within) => {
     if (!saved) return;
@@ -41,8 +44,9 @@ export function useInsertion(
       (within ? within.elements : saved.slides).map((entry) => entry.id),
     );
     void live.restructure(operations)?.then((revision) => {
-      if (revision)
+      if (revision) {
         setInserted({ revision: revision.id, slide: within?.id, known });
+      }
     });
   };
 }

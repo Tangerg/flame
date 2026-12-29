@@ -62,8 +62,11 @@ type OutputPage = NonNullable<CapturedToolResult["outputPage"]>;
 function pageNotice(page: OutputPage | undefined, t: Translate) {
   if (!page) return undefined;
   const notices = [];
-  if (page.offset > 0) notices.push(t("output.laterPart"));
-  else if (page.hasMore) notices.push(t("output.firstPart"));
+  if (page.offset > 0) {
+    notices.push(t("output.laterPart"));
+  } else if (page.hasMore) {
+    notices.push(t("output.firstPart"));
+  }
   if (page.dropped) notices.push(t("output.incomplete"));
   if (page.status === "still running") notices.push(t("output.running"));
   if (page.problem) notices.push(page.problem);
@@ -119,8 +122,9 @@ function RecordedLines({
   useLayoutEffect(() => {
     const origin = expansion.current;
     expansion.current = null;
-    if (!expanded || !origin || origin.ownerDocument.activeElement !== origin)
+    if (!expanded || !origin || origin.ownerDocument.activeElement !== origin) {
       return;
+    }
     readingViewport(reader.current)?.focus({ preventScroll: true });
   }, [expanded]);
   const hidden = Math.max(0, lines.length - PREVIEW_LINES);
@@ -154,7 +158,9 @@ function RecordedLines({
             if (expanded) {
               origin.focus({ preventScroll: true });
               setSearch(null);
-            } else expansion.current = origin;
+            } else {
+              expansion.current = origin;
+            }
             setExpanded(!expanded);
           }}
           variant="ghost"
@@ -228,8 +234,9 @@ function LastLines({
   const viewport = useRef<HTMLDivElement>(null);
   const text = plainText(lines);
   useLayoutEffect(() => {
-    if (viewport.current)
+    if (viewport.current) {
       return trackHorizontalScroll(viewport.current).disconnect;
+    }
   }, [text]);
   useLayoutEffect(() => {
     const node = viewport.current;
@@ -246,8 +253,9 @@ function LastLines({
       {...outputSource}
       onKeyDown={(event) => {
         selectAllInReader(event);
-        if (event.cancelable && !isImeKey(event.nativeEvent))
+        if (event.cancelable && !isImeKey(event.nativeEvent)) {
           scrollWithHorizontalArrow(event);
+        }
         scrollReaderWithForeignSelection(event, "both", "nearest");
       }}
       onCopy={(event) => copyReaderSelection(event, text)}

@@ -42,8 +42,11 @@ export function usePageChecklist({
   }
   function setChecked(checked: boolean) {
     const changed = new Set(included);
-    if (checked) changed.add(page);
-    else changed.delete(page);
+    if (checked) {
+      changed.add(page);
+    } else {
+      changed.delete(page);
+    }
     onSelectionChange(
       [...changed].sort((a, b) => a - b),
       checked,

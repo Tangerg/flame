@@ -62,7 +62,9 @@ export class RuntimeRunStops implements RunStops {
   resume(): void {
     this.#connection.abort();
     this.#connection = new AbortController();
-    for (const stop of this.#pending.values()) void this.#ask(stop);
+    for (const stop of this.#pending.values()) {
+      void this.#ask(stop);
+    }
   }
 
   forget(): void {
@@ -87,9 +89,11 @@ export class RuntimeRunStops implements RunStops {
       const namespace =
         delivery === "queued" ? generation.process.storeNamespace : delivery.namespace;
       let command: MutationPromise<Cancellation>;
-      if (delivery === "queued") command = client.runs.cancel(target, signal);
-      else if (delivery.client === client) command = delivery.command.retry({ signal });
-      else {
+      if (delivery === "queued") {
+        command = client.runs.cancel(target, signal);
+      } else if (delivery.client === client) {
+        command = delivery.command.retry({ signal });
+      } else {
         const identity = { idempotencyKey: delivery.command.idempotencyKey, namespace };
         command = client.runtime.retryCommand("runs.cancel", identity, target, signal);
       }
@@ -104,8 +108,9 @@ export class RuntimeRunStops implements RunStops {
       this.#pending.delete(target.runId);
       this.#notify();
       if (error instanceof RunHistoryRemovedError) return;
-      if (!NOTHING_TO_STOP.some((type) => isErrorType(error, type)))
+      if (!NOTHING_TO_STOP.some((type) => isErrorType(error, type))) {
         this.onRefused(target.sessionId, error);
+      }
       return;
     }
     if (signal.aborted) return;
@@ -126,8 +131,9 @@ export class RuntimeRunStops implements RunStops {
         run &&
         !run.stopping &&
         run.status !== "finished"
-      )
+      ) {
         continue;
+      }
       this.#pending.delete(id);
       changed = true;
     }
@@ -135,6 +141,8 @@ export class RuntimeRunStops implements RunStops {
   }
 
   #notify(): void {
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

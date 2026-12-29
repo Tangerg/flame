@@ -19,12 +19,13 @@ try {
     input: resolve(root, "scripts/fixtures/host-consumer.mjs"),
     output: join(directory, "component.js"),
   });
-  for (const specifier of [...graph.sharedSpecifiers, "@flame/runtime-client"])
+  for (const specifier of [...graph.sharedSpecifiers, "@flame/runtime-client"]) {
     assert.equal(
       typeof imports[specifier],
       "string",
       `missing Host import map entry for ${specifier}`,
     );
+  }
 
   const entry = join(directory, "host.mjs");
   await writeFile(

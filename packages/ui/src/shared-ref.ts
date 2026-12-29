@@ -22,7 +22,9 @@ export function useSharedRef<T>(own: Ref<T>, ref: Ref<T> | undefined) {
       if (node === null) return;
       const releases = [own, ref].map((target) => give(target, node));
       return () => {
-        for (const release of releases) release();
+        for (const release of releases) {
+          release();
+        }
       };
     },
     [own, ref],

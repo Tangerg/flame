@@ -41,7 +41,9 @@ export function installDocumentAppearance<T extends AppearancePreference>(
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   function replaceTokens(previous: string[], tokens: Record<string, string>): string[] {
     const root = document.documentElement;
-    for (const property of previous) root.style.removeProperty(property);
+    for (const property of previous) {
+      root.style.removeProperty(property);
+    }
     const next: string[] = [];
     for (const [name, value] of Object.entries(tokens)) {
       const property = `--${name}`;
@@ -70,8 +72,11 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     appearance.publishScheme(scheme);
     const background = window.getComputedStyle(root).getPropertyValue("--background").trim();
     root.style.backgroundColor = background;
-    if (spec && theme !== SYSTEM_THEME) rememberThemePaint(theme, scheme, background);
-    else forgetThemePaint();
+    if (spec && theme !== SYSTEM_THEME) {
+      rememberThemePaint(theme, scheme, background);
+    } else {
+      forgetThemePaint();
+    }
   }
 
   function applyVisualStyle(id: VisualStyleId): void {
@@ -132,14 +137,20 @@ export function installDocumentAppearance<T extends AppearancePreference>(
     const motionScale = reducedMotion.matches ? 0 : preferredScale;
     root.style.setProperty("--motion-scale", String(motionScale));
     appearance.publishMotionScale(motionScale);
-    if (motionScale === 0) root.setAttribute("data-motion", "off");
-    else root.removeAttribute("data-motion");
+    if (motionScale === 0) {
+      root.setAttribute("data-motion", "off");
+    } else {
+      root.removeAttribute("data-motion");
+    }
   }
 
   function applyPaperTexture(preference: AppearancePreference): void {
     const root = document.documentElement;
-    if (preference.paperTexture === "off") root.removeAttribute("data-paper-texture");
-    else root.dataset.paperTexture = preference.paperTexture;
+    if (preference.paperTexture === "off") {
+      root.removeAttribute("data-paper-texture");
+    } else {
+      root.dataset.paperTexture = preference.paperTexture;
+    }
     root.style.setProperty(
       "--surface-texture",
       paperTextureImage(

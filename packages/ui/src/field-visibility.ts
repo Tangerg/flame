@@ -22,8 +22,9 @@ export function useFieldVisibility(
         !target.matches(
           "input, textarea, button, [role=combobox], [role=checkbox], [role=radio], [role=switch]",
         )
-      )
+      ) {
         return null;
+      }
       for (
         let parent = target.parentElement;
         parent !== viewport;
@@ -33,8 +34,9 @@ export function useFieldVisibility(
         if (
           /auto|scroll/.test(getComputedStyle(parent).overflowY) &&
           parent.scrollHeight > parent.clientHeight
-        )
+        ) {
           return null;
+        }
       }
       return target;
     };
@@ -44,8 +46,9 @@ export function useFieldVisibility(
         pressed ||
         !field ||
         field !== viewport.ownerDocument.activeElement
-      )
+      ) {
         return;
+      }
       const box = viewport.getBoundingClientRect();
       const padding = getComputedStyle(viewport);
       const top =
@@ -114,8 +117,9 @@ export function useFieldVisibility(
           "ArrowDown",
           " ",
         ].includes(event.key)
-      )
+      ) {
         following = false;
+      }
     };
     field = ownedField(viewport.ownerDocument.activeElement);
     following = field !== null;

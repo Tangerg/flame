@@ -294,7 +294,7 @@ function Datum({
             stroke: v.highlighted ? color.warningSoftForeground : "none",
             strokeWidth: 1.5,
           };
-          if (s.kind === "bar")
+          if (s.kind === "bar") {
             return (
               <path
                 key={j}
@@ -302,6 +302,7 @@ function Datum({
                 {...paint}
               />
             );
+          }
           const start = Math.min(p, q);
           return (
             <rect
@@ -416,8 +417,9 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
     return !scrub || row.values.some((value) => value !== undefined);
   }
   function select(row: PlotRow) {
-    if (selectable(row))
+    if (selectable(row)) {
       onSelectionChange?.(row.key === selectedKey ? null : row.key);
+    }
   }
   function nearest(event: MouseEvent<SVGSVGElement>, skipGaps = false) {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -430,12 +432,14 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
       const d = Math.abs(center - (layout.intervals ? y : x));
       if (d > distance) return;
       let dy = Infinity;
-      for (const v of rows[i]!.values)
-        if (v)
+      for (const v of rows[i]!.values) {
+        if (v) {
           dy = Math.min(
             dy,
             Math.abs(layout.y(v.value) - (layout.intervals ? x : y)),
           );
+        }
+      }
       if (skipGaps && !Number.isFinite(dy)) return;
       if (d < distance || dy < cross) {
         distance = d;
@@ -496,8 +500,9 @@ export function Plot<Row extends PlotRow>(props: PlotProps<Row>) {
               setCursor(row.key);
               if (row.key !== selectedKey) onSelectionChange?.(row.key);
             }
-          } else if (event.pointerType !== "touch")
+          } else if (event.pointerType !== "touch") {
             setHover(nearest(event)?.key);
+          }
         }}
         onPointerLeave={() => setHover(undefined)}
         onPointerCancel={() => {

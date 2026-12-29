@@ -64,8 +64,9 @@ function runNames(accepted: RecordedPage, previous?: RunNames): RunNames {
     } else if (row.kind === "item" && row.item.kind === "user") {
       const id = row.item.runId;
       const known = names.get(id);
-      if (!known?.request)
+      if (!known?.request) {
         names.set(id, { ...known, request: itemText(row.item.body) });
+      }
     }
   }
   return names;
@@ -81,8 +82,9 @@ type Read = {
 
 export function Trajectory({ context, locale }: SessionComponentProps) {
   const { runtime, track, signal: componentSignal, sessionId } = context;
-  if (!sessionId)
+  if (!sessionId) {
     throw new Error("Session trajectory requires a Session context");
+  }
   const t = useTranslator(catalogs, locale);
   const [kind, setKind] = useState<KindFilter>(UNFILTERED);
   const [run, setRun] = useState<string>(UNFILTERED);
@@ -109,7 +111,7 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
         const accepted = await track(() =>
           recordedPage(runtime, sessionId, signal, previous),
         );
-        if (!signal.aborted)
+        if (!signal.aborted) {
           setRead((current) => ({
             accepted,
             runs: runNames(
@@ -119,13 +121,15 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
                 : undefined,
             ),
           }));
+        }
       } catch (error) {
-        if (!signal.aborted)
+        if (!signal.aborted) {
           setRead(({ accepted, runs }) => ({
             accepted,
             runs,
             error: { cause: error, after: previous },
           }));
+        }
       }
     },
     [runtime, track, componentSignal, sessionId],
@@ -156,8 +160,9 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
       ...Array.from(ids, (value) => {
         const start = starts.get(value);
         const request = runs.get(value)?.request;
-        if (start && (request || counts.get(start) === 1))
+        if (start && (request || counts.get(start) === 1)) {
           return { value, label: start, description: request || value };
+        }
         return {
           value,
           label: value || t("value.sessionOnly"),
@@ -191,9 +196,11 @@ export function Trajectory({ context, locale }: SessionComponentProps) {
               }
               start={{ page: accepted.number, first: summary }}
               onMove={(direction) => {
-                if (direction === "next") void load(accepted);
-                else if (accepted.previous)
+                if (direction === "next") {
+                  void load(accepted);
+                } else if (accepted.previous) {
                   setRead({ accepted: accepted.previous, runs });
+                }
               }}
               t={t}
             />
@@ -317,8 +324,9 @@ export function RenameSession({
   input: action,
 }: SessionComponentProps<SessionActionInput>) {
   const session = context.sessionTarget;
-  if (!session || !action)
+  if (!session || !action) {
     throw new Error("A captured Session action is required");
+  }
   const t = useTranslator(catalogs, locale);
   const { close } = action;
   const input = useRef<HTMLInputElement>(null);
@@ -407,8 +415,9 @@ export function RenameSession({
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && isImeKey(event.nativeEvent))
+            if (event.key === "Enter" && isImeKey(event.nativeEvent)) {
               event.preventDefault();
+            }
           }}
           readOnly={
             rename.phase === "saving" ||

@@ -71,16 +71,19 @@ export function UpdateDialog({
   async function accept() {
     const { digest, packageVersion: version } = waiting!;
     setAgreed(plugin);
-    if (await acceptRelease(operations, installation, digest, { pause: needsSettings }))
+    if (await acceptRelease(operations, installation, digest, { pause: needsSettings })) {
       onDone({ version, needsSettings });
-    else setAgreed(undefined);
+    } else {
+      setAgreed(undefined);
+    }
   }
 
   function close() {
     const { distributionDigest, staged } = plugin.installation;
     // Flame's own release is there to be staged again. A catalog's waits for the next time.
-    if (staged && (staged.digest !== offered || staged.digest === distributionDigest))
+    if (staged && (staged.digest !== offered || staged.digest === distributionDigest)) {
       void discardRelease(operations, plugin.installation);
+    }
     onClose();
   }
 

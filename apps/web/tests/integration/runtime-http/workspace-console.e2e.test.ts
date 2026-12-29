@@ -67,8 +67,9 @@ function connect(url: string, origin: string, surface: Surface) {
   async function read(description: string) {
     const result = await reader.read();
     if (result.done) throw new Error("channel closed before " + description);
-    if (result.value.type === "error")
+    if (result.value.type === "error") {
       throw Object.assign(new Error(result.value.message), { code: result.value.code });
+    }
     return result.value;
   }
   onTestFinished(async () => {
@@ -217,8 +218,9 @@ describe("Workspace Console through the installed package", () => {
       ({ body }) =>
         body.type === "tool" && body.tool.origin === "plugin" && body.tool.name === name,
     );
-    if (receipt?.body.type !== "tool")
+    if (receipt?.body.type !== "tool") {
       throw new Error("missing workspace tool result: " + JSON.stringify(items));
+    }
     return receipt.body;
   }
 
@@ -277,7 +279,9 @@ describe("Workspace Console through the installed package", () => {
       Promise.all([second.channel.closed, resumed.channel.closed]),
       "stopped both terminals",
     );
-    for (const close of stopped) expect(close).toMatchObject({ code: 1000, wasClean: true });
+    for (const close of stopped) {
+      expect(close).toMatchObject({ code: 1000, wasClean: true });
+    }
     await expect(open("terminal", first.sessionId, first.resume)).rejects.toMatchObject({
       code: "resume_denied",
     });
@@ -472,8 +476,9 @@ describe("Workspace Console through the installed package", () => {
       });
       channel.send({ type: "share", enabled: true, document: route.document });
       const fresh = await channel.next((packet) => packet.type === "shared", "new route share");
-      if (!fresh.reference || fresh.reference === reference)
+      if (!fresh.reference || fresh.reference === reference) {
         throw new Error("expected a new grant for the current route");
+      }
       channel.send({ type: "navigate", url: url + "next" });
       await channel.next(
         (packet) =>

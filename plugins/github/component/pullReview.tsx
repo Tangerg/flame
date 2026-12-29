@@ -152,8 +152,9 @@ export function PullReview({
   const inspect = () =>
     startInspecting(() =>
       send({}, (updated) => {
-        if (selected && updated.selected?.id !== selected.id)
+        if (selected && updated.selected?.id !== selected.id) {
           review.showNewest();
+        }
       }),
     );
   const refresh = () =>

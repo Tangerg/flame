@@ -279,8 +279,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       if (
         entry.previews.length === 0 &&
         [...entry.view.runsById.values()].some((run) => run.status === "finished")
-      )
+      ) {
         retired.resolve();
+      }
     });
     try {
       await expect.poll(() => store.getState().sessions[sessionId]?.actions).toBeTruthy();
@@ -447,10 +448,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       if (method === "sessions.snapshot" || method === "sessions.watch") reads.push(method);
       if (line === "down") throw new TypeError("no connection");
       if (method === "runs.start") sending = true;
-      if (method === "sessions.watch" && line === "open")
+      if (method === "sessions.watch" && line === "open") {
         return holdSessionChanges(await fetch(url, init), () =>
           sending ? reading.promise : undefined,
         );
+      }
       if (method === "commands.get") await reading.promise;
       const response = await fetch(url, init);
       if (method === "sessions.watch" && line === "back") {
@@ -467,8 +469,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const unsubscribe = view.subscribeSessions(() => {
       const { messages = [], runsById } = view.getSession(sessionId)?.view ?? {};
       if (messages.some(({ id }) => id.startsWith("item_"))) answered.resolve();
-      if ([...(runsById?.values() ?? [])].some(({ status }) => status === "running"))
+      if ([...(runsById?.values() ?? [])].some(({ status }) => status === "running")) {
         shown.resolve();
+      }
     });
     try {
       await expect.poll(() => Boolean(view.getSession(sessionId)?.actions)).toBe(true);
@@ -686,8 +689,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           status: "submitted",
         });
         const [replacement, ...others] = (await fixture.client.runs.list({ sessionId })).items;
-        if (!replacement || replacement.id === original.runId)
+        if (!replacement || replacement.id === original.runId) {
           throw new Error("missing regenerated Run");
+        }
         expect(others).toEqual([]);
         await awaitRun(fixture.client, {
           sessionId,
@@ -812,8 +816,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
         if (method === "commands.get" && offline) throw new TypeError("lookup interrupted");
         const response = await fetch(url, init);
-        if (method === "history.rollback")
+        if (method === "history.rollback") {
           await within(replaced.promise, "watching the new history");
+        }
         if (method === "runs.start") {
           sends++;
           offline = true;
@@ -855,8 +860,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         ]);
 
         const [replacement] = (await fixture.client.runs.list({ sessionId })).items;
-        if (!replacement || replacement.id === started.runId)
+        if (!replacement || replacement.id === started.runId) {
           throw new Error("missing regenerated Run");
+        }
         await awaitRun(fixture.client, {
           sessionId,
           historyId: replacement.historyId,
@@ -1145,8 +1151,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const reads = [olderLookup, latestLookup];
     let lookups = 0;
     const client = fixture.createRuntimeClient(async (url, init) => {
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "sessions.get")
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "sessions.get") {
         return fetch(url, init);
+      }
       const read = reads[lookups++];
       const response = await fetch(url, init);
       if (read) {
@@ -1179,7 +1186,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       expect(lookups).toBe(reads.length);
     } finally {
       lifetime.abort();
-      for (const read of reads) read.release.resolve();
+      for (const read of reads) {
+        read.release.resolve();
+      }
       await Promise.allSettled(pending);
       web.dispose();
       await client.close();
@@ -1201,8 +1210,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const releaseHeldRead = Promise.withResolvers<void>();
     let targetReads = 0;
     const client = fixture.createRuntimeClient(async (url, init) => {
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "sessions.get")
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "sessions.get") {
         return fetch(url, init);
+      }
       const read = ++targetReads;
       const response = await fetch(url, init);
       if (read === 1) firstRead.resolve();
@@ -1311,8 +1321,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       releaseDispatch.resolve();
 
       const accepted = await within(opening, "the original Run acceptance");
-      if (accepted.status !== "accepted")
+      if (accepted.status !== "accepted") {
         throw new Error(`original input settled as ${accepted.status}`);
+      }
       const runId = asRunId(accepted.runId);
       const finished = await observeInvalidation(
         events,
@@ -1360,8 +1371,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       const methods: string[] = [];
       const client = fixture.createRuntimeClient(async (url, init) => {
         const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-        if (method?.startsWith("sessions.") || method === "commands.get" || method === "runs.start")
+        if (
+          method?.startsWith("sessions.") ||
+          method === "commands.get" ||
+          method === "runs.start"
+        ) {
           methods.push(method);
+        }
         if (method !== "runs.start") return fetch(url, init);
         const key = rpcCommandKey(init?.body);
         if (!key) throw new Error("missing Start command key");
@@ -1394,8 +1410,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         const row = users()[0]?.localId;
         expect(row).toBeTruthy();
         const key = await within(ready.promise, "the opening held at the HTTP boundary");
-        if (other)
+        if (other) {
           await fixture.client.runs.start({ target: await fixture.startTarget(sessionId), input });
+        }
         const [run] = (await fixture.client.runs.list({ sessionId })).items;
         if (!run?.openingItemId) throw new Error("Runtime has no opening to publish");
         await expect.poll(() => entry()?.view.runsById.get(run.id)?.status).toBe("finished");
@@ -1413,8 +1430,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           expect(users()).toHaveLength(1);
         }
         release.resolve();
-        if (other) await expect(sent).rejects.toMatchObject({ data: { code: "condition_stale" } });
-        else await expect(sent).resolves.toMatchObject({ status: "accepted", runId: run.id });
+        if (other) {
+          await expect(sent).rejects.toMatchObject({ data: { code: "condition_stale" } });
+        } else {
+          await expect(sent).resolves.toMatchObject({ status: "accepted", runId: run.id });
+        }
         await expect.poll(() => users().length).toBe(1);
         expect(users()[0]?.id).toBe(run.openingItemId);
         expect(users()[0]?.localId).toBe(other ? undefined : row);
@@ -1450,10 +1470,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       let resumeRequests = 0;
       const client = fixture.createRuntimeClient(async (url, init) => {
         const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
-        if (method === "sessions.watch" && first === "receipt")
+        if (method === "sessions.watch" && first === "receipt") {
           return holdSessionChanges(await fetch(url, init), () =>
             resumeRequests ? releaseSecond.promise : undefined,
           );
+        }
         if (method !== "runs.respond") return fetch(url, init);
         resumeRequests++;
         const key = rpcCommandKey(init?.body);
@@ -1476,8 +1497,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       const { answers, view } = web.agent.dependencies;
       const finished = Promise.withResolvers<void>();
       const stopView = view.subscribeSessions((sessions) => {
-        if (sessions[sessionId]?.view.runsById.get(rootRunId)?.status === "finished")
+        if (sessions[sessionId]?.view.runsById.get(rootRunId)?.status === "finished") {
           finished.resolve();
+        }
       });
       const states: string[] = [];
       const stopResponse = answers.subscribe(() => {
@@ -1570,11 +1592,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         const method = new Headers(init?.headers).get(HTTP_HEADERS.method);
         if (method === "sessions.snapshot" || method === "sessions.watch") reads.push(method);
         if (method === "runs.start") starts++;
-        if (method === "commands.get" && runFinished && loseAcknowledgement)
+        if (method === "commands.get" && runFinished && loseAcknowledgement) {
           throw new TypeError("the original acceptance read was interrupted");
+        }
         const response = await fetch(url, init);
-        if (method === "sessions.watch")
+        if (method === "sessions.watch") {
           return holdSessionChanges(response, () => (starts ? releaseWatch.promise : undefined));
+        }
         if (method === "runs.start" && loseAcknowledgement) {
           await response.arrayBuffer();
           runFinished = true;
@@ -1624,8 +1648,11 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         });
         const users = projected.view.messages.filter(({ role }) => role === "user");
         expect(users).toHaveLength(1);
-        if (delivered === "watch") expect(users[0]?.id).toBe(first.openingItemId);
-        else expect(users[0]?.runId).toBeNull();
+        if (delivered === "watch") {
+          expect(users[0]?.id).toBe(first.openingItemId);
+        } else {
+          expect(users[0]?.runId).toBeNull();
+        }
         loseAcknowledgement = false;
         if (settlement === "explicit retry") {
           const retry = projected.actions.retryOpening(pending);
@@ -1687,8 +1714,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       let sends = 0;
       const client = fixture.createRuntimeClient(async (url, init) => {
         const request = new Headers(init?.headers).get(HTTP_HEADERS.method);
-        if (request === "commands.get" && unavailable)
+        if (request === "commands.get" && unavailable) {
           throw new TypeError("receipt lookup unavailable");
+        }
         if (request !== method) return fetch(url, init);
         sends++;
         const response = await fetch(url, init);
@@ -1824,8 +1852,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           },
         );
       const original = openClient(async (input, init) => {
-        if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.steer")
+        if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "runs.steer") {
           return fetch(input, init);
+        }
         reachedDispatch.resolve();
         await allowDispatch.promise;
         const response = await fetch(input, init);
@@ -1895,8 +1924,9 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
           ).resolves.toBe(true);
           const proof = await fixture.client.commands.get({ key: submitted.idempotencyKey });
           const userItemId = proof.receipt?.refs.find((ref) => ref.type === "Item")?.id;
-          if (!userItemId || proof.state !== "accepted" || proof.receipt?.method !== "runs.steer")
+          if (!userItemId || proof.state !== "accepted" || proof.receipt?.method !== "runs.steer") {
             throw new Error("missing committed steering identity");
+          }
           const view = web.agent.dependencies.view.getCurrentView();
           if (retire) {
             expect(view.runsById.has(runId)).toBe(false);

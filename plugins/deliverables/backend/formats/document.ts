@@ -74,8 +74,9 @@ function paragraph(block: BlockOf<"paragraph">): Paragraph {
 }
 
 function table(block: BlockOf<"table">, accent: string): Table {
-  if (block.rows.some((row) => row.length !== block.headers.length))
+  if (block.rows.some((row) => row.length !== block.headers.length)) {
     throw new Error("document table rows must match the header width");
+  }
   const rows = [block.headers, ...block.rows].map(
     (row, index) =>
       new TableRow({
@@ -155,8 +156,9 @@ function referenceList(
   if (
     new Set(references.map((reference) => reference.id)).size !==
     references.length
-  )
+  ) {
     throw new Error("document reference identifiers must be unique");
+  }
   return [
     new Paragraph({ heading: HeadingLevel.HEADING_1, text: "References" }),
     ...references.map((reference) => {
@@ -178,7 +180,7 @@ function referenceList(
 function footerRuns(content: DocumentContent): TextRun[] {
   const runs = [];
   if (content.footer) runs.push(new TextRun(content.footer));
-  if (content.pageNumbers)
+  if (content.pageNumbers) {
     runs.push(
       new TextRun({
         children: [
@@ -189,6 +191,7 @@ function footerRuns(content: DocumentContent): TextRun[] {
         ],
       }),
     );
+  }
   return runs;
 }
 

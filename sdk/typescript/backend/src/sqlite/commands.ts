@@ -100,8 +100,11 @@ export class Commands implements ReceiptStore {
       if (!admitted || !(cause instanceof Refusal)) throw cause;
       reply = failureReply(cause);
     }
-    if (admitted) this.#end(command, reply);
-    else this.#insert(command, reply);
+    if (admitted) {
+      this.#end(command, reply);
+    } else {
+      this.#insert(command, reply);
+    }
     return decodeReply(reply) as R;
   }
 
@@ -155,10 +158,12 @@ export class Commands implements ReceiptStore {
   }: ReceiptRequest): CommandReply | undefined {
     const stored = this.#stored(id);
     if (!stored) return undefined;
-    if (stored.method !== method || stored.inputDigest !== inputDigest)
+    if (stored.method !== method || stored.inputDigest !== inputDigest) {
       throw new Refusal(CONFLICT_CODE, "another command has this identity");
-    if (!stored.reply)
+    }
+    if (!stored.reply) {
       throw new Error("plugin: the command was interrupted before it ended");
+    }
     return stored.reply;
   }
 
@@ -177,7 +182,8 @@ export class Commands implements ReceiptStore {
     const { changes } = this.#db
       .prepare("UPDATE commands SET reply=? WHERE id=? AND reply IS NULL")
       .run(canonicalJSON(reply), id);
-    if (changes !== 1n)
+    if (changes !== 1n) {
       throw new Error("plugin: the command has already ended");
+    }
   }
 }

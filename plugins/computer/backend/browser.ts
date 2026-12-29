@@ -69,10 +69,11 @@ async function read(
   const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     const info = await file.stat();
-    if (!info.isFile() || info.size > maximum)
+    if (!info.isFile() || info.size > maximum) {
       throw new Error(
         "computer: browser connector resource exceeds its file bound",
       );
+    }
     const buffer = Buffer.alloc(Math.min(maximum + 1, 64 * 1024));
     let total = 0;
     for (;;) {
@@ -80,10 +81,11 @@ async function read(
       const { bytesRead } = await file.read(buffer);
       if (!bytesRead) return total;
       total += bytesRead;
-      if (total > maximum)
+      if (total > maximum) {
         throw new Error(
           "computer: browser connector resource exceeds its file bound",
         );
+      }
       consume(buffer.subarray(0, bytesRead));
     }
   } finally {
@@ -127,16 +129,18 @@ async function treeDigest(root: string, signal: AbortSignal): Promise<string> {
     children.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const child of children) {
       signal.throwIfAborted();
-      if (++entries > MAX_TREE_ENTRIES)
+      if (++entries > MAX_TREE_ENTRIES) {
         throw new Error(
           "computer: browser connector resource tree exceeds its entry bound",
         );
+      }
       const name = `${prefix}${child.name}`;
       // The original installer creates this configuration; its selected paths are checked separately.
       if (
         /^extension-host\/[^/]+\/[^/]+\/extension-host-config\.json$/.test(name)
-      )
+      ) {
         continue;
+      }
       if (child.isDirectory()) {
         hash.update(`directory\0${name}\0`);
         await visit(join(directory, child.name), `${name}/`);
@@ -168,10 +172,11 @@ function relativeDirectory(value: string): string {
     value
       .split(/[\\/]/)
       .some((part) => part === ".." || part === "." || part === "")
-  )
+  ) {
     throw new Error(
       "computer: original browser connector metadata has an invalid directory",
     );
+  }
   return value;
 }
 
@@ -181,10 +186,11 @@ function manifestPaths(
   environment: Readonly<Record<string, string>>,
 ): string[] {
   const home = environment.HOME;
-  if (!home || !isAbsolute(home))
+  if (!home || !isAbsolute(home)) {
     throw new Error(
       "computer: browser connector requires the desktop account home",
     );
+  }
   const result = new Set<string>();
   for (const browser of information.browserDiagnostics) {
     const directories =
@@ -195,18 +201,20 @@ function manifestPaths(
       let root = home;
       let directory = relative;
       if (platform === "linux") {
-        if (!relative.startsWith(".config/"))
+        if (!relative.startsWith(".config/")) {
           throw new Error(
             "computer: original browser connector metadata has an unsupported config root",
           );
+        }
         root =
           (browser.browserFamily === "chrome"
             ? environment.CHROME_CONFIG_HOME
             : undefined) ||
           environment.XDG_CONFIG_HOME ||
           join(home, ".config");
-        if (!isAbsolute(root))
+        if (!isAbsolute(root)) {
           throw new Error("computer: browser config root must be absolute");
+        }
         directory = relative.slice(".config/".length);
       }
       result.add(
@@ -260,8 +268,9 @@ async function originalConnector(
   );
   try {
     signal.throwIfAborted();
-    if (!(await stat(host)).isFile())
+    if (!(await stat(host)).isFile()) {
       throw new Error("computer: original browser host is not a regular file");
+    }
     await access(host, constants.X_OK);
   } catch (cause) {
     throw new Error(
@@ -305,17 +314,19 @@ class RegistrationInspection {
       information.extensionIds.some(
         (id) => !origins.has(`chrome-extension://${id}/`),
       )
-    )
+    ) {
       throw new Error(
         "computer: browser connector identity differs from the selected application",
       );
+    }
     const target = await realpath(registered.path);
     await access(target, constants.X_OK);
     if (this.#hosts.has(target)) return;
-    if (!(await sameFile(target, this.#source.host, this.#signal)))
+    if (!(await sameFile(target, this.#source.host, this.#signal))) {
       throw new Error(
         "computer: browser connector is not the original selected CUA host",
       );
+    }
     const config = hostConfiguration.parse(
       await json(
         join(dirname(target), "extension-host-config.json"),
@@ -327,10 +338,11 @@ class RegistrationInspection {
       [config.nodeReplPath, this.#application.nodeRepl],
       [config.codexCliPath, this.#application.codex],
     ]) {
-      if ((await realpath(configured!)) !== (await realpath(selected!)))
+      if ((await realpath(configured!)) !== (await realpath(selected!))) {
         throw new Error(
           "computer: browser connector selects a different CUA installation",
         );
+      }
     }
     const client = await realpath(config.browserClientPath);
     if (client !== this.#source.client) await this.#admitCopiedClient(client);
@@ -339,10 +351,11 @@ class RegistrationInspection {
     if (
       target !== (await realpath(this.#source.host)) &&
       !target.startsWith(resolve(clientRoot, "extension-host") + sep)
-    )
+    ) {
       throw new Error(
         "computer: browser connector host and client select different resources",
       );
+    }
     this.#hosts.add(target);
   }
 
@@ -350,17 +363,19 @@ class RegistrationInspection {
     if (
       basename(client) !== "browser-client.mjs" ||
       basename(dirname(client)) !== "scripts"
-    )
+    ) {
       throw new Error(
         "computer: browser connector has an unsupported client layout",
       );
+    }
     const root = dirname(dirname(client));
     if (this.#roots.has(root)) return;
     this.#digest ??= await treeDigest(this.#source.root, this.#signal);
-    if ((await treeDigest(root, this.#signal)) !== this.#digest)
+    if ((await treeDigest(root, this.#signal)) !== this.#digest) {
       throw new Error(
         "computer: browser connector copy differs from the selected CUA resources",
       );
+    }
     this.#roots.add(root);
   }
 }
@@ -399,8 +414,9 @@ export async function validateBrowser(
     }
     found = true;
   }
-  if (!found)
+  if (!found) {
     throw new Error(
       "computer: configure the official ChatGPT browser extension and native connector for this desktop account before enabling browser control",
     );
+  }
 }

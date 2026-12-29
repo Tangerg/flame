@@ -16,18 +16,21 @@ export async function sourceTests(directory) {
     }
     for (const entry of entries) {
       const child = join(path, entry.name);
-      if (entry.isDirectory()) await visit(child);
-      else if (
+      if (entry.isDirectory()) {
+        await visit(child);
+      } else if (
         entry.isFile() &&
         /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(entry.name)
-      )
+      ) {
         tests.push(relative(directory, child).split(sep).join("/"));
+      }
     }
   }
   for (const plugin of await readdir(directory, { withFileTypes: true })) {
     if (!plugin.isDirectory()) continue;
-    for (const source of ["backend", "contracts", "component"])
+    for (const source of ["backend", "contracts", "component"]) {
       await visit(join(directory, plugin.name, source));
+    }
   }
   return tests.sort();
 }

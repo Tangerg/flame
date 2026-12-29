@@ -103,8 +103,11 @@ export const TaskWorktrees = defineComponent<unknown, unknown, WorktreeContext>(
       const remember = useCallback(
         (bookmark: Bookmark | undefined) => {
           if (source.signal.aborted || signal.aborted) return;
-          if (bookmark) bookmarks.set(place, bookmark);
-          else bookmarks.delete(place);
+          if (bookmark) {
+            bookmarks.set(place, bookmark);
+          } else {
+            bookmarks.delete(place);
+          }
         },
         [place, signal],
       );
@@ -134,11 +137,13 @@ function draftRefusal(
   t: Translate,
 ): DraftRefusal | undefined {
   if (operation !== "create") return undefined;
-  if (error instanceof NoGitCheckout || isErrorType(error, "vcs_unavailable"))
+  if (error instanceof NoGitCheckout || isErrorType(error, "vcs_unavailable")) {
     return { source: t("notRepository") };
+  }
   if (isErrorType(error, "invalid_params")) return { base: t("baseUnknown") };
-  if (isErrorType(error, "launch_forbidden"))
+  if (isErrorType(error, "launch_forbidden")) {
     return { setup: t("setupForbidden") };
+  }
   return undefined;
 }
 
@@ -239,8 +244,9 @@ function TaskWorktreePane({
   // list is not showing.
   const reveal = ({ id, sourceId }: TaskTree, outcome?: "staged") => {
     const shown = scope === CURRENT_REPOSITORY ? home?.id : scope;
-    if (shown !== ALL_REPOSITORIES && shown !== sourceId)
+    if (shown !== ALL_REPOSITORIES && shown !== sourceId) {
       setScope(sourceId === home?.id ? CURRENT_REPOSITORY : sourceId);
+    }
     show({ kind: "worktree", id, outcome });
   };
 
@@ -286,9 +292,11 @@ function TaskWorktreePane({
     const task = await commands.apply({ preview, digest });
     if (signal.aborted) return;
     const settled = commands.snapshot();
-    if (task) reveal(task, "staged");
-    else if (page && settled.phase === "failed" && isStale(settled.error))
+    if (task) {
+      reveal(task, "staged");
+    } else if (page && settled.phase === "failed" && isStale(settled.error)) {
       show({ ...page, outcome: "stale" });
+    }
   };
 
   const release = async () => {
@@ -305,8 +313,11 @@ function TaskWorktreePane({
     const { operation } = command;
     const task = await commands.recover();
     if (!task || signal.aborted) return;
-    if (operation === "release") show({ kind: "list" });
-    else reveal(task, operation === "apply" ? "staged" : undefined);
+    if (operation === "release") {
+      show({ kind: "list" });
+    } else {
+      reveal(task, operation === "apply" ? "staged" : undefined);
+    }
   };
 
   const locked = command.phase === "sending" || command.phase === "unconfirmed";
@@ -478,7 +489,7 @@ function CommandFeedback({
   command: CommandStatus;
   onRecover(): void;
 }) {
-  if (command.phase === "unconfirmed")
+  if (command.phase === "unconfirmed") {
     return (
       <ResultCheck
         t={t}
@@ -487,8 +498,10 @@ function CommandFeedback({
         check={onRecover}
       />
     );
-  if (command.phase === "sending" && command.operation === "create")
+  }
+  if (command.phase === "sending" && command.operation === "create") {
     return <Notice>{t("creating")}</Notice>;
+  }
   if (command.phase !== "failed") return null;
   const known = knownProblem(command, t);
   return (

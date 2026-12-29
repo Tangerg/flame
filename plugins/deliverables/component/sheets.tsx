@@ -73,10 +73,11 @@ function cellExcerpt(sheet: SheetView, range: CellRange, t: Translate): string {
     return `${cell.ref}\t${formula && shown ? `${formula} → ${shown}` : (formula ?? shown)}`;
   });
   if (!listed.length) listed.push(t("sheets.emptyRange"));
-  if (cells.length > REFERENCE_CELLS)
+  if (cells.length > REFERENCE_CELLS) {
     listed.push(
       t("sheets.unlisted", { count: cells.length - REFERENCE_CELLS }),
     );
+  }
   return listed.join("\n");
 }
 

@@ -41,11 +41,12 @@ export type ModelTool = {
 
 function formatJSON(value: unknown): string {
   const json = canonicalJSON(value);
-  if (Buffer.byteLength(json) > contentLimits.jsonBytes)
+  if (Buffer.byteLength(json) > contentLimits.jsonBytes) {
     throw refusal(
       "input_capacity",
       "document content or edits exceed the size limit listed by deliverables_read_catalog",
     );
+  }
   return json;
 }
 
@@ -586,10 +587,12 @@ function assessmentSummary(value: Assessment) {
 }
 
 export function commandProjection(operation: string, value: unknown): unknown {
-  if (REVISION_OPERATIONS.some((name) => name === operation))
+  if (REVISION_OPERATIONS.some((name) => name === operation)) {
     return snakeKeys(revisionSummary(schemas.revision.parse(value)));
-  if (operation === "render" || operation === "review")
+  }
+  if (operation === "render" || operation === "review") {
     return snakeKeys(assessmentSummary(schemas.assessment.parse(value)));
+  }
   if (operation === "reply") {
     const thread = schemas.thread.parse(value);
     return {
@@ -623,7 +626,7 @@ function catalogSource(
   formats: readonly CatalogFormat[],
   retained: RetainedCatalog,
 ): unknown {
-  if (section === "overview")
+  if (section === "overview") {
     return {
       formats: (format ? [format] : formats).map((format) => ({
         format: format.format,
@@ -633,33 +636,37 @@ function catalogSource(
       engines: snakeKeys(JSON.parse(retained.enginesJSON)),
       limits: snakeKeys(JSON.parse(retained.limitsJSON)),
     };
+  }
   if (section === "engines" || section === "limits") {
-    if (format)
+    if (format) {
       throw refusal(
         "invalid_projection",
         "engine and limit views do not select a format",
       );
+    }
     return snakeKeys(
       parseJSON(
         section === "engines" ? retained.enginesJSON : retained.limitsJSON,
       ),
     );
   }
-  if (!format)
+  if (!format) {
     throw refusal(
       "invalid_projection",
       "select one format before reading its schema or example",
     );
+  }
   const original = {
     create: format.createSchemaJSON,
     edit: format.editSchemaJSON,
     example: format.exampleJSON,
   }[section];
-  if (original === undefined)
+  if (original === undefined) {
     throw refusal(
       "unsupported_format_operation",
       "the selected format does not define this operation",
     );
+  }
   // Content and edit operations use the format owner's original keys.
   return parseJSON(original);
 }
@@ -680,11 +687,12 @@ async function catalogProjection(
   const format =
     request.format &&
     formats.find((format) => format.format === request.format);
-  if (request.format && !format)
+  if (request.format && !format) {
     throw refusal(
       "unsupported_format",
       "format is not in the original catalog",
     );
+  }
   const source = catalogSource(section, format, formats, retained);
   return {
     retained,
@@ -706,11 +714,12 @@ async function documentProjection(
   if (
     request.path !== undefined &&
     (request.revision === undefined || request.sourceSha256 === undefined)
-  )
+  ) {
     throw refusal(
       "revision_required",
       "read a summary first, then pin its exact revision and source_sha256 for inspection paging",
     );
+  }
   const retained = schemas.read.parse(
     await application.query(
       "read",
@@ -721,11 +730,12 @@ async function documentProjection(
   if (
     request.sourceSha256 !== undefined &&
     request.sourceSha256 !== retained.revision.sha256
-  )
+  ) {
     throw refusal(
       "source_conflict",
       "the retained revision differs from the expected source SHA-256",
     );
+  }
   const inspection = inspectionSchema.parse(
     projectNumbers(parseJSON(retained.inspectionJSON)),
   );
@@ -826,11 +836,12 @@ async function layoutProjection<T>(
   if (
     request.path !== undefined &&
     (request.revision === undefined || request.sourceSha256 === undefined)
-  )
+  ) {
     throw refusal(
       "revision_required",
       "read an outline first, then pin its exact revision and source_sha256 for layout paging",
     );
+  }
   const retained = schemas[operation].parse(
     await application.query(
       operation,
@@ -841,11 +852,12 @@ async function layoutProjection<T>(
   if (
     request.sourceSha256 !== undefined &&
     request.sourceSha256 !== retained.sourceSha256
-  )
+  ) {
     throw refusal(
       "source_conflict",
       "the retained revision differs from the expected source SHA-256",
     );
+  }
   const layout = schema.parse(projectNumbers(parseJSON(retained.layoutJSON)));
   return {
     retained,
@@ -963,17 +975,19 @@ export async function queryProjection(
  */
 export function toolResult(value: unknown, modelValue: unknown): ToolResult {
   let model: unknown = { value: modelValue };
-  if (size(model) > MODEL_LIMITS.textBytes)
+  if (size(model) > MODEL_LIMITS.textBytes) {
     model = {
       projected: true,
       original_retained: true,
       view: project(model),
       read: "Use deliverables_read or deliverables_read_assessment with the revision, its source_sha256 and a path to page through the full result.",
     };
+  }
   const text = canonicalJSON(model);
-  if (Buffer.byteLength(text) > MODEL_LIMITS.textBytes)
+  if (Buffer.byteLength(text) > MODEL_LIMITS.textBytes) {
     throw new Error(
       "deliverables: model projection exceeded its byte capacity",
     );
+  }
   return { output: { content: [{ kind: "text", text }], details: { value } } };
 }

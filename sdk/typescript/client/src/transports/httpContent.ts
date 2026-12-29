@@ -133,8 +133,9 @@ export function createContentTransfer(
         if (
           ![200, 201].includes(response.status) ||
           responseMediaType(response) !== RPC_HTTP.documentMediaType
-        )
+        ) {
           throw protocolViolation("Content receipt", "$", "Invalid response type or status", id);
+        }
         const raw = parseJSON(text);
         const violations = validateWire("ContentDecision", raw);
         if (violations.length) throw new RpcProtocolError("Content receipt", violations, id);
@@ -143,8 +144,9 @@ export function createContentTransfer(
     },
     read({ ref, sha256, bytes: size }, caller, negotiated) {
       return transfer(negotiated, caller, async (bound) => {
-        if (ref === "." || ref === ".." || !/^[A-Za-z0-9._~-]+$/u.test(ref))
+        if (ref === "." || ref === ".." || !/^[A-Za-z0-9._~-]+$/u.test(ref)) {
           throw new TypeError("Invalid content reference");
+        }
         const { response, id } = await request(
           HTTP_ENDPOINTS.readContent.path.replace("{ref}", ref),
           bound,
@@ -157,8 +159,9 @@ export function createContentTransfer(
           size !== String(bytes.length) ||
           response.headers.get(HTTP_HEADERS.sha256) !== sha256 ||
           sha256 !== (await contentDigest(bytes))
-        )
+        ) {
           throw protocolViolation("Content", "$", "Content integrity check failed", id);
+        }
         return bytes;
       });
     },

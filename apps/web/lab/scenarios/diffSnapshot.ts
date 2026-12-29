@@ -65,23 +65,26 @@ function patchFile({ change, body }: CapturedFile) {
   const lines = [`diff --git ${JSON.stringify(`a/${old}`)} ${JSON.stringify(`b/${change.path}`)}`];
   if (added) lines.push("new file mode 100644");
   if (deleted) lines.push("deleted file mode 100644");
-  if (change.oldPath)
+  if (change.oldPath) {
     lines.push(
       `similarity index ${body.length ? 80 : 100}%`,
       `rename from ${change.oldPath}`,
       `rename to ${change.path}`,
     );
-  if (change.binary)
+  }
+  if (change.binary) {
     lines.push(
       `Binary files ${added ? "/dev/null" : `a/${old}`} and ${deleted ? "/dev/null" : `b/${change.path}`} differ`,
     );
-  else if (body.length)
+  } else if (body.length) {
     lines.push(
       `--- ${added ? "/dev/null" : JSON.stringify(`a/${old}`)}`,
       `+++ ${deleted ? "/dev/null" : JSON.stringify(`b/${change.path}`)}`,
       ...body,
     );
-  else if (change.kind === "modified") lines.push("old mode 100644", "new mode 100755");
+  } else if (change.kind === "modified") {
+    lines.push("old mode 100644", "new mode 100755");
+  }
   return [...lines, ""].join("\n");
 }
 

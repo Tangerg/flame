@@ -22,24 +22,27 @@ export function textPatches(
   const runs = new Map<string, ReturnType<typeof textNodes>["nodes"]>();
   const seen = new Set<string>();
   for (const operation of operations) {
-    if (seen.has(operation.id))
+    if (seen.has(operation.id)) {
       throw new Error(
         "one native text run may be changed only once per revision",
       );
+    }
     seen.add(operation.id);
     const target = parseTextRunId(operation.id);
-    if (!target || !parts.has(target.part))
+    if (!target || !parts.has(target.part)) {
       throw new Error(
         "native text identifier does not belong to this document",
       );
+    }
     const { part } = target;
     const nodes = runs.get(part) ?? textNodes(archive, part).nodes;
     runs.set(part, nodes);
     const node = nodes[target.index];
-    if (!node || node.children.length || node.text !== operation.expect)
+    if (!node || node.children.length || node.text !== operation.expect) {
       throw new Error(
         "native text precondition does not match the exact revision",
       );
+    }
     const patches = edits.get(part) ?? [];
     patches.push({
       start: node.start,
@@ -55,8 +58,9 @@ export function replaceText(
   archive: OfficePackage,
   operations: ReplaceText[],
 ): void {
-  for (const [part, patches] of textPatches(archive, operations))
+  for (const [part, patches] of textPatches(archive, operations)) {
     archive.patch(part, patches);
+  }
 }
 
 export function assertPermutation(
@@ -67,8 +71,9 @@ export function assertPermutation(
     original.length !== requested.length ||
     new Set(requested).size !== requested.length ||
     requested.some((id) => !original.includes(id))
-  )
+  ) {
     throw new Error(
       "reordering requires every original item identifier exactly once",
     );
+  }
 }

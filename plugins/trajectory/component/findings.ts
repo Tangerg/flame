@@ -73,9 +73,11 @@ function spending(
 ): Fact[] {
   if (!tokens) return [[t("fact.usage"), t("value.unrecorded")]];
   const facts: Fact[] = [];
-  for (const [field, key] of TOKENS)
-    if (tokens[field] !== undefined)
+  for (const [field, key] of TOKENS) {
+    if (tokens[field] !== undefined) {
       facts.push([t(key), fmt.count(tokens[field])]);
+    }
+  }
   facts.push([t("fact.cost"), cost ? fmt.cost(cost) : t("value.unpriced")]);
   return facts;
 }
@@ -91,21 +93,25 @@ function runFacts(
   const waited = (duration(row) ?? 0) - active >= 1_000;
   if (active && waited) facts.push([t("fact.active"), fmt.duration(active)]);
   const { calls, reported } = usage;
-  if (reported > 0 && reported < calls)
+  if (reported > 0 && reported < calls) {
     facts.push([t("fact.usage"), t("value.partial")]);
+  }
   if (calls > 0) facts.push(...spending(usage, t, fmt));
   return facts;
 }
 
 function callFacts(call: ModelCall, t: Translate, fmt: Formatters) {
   const facts: Fact[] = [];
-  if (call.served && call.served !== call.requested.model)
+  if (call.served && call.served !== call.requested.model) {
     facts.push([t("fact.servedModel"), call.served]);
-  if (call.firstOutputMs !== undefined)
+  }
+  if (call.firstOutputMs !== undefined) {
     facts.push([t("fact.firstOutput"), fmt.duration(call.firstOutputMs)]);
+  }
   if (call.state !== "started") facts.push(...spending(call, t, fmt));
-  if (call.state === "unknown" && call.endedAt)
+  if (call.state === "unknown" && call.endedAt) {
     facts.push([t("fact.settlement"), fmt.moment(call.endedAt)]);
+  }
   return facts;
 }
 
@@ -116,17 +122,20 @@ function toolFacts(
 ) {
   const { approval } = readable(row, t);
   const facts: Fact[] = [];
-  if (approval)
+  if (approval) {
     facts.push([
       t("fact.approval"),
       `${approval.label} · ${fmt.clock(approval.at)}`,
     ]);
-  if (attempts.length > 1)
-    for (const attempt of attempts)
+  }
+  if (attempts.length > 1) {
+    for (const attempt of attempts) {
       facts.push([
         fmt.clock(attempt.trace.occurredAt),
         `${t("title.toolAttempt")} · ${readable(attempt, t).state}`,
       ]);
+    }
+  }
   return facts;
 }
 

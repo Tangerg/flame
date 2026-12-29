@@ -83,6 +83,8 @@ export class GoalCommandOwner {
   }
 
   #publish(): void {
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

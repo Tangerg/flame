@@ -85,8 +85,9 @@ async function resolvedUpload(
   if (
     upload.sha256 !== captured.local.sha256 ||
     boundedInteger(upload.size, LIMITS.fileBytes) !== captured.local.file.size
-  )
+  ) {
     throw new Error(t("import.mismatch"));
+  }
   return upload;
 }
 
@@ -118,10 +119,11 @@ async function appendRemaining(
       result.id !== upload.id ||
       result.sha256 !== local.sha256 ||
       next !== offset + bytes.length
-    )
+    ) {
       throw new Error(
         "deliverables: upload acknowledgement differs from its captured bytes",
       );
+    }
     offset = next;
   }
   return true;
@@ -217,8 +219,9 @@ export function ImportForm({
             .join(""),
       );
     } catch (cause) {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         setSelection({ kind: "rejected", file, error: failureText(cause, t) });
+      }
     }
   }
 
@@ -267,8 +270,9 @@ export function ImportForm({
         },
       );
     } catch (cause) {
-      if (!state.signal.aborted)
+      if (!state.signal.aborted) {
         setSubmission({ kind: "failed", error: failureText(cause, t) });
+      }
     } finally {
       if (!state.signal.aborted) {
         setSubmission((current) =>

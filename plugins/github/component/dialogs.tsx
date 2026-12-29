@@ -72,8 +72,9 @@ function FindingDialog({
       submitLabel={t("finding.record")}
       onSubmit={() => {
         setSent(true);
-        if (path.trim() && line !== null && !problem)
+        if (path.trim() && line !== null && !problem) {
           onRecord({ path: path.trim(), side, line, summary: summary.trim() });
+        }
       }}
     >
       <FormField
@@ -304,9 +305,10 @@ export function TaskDialog({
   onClose(): void;
   t: Translate;
 }) {
-  if (task.kind === "finding")
+  if (task.kind === "finding") {
     return <FindingDialog {...dialog} command={command} onRecord={onRecord} />;
-  if (task.kind === "comment")
+  }
+  if (task.kind === "comment") {
     return (
       <CommentDialog
         {...dialog}
@@ -316,6 +318,7 @@ export function TaskDialog({
         url={work.url}
       />
     );
+  }
   const own = work.findings.find(({ id }) => id === task.finding);
   const earlier = work.needsRecheck.find(({ id }) => id === task.finding);
   const result = selected.recheck?.findings.find(

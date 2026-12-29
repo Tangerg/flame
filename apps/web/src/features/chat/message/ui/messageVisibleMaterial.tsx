@@ -32,7 +32,11 @@ export class MessageVisibleMaterialOwner {
   #change(apply: () => void): void {
     const before = this.allShown();
     apply();
-    if (before !== this.allShown()) for (const listener of this.#listeners) listener();
+    if (before !== this.allShown()) {
+      for (const listener of this.#listeners) {
+        listener();
+      }
+    }
   }
 }
 

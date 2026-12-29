@@ -121,8 +121,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
           receipt,
           decision: { state: "done", value: { state: "reachable" } },
         });
-        if (budget === "bounded")
+        if (budget === "bounded") {
           expect(await original).toMatchObject({ result: completed.decision });
+        }
         expect(await probe(0)).toMatchObject({ result: completed.decision });
         expect(catalogReads - before).toBe(1);
       } finally {
@@ -223,11 +224,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       record: { state: "accepted", outcome: "failed", decision: failed },
     };
     try {
-      for (const refused of [update, select])
+      for (const refused of [update, select]) {
         await expect(refused()).resolves.toMatchObject({
           reply: { error: { data: { ...problem, recorded: false } } },
           record: { state: "absent" },
         });
+      }
       await expect(probe()).resolves.toMatchObject(answered);
     } finally {
       await plugins.setEnabled({ ...installationTarget(disabled), enabled: true });

@@ -118,7 +118,9 @@ describe("CLI Workbench Runtime ownership", () => {
     expect(copy.session.id).not.toBe(sessionId);
     const copied = await readArchive(client, copy.session.id);
     expect(copied.runs).toHaveLength(archive.runs.length);
-    for (const item of copied.runs) expect(archive.runs.map(({ id }) => id)).not.toContain(item.id);
+    for (const item of copied.runs) {
+      expect(archive.runs.map(({ id }) => id)).not.toContain(item.id);
+    }
     expect(await charges()).toEqual(before);
     const continued = await client.runs.start({
       target: await replacement.startTarget(sessionId),
@@ -155,7 +157,9 @@ describe("CLI Workbench Runtime ownership", () => {
     const forkRequests: { target: string; key: string | string[] | undefined }[] = [];
     const proxy = createServer(async (incoming, response) => {
       let body = "";
-      for await (const chunk of incoming.setEncoding("utf8")) body += chunk;
+      for await (const chunk of incoming.setEncoding("utf8")) {
+        body += chunk;
+      }
       if (incoming.headers[HTTP_HEADERS.method.toLowerCase()] === "history.fork") {
         forkRequests.push({
           target,

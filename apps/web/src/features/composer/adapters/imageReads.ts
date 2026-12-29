@@ -20,15 +20,17 @@ export class ImageReads {
     sessionId: string,
     images: readonly { readonly id: string; readonly file: File }[],
   ) {
-    for (const { id, file } of images)
+    for (const { id, file } of images) {
       this.waiting.push({ drafts, sessionId, id, file, controller: new AbortController() });
+    }
     this.readNext();
   }
 
   /** A draft that moves takes its reads along, including those still queued. */
   move(drafts: RuntimeDrafts, from: string, to: string) {
-    for (const read of this.unfinished())
+    for (const read of this.unfinished()) {
       if (read.drafts === drafts && read.sessionId === from) read.sessionId = to;
+    }
   }
 
   /** Cancels every read of these drafts, or only those of a session or of one image. */
@@ -41,7 +43,9 @@ export class ImageReads {
     );
     if (!canceled.length) return;
     this.waiting = this.waiting.filter((read) => !canceled.includes(read));
-    for (const { controller } of canceled) controller.abort();
+    for (const { controller } of canceled) {
+      controller.abort();
+    }
     // The user can revisit this store and remove a canceled attachment.
     drafts.publish((state) => ({
       composer: canceled.reduce(

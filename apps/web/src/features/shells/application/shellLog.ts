@@ -75,8 +75,11 @@ export class ShellLog {
   #publishSoon(): void {
     if (this.#publishing !== undefined) return;
     const wait = this.#publishedAt + PUBLISH_INTERVAL_MS - performance.now();
-    if (wait <= 0) this.#publish("live");
-    else this.#publishing = setTimeout(() => this.#publish("live"), wait);
+    if (wait <= 0) {
+      this.#publish("live");
+    } else {
+      this.#publishing = setTimeout(() => this.#publish("live"), wait);
+    }
   }
 
   #publish(state: ShellLogView["state"]): void {
@@ -84,6 +87,8 @@ export class ShellLog {
     this.#publishing = undefined;
     this.#publishedAt = performance.now();
     this.#view = { lines: this.#text.lines(), state };
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

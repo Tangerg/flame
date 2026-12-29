@@ -7,8 +7,9 @@ import { chartText, frameText, label } from "./slides-presentation";
 function show(operation: SlideOperation, value: unknown, t: Translate) {
   if (operation.type === "setFrame") return frameText(value as Frame);
   if (operation.type === "setChartData") return chartText(value as ChartData);
-  if (operation.type === "setChartLegend")
+  if (operation.type === "setChartLegend") {
     return t(`slides.chart.legend.${value}`);
+  }
   if (operation.type === "deleteElement") return label(value as ElementView, t);
   return String(value);
 }

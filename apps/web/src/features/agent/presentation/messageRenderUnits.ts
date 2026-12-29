@@ -44,8 +44,11 @@ export function planRenderUnits(
     if (wave.length === 0) return;
     const inner = planWithinWave(wave, toolCalls, ownedByPrompt, answered, delegating);
     const last = wave[wave.length - 1]!;
-    if (answered[last.index] && inner.length >= 2) units.push({ kind: "wave", units: inner });
-    else units.push(...inner);
+    if (answered[last.index] && inner.length >= 2) {
+      units.push({ kind: "wave", units: inner });
+    } else {
+      units.push(...inner);
+    }
     wave = [];
   };
 

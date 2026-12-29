@@ -297,7 +297,7 @@ function commandDecision(entry: Operation, scope: string) {
     source,
     operation: entry.method,
   };
-  if (entry.outcome === undefined)
+  if (entry.outcome === undefined) {
     return {
       state: "unconfirmed",
       receipt,
@@ -307,6 +307,7 @@ function commandDecision(entry: Operation, scope: string) {
         message: "The original operation is not confirmed.",
       },
     };
+  }
   const outcome = parseJSON(entry.outcome) as
     { value: unknown } | { failure: { code: string; message: string } };
   if ("value" in outcome) return { state: "done", receipt, value: { output: outcome.value } };
@@ -334,8 +335,9 @@ export async function createComputerConsoleFixture(requestedState: string | null
   const load = Object.values(modules);
   if (load.length !== 1) throw new Error("computer fixture requires one built component");
   const published = (await load[0]!()) as { Computer: PluginComponent };
-  if (typeof published.Computer !== "function")
+  if (typeof published.Computer !== "function") {
     throw new Error("computer component export is missing");
+  }
   const Computer = published.Computer;
   const owner = new AbortController();
   const subscribers = new Map<ReadableStreamDefaultController<Uint8Array>, number>();
@@ -578,10 +580,12 @@ export async function createComputerConsoleFixture(requestedState: string | null
           decision,
         });
       }
-      if (request.method === "plugins.stream")
+      if (request.method === "plugins.stream") {
         return streamResponse(request.id, params, init?.signal);
-      if (request.method !== "plugins.call")
+      }
+      if (request.method !== "plugins.call") {
         throw new Error("unsupported computer fixture request");
+      }
       const method = params.operation;
       const input = params.input as Record<string, unknown>;
       const query = queries[method];
@@ -697,7 +701,9 @@ export async function createComputerConsoleFixture(requestedState: string | null
         pending?.answer?.(log.get(pending.key)!);
         pending = undefined;
         result = current.session;
-      } else throw new Error("unsupported computer fixture method");
+      } else {
+        throw new Error("unsupported computer fixture method");
+      }
       settle(key, { value: result });
       if (
         (state === "receipt" && method === COMPUTER_METHODS.execute) ||

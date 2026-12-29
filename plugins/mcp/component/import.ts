@@ -28,10 +28,14 @@ const envSchema = z
     const out = new Map<string, string>();
     for (const kv of env) {
       const i = kv.indexOf("=");
-      if (out.has(i === -1 ? kv : kv.slice(0, i)))
+      if (out.has(i === -1 ? kv : kv.slice(0, i))) {
         throw new McpImportError({ kind: "shape" });
-      if (i === -1) out.set(kv, "");
-      else out.set(kv.slice(0, i), kv.slice(i + 1));
+      }
+      if (i === -1) {
+        out.set(kv, "");
+      } else {
+        out.set(kv.slice(0, i), kv.slice(i + 1));
+      }
     }
     return Object.fromEntries(out);
   });
@@ -68,8 +72,11 @@ function credentialsOf(server: string, source: ParsedServer) {
       });
     }
     seen.add(field);
-    if (field === "authorization") authorization = value;
-    else headers.set(key, value);
+    if (field === "authorization") {
+      authorization = value;
+    } else {
+      headers.set(key, value);
+    }
   }
   return {
     authorization,
@@ -126,8 +133,9 @@ export function parseMcpImport(text: string): ImportEntry[] {
   try {
     raw = parseJSON(text);
   } catch (error) {
-    if (error instanceof SyntaxError)
+    if (error instanceof SyntaxError) {
       throw new McpImportError({ kind: "json" });
+    }
     throw error;
   }
   const parsed = z
@@ -141,27 +149,31 @@ export function parseMcpImport(text: string): ImportEntry[] {
       s.timeout === undefined
         ? defaultHandshakeMs
         : positiveHandshakeMs(s.timeout);
-    if (handshakeMs === undefined)
+    if (handshakeMs === undefined) {
       throw new McpImportError({ kind: "timeout", server: name });
+    }
     const base = { name, enabled: true, handshakeMs };
     const checked = (
       connection: MCPServerDraft["connection"],
     ): MCPServerDraft => {
       const draft = { ...base, connection };
-      if (validateWire("MCPServerDraft", draft).length)
+      if (validateWire("MCPServerDraft", draft).length) {
         throw new McpImportError({ kind: "name", server: name });
+      }
       return draft;
     };
     if (type === "stdio") {
-      if (!s.command?.trim())
+      if (!s.command?.trim()) {
         throw new McpImportError({ kind: "command", server: name });
+      }
       if (
         s.url !== undefined ||
         s.headers !== undefined ||
         s.authorization !== undefined ||
         (s.cwd !== undefined && s.dir !== undefined)
-      )
+      ) {
         throw new McpImportError({ kind: "transport", server: name });
+      }
       const directory = s.dir ?? s.cwd;
       servers.push({
         name,
@@ -170,8 +182,9 @@ export function parseMcpImport(text: string): ImportEntry[] {
           if (
             !selection?.executable?.enabled ||
             (directory && !selection.workspaceId)
-          )
+          ) {
             throw new McpImportError({ kind: "launch", server: name });
+          }
           return checked({
             transport: type,
             executable: executableRef(selection.executable),
@@ -182,16 +195,18 @@ export function parseMcpImport(text: string): ImportEntry[] {
         },
       });
     } else {
-      if (!s.url?.trim())
+      if (!s.url?.trim()) {
         throw new McpImportError({ kind: "url", server: name });
+      }
       if (
         s.command !== undefined ||
         s.args !== undefined ||
         s.env !== undefined ||
         s.dir !== undefined ||
         s.cwd !== undefined
-      )
+      ) {
         throw new McpImportError({ kind: "transport", server: name });
+      }
       const { authorization, headers } = credentialsOf(name, s);
       const draft = checked({
         transport: type,

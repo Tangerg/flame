@@ -742,8 +742,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     await awaitRun(client, started);
     const item = (await client.items.list({ ...runKey(started), kind: ["assistant"] })).items[0]!;
     const [role] = await client.bindings.roles({ role: "flame.feedback.v2" }).autoPagingToArray();
-    if (!item.evidenceDigest || !role?.resolved)
+    if (!item.evidenceDigest || !role?.resolved) {
       throw new Error("Missing evidence or selected source");
+    }
     const target = {
       ...sessionKey(started),
       target: { type: "Item", id: item.id },
@@ -917,8 +918,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       mutationStorage: storage,
       fetch: async (url, init) => {
         const response = await fetch(url, init);
-        if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "feedback.record")
+        if (new Headers(init?.headers).get(HTTP_HEADERS.method) !== "feedback.record") {
           return response;
+        }
         const body = await response.json();
         expect(body).toHaveProperty("result.value.id", expect.any(String));
         throw new Error("lost the delegated reply after commit");
@@ -1182,8 +1184,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     let lost: Use | undefined;
     const host = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
-      if (!losing || new Headers(init?.headers).get(HTTP_HEADERS.method) !== "host.acquire")
+      if (!losing || new Headers(init?.headers).get(HTTP_HEADERS.method) !== "host.acquire") {
         return response;
+      }
       losing = false;
       lost = ((await response.json()) as { result: { value: Use } }).result.value;
       throw new Error("lost Use after host admission");
@@ -1304,8 +1307,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     let reply: unknown;
     const client = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
-      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "plugins.call")
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "plugins.call") {
         reply = await response.clone().json();
+      }
       return response;
     });
     const lifetime = new Lifetime("deliverables");
@@ -1404,8 +1408,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       const original = client.plugins
         .commands()
         .find(({ idempotencyKey }) => idempotencyKey === id);
-      if (original?.state !== "recoverable")
+      if (original?.state !== "recoverable") {
         throw new Error("the original create was not retained");
+      }
 
       // The caller can edit its display copy without rebinding the pending command.
       original.binding.operation = METHODS.copy;
@@ -1418,8 +1423,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       ).rejects.toBe(decoderFailure);
       const [resolution] = settlements;
       expect(settlements).toHaveLength(1);
-      if (resolution?.type !== "confirmed")
+      if (resolution?.type !== "confirmed") {
         throw new Error("the originating view did not receive confirmation");
+      }
       const retained = await view.query(METHODS.list, { limit: 10 });
       const documents = retained.entries.filter((entry) => entry.title === title);
       expect(documents).toMatchObject([

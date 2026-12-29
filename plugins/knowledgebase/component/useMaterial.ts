@@ -46,8 +46,9 @@ export function useMaterial(
         !signal.aborted &&
         head?.id === id &&
         current.document.revision > head.revision
-      )
+      ) {
         refreshList();
+      }
       return current;
     },
     error,

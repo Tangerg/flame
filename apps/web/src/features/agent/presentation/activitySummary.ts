@@ -101,8 +101,11 @@ function groupByActivity(tools: readonly ToolCall[]): [Activity, ToolCall[]][] {
   for (const tool of effective.length > 0 ? effective : tools) {
     const activity = toolActivity(tool);
     const group = groups.get(activity);
-    if (group) group.push(tool);
-    else groups.set(activity, [tool]);
+    if (group) {
+      group.push(tool);
+    } else {
+      groups.set(activity, [tool]);
+    }
   }
   const ordered = ACTIVITIES.flatMap((activity) => {
     const group = groups.get(activity);

@@ -42,8 +42,9 @@ function paragraphs(text: string, alignment: string): string {
 function markup(operation: Addition, id: number): string {
   const { x, y, width, height } = operation.frame;
   const frame = `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${width}" cy="${height}"/></a:xfrm>`;
-  if (operation.type === "addText")
+  if (operation.type === "addText") {
     return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="TextBox ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${frame}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" rtlCol="0"/><a:lstStyle/>${paragraphs(operation.text, "")}</p:txBody></p:sp>`;
+  }
   const fill = operation.fill
     ? `<a:solidFill><a:srgbClr val="${operation.fill.toUpperCase()}"/></a:solidFill>`
     : "";
@@ -81,8 +82,9 @@ export function additionPatches(
   const bySlide = Map.groupBy(operations, (operation) => operation.slide);
   const patches = new Map<string, XmlPatch>();
   for (const [part, added] of bySlide) {
-    if (!slides.has(part))
+    if (!slides.has(part)) {
       throw new Error("slide identifier does not belong to this presentation");
+    }
     const document = archive.xml(part);
     let identity = Math.max(
       0,

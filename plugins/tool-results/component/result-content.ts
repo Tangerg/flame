@@ -53,10 +53,12 @@ function skillPage(
   if (
     !Object.hasOwn(page, member) ||
     Object.keys(page).some((key) => key !== member && key !== "next_cursor")
-  )
+  ) {
     return undefined;
-  if (member === "content" && typeof page.content !== "string")
+  }
+  if (member === "content" && typeof page.content !== "string") {
     return undefined;
+  }
   if (
     member === "skills" &&
     (!Array.isArray(page.skills) ||
@@ -68,8 +70,9 @@ function skillPage(
           typeof value.description === "string"
         );
       }))
-  )
+  ) {
     return undefined;
+  }
   if (page.next_cursor !== undefined) {
     const cursor = record(page.next_cursor);
     if (
@@ -79,8 +82,9 @@ function skillPage(
       cursor.offset <= 0 ||
       typeof cursor.snapshot !== "string" ||
       !/^[0-9a-f]{64}$/i.test(cursor.snapshot)
-    )
+    ) {
       return undefined;
+    }
   }
   return page as SkillPage;
 }
@@ -213,12 +217,13 @@ function scriptContent(
   source: string,
   t: Translate,
 ): ResultContent {
-  if (typeof result.output !== "string" || !Array.isArray(result.calls))
+  if (typeof result.output !== "string" || !Array.isArray(result.calls)) {
     return {
       kind: "rows",
       label: t("caption.result"),
       rows: sourceRows(source),
     };
+  }
   const status = text(result.status);
   const entries: unknown[] = result.calls;
   const calls: Row[] = entries.map((entry) => {

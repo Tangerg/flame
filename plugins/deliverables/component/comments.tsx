@@ -35,19 +35,21 @@ function commentLocation(
   t: Translate,
 ) {
   const { object, revision } = anchor;
-  if (!object)
+  if (!object) {
     return revision === viewed.id
       ? { label: t("comments.document") }
       : {
           label: t("comments.originalRevision"),
           target: { id: documentId, revision },
         };
+  }
   const atSource = revision === viewed.id;
   // Word reuses block positions after insertions and deletions.
   const label =
     atSource || viewed.format !== "docx" ? describe?.(object) : undefined;
-  if (label)
+  if (label) {
     return { label, target: { id: documentId, revision: viewed.id, object } };
+  }
   if (atSource) return { label: t("comments.gone") };
   return {
     label: t("comments.originalRevision"),
@@ -151,8 +153,9 @@ function ThreadEntry({
         <Button
           type="button"
           onClick={(event) => {
-            if ("object" in location)
+            if ("object" in location) {
               handoffFocus(event.currentTarget, editor?.current);
+            }
             state.open(location);
           }}
           variant="ghost"
@@ -283,8 +286,9 @@ function NewComment({
   const moved = elsewhere || anchor.object !== current.object;
   useLayoutEffect(() => {
     const field = input.current;
-    if (field && field.ownerDocument.activeElement === field)
+    if (field && field.ownerDocument.activeElement === field) {
       field.scrollIntoView({ block: "nearest" });
+    }
   }, [elsewhere, input]);
   const label = anchor.object
     ? (!moved && selection?.label) ||
@@ -366,7 +370,7 @@ export function Comments(props: CommentProps & { selection?: CommentTarget }) {
     if (adding && toggle.current) handoffFocus(toggle.current, input.current);
   }, [adding]);
   const [all, setAll] = useState<boolean>();
-  if (all === undefined && state.threads?.value)
+  if (all === undefined && state.threads?.value) {
     setAll(
       threads.some(
         (thread) =>
@@ -374,6 +378,7 @@ export function Comments(props: CommentProps & { selection?: CommentTarget }) {
           state.comments.get(id + "/" + thread.id).draft,
       ),
     );
+  }
   const open = threads.filter((thread) => thread.status === "open");
   const shown = all ? threads : open;
   return (

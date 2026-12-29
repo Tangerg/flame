@@ -671,7 +671,9 @@ export class VisualPullRequests {
     if (command === "conflict") {
       if (operation === METHODS.publish) this.#pushed.add(reviewKey(input as Link));
       this.#links.revision += 1;
-      for (const work of this.#works.values()) work.version += 1;
+      for (const work of this.#works.values()) {
+        work.version += 1;
+      }
     }
     const result =
       operation === METHODS.setLinks
@@ -684,12 +686,13 @@ export class VisualPullRequests {
   }
 
   #save({ links, revision }: MethodInputs[typeof METHODS.setLinks]) {
-    if (Number(revision) !== this.#links.revision)
+    if (Number(revision) !== this.#links.revision) {
       return refuse(
         "conflict",
         "github: saved pull requests changed since they were opened",
         METHODS.setLinks,
       );
+    }
     this.#links = {
       revision: this.#links.revision + 1,
       links: links.map((link) => ({ ...link, repository: link.repository.toLowerCase() })),
@@ -698,18 +701,21 @@ export class VisualPullRequests {
   }
 
   #pull(target: Pick<Link, "repository" | "number">, operation: string): Pull {
-    if (this.state === "unauthorized")
+    if (this.state === "unauthorized") {
       return refuse("unauthorized", "github: credential was rejected", operation);
+    }
     const key = reviewKey(target);
     const found = PULLS.find((candidate) => reviewKey(candidate) === key);
-    if (!found || (this.state === "missing" && key === "acme/reports#398"))
+    if (!found || (this.state === "missing" && key === "acme/reports#398")) {
       return refuse(
         "not_found",
         "github: resource is absent or not visible to this credential",
         operation,
       );
-    if (this.#pushed.has(key))
+    }
+    if (this.#pushed.has(key)) {
       return { ...found, head: { ...found.head, sha: "3e91c05a".repeat(5) } };
+    }
     return found;
   }
 
@@ -717,8 +723,9 @@ export class VisualPullRequests {
     const { repository, number, url } = pull;
     const work = this.#works.get(reviewKey(pull));
     const at = work?.revisions.findIndex(({ version }) => version.id === (revision || work.latest));
-    if (revision && (at === undefined || at < 0))
+    if (revision && (at === undefined || at < 0)) {
       return refuse("not_found", "github: review revision was not observed", operation);
+    }
     const selected = work?.revisions[at ?? -1];
     const recheck = selected?.version.recheck;
     const sources = new Map(
@@ -750,12 +757,13 @@ export class VisualPullRequests {
     const pull = this.#pull(change, METHODS.update);
     const key = reviewKey(pull);
     const known = this.#works.get(key);
-    if (Number(change.expectedVersion) !== (known?.version ?? 0))
+    if (Number(change.expectedVersion) !== (known?.version ?? 0)) {
       return refuse(
         "conflict",
         "github: review work changed since it was inspected",
         METHODS.update,
       );
+    }
     const work = known ?? {
       version: 0,
       latest: "",
@@ -778,10 +786,11 @@ export class VisualPullRequests {
       }
       work.latest = id;
     }
-    if (change.finding)
+    if (change.finding) {
       revision.findings.push({ ...change.finding, id: crypto.randomUUID(), decisions: [] });
-    else if (change.decision) this.#decide(revision, change.decision);
-    else if (change.follow !== undefined) {
+    } else if (change.decision) {
+      this.#decide(revision, change.decision);
+    } else if (change.follow !== undefined) {
       work.following = change.follow;
       delete work.followError;
     }
@@ -797,12 +806,13 @@ export class VisualPullRequests {
     const target =
       findings.find(({ id }) => id === finding) ??
       recheck?.findings.find((candidate) => candidate.finding === finding);
-    if (!target)
+    if (!target) {
       return refuse(
         "not_found",
         "github: finding is absent from the inspected revision",
         METHODS.update,
       );
+    }
     (target.decisions ??= []).push({
       disposition,
       reason,
@@ -811,15 +821,17 @@ export class VisualPullRequests {
   }
 
   #publish(input: MethodInputs[typeof METHODS.publish]): MethodOutputs[typeof METHODS.publish] {
-    if (this.state === "unconfirmed")
+    if (this.state === "unconfirmed") {
       throw new VisualRefusal("outcome_unknown", "github: the connection closed", true);
+    }
     const { head, url } = this.#pull(input, METHODS.publish);
-    if (input.commitId !== head.sha)
+    if (input.commitId !== head.sha) {
       return refuse(
         "conflict",
         "github: pull request head changed since the review was inspected",
         METHODS.publish,
       );
+    }
     return {
       id: 88_214,
       author: "you",

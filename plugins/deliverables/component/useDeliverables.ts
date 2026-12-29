@@ -69,8 +69,9 @@ function commandNotice(
 ): Notice | undefined {
   const notice = COMMAND_EFFECTS[method].notice;
   if (!notice) return undefined;
-  if (notice === "asset")
+  if (notice === "asset") {
     return { kind: "asset", ...preparedFile(result as Asset, document) };
+  }
   if (notice === "revision") {
     const revision = result as Revision;
     return {
@@ -183,8 +184,9 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
               readSignal,
             );
             const known = new Map(pager.snapshot()?.value?.known);
-            for (const { id, parent, createdAt, operation } of page.entries)
+            for (const { id, parent, createdAt, operation } of page.entries) {
               known.set(id, { id, parent, createdAt, operation });
+            }
             distinguishVersions(known);
             return {
               entries: page.entries.map(({ id }) => known.get(id)!),
@@ -292,25 +294,31 @@ export function useDeliverables(context: WorkbenchContext, locale: string) {
       result: unknown,
       followUp?: () => void,
     ) => {
-      if (method === METHODS.comment || method === METHODS.reply)
+      if (method === METHODS.comment || method === METHODS.reply) {
         confirmComment(id);
+      }
       if (method === METHODS.review) confirmReview(id);
       const announced = commandNotice(method, result, shown);
-      if (announced) tell(announced);
-      else
+      if (announced) {
+        tell(announced);
+      } else {
         setNotice((previous) =>
           previous?.kind === "error" && previous.method === method
             ? undefined
             : previous,
         );
+      }
       try {
         followUp?.();
       } catch (error) {
         fail(error);
       }
       const { reload } = COMMAND_EFFECTS[method];
-      if (reload === "uploads") void query(METHODS.uploads, {});
-      else if (reload === "views") refresh();
+      if (reload === "uploads") {
+        void query(METHODS.uploads, {});
+      } else if (reload === "views") {
+        refresh();
+      }
     },
     [
       confirmComment,

@@ -49,8 +49,9 @@ export async function findAgain(
     signal,
   );
   const { revision, title } = document;
-  if (passageText(text, quote) === words)
+  if (passageText(text, quote) === words) {
     return { ...quote, revision, title, state: undefined };
+  }
   const start = text.indexOf(words);
   if (start < 0 || text.includes(words, start + 1)) return changed;
   const passage = passageAt(text, start, start + words.length);
@@ -128,9 +129,13 @@ export function foundAt({ start, text }: Match): {
   let { page, line, column } = start;
   const words = text.trimStart();
   for (const character of text.slice(0, text.length - words.length)) {
-    if (character === "\f") [page, line, column] = [page + 1, 1, 1];
-    else if (character === "\n") [line, column] = [line + 1, 1];
-    else column += 1;
+    if (character === "\f") {
+      [page, line, column] = [page + 1, 1, 1];
+    } else if (character === "\n") {
+      [line, column] = [line + 1, 1];
+    } else {
+      column += 1;
+    }
   }
   const lines = words.split("\f", 1)[0]!.trimEnd().split("\n");
   const passage = { firstLine: line, lastLine: line + lines.length - 1 };

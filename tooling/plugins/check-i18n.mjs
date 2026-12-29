@@ -13,18 +13,20 @@ function syntax(file) {
   const result = parseSync(file, readFileSync(file, "utf8"), {
     lang: file.endsWith(".tsx") ? "tsx" : "ts",
   });
-  if (result.errors.length)
+  if (result.errors.length) {
     throw new Error(`invalid component syntax: ${file}`, {
       cause: result.errors,
     });
+  }
   return result.program;
 }
 
 function walk(node, visit) {
   if (node === null || typeof node !== "object") return;
   if (node.type) visit(node);
-  for (const child of Object.values(node))
+  for (const child of Object.values(node)) {
     if (child !== null && typeof child === "object") walk(child, visit);
+  }
 }
 
 const pluralBase = (key) => {
@@ -48,8 +50,9 @@ function entries(file, label) {
       node.type !== "Property" ||
       node.value.type !== "Literal" ||
       typeof node.value.value !== "string"
-    )
+    ) {
       return;
+    }
     const key = node.key.name ?? node.key.value;
     if (map.has(key)) failures.push(`${label}: "${key}" declared twice`);
     map.set(key, node.value.value);
@@ -70,27 +73,33 @@ const catalogs = plugins.map((name) => [
   name,
   join(root, name, "component", "locales"),
 ]);
-if (!process.argv[2])
+if (!process.argv[2]) {
   for (const [name, path] of [
     ["common", "locales"],
     ["recorded-result", "recorded-result/locales"],
-  ])
+  ]) {
     catalogs.push([
       name,
       fileURLToPath(
         new URL(`../../sdk/typescript/component/src/${path}/`, import.meta.url),
       ),
     ]);
+  }
+}
 for (const [plugin, dir] of catalogs) {
   const present = readdirSync(dir)
     .filter((n) => n.endsWith(".ts"))
     .map((n) => n.replace(/\.ts$/, ""));
-  for (const loc of LOCALES)
-    if (!present.includes(loc))
+  for (const loc of LOCALES) {
+    if (!present.includes(loc)) {
       failures.push(`${plugin}: missing locale ${loc}.ts`);
-  for (const loc of present)
-    if (!LOCALES.includes(loc))
+    }
+  }
+  for (const loc of present) {
+    if (!LOCALES.includes(loc)) {
       failures.push(`${plugin}: unexpected locale ${loc}.ts`);
+    }
+  }
 
   const en = entries(join(dir, "en.ts"), `${plugin}/en`);
   const enKeys = new Set(en.keys());
@@ -116,18 +125,22 @@ for (const [plugin, dir] of catalogs) {
       if (pluralBase(k) !== null) continue;
       if (!catKeys.has(k)) failures.push(`${plugin}/${loc}: missing "${k}"`);
     }
-    for (const base of enFamilies)
-      for (const form of need)
-        if (!catKeys.has(`${base}_${form}`))
+    for (const base of enFamilies) {
+      for (const form of need) {
+        if (!catKeys.has(`${base}_${form}`)) {
           failures.push(`${plugin}/${loc}: missing plural "${base}_${form}"`);
+        }
+      }
+    }
 
     for (const [k, v] of cat) {
       const base = pluralBase(k);
       const enVal =
         en.get(k) ?? (base !== null ? en.get(`${base}_other`) : undefined);
       if (enVal === undefined) continue;
-      if (placeholders(v) !== placeholders(enVal))
+      if (placeholders(v) !== placeholders(enVal)) {
         failures.push(`${plugin}/${loc}: "${k}" placeholders differ from en`);
+      }
     }
   }
 }
@@ -139,10 +152,12 @@ const inEveryLanguage = (texts) =>
 // A title without translations is a name that no language changes.
 function checkLabel(label, { title, localizedTitles, localizedDescriptions }) {
   if (!title) failures.push(`${label}: no title`);
-  if (localizedTitles && !inEveryLanguage(localizedTitles))
+  if (localizedTitles && !inEveryLanguage(localizedTitles)) {
     failures.push(`${label}: "${title}" is not in every language`);
-  if (localizedDescriptions && !inEveryLanguage(localizedDescriptions))
+  }
+  if (localizedDescriptions && !inEveryLanguage(localizedDescriptions)) {
     failures.push(`${label}: the description is not in every language`);
+  }
 }
 
 let declarations = 0;
@@ -160,11 +175,13 @@ for (const { name } of readdirSync(root, { withFileTypes: true })) {
   );
   for (const [label, item] of described) {
     checkLabel(label, item);
-    if (!item.localizedDescriptions)
+    if (!item.localizedDescriptions) {
       failures.push(`${label}: no description in other languages`);
+    }
   }
-  for (const component of declaration.components ?? [])
+  for (const component of declaration.components ?? []) {
     checkLabel(`${name}/${component.id}`, component);
+  }
 }
 
 if (failures.length) {

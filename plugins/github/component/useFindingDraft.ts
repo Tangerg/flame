@@ -62,8 +62,9 @@ export function useFindingDraft(
       setEmpty(next && !next.text ? { revision, draft: next } : undefined);
       if (!next?.text && !saved) return;
       setKept((all) => {
-        if ((!next?.text || next.pending) && all?.[revision] !== saved)
+        if ((!next?.text || next.pending) && all?.[revision] !== saved) {
           return all;
+        }
         if (next?.text) return { ...all, [revision]: next };
         return all && without(all, revision);
       });

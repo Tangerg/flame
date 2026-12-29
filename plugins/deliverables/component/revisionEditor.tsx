@@ -94,12 +94,13 @@ export function RevisionEditor({
 
   function operations(): unknown {
     if (mode === "advanced") return projectNumbers(parseJSON(operationsJSON));
-    if (mode === "append")
+    if (mode === "append") {
       return {
         operations: [
           { type: "appendParagraph", text, url: url.trim() || undefined },
         ],
       };
+    }
     if (!target) throw new Error(t("edit.selectRequired"));
     return {
       operations: [itemOperation(target, { text, valueType, degrees })],
@@ -115,15 +116,17 @@ export function RevisionEditor({
     };
     try {
       const parsed = editSchemas[format].safeParse(operations());
-      if (!parsed.success)
+      if (!parsed.success) {
         throw new Error(
           parsed.error.issues
             .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
             .join("\n"),
         );
+      }
       const source = JSON.stringify(parsed.data);
-      if (new TextEncoder().encode(source).length > LIMITS.inputBytes)
+      if (new TextEncoder().encode(source).length > LIMITS.inputBytes) {
         throw new Error(t("author.tooLarge"));
+      }
       await state.run(
         METHODS.edit,
         {
@@ -264,7 +267,7 @@ function ItemValueField({
   onDegrees(degrees: string): void;
   t: Translate;
 }) {
-  if (target?.kind === "page")
+  if (target?.kind === "page") {
     return (
       <Select
         aria-label={t("edit.rotation")}
@@ -277,8 +280,9 @@ function ItemValueField({
         }))}
       />
     );
+  }
   if (target?.kind === "cell" && draft.valueType === "blank") return null;
-  if (target?.kind === "cell" && draft.valueType === "boolean")
+  if (target?.kind === "cell" && draft.valueType === "boolean") {
     return (
       <Select
         aria-label={t("edit.value")}
@@ -291,6 +295,7 @@ function ItemValueField({
         ]}
       />
     );
+  }
   return (
     <FormField
       label={t(target?.kind === "field" ? "edit.fieldJSON" : "edit.value")}

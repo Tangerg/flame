@@ -53,7 +53,7 @@ export function PlanReview({
       {...stylex.props(typeStep.uiMd)}
     />
   );
-  if (resolution)
+  if (resolution) {
     return (
       <SettledRequest
         icon="list-checks"
@@ -65,6 +65,7 @@ export function PlanReview({
         {resolution.reason && <SettledAnswer>{resolution.reason}</SettledAnswer>}
       </SettledRequest>
     );
+  }
 
   const answer = planAnswer(decision, changes);
   return (

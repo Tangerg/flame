@@ -45,7 +45,7 @@ function PatchSection({
   children?: ReactNode;
 }) {
   const label = <FileLabel file={file} />;
-  if (!children)
+  if (!children) {
     return (
       <DiffFileTooltip file={file}>
         <div
@@ -57,6 +57,7 @@ function PatchSection({
         </div>
       </DiffFileTooltip>
     );
+  }
   return (
     <Disclosure defaultOpen className={stylex.props(vocab.min).className}>
       <Disclosure.Heading>

@@ -115,7 +115,9 @@ class SharedStream {
     } catch (error) {
       failure = error;
     }
-    for (const subscriber of this.#subscribers) subscriber.fail(failure);
+    for (const subscriber of this.#subscribers) {
+      subscriber.fail(failure);
+    }
   }
 }
 

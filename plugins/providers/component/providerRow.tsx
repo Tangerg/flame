@@ -51,8 +51,9 @@ export type Standing = "configured" | "available" | "unavailable";
 
 /** Undefined for one that is neither offered nor kept. */
 export function standingOf(provider: Provider): Standing | undefined {
-  if (!provider.profile)
+  if (!provider.profile) {
     return isRemovable(provider) ? "unavailable" : undefined;
+  }
   return provider.configured || isRemovable(provider)
     ? "configured"
     : "available";
@@ -203,14 +204,16 @@ export function ProviderRow({
 
   const standing = (): ReactNode => {
     if (test?.phase === "running") return t("providers.test.running");
-    if (outcome === "reachable")
+    if (outcome === "reachable") {
       return (
         <RecordMeta tone="success">{t("providers.test.reachable")}</RecordMeta>
       );
-    if (isIncomplete)
+    }
+    if (isIncomplete) {
       return (
         <RecordMeta tone="warning">{t("providers.incomplete")}</RecordMeta>
       );
+    }
     return undefined;
   };
 

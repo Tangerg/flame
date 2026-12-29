@@ -245,8 +245,9 @@ export function ChangesView({
 
   async function refreshNow() {
     setRefreshing(true);
-    if ((await refresh()) && mode === "all" && !signal.aborted)
+    if ((await refresh()) && mode === "all" && !signal.aborted) {
       workspaceFiles?.refreshChanges();
+    }
     setRefreshing(false);
   }
 
@@ -279,7 +280,7 @@ export function ChangesView({
   };
 
   let body;
-  if (failed && !settled)
+  if (failed && !settled) {
     body = (
       <div role="alert" style={CENTERED}>
         <EmptyState
@@ -299,15 +300,15 @@ export function ChangesView({
         />
       </div>
     );
-  else if (!accepted || (!settled && files.length === 0))
+  } else if (!accepted || (!settled && files.length === 0)) {
     body = <ReviewLoading label={t("common.loading")} />;
-  else if (files.length === 0)
+  } else if (files.length === 0) {
     body = (
       <div role="status" style={CENTERED}>
         <EmptyState icon={FileDiff} title={t("empty")} />
       </div>
     );
-  else
+  } else {
     body = (
       <div
         inert={!settled}
@@ -330,6 +331,7 @@ export function ChangesView({
         />
       </div>
     );
+  }
 
   return (
     <Panel

@@ -39,19 +39,23 @@ function containsPath(parent, child) {
   );
 }
 export async function validateDestination(source, output) {
-  if (!isAbsolute(source) || !isAbsolute(output))
+  if (!isAbsolute(source) || !isAbsolute(output)) {
     throw new Error("source and output must be absolute directories");
+  }
   const from = await realpath(source),
     to = await physical(output);
-  if (containsPath(from, to) || containsPath(to, from))
+  if (containsPath(from, to) || containsPath(to, from)) {
     throw new Error("build destinations must be outside the plugin source");
+  }
 }
 export async function validateArchiveDirectory(output, archives) {
   if (!archives) return;
-  if (!isAbsolute(archives))
+  if (!isAbsolute(archives)) {
     throw new Error("archive directory must be absolute");
-  if (containsPath(await physical(output), await physical(archives)))
+  }
+  if (containsPath(await physical(output), await physical(archives))) {
     throw new Error("archive directory must be outside the build output");
+  }
 }
 async function exists(path) {
   try {
@@ -68,16 +72,18 @@ export function resourcePath(value) {
     value.includes("\\") ||
     isAbsolute(value) ||
     value.split("/").some((part) => !part || part === "." || part === "..")
-  )
+  ) {
     throw new Error("plugin build requires a package-relative resource path");
+  }
   return value;
 }
 
 export async function resolvePackageResource(resources, value) {
   const root = await realpath(resources);
   const target = join(root, resourcePath(value));
-  if (!containsPath(root, await physical(target)))
+  if (!containsPath(root, await physical(target))) {
     throw new Error(`plugin resource resolves outside its package: ${value}`);
+  }
   return join(await physical(dirname(target)), basename(target));
 }
 
@@ -106,8 +112,9 @@ export async function readDeclaration(path) {
     typeof declaration !== "object" ||
     Array.isArray(declaration) ||
     JSON.isRawJSON(declaration)
-  )
+  ) {
     throw new Error(`Expected a JSON object in ${path}`);
+  }
   return declaration;
 }
 
@@ -127,13 +134,15 @@ export async function readBuildPlan(source) {
   const { backend, components } = declaration;
   if (backend !== undefined) {
     const entry = resourcePath(backend?.entry);
-    if (backend.runtime === "node" && entry.endsWith(".mjs"))
+    if (backend.runtime === "node" && entry.endsWith(".mjs")) {
       inputs.backend = join(source, entry.slice(0, -4) + ".ts");
-    else if (backend.runtime !== "native")
+    } else if (backend.runtime !== "native") {
       throw new Error("a backend is a native executable or a Node module");
+    }
   }
-  if (components?.length)
+  if (components?.length) {
     inputs.component = join(source, "component/component.tsx");
+  }
   return { resources, manifest, declaration, inputs };
 }
 
@@ -178,8 +187,9 @@ async function buildDeclaredBackend({ declaration, inputs }, options) {
       entryFileName: basename(backend.entry),
     });
   }
-  if (options.os !== "windows")
+  if (options.os !== "windows") {
     return buildNativeBackend(backend.entry, options);
+  }
   const entry = `${backend.entry}.exe`;
   await buildNativeBackend(entry, options);
   // The packaged declaration names the executable as built for its target.
@@ -199,8 +209,9 @@ export async function buildDeclaredComponent(
   if (!inputs.component) return;
   const { components } = declaration;
   const entries = new Set(components.map(({ entry }) => entry));
-  if (entries.size !== 1)
+  if (entries.size !== 1) {
     throw new Error("component contributions must share one declared entry");
+  }
   const [entry] = entries;
   const { buildComponent } = await import("@flame/plugin-build/component");
   await buildComponent({
@@ -214,12 +225,14 @@ async function archivePath(plan, { source, archives, os, arch }) {
   if (!archives) return;
   await validateDestination(source, archives);
   const { name, version } = plan.manifest;
-  for (const value of [name, version])
+  for (const value of [name, version]) {
     if (
       typeof value !== "string" ||
       !/^[a-zA-Z0-9][a-zA-Z0-9.+-]{0,127}$/.test(value)
-    )
+    ) {
       throw new Error("plugin archive requires a bounded name and version");
+    }
+  }
   const target = isNative(plan) ? `-${os}-${arch}` : "";
   return join(archives, `plugin-${name}-${version}${target}.zip`);
 }
@@ -242,10 +255,11 @@ async function runPackageTool(packageTool, args, source) {
   const runtimeModule = fileURLToPath(
     new URL("../../runtime/", import.meta.url),
   );
-  if (!(await exists(join(runtimeModule, "cmd/pluginpack/main.go"))))
+  if (!(await exists(join(runtimeModule, "cmd/pluginpack/main.go")))) {
     throw new Error(
       "independent author builds require their prebuilt pluginpack tool",
     );
+  }
   return run("go", ["run", "./cmd/pluginpack", ...args], {
     cwd: runtimeModule,
     env,
@@ -258,12 +272,14 @@ export async function buildPlugin(options) {
     options;
   await validateDestination(source, output);
   await validateArchiveDirectory(output, archives);
-  if (packageTool !== undefined && !isAbsolute(packageTool))
+  if (packageTool !== undefined && !isAbsolute(packageTool)) {
     throw new Error("package tool must be an absolute executable path");
+  }
   const plan = await readBuildPlan(source);
   const archive = await archivePath(plan, options);
-  if (archiveURL && !archive)
+  if (archiveURL && !archive) {
     throw new Error("a catalog entry requires --archives");
+  }
   const packageArgs = Object.entries({
     source: output,
     ...(isNative(plan) ? { os, arch } : {}),
@@ -302,8 +318,9 @@ if (import.meta.main) {
       "package-tool": { type: "string" },
     },
   });
-  if (!values.source || !values.output)
+  if (!values.source || !values.output) {
     throw new Error("--source and --output are required");
+  }
   const entry = await buildPlugin({
     ...values,
     source: resolve(values.source),

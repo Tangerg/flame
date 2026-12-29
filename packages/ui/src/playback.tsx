@@ -58,8 +58,9 @@ function PlaybackRoot({
   const [dragging, setDragging] = useState<Window | null>(null);
   function interrupt(event: SyntheticEvent) {
     onInteract?.();
-    if (session && !event.nativeEvent.composedPath().includes(session.button))
+    if (session && !event.nativeEvent.composedPath().includes(session.button)) {
       setSession(undefined);
+    }
   }
   useLayoutEffect(() => {
     if (!dragging) return;
@@ -81,8 +82,9 @@ function PlaybackRoot({
       }
       onPointerDownCapture={interrupt}
       onPointerMoveCapture={(event) => {
-        if (!dragging && event.isPrimary && event.buttons === 1)
+        if (!dragging && event.isPrimary && event.buttons === 1) {
           setDragging(event.currentTarget.ownerDocument.defaultView);
+        }
       }}
       onKeyDownCapture={interrupt}
     >
@@ -153,8 +155,9 @@ function Controls({
         !isConcealed(button) &&
         !doc.hidden &&
         button.checkVisibility({ visibilityProperty: true })
-      )
+      ) {
         return true;
+      }
       stop();
       return false;
     }

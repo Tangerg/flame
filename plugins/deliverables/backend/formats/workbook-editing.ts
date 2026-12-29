@@ -40,11 +40,13 @@ function clearWorkbookCalculation(archive: OfficePackage): void {
       if (!cell.children.some((node) => isSheetElement(node, "f"))) continue;
       for (const value of cell.children.filter((node) =>
         isSheetElement(node, "v"),
-      ))
+      )) {
         patches.push({ start: value.start, end: value.end, value: "" });
+      }
     }
-    if (patches.length)
+    if (patches.length) {
       archive.setXML(sheet.part, patchXML(document.source, patches));
+    }
   }
   for (const part of archive.parts.keys()) {
     if (!/^xl\/charts\/.*\.xml$/u.test(part)) continue;
@@ -100,7 +102,7 @@ function clearWorkbookCalculation(archive: OfficePackage): void {
     archive.parts.delete(path);
     deleted.add(`/${path}`);
   }
-  if (relations.length)
+  if (relations.length) {
     archive.setXML(
       "xl/_rels/workbook.xml.rels",
       patchXML(
@@ -112,6 +114,7 @@ function clearWorkbookCalculation(archive: OfficePackage): void {
         })),
       ),
     );
+  }
   if (deleted.size) {
     const types = archive.xml(CONTENT_TYPES_PART);
     archive.setXML(
@@ -140,13 +143,15 @@ function editsBySheet(
   const seen = new Set<string>();
   const bySheet = new Map<string, CellEdit[]>();
   for (const operation of operations) {
-    if (seen.has(operation.id))
+    if (seen.has(operation.id)) {
       throw new Error("one cell may be changed only once per revision");
+    }
     seen.add(operation.id);
     const separator = operation.id.lastIndexOf("!");
     const part = operation.id.slice(0, separator);
-    if (separator < 0 || !sheets.has(part))
+    if (separator < 0 || !sheets.has(part)) {
       throw new Error("cell identifier does not belong to this workbook");
+    }
     const reference = operation.id.slice(separator + 1);
     const edits = bySheet.get(part) ?? [];
     edits.push({
@@ -170,8 +175,9 @@ function worksheetRows(sheetData: XmlNode): Map<number, XmlNode> {
       number < 1 ||
       number > xlsxBounds.rows ||
       rows.has(number)
-    )
+    ) {
       throw new Error("invalid or duplicate worksheet row");
+    }
     rows.set(number, row);
   }
   return rows;
@@ -221,15 +227,16 @@ export function protectedRegions(
         node.attributes.Id ===
         attribute(tablePart, namespaces.officeRelationships, "id"),
     );
-    if (!relation?.attributes.Type?.endsWith("/table"))
+    if (!relation?.attributes.Type?.endsWith("/table")) {
       throw new Error("worksheet table relationship is invalid");
+    }
     const table = archive.xml(
       relationshipTarget(part, relation.attributes.Target!),
     );
     const { start, end } = cellRange(table.root.attributes.ref!);
     const headerCount = Number(table.root.attributes.headerRowCount ?? "1");
     const totalsCount = Number(table.root.attributes.totalsRowCount ?? "0");
-    if (headerCount > 0)
+    if (headerCount > 0) {
       regions.push({
         range: {
           start,
@@ -237,7 +244,8 @@ export function protectedRegions(
         },
         reason: "table",
       });
-    if (totalsCount > 0)
+    }
+    if (totalsCount > 0) {
       regions.push({
         range: {
           start: { row: end.row - totalsCount + 1, column: start.column },
@@ -245,6 +253,7 @@ export function protectedRegions(
         },
         reason: "table",
       });
+    }
     table.nodes
       .filter((node) => isSheetElement(node, "tableColumn"))
       .forEach((node, offset) => {
@@ -252,7 +261,7 @@ export function protectedRegions(
           node.children.some(
             (child) => child.local === "calculatedColumnFormula",
           )
-        )
+        ) {
           regions.push({
             range: {
               start: { row: start.row, column: start.column + offset },
@@ -260,6 +269,7 @@ export function protectedRegions(
             },
             reason: "table",
           });
+        }
       });
   }
   for (const cell of cells.values()) {
@@ -268,8 +278,9 @@ export function protectedRegions(
     if (
       !ref ||
       !["shared", "array", "dataTable"].includes(formula.attributes.t ?? "")
-    )
+    ) {
       continue;
+    }
     regions.push({
       range: cellRange(ref.includes(":") ? ref : `${ref}:${ref}`),
       reason: "formulaRegion",
@@ -293,9 +304,11 @@ function assertUnprotected(
   regions: ProtectedRegion[],
   points: CellAddress[],
 ): void {
-  for (const region of regions)
-    if (points.some((point) => protects(region, point)))
+  for (const region of regions) {
+    if (points.some((point) => protects(region, point))) {
       throw new Error(protectionRefusals[region.reason]);
+    }
+  }
 }
 
 function joinByPosition(entries: Map<number, string>): string {
@@ -320,11 +333,15 @@ function rowMarkup(
   const extras = [];
   for (const child of row.children) {
     const markup = document.source.slice(child.start, child.end);
-    if (isSheetElement(child, "c"))
+    if (isSheetElement(child, "c")) {
       values.set(cellAddress(child.attributes.r!).column, markup);
-    else extras.push(markup);
+    } else {
+      extras.push(markup);
+    }
   }
-  for (const [column, value] of changes) values.set(column, value);
+  for (const [column, value] of changes) {
+    values.set(column, value);
+  }
   const attrs = { ...row.attributes };
   delete attrs.spans;
   return `${openTag(row, attrs)}${joinByPosition(values)}${extras.join("")}</${row.name}>`;
@@ -348,8 +365,9 @@ function editWorksheet(
   const updated = new Map<number, Map<number, string>>();
   for (const { reference, position, expect, value } of edits) {
     const existing = cells.get(reference);
-    if (cellDescription(existing, strings) !== expect)
+    if (cellDescription(existing, strings) !== expect) {
       throw new Error("cell precondition does not match the exact revision");
+    }
     if (
       existing?.children.some(
         (node) =>
@@ -357,10 +375,11 @@ function editWorksheet(
           node.attributes.t &&
           node.attributes.t !== "normal",
       )
-    )
+    ) {
       throw new Error(
         "editing a shared, array or data-table formula cell is not supported",
       );
+    }
     const row = rows.get(position.row) ?? sheetData;
     const columns = updated.get(position.row) ?? new Map<number, string>();
     columns.set(
@@ -375,11 +394,12 @@ function editWorksheet(
       document.source.slice(row.start, row.end),
     ]),
   );
-  for (const [number, changes] of updated)
+  for (const [number, changes] of updated) {
     body.set(
       number,
       rowMarkup(document, sheetData, rows.get(number), number, changes),
     );
+  }
   const patches = [
     {
       start: sheetData.start,
@@ -390,8 +410,9 @@ function editWorksheet(
   const dimension = document.root.children.find((node) =>
     isSheetElement(node, "dimension"),
   );
-  if (dimension)
+  if (dimension) {
     patches.push({ start: dimension.start, end: dimension.end, value: "" });
+  }
   archive.setXML(part, patchXML(document.source, patches));
 }
 
@@ -401,8 +422,9 @@ export function editWorkbook(
 ): Uint8Array {
   const sheets = new Set(workbookSheets(archive).map((sheet) => sheet.part));
   const strings = sharedStrings(archive);
-  for (const [part, edits] of editsBySheet(operations, sheets))
+  for (const [part, edits] of editsBySheet(operations, sheets)) {
     editWorksheet(archive, part, edits, strings);
+  }
   clearWorkbookCalculation(archive);
   return archive.save();
 }

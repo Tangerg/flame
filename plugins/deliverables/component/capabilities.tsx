@@ -55,10 +55,11 @@ export function inspectRevision(document: DocumentRead | undefined): {
   if (!document) return {};
   try {
     const value = inspectionSchema.parse(JSON.parse(document.inspectionJSON));
-    if (value.format !== document.revision.format)
+    if (value.format !== document.revision.format) {
       throw new Error(
         "deliverables: inspection format differs from its native revision",
       );
+    }
     return { value };
   } catch (error) {
     return { error };

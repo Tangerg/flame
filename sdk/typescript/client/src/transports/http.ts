@@ -96,11 +96,13 @@ function readRPCDocument(text: string, requestId?: string): RpcResponse {
 }
 
 function requestBody(msg: TransportRequest, { command }: TransportSendOptions): string {
-  if (command !== undefined && !isIdempotencyKey(command.key))
+  if (command !== undefined && !isIdempotencyKey(command.key)) {
     throw new TypeError("runtime idempotency key is invalid");
+  }
   const params = msg.params ?? {};
-  if (typeof params !== "object" || Array.isArray(params) || "_command" in params)
+  if (typeof params !== "object" || Array.isArray(params) || "_command" in params) {
     throw new TypeError("Expected named business parameters");
+  }
   return stringifyJSON({
     ...msg,
     params: command === undefined ? params : { ...params, _command: command },
@@ -140,8 +142,9 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     const { scope } = connection;
     if (scope) headers[HTTP_HEADERS.scope] = scope;
     if (options.realmCredential !== undefined) {
-      if (!connection.controlsRealms || !scope)
+      if (!connection.controlsRealms || !scope) {
         throw new TypeError("Realm control requires the original trusted connection");
+      }
       headers[HTTP_HEADERS.realmCredential] = options.realmCredential;
     }
     return connection.headers(headers);
@@ -169,8 +172,9 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     let res: Response;
     const request = { headers, body, signal };
     try {
-      if (streams && isWireStreamingMethodName(method)) res = await streams.open(request);
-      else
+      if (streams && isWireStreamingMethodName(method)) {
+        res = await streams.open(request);
+      } else {
         res = await connection.fetch(`${baseUrl}${HTTP_ENDPOINTS.rpc.path}`, {
           method: HTTP_ENDPOINTS.rpc.method,
           // Let this small authenticated seal request outlive the document.
@@ -178,6 +182,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
           redirect: "error",
           ...request,
         });
+      }
     } catch (err) {
       endSpan(span, err);
       const error = new RpcConnectionError(`fetch failed: ${errorMessage(err)}`);
@@ -208,14 +213,17 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       !confirmed ||
       (requestedScope && requestedScope !== confirmed) ||
       res.headers.get(HTTP_HEADERS.revision) !== PROTOCOL_VERSION
-    )
+    ) {
       return refuseResponse(res, call, "Runtime did not confirm the protocol revision and scope");
-    if (res.status !== RPC_HTTP.callStatus)
+    }
+    if (res.status !== RPC_HTTP.callStatus) {
       return refuseResponse(res, call, `must answer the call, not end it with http ${res.status}`);
+    }
     const mediaType = responseMediaType(res);
     if (mediaType === RPC_HTTP.streamMediaType) return acceptStream(res, call);
-    if (mediaType !== RPC_HTTP.documentMediaType)
+    if (mediaType !== RPC_HTTP.documentMediaType) {
       return refuseResponse(res, call, "must use application/json for a JSON-RPC document");
+    }
     return acceptDocument(res, call);
   }
 
@@ -223,12 +231,13 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
   // transport joins on close.
   async function acceptStream(res: Response, call: AnsweredCall): Promise<void> {
     const { msg, span, metadata, signal, awaitConsumption } = call;
-    if (!isWireStreamingMethodName(msg.method))
+    if (!isWireStreamingMethodName(msg.method)) {
       return refuseResponse(
         res,
         call,
         `must not be an event stream for non-streaming method ${msg.method}`,
       );
+    }
     if (!res.body) {
       const err = new RpcTransportError(
         "event-stream response has no body",
@@ -268,11 +277,13 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       key === undefined ||
       !WIRE_METHOD_POLICY[msg.method].returnsDecision ||
       !("result" in inbound)
-    )
+    ) {
       return inbound;
+    }
     const violations = validateWire("CommandDecision", inbound.result);
-    if (violations.length)
+    if (violations.length) {
       throw new RpcProtocolError("Command decision", violations, metadata.requestId);
+    }
     const decision = inbound.result as CommandDecision;
     const { scope } = connection;
     if (msg.method === "plugins.call") {
@@ -292,13 +303,14 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       (connection.scopeConfirmed && connection.scope !== confirmed) ||
       description?.scope !== confirmed ||
       description.revision !== PROTOCOL_VERSION
-    )
+    ) {
       throw protocolViolation(
         "runtime.describe",
         "$",
         "Discovery disagrees with the HTTP connection",
         requestId,
       );
+    }
     connection.bindScope(confirmed);
   }
 
@@ -316,8 +328,9 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       );
       if (!res.ok) throw httpFailure(text, res);
       inbound = projectDecision(readRPCDocument(text, metadata.requestId), call);
-      if (msg.method === "runtime.describe" && inbound.id === msg.id && "result" in inbound)
+      if (msg.method === "runtime.describe" && inbound.id === msg.id && "result" in inbound) {
         confirmDiscovery(res, inbound.result, metadata.requestId);
+      }
     } catch (error) {
       endSpan(span, error);
       throw error;
@@ -353,8 +366,9 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
           closePromise &&
           !isExpectedAbort(cause, closeController.signal) &&
           (!signal || !isExpectedAbort(cause, signal))
-        )
+        ) {
           cleanupFailures.set(sending, cause);
+        }
         activeSends.delete(sending);
       },
     );
@@ -368,8 +382,9 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     // An admitted send can still hand off a response body to a drain.
     await Promise.allSettled(activeSends);
     await Promise.allSettled(activeDrains);
-    if (cleanupFailures.size)
+    if (cleanupFailures.size) {
       throw new AggregateError([...cleanupFailures.values()], "http transport cleanup failed");
+    }
   }
 
   function close(): Promise<void> {

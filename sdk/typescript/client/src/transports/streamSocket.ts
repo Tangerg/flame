@@ -38,7 +38,9 @@ function connect(url: string, closed: () => void): StreamSocket {
   };
 
   socket.addEventListener("open", () => {
-    for (const stream of streams.values()) stream.start();
+    for (const stream of streams.values()) {
+      stream.start();
+    }
   });
   socket.addEventListener("message", ({ data }: MessageEvent<string | ArrayBuffer>) => {
     if (typeof data !== "string") {
@@ -47,13 +49,18 @@ function connect(url: string, closed: () => void): StreamSocket {
     }
     const control = JSON.parse(data) as Received;
     const stream = streams.get(control.stream);
-    if (control.type === "response") stream?.respond(control);
-    else stream?.end();
+    if (control.type === "response") {
+      stream?.respond(control);
+    } else {
+      stream?.end();
+    }
   });
   socket.addEventListener("close", () => {
     closed();
     const error = new TypeError("The Runtime's stream socket closed");
-    for (const stream of streams.values()) stream.fail(error);
+    for (const stream of streams.values()) {
+      stream.fail(error);
+    }
   });
 
   return {

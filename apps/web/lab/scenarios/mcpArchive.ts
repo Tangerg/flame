@@ -127,7 +127,9 @@ function editedSlots(
   sameRecipient: boolean,
 ): Record<string, SecretState> | undefined {
   const slots: Record<string, SecretState> = {};
-  for (const [name, edit] of Object.entries(edits)) if (edit.op !== "clear") slots[name] = SECRET;
+  for (const [name, edit] of Object.entries(edits)) {
+    if (edit.op !== "clear") slots[name] = SECRET;
+  }
   for (const name of Object.keys(previous)) {
     if (name in edits) continue;
     if (!sameRecipient) refuse("secret_invalid", "A stored value belongs to another recipient.");
@@ -195,8 +197,9 @@ export class VisualMcp {
 
   create({ name, description = "", enabled, handshakeMs, connection }: MCPServerDraft): MCPServer {
     return this.#command(() => {
-      if (this.#servers.some((other) => other.name === name))
+      if (this.#servers.some((other) => other.name === name)) {
         return refuse("server_exists", "A server with that name is already configured.");
+      }
       const created = server(name, connected(connection), { description, enabled, handshakeMs });
       this.#servers = [...this.#servers, created];
       return this.#connect(created);
@@ -285,12 +288,13 @@ export class VisualMcp {
   #command<T>(run: (mishap: VisualMcpState | undefined) => T): T {
     const mishap = this.#state;
     if (mishap !== "many") this.#state = undefined;
-    if (mishap === "changed")
+    if (mishap === "changed") {
       this.#servers = this.#servers.map((other) => ({
         ...other,
         description: `${other.description} Edited elsewhere.`.trim(),
         version: this.#following(other),
       }));
+    }
     try {
       const value = run(mishap);
       if (mishap === "lost") throw new VisualLostReply(value);
@@ -336,8 +340,9 @@ export class VisualMcp {
 
   #exact({ server, version }: MCPServerTarget): MCPServer {
     const found = this.#find(server);
-    if (found.version !== version)
+    if (found.version !== version) {
       refuse("version_conflict", "The server changed since it was read.");
+    }
     return found;
   }
 

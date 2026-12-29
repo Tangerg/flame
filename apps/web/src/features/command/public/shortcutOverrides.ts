@@ -98,8 +98,11 @@ export const useShortcutOverrides = create<ShortcutOverridesState>()(
             }
           }
         }
-        if (edit.kind === "restore") delete next[commandId];
-        else next[commandId] = combo ?? null;
+        if (edit.kind === "restore") {
+          delete next[commandId];
+        } else {
+          next[commandId] = combo ?? null;
+        }
         set({ overrides: next });
       },
       resetAll: () => set({ overrides: {} }),

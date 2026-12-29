@@ -7,8 +7,9 @@ import {
 export function bindScheduleOperations(
   context: Parameters<typeof bindOperations>[0],
 ) {
-  if (!context.binding)
+  if (!context.binding) {
     throw new Error("Schedules requires its own callable contribution");
+  }
   const operations = bindOperations<MethodInputs, MethodOutputs>(
     context,
     CAPABILITY_JSON,

@@ -15,7 +15,9 @@ const fixture = fileURLToPath(
 const cleanups: Array<() => Promise<unknown>> = [];
 
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  for (const cleanup of cleanups.splice(0).reverse()) {
+    await cleanup();
+  }
   vi.unstubAllEnvs();
 });
 
@@ -167,15 +169,21 @@ it("a crashed backend cannot launch beside its surviving engine", async () => {
     owner.once("close", () => resolve()),
   );
   cleanups.push(async () => {
-    if (owner.exitCode === null && owner.signalCode === null)
+    if (owner.exitCode === null && owner.signalCode === null) {
       owner.kill("SIGKILL");
+    }
     await ownerClosed;
     let ownership: { pid: number | null };
     try {
       ownership = JSON.parse(await readFile(ownershipPath, "utf8"));
     } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ENOENT")
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
         return;
+      }
       throw error;
     }
     if (ownership.pid !== null) {
@@ -186,8 +194,9 @@ it("a crashed backend cannot launch beside its surviving engine", async () => {
           error instanceof Error &&
           "code" in error &&
           error.code === "ESRCH"
-        ))
+        )) {
           throw error;
+        }
       }
     }
   });

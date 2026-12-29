@@ -32,8 +32,9 @@ async function fixture(t) {
     LICENSE: "license fixture",
     "sources/worker.cxx": "source fixture",
   };
-  for (const [name, bytes] of Object.entries(files))
+  for (const [name, bytes] of Object.entries(files)) {
     await write(join(source, "package", name), bytes);
+  }
   await chmod(join(source, "package/bin/dsoffice"), 0o755);
   const manifest = JSON.stringify({
     files: Object.fromEntries(
@@ -78,8 +79,9 @@ test("stages the complete verified release offline and verifies reuse", async (t
   const { stageOffice, options, files } = await fixture(t);
   const executable = await stageOffice(options);
   const installation = dirname(dirname(executable));
-  for (const [name, content] of Object.entries(files))
+  for (const [name, content] of Object.entries(files)) {
     assert.equal(await readFile(join(installation, name), "utf8"), content);
+  }
   assert.equal(await stageOffice(options), executable);
   await writeFile(join(installation, "program/resources"), "corrupt resources");
   await assert.rejects(stageOffice(options), /installation checksum mismatch/);

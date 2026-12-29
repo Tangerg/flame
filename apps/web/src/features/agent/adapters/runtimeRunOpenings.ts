@@ -53,8 +53,9 @@ export class RuntimeRunOpenings {
   async publishedItems(view: SessionView, recovered: readonly AgentOpeningCommand[]) {
     const keys = new Set<string>();
     for (const { opening } of this.#unanswered.values()) {
-      if (opening.sessionId === view.info.card.session.id && opening.input)
+      if (opening.sessionId === view.info.card.session.id && opening.input) {
         keys.add(opening.idempotencyKey);
+      }
     }
     for (const command of recovered) {
       if (command.operation === "start") keys.add(command.idempotencyKey);
@@ -144,8 +145,9 @@ export class RuntimeRunOpenings {
   ) {
     const client = this.runtimeClient();
     const input = await stageInput(client, draft);
-    if (this.runtimeClient() !== client)
+    if (this.runtimeClient() !== client) {
       throw new Error("the Runtime was replaced while preparing the draft");
+    }
     return this.#open(
       target.sessionId,
       (signal) => client.runs.start({ target, input }, signal),

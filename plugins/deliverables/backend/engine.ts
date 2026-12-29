@@ -43,10 +43,11 @@ export class Engine {
   constructor(environment: NodeJS.ProcessEnv, privateData: string) {
     this.#configuration = configuration(environment);
     this.#data = privateData;
-    if (!absolute(privateData))
+    if (!absolute(privateData)) {
       this.#configuration.issues.push(
         "The plugin data directory must be an absolute canonical path.",
       );
+    }
   }
 
   catalog(): EngineCatalog {
@@ -116,35 +117,40 @@ export class Engine {
   ): Promise<T> {
     signal.throwIfAborted();
     this.#lifetime.signal.throwIfAborted();
-    if (this.#cleanupFailure)
+    if (this.#cleanupFailure) {
       throw refusal(
         "engine_closed",
         "rendering is unavailable after unconfirmed cleanup",
       );
-    if (this.#active)
+    }
+    if (this.#active) {
       throw refusal(
         "engine_busy",
         "A rendering operation is already active; no second operation was queued.",
       );
+    }
     if (
       !(bytes instanceof Uint8Array) ||
       !bytes.byteLength ||
       bytes.byteLength > LIMITS.fileBytes
-    )
+    ) {
       throw refusal(
         "engine_input_limit",
         "The native source bytes exceed the rendering input limit.",
       );
-    if (this.#configuration.issues.length)
+    }
+    if (this.#configuration.issues.length) {
       throw refusal(
         "engine_configuration",
         this.#configuration.issues.join(" "),
       );
-    if (process.platform !== "linux" && process.platform !== "darwin")
+    }
+    if (process.platform !== "linux" && process.platform !== "darwin") {
       throw refusal(
         "engine_unavailable",
         "Native rendering confinement is unsupported on this platform.",
       );
+    }
     const input = new Uint8Array(bytes);
     const deadline = new AbortController();
     const timer = setTimeout(
@@ -229,11 +235,12 @@ export class Engine {
   ): Promise<void> {
     const configuredRoots = this.#configuration.roots;
     const data = await realpath(this.#data);
-    if (data !== this.#data || !(await lstat(data)).isDirectory())
+    if (data !== this.#data || !(await lstat(data)).isDirectory()) {
       throw refusal(
         "engine_private_directory",
         "The plugin data directory must be canonical.",
       );
+    }
     for (const root of [...system, ...SYSTEM_FILES, ...configuredRoots]) {
       signal.throwIfAborted();
       const configured = configuredRoots.includes(root);
@@ -249,11 +256,12 @@ export class Engine {
         within(data, canonical) ||
         (configured &&
           (canonical !== root || !(await lstat(root)).isDirectory()))
-      )
+      ) {
         throw refusal(
           "engine_configuration",
           "An installation read root is noncanonical or overlaps private plugin data.",
         );
+      }
     }
   }
 
@@ -281,10 +289,12 @@ export class Engine {
         directory.output,
         directory.home,
         directory.temporary,
-      ])
+      ]) {
         await privateDirectory(child);
-      for (const child of ["cache", "config", "data"])
+      }
+      for (const child of ["cache", "config", "data"]) {
         await privateDirectory(join(directory.home, child));
+      }
       await privateDirectory(join(directory.home, "cache", "fontconfig"));
       return directory;
     } catch (cause) {

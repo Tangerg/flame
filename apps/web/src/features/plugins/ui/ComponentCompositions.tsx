@@ -65,8 +65,9 @@ const CAPTURED_SCOPE_CONTEXT: Partial<Record<ComponentScope, keyof CompositionCo
 
 function assertCapturedScope(scope: ComponentScope, context: CompositionContext): void {
   const key = CAPTURED_SCOPE_CONTEXT[scope];
-  if ((key && !context[key]) || (scope === "session" && !context.historyId))
+  if ((key && !context[key]) || (scope === "session" && !context.historyId)) {
     throw new Error(`The composed component requires captured ${scope} context.`);
+  }
 }
 
 function composedValue(value: unknown): ComponentValue {
@@ -75,8 +76,9 @@ function composedValue(value: unknown): ComponentValue {
     typeof value !== "object" ||
     !("component" in value) ||
     typeof value.component !== "string"
-  )
+  ) {
     throw new Error("The component point value must name a local component.");
+  }
   return { component: value.component, props: "props" in value ? value.props : undefined };
 }
 
@@ -131,19 +133,21 @@ export class ComponentCompositions {
       const entry = installation.release.components.find(
         (row) => row.id === value.component && row.placement === "export",
       );
-      if (!entry)
+      if (!entry) {
         throw new Error(
           `The composed component "${value.component}" is not exported by its bound release.`,
         );
+      }
       const reference: ComponentReference = {
         installationId: binding.source.installationId,
         release: binding.source.release,
         componentId: entry.id,
       };
-      if (ancestry.some((parent) => identity(parent) === identity(reference)))
+      if (ancestry.some((parent) => identity(parent) === identity(reference))) {
         throw new Error(
           `Component composition cycle: ${[...ancestry, reference].map(identity).join(" -> ")}`,
         );
+      }
       assertCapturedScope(entry.scope, context);
       return {
         ...this.modules.component(this.moduleScope, this.process, installation, entry),
@@ -232,7 +236,9 @@ class CompositionInstance {
 
   private publish(snapshot: CompositionSnapshot) {
     this.snapshot = snapshot;
-    for (const listener of this.listeners) listener();
+    for (const listener of this.listeners) {
+      listener();
+    }
   }
 
   private retireRendering(): Promise<void> {
@@ -386,8 +392,9 @@ function InstalledComposition({
     .find((row) => row.id === component.installationId && row.selected.digest === component.release)
     ?.release.points.find((point) => point.id === composition.pointId);
   if (!descriptor) throw new Error("The composing component's point is unavailable.");
-  if (descriptor.ordering === "explicitList" && composition.order === undefined)
+  if (descriptor.ordering === "explicitList" && composition.order === undefined) {
     throw new Error("An explicit composition requires a choice or order.");
+  }
   if (result.status === "loading") return <ComponentLoading />;
   const render = (entry: ResolvedComponent, children?: ReactNode) => (
     <RenderingComponent
@@ -414,19 +421,22 @@ function InstalledComposition({
       {children}
     </RenderingComponent>
   );
-  if (descriptor.composition === "decoration")
+  if (descriptor.composition === "decoration") {
     return result.entries.reduceRight<ReactNode>(
       (children, entry) => render(entry, children),
       composition.children,
     );
-  if (descriptor.composition === "selection")
+  }
+  if (descriptor.composition === "selection") {
     return result.entries.length ? render(result.entries[0]!) : composition.children;
-  if (descriptor.composition === "collection")
+  }
+  if (descriptor.composition === "collection") {
     return (
       <>
         {composition.children}
         {result.entries.map((entry) => render(entry))}
       </>
     );
+  }
   throw new Error("The component point has an unsupported composition rule.");
 }

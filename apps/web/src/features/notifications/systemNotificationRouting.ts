@@ -14,8 +14,9 @@ export function startSystemNotificationRouting(
       console.error("[notify] reveal window failed:", error),
     );
     void agent.openExistingAgentSession(sessionId, lifetime.signal).catch((error: unknown) => {
-      if (!lifetime.signal.aborted)
+      if (!lifetime.signal.aborted) {
         console.error("[notify] open notification Session failed", error);
+      }
     });
   });
   void notifier

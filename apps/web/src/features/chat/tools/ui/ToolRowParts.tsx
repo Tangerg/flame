@@ -53,8 +53,9 @@ export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
 function rowMaterial(t: Translate, tool: ToolCall, detail: ToolDetail | undefined) {
   if (tool.command) return { label: t("toolAction.copyCommand"), material: tool.command };
   if (detail?.kind === "path") return { label: t("toolAction.copyPath"), material: detail.value };
-  if (builtinToolName(tool) === undefined && hasToolArguments(tool))
+  if (builtinToolName(tool) === undefined && hasToolArguments(tool)) {
     return { label: t("toolAction.copyArguments"), material: tool.args };
+  }
   return undefined;
 }
 
@@ -111,7 +112,7 @@ export function useToolRowActions(
       </Tooltip>,
     );
   }
-  if (copy)
+  if (copy) {
     actions.push(
       <CopyButton
         key="copy"
@@ -121,5 +122,6 @@ export function useToolRowActions(
         className={stylex.props(actionVisibility.shown).className}
       />,
     );
+  }
   return { actions, feedback };
 }

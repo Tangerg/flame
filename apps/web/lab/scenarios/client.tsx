@@ -92,12 +92,20 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
       usesHostCredential: () => configuration.usesHostCredential(),
       reset: () => {
         const changed = configuration.reset();
-        if (changed) for (const listener of replacements) listener();
+        if (changed) {
+          for (const listener of replacements) {
+            listener();
+          }
+        }
         return changed;
       },
       replace: (next) => {
         const changed = configuration.replace(next);
-        if (changed) for (const listener of replacements) listener();
+        if (changed) {
+          for (const listener of replacements) {
+            listener();
+          }
+        }
         return changed;
       },
     }),

@@ -54,8 +54,9 @@ export function useSessionFork() {
           const titles = new Map<string, string>();
           for (const session of knownAgentSessions()) {
             const id = session.workspace.id;
-            if (id && session.title && !titles.has(id) && !isSessionHidden(session, hidden))
+            if (id && session.title && !titles.has(id) && !isSessionHidden(session, hidden)) {
               titles.set(id, session.title);
+            }
           }
           return trees.map((tree) => ({ ...tree, title: titles.get(tree.workspaceId) }));
         });

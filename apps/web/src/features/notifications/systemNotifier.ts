@@ -61,7 +61,9 @@ export function createSystemNotifier(centre: NotificationCentre) {
       if (disposed) return;
       disposed = true;
       pending = undefined;
-      for (const stop of subscriptions) stop();
+      for (const stop of subscriptions) {
+        stop();
+      }
       subscriptions.clear();
     },
   };

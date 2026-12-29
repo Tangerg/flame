@@ -58,7 +58,7 @@ export function MemoryList({
   filters: Filters;
 }) {
   const { t } = row;
-  if (!shown.length)
+  if (!shown.length) {
     return (
       <EmptyState
         icon={Bookmark}
@@ -73,6 +73,7 @@ export function MemoryList({
         }
       />
     );
+  }
   const pending = shown.some(({ status }) => status === "pending");
   return (["pending", "active"] as const).map((status) => {
     const group = shown.filter((item) => item.status === status);

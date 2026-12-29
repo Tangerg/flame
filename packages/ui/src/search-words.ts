@@ -6,8 +6,9 @@ export function searchWithWordSegmentation<Result>(
   find: (terms: readonly string[]) => Result[],
 ): Result[] {
   const results = find(terms);
-  if (results.length || !terms.some((term) => COMPACT_WORD_SCRIPT.test(term)))
+  if (results.length || !terms.some((term) => COMPACT_WORD_SCRIPT.test(term))) {
     return results;
+  }
 
   const segmenter = new Intl.Segmenter(
     globalThis.document?.documentElement.lang || undefined,
@@ -53,13 +54,16 @@ export function rankedMatches<Item extends Searchable>(
       names.some(
         (name) => name.length === phrase.length && startsWith(name, phrase),
       )
-    )
+    ) {
       return 0;
+    }
     if (names.some((name) => begins(name, phrase))) return 1;
-    if (terms.length > 1 && names.some((name) => contains(name, phrase)))
+    if (terms.length > 1 && names.some((name) => contains(name, phrase))) {
       return 2;
-    if (sought.every((term) => names.some((name) => begins(name, term))))
+    }
+    if (sought.every((term) => names.some((name) => begins(name, term)))) {
       return 3;
+    }
     return sought.every((term) => names.some((name) => contains(name, term)))
       ? 4
       : undefined;

@@ -65,8 +65,9 @@ export class PendingPluginCommands {
 
   /** Forgets the last answer once it has been read. */
   dismiss = (): void => {
-    if (!this.signal.aborted && this.#snapshot?.observation?.type !== "checking")
+    if (!this.signal.aborted && this.#snapshot?.observation?.type !== "checking") {
       this.#publish(this.#read());
+    }
   };
 
   async observe(key: string, action: "recover" | "retire"): Promise<void> {
@@ -137,6 +138,8 @@ export class PendingPluginCommands {
           : read,
       observation,
     };
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }

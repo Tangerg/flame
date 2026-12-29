@@ -35,8 +35,9 @@ export function useWorkIndex(): WorkIndex {
 
   const content = useMemo(() => {
     const pendingReviews = new Map<string, number>();
-    for (const { sessionId } of reviews)
+    for (const { sessionId } of reviews) {
       pendingReviews.set(sessionId, (pendingReviews.get(sessionId) ?? 0) + 1);
+    }
     return buildWorkIndex({
       folders: folders.data,
       projects: projects.data,

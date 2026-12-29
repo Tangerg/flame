@@ -137,8 +137,11 @@ function usePageFocus(panelRef: RefObject<HTMLElement | null>, runId: string | n
     const panel = panelRef.current;
     if (!panel || !panelOwnsFocus(panel, inspection)) return;
     const row = fromRun && subagentOpener(panel, fromRun);
-    if (row) row.focus();
-    else panel.focus({ preventScroll: true });
+    if (row) {
+      row.focus();
+    } else {
+      panel.focus({ preventScroll: true });
+    }
   }, [panelRef, runId, inspection, visible]);
 }
 
@@ -176,8 +179,9 @@ export function SubagentsPanel() {
       label={t("subagents.title")}
       edgeToEdge
       onFocus={({ target, currentTarget }) => {
-        if (target === currentTarget)
+        if (target === currentTarget) {
           currentTarget.querySelector<HTMLElement>(PAGE)?.focus({ preventScroll: true });
+        }
       }}
       controls={
         selectedId ? (
@@ -341,8 +345,9 @@ function SubagentPage({
     const settle = (shown: boolean) => {
       if (attempt.signal.aborted) return;
       setReveal((current) => (current === wanted ? null : current));
-      if (!shown && wanted.kind === "request")
+      if (!shown && wanted.kind === "request") {
         notices.notify("info", t("taskOverview.requestUnavailable"));
+      }
     };
     const shown =
       wanted.kind === "request"

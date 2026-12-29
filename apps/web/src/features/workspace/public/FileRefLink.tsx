@@ -49,8 +49,9 @@ export function FileRefLink({
           selection &&
           !selection.isCollapsed &&
           selection.containsNode(event.currentTarget, true)
-        )
+        ) {
           return;
+        }
         openWorkspaceFile(
           workspaceAccess,
           path,

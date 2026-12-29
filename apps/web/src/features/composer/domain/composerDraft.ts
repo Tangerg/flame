@@ -47,8 +47,9 @@ function placeText(
   );
   const next: ComposerAttachment[] = [];
   for (const slot of order) {
-    if (typeof slot !== "string") next.push(slot);
-    else {
+    if (typeof slot !== "string") {
+      next.push(slot);
+    } else {
       const part = others.get(slot);
       if (part) next.push(part);
       others.delete(slot);
@@ -141,15 +142,19 @@ export class ComposerDraft {
       const side = editor ? after : before;
       switch (part.kind) {
         case "text":
-          if (editor) after.push(textAttachment(part.text, newId()));
-          else editor = DraftContent.fromText(part.text);
+          if (editor) {
+            after.push(textAttachment(part.text, newId()));
+          } else {
+            editor = DraftContent.fromText(part.text);
+          }
           break;
         case "reference":
           side.push({ kind: "reference", label: part.label, text: part.text, id: newId() });
           break;
         case "attachment":
-          if (checkpointMedia && part.data === undefined)
+          if (checkpointMedia && part.data === undefined) {
             throw new Error("recovered attachment data is missing");
+          }
           side.push({ ...part, id: newId(), revision: checkpointMedia ? newId() : undefined });
           break;
         case "image":
@@ -247,23 +252,26 @@ export class ComposerDraft {
   prependRecoveredInput(original: ComposerDraft, newId: () => string): ComposerDraft {
     if (this.isEmpty) return original;
     if (original.isEmpty) return this;
-    if (original.content.isEmpty)
+    if (original.content.isEmpty) {
       return new ComposerDraft(
         this.content,
         [...original.attachments, ...this.beforeEditor],
         this.afterEditor,
       );
-    if (this.content.isEmpty)
+    }
+    if (this.content.isEmpty) {
       return new ComposerDraft(original.content, original.beforeEditor, [
         ...original.afterEditor,
         ...this.attachments,
       ]);
-    if (!original.afterEditor.length && !this.beforeEditor.length)
+    }
+    if (!original.afterEditor.length && !this.beforeEditor.length) {
       return new ComposerDraft(
         this.content.prepend(original.content),
         original.beforeEditor,
         this.afterEditor,
       );
+    }
     const before = [
       ...original.beforeEditor,
       textAttachment(original.value, newId()),
@@ -344,8 +352,9 @@ export class ComposerDraft {
           part.label === reference.label &&
           part.text === reference.text,
       )
-    )
+    ) {
       return this;
+    }
     return this.append([{ ...reference, kind: "reference" }]);
   }
 
@@ -356,8 +365,9 @@ export class ComposerDraft {
     if (
       current.kind !== "reference" ||
       (current.label === reference.label && current.text === reference.text)
-    )
+    ) {
       return this;
+    }
     return this.replaceAttachment(current, { ...reference, kind: "reference" });
   }
 

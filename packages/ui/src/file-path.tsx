@@ -129,11 +129,13 @@ function InspectablePath({ path, ref, className }: FilePathProps) {
 
 export function FilePath(props: FilePathProps) {
   const { path, variant, ref } = props;
-  if (variant === "wrap" || variant === "code")
+  if (variant === "wrap" || variant === "code") {
     return <WrappedPath {...props} />;
+  }
   const className = clsx(stylex.props(styles.root).className, props.className);
-  if (variant === "inspect")
+  if (variant === "inspect") {
     return <InspectablePath path={path} ref={ref} className={className} />;
+  }
   return (
     <span dir="ltr" ref={ref} className={className}>
       <CompactPath path={path} />

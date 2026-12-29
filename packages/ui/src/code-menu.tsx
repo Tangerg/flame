@@ -92,8 +92,9 @@ function LinePicker({
             onKeyDown={(event) => {
               if (event.key !== "Enter") return;
               event.preventDefault();
-              if (!isImeKey(event.nativeEvent))
+              if (!isImeKey(event.nativeEvent)) {
                 event.currentTarget.form?.requestSubmit();
+              }
             }}
             aria-invalid={(value !== "" && !valid) || undefined}
           />

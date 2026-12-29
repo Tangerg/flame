@@ -38,8 +38,9 @@ export function createPanels(useShellLayoutStore: ShellLayoutStore) {
       save: useShellLayoutStore((state) => state.saveDockLayout),
     }),
     toggleSidebar: () => {
-      if (compactSidebarMatches()) setCompactSidebarOpen(!useCompactDrawer.getState().open);
-      else {
+      if (compactSidebarMatches()) {
+        setCompactSidebarOpen(!useCompactDrawer.getState().open);
+      } else {
         const layout = useShellLayoutStore.getState();
         layout.setSidebarOpen(layout.sidebarCollapsed);
       }

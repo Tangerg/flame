@@ -25,8 +25,9 @@ function isQuoteKind(value: string): value is QuoteKind {
  */
 export function quoteSourceProps(source: QuoteSource): Record<string, string> {
   if (source.kind !== "file") return { [SOURCE]: source.kind };
-  if (!source.path)
+  if (!source.path) {
     throw new Error("quote source: a file reader requires its path");
+  }
   return { [SOURCE]: source.kind, [PATH]: source.path };
 }
 
@@ -64,8 +65,9 @@ export function quotedReaderOf(node: Node): QuotedReader | null {
   const host = closestQuoteMarker(node, SOURCE);
   if (!host) return null;
   const kind = host.getAttribute(SOURCE)!;
-  if (!isQuoteKind(kind))
+  if (!isQuoteKind(kind)) {
     throw new Error(`quote source: unknown reader kind ${kind}`);
+  }
   if (kind !== "file") return { host, source: { kind } };
   const path = host.getAttribute(PATH);
   if (!path) throw new Error("quote source: a file reader requires its path");

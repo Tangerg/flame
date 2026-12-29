@@ -42,16 +42,18 @@ function request(value: unknown): {
     Array.isArray(value) ||
     Object.keys(value).sort().join(",") !==
       "callId,method,sessionId,token,turnId"
-  )
+  ) {
     throw new Error("computer: invalid native lifecycle message");
+  }
   const record = value as Record<string, unknown>;
   if (
     !["admit", "ended", "failed"].includes(String(record.method)) ||
     [record.token, record.sessionId, record.turnId, record.callId].some(
       (part) => typeof part !== "string" || !part || part.length > 1024,
     )
-  )
+  ) {
     throw new Error("computer: invalid native lifecycle identity");
+  }
   return {
     token: record.token as string,
     method: record.method as "admit" | "ended" | "failed",
@@ -88,25 +90,28 @@ export class NativeLifecycle {
       Object.values(config).some(
         (path) => !isAbsolute(path) || path.includes("\0"),
       )
-    )
+    ) {
       throw new Error(
         "computer: native lifecycle requires selected absolute resources",
       );
+    }
     this.#config = { ...config };
     this.#ownership = ownership;
     this.#environment = { ...environment };
   }
 
   async start(): Promise<Record<string, string>> {
-    if (this.#server || this.#closing)
+    if (this.#server || this.#closing) {
       throw new Error("computer: native lifecycle cannot restart");
+    }
     this.#directory = await mkdtemp(
       join(process.platform === "darwin" ? "/tmp" : tmpdir(), "flame-cua-"),
     );
     await chmod(this.#directory, 0o700);
     const path = join(this.#directory, "native.sock");
-    if (Buffer.byteLength(path) > 103)
+    if (Buffer.byteLength(path) > 103) {
       throw new Error("computer: native lifecycle socket path is too long");
+    }
     const server = createServer((socket) => this.#accept(socket));
     this.#server = server;
     await new Promise<void>((resolve, reject) => {
@@ -139,10 +144,11 @@ export class NativeLifecycle {
   }
 
   begin(turn: NativeTurn): void {
-    if (!this.#server || this.#closing || this.#active)
+    if (!this.#server || this.#closing || this.#active) {
       throw new Error(
         "computer: native lifecycle has no exclusive active turn",
       );
+    }
     const completed = Promise.withResolvers<void>();
     void completed.promise.catch(() => {});
     this.#active = {
@@ -165,12 +171,13 @@ export class NativeLifecycle {
     const active = this.#active;
     if (active) {
       active.phase = "cleanup";
-      if (!active.acknowledged)
+      if (!active.acknowledged) {
         active.completed.reject(
           new Error(
             "computer: native worker exited before cleanup acknowledgement",
           ),
         );
+      }
     }
   }
 
@@ -204,8 +211,9 @@ export class NativeLifecycle {
 
   #current(turn: NativeTurn): ActiveNativeTurn {
     const active = this.#active;
-    if (!active || !sameNativeTurn(active.turn, turn))
+    if (!active || !sameNativeTurn(active.turn, turn)) {
       throw new Error("computer: native lifecycle target is not current");
+    }
     return active;
   }
 
@@ -234,10 +242,11 @@ export class NativeLifecycle {
             bytes.subarray(0, newline),
           );
           const message = request(JSON.parse(decoded));
-          if (message.token !== this.#token || this.#closing)
+          if (message.token !== this.#token || this.#closing) {
             throw new Error(
               "computer: native lifecycle caller is not admitted",
             );
+          }
           await this.#route(message.method, message.turn);
           socket.end('{"accepted":true}\n');
         })
@@ -256,16 +265,19 @@ export class NativeLifecycle {
   ): Promise<void> {
     const active = this.#current(turn);
     if (method === "admit") {
-      if (active.phase !== "execution")
+      if (active.phase !== "execution") {
         throw new Error("computer: native turn no longer accepts input");
+      }
       active.admitted ??= this.#ownership.admitNative(turn);
       await active.admitted;
-      if (active.phase !== "execution" || this.#closing)
+      if (active.phase !== "execution" || this.#closing) {
         throw new Error("computer: native turn ended during admission");
+      }
       return;
     }
-    if (active.phase !== "cleanup" || !active.admitted)
+    if (active.phase !== "cleanup" || !active.admitted) {
       throw new Error("computer: native cleanup has no admitted turn");
+    }
     await active.admitted;
     if (method === "failed") {
       active.completed.reject(
@@ -330,9 +342,11 @@ export class NativeLifecycle {
         clearTimeout(timer);
         clearTimeout(abandon);
         this.#helpers.delete(child);
-        if (code === 0 && !expired) resolve();
-        else
+        if (code === 0 && !expired) {
+          resolve();
+        } else {
           reject(new Error("computer: native cleanup helper did not complete"));
+        }
       });
     });
     return active.helper;
@@ -347,28 +361,35 @@ export class NativeLifecycle {
           new Error("computer: native lifecycle was closed"),
         );
       }
-      for (const socket of this.#sockets) socket.destroy();
+      for (const socket of this.#sockets) {
+        socket.destroy();
+      }
       await Promise.allSettled(this.#requests);
       let failure: unknown;
       try {
         if (active?.admitted) {
           await active.admitted;
           await this.#runHelper(active);
-          if (!active.acknowledged)
+          if (!active.acknowledged) {
             throw new Error(
               "computer: native cleanup is unconfirmed; original IPC acknowledgement is missing",
             );
+          }
         }
       } catch (cause) {
         failure = cause;
       }
-      for (const child of this.#helpers) child.kill("SIGKILL");
-      if (this.#server)
+      for (const child of this.#helpers) {
+        child.kill("SIGKILL");
+      }
+      if (this.#server) {
         await new Promise<void>((resolve) =>
           this.#server!.close(() => resolve()),
         );
-      if (this.#directory)
+      }
+      if (this.#directory) {
         await rm(this.#directory, { recursive: true, force: true });
+      }
       if (failure) throw failure;
     });
     return this.#closing;

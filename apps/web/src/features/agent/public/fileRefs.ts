@@ -218,8 +218,9 @@ export function parseWorkspaceFileHref(href: string): FileRef | null {
     if (error instanceof URIError) return null;
     throw error;
   }
-  if (segments.some((segment) => segment === ".." || INVALID_FILE_HREF_SEGMENT.test(segment)))
+  if (segments.some((segment) => segment === ".." || INVALID_FILE_HREF_SEGMENT.test(segment))) {
     return null;
+  }
 
   const pathname = segments.join("/");
   const path = pathname.startsWith("./") ? pathname.slice(2) : pathname;

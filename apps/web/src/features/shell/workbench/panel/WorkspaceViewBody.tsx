@@ -191,8 +191,9 @@ export function WorkspaceViewBody({
   const visible = useContentVisible();
   const store = useRuntimeProcess()?.storeNamespace;
   useLayoutEffect(() => {
-    if (visible && store && element.current)
+    if (visible && store && element.current) {
       restoreWorkspaceViewFocus(element.current, viewId, store);
+    }
   }, [visible, store, viewId]);
   useFieldVisibility(element);
   const scrollRef = visible && presentation !== "dock" ? scroll.ref : undefined;

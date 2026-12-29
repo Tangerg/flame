@@ -131,7 +131,9 @@ export function composeAgent(
     dispose() {
       if (disposed) return;
       disposed = true;
-      for (const stop of leave.splice(0).reverse()) stop();
+      for (const stop of leave.splice(0).reverse()) {
+        stop();
+      }
       answers.retire();
       sharedMaterial.dispose();
       commands.dispose();

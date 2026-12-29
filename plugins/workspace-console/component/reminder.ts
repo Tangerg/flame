@@ -38,8 +38,9 @@ export function useCompletionReminder(
     try {
       const permission = await context.notifications.requestAuthorization();
       if (attempt.signal.aborted) return;
-      if (permission === "granted") setArmed(true);
-      else {
+      if (permission === "granted") {
+        setArmed(true);
+      } else {
         cancel();
         onFeedback(t("noNotify"));
       }
@@ -69,8 +70,9 @@ export function useCompletionReminder(
         if (!sent && !context.signal.aborted) onFeedback(t("noNotify"));
       })
       .catch((error) => {
-        if (!context.signal.aborted)
+        if (!context.signal.aborted) {
           onFeedback(failureText(error, t, t("noNotify")));
+        }
       });
   }
   return { isArmed, isAsking, toggle, remind };

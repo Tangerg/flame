@@ -60,8 +60,9 @@ export function useFileDrop({
           !current() ||
           !observed ||
           location.current.dropTargets[0]?.element !== element
-        )
+        ) {
           return;
+        }
         deliver(getFiles({ source }));
       },
     });
@@ -74,8 +75,9 @@ export function useFileDrop({
         event.target instanceof Node &&
         element.contains(event.target) &&
         event.dataTransfer?.types.includes("Files")
-      )
+      ) {
         event.dataTransfer.dropEffect = "copy";
+      }
     };
     view?.addEventListener("dragenter", preserveFileDrop);
     view?.addEventListener("dragover", preserveFileDrop);

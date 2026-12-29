@@ -63,8 +63,9 @@ export function LatestButton({
   const visible = reader?.atEnd === false;
   const list = reader?.list;
   useLayoutEffect(() => {
-    if (!visible && button.current)
+    if (!visible && button.current) {
       handoffFocus(button.current, readingViewport(list));
+    }
   }, [visible, list]);
 
   return (
@@ -88,16 +89,18 @@ export function LatestButton({
               !action &&
               event.button === 0 &&
               preserveFocus?.(event.currentTarget)
-            )
+            ) {
               event.preventDefault();
+            }
           }}
           onClick={({ currentTarget }) => {
             if (!visible || !list) return;
             if (action) return action.open(currentTarget);
             const viewport = readingViewport(list);
             if (!viewport) return;
-            if (!preserveFocus?.(currentTarget))
+            if (!preserveFocus?.(currentTarget)) {
               viewport.focus({ preventScroll: true });
+            }
             const { data, distanceFromEnd, scrollLength, sizeAtIndex } =
               list.getState();
             const animated =

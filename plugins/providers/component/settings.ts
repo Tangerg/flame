@@ -114,7 +114,9 @@ export class ProviderSettings {
     source.signal.addEventListener(
       "abort",
       () => {
-        for (const read of this.#reads.values()) read.abort();
+        for (const read of this.#reads.values()) {
+          read.abort();
+        }
         this.#reads.clear();
         this.#update(initial());
       },
@@ -148,8 +150,9 @@ export class ProviderSettings {
       },
       { topics: [{ name: "models" }] },
       (signal) => {
-        for (const key of ["providers", "models", ...ROLES] as const)
+        for (const key of ["providers", "models", ...ROLES] as const) {
           this.read(context, key, signal);
+        }
       },
       (error) => this.#update({ unwatched: error }),
     );
@@ -160,8 +163,13 @@ export class ProviderSettings {
     key: K,
     parent = context.signal,
   ) {
-    if (this.#source.signal.aborted || context.signal.aborted || parent.aborted)
+    if (
+      this.#source.signal.aborted ||
+      context.signal.aborted ||
+      parent.aborted
+    ) {
       return;
+    }
     this.#assert(context);
     this.#reads.get(key)?.abort();
     const controller = new AbortController();
@@ -195,8 +203,9 @@ export class ProviderSettings {
     return (
       !request ||
       this.#change(context, request, (context, provider) => {
-        if (provider.enabled && provider.configured)
+        if (provider.enabled && provider.configured) {
           void this.test(context, provider);
+        }
       })
     );
   }
@@ -255,8 +264,9 @@ export class ProviderSettings {
 
   /** Why a command was refused no longer matters once its reader moves on. */
   dismissRefusal(resource: string) {
-    if (this.#snapshot.commands.get(resource)?.phase === "refused")
+    if (this.#snapshot.commands.get(resource)?.phase === "refused") {
       this.#command(resource);
+    }
   }
 
   #change(
@@ -341,8 +351,9 @@ export class ProviderSettings {
       context.component.installationId !== component.installationId ||
       context.component.release !== component.release ||
       context.component.componentId !== component.componentId
-    )
+    ) {
       throw new Error("provider settings belong to another installed source");
+    }
   }
 
   #read<K extends keyof Values>(key: K): Read<Values[K]> {
@@ -356,14 +367,19 @@ export class ProviderSettings {
 
   #command(resource: string, value?: Command) {
     const commands = new Map(this.#snapshot.commands);
-    if (value) commands.set(resource, value);
-    else commands.delete(resource);
+    if (value) {
+      commands.set(resource, value);
+    } else {
+      commands.delete(resource);
+    }
     this.#update({ commands });
   }
 
   #update(change: Partial<Snapshot>) {
     this.#snapshot = { ...this.#snapshot, ...change };
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }
 

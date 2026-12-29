@@ -54,8 +54,9 @@ export function usePublication(
       },
       refused(error) {
         if (refusalCode(error) === "conflict") moved();
-        if (isErrorType(error, "outcome_unknown"))
+        if (isErrorType(error, "outcome_unknown")) {
           keep((value) => value && { ...value, unconfirmed: true });
+        }
       },
     },
   );
@@ -78,8 +79,9 @@ export function usePublication(
     current,
     unconfirmed,
     edit(text: string, commit: string) {
-      if (!text && isErrorType(command.error, "outcome_unknown"))
+      if (!text && isErrorType(command.error, "outcome_unknown")) {
         command.leave();
+      }
       keep(
         text
           ? { text, commit, unconfirmed: unconfirmed || undefined }
@@ -95,8 +97,9 @@ export function usePublication(
         draft?.commit !== current ||
         !draft.text.trim() ||
         command.busy
-      )
+      ) {
         return;
+      }
       const { repository, number } = reference;
       setAddress(undefined);
       void command.send(

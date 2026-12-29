@@ -61,8 +61,9 @@ export function formatTaskHandoff(
     t("taskOverview.handoff.copiedAt", { time: formatTime(copiedAt) }),
   ];
   if (cached) lines.push(t("taskOverview.handoff.cached"));
-  if (session.workspace.path)
+  if (session.workspace.path) {
     lines.push(`${t("session.environment.directory")} · ${session.workspace.path}`);
+  }
 
   const section = (title: string, items: readonly string[]) => {
     if (items.length) lines.push("", title, ...items.map((item) => `- ${singleLine(item)}`));
@@ -125,10 +126,11 @@ export function formatTaskHandoff(
   );
   if (answer?.kind === "text") {
     lines.push(`${t("taskOverview.handoff.reply")} · ${excerpt(answer.text)}`);
-    if (answer.itemId)
+    if (answer.itemId) {
       lines.push(
         `<${transcriptSourceHref({ kind: "message", sessionId: session.id, itemId: answer.itemId })}>`,
       );
+    }
   }
 
   const tools = new Set<string>();
@@ -137,7 +139,9 @@ export function formatTaskHandoff(
     for (const tool of Object.values(facts.toolCalls)) {
       if (tools.has(tool.id) || tool.status !== "ok") continue;
       tools.add(tool.id);
-      for (const { path } of changedFiles(tool, session.workspace.path)) files.set(path, tool);
+      for (const { path } of changedFiles(tool, session.workspace.path)) {
+        files.set(path, tool);
+      }
     }
   }
   const toolSource = (tool: ToolCall) =>

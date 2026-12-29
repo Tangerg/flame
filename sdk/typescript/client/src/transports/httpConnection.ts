@@ -38,8 +38,9 @@ export interface HttpConnection {
 function requireExactHeaderValues(headers: Record<string, string>): void {
   // Fetch's byte strings cannot retain the UTF-8 identity Runtime reads from non-ASCII text.
   for (const value of Object.values(headers)) {
-    if (!/^[\t\x20-\x7e]+$/u.test(value) || value.trim() !== value)
+    if (!/^[\t\x20-\x7e]+$/u.test(value) || value.trim() !== value) {
       throw new TypeError("HTTP request headers must contain exact ASCII field values");
+    }
   }
 }
 
@@ -49,8 +50,9 @@ export function createHttpConnection(config: HttpConnectionConfig): HttpConnecti
   const documentLimit = responseDocumentLimit(config.maximumResponseBytes);
   const baseUrl = requireRuntimeEndpoint(config.baseUrl);
   const acceptsBearer = endpointAcceptsBearer(baseUrl);
-  if ((localToken || config.browser) && !acceptsBearer)
+  if ((localToken || config.browser) && !acceptsBearer) {
     throw new TypeError("Bearer credentials require HTTPS outside loopback");
+  }
   if (localToken) requireExactHeaderValues({ [HTTP_HEADERS.authorization]: localToken });
   const browser = config.browser && Object.freeze({ ...config.browser });
   if (
@@ -58,10 +60,11 @@ export function createHttpConnection(config: HttpConnectionConfig): HttpConnecti
     (!browser.credential ||
       !browser.use ||
       browser.use.startsWith("plan.") !== Boolean(expectedScope))
-  )
+  ) {
     throw new TypeError(
       "Module plans require their host scope. A delegated use must negotiate its own scope",
     );
+  }
   const fetchImpl = config.fetch ?? globalThis.fetch.bind(globalThis);
   let confirmedScope: string | undefined;
   const currentScope = () => confirmedScope ?? expectedScope;
@@ -79,20 +82,22 @@ export function createHttpConnection(config: HttpConnectionConfig): HttpConnecti
     },
     bindScope(negotiated) {
       const expected = currentScope();
-      if (negotiated !== undefined && expected !== undefined && negotiated !== expected)
+      if (negotiated !== undefined && expected !== undefined && negotiated !== expected) {
         throw new TypeError("Connection belongs to a different runtime scope");
+      }
       confirmedScope ??= negotiated;
     },
     async checkRevision(signal) {
       const { product, revision } = await info.info(signal);
       if (product !== "flame") throw protocolViolation("Runtime info", "product", "must be flame");
-      if (revision !== PROTOCOL_VERSION)
+      if (revision !== PROTOCOL_VERSION) {
         throw new RpcError({
           code: "revision_mismatch",
           message: "The endpoint does not support this build's protocol revision",
           recovery: PROBLEM_RECOVERY.revision_mismatch,
           recorded: false,
         });
+      }
     },
     headers(own) {
       const headers: Record<string, string> = { ...own };

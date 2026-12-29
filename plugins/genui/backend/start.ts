@@ -77,11 +77,12 @@ backend.onSetup(({ runtime }, handlers) => {
       inputSchema: z.toJSONSchema(request) as { type: "object" },
     },
     async (context, input) => {
-      if (!runtime)
+      if (!runtime) {
         throw new Refusal(
           "runtime_unavailable",
           "Plugin actions are unavailable.",
         );
+      }
       const { installation_id, contribution, method, target, query, offset } =
         request.parse(input);
       if (

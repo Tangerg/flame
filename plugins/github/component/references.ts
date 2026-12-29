@@ -13,8 +13,9 @@ const ADDRESS =
 export function parseReference(text: string): Reference | undefined {
   const match = NAME.exec(text) ?? ADDRESS.exec(text);
   const number = Number(match?.[2]);
-  if (match && Number.isSafeInteger(number))
+  if (match && Number.isSafeInteger(number)) {
     return { repository: match[1]!, number, revision: match[3] };
+  }
 }
 
 export const referenceText = ({ repository, number, revision }: Reference) =>

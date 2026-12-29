@@ -29,8 +29,11 @@ export function useSessionAttempts() {
     update(id: string, attempt?: Attempt) {
       setAttempts((previous) => {
         const next = new Map(previous);
-        if (attempt) next.set(id, attempt);
-        else next.delete(id);
+        if (attempt) {
+          next.set(id, attempt);
+        } else {
+          next.delete(id);
+        }
         return next;
       });
     },
@@ -109,18 +112,20 @@ export function WorktreeSession({
     } catch (error) {
       problem = { state: "failed", observed: worktree, error };
     } finally {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         attempts.update(
           workspaceId,
           problem && { pending: false, issue: problem },
         );
+      }
     }
   };
 
-  if (issue?.state === "unknown")
+  if (issue?.state === "unknown") {
     return (
       <ResultCheck t={t} error={issue.error} check={open} checking={pending} />
     );
+  }
 
   if (
     sessionIssue ||

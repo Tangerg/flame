@@ -34,8 +34,9 @@ export interface BodyBlock {
 
 export function documentBody(document: XmlDocument): XmlNode {
   const body = document.root.children.find((node) => isWord(node, "body"));
-  if (!body || body.selfClosing)
+  if (!body || body.selfClosing) {
     throw new Error("document has no editable body");
+  }
   return body;
 }
 
@@ -69,8 +70,9 @@ function switchedOn(properties: XmlNode | undefined, local: string): boolean {
 function paragraphRuns(paragraph: XmlNode, index: Map<XmlNode, number>) {
   const runs: ParagraphView["runs"] = [];
   const visit = (node: XmlNode, run: XmlNode | undefined) => {
-    if (isWord(node, "txbxContent") || node.local === "AlternateContent")
+    if (isWord(node, "txbxContent") || node.local === "AlternateContent") {
       return;
+    }
     if (isWord(node, "t")) {
       const properties = run?.children.find((child) => isWord(child, "rPr"));
       runs.push({
@@ -82,8 +84,9 @@ function paragraphRuns(paragraph: XmlNode, index: Map<XmlNode, number>) {
       });
       return;
     }
-    for (const child of node.children)
+    for (const child of node.children) {
       visit(child, isWord(node, "r") ? node : run);
+    }
   };
   visit(paragraph, undefined);
   return runs;
@@ -120,7 +123,7 @@ export function documentLayout(archive: OfficePackage): DocumentLayout {
   return {
     blocks: bodyBlocks(document).map((block): BlockView => {
       if (isWord(block.node, "p")) return paragraphView(block, index);
-      if (isWord(block.node, "tbl"))
+      if (isWord(block.node, "tbl")) {
         return {
           kind: "table",
           id: block.id,
@@ -133,6 +136,7 @@ export function documentLayout(archive: OfficePackage): DocumentLayout {
                 .map((cell) => plainText(cell).replace(/\n$/u, "")),
             ),
         };
+      }
       return {
         kind: "other",
         id: block.id,

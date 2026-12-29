@@ -39,13 +39,15 @@ export function PluginProvider({ children, plugins }: Props) {
     })();
     predecessor.current = lifetime;
     void lifetime.catch((error: unknown) => {
-      if (signal.aborted) console.error("[plugin] kernel retirement failed:", error);
-      else
+      if (signal.aborted) {
+        console.error("[plugin] kernel retirement failed:", error);
+      } else {
         setOutcome({
           installation,
           status: "failed",
           error: new Error("plugin kernel lifecycle failed", { cause: error }),
         });
+      }
     });
 
     return () => controller.abort();

@@ -12,7 +12,10 @@ export function downloadBlob(filename: string, blob: Blob): void {
     anchor.remove();
     // The browser reports dispatch, not download completion. Keep the URL
     // briefly available for navigation, but never retain it on failed dispatch.
-    if (dispatched) setTimeout(() => URL.revokeObjectURL(url), 1_000);
-    else URL.revokeObjectURL(url);
+    if (dispatched) {
+      setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    } else {
+      URL.revokeObjectURL(url);
+    }
   }
 }

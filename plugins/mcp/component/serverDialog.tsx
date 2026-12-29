@@ -83,8 +83,9 @@ export function ServerDialog({
     enter: (change) => settings.edit(context, key, edit.with(change)),
     messageOf(name) {
       const kind = problems[name]?.kind;
-      if (!kind)
+      if (!kind) {
         return name === refusedField ? { error: failureText(refusal, t) } : {};
+      }
       const message = t(`mcp.form.${name}.${kind}`);
       if (attempted || kind === "invalid") return { error: message };
       return kind === "retargeted" ? { hint: message } : {};
@@ -92,8 +93,11 @@ export function ServerDialog({
   };
 
   function attempt(send: () => void) {
-    if (edit.isValid) send();
-    else setAttempted(true);
+    if (edit.isValid) {
+      send();
+    } else {
+      setAttempted(true);
+    }
   }
 
   async function save() {
@@ -144,8 +148,11 @@ export function ServerDialog({
       disabled={isBusy}
       finalFocus={finalFocus}
       onSubmit={() => {
-        if (review) settings.edit(context, key, review);
-        else attempt(() => void save());
+        if (review) {
+          settings.edit(context, key, review);
+        } else {
+          attempt(() => void save());
+        }
       }}
       onClose={() => {
         settings.discardDraft(context, key);

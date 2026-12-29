@@ -79,16 +79,18 @@ function nearestMatch(
   wanted: readonly string[],
 ): number | undefined {
   let nearest: number | undefined;
-  for (const { first, code } of shownParts(file, side))
+  for (const { first, code } of shownParts(file, side)) {
     for (let at = 0; at + wanted.length <= code.length; at++) {
       const line = first + at;
       if (
         (nearest === undefined ||
           Math.abs(line - start) < Math.abs(nearest - start)) &&
         wanted.every((text, offset) => code[at + offset] === text)
-      )
+      ) {
         nearest = line;
+      }
     }
+  }
   return nearest;
 }
 
@@ -139,12 +141,13 @@ function described(comment: ReviewComment, accepted: VisualDiff): string {
       : undefined;
   const lines = current?.lines ?? comment.lines;
   const location = [current?.path ?? comment.path];
-  if (lines)
+  if (lines) {
     location.push(
       lines.start === lines.end
         ? `${lines.start}`
         : `${lines.start}-${lines.end}`,
     );
+  }
   const notes = [
     lines?.side === "before" && "in the version before the change",
     current?.outdated && "these lines have changed since",

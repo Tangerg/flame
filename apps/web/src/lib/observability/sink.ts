@@ -19,8 +19,11 @@ function flattenAttrs(
 ): Record<string, string | number | boolean> {
   const out: Record<string, string | number | boolean> = {};
   for (const [k, v] of Object.entries(attrs ?? {})) {
-    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") out[k] = v;
-    else if (v != null) out[k] = String(v);
+    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+      out[k] = v;
+    } else if (v != null) {
+      out[k] = String(v);
+    }
   }
   return out;
 }

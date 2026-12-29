@@ -58,8 +58,11 @@ export function useApprovalArgsEditor(
   }
 
   function edit() {
-    if (direct) change(direct);
-    else editAll();
+    if (direct) {
+      change(direct);
+    } else {
+      editAll();
+    }
   }
 
   function editAll() {

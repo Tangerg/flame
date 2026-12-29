@@ -105,8 +105,9 @@ function prepareFocusedClose(
     !(origin instanceof HTMLElement) ||
     isConcealed(origin) ||
     origin.closest('[role="dialog"], [role="alertdialog"], [role="menu"]')
-  )
+  ) {
     return null;
+  }
 
   const surface = origin.closest<HTMLElement>("[data-workbench-close]");
   if (!surface) return null;
@@ -134,8 +135,9 @@ function prepareFocusedClose(
     if (!dock) return null;
     const tab = origin.closest<HTMLElement>("[data-view-tab]")?.dataset.viewTab ?? dock;
     close = () => {
-      if (tab === WORKSPACE_DOCK_LAUNCHER) workspace.collapseDock();
-      else if (workspace.dock().tabs.some(({ viewId }) => viewId === tab)) {
+      if (tab === WORKSPACE_DOCK_LAUNCHER) {
+        workspace.collapseDock();
+      } else if (workspace.dock().tabs.some(({ viewId }) => viewId === tab)) {
         handoffFocus(origin, surface);
         workspace.closeDockView(tab);
       }
@@ -144,8 +146,9 @@ function prepareFocusedClose(
 
   // The command menu runs after dismissal. Apply its captured action only to the original page.
   return () => {
-    if (origin.isConnected && !isConcealed(origin) && sameLocation(location, navigation.get()))
+    if (origin.isConnected && !isConcealed(origin) && sameLocation(location, navigation.get())) {
       close();
+    }
   };
 }
 

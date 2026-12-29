@@ -63,8 +63,9 @@ function selectionStrength(
         const luminance = relativeLuminance(compositeColor(accent, canvas, percent / 100));
         return luminance >= min && luminance <= max;
       })
-    )
+    ) {
       return strength;
+    }
   }
   return 0;
 }

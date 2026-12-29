@@ -35,8 +35,9 @@ export interface FieldChoice {
 }
 
 function boundedJSON(raw: string): unknown {
-  if (new TextEncoder().encode(raw).length > LIMITS.maxApprovalBytes)
+  if (new TextEncoder().encode(raw).length > LIMITS.maxApprovalBytes) {
     throw new InvalidPermission("computer: permission data exceeds its bound");
+  }
   try {
     return parseFrozenJSON(raw);
   } catch (cause) {
@@ -50,8 +51,9 @@ function knownFields(
   value: Record<string, unknown>,
   fields: readonly string[],
 ): void {
-  if (Object.keys(value).some((key) => !fields.includes(key)))
+  if (Object.keys(value).some((key) => !fields.includes(key))) {
     throw new InvalidPermission("computer: unsupported permission field");
+  }
 }
 
 const propertyDefinition = z.union([
@@ -90,10 +92,11 @@ function bounds(
           value !== undefined && (!Number.isSafeInteger(value) || value < 0),
       )) ||
     (minimum !== undefined && maximum !== undefined && minimum > maximum)
-  )
+  ) {
     throw new InvalidPermission(
       "computer: permission constraints are inconsistent",
     );
+  }
 }
 
 type FieldDefinition<Type extends PrimitiveSchemaDefinition["type"]> = Extract<
@@ -103,16 +106,18 @@ type FieldDefinition<Type extends PrimitiveSchemaDefinition["type"]> = Extract<
 
 function fieldSchema(field: PrimitiveSchemaDefinition): z.ZodType {
   const admitted = propertyDefinition.safeParse(field);
-  if (!admitted.success)
+  if (!admitted.success) {
     throw new InvalidPermission(
       "computer: unsupported permission field definition",
       { cause: admitted.error },
     );
+  }
   const result = typedFieldSchema(field);
-  if (field.default !== undefined && !result.safeParse(field.default).success)
+  if (field.default !== undefined && !result.safeParse(field.default).success) {
     throw new InvalidPermission(
       "computer: permission default does not satisfy its field",
     );
+  }
   return result;
 }
 
@@ -137,10 +142,11 @@ function numberSchema(field: FieldDefinition<"integer" | "number">): z.ZodType {
     field.minimum !== undefined &&
     field.maximum !== undefined &&
     Math.ceil(field.minimum) > Math.floor(field.maximum)
-  )
+  ) {
     throw new InvalidPermission(
       "computer: permission constraints contain no integer",
     );
+  }
   let schema = field.type === "integer" ? z.number().int() : z.number();
   if (field.minimum !== undefined) schema = schema.min(field.minimum);
   if (field.maximum !== undefined) schema = schema.max(field.maximum);
@@ -150,17 +156,19 @@ function numberSchema(field: FieldDefinition<"integer" | "number">): z.ZodType {
 function stringChoices(
   field: FieldDefinition<"string">,
 ): FieldChoice[] | undefined {
-  if ("oneOf" in field)
+  if ("oneOf" in field) {
     return field.oneOf.map((item) => ({
       value: item.const,
       label: item.title,
     }));
-  if ("enum" in field)
+  }
+  if ("enum" in field) {
     return field.enum.map((value, index) => ({
       value,
       label:
         ("enumNames" in field ? field.enumNames?.[index] : undefined) ?? value,
     }));
+  }
   return undefined;
 }
 
@@ -187,28 +195,31 @@ export function fieldChoices(
 
 function distinctValues(choices: FieldChoice[]): string[] {
   const values = choices.map((choice) => choice.value);
-  if (!values.length || new Set(values).size !== values.length)
+  if (!values.length || new Set(values).size !== values.length) {
     throw new InvalidPermission(
       "computer: permission choices must be distinct",
     );
+  }
   return values;
 }
 
 function stringChoiceValues(
   field: FieldDefinition<"string">,
 ): string[] | undefined {
-  if ("enum" in field && "oneOf" in field)
+  if ("enum" in field && "oneOf" in field) {
     throw new InvalidPermission(
       "computer: permission choices require one representation",
     );
+  }
   if (
     "enumNames" in field &&
     field.enumNames !== undefined &&
     (!("enum" in field) || field.enumNames.length !== field.enum.length)
-  )
+  ) {
     throw new InvalidPermission(
       "computer: permission choice labels must match their values",
     );
+  }
   const choices = stringChoices(field);
   return choices && distinctValues(choices);
 }
@@ -221,10 +232,12 @@ function stringSchema(field: FieldDefinition<"string">): z.ZodType {
     "count",
   );
   let schema = z.string();
-  if ("minLength" in field && field.minLength !== undefined)
+  if ("minLength" in field && field.minLength !== undefined) {
     schema = schema.min(field.minLength);
-  if ("maxLength" in field && field.maxLength !== undefined)
+  }
+  if ("maxLength" in field && field.maxLength !== undefined) {
     schema = schema.max(field.maxLength);
+  }
   let result: z.ZodType = choices
     ? schema.refine((value) => choices.includes(value))
     : schema;
@@ -237,20 +250,22 @@ function stringSchema(field: FieldDefinition<"string">): z.ZodType {
     };
     result = result.and(formats[field.format]);
   }
-  if (choices && !choices.some((value) => result.safeParse(value).success))
+  if (choices && !choices.some((value) => result.safeParse(value).success)) {
     throw new InvalidPermission(
       "computer: permission constraints exclude every choice",
     );
+  }
   return result;
 }
 
 function arraySchema(field: FieldDefinition<"array">): z.ZodType {
   bounds(field.minItems, field.maxItems, "count");
   const choices = distinctValues(arrayChoices(field));
-  if (field.minItems !== undefined && field.minItems > choices.length)
+  if (field.minItems !== undefined && field.minItems > choices.length) {
     throw new InvalidPermission(
       "computer: permission requires more distinct selections than it offers",
     );
+  }
   let schema = z.array(z.string().refine((value) => choices.includes(value)));
   if (field.minItems !== undefined) schema = schema.min(field.minItems);
   if (field.maxItems !== undefined) schema = schema.max(field.maxItems);
@@ -259,10 +274,11 @@ function arraySchema(field: FieldDefinition<"array">): z.ZodType {
 
 function admittedRequest(raw: unknown): ElicitRequestParams {
   const parsed = ElicitRequestParamsSchema.safeParse(raw);
-  if (!parsed.success || !isJSONObject(raw))
+  if (!parsed.success || !isJSONObject(raw)) {
     throw new InvalidPermission("computer: unsupported permission request", {
       cause: parsed.error,
     });
+  }
   const request = raw as ElicitRequestParams;
   knownFields(
     raw,
@@ -279,10 +295,11 @@ function assertOpenableURL(raw: string): void {
     !["https:", "http:"].includes(url.protocol) ||
     url.username ||
     url.password
-  )
+  ) {
     throw new InvalidPermission(
       "computer: permission URL must be HTTP or HTTPS without credentials",
     );
+  }
 }
 
 function formContent(
@@ -297,8 +314,9 @@ function formContent(
     [...required].some(
       (name) => !Object.hasOwn(requestedSchema.properties, name),
     )
-  )
+  ) {
     throw new InvalidPermission("computer: invalid permission form fields");
+  }
   return z.strictObject(
     Object.fromEntries(
       properties.map(([name, field]) => {
@@ -323,8 +341,9 @@ function nativePermission(
     !isJSONObject(tool) ||
     typeof tool.app !== "string" ||
     !tool.app
-  )
+  ) {
     return undefined;
+  }
   const offered = new Set(Array.isArray(meta.persist) ? meta.persist : []);
   const subtitle = meta.warningSubtitle ?? meta.subtitle;
   return Object.freeze({
@@ -346,8 +365,9 @@ export class PermissionRequest {
 
   constructor(requestJSON: string) {
     const request = admittedRequest(boundedJSON(requestJSON));
-    if (request.mode === "url") assertOpenableURL(request.url);
-    else {
+    if (request.mode === "url") {
+      assertOpenableURL(request.url);
+    } else {
       this.#content = formContent(request.requestedSchema);
       this.native = nativePermission(request);
     }
@@ -365,39 +385,45 @@ export class PermissionRequest {
 
   reply(responseJSON: string): ElicitResult {
     const value = boundedJSON(responseJSON);
-    if (!isJSONObject(value) || !ElicitResultSchema.safeParse(value).success)
+    if (!isJSONObject(value) || !ElicitResultSchema.safeParse(value).success) {
       throw new InvalidPermission("computer: invalid permission response");
+    }
     knownFields(value, ["action", "content", "_meta"]);
     if (value.action !== "accept") {
-      if (value.content !== undefined || value._meta !== undefined)
+      if (value.content !== undefined || value._meta !== undefined) {
         throw new InvalidPermission(
           "computer: declined permission cannot submit content or persistence",
         );
+      }
     } else if (this.request.mode === "url") {
-      if (value.content !== undefined || value._meta !== undefined)
+      if (value.content !== undefined || value._meta !== undefined) {
         throw new InvalidPermission(
           "computer: URL permission cannot submit form content",
         );
+      }
     } else {
-      if (!this.#content!.safeParse(value.content).success)
+      if (!this.#content!.safeParse(value.content).success) {
         throw new InvalidPermission(
           "computer: permission response does not satisfy the requested form",
         );
+      }
       if (value._meta !== undefined) {
-        if (!isJSONObject(value._meta))
+        if (!isJSONObject(value._meta)) {
           throw new InvalidPermission(
             "computer: invalid permission persistence",
           );
+        }
         knownFields(value._meta, ["persist"]);
         if (
           !this.native ||
           !this.native.persist.includes(
             value._meta.persist as PermissionPersistence,
           )
-        )
+        ) {
           throw new InvalidPermission(
             "computer: permission persistence was not offered",
           );
+        }
       }
     }
     return value as ElicitResult;

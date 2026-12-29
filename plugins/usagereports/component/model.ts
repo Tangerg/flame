@@ -77,7 +77,9 @@ export function reportNames(
   fmt: Formatters,
 ) {
   const byId = new Map<string, Header>();
-  for (const header of headers) if (header) byId.set(header.id, header);
+  for (const header of headers) {
+    if (header) byId.set(header.id, header);
+  }
   const byMinute = Map.groupBy(
     byId.values(),
     (header) => `${header.period}:${fmt.time(header.observedAt)}`,

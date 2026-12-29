@@ -47,7 +47,7 @@ function trackProviders(): void {
     });
   });
 
-  if (import.meta.hot)
+  if (import.meta.hot) {
     import.meta.hot.dispose(() => {
       unsubscribe();
       void queryClient.cancelQueries({
@@ -57,6 +57,7 @@ function trackProviders(): void {
         },
       });
     });
+  }
 }
 
 trackProviders();

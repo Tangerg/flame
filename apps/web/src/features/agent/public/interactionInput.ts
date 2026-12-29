@@ -48,7 +48,9 @@ export function submittedInteraction({ role, blocks }: Pick<Message, "role" | "b
   try {
     if (source[0] === ASSISTANT) {
       if (source.length !== 4 || !field(source[3], BLOCK)) return;
-    } else if (source[0] !== TOOL || source.length !== 3) return;
+    } else if (source[0] !== TOOL || source.length !== 3) {
+      return;
+    }
     if (!field(source[1], RUN) || !field(source[2], ITEM)) return;
     const action = field(text.slice(0, line), ACTION);
     if (!action) return;

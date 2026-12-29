@@ -72,8 +72,9 @@ export function FileFilter({
           event.key !== "ArrowDown" ||
           event.target !== input.current ||
           isImeKey(event.nativeEvent)
-        )
+        ) {
           return;
+        }
         const target = files.current?.querySelector<HTMLElement>(
           '[role="treegrid"], button:not(:disabled)',
         );

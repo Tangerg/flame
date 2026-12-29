@@ -74,10 +74,13 @@ export function ImportField({
     onFiles(files) {
       if (disabled) return;
       const [file] = files;
-      if (files.length > 1) setRefusal("single");
-      else if (!file || (accept && !offered(file, accept)))
+      if (files.length > 1) {
+        setRefusal("single");
+      } else if (!file || (accept && !offered(file, accept))) {
         setRefusal("unsupported");
-      else choose(file);
+      } else {
+        choose(file);
+      }
     },
   });
   return (

@@ -47,8 +47,9 @@ export function ApprovalArgsEditor({
       feedback &&
       doc.activeElement !== doc.body &&
       !input.closest('[data-slot="approval-surface"]')?.contains(doc.activeElement)
-    )
+    ) {
       return;
+    }
     input.focus({ preventScroll: true });
   }, [draft?.kind, feedback, field]);
   if (!draft) return null;

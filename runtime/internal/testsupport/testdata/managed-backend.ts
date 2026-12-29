@@ -36,8 +36,9 @@ backend.onSetup(({ runtime, lifetime }, handlers) => {
     contract.portable.method("fixture.usage"),
     (value) => value as { from: string },
     (context, input) => {
-      if (context.command)
+      if (context.command) {
         throw new Error("fixture: a query cannot be settled as a command");
+      }
       return runtime["usage.report"]!(input, {
         signal: context.signal,
         invocation: context.invocation,
@@ -73,16 +74,18 @@ async function capturedOwner(
     context.invocation?.origin !== "model" ||
     context.invocation.target.scope !== "installation" ||
     !context.invocation.parent
-  )
+  ) {
     throw new Error("fixture: original tool invocation is required");
+  }
   const command = originalCommand(context);
   if (
     !command.id ||
     command.method !== "usage_probe" ||
     command.input !== "{}" ||
     command.inputDigest !== createHash("sha256").update("{}").digest("hex")
-  )
+  ) {
     throw new Error("fixture: cannot retain the original tool request");
+  }
   const call = { signal: context.signal, invocation: context.invocation };
   const discovery = (await runtime["runtime.describe"]!({}, call)) as {
     instanceId: string;

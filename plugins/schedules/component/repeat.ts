@@ -55,7 +55,9 @@ function weekdaysOf(field: string) {
   for (const part of field.split(",")) {
     const [first, last = first, ...more] = part.split("-").map(dayOf);
     if (first === undefined || last === undefined || more.length) return;
-    for (let day = first; day <= last; day += 1) days.add(day);
+    for (let day = first; day <= last; day += 1) {
+      days.add(day);
+    }
   }
   return days.size > 0 ? [...days].sort() : undefined;
 }
@@ -68,14 +70,16 @@ export function repeatOf(cron: string): Repeat {
 
   const eachDay = days === "*" && weekdays === "*";
   const everyMinutes = stepOf(minutes, 60);
-  if (everyMinutes && hours === "*" && eachDay)
+  if (everyMinutes && hours === "*" && eachDay) {
     return { ...custom, kind: "minutes", every: everyMinutes };
+  }
 
   const minute = numberIn(minutes, 0, 59);
   if (minute === undefined) return custom;
   const everyHours = hours === "*" ? 1 : stepOf(hours, 24);
-  if (everyHours && eachDay)
+  if (everyHours && eachDay) {
     return { ...custom, kind: "hours", every: everyHours, minute };
+  }
 
   const hour = numberIn(hours, 0, 23);
   if (hour === undefined) return custom;

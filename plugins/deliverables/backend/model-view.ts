@@ -54,8 +54,9 @@ export function snakeKeys(value: unknown): unknown {
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value)) {
     const name = snakeCase(key);
-    if (Object.hasOwn(result, name))
+    if (Object.hasOwn(result, name)) {
       throw new Error(`deliverables: model keys collide as ${name}`);
+    }
     result[name] = snakeKeys(entry);
   }
   return result;
@@ -88,19 +89,21 @@ function omitted(value: unknown) {
 
 export function selectedPath(selected: Selection): string[] {
   const path = selected.path ?? [];
-  if (size(path) > MODEL_LIMITS.pathBytes)
+  if (size(path) > MODEL_LIMITS.pathBytes) {
     throw refusal(
       "projection_path_capacity",
       "inspection path exceeds its byte capacity",
     );
+  }
   if (
     selected.path === undefined &&
     (selected.offset !== undefined || selected.limit !== undefined)
-  )
+  ) {
     throw refusal(
       "invalid_projection",
       "offset and limit require an explicit path",
     );
+  }
   return path;
 }
 
@@ -112,19 +115,21 @@ function atPath(value: unknown, path: string[]): unknown {
         !/^(?:0|[1-9][0-9]*)$/u.test(key) ||
         !Number.isSafeInteger(Number(key)) ||
         Number(key) >= source.length
-      )
+      ) {
         throw refusal(
           "inspection_path_not_found",
           "array index is outside the exact retained inspection",
         );
+      }
       source = source[Number(key)];
-    } else if (isJSONObject(source) && Object.hasOwn(source, key))
+    } else if (isJSONObject(source) && Object.hasOwn(source, key)) {
       source = source[key];
-    else
+    } else {
       throw refusal(
         "inspection_path_not_found",
         "path is not present in the exact retained inspection",
       );
+    }
   }
   return source;
 }
@@ -136,11 +141,12 @@ function textPage(
 ): Record<string, unknown> {
   const offset = selected.offset ?? 0;
   const characters = Array.from(source);
-  if (offset > characters.length)
+  if (offset > characters.length) {
     throw refusal(
       "invalid_projection",
       "text offset exceeds the retained string",
     );
+  }
   let end = Math.min(
     characters.length,
     offset + (selected.limit ?? MODEL_LIMITS.textCharacters),
@@ -182,17 +188,19 @@ function collectionPage(
     ? source.map((_, index) => String(index))
     : Object.keys(source).sort();
   const offset = selected.offset ?? 0;
-  if (offset > keys.length)
+  if (offset > keys.length) {
     throw refusal(
       "invalid_projection",
       "collection offset exceeds the retained value",
     );
+  }
   const limit = selected.limit ?? MODEL_LIMITS.entries;
-  if (limit > MODEL_LIMITS.maximumEntries)
+  if (limit > MODEL_LIMITS.maximumEntries) {
     throw refusal(
       "invalid_projection",
       "collection pages admit at most 32 entries",
     );
+  }
   const entries: Array<Record<string, unknown>> = [];
   let next = offset;
   const result = () => ({
@@ -218,11 +226,12 @@ function collectionPage(
     if (size(result()) > MODEL_LIMITS.projectionBytes) {
       entries.pop();
       next -= 1;
-      if (!entries.length)
+      if (!entries.length) {
         throw refusal(
           "projection_capacity",
           "one retained key exceeds the model projection capacity",
         );
+      }
       break;
     }
   }
@@ -236,9 +245,11 @@ export function project(
   const path = selectedPath(selected);
   const source = atPath(value, path);
   if (typeof source === "string") return textPage(source, path, selected);
-  if (Array.isArray(source) || isJSONObject(source))
+  if (Array.isArray(source) || isJSONObject(source)) {
     return collectionPage(source, path, selected);
-  if ((selected.offset ?? 0) !== 0 || selected.limit !== undefined)
+  }
+  if ((selected.offset ?? 0) !== 0 || selected.limit !== undefined) {
     throw refusal("invalid_projection", "a scalar has no page offsets");
+  }
   return { path, type: kind(source), value: source, complete: true };
 }
