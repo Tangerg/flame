@@ -16,6 +16,9 @@ Vite opens `http://127.0.0.1:4174/lab/`. Select a story by search or use a
 captured link:
 
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
+- `/lab/?panel=foundation&story=async-content&variant=stale&mode=inspect`
+  Check a file and retry using the keyboard. The check survives and focus
+  returns to the list. Compare `variant=text-retry` and `variant=text-loading`.
 - `/lab/?panel=foundation&story=decision-bar&variant=plain&mode=inspect`
   Open the sharing options with Enter, choose a duration and go back. Focus
   follows the review and then the menu trigger. Compare `variant=pending`

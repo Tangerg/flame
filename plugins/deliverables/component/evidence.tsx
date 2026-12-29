@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { failureText, type Translate } from "@flame/component-sdk";
+import { useMemo, useRef, useState } from "react";
+import { useRuntimeSnapshot, type Translate } from "@flame/component-sdk";
 import {
   Button,
   CopyButton,
-  Notice,
   pageRanges,
   Disclosure,
   ListRow,
@@ -15,10 +14,9 @@ import {
   RecordGroup,
   Select,
   Toolbar,
-  SkeletonText,
 } from "@flame/ui";
 import { distinctIdPrefixes } from "@flame/ui/workspace-labels";
-import { formatTimestamp } from "./archive";
+import { DocumentReadStatus, formatTimestamp } from "./archive";
 import { METHODS } from "../contracts/methods";
 import { recalculate } from "./sheets";
 import {
@@ -27,7 +25,7 @@ import {
   reviewReport,
   type ReviewHeader,
 } from "./assessments";
-import type { Assessment, DocumentRead } from "./types";
+import type { DocumentRead } from "./types";
 import { type EvidenceState, RenderedPages } from "./renderedPages";
 import { reviewKey } from "./annotationDrafts";
 import type { RenderTarget } from "./targets";
@@ -84,49 +82,33 @@ function useAssessment(
   document: DocumentRead,
   id?: string,
 ) {
-  const [read, setRead] = useState<{
-    id: string;
-    value?: Assessment;
-    error?: unknown;
-    loading: boolean;
-  }>();
-  const [attempt, setAttempt] = useState(0);
-  const { operations, signal } = state;
   const documentId = document.document.id;
   const revision = document.revision.id;
   const hash = document.revision.sha256;
-  useEffect(() => {
-    if (!id) return;
-    const request = new AbortController();
-    const lifetime = AbortSignal.any([signal, request.signal]);
-    setRead({ id, loading: true });
-    void operations
-      .query(
+  const read = useRuntimeSnapshot(
+    state.context,
+    [],
+    async (signal) => {
+      if (!id) return;
+      const value = await state.operations.query(
         METHODS.assessment,
         { id: documentId, revision, assessmentId: id },
-        lifetime,
-      )
-      .then((value) => {
-        if (lifetime.aborted) return;
-        if (
-          value.id !== id ||
-          value.revision !== revision ||
-          value.sourceSha256 !== hash
-        ) {
-          throw new Error(
-            "deliverables: assessment differs from the captured revision",
-          );
-        }
-        setRead({ id, value, loading: false });
-      })
-      .catch((error: unknown) => {
-        if (!lifetime.aborted) setRead({ id, error, loading: false });
-      });
-    return () => request.abort();
-  }, [operations, signal, documentId, revision, hash, id, attempt]);
-  return read && read.id === id
-    ? { ...read, retry: () => setAttempt((current) => current + 1) }
-    : undefined;
+        AbortSignal.any([state.signal, signal]),
+      );
+      if (
+        value.id !== id ||
+        value.revision !== revision ||
+        value.sourceSha256 !== hash
+      ) {
+        throw new Error(
+          "deliverables: assessment differs from the captured revision",
+        );
+      }
+      return value;
+    },
+    { subject: JSON.stringify([documentId, revision, hash, id]) },
+  );
+  return id ? read : undefined;
 }
 
 function ReviewRecord({
@@ -150,14 +132,16 @@ function ReviewRecord({
   const failure = read?.error ?? parsed?.error;
   return (
     <RecordGroup>
-      {read?.loading && <SkeletonText label={t("common.loading")} />}
-      {failure !== undefined && (
-        <Notice
-          status="warning"
-          action={read && { label: t("common.retry"), onClick: read.retry }}
-        >
-          {failureText(failure, t)}
-        </Notice>
+      {read && (
+        <DocumentReadStatus
+          read={{
+            loading: read.loading,
+            value: parsed?.report,
+            error: failure,
+          }}
+          retry={read.reload}
+          t={t}
+        />
       )}
       {parsed?.report && (
         <>
@@ -288,7 +272,7 @@ export function EvidencePanel({
     () => read?.value && renderReport(read.value, document.revision),
     [read?.value, document.revision],
   );
-  const failure = read?.error ?? (parsed || undefined)?.error;
+  const failure = read?.error ?? parsed?.error;
   return (
     <RecordGroup
       ref={preview}
@@ -351,14 +335,16 @@ export function EvidencePanel({
         )}
       </Toolbar>
       {!renders.length && <Metadata>{t("preview.notRendered")}</Metadata>}
-      {read?.loading && <SkeletonText label={t("common.loading")} />}
-      {failure !== undefined && (
-        <Notice
-          status="warning"
-          action={read && { label: t("common.retry"), onClick: read.retry }}
-        >
-          {failureText(failure, t)}
-        </Notice>
+      {read && (
+        <DocumentReadStatus
+          read={{
+            loading: read.loading,
+            value: parsed?.report,
+            error: failure,
+          }}
+          retry={read.reload}
+          t={t}
+        />
       )}
       {read?.value && parsed?.report && (
         <RenderedPages

@@ -124,24 +124,35 @@ export function AsyncContentExample({ variant, locale, observe }: LabExampleProp
     return () => window.clearTimeout(timer);
   }, [retrying]);
 
+  const passage = variant === "text-loading" || variant === "text-retry";
   const files = [copy.sampleFile, copy.notesFile];
   if (state === views.ready.id) files.push(copy.budgetFile);
-  const initial = state === views.loading.id || state === views.retry.id;
+  const initial =
+    state === views.loading.id || state === views.retry.id || (passage && state !== views.ready.id);
   return (
     <div
       ref={group}
       role="group"
-      aria-label={copy.recentFiles}
+      aria-label={passage ? copy.readerTitle : copy.recentFiles}
       tabIndex={-1}
       {...stylex.props(styles.stack)}
     >
       <AsyncContent
-        value={initial ? undefined : state === views.empty.id ? [] : files}
-        loading={{ label: copy.loadingFiles, count: 3, variant: "compact" }}
+        value={
+          initial ? undefined : passage ? copy.readerBody : state === views.empty.id ? [] : files
+        }
+        loading={
+          passage ? (
+            <SkeletonText label={copy.loadingNotes} />
+          ) : (
+            <SkeletonList label={copy.loadingFiles} count={3} variant="compact" />
+          )
+        }
         failure={
-          state === views.stale.id || state === views.retry.id
+          state === views.stale.id || state === views.retry.id || state === "text-retry"
             ? {
-                title: copy.filesUnavailable,
+                status: passage ? "warning" : "danger",
+                title: passage ? copy.readerTitle : copy.filesUnavailable,
                 staleTitle: copy.staleFiles,
                 message: copy.connectionLost,
                 retry: {
@@ -158,7 +169,9 @@ export function AsyncContentExample({ variant, locale, observe }: LabExampleProp
         }
       >
         {(items) =>
-          items.length === 0 ? (
+          typeof items === "string" ? (
+            <span data-copyable="">{items}</span>
+          ) : items.length === 0 ? (
             <EmptyState title={copy.noFiles} size="compact" />
           ) : (
             items.map((file) => (

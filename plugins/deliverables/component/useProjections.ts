@@ -62,6 +62,7 @@ export function useProjections(
           [method]: {
             input: retain && prior?.value ? prior.input : input,
             value: retain ? prior?.value : undefined,
+            error: retain ? prior?.error : undefined,
             loading: true,
           },
         };

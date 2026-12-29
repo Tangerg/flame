@@ -436,12 +436,16 @@ and yields it to `finalFocus` or the enclosing region when empty. Use
 `onFocusExit` on an `Item` or `Row` to return directly to the editor
 when the focused notice closes.
 
-Pass `AsyncContent` an `undefined` value until the first read completes. An
+Pass `AsyncContent` an `undefined` value until the first read completes. Set
+`loading` to the placeholder that fits the content, such as `SkeletonList` or
+`SkeletonText`. Use `null` for a secondary read that needs no placeholder. An
 empty list is a result. Render its empty state in the child function. Keep
 the last value during refresh so rows stay mounted and usable. On failure
 the notice shows the reason and a retry action. Its `staleTitle` tells readers
 when they are looking at earlier results. Omit the child function when the
-results live elsewhere in the same view.
+results live elsewhere in the same view. Set `failure.status` to `"warning"`
+when the rest of the view remains useful. Keep a failed read's notice and
+focused retry button mounted while its retry is pending.
 
 Use `SkeletonForm` for a labeled control or `variant="dialog"` for a single
 input followed by two actions. These follow control density, target size and

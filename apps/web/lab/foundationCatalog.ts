@@ -820,7 +820,15 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/async-content.tsx",
     width: CONTROL_WIDTH,
     height: READING_HEIGHT,
-    variants: [views.stale, views.retry, views.loading, views.empty, views.ready],
+    variants: [
+      views.stale,
+      views.retry,
+      views.loading,
+      views.empty,
+      views.ready,
+      { id: "text-loading", title: { en: "Reading text", "zh-CN": "加载正文" } },
+      { id: "text-retry", title: { en: "Retry reading text", "zh-CN": "重试读取正文" } },
+    ],
     load: () =>
       import("./foundationAsync").then((module) => ({ default: module.AsyncContentExample })),
   },

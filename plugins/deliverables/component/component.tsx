@@ -36,7 +36,7 @@ import { CreateForm } from "./authoring";
 import {
   ArchiveList,
   RevisionHistory,
-  ArchiveReadStatus,
+  DocumentReadStatus,
   revisionLabel,
   type OpenForReading,
 } from "./archive";
@@ -261,7 +261,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
       {state.link?.status === "opening" && (
         <SkeletonText label={t("common.loading")} />
       )}
-      <ArchiveReadStatus
+      <DocumentReadStatus
         read={switching ? undefined : state.read}
         retry={state.refresh}
         t={t}

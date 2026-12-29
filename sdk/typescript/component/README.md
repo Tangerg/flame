@@ -68,6 +68,8 @@ const reports = useRuntimeSnapshot(
 Keep showing the last value when a later read fails. `SnapshotStatus` uses
 `AsyncContent` from `@flame/ui` to show a placeholder on first load. If a read
 fails, it explains the error, flags any stale results and offers a retry.
+Pass a `placeholder` for a different loading shape or `null` for a quiet
+secondary read. Use `status="warning"` if the rest of the view stays useful.
 Set `finalFocus` to the field that takes focus when the retry button disappears.
 Only the read sets `value`. Subscribe to the topics that can change the data,
 including changes made in this view. A command's receipt can arrive after a
@@ -254,7 +256,9 @@ through `context.interaction`. Use `context.message` for the original message.
   `labels={pageLabels(t)}` for the list. Import `PageDirection` from the same
   UI package. Pass `start={{ page: read.cursors.length, first }}` with a ref
   to the first visible record to continue reading there after a page turn.
-  A refresh or a failed request leaves the reader in place. Set `labels` to
+  A refresh or a failed request leaves the reader in place. A retry retains
+  the previous error until it settles, so the retry button can stay focused.
+  Set `labels` to
   name the directions when a page moves through time. Pass a direction as
   `loading` to mark just that button as pending while both stay locked.
 
