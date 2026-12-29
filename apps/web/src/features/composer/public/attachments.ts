@@ -1,7 +1,4 @@
-export type {
-  ComposerAttachment,
-  DraftTextAttachment,
-} from "@/features/composer/domain/composerDraft";
+export type { ComposerAttachment } from "@/features/composer/domain/composerDraft";
 export type {
   ComposerDraftReference,
   ComposerImage,

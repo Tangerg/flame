@@ -27,6 +27,13 @@ const styles = stylex.create({
   description: { margin: 0, color: color.muted, textWrap: "pretty" },
   body: { marginBlockStart: space.s4, color: color.foreground },
   secondary: { "--ghost-hang": 1, marginInlineEnd: "auto" },
+  actions: {
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: "inherit",
+    minWidth: 0,
+  },
 });
 
 export interface FormDialogProps {
@@ -228,23 +235,25 @@ export function FormDialog({
                     {secondaryAction.label}
                   </Button>
                 )}
-                <Button
-                  ref={cancel}
-                  variant="tertiary"
-                  disabled={isPending}
-                  onClick={onClose}
-                >
-                  {cancelLabel}
-                </Button>
-                <Button
-                  ref={confirm}
-                  type="submit"
-                  variant="primary"
-                  disabled={disabled || secondaryAction?.isPending}
-                  isPending={isPending}
-                >
-                  {submitLabel}
-                </Button>
+                <div {...stylex.props(styles.actions)}>
+                  <Button
+                    ref={cancel}
+                    variant="tertiary"
+                    disabled={isPending}
+                    onClick={onClose}
+                  >
+                    {cancelLabel}
+                  </Button>
+                  <Button
+                    ref={confirm}
+                    type="submit"
+                    variant="primary"
+                    disabled={disabled || secondaryAction?.isPending}
+                    isPending={isPending}
+                  >
+                    {submitLabel}
+                  </Button>
+                </div>
               </Modal.Footer>
             </form>
           </Modal.Dialog>

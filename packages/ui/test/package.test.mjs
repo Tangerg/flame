@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, FrameCanvas, ShortcutKeys, ShortcutList, shortcutLabel, BlockEditor, ColorPalette, AddressBar, RatingBar, RatingEditor, DateTimeField, useDateTimeField, InsertMenu, FileDrop, useFileDrop, FileField, ImportField, ToolStrip, AsyncImage, useAsyncImage, ConfirmButton, CodeField, SavedValueField, PageChecklist, usePageChecklist, EditorSurface, ColorSample, ThemeChoice, SettingSwitch, EditBar, ContentTabs, ReportTable, SwitchMatrix, WeekdayField, formatWeekday, ChoiceField, Readout, CopyMenu, ValueTable, SourceDetails, LimitedTextField, ResourceLink, Link, LiteralField, Input, TextArea, ResultPager, resultPage, TextAttachment, firstLineLabel, textAttachmentLabel, MissingValue, NumberMatrix, useLiveCount, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain, ThumbsUp, ThumbsDown } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -101,6 +101,25 @@ const cursorControls=resultControls({previous:true,next:true,loading:'next'});
 assert.match(cursorControls,/Earlier.*Later/);
 assert.equal(cursorControls.match(/aria-disabled="true"/g)?.length,2);
 
+const blockLabels = {
+  title:'Edit text', hint:'Press Down Arrow to preview or Enter to edit.',
+  save:'Save', cancel:'Cancel', remove:'Remove text', move:'Move to draft',
+  lines:n => n + ' lines', characters:n => n + ' chars'
+};
+const shortLine = 'a'.repeat(63) + '👩🏽‍💻';
+assert.equal(firstLineLabel('  \\n ' + shortLine + ' tail\\nhidden',64),shortLine+'…');
+assert.equal(firstLineLabel(' \\r\\n  é  \\u2028f',1),'é');
+assert.equal(firstLineLabel('\\t ',3),'');
+assert.deepEqual(textAttachmentLabel(shortLine,blockLabels),{name:shortLine,size:'64 chars'});
+assert.deepEqual(textAttachmentLabel('\\r\\n Note\\r\\nbody',blockLabels),{name:'Note',size:'3 lines'});
+const attachmentText = renderToStaticMarkup(h(TextAttachment,{
+  labels:blockLabels,text:'Note\\nPrivate body',onSave(){},onMove(){},focusAfterMove(){},onRemove(){}
+}));
+assert.match(attachmentText,/aria-keyshortcuts="ArrowDown"/);
+assert.match(attachmentText,/aria-description="Press Down Arrow to preview or Enter to edit\\."/);
+assert.match(attachmentText,/>Note</);
+assert.match(attachmentText,/>2 lines</);
+assert.doesNotMatch(attachmentText,/Private body/);
 const exactLine = renderToStaticMarkup(h(LiteralField, {
  label:'Endpoint',inputMode:'url',id:'endpoint',value:' https://example.test/Aa  ',
  hint:'Type an address',error:'Remove spaces',action:h('button',null,'Reset'),onValueChange(){}

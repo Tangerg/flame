@@ -249,6 +249,7 @@ export function AttachmentChip({
   }
   return (
     <Chip
+      data-focus-inset=""
       variant="secondary"
       color={failed ? "danger" : "default"}
       {...stylex.props(chipStyles.chip, type.uiSm)}

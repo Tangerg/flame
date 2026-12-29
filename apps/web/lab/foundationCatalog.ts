@@ -2097,6 +2097,25 @@ export const foundationStories: readonly LabStory[] = [
       })),
   },
   {
+    id: "text-attachment",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "TextAttachment", "zh-CN": "文本附件 TextAttachment" },
+    summary: {
+      en: "Preview a text block, edit it or move it back into the draft.",
+      "zh-CN": "预览和编辑文本块，或把内容放回草稿。",
+    },
+    group: groups.attachments,
+    source: "packages/ui/src/text-attachment.tsx",
+    width: CONTROL_WIDTH,
+    height: READING_HEIGHT,
+    variants: [views.multiline, views.singleLine],
+    load: () =>
+      import("./foundationAttachments").then((module) => ({
+        default: module.TextAttachmentExample,
+      })),
+  },
+  {
     id: "attachment-tray",
     kind: "component",
     panel: "foundation",

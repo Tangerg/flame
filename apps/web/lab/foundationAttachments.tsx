@@ -7,8 +7,11 @@ import {
   AttachmentTray,
   type AttachmentEntry,
   Button,
+  caretToEnd,
+  DraftBox,
   ImagePreview,
   ReaderDialog,
+  TextAttachment,
 } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
@@ -133,6 +136,75 @@ export function AttachmentImageExample({ variant, locale, observe }: LabExampleP
         />
       }
     />
+  );
+}
+
+export function TextAttachmentExample({ variant, locale, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const initial = variant === views.singleLine.id ? copy.pierNote : copy.readerJournal;
+  const [text, setText] = useState<string | null>(initial);
+  const [draft, setDraft] = useState<string>(copy.beaconQuestion);
+  const field = useRef<HTMLTextAreaElement>(null);
+  function focus() {
+    field.current?.focus({ preventScroll: true });
+  }
+  const attachment = text !== null && (
+    <TextAttachment
+      text={text}
+      labels={{
+        title: copy.editAttachment,
+        hint: copy.editAttachmentKeys,
+        save: copy.saveText,
+        cancel: copy.cancel,
+        move: copy.moveAttachment,
+        remove: copy.removeText,
+        lines: (count) => copy.textLines.replace("{count}", String(count)),
+        characters: (count) =>
+          count === 1 ? copy.textCharacter : copy.textCharacters.replace("{count}", String(count)),
+      }}
+      captureFocusReturn={() => (document.activeElement === field.current ? focus : null)}
+      onSave={(value) => {
+        setText(value);
+        observe("save", value.length);
+      }}
+      onRemove={() => {
+        setText(null);
+        focus();
+        observe("remove");
+      }}
+      onMove={(value) => {
+        setDraft([draft, value].filter(Boolean).join("\n"));
+        setText(null);
+        observe("move");
+      }}
+      focusAfterMove={() => {
+        focus();
+        caretToEnd(field.current);
+      }}
+    />
+  );
+  return (
+    <DraftBox
+      onFocusEditor={focus}
+      before={attachment && <AttachmentTray draft items={[{ id: "notes", content: attachment }]} />}
+      controls={
+        text === null && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setText(initial);
+              focus();
+              observe("restore");
+            }}
+          >
+            {copy.restoreAttachments}
+          </Button>
+        )
+      }
+    >
+      <DraftBox.Input ref={field} label={copy.composeText} value={draft} onValueChange={setDraft} />
+    </DraftBox>
   );
 }
 

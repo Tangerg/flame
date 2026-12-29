@@ -12,9 +12,11 @@ import { vocab } from "./vocabulary";
 const styles = stylex.create({
   heading: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "baseline",
     justifyContent: "space-between",
-    gap: space.s3,
+    columnGap: space.s3,
+    rowGap: space.s0_5,
   },
   detail: {
     color: color.muted,

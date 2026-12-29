@@ -264,6 +264,7 @@ promise settles.
 | Send, add to a reply or stop work                    | `DraftActions`                                                                                        | Commands, readiness, shortcuts and how to return to the draft                           |
 | Talk with an agent                                   | `Conversation` with a `Transcript` and a `MessageField`                                               | What was said and done, the draft and its commands                                      |
 | Attach a file or a passage                           | `AttachmentChip`                                                                                      | Name, icon, preview, destination and removal                                            |
+| Edit an attached text block                          | `TextAttachment`, `textAttachmentLabel`                                                               | Saved text, localized counts and editor actions                                         |
 | Group pictures and named attachments                 | `AttachmentTray` with `AttachmentImage` and `AttachmentChip`                                          | Stable IDs, pictures, content, localized actions and announcements                      |
 | Say what an agent did on the way                     | `ActivityLine`                                                                                        | What was done, to which file or by which command, and how it stands                     |
 | Ask before the work goes on                          | `RequestCard`                                                                                         | The question, what it is about and the answers                                          |
@@ -1036,6 +1037,16 @@ When `onOpen` opens a source or an editor, Enter goes there and Arrow Down
 opens the preview. Describe those keys in `hint`. Pass a validated web URL
 as `href` for an external link. The separate `remove` button includes the
 name in its accessible label. Its owner returns focus after removal.
+
+Use `TextAttachment` for an editable block of text. It keeps changes
+private until Save or Move. Return the selection from a pointer press
+with `captureFocusReturn`. Keyboard activation returns to the attachment.
+Move puts the text into the containing editor and calls `focusAfterMove`
+as the dialog releases focus. Give the tray a stable ID across edits.
+Use `textAttachmentLabel(text, labels)` to announce the same name and
+size or to distinguish duplicates with a prefix. For a quoted passage,
+`firstLineLabel(text, limit)` keeps the first nonblank line and counts
+whole grapheme clusters.
 
 `AttachmentTray` puts pictures before named attachments and keeps each
 group in input order. Give each entry a stable `id`. Pass `image` and a

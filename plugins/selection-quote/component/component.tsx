@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Quote } from "@flame/icons/react";
+import { firstLineLabel } from "@flame/ui";
 import {
   useTranslator,
   type ComposerReference,
@@ -18,15 +19,6 @@ const catalogs = {
   "zh-TW": { quote: "引用到訊息" },
 };
 
-function excerpt(text: string): string {
-  const line = text
-    .split("\n")
-    .map((candidate) => candidate.trim())
-    .find(Boolean)!;
-  const characters = [...line];
-  return characters.length > 60 ? `${characters.slice(0, 60).join("")}…` : line;
-}
-
 function quoteReference({
   source,
   text,
@@ -37,7 +29,7 @@ function quoteReference({
       .split("\n")
       .map((line) => (line ? `> ${line}` : ">"))
       .join("\n");
-    return { label: excerpt(body), text: quote };
+    return { label: firstLineLabel(body, 60), text: quote };
   }
   let fence = "```";
   for (const match of body.matchAll(/`+/g)) {
@@ -45,7 +37,7 @@ function quoteReference({
   }
   const block = [fence, body, fence].join("\n");
   if (source.kind === "tool-output") {
-    return { label: excerpt(body), text: block };
+    return { label: firstLineLabel(body, 60), text: block };
   }
   const { reference } = source;
   return {

@@ -152,6 +152,13 @@ export { Alert, type AlertProps } from "./alert";
 export { Chip, type ChipProps } from "./chip";
 export { AttachmentChip, type AttachmentChipProps } from "./attachment-chip";
 export {
+  TextAttachment,
+  textAttachmentLabel,
+  firstLineLabel,
+  type TextAttachmentLabels,
+  type TextAttachmentProps,
+} from "./text-attachment";
+export {
   AttachmentTray,
   AttachmentImage,
   type AttachmentEntry,

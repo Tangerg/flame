@@ -1,17 +1,13 @@
 import { iconGlyph } from "@/ui/icons/index";
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import type {
-  ComposerAttachment,
-  DraftTextAttachment,
-} from "@/features/composer/public/attachments";
-import { countLines } from "@/features/composer/domain/largePaste";
+import { type RefObject, useMemo } from "react";
+import type { ComposerAttachment } from "@/features/composer/public/attachments";
 import {
   AttachmentChip,
   AttachmentTray,
   type AttachmentEntry,
-  DialogPresence,
-  isConcealed,
-  TextEditorDialog,
+  TextAttachment,
+  textAttachmentLabel,
+  type TextAttachmentLabels,
 } from "@flame/ui";
 import { imageGalleryLabels } from "@/ui/imageLabels";
 
@@ -19,29 +15,17 @@ import { useT, type Translate } from "@/lib/i18n/index";
 import type { DraftEditorHandle } from "./DraftEditor";
 import { ReferenceChip } from "@/features/composer/public/ReferenceChip";
 
-const textPreviewSegmenter = new Intl.Segmenter();
-const TEXT_PREVIEW_GRAPHEMES = 64;
-
-function textSize(text: string, t: Translate): string {
-  const lines = countLines(text);
-  if (lines > 1) return t("composer.textAttachment.lines", { count: lines });
-  let count = 0;
-  for (const _ of textPreviewSegmenter.segment(text)) {
-    count++;
-  }
-  return t("composer.textAttachment.chars", { count });
-}
-
-function textAttachmentName(text: string, t: Translate): string {
-  const [line = ""] = text.trimStart().split(/[\r\n\u2028\u2029]/, 1);
-  const firstLine = line.trimEnd();
-  if (!firstLine) return t("composer.textAttachment.title");
-  let graphemes = 0;
-  for (const { index } of textPreviewSegmenter.segment(firstLine)) {
-    if (graphemes === TEXT_PREVIEW_GRAPHEMES) return `${firstLine.slice(0, index).trimEnd()}…`;
-    graphemes++;
-  }
-  return firstLine;
+function textLabels(t: Translate): TextAttachmentLabels {
+  return {
+    title: t("composer.textAttachment.title"),
+    hint: t("composer.textAttachment.keys"),
+    remove: t("composer.textAttachment.remove"),
+    move: t("composer.textAttachment.restore"),
+    save: t("composer.textAttachment.save"),
+    cancel: t("common.cancel"),
+    lines: (count) => t("composer.textAttachment.lines", { count }),
+    characters: (count) => t("composer.textAttachment.chars", { count }),
+  };
 }
 
 interface AttachmentLabel {
@@ -52,6 +36,7 @@ interface AttachmentLabel {
 function draftAttachmentLabels(
   parts: readonly ComposerAttachment[],
   t: Translate,
+  text: TextAttachmentLabels,
 ): ReadonlyMap<string, AttachmentLabel> {
   const names = new Map<string, AttachmentLabel>();
   const namedParts: (AttachmentLabel & { id: string; kind: "image" | "text" })[] = [];
@@ -69,8 +54,7 @@ function draftAttachmentLabels(
       namedParts.push({
         id: part.id,
         kind: part.kind,
-        name: textAttachmentName(part.text, t),
-        size: textSize(part.text, t),
+        ...textAttachmentLabel(part.text, text),
       });
     }
   }
@@ -97,7 +81,8 @@ interface Props {
 
 export function ComposerAttachments({ parts, onRemove, editor, composerInput }: Props) {
   const t = useT();
-  const labels = useMemo(() => draftAttachmentLabels(parts, t), [parts, t]);
+  const text = useMemo(() => textLabels(t), [t]);
+  const labels = useMemo(() => draftAttachmentLabels(parts, t, text), [parts, t, text]);
   const items = parts.map((part): AttachmentEntry => {
     const { id } = part;
     const remove = () => {
@@ -148,7 +133,16 @@ export function ComposerAttachments({ parts, onRemove, editor, composerInput }: 
         id,
         announcement: t("composer.reference.added", { name: size ? `${name} · ${size}` : name }),
         content: (
-          <TextAttachmentChip attachment={part} label={label} editor={editor} onRemove={remove} />
+          <TextAttachment
+            text={part.text}
+            labels={text}
+            label={label}
+            captureFocusReturn={() => editor.current?.captureFocusReturn() ?? null}
+            onRemove={remove}
+            onSave={(value) => editor.current?.editText(id, value)}
+            onMove={(value) => editor.current?.moveTextToEditor(id, value)}
+            focusAfterMove={() => editor.current?.focusEnd()}
+          />
         ),
       };
     }
@@ -166,93 +160,4 @@ export function ComposerAttachments({ parts, onRemove, editor, composerInput }: 
     };
   });
   return <AttachmentTray items={items} draft labels={imageGalleryLabels(t)} />;
-}
-
-function TextAttachmentChip({
-  attachment,
-  label,
-  editor,
-  onRemove,
-}: {
-  attachment: DraftTextAttachment;
-  label: AttachmentLabel;
-  editor: RefObject<DraftEditorHandle | null>;
-  onRemove: () => void;
-}) {
-  const t = useT();
-  const [draft, setDraft] = useState<string | null>(null);
-  const empty = !draft?.trim();
-  const exit = useRef<(() => void) | null>(null);
-  const restore = useRef<(() => void) | null>(null);
-  const close = (returnFocus = restore.current) => {
-    const origin = document.activeElement;
-    exit.current = () => {
-      const active = document.activeElement;
-      if (active === origin || active === document.body) returnFocus?.();
-    };
-    restore.current = null;
-    setDraft(null);
-  };
-  // Return once the modal has released its aria-hidden scope. Waiting for
-  // the exit animation loses keystrokes typed just after Save or Escape.
-  useEffect(() => {
-    if (draft !== null || !exit.current) return;
-    queueMicrotask(exit.current);
-    exit.current = null;
-  }, [draft]);
-  return (
-    <>
-      <AttachmentChip
-        icon={iconGlyph("file-text")}
-        detail={label.size}
-        hint={t("composer.textAttachment.keys")}
-        preview={{ text: attachment.text }}
-        onOpen={(trigger) => {
-          exit.current = null;
-          restore.current ??= () => {
-            if (!isConcealed(trigger)) trigger.focus({ preventScroll: true });
-          };
-          setDraft(attachment.text);
-        }}
-        onPointerDownCapture={() => {
-          restore.current = editor.current?.captureFocusReturn() ?? null;
-        }}
-        onKeyDownCapture={() => {
-          restore.current = null;
-        }}
-        remove={{ label: t("composer.textAttachment.remove"), onClick: onRemove }}
-      >
-        {label.name}
-      </AttachmentChip>
-      <DialogPresence>
-        {draft !== null && (
-          <TextEditorDialog
-            open
-            title={t("composer.textAttachment.title")}
-            detail={textSize(draft, t)}
-            value={draft}
-            onValueChange={setDraft}
-            font="mono"
-            disabled={empty}
-            submitLabel={t("composer.textAttachment.save")}
-            cancelLabel={t("common.cancel")}
-            secondaryAction={{
-              label: t("composer.textAttachment.restore"),
-              disabled: empty,
-              onClick: () => {
-                close(editor.current?.focusEnd);
-                editor.current?.moveTextToEditor(attachment.id, draft);
-              },
-            }}
-            finalFocus={false}
-            onSubmit={() => {
-              close();
-              editor.current?.editText(attachment.id, draft);
-            }}
-            onClose={() => close()}
-          />
-        )}
-      </DialogPresence>
-    </>
-  );
 }
