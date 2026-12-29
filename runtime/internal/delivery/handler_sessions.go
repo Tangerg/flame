@@ -112,8 +112,10 @@ func (r *viewReader) read(ctx context.Context) (*protocol.SessionView, error) {
 	// Older mutable items and changes have their own byte budget. Only
 	// the opening page can stop at the first item that does not fit.
 	page, extra := r.window, r.window
-	read, err := s.Queries.View(ctx, r.sessionID, r.children, r.position, page.limit, page.consume(ctx), func(row sessions.ItemRecord) error {
-		return extra.add(ctx, row)
+	read, err := s.Queries.View(ctx, sessions.ViewRequest{
+		SessionID: r.sessionID, IncludeChildren: r.children, Since: r.position,
+		Limit: page.limit, Consume: page.consume(ctx),
+		Include: func(row sessions.ItemRecord) error { return extra.add(ctx, row) },
 	})
 	if err != nil {
 		return nil, wireItemScopeError(wirePageError(err))
