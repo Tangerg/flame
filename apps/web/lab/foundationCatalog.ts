@@ -2113,6 +2113,22 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationData").then((module) => ({ default: module.TableExample })),
   },
   {
+    id: "cell-grid",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "CellGrid", "zh-CN": "单元格网格 CellGrid" },
+    summary: {
+      en: "Select a range with Shift and the arrow keys. Edit in the cell or in the field above it.",
+      "zh-CN": "用 Shift 和方向键扩展选区，在格内或上方的内容栏编辑。",
+    },
+    group: groups.data,
+    source: "packages/ui/src/cell-grid.tsx",
+    width: READING_WIDTH,
+    height: 500,
+    variants: [views.editable, views.lockedCells, views.scrolling, views.readOnly],
+    load: () => import("./foundationData").then((module) => ({ default: module.CellGridExample })),
+  },
+  {
     id: "number-matrix",
     kind: "component",
     panel: "foundation",

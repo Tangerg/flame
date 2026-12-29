@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
+import { ActivityGroup, ActivityLine, ActivityLink, ActivityText, Alert, AsyncContent, Button, CapacityButton, Checkbox, ChoiceList, ChoiceMenu, CommentForm, CommentList, CommentThread, CommitField, ContentDialog, ContentVisibility, DaySections, Diagram, DiffFileList, DiffStat, EditList, EvidenceImage, Facts, FieldList, FileChanges, FileEdit, FileMatches, FilePath, FileResult, FindBar, Flow, FontScaleProvider, Glance, GlanceRow, GlanceSection, Icon, ImageGrid, ImageViewport, InlineDiff, InlineLiteral, JumpRail, LatestButton, LiteralBlock, LiteralChange, MarkdownLabelsProvider, MessageField, MetricTrend, ArrivingText, NavGroup, NavRow, ViewLauncher, ViewMenu, ModeMenu, ToolButton, NoticeTray, DraftActions, DraftBox, Tabs, ViewTabs, UpdateFeed, StatusDot, NavList, FolderName, SplitView, FolderField, SecretField, ContextBar, FigureViewer, CellGrid, useCellGrid, cellAddress, cellBounds, cellInRange, MissingValue, NumberMatrix, useNumberMatrix, PassageReader, PatchPreview, PatchReader, Playback, Popover, ProgressBar, QuantityField, RangeField, useRangeField, ReadingBlock, readingViewport, useReadingState, RecordDisclosure, RecordEntry, RequestCard, ReviewBody, ReviewNoteEditor, useReviewView, ScrollFrame, ScrollRegion, SegmentedControl, Select, SentMessage, SettingChoice, SettingGroup, SkeletonForm, Slider, Stats, Steps, StepSummary, Switch, TableReader, TextDiff, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { MarkdownDocument } from './node_modules/@flame/ui/dist/markdown-renderer.js';
 import { providerDisplayName } from '@flame/ui/provider-labels';
@@ -309,6 +309,39 @@ assert.doesNotMatch(resumed, /Speed/);
 const separate = renderToStaticMarkup(h(ReviewPreview));
 assert.match(separate, /Speed/);
 assert.doesNotMatch(separate, /Minutes/);
+const firstCell = {row:1,column:1};
+assert.equal(cellAddress(firstCell),'A1');
+assert.equal(cellAddress({row:10,column:26}),'Z10');
+assert.equal(cellAddress({row:120,column:27}),'AA120');
+assert.equal(cellAddress({row:18,column:16384}),'XFD18');
+assert.throws(()=>cellAddress({row:0,column:2}),RangeError);
+assert.throws(()=>cellAddress({row:1,column:Infinity}),RangeError);
+const cellsSelected = cellBounds({row:8,column:2},{row:4,column:5});
+assert.deepEqual(cellsSelected,{start:{row:4,column:2},end:{row:8,column:5}});
+assert.equal(cellInRange(cellsSelected,{row:8,column:5}),true);
+assert.equal(cellInRange(cellsSelected,{row:6,column:3}),true);
+assert.equal(cellInRange(cellsSelected,{row:9,column:4}),false);
+function SheetExample({readOnly}){
+  const grid=useCellGrid();
+  return h(CellGrid, {
+    grid, rows:80, columns:28, label:'Readings', entryLabel:address=>'Value of '+address,
+    description:'Use the arrow keys', readOnly, onCommit(){},
+    getCell:(_,address)=>address==='A1'
+      ? {text:'42',input:'=40+2',numeric:true}
+      : {text:address,lock:address==='B1' ? 'Set by the clock' : undefined},
+  });
+}
+const sheetView = renderToStaticMarkup(h(SheetExample,{readOnly:false}));
+assert.ok(sheetView.includes('role="grid"'));
+assert.ok(sheetView.includes('aria-rowcount="81"') && sheetView.includes('aria-colcount="29"'));
+const activeCell = /aria-activedescendant="([^"]+)"/.exec(sheetView)?.[1];
+assert.ok(activeCell?.endsWith('-A1') && sheetView.includes('id="'+activeCell+'"'));
+assert.ok(sheetView.includes('aria-label="Value of A1"') && sheetView.includes('value="=40+2"'));
+assert.ok(sheetView.includes('>42</td>') && sheetView.includes('title="Set by the clock"'));
+assert.equal(sheetView.match(/aria-selected="true"/g)?.length,1);
+assert.ok(!sheetView.includes('>AB80</td>'));
+const protectedGrid=renderToStaticMarkup(h(SheetExample,{readOnly:true}));
+assert.ok(!protectedGrid.includes('aria-readonly="false"'));
 function Values({ readOnly }) {
   const initial = {rows: ['Morning',''],columns:[{name:'Journeys',values:[0,null]},{name:'',values:[1.75,-5]}]};
   const field = useNumberMatrix(initial);

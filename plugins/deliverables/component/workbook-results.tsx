@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   Button,
+  cellAddress,
+  type CellPoint,
   Callout,
   Disclosure,
   FormField,
@@ -30,9 +32,7 @@ import {
   readRange,
   resolveCell,
   lockOf,
-  refOf,
   shownText,
-  type Point,
 } from "./sheets-grid";
 
 function transferOf({
@@ -71,7 +71,7 @@ function rangeMapping(
   source: SheetView,
   range: string,
   target: SheetView,
-  start: Point,
+  start: CellPoint,
 ) {
   const area = readRange(range);
   if (!area) return;
@@ -88,8 +88,8 @@ function rangeMapping(
       };
       if (!inGrid(dest)) return;
       cells.push({
-        from: cellId(source.id, refOf({ row, column })),
-        to: cellId(target.id, refOf(dest)),
+        from: cellId(source.id, cellAddress({ row, column })),
+        to: cellId(target.id, cellAddress(dest)),
       });
     }
   }
@@ -160,7 +160,7 @@ export function WorkbookResults({
   document: DocumentRead;
   layout: WorkbookLayout;
   target: SheetView;
-  start: Point;
+  start: CellPoint;
   disabled: boolean;
   t: Translate;
 }) {

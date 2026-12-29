@@ -161,6 +161,7 @@ promise settles.
 | Turn the pages of a document                         | `PageStepper`                                                                                         | The page, how many there are and labels                                                 |
 | Move through named items in order                    | `ItemStepper` for adjacent items and a searchable list                                                | Stable keys in reading order, names, search terms and labels                            |
 | Find a page during review                            | `PageOverview` beside `PageStepper`                                                                   | Current page, page count and separate sets for human reviews and draft selections       |
+| Read and edit a spreadsheet                          | `CellGrid` with `useCellGrid`                                                                         | Grid size, cell values, locks and edit commands                                         |
 | Move to a spreadsheet cell or range                  | `CellJump` next to the sheet switcher                                                                 | Selected address, labels and the workbook's navigation rules                            |
 | Move through a long reading                          | `JumpRail` in the reading margin                                                                      | Stable marks, current location, preview text and jump                                   |
 | Jump to related locations                            | `LocationLinks` for named places such as affected cells                                               | Stable IDs, visible names, a group label and where to move focus                        |
@@ -896,6 +897,23 @@ name that identifies both its row and its action.
 sorted. Call it above any condition that hides the table, so the order survives
 a search without matches. In a `Panel` with its own body viewport the table
 scrolls under its headings. Elsewhere, set a `maxHeight`.
+
+Use `CellGrid` when the reader works with cell addresses and ranges.
+Keep the result of `useCellGrid` with the sheet. Its `select(focus, anchor)`
+takes one-based row and column numbers and discards an unfinished entry.
+Pass enough rows and columns to include both endpoints. The grid mounts
+the current cell even when it scrolls out of view. The visible text can
+differ from the editable `input`, such as the result of a formula.
+Provide a translated `lock` reason on protected cells. The caller owns
+the data and checks which cells in a range can be cleared.
+
+The cell and the contents field share one entry. Enter or F2 starts
+editing. Typing replaces the cell. Escape cancels, Enter commits down
+and Tab commits across, with Shift reversing the direction. Outside the
+editor, Tab leaves the grid. Shift extends the selection while moving.
+Use `cellBounds`, `cellInRange` and `cellAddress` for related actions.
+Keep sorting and row commands in `Table`, and small chart inputs with
+separate fields in `NumberMatrix`.
 
 `CellJump` shows the current selection. Keep the address being typed in its
 popover until the reader submits it. The workbook resolves sheet names and

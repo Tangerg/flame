@@ -100,6 +100,7 @@ export const foundationViews = {
   multiline: { id: "multiline", title: { en: "Multiple lines", "zh-CN": "多行" } },
   numeric: { id: "numeric", title: { en: "Number", "zh-CN": "数值" } },
   readOnly: { id: "read-only", title: { en: "Read only", "zh-CN": "只读" } },
+  lockedCells: { id: "locked", title: { en: "Locked cells", "zh-CN": "锁定单元格" } },
   integer: { id: "integer", title: { en: "Whole numbers", "zh-CN": "整数" } },
   decimal: { id: "decimal", title: { en: "Decimal places", "zh-CN": "小数" } },
   trigger: { id: "trigger", title: { en: "Built-in trigger", "zh-CN": "自带触发按钮" } },

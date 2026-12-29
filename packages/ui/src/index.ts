@@ -257,6 +257,15 @@ export {
   type SplitViewProps,
 } from "./split-view";
 export { CellJump } from "./cell-jump";
+export { CellGrid, type CellGridProps, type GridCell } from "./cell-grid";
+export {
+  cellAddress,
+  cellBounds,
+  cellInRange,
+  useCellGrid,
+  type CellPoint,
+  type CellRange,
+} from "./cell-selection";
 export { LocationLinks, type LocationLinksProps } from "./location-links";
 export { PageLinks, pageRanges, type PageLinksProps } from "./page-links";
 export { isSamePassage, passageAt, passageText, type Passage } from "./passage";

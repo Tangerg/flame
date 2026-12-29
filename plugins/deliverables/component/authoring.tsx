@@ -4,6 +4,7 @@ import { failureText, type Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import {
   Button,
+  cellAddress,
   FormDialog,
   type FormDialogProps,
   FormField,
@@ -28,7 +29,7 @@ import {
 import { LIMITS } from "../contracts/limits";
 import { METHODS } from "../contracts/methods";
 import { DialogNotice, type DialogNoticeState } from "./notices";
-import { type AuthoringState, cell, columnName } from "./authoringItems";
+import { type AuthoringState, cell } from "./authoringItems";
 import { ProvenanceEditor, Source, cleanProvenance } from "./provenance";
 
 const creationSchemas = {
@@ -88,7 +89,7 @@ function guidedContent(
           freezeRows: 1,
           cells: body.split(/\r?\n/u).flatMap((row, rowIndex) =>
             row.split("\t").map((text, column) => ({
-              address: `${columnName(column)}${rowIndex + 1}`,
+              address: cellAddress({ column: column + 1, row: rowIndex + 1 }),
               value: cell(text),
               ...(rowIndex === 0 ? { style: { bold: true } } : {}),
             })),
