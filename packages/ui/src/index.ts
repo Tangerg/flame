@@ -187,6 +187,10 @@ export {
   type ProgressBarProps,
   type MeterProps,
 } from "./progress-bar";
+export {
+  TransferProgress,
+  type TransferProgressProps,
+} from "./transfer-progress";
 export { CapacityButton, type CapacityButtonProps } from "./capacity-button";
 export {
   Skeleton,

@@ -94,6 +94,8 @@ export const foundationViews = {
   editorOnly: { id: "editor-only", title: { en: "Editor only", "zh-CN": "仅编辑区" } },
   twoColumns: { id: "two-columns", title: { en: "Up to two columns", "zh-CN": "最多两列" } },
   rows: { id: "rows", title: { en: "Aligned rows", "zh-CN": "对齐行" } },
+  stagedFile: { id: "staged", title: { en: "Partial upload", "zh-CN": "未传完的文件" } },
+  lastByte: { id: "last-byte", title: { en: "Last byte", "zh-CN": "剩余一字节" } },
   partialCapacity: { id: "partial", title: { en: "Partly used", "zh-CN": "部分使用" } },
   zeroCapacity: { id: "zero", title: { en: "Unused", "zh-CN": "未使用" } },
   fullCapacity: { id: "full", title: { en: "Full", "zh-CN": "已用满" } },

@@ -9,13 +9,12 @@ import {
   SourceDetails,
   Button,
   Notice,
-  formatBytes,
   handoffFocus,
   Metadata,
   RecordBody,
   DialogPresence,
   ReaderDialog,
-  ProgressBar,
+  TransferProgress,
   RecordGroup,
   Toolbar,
 } from "@flame/ui";
@@ -360,28 +359,16 @@ export function Notices({
         </>
       )}
       {transfer && (
-        <Notice
-          title={transfer.filename}
-          aria-live="off"
-          action={
-            transfer.received < transfer.total
-              ? {
-                  label: t("transfer.cancel"),
-                  onClick: state.cancelTransfer,
-                }
-              : undefined
-          }
-        >
-          {t("transfer.progress", {
-            received: formatBytes(locale, transfer.received),
-            total: formatBytes(locale, transfer.total),
-          })}
-          <ProgressBar
-            aria-label={t("transfer.title")}
-            value={transfer.received}
-            max={transfer.total}
-          />
-        </Notice>
+        <TransferProgress
+          {...transfer}
+          locale={locale}
+          label={t("transfer.title")}
+          formatAmount={(values) => t("transfer.progress", values)}
+          cancel={{
+            label: t("transfer.cancel"),
+            onClick: state.cancelTransfer,
+          }}
+        />
       )}
     </RecordGroup>
   );

@@ -724,6 +724,25 @@ export const foundationStories: readonly LabStory[] = [
     load: () => import("./foundationFeedback").then((module) => ({ default: module.MeterExample })),
   },
   {
+    id: "transfer-progress",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "TransferProgress", "zh-CN": "传输进度 TransferProgress" },
+    summary: {
+      en: "Stop a download, resume an upload and inspect the final byte.",
+      "zh-CN": "停止下载、继续传输或查看最后一个字节。",
+    },
+    group: groups.feedback,
+    source: "packages/ui/src/transfer-progress.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.running, views.stagedFile, views.lastByte],
+    load: () =>
+      import("./foundationFeedback").then((module) => ({
+        default: module.TransferProgressExample,
+      })),
+  },
+  {
     id: "progress",
     kind: "component",
     panel: "foundation",
