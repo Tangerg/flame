@@ -19,7 +19,8 @@ Use one of these literal shapes in the series array.
 - Omit the axis for ordered categories. Use `"number"` for proportional
   spacing or `"time"` for ISO dates or timestamps with a zone. Numeric and
   time axes sort observations by position. A missing measure leaves a gap.
-  For scrubbing, bind selection directly. Omit a second slider over missing rows.
+  For a reading at a fixed x, omit `selection` on the plot and table.
+  For scrubbing, `selection` needs a writable `value` like `$/draft/date`.
 - A threshold draws a rule and marks values at or above it. A band shades
   an interval. Neither removes observations. The reader can expand the exact
   values. Use Sparkline for a compact single trend.
@@ -34,10 +35,10 @@ choice = {field:"date",value:$/draft/date}
 trend = Plot("Request latency (ms)", "date", [{kind:"line",field:"p50",label:"Median"},{kind:"line",field:"p95",label:"P95"}], $/data/builds, axis="time", selection=choice, threshold=$/draft/budget, band={from:80,to:120,label:"Target range"})
 ```
 
-With `selection` a number or time axis
-also accepts horizontal dragging. Link other views to the same key. Use unique nonempty text keys or unique safe integers.
-Initialize a matching draft value. Use text for IDs. For a numeric sample
-linked to a slider, the step and bounds must match the available samples.
+Link views to the same selected key. Use unique nonempty text keys or unique
+safe integers. Initialize a matching draft value. Use text for IDs. Number and
+time axes allow horizontal dragging. Omit a separate slider if the bounds and
+step cannot match the available samples.
 Resolve the selected record against the visible rows. Keep the full series
 when filtering a separate ranking.
 
