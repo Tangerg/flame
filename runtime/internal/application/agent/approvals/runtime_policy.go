@@ -12,11 +12,11 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/samber/lo"
 )
 
 func NewRuntimePolicy(
@@ -35,15 +35,15 @@ func NewRuntimePolicy(
 	if !initialDefault.ValidDefault() {
 		return nil, fmt.Errorf("%w: %q", approval.ErrInvalidMode, initialDefault)
 	}
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"source authorities", authorities}, {"rule store", store}, {"session mode store", modeStore}, {"session lookup", sessions}, {"transaction", transact}, {"invalidations", invalidations},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("approvals: %s is required", required.name)
-		}
+	if err := dependency.Require("approvals", dependency.Set{
+		"source authorities": authorities,
+		"rule store":         store,
+		"session mode store": modeStore,
+		"session lookup":     sessions,
+		"transaction":        transact,
+		"invalidations":      invalidations,
+	}); err != nil {
+		return nil, err
 	}
 	return &RuntimePolicy{
 		subjectKey: subjectKey, initialDefault: initialDefault, authorities: authorities, store: store,

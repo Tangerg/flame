@@ -9,13 +9,13 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
-	"github.com/samber/lo"
 )
 
 const (
@@ -76,23 +76,19 @@ type QueryDependencies struct {
 }
 
 func NewQueryCoordinator(deps QueryDependencies) (*QueryCoordinator, error) {
-	required := []struct {
-		name  string
-		value any
-	}{
-		{"transcript reader", deps.Transcript},
-		{"interrupt reader", deps.Interrupts},
-		{"Run reader", deps.Runs},
-		{"session reader", deps.Sessions},
-		{"model call reader", deps.ModelCalls},
-		{"snapshot read", deps.ReadSnapshot},
-		{"session settlement", deps.WaitForSettlement},
-		{"session views", deps.Material}, {"annotations", deps.Annotations}, {"tool attempts", deps.ToolAttempts},
-	}
-	for _, required := range required {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("sessions: query %s is required", required.name)
-		}
+	if err := dependency.Require("sessions: query", dependency.Set{
+		"transcript reader":  deps.Transcript,
+		"interrupt reader":   deps.Interrupts,
+		"run reader":         deps.Runs,
+		"session reader":     deps.Sessions,
+		"model call reader":  deps.ModelCalls,
+		"snapshot read":      deps.ReadSnapshot,
+		"session settlement": deps.WaitForSettlement,
+		"session views":      deps.Material,
+		"annotations":        deps.Annotations,
+		"tool attempts":      deps.ToolAttempts,
+	}); err != nil {
+		return nil, err
 	}
 	return &QueryCoordinator{
 		readSnapshot:      deps.ReadSnapshot,

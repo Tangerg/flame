@@ -79,7 +79,7 @@ func (c assemblyConfig) accountEnvironment() []string {
 
 func validateAssemblyConfig(c assemblyConfig) error {
 	if c.stores == nil {
-		return errors.New("runtime: Stores is required")
+		return errors.New("runtime: stores are required")
 	}
 	if c.processRunner == nil {
 		return errors.New("runtime: process runner is required")
@@ -91,7 +91,7 @@ func validateAssemblyConfig(c assemblyConfig) error {
 		return errors.New("runtime: model providers are typed nil")
 	}
 	if _, err := runs.ParseBuild(c.buildID); err != nil {
-		return fmt.Errorf("runtime: BuildID: %w", err)
+		return fmt.Errorf("runtime: build id: %w", err)
 	}
 	if err := c.defaultSelection.ValidateExact(); err != nil {
 		return fmt.Errorf("runtime: default model selection: %w", err)
@@ -102,9 +102,9 @@ func validateAssemblyConfig(c assemblyConfig) error {
 func (c assemblyConfig) validatePaths() error {
 	type configuredPath struct{ name, value string }
 	for _, required := range []configuredPath{
-		{name: "UserHome", value: c.userHome},
-		{name: "DefaultWorkspacePath", value: c.defaultWorkspacePath},
-		{name: "SkillsUserDir", value: c.skillsUserDir},
+		{name: "user home", value: c.userHome},
+		{name: "default workspace path", value: c.defaultWorkspacePath},
+		{name: "user skills directory", value: c.skillsUserDir},
 	} {
 		if required.value == "" {
 			return fmt.Errorf("runtime: %s is required", required.name)
@@ -114,8 +114,8 @@ func (c assemblyConfig) validatePaths() error {
 		}
 	}
 	for _, optional := range []configuredPath{
-		{name: "SandboxDir", value: c.sandboxDir},
-		{name: "CheckpointDir", value: c.checkpointDir},
+		{name: "sandbox directory", value: c.sandboxDir},
+		{name: "checkpoint directory", value: c.checkpointDir},
 	} {
 		if optional.value != "" && !filepath.IsAbs(optional.value) {
 			return fmt.Errorf("runtime: %s must be absolute when set", optional.name)
@@ -123,7 +123,7 @@ func (c assemblyConfig) validatePaths() error {
 	}
 	for index, configuredPath := range c.sandboxReadOnlyPaths {
 		if configuredPath != "" && !filepath.IsAbs(configuredPath) {
-			return fmt.Errorf("runtime: SandboxReadOnlyPaths[%d] must be absolute when set", index)
+			return fmt.Errorf("runtime: sandbox read-only path %d must be absolute when set", index)
 		}
 	}
 	return nil

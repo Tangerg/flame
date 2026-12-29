@@ -123,7 +123,7 @@ for (const row of imports) {
       const runtimeMechanism =
         runtime &&
         ring === "application" &&
-        ["completion", "keylock", "telemetry"].includes(destination);
+        ["completion", "dependency", "keylock", "telemetry"].includes(destination);
       if (!allowedInternal[ring].includes(destination) && !runtimeMechanism)
         throw new Error(
           `core dependency points outward: ${source} -> ${target}`,

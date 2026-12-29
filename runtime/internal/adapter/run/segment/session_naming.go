@@ -10,9 +10,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/samber/lo"
 )
 
 const titleMaintenance = "title"
@@ -36,17 +36,12 @@ type SessionNamer struct {
 var _ runs.SessionNamer = (*SessionNamer)(nil)
 
 func NewSessionNamer(cfg SessionNamerConfig) (*SessionNamer, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"session titles", cfg.Titles},
-		{"title provider", cfg.Generate},
-		{"task launcher", cfg.Tasks},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("segment: %s are required", required.name)
-		}
+	if err := dependency.Require("segment", dependency.Set{
+		"session titles": cfg.Titles,
+		"title provider": cfg.Generate,
+		"task launcher":  cfg.Tasks,
+	}); err != nil {
+		return nil, err
 	}
 	return &SessionNamer{titles: cfg.Titles, generate: cfg.Generate, tasks: cfg.Tasks}, nil
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -15,7 +16,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/samber/lo"
 )
 
 type Store interface {
@@ -200,41 +200,35 @@ type Dependencies struct {
 }
 
 func New(deps Dependencies) (*Coordinator, error) {
-	required := []struct {
-		name  string
-		value any
-	}{
-		{"session store", deps.Sessions},
-		{"transcript", deps.Transcript},
-		{"plan boundary reader", deps.Plan.Boundaries},
-		{"plan replacements", deps.Plan.Replacements},
-		{"goal mutation guard", deps.Goals},
-		{"workspace mutations", deps.Mutations},
-		{"session resource retirer", deps.Retirer},
-		{"interrupt store", deps.Interrupts},
-		{"run store", deps.Runs},
-		{"snapshot reader", deps.Snapshots},
-		{"session views", deps.Material},
-		{"write sets", deps.Writes},
-		{"session transient state", deps.TransientState},
-		{"execution releaser", deps.ExecutionReleaser},
-		{"workspace resolver", deps.Paths},
-		{"project reader", deps.Projects},
-		{"model admitter", deps.Models},
-		{"admissions", deps.Admissions},
-		{"workspace checkpoints", deps.Checkpoints},
-		{"sandbox discarder", deps.Sandbox},
-		{"clock", deps.Now},
-		{"session id generator", deps.NewID},
-		{"run id generator", deps.NewRunID},
-		{"item id generator", deps.NewItemID},
-		{"invalidations", deps.Invalidations},
-		{"rollback receipt encoder", deps.RollbackReceipts},
-	}
-	for _, required := range required {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("sessions: %s is required", required.name)
-		}
+	if err := dependency.Require("sessions", dependency.Set{
+		"session store":            deps.Sessions,
+		"transcript":               deps.Transcript,
+		"plan boundary reader":     deps.Plan.Boundaries,
+		"plan replacements":        deps.Plan.Replacements,
+		"goal mutation guard":      deps.Goals,
+		"workspace mutations":      deps.Mutations,
+		"session resource retirer": deps.Retirer,
+		"interrupt store":          deps.Interrupts,
+		"run store":                deps.Runs,
+		"snapshot reader":          deps.Snapshots,
+		"session views":            deps.Material,
+		"write sets":               deps.Writes,
+		"session transient state":  deps.TransientState,
+		"execution releaser":       deps.ExecutionReleaser,
+		"workspace resolver":       deps.Paths,
+		"project reader":           deps.Projects,
+		"model admitter":           deps.Models,
+		"admissions":               deps.Admissions,
+		"workspace checkpoints":    deps.Checkpoints,
+		"sandbox discarder":        deps.Sandbox,
+		"clock":                    deps.Now,
+		"session id generator":     deps.NewID,
+		"run id generator":         deps.NewRunID,
+		"item id generator":        deps.NewItemID,
+		"invalidations":            deps.Invalidations,
+		"rollback receipt encoder": deps.RollbackReceipts,
+	}); err != nil {
+		return nil, err
 	}
 	if err := deps.DefaultModelSelection.ValidateExact(); err != nil {
 		return nil, fmt.Errorf("sessions: default model selection: %w", err)

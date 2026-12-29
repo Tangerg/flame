@@ -3,15 +3,14 @@ package mcp
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/samber/lo"
 )
 
 type Attempt interface {
@@ -81,17 +80,12 @@ type Config struct {
 }
 
 func New(cfg Config) (*Coordinator, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"connector", cfg.Connector},
-		{"live connections", cfg.Connections},
-		{"invalidations", cfg.Invalidations},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("mcp: %s is required", required.name)
-		}
+	if err := dependency.Require("mcp", dependency.Set{
+		"connector":        cfg.Connector,
+		"live connections": cfg.Connections,
+		"invalidations":    cfg.Invalidations,
+	}); err != nil {
+		return nil, err
 	}
 	return &Coordinator{
 		connector:     cfg.Connector,

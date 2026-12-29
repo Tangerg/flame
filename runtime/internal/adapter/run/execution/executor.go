@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/adapter/run/compaction"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -20,7 +21,6 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/google/uuid"
-	"github.com/samber/lo"
 )
 
 const (
@@ -77,23 +77,18 @@ func NewInteractionExecutor(config InteractionExecutorConfig) (*InteractionExecu
 	if !config.Framework.Valid() {
 		return nil, errors.New("execution: plugin host is required")
 	}
-	for _, capability := range []struct {
-		name  string
-		value any
-	}{
-		{name: "lifetime", value: config.Lifetime},
-		{name: "execution tree store", value: config.ExecutionTrees},
-		{name: "chat resolver", value: config.ChatResolver},
-		{name: "model composition", value: config.CallComposition},
-		{name: "original Tool results", value: config.OriginalToolResults},
-		{name: "Tool resolver", value: config.ToolResolver},
-		{name: "Tool authorizer", value: config.ToolAuthorizer},
-		{name: "model-context compactor", value: config.Compactor},
-		{name: "working context composer", value: config.WorkingContexts},
-	} {
-		if lo.IsNil(capability.value) {
-			return nil, fmt.Errorf("execution: interaction %s is required", capability.name)
-		}
+	if err := dependency.Require("execution: interaction", dependency.Set{
+		"lifetime":                 config.Lifetime,
+		"execution tree store":     config.ExecutionTrees,
+		"chat resolver":            config.ChatResolver,
+		"model composition":        config.CallComposition,
+		"original tool results":    config.OriginalToolResults,
+		"tool resolver":            config.ToolResolver,
+		"tool authorizer":          config.ToolAuthorizer,
+		"model-context compactor":  config.Compactor,
+		"working context composer": config.WorkingContexts,
+	}); err != nil {
+		return nil, err
 	}
 	buildID, err := runs.ParseBuild(config.BuildID)
 	if err != nil {

@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	"github.com/samber/lo"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 )
 
 type AuthoredResource string
@@ -48,17 +48,12 @@ type AuthoredWatch struct {
 }
 
 func NewAuthoredWatch(scope *Scope, directories directoryInspector, watcher AuthoredResourceWatcher) (*AuthoredWatch, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{name: "scope", value: scope},
-		{name: "workspace inspector", value: directories},
-		{name: "resource watcher", value: watcher},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("workspace: authored watch %s is required", required.name)
-		}
+	if err := dependency.Require("workspace: authored watch", dependency.Set{
+		"scope":               scope,
+		"workspace inspector": directories,
+		"resource watcher":    watcher,
+	}); err != nil {
+		return nil, err
 	}
 	return &AuthoredWatch{scope: scope, directories: directories, watcher: watcher}, nil
 }

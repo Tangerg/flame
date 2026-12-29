@@ -8,10 +8,10 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/completion"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/samber/lo"
 )
 
 var ErrCancellationTargetChanged = errors.New("runs: cancellation history changed")
@@ -77,31 +77,25 @@ type CancellationDependencies struct {
 }
 
 func NewCancellations(deps CancellationDependencies) (*Cancellations, error) {
-	required := []struct {
-		name  string
-		value any
-	}{
-		{"root cancellation requester", deps.RootCancellation},
-		{"running subtree canceler", deps.RunningSubtreeCanceler},
-		{"waiting subtree cancellation preparer", deps.WaitingSubtreeCancellationPreparer},
-		{"waiting subtree cancellation committer", deps.WaitingSubtreeCancellations},
-		{"accepted subtree cancellation store", deps.AcceptedSubtreeCancellations},
-		{"accepted subtree cancellation restorer", deps.SubtreeCancellationRestorer},
-		{"run termination committer", deps.Terminations},
-		{"cancellation acceptance store", deps.Acceptances},
-		{"session reader", deps.Sessions},
-		{"pending interrupt reader", deps.Interrupts},
-		{"waiting checkpoint reader", deps.Checkpoints},
-		{"execution releaser", deps.Releases},
-		{"segment supervisor", deps.Segments},
-		{"run projection", deps.Runs},
-		{"item projection", deps.Items},
-		{"admission gate", deps.Admissions},
-	}
-	for _, required := range required {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("runs: %s is required", required.name)
-		}
+	if err := dependency.Require("runs", dependency.Set{
+		"root cancellation requester":            deps.RootCancellation,
+		"running subtree canceler":               deps.RunningSubtreeCanceler,
+		"waiting subtree cancellation preparer":  deps.WaitingSubtreeCancellationPreparer,
+		"waiting subtree cancellation committer": deps.WaitingSubtreeCancellations,
+		"accepted subtree cancellation store":    deps.AcceptedSubtreeCancellations,
+		"accepted subtree cancellation restorer": deps.SubtreeCancellationRestorer,
+		"run termination committer":              deps.Terminations,
+		"cancellation acceptance store":          deps.Acceptances,
+		"session reader":                         deps.Sessions,
+		"pending interrupt reader":               deps.Interrupts,
+		"waiting checkpoint reader":              deps.Checkpoints,
+		"execution releaser":                     deps.Releases,
+		"segment supervisor":                     deps.Segments,
+		"run projection":                         deps.Runs,
+		"item projection":                        deps.Items,
+		"admission gate":                         deps.Admissions,
+	}); err != nil {
+		return nil, err
 	}
 	return &Cancellations{
 		rootCancellation:                   deps.RootCancellation,

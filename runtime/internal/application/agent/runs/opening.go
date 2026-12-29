@@ -9,14 +9,14 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/completion"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/keylock"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"
 )
 
@@ -54,28 +54,22 @@ type OpeningDependencies struct {
 }
 
 func NewOpenings(deps OpeningDependencies) (*Openings, error) {
-	required := []struct {
-		name  string
-		value any
-	}{
-		{"command acceptance reader", deps.CommandAcceptances},
-		{"root execution starter", deps.RootStarts},
-		{"execution releaser", deps.Releases},
-		{"conversation reader", deps.Conversation},
-		{"working context composer", deps.WorkingContexts},
-		{"model admitter", deps.Models},
-		{"session reader", deps.Sessions},
-		{"session creator", deps.SessionCreator},
-		{"root Run reader", deps.RootRuns},
-		{"segment supervisor", deps.Segments},
-		{"admission gate", deps.Admissions},
-		{"isolation provider", deps.Isolation},
-		{"model selector", deps.ModelSelector},
-	}
-	for _, required := range required {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("runs: %s is required", required.name)
-		}
+	if err := dependency.Require("runs", dependency.Set{
+		"command acceptance reader": deps.CommandAcceptances,
+		"root execution starter":    deps.RootStarts,
+		"execution releaser":        deps.Releases,
+		"conversation reader":       deps.Conversation,
+		"working context composer":  deps.WorkingContexts,
+		"model admitter":            deps.Models,
+		"session reader":            deps.Sessions,
+		"session creator":           deps.SessionCreator,
+		"root run reader":           deps.RootRuns,
+		"segment supervisor":        deps.Segments,
+		"admission gate":            deps.Admissions,
+		"isolation provider":        deps.Isolation,
+		"model selector":            deps.ModelSelector,
+	}); err != nil {
+		return nil, err
 	}
 	return &Openings{
 		commandAcceptances: deps.CommandAcceptances,

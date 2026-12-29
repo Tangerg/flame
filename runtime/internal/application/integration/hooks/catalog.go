@@ -3,12 +3,11 @@ package hooks
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/samber/lo"
 )
 
 type inspector interface {
@@ -37,17 +36,12 @@ type ConfigurationError struct{ Reason string }
 func (e *ConfigurationError) Error() string { return "hooks: invalid configuration: " + e.Reason }
 
 func NewCatalog(inspector inspector, trust TrustStore, invalidations invalidation.Publish) (*Catalog, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{name: "inspector", value: inspector},
-		{name: "trust store", value: trust},
-		{name: "invalidations", value: invalidations},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("hooks: %s is required", required.name)
-		}
+	if err := dependency.Require("hooks", dependency.Set{
+		"inspector":     inspector,
+		"trust store":   trust,
+		"invalidations": invalidations,
+	}); err != nil {
+		return nil, err
 	}
 	return &Catalog{inspector: inspector, trust: trust, invalidations: invalidations}, nil
 }

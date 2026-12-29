@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -13,7 +14,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/samber/lo"
 )
 
 type SessionStore interface {
@@ -156,32 +156,27 @@ var (
 const instrumentationName = "github.com/Tangerg/flame/runtime/internal/adapter/run/segment"
 
 func New(cfg Config) (*Effects, error) {
-	required := []struct {
-		name  string
-		value any
-	}{
-		{"interrupt store", cfg.Interrupts}, {"request capacity check", cfg.CheckRequests},
-		{"session store", cfg.Sessions},
-		{"transcript store", cfg.Transcript},
-		{"item replacer", cfg.ItemReplacer},
-		{"remembered rule store", cfg.RememberedRules},
-		{"accepted continuation store", cfg.AcceptedContinuations},
-		{"tool invocation journal", cfg.ToolInvocations},
-		{"conversation store", cfg.Conversation},
-		{"Session context invalidator", cfg.ContextState},
-		{"run store", cfg.State},
-		{"executor checkpoint store", cfg.ExecutorCheckpoints},
-		{"execution tree store", cfg.ExecutionTrees},
-		{"child run start store", cfg.ChildRunStarts},
-		{"actor authority", cfg.ActorAuthority},
-		{"command acceptance store", cfg.CommandAcceptances},
-		{"transactor", cfg.Tx},
-		{"plugin binding transactor", cfg.PluginBindings},
-	}
-	for _, required := range required {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("segment: %s is required", required.name)
-		}
+	if err := dependency.Require("segment", dependency.Set{
+		"interrupt store":             cfg.Interrupts,
+		"request capacity check":      cfg.CheckRequests,
+		"session store":               cfg.Sessions,
+		"transcript store":            cfg.Transcript,
+		"item replacer":               cfg.ItemReplacer,
+		"remembered rule store":       cfg.RememberedRules,
+		"accepted continuation store": cfg.AcceptedContinuations,
+		"tool invocation journal":     cfg.ToolInvocations,
+		"conversation store":          cfg.Conversation,
+		"session context invalidator": cfg.ContextState,
+		"run store":                   cfg.State,
+		"executor checkpoint store":   cfg.ExecutorCheckpoints,
+		"execution tree store":        cfg.ExecutionTrees,
+		"child run start store":       cfg.ChildRunStarts,
+		"actor authority":             cfg.ActorAuthority,
+		"command acceptance store":    cfg.CommandAcceptances,
+		"transactor":                  cfg.Tx,
+		"plugin binding transactor":   cfg.PluginBindings,
+	}); err != nil {
+		return nil, err
 	}
 	return &Effects{
 		contextState:          cfg.ContextState,

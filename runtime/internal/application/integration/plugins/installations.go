@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -76,16 +77,18 @@ func New(lifetime context.Context, framework *FrameworkDefinitions, store instal
 	if lo.IsNil(lifetime) {
 		return nil, errors.New("plugins: runtime lifetime is required")
 	}
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"installation store", store}, {"release catalog", catalog}, {"packages", packages},
-		{"package catalogs", sources}, {"connections", connections}, {"backends", backends}, {"bindings", bindings}, {"transaction", transact}, {"invalidations", publish},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("plugins: %s is required", required.name)
-		}
+	if err := dependency.Require("plugins", dependency.Set{
+		"installation store": store,
+		"release catalog":    catalog,
+		"packages":           packages,
+		"package catalogs":   sources,
+		"connections":        connections,
+		"backends":           backends,
+		"bindings":           bindings,
+		"transaction":        transact,
+		"invalidations":      publish,
+	}); err != nil {
+		return nil, err
 	}
 	return &Coordinator{lifetime: lifetime, framework: framework, store: store, catalog: catalog, packages: packages, sources: sources, connections: connections, backends: backends, bindings: bindings, transact: transact, publish: publish, followWake: make(chan struct{}, 1)}, nil
 }

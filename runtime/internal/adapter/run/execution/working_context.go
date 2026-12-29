@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -20,7 +21,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
-	"github.com/samber/lo"
 )
 
 const waitingHookReason = "interrupt"
@@ -53,21 +53,16 @@ func NewWorkingContextComposer(config WorkingContextConfig) (*WorkingContextComp
 	if config.Now == nil {
 		return nil, errors.New("execution: working context clock is required")
 	}
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"project reader", config.Projects},
-		{"plugin context", config.Plugins},
-		{"plan reader", config.Plan},
-		{"approval mode", config.ApprovalMode},
-		{"goal reader", config.Goal},
-		{"shell registry", config.Shells},
-		{"hook resolver", config.Hooks},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("execution: working context %s is required", required.name)
-		}
+	if err := dependency.Require("execution: working context", dependency.Set{
+		"project reader": config.Projects,
+		"plugin context": config.Plugins,
+		"plan reader":    config.Plan,
+		"approval mode":  config.ApprovalMode,
+		"goal reader":    config.Goal,
+		"shell registry": config.Shells,
+		"hook resolver":  config.Hooks,
+	}); err != nil {
+		return nil, err
 	}
 	return &WorkingContextComposer{config: config}, nil
 }

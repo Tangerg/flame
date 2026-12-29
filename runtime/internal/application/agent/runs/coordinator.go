@@ -1,10 +1,8 @@
 package runs
 
 import (
-	"fmt"
-
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
-	"github.com/samber/lo"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 )
 
 type Coordinator struct {
@@ -38,27 +36,21 @@ type Dependencies struct {
 }
 
 func NewCoordinator(deps Dependencies) (*Coordinator, error) {
-	required := []struct {
-		name  string
-		value any
-	}{
-		{"command acceptance reader", deps.CommandAcceptances},
-		{"waiting execution continuer", deps.Continuation},
-		{"approval rule preparer", deps.ApprovalRules},
-		{"accepted continuation store", deps.AcceptedContinuations},
-		{"running execution steerer", deps.Steering},
-		{"session reader", deps.Sessions},
-		{"request store", deps.Interrupts},
-		{"waiting checkpoint reader", deps.Checkpoints},
-		{"segment supervisor", deps.Segments},
-		{"run projection", deps.Runs},
-		{"item projection", deps.Items},
-		{"admission gate", deps.Admissions},
-	}
-	for _, required := range required {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("runs: %s is required", required.name)
-		}
+	if err := dependency.Require("runs", dependency.Set{
+		"command acceptance reader":   deps.CommandAcceptances,
+		"waiting execution continuer": deps.Continuation,
+		"approval rule preparer":      deps.ApprovalRules,
+		"accepted continuation store": deps.AcceptedContinuations,
+		"running execution steerer":   deps.Steering,
+		"session reader":              deps.Sessions,
+		"request store":               deps.Interrupts,
+		"waiting checkpoint reader":   deps.Checkpoints,
+		"segment supervisor":          deps.Segments,
+		"run projection":              deps.Runs,
+		"item projection":             deps.Items,
+		"admission gate":              deps.Admissions,
+	}); err != nil {
+		return nil, err
 	}
 	return &Coordinator{
 		commandAcceptances:    deps.CommandAcceptances,

@@ -3,15 +3,14 @@ package runs
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/application/taskgroup"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/samber/lo"
 )
 
 var errClosed = errors.New("runs: segments closed")
@@ -60,30 +59,25 @@ type openToolInvocationReader interface {
 }
 
 func NewSegments(deps SegmentDependencies) (*Segments, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"execution observer", deps.Observations},
-		{"execution releaser", deps.Releases},
-		{"opening committer", deps.Publication.Openings},
-		{"event committer", deps.Publication.Events},
-		{"tree barrier committer", deps.Publication.Barriers},
-		{"workspace change publisher", deps.Publication.FileChanges},
-		{"child run start committer", deps.ChildStarts},
-		{"session namer", deps.Namer},
-		{"segment finalizer", deps.Finalizer},
-		{"run projection", deps.Runs},
-		{"open Tool invocation reader", deps.ToolAttempts},
-		{"admission gate", deps.Admissions},
-		{"clock", deps.Now},
-		{"run id generator", deps.NewRunID},
-		{"segment id generator", deps.NewSegmentID},
-		{"invalidations", deps.Invalidations},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("runs: %s is required", required.name)
-		}
+	if err := dependency.Require("runs", dependency.Set{
+		"execution observer":          deps.Observations,
+		"execution releaser":          deps.Releases,
+		"opening committer":           deps.Publication.Openings,
+		"event committer":             deps.Publication.Events,
+		"tree barrier committer":      deps.Publication.Barriers,
+		"workspace change publisher":  deps.Publication.FileChanges,
+		"child run start committer":   deps.ChildStarts,
+		"session namer":               deps.Namer,
+		"segment finalizer":           deps.Finalizer,
+		"run projection":              deps.Runs,
+		"open tool invocation reader": deps.ToolAttempts,
+		"admission gate":              deps.Admissions,
+		"clock":                       deps.Now,
+		"run id generator":            deps.NewRunID,
+		"segment id generator":        deps.NewSegmentID,
+		"invalidations":               deps.Invalidations,
+	}); err != nil {
+		return nil, err
 	}
 	return &Segments{
 		registry: registry{

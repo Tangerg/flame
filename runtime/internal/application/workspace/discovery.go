@@ -3,15 +3,14 @@ package workspace
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"strconv"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/pagination"
-	"github.com/samber/lo"
 )
 
 type Discovery struct {
@@ -39,17 +38,12 @@ type workspaceLocations interface {
 }
 
 func NewDiscovery(scope *Scope, sessions workspaceCatalog, locations workspaceLocations) (*Discovery, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{name: "scope", value: scope},
-		{name: "session usage reader", value: sessions},
-		{name: "workspace locations", value: locations},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("workspace: discovery %s is required", required.name)
-		}
+	if err := dependency.Require("workspace: discovery", dependency.Set{
+		"scope":                scope,
+		"session usage reader": sessions,
+		"workspace locations":  locations,
+	}); err != nil {
+		return nil, err
 	}
 	d := &Discovery{scope: scope, sessions: sessions, locations: locations}
 	root, err := locations.Bind(scope.defaultWorkspacePath)

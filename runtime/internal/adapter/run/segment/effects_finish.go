@@ -8,11 +8,11 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
-	"github.com/samber/lo"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -53,17 +53,12 @@ type Finalizer struct {
 var _ runs.SegmentFinalizer = (*Finalizer)(nil)
 
 func NewFinalizer(cfg FinalizerConfig) (*Finalizer, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"checkpoints", cfg.Checkpoints},
-		{"lifecycle notifier", cfg.Notifications},
-		{"task launcher", cfg.Tasks},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("segment: %s are required", required.name)
-		}
+	if err := dependency.Require("segment", dependency.Set{
+		"checkpoints":        cfg.Checkpoints,
+		"lifecycle notifier": cfg.Notifications,
+		"task launcher":      cfg.Tasks,
+	}); err != nil {
+		return nil, err
 	}
 	return &Finalizer{
 		checkpoints:   cfg.Checkpoints,

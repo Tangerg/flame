@@ -14,6 +14,7 @@ import (
 	builtinadapter "github.com/Tangerg/flame/runtime/internal/adapter/toolset/builtin"
 	workspaceadapter "github.com/Tangerg/flame/runtime/internal/adapter/workspace"
 	"github.com/Tangerg/flame/runtime/internal/adapter/workspace/skillcatalog"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
@@ -25,7 +26,6 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	oteltool "github.com/Tangerg/scope/otel/tool"
-	"github.com/samber/lo"
 )
 
 type Resolver struct {
@@ -144,19 +144,29 @@ type resolverDeps struct {
 }
 
 func newResolver(d resolverDeps) (*Resolver, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"read tracker", d.ReadTracker}, {"code intelligence", d.CodeIntel}, {"Skill usage recorder", d.SkillUsage},
-		{"Goal availability", d.GoalAvailable}, {"Plan availability", d.PlanAvailable}, {"Plan mode", d.InPlanMode}, {"Skill proposal availability", d.ProposalAvailable},
-		{"disabled Tools", d.DisabledTools}, {"Tools of a plugin release", d.ReleaseTools}, {"Tools of an MCP server", d.ServerTools},
-		{"ask_user", d.AskUser}, {"enter_plan_mode", d.EnterPlan}, {"exit_plan_mode", d.ExitPlan}, {"exit_plan_mode without a plan", d.UnplannedExit}, {"set_plan", d.Plan},
-		{"read_tool_result", d.ToolResult}, {"script engine resolver", d.ResolveScript}, {"get_goal", d.GoalGet}, {"report_goal_outcome", d.GoalReport}, {"propose_skill", d.ProposeSkill},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("toolset: resolver %s is required", required.name)
-		}
+	if err := dependency.Require("toolset: resolver", dependency.Set{
+		"read tracker":                  d.ReadTracker,
+		"code intelligence":             d.CodeIntel,
+		"skill usage recorder":          d.SkillUsage,
+		"goal availability":             d.GoalAvailable,
+		"plan availability":             d.PlanAvailable,
+		"plan mode":                     d.InPlanMode,
+		"skill proposal availability":   d.ProposalAvailable,
+		"disabled tools":                d.DisabledTools,
+		"tools of a plugin release":     d.ReleaseTools,
+		"tools of an MCP server":        d.ServerTools,
+		"ask_user":                      d.AskUser,
+		"enter_plan_mode":               d.EnterPlan,
+		"exit_plan_mode":                d.ExitPlan,
+		"exit_plan_mode without a plan": d.UnplannedExit,
+		"set_plan":                      d.Plan,
+		"read_tool_result":              d.ToolResult,
+		"script engine resolver":        d.ResolveScript,
+		"get_goal":                      d.GoalGet,
+		"report_goal_outcome":           d.GoalReport,
+		"propose_skill":                 d.ProposeSkill,
+	}); err != nil {
+		return nil, err
 	}
 	if err := d.SkillSources.Validate(); err != nil {
 		return nil, fmt.Errorf("toolset: %w", err)

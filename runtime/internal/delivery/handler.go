@@ -1,7 +1,6 @@
 package delivery
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/approvals"
@@ -19,9 +18,9 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/secret"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/samber/lo"
 )
 
 // A receipt, its staged bytes, caller scope and action credentials all
@@ -91,48 +90,40 @@ type handler struct {
 }
 
 func (c Config) validate() error {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{name: "Sessions", value: c.Sessions},
-		{name: "Store", value: c.Store},
-		{name: "SessionShells", value: c.SessionShells},
-		{name: "MCP", value: c.MCP},
-		{name: "Plugins", value: c.Plugins},
-		{name: "PluginBindings", value: c.PluginBindings},
-		{name: "PluginCalls", value: c.PluginCalls},
-		{name: "PluginBrowser", value: c.PluginBrowser},
-		{name: "Approvals", value: c.Approvals},
-		{name: "Models", value: c.Models},
-		{name: "Tools", value: c.Tools},
-		{name: "Runs", value: c.Runs},
-		{name: "RunOpenings", value: c.RunOpenings},
-		{name: "RunCancellations", value: c.RunCancellations},
-		{name: "RunStreams", value: c.RunStreams},
-		{name: "Queries", value: c.Queries},
-		{name: "Projects", value: c.Projects},
-		{name: "Usage", value: c.Usage},
-		{name: "Feedback", value: c.Feedback},
-		{name: "Goals", value: c.Goals},
-		{name: "WorkspaceFiles", value: c.WorkspaceFiles},
-		{name: "WorkspaceVCS", value: c.WorkspaceVCS},
-		{name: "WorkspaceDiscovery", value: c.WorkspaceDiscovery},
-		{name: "TaskWorktrees", value: c.TaskWorktrees},
-		{name: "WorktreeForks", value: c.WorktreeForks},
-		{name: "WorkspaceSkills", value: c.WorkspaceSkills},
-		{name: "Hooks", value: c.Hooks},
-		{name: "WorkspaceWatch", value: c.WorkspaceWatch},
-		{name: "WorkspaceAuthoredWatch", value: c.WorkspaceAuthoredWatch},
-		{name: "FileChanges", value: c.FileChanges},
-		{name: "ShellChanges", value: c.ShellChanges},
-		{name: "Invalidations", value: c.Invalidations},
-	} {
-		if lo.IsNil(required.value) {
-			return fmt.Errorf("delivery: %s is required", required.name)
-		}
-	}
-	return nil
+	return dependency.Require("delivery", dependency.Set{
+		"sessions":                 c.Sessions,
+		"store":                    c.Store,
+		"session shells":           c.SessionShells,
+		"MCP":                      c.MCP,
+		"plugins":                  c.Plugins,
+		"plugin bindings":          c.PluginBindings,
+		"plugin calls":             c.PluginCalls,
+		"plugin browser":           c.PluginBrowser,
+		"approvals":                c.Approvals,
+		"models":                   c.Models,
+		"tools":                    c.Tools,
+		"runs":                     c.Runs,
+		"run openings":             c.RunOpenings,
+		"run cancellations":        c.RunCancellations,
+		"run streams":              c.RunStreams,
+		"queries":                  c.Queries,
+		"projects":                 c.Projects,
+		"usage":                    c.Usage,
+		"feedback":                 c.Feedback,
+		"goals":                    c.Goals,
+		"workspace files":          c.WorkspaceFiles,
+		"workspace VCS":            c.WorkspaceVCS,
+		"workspace discovery":      c.WorkspaceDiscovery,
+		"task worktrees":           c.TaskWorktrees,
+		"worktree forks":           c.WorktreeForks,
+		"workspace skills":         c.WorkspaceSkills,
+		"hooks":                    c.Hooks,
+		"workspace watch":          c.WorkspaceWatch,
+		"workspace authored watch": c.WorkspaceAuthoredWatch,
+		"file changes":             c.FileChanges,
+		"shell changes":            c.ShellChanges,
+		"invalidations":            c.Invalidations,
+	})
 }
 
 func (h *handler) featureKeys() []string {

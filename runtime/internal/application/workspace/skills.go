@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
@@ -68,17 +69,12 @@ type Skills struct {
 }
 
 func NewSkills(catalog SkillCatalog, curator SkillCurator, proposals skillProposals) (*Skills, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{name: "catalog", value: catalog},
-		{name: "curator", value: curator},
-		{name: "proposal store", value: proposals},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("workspace: skills %s is required", required.name)
-		}
+	if err := dependency.Require("workspace: skills", dependency.Set{
+		"catalog":        catalog,
+		"curator":        curator,
+		"proposal store": proposals,
+	}); err != nil {
+		return nil, err
 	}
 	return &Skills{
 		SkillCatalog: catalog, SkillCurator: curator, skillProposals: proposals,

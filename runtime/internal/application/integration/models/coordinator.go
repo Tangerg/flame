@@ -2,11 +2,10 @@ package models
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	"github.com/samber/lo"
+	"github.com/Tangerg/flame/runtime/internal/dependency"
 )
 
 const providerProbeTimeout = 10 * time.Second
@@ -34,19 +33,14 @@ type Config struct {
 }
 
 func New(cfg Config) (*Coordinator, error) {
-	for _, required := range []struct {
-		name  string
-		value any
-	}{
-		{"providers", cfg.Providers},
-		{"implementations", cfg.Implementations},
-		{"utility role", cfg.UtilityRole},
-		{"embedding role", cfg.EmbeddingRole},
-		{"invalidations", cfg.Invalidations},
-	} {
-		if lo.IsNil(required.value) {
-			return nil, fmt.Errorf("models: %s is required", required.name)
-		}
+	if err := dependency.Require("models", dependency.Set{
+		"providers":       cfg.Providers,
+		"implementations": cfg.Implementations,
+		"utility role":    cfg.UtilityRole,
+		"embedding role":  cfg.EmbeddingRole,
+		"invalidations":   cfg.Invalidations,
+	}); err != nil {
+		return nil, err
 	}
 	return &Coordinator{
 		providers:       cfg.Providers,
