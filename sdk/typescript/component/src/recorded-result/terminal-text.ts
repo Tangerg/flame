@@ -75,12 +75,11 @@ function sameStyle(left: TextStyle, right: TextStyle): boolean {
   );
 }
 
-// Control sequences, strings such as window titles, and the remaining escapes.
+// Control sequences, strings such as window titles, and the remaining escapes, as
+// the control bytes that terminal output holds.
 const CONTROL =
-  // eslint-disable-next-line no-control-regex -- Terminal output is written with these bytes.
   /\u001b(?:\[([0-?]*)[ -/]*([@-~])|[\]PX^_][^\u0007\u001b]*(?:\u0007|\u001b\\|(?=\u001b))|[ -/]*[0-~])|\r?\n|[\u0000-\u0008\u000b-\u001f\u007f]/g;
 const UNFINISHED =
-  // eslint-disable-next-line no-control-regex -- As above.
   /\u001b(?:\[[0-?]*[ -/]*|[\]PX^_][^\u0007\u001b]*\u001b?|[ -/]*)$/;
 
 /** Reads what a command writes, piece by piece, into the lines it leaves. */
