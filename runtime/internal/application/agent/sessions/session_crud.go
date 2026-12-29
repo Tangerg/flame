@@ -75,11 +75,11 @@ func (c *Coordinator) Create(ctx context.Context, draft session.Draft, complete 
 	if err != nil {
 		return err
 	}
-	if err := complete(ctx, func(tx context.Context) (Info, error) {
-		if err := c.sessions.Insert(tx, created); err != nil {
+	if err := complete(ctx, func(ctx context.Context) (Info, error) {
+		if err := c.sessions.Insert(ctx, created); err != nil {
 			return Info{}, err
 		}
-		return c.Info(tx, created.ID())
+		return c.Info(ctx, created.ID())
 	}); err != nil {
 		return err
 	}
@@ -148,8 +148,8 @@ func (c *Coordinator) SetDefaults(ctx context.Context, id identity.SessionID, ve
 			return err
 		}
 	}
-	if err := complete(ctx, func(tx context.Context) (session.Defaults, error) {
-		return c.sessions.SetDefaults(tx, id, next)
+	if err := complete(ctx, func(ctx context.Context) (session.Defaults, error) {
+		return c.sessions.SetDefaults(ctx, id, next)
 	}); err != nil {
 		return err
 	}
@@ -158,8 +158,8 @@ func (c *Coordinator) SetDefaults(ctx context.Context, id identity.SessionID, ve
 }
 
 func (c *Coordinator) SetFavorite(ctx context.Context, id identity.SessionID, next Preferences, complete operation.Reply[Preferences]) error {
-	if err := complete(ctx, func(tx context.Context) (Preferences, error) {
-		return c.sessions.SetFavorite(tx, id, next)
+	if err := complete(ctx, func(ctx context.Context) (Preferences, error) {
+		return c.sessions.SetFavorite(ctx, id, next)
 	}); err != nil {
 		return err
 	}
@@ -203,8 +203,8 @@ func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch P
 		return err
 	}
 	if !changed {
-		return complete(ctx, func(tx context.Context) (CatalogEntry, error) {
-			latest, err := c.sessions.CatalogEntry(tx, id)
+		return complete(ctx, func(ctx context.Context) (CatalogEntry, error) {
+			latest, err := c.sessions.CatalogEntry(ctx, id)
 			if err == nil && latest.Version() != patch.Version {
 				return CatalogEntry{}, session.ErrRevisionConflict
 			}
@@ -225,8 +225,8 @@ func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch P
 			return err
 		}
 	}
-	if err := complete(ctx, func(tx context.Context) (CatalogEntry, error) {
-		return c.sessions.SaveCatalogEntry(tx, replacement, entry.HistoryID)
+	if err := complete(ctx, func(ctx context.Context) (CatalogEntry, error) {
+		return c.sessions.SaveCatalogEntry(ctx, replacement, entry.HistoryID)
 	}); err != nil {
 		return err
 	}

@@ -127,13 +127,13 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id, version string, pa
 	if patch.Empty() {
 		return fmt.Errorf("%w: provider %q has no changes", ErrProviderUpdateRequired, id)
 	}
-	if err := complete(ctx, func(tx context.Context) (ProviderSummary, error) {
+	if err := complete(ctx, func(ctx context.Context) (ProviderSummary, error) {
 		if profile != nil {
-			if err := c.implementations.CheckSource(tx, id, profile.Implementation.Source); err != nil {
+			if err := c.implementations.CheckSource(ctx, id, profile.Implementation.Source); err != nil {
 				return ProviderSummary{}, err
 			}
 		}
-		entry, err := c.providers.Update(tx, id, func(entry provider.Provider) (provider.Provider, error) {
+		entry, err := c.providers.Update(ctx, id, func(entry provider.Provider) (provider.Provider, error) {
 			if version != providerSummary(id, offer, entry).Version {
 				return provider.Provider{}, ErrProviderChanged
 			}

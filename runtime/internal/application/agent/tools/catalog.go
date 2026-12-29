@@ -67,8 +67,8 @@ func (c *Catalog) SetEnabled(ctx context.Context, offered tool.Identity, enabled
 	if !c.source.Offers(offered) {
 		return ErrNotOffered
 	}
-	if err := reply(ctx, func(tx context.Context) (struct{}, error) {
-		return struct{}{}, c.switches.SetEnabled(tx, offered.Ref, enabled)
+	if err := reply(ctx, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, c.switches.SetEnabled(ctx, offered.Ref, enabled)
 	}); err != nil {
 		return err
 	}

@@ -27,8 +27,8 @@ func (c *Coordinator) SetReleaseTracking(ctx context.Context, target Installatio
 	if err != nil {
 		return err
 	}
-	err = c.transact(ctx, func(tx context.Context) error {
-		current, err := c.target(tx, target, expected)
+	err = c.transact(ctx, func(ctx context.Context) error {
+		current, err := c.target(ctx, target, expected)
 		if err != nil {
 			return err
 		}
@@ -39,11 +39,11 @@ func (c *Coordinator) SetReleaseTracking(ctx context.Context, target Installatio
 			return plugin.Refuse(errors.New("only a plugin with a stable version can follow a catalog"))
 		}
 		if catalog != current.FollowCatalog {
-			if err := c.store.SaveReleaseTracking(tx, target.ID, target.Version, catalog); err != nil {
+			if err := c.store.SaveReleaseTracking(ctx, target.ID, target.Version, catalog); err != nil {
 				return err
 			}
 		}
-		return accept(tx)
+		return accept(ctx)
 	})
 	if err == nil && before.FollowCatalog != catalog {
 		c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins})

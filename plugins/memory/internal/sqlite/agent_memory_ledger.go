@@ -22,7 +22,7 @@ func (a *AgentMemoryStore) AppendLedger(ctx context.Context, batch agentmemory.F
 	var inserted int64
 	err = a.db.RunInTx(ctx, func(ctx context.Context) error {
 		for _, fact := range normalized.Facts {
-			result, execContextErr := a.db.Executor(ctx).ExecContext(ctx,
+			result, err := a.db.Executor(ctx).ExecContext(ctx,
 				`INSERT INTO agent_memory_ledger(
 					project, day, session_id, fact, digest, captured_at
 				) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(project, digest) DO NOTHING`,
@@ -33,12 +33,12 @@ func (a *AgentMemoryStore) AppendLedger(ctx context.Context, batch agentmemory.F
 				agentmemory.Digest(fact),
 				normalized.CapturedAt.UnixNano(),
 			)
-			if execContextErr != nil {
-				return fmt.Errorf("sqlite: append agent memory ledger: %w", execContextErr)
+			if err != nil {
+				return fmt.Errorf("sqlite: append agent memory ledger: %w", err)
 			}
-			changed, execContextErr := result.RowsAffected()
-			if execContextErr != nil {
-				return fmt.Errorf("sqlite: inspect agent memory append: %w", execContextErr)
+			changed, err := result.RowsAffected()
+			if err != nil {
+				return fmt.Errorf("sqlite: inspect agent memory append: %w", err)
 			}
 			inserted += changed
 		}
@@ -144,28 +144,28 @@ func (a *AgentMemoryStore) Reconcile(
 			}
 			return fmt.Errorf("sqlite: verify agent memory watermark: %w", scanErr)
 		}
-		if _, execContextErr := a.db.Executor(ctx).ExecContext(ctx,
+		if _, err := a.db.Executor(ctx).ExecContext(ctx,
 			`INSERT INTO agent_memory_state(project, watermark, updated_at) VALUES (?, 0, 0) ON CONFLICT(project) DO NOTHING`,
-			project); execContextErr != nil {
-			return fmt.Errorf("sqlite: initialize agent memory state: %w", execContextErr)
+			project); err != nil {
+			return fmt.Errorf("sqlite: initialize agent memory state: %w", err)
 		}
-		result, execContextErr := a.db.Executor(ctx).ExecContext(ctx,
+		result, err := a.db.Executor(ctx).ExecContext(ctx,
 			`UPDATE agent_memory_state SET watermark = ?, updated_at = ?
 			 WHERE project = ? AND watermark = ?`,
 			through, state.UpdatedAt.UnixNano(), project, expectedWatermark)
-		if execContextErr != nil {
-			return fmt.Errorf("sqlite: advance agent memory watermark: %w", execContextErr)
+		if err != nil {
+			return fmt.Errorf("sqlite: advance agent memory watermark: %w", err)
 		}
-		changed, execContextErr := result.RowsAffected()
-		if execContextErr != nil {
-			return fmt.Errorf("sqlite: inspect agent memory watermark: %w", execContextErr)
+		changed, err := result.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("sqlite: inspect agent memory watermark: %w", err)
 		}
 		if changed != 1 {
 			published = false
 			return nil
 		}
-		if reconcileItemsErr := a.reconcileItems(ctx, publication); reconcileItemsErr != nil {
-			return reconcileItemsErr
+		if err := a.reconcileItems(ctx, publication); err != nil {
+			return err
 		}
 		published = true
 		return nil

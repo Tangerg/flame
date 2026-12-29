@@ -130,8 +130,8 @@ func assembleTestRuntimeWithFramework(t *testing.T, cfg assemblyConfig) (*Instan
 	if err != nil {
 		t.Fatalf("build runtime: %v", err)
 	}
-	if recoverStartupErr := host.application.recoverStartup(t.Context()); recoverStartupErr != nil {
-		t.Fatalf("recover runtime: %v; close: %v", recoverStartupErr, host.Close())
+	if err := host.application.recoverStartup(t.Context()); err != nil {
+		t.Fatalf("recover runtime: %v; close: %v", err, host.Close())
 	}
 	return host, framework
 }

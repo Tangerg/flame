@@ -40,12 +40,12 @@ func (c *Coordinator) DeleteSession(ctx context.Context, target DeleteTarget, co
 				if err := c.transientState.QuiesceSession(id); err != nil {
 					return fmt.Errorf("sessions: quiesce process-local session state before delete: %w", err)
 				}
-				return complete(ctx, func(tx context.Context) (Removal, error) {
+				return complete(ctx, func(ctx context.Context) (Removal, error) {
 					// A title or history write can commit while the command is acquiring the gates.
-					if err := verify(tx); err != nil {
+					if err := verify(ctx); err != nil {
 						return Removal{}, err
 					}
-					if err := c.writes.ApplyDelete(tx, deletion); err != nil {
+					if err := c.writes.ApplyDelete(ctx, deletion); err != nil {
 						return Removal{}, err
 					}
 					return Removal{ID: id, RemovedAt: c.now().UTC()}, nil
@@ -99,8 +99,8 @@ func (c *Coordinator) RestoreSession(ctx context.Context, snapshot Snapshot, exp
 				if err := c.transientState.QuiesceSession(sessionID); err != nil {
 					return fmt.Errorf("sessions: quiesce process-local session state before restore: %w", err)
 				}
-				return complete(ctx, func(tx context.Context) (Info, error) {
-					return c.writes.ApplyRestore(tx, restore)
+				return complete(ctx, func(ctx context.Context) (Info, error) {
+					return c.writes.ApplyRestore(ctx, restore)
 				})
 			})
 		},

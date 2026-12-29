@@ -78,22 +78,22 @@ type HistoryPage struct {
 func (c *QueryCoordinator) Item(ctx context.Context, id identity.SessionID, history string, itemID identity.ItemID) (ItemRecord, bool, error) {
 	var item ItemRecord
 	var found bool
-	err := c.readSnapshot(ctx, func(tx context.Context) error {
+	err := c.readSnapshot(ctx, func(ctx context.Context) error {
 		if history == "" {
 			return ErrHistoryChanged
 		}
-		if err := c.checkHistory(tx, id, history); err != nil {
+		if err := c.checkHistory(ctx, id, history); err != nil {
 			return err
 		}
 		filter := ItemFilter{SessionID: id, HistoryID: history, ItemIDs: []identity.ItemID{itemID}, IncludeChildren: true, Order: transcript.NewestFirst}
-		err := c.transcript.WalkItems(tx, filter, ItemPosition{}, 1, func(row ItemRecord) (bool, error) {
+		err := c.transcript.WalkItems(ctx, filter, ItemPosition{}, 1, func(row ItemRecord) (bool, error) {
 			item, found = row, true
 			return false, nil
 		})
 		if err != nil || found {
 			return err
 		}
-		records, err := c.material.ReadInputs(tx, InputQuery{SessionID: id, HistoryID: history, ItemID: itemID})
+		records, err := c.material.ReadInputs(ctx, InputQuery{SessionID: id, HistoryID: history, ItemID: itemID})
 		if err != nil {
 			return err
 		}
@@ -118,9 +118,9 @@ func (c *QueryCoordinator) checkHistory(ctx context.Context, id identity.Session
 
 func (c *QueryCoordinator) History(ctx context.Context, filter ItemFilter, cursor string, limit int, consume ItemConsumer) (HistoryPage, error) {
 	var page HistoryPage
-	err := c.itemScope(ctx, filter, func(tx context.Context, filter ItemFilter) error {
+	err := c.itemScope(ctx, filter, func(ctx context.Context, filter ItemFilter) error {
 		var members []identity.RunID
-		next, err := c.readItems(tx, filter, cursor, limit, func(row ItemRecord) (bool, error) {
+		next, err := c.readItems(ctx, filter, cursor, limit, func(row ItemRecord) (bool, error) {
 			accepted, err := consume(row)
 			if accepted {
 				members = append(members, row.RunID())
@@ -130,7 +130,7 @@ func (c *QueryCoordinator) History(ctx context.Context, filter ItemFilter, curso
 		if err != nil {
 			return err
 		}
-		page, err = c.around(tx, filter, members)
+		page, err = c.around(ctx, filter, members)
 		page.NextItems = next
 		return err
 	})
@@ -158,18 +158,18 @@ func (c *QueryCoordinator) around(ctx context.Context, filter ItemFilter, member
 
 func (c *QueryCoordinator) Items(ctx context.Context, filter ItemFilter, cursor string, limit int, consume ItemConsumer) (string, error) {
 	var next string
-	err := c.itemScope(ctx, filter, func(tx context.Context, filter ItemFilter) error {
+	err := c.itemScope(ctx, filter, func(ctx context.Context, filter ItemFilter) error {
 		var err error
-		next, err = c.readItems(tx, filter, cursor, limit, consume)
+		next, err = c.readItems(ctx, filter, cursor, limit, consume)
 		return err
 	})
 	return next, err
 }
 
 func (c *QueryCoordinator) itemScope(ctx context.Context, filter ItemFilter, read func(context.Context, ItemFilter) error) error {
-	return c.readSnapshot(ctx, func(tx context.Context) error {
+	return c.readSnapshot(ctx, func(ctx context.Context) error {
 		if !filter.SessionID.IsZero() {
-			current, err := c.sessions.HistoryID(tx, filter.SessionID)
+			current, err := c.sessions.HistoryID(ctx, filter.SessionID)
 			if err != nil {
 				return err
 			}
@@ -179,7 +179,7 @@ func (c *QueryCoordinator) itemScope(ctx context.Context, filter ItemFilter, rea
 			filter.HistoryID = current
 		}
 		if !filter.RunID.IsZero() {
-			value, err := c.Run(tx, filter.RunID)
+			value, err := c.Run(ctx, filter.RunID)
 			if err != nil {
 				return err
 			}
@@ -187,7 +187,7 @@ func (c *QueryCoordinator) itemScope(ctx context.Context, filter ItemFilter, rea
 				return runs.ErrRunNotFound
 			}
 		}
-		return read(tx, filter)
+		return read(ctx, filter)
 	})
 }
 

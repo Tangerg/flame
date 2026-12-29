@@ -67,7 +67,7 @@ func (h *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 	if export {
 		projection.reference = blobs.reference
 	}
-	err := h.Queries.WalkTrajectory(ctx, f, export, func(tx context.Context, batch sessions.TrajectoryBatch) error {
+	err := h.Queries.WalkTrajectory(ctx, f, export, func(ctx context.Context, batch sessions.TrajectoryBatch) error {
 		if out.ObservedAt.IsZero() {
 			out.ObservedAt = time.Now().UTC()
 		}
@@ -91,28 +91,28 @@ func (h *handler) trajectory(ctx context.Context, f sessions.TrajectoryFilter, e
 				row.Summary = string(presentRunStatus(source.State()))
 				row.Evidence = []protocol.Ref{{Type: "Run", ID: pos.ID}}
 				if export {
-					out.Runs = append(out.Runs, h.presentRun(tx, source.RunRecord))
+					out.Runs = append(out.Runs, h.presentRun(ctx, source.RunRecord))
 				}
 			case sessions.TrajectoryModelCall:
 				row.RunID, row.CallID = source.RunID.String(), pos.ID
 				row.Summary = source.Model() + " · " + string(modelCallStates.mustWire(source.State))
 				row.Evidence = []protocol.Ref{{Type: "ModelCall", ID: pos.ID}}
 				if export {
-					call, found, err := h.Queries.ModelCall(tx, f.SessionID, f.HistoryID, pos.ID)
+					call, found, err := h.Queries.ModelCall(ctx, f.SessionID, f.HistoryID, pos.ID)
 					if err == nil && !found {
 						err = fmt.Errorf("delivery: model call %q left its trajectory", pos.ID)
 					}
 					if err != nil {
 						return err
 					}
-					value, err := presentModelCall(tx, out.SessionKey, call, blobs.exchange)
+					value, err := presentModelCall(ctx, out.SessionKey, call, blobs.exchange)
 					if err != nil {
 						return err
 					}
 					out.Calls = append(out.Calls, *value)
 				}
 			case sessions.TrajectoryItem:
-				item, err := projection.publicItem(tx, source.Item)
+				item, err := projection.publicItem(ctx, source.Item)
 				if err != nil {
 					return err
 				}

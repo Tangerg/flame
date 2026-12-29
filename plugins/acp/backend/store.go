@@ -121,15 +121,15 @@ func (c *connector) saveState(ctx context.Context, value nativeSession) error {
 // change advances a session outside of a command. Its history gets what apply
 // returns.
 func (c *connector) change(ctx context.Context, id string, apply func(*nativeSession) []entry) error {
-	return c.db.RunInTx(ctx, func(tx context.Context) error {
-		value, err := c.stored(tx, id)
+	return c.db.RunInTx(ctx, func(ctx context.Context) error {
+		value, err := c.stored(ctx, id)
 		if err != nil {
 			return err
 		}
 		observed := apply(&value)
-		if err := c.saveState(tx, value); err != nil {
+		if err := c.saveState(ctx, value); err != nil {
 			return err
 		}
-		return c.record(tx, id, observed...)
+		return c.record(ctx, id, observed...)
 	})
 }

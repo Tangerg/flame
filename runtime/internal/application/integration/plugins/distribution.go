@@ -147,11 +147,11 @@ func (c *Coordinator) SetManagement(ctx context.Context, target InstallationTarg
 	if err != nil {
 		return err
 	}
-	err = c.transact(ctx, func(tx context.Context) error {
-		if err := c.store.SaveManagement(tx, target.ID, target.Version, mode); err != nil {
+	err = c.transact(ctx, func(ctx context.Context) error {
+		if err := c.store.SaveManagement(ctx, target.ID, target.Version, mode); err != nil {
 			return err
 		}
-		return accept(tx)
+		return accept(ctx)
 	})
 	if err == nil {
 		c.publish.Notify(invalidation.Notice{Resource: invalidation.Plugins})

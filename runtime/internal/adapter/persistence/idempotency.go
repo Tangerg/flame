@@ -72,8 +72,8 @@ func (i *idempotencyStore) Lookup(ctx context.Context, key, fingerprint string) 
 }
 
 func (i *idempotencyStore) Pending(ctx context.Context, owner operation.SettlementOwner) ([]operation.ReplayRecord, error) {
-	return scopedValue(ctx, i.db.read, func(tx context.Context) ([]operation.ReplayRecord, error) {
-		rows, err := i.db.connection(tx).QueryContext(tx, `SELECT key,fingerprint,payload FROM idempotency_records WHERE settlement_owner=? AND kind=? ORDER BY decided_at,key`, owner, idempotencyPendingResponse)
+	return scopedValue(ctx, i.db.read, func(ctx context.Context) ([]operation.ReplayRecord, error) {
+		rows, err := i.db.connection(ctx).QueryContext(ctx, `SELECT key,fingerprint,payload FROM idempotency_records WHERE settlement_owner=? AND kind=? ORDER BY decided_at,key`, owner, idempotencyPendingResponse)
 		if err != nil {
 			return nil, err
 		}
@@ -129,23 +129,23 @@ func (i *idempotencyStore) Claim(ctx context.Context, claim operation.ReplayClai
 	err = i.db.write(ctx, func(ctx context.Context) error {
 		db := i.db.connection(ctx)
 		// A delayed copy must never turn into a second write after its reply expires.
-		if _, execContextErr := db.ExecContext(ctx, `UPDATE idempotency_records
+		if _, err := db.ExecContext(ctx, `UPDATE idempotency_records
 			SET kind = ?, fingerprint = '', method = '', request_id = '', decided_at = 0, payload = NULL, expires_at = NULL
-			WHERE kind = ? AND expires_at <= ?`, idempotencyExpired, idempotencyResponse, now.UnixMilli()); execContextErr != nil {
-			return fmt.Errorf("persistence: prune idempotency records: %w", execContextErr)
+			WHERE kind = ? AND expires_at <= ?`, idempotencyExpired, idempotencyResponse, now.UnixMilli()); err != nil {
+			return fmt.Errorf("persistence: prune idempotency records: %w", err)
 		}
 		origin := operation.OriginatingCommand(ctx)
-		res, execContextErr := db.ExecContext(ctx, `INSERT INTO idempotency_records(
+		res, err := db.ExecContext(ctx, `INSERT INTO idempotency_records(
 				key, kind, fingerprint, payload, expires_at, method, request_id, decided_at,settlement_owner
 			) VALUES (?, ?, ?, COALESCE(?, X''), ?, ?, ?, ?,?)
 			ON CONFLICT(key) DO NOTHING`, claim.Key, idempotencyPendingResponse, claim.Fingerprint, settlement,
 			now.Add(operation.ReplayRetention).UnixMilli(), origin.Method, origin.RequestID, now.UnixMilli(), owner)
-		if execContextErr != nil {
-			return fmt.Errorf("persistence: insert idempotency claim: %w", execContextErr)
+		if err != nil {
+			return fmt.Errorf("persistence: insert idempotency claim: %w", err)
 		}
-		changed, execContextErr := res.RowsAffected()
-		if execContextErr != nil {
-			return fmt.Errorf("persistence: inspect idempotency claim: %w", execContextErr)
+		changed, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("persistence: inspect idempotency claim: %w", err)
 		}
 		if changed != 0 {
 			record, claimed = operation.ReplayRecord{Key: claim.Key, Fingerprint: claim.Fingerprint, Settlement: settlement}, true

@@ -102,8 +102,8 @@ func connectionColumns(saved provider.Connection) (apiKey, ref, baseURL any) {
 }
 
 func (p *ProviderStore) Update(ctx context.Context, id string, change func(provider.Provider) (provider.Provider, error)) (provider.Provider, error) {
-	return scopedValue(ctx, p.db.write, func(tx context.Context) (provider.Provider, error) {
-		current, err := p.Get(tx, id)
+	return scopedValue(ctx, p.db.write, func(ctx context.Context) (provider.Provider, error) {
+		current, err := p.Get(ctx, id)
 		if err != nil {
 			return provider.Provider{}, err
 		}
@@ -112,7 +112,7 @@ func (p *ProviderStore) Update(ctx context.Context, id string, change func(provi
 			return provider.Provider{}, err
 		}
 		apiKey, ref, baseURL := connectionColumns(updated.Saved())
-		stored, err := p.scanProvider(p.db.connection(tx).QueryRowContext(tx, `INSERT INTO providers (id, api_key, credential_ref, base_url, enabled) VALUES (?, ?, ?, ?, ?)
+		stored, err := p.scanProvider(p.db.connection(ctx).QueryRowContext(ctx, `INSERT INTO providers (id, api_key, credential_ref, base_url, enabled) VALUES (?, ?, ?, ?, ?)
  ON CONFLICT(id) DO UPDATE SET
  api_key=excluded.api_key, credential_ref=excluded.credential_ref, base_url=excluded.base_url, enabled=excluded.enabled, revision=excluded.revision
  RETURNING id, api_key, credential_ref, base_url, enabled, revision`, updated.ID(), apiKey, ref, baseURL, updated.Enabled()))

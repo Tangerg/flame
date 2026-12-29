@@ -20,11 +20,11 @@ type WorkspaceMutationStore struct {
 }
 
 func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.WorkspaceMutation) error {
-	err := s.db.independent(ctx, func(tx context.Context) error {
+	err := s.db.independent(ctx, func(ctx context.Context) error {
 		if err := validateWorkspaceMutation(m); err != nil {
 			return err
 		}
-		pending, err := s.ListPending(tx)
+		pending, err := s.ListPending(ctx)
 		if err != nil {
 			return err
 		}
@@ -37,7 +37,7 @@ func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.Workspac
 				return sessions.ErrWorkspaceMutationPending
 			}
 		}
-		_, claimed, err := s.receipts.Claim(tx, operation.ReplayClaim{
+		_, claimed, err := s.receipts.Claim(ctx, operation.ReplayClaim{
 			Key: m.Receipt.Key, Fingerprint: m.Receipt.Fingerprint,
 		}, operation.WorkflowSettlement, nil)
 		if err != nil {
@@ -46,10 +46,10 @@ func (s *WorkspaceMutationStore) Record(ctx context.Context, m sessions.Workspac
 		if !claimed {
 			return operation.ErrInProgress
 		}
-		if err := s.SaveOperation(tx, m.Operation); err != nil {
+		if err := s.SaveOperation(ctx, m.Operation); err != nil {
 			return err
 		}
-		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_workspace_mutations(session_id, workspace_id, to_run_id, restore_history, receipt_key,operation_id,principal,before_tree,target_tree)
+		result, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO pending_workspace_mutations(session_id, workspace_id, to_run_id, restore_history, receipt_key,operation_id,principal,before_tree,target_tree)
 			 SELECT sessions.id, sessions.workspace_id, runs.run_id, ?, ?, ?, ?, ?, ?
 			   FROM sessions JOIN runs ON runs.run_id = ? AND runs.session_id = sessions.id
 			  WHERE sessions.id = ? AND sessions.workspace_id = ?`, m.RestoreHistory, m.Receipt.Key, m.Operation.ID, m.Receipt.Owner, m.Evidence.Before, m.Evidence.Target, m.ToRunID, m.SessionID, m.Workspace.ID())
@@ -75,8 +75,8 @@ func (s *WorkspaceMutationStore) Complete(ctx context.Context, m sessions.Worksp
 	if err := validateWorkspaceMutation(m); err != nil {
 		return err
 	}
-	err := s.db.independent(ctx, func(tx context.Context) error {
-		result, err := s.db.connection(tx).ExecContext(tx, `DELETE FROM pending_workspace_mutations
+	err := s.db.independent(ctx, func(ctx context.Context) error {
+		result, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM pending_workspace_mutations
 		  WHERE session_id = ? AND workspace_id = ? AND to_run_id = ? AND restore_history = ?
 		    AND receipt_key = ?
 		    AND EXISTS (
@@ -92,11 +92,11 @@ func (s *WorkspaceMutationStore) Complete(ctx context.Context, m sessions.Worksp
 		if changed != 1 {
 			return errors.New("workspace mutation lost its original intent")
 		}
-		payload, err := write(tx)
+		payload, err := write(ctx)
 		if err != nil {
 			return err
 		}
-		_, err = s.receipts.Complete(tx, operation.ReplayRecord{
+		_, err = s.receipts.Complete(ctx, operation.ReplayRecord{
 			Key: m.Receipt.Key, Fingerprint: m.Receipt.Fingerprint, Payload: payload,
 		})
 		return err
@@ -191,8 +191,8 @@ func workspaceMutationsOverlap(leftSessionID identity.SessionID, leftPath string
 }
 
 func (s *WorkspaceMutationStore) SaveOperation(ctx context.Context, m sessions.Maintenance) error {
-	return s.db.write(ctx, func(tx context.Context) error {
-		result, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO history_operations(operation_id,session_id,prior_history,installed_history,files,state,updated_at)
+	return s.db.write(ctx, func(ctx context.Context) error {
+		result, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO history_operations(operation_id,session_id,prior_history,installed_history,files,state,updated_at)
  VALUES(?,?,?,?,?,?,?) ON CONFLICT(operation_id) DO UPDATE SET state=excluded.state,installed_history=excluded.installed_history,updated_at=excluded.updated_at
  WHERE history_operations.session_id=excluded.session_id AND history_operations.prior_history=excluded.prior_history AND history_operations.state=?`, m.ID, m.SessionID, m.PriorHistoryID, m.HistoryID, m.Files, m.State, m.UpdatedAt.UnixNano(), sessions.Restoring)
 		if err != nil {
@@ -210,8 +210,8 @@ func (s *WorkspaceMutationStore) SaveOperation(ctx context.Context, m sessions.M
 }
 
 func (s *WorkspaceMutationStore) Operation(ctx context.Context, id identity.SessionID, operationID string) (sessions.Maintenance, error) {
-	return scopedValue(ctx, s.db.read, func(tx context.Context) (sessions.Maintenance, error) {
-		return s.db.readMaintenance(tx, id, operationID)
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) (sessions.Maintenance, error) {
+		return s.db.readMaintenance(ctx, id, operationID)
 	})
 }
 func (db *database) readMaintenance(ctx context.Context, id identity.SessionID, operationID string) (sessions.Maintenance, error) {

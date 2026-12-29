@@ -21,11 +21,11 @@ func TestPluginCheckpointSettlesWhenItsCallerCancels(t *testing.T) {
 	cfg.stores.CommitPluginReferences = func(ctx context.Context, host framehost.Host, id string, checkpoint runs.ExecutorCheckpoint, apply func(context.Context) error) error {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
-		return commit(ctx, host, id, checkpoint, func(tx context.Context) error {
+		return commit(ctx, host, id, checkpoint, func(ctx context.Context) error {
 			if len(checkpoint.Plugins) > 0 && interrupted.CompareAndSwap(false, true) {
 				cancel()
 			}
-			return apply(tx)
+			return apply(ctx)
 		})
 	}
 	r := poMCPOpen(t, cfg)

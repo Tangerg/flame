@@ -212,11 +212,11 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	if err != nil {
 		return err
 	}
-	intent := InstallationIntent{Management: plugin.Manual, settle: func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
+	intent := InstallationIntent{Management: plugin.Manual, settle: func(ctx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
 		if change.Before != nil || change.After == nil || change.After.ID != id.Host() || change.After.Release != installation.Selected() {
 			return plugin.ErrStale
 		}
-		return accept(tx)
+		return accept(ctx)
 	}}
 	commitErr := c.framework.install(ctx, installation, release, intent)
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
@@ -324,8 +324,8 @@ func (c *Coordinator) prepareReceipt(ctx context.Context, installation plugin.In
 		return nil, err
 	}
 	return func(ctx context.Context) error {
-		return reply(ctx, func(tx context.Context) (Inspection, error) {
-			current, err := c.installationSnapshot(tx, installation.ID())
+		return reply(ctx, func(ctx context.Context) (Inspection, error) {
+			current, err := c.installationSnapshot(ctx, installation.ID())
 			if err != nil {
 				return Inspection{}, err
 			}
@@ -342,10 +342,10 @@ func (c *Coordinator) unchanged(ctx context.Context, before plugin.Snapshot, rep
 	if err != nil {
 		return err
 	}
-	return c.transact(ctx, func(tx context.Context) error {
-		if _, err := c.target(tx, InstallationTarget{ID: before.Installation.ID(), Version: before.Version}, before.Selected.Digest()); err != nil {
+	return c.transact(ctx, func(ctx context.Context) error {
+		if _, err := c.target(ctx, InstallationTarget{ID: before.Installation.ID(), Version: before.Version}, before.Selected.Digest()); err != nil {
 			return err
 		}
-		return accept(tx)
+		return accept(ctx)
 	})
 }

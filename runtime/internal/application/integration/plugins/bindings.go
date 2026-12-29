@@ -72,12 +72,12 @@ func ResolveRole(ctx context.Context, host framehost.Host, store Store, selectio
 		return RoleResolution{}, plugin.ErrInvalid
 	}
 	resolved := RoleResolution{Availability: plugin.Unselected, name: role}
-	err := store.ReadSnapshot(ctx, func(tx context.Context) error {
-		selection, found, err := selections.Get(tx, role)
+	err := store.ReadSnapshot(ctx, func(ctx context.Context) error {
+		selection, found, err := selections.Get(ctx, role)
 		if err != nil || !found || !selection.Snapshot().Selected() {
 			return err
 		}
-		resolved, err = resolveSelection(tx, store, required, selection.Snapshot())
+		resolved, err = resolveSelection(ctx, store, required, selection.Snapshot())
 		return err
 	})
 	if err != nil {

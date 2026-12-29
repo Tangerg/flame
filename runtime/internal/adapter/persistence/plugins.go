@@ -204,14 +204,14 @@ func (s *InstallationStore) restore(ctx context.Context, stored storedInstallati
 }
 
 func (s *InstallationStore) SaveManagement(ctx context.Context, id identity.InstallationID, expected string, mode plugin.Management) error {
-	return s.db.write(ctx, func(tx context.Context) error {
-		return installationUpdated(s.db.connection(tx).ExecContext(tx, `UPDATE plugin_installations SET management=?, version=? WHERE id=? AND version=?`, mode, rand.Text(), id.String(), expected))
+	return s.db.write(ctx, func(ctx context.Context) error {
+		return installationUpdated(s.db.connection(ctx).ExecContext(ctx, `UPDATE plugin_installations SET management=?, version=? WHERE id=? AND version=?`, mode, rand.Text(), id.String(), expected))
 	})
 }
 
 func (s *InstallationStore) SaveReleaseTracking(ctx context.Context, id identity.InstallationID, expected, catalog string) error {
-	return s.db.write(ctx, func(tx context.Context) error {
-		return installationUpdated(s.db.connection(tx).ExecContext(tx, `UPDATE plugin_installations SET follow_catalog=?, version=? WHERE id=? AND version=?`, catalog, rand.Text(), id.String(), expected))
+	return s.db.write(ctx, func(ctx context.Context) error {
+		return installationUpdated(s.db.connection(ctx).ExecContext(ctx, `UPDATE plugin_installations SET follow_catalog=?, version=? WHERE id=? AND version=?`, catalog, rand.Text(), id.String(), expected))
 	})
 }
 
@@ -298,13 +298,13 @@ func (s *InstallationStore) SaveStaged(ctx context.Context, id identity.Installa
 	if candidate != nil {
 		digest, source = sql.NullString{String: candidate.Digest().String(), Valid: true}, new(candidate.Source())
 	}
-	return s.db.write(ctx, func(tx context.Context) error {
+	return s.db.write(ctx, func(ctx context.Context) error {
 		if candidate != nil {
-			if err := s.releases.record(tx, candidate.Release()); err != nil {
+			if err := s.releases.record(ctx, candidate.Release()); err != nil {
 				return err
 			}
 		}
-		return installationUpdated(s.db.connection(tx).ExecContext(tx, `UPDATE plugin_installations SET version=?,staged_digest=?,staged_source=? WHERE id=? AND version=?`,
+		return installationUpdated(s.db.connection(ctx).ExecContext(ctx, `UPDATE plugin_installations SET version=?,staged_digest=?,staged_source=? WHERE id=? AND version=?`,
 			rand.Text(), digest, stagedSource.Of(source), id.String(), expected))
 	})
 }

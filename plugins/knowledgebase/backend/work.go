@@ -119,13 +119,13 @@ func (s *store) prepareWork(ctx context.Context, input wire.WorkAccept, document
 		return empty, err
 	}
 	version := method.Digest().String()
-	return pluginstorage.NewCommandPlan(wire.WorkReceipt{ID: input.ID, Revision: head + 1, MethodVersion: version}, func(tx context.Context) error {
-		db := s.db.Executor(tx)
-		if _, err := db.ExecContext(tx, `INSERT INTO research_methods(project,version,method) VALUES(?,?,?)
+	return pluginstorage.NewCommandPlan(wire.WorkReceipt{ID: input.ID, Revision: head + 1, MethodVersion: version}, func(ctx context.Context) error {
+		db := s.db.Executor(ctx)
+		if _, err := db.ExecContext(ctx, `INSERT INTO research_methods(project,version,method) VALUES(?,?,?)
 			ON CONFLICT(project,version) DO NOTHING`, input.Project, version, storedMethod.Of(input.Method)); err != nil {
 			return err
 		}
-		_, err := db.ExecContext(tx, `INSERT INTO research_work(project,id,revision,title,method_version,work)
+		_, err := db.ExecContext(ctx, `INSERT INTO research_work(project,id,revision,title,method_version,work)
 			VALUES(?,?,?,?,?,?)`, input.Project, input.ID, head+1, input.Title, version, storedWork.Of(workVersion{Claims: input.Claims, Artifact: input.Artifact, SHA256: documentSHA}))
 		return err
 	})
@@ -140,8 +140,8 @@ func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkV
 	var method wire.ResearchMethod
 	var saved workVersion
 	var hidden bool
-	err := l.store.db.RunReadSnapshot(ctx, func(tx context.Context) error {
-		err := l.store.db.Executor(tx).QueryRowContext(tx, `SELECT w.revision,w.title,w.method_version,w.work,m.method
+	err := l.store.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
+		err := l.store.db.Executor(ctx).QueryRowContext(ctx, `SELECT w.revision,w.title,w.method_version,w.work,m.method
 			FROM research_work w JOIN research_methods m USING(project)
 			WHERE w.method_version=m.version AND w.project=? AND w.id=? AND (?=0 OR w.revision=?)
 			ORDER BY w.revision DESC LIMIT 1`, input.Project, input.ID, input.Revision, input.Revision).
@@ -153,12 +153,12 @@ func (l *library) readWork(ctx context.Context, input wire.WorkRead) (wire.WorkV
 			return err
 		}
 		for _, ref := range saved.Claims {
-			exact, err := l.store.readClaim(tx, wire.ClaimReadInput{Project: input.Project, ID: ref.ID, Revision: ref.Revision})
+			exact, err := l.store.readClaim(ctx, wire.ClaimReadInput{Project: input.Project, ID: ref.ID, Revision: ref.Revision})
 			if err != nil {
 				return err
 			}
 			var head int64
-			if err := l.store.db.Executor(tx).QueryRowContext(tx, `SELECT MAX(revision) FROM research_claims WHERE project=? AND id=?`, input.Project, ref.ID).Scan(&head); err != nil {
+			if err := l.store.db.Executor(ctx).QueryRowContext(ctx, `SELECT MAX(revision) FROM research_claims WHERE project=? AND id=?`, input.Project, ref.ID).Scan(&head); err != nil {
 				return err
 			}
 			if exact.State != wire.ClaimCurrent || head != ref.Revision {
@@ -197,8 +197,8 @@ func (s *store) listWork(ctx context.Context, input wire.ProjectScope) ([]wire.W
 	if err := requireProject(input.Project); err != nil {
 		return result, err
 	}
-	err := s.db.RunReadSnapshot(ctx, func(tx context.Context) error {
-		rows, err := s.db.Executor(tx).QueryContext(tx, `SELECT w.id,w.revision,w.method_version FROM research_work w
+	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
+		rows, err := s.db.Executor(ctx).QueryContext(ctx, `SELECT w.id,w.revision,w.method_version FROM research_work w
 			WHERE w.project=? AND w.revision=(SELECT MAX(h.revision) FROM research_work h WHERE h.project=w.project AND h.id=w.id)
 			ORDER BY w.rowid DESC`, input.Project)
 		if err != nil {

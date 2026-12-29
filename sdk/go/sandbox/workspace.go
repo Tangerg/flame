@@ -78,8 +78,8 @@ func newWorkspace(ctx context.Context, config Config, source string, runner comm
 	if !filepath.IsAbs(config.BaseDir) {
 		return nil, errors.New("sandbox: base directory must be absolute")
 	}
-	if mkdirAllErr := os.MkdirAll(config.BaseDir, filesystem.PrivateDirectoryMode); mkdirAllErr != nil {
-		return nil, fmt.Errorf("sandbox: create base directory: %w", mkdirAllErr)
+	if err := os.MkdirAll(config.BaseDir, filesystem.PrivateDirectoryMode); err != nil {
+		return nil, fmt.Errorf("sandbox: create base directory: %w", err)
 	}
 	dir, err := os.MkdirTemp(config.BaseDir, "workspace-")
 	if err != nil {

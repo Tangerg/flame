@@ -52,11 +52,11 @@ func (c *Coordinator) replaceStaged(ctx context.Context, before plugin.Snapshot,
 	}
 	// The download owns no slot. The write compares the version that authorized
 	// it, including the tracking choice and any other candidate.
-	err = c.transact(ctx, func(tx context.Context) error {
-		if err := c.store.SaveStaged(tx, id, before.Version, staged); err != nil {
+	err = c.transact(ctx, func(ctx context.Context) error {
+		if err := c.store.SaveStaged(ctx, id, before.Version, staged); err != nil {
 			return err
 		}
-		return accept(tx)
+		return accept(ctx)
 	})
 	if err != nil {
 		return err
@@ -112,19 +112,19 @@ func (c *Coordinator) commitReleaseChange(ctx context.Context, before, next plug
 	}
 	var changes catalogChanges
 	var released []framevalue.Digest
-	intent := InstallationIntent{Management: next.Management, FollowCatalog: next.FollowCatalog, settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
+	intent := InstallationIntent{Management: next.Management, FollowCatalog: next.FollowCatalog, settle: func(ctx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.After == nil || change.After.ID != id.Host() || change.After.Release != digest || change.After.Enabled != installation.Enabled() {
 			return plugin.ErrStale
 		}
-		if err := c.bindings.checkActivation(tx, id); err != nil {
+		if err := c.bindings.checkActivation(ctx, id); err != nil {
 			return err
 		}
-		affected, err := c.bindings.installationChanges(tx, before, next, backend)
+		affected, err := c.bindings.installationChanges(ctx, before, next, backend)
 		if err != nil {
 			return err
 		}
 		changes, released = affected, removed
-		return accept(tx)
+		return accept(ctx)
 	}}
 	err = c.framework.update(ctx, before, installation, selected, intent)
 	if framehost.InstallationConclusion(err) != framehost.Committed {

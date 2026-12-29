@@ -45,16 +45,16 @@ func (b *Bundle) commitPluginReferences(ctx context.Context, host framehost.Host
 		return err
 	}
 	return b.db.store.Admission().Admit(ctx, func(admitted context.Context) error {
-		return b.commitPluginWrite(admitted, request, func(txCtx context.Context) error {
-			previous, err := b.ExecutorCheckpoints.LoadCheckpoint(txCtx, checkpoint.RootMemberID)
+		return b.commitPluginWrite(admitted, request, func(ctx context.Context) error {
+			previous, err := b.ExecutorCheckpoints.LoadCheckpoint(ctx, checkpoint.RootMemberID)
 			if err != nil && !errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
 				return err
 			}
 			added := slices.DeleteFunc(slices.Clone(checkpoint.Plugins), func(release plugin.Dependency) bool { return slices.Contains(previous.Plugins, release) })
-			if err := plugins.RequireReleasesUnder(txCtx, host, added); err != nil {
+			if err := plugins.RequireReleasesUnder(ctx, host, added); err != nil {
 				return err
 			}
-			return fn(context.WithValue(txCtx, referenceWriteKey{}, referenceWrite{checkpoint: checkpoint}))
+			return fn(context.WithValue(ctx, referenceWriteKey{}, referenceWrite{checkpoint: checkpoint}))
 		})
 	})
 }
@@ -124,12 +124,12 @@ func (s *ReleaseStore) RetainsRelease(ctx context.Context, ref plugin.Dependency
 // an association with this installation, even for byte-identical packages.
 func (s *ReleaseStore) retained(ctx context.Context, digest framevalue.Digest, owner *frame.InstallationID, includeInstallation bool) (bool, error) {
 	var retained bool
-	err := s.db.read(ctx, func(tx context.Context) error {
+	err := s.db.read(ctx, func(ctx context.Context) error {
 		var installation any
 		if owner != nil {
 			installation = owner.String()
 		}
-		return s.db.connection(tx).QueryRowContext(tx, `SELECT EXISTS(
+		return s.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(
             SELECT 1 FROM plugin_installations WHERE ?3 AND (?1 IS NULL OR id=?1) AND (selected_digest=?2 OR staged_digest=?2)
             UNION ALL SELECT 1 FROM pending_plugin_release_references WHERE (?1 IS NULL OR installation_id=?1) AND digest=?2
         )`, installation, digest.String(), includeInstallation).Scan(&retained)

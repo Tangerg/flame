@@ -229,8 +229,8 @@ func (r *Replay) InvokeAtomic(ctx context.Context, key, fingerprint string, admi
 }
 
 func (r *Replay) commitOutcome(ctx context.Context, key, fingerprint string, write func(context.Context) ([]byte, error)) (payload []byte, replayed bool, err error) {
-	err = r.store.Transact(ctx, func(tx context.Context) error {
-		record, claimed, err := r.store.Claim(tx, ReplayClaim{Key: key, Fingerprint: fingerprint}, LocalSettlement, nil)
+	err = r.store.Transact(ctx, func(ctx context.Context) error {
+		record, claimed, err := r.store.Claim(ctx, ReplayClaim{Key: key, Fingerprint: fingerprint}, LocalSettlement, nil)
 		if err != nil {
 			return err
 		}
@@ -239,11 +239,11 @@ func (r *Replay) commitOutcome(ctx context.Context, key, fingerprint string, wri
 			payload, err = settledPayload(record)
 			return err
 		}
-		record.Payload, err = write(tx)
+		record.Payload, err = write(ctx)
 		if err != nil {
 			return err
 		}
-		settled, err := r.store.Complete(tx, record)
+		settled, err := r.store.Complete(ctx, record)
 		if err != nil {
 			return err
 		}

@@ -126,8 +126,8 @@ func (b *Bindings) ResolveComposition(ctx context.Context, ref string) ([]plugin
 
 func (b *Bindings) Compose(ctx context.Context, ref, version string, members []plugin.ContributionSource, reply operation.Reply[Composition]) error {
 	var changed bool
-	err := reply(ctx, func(tx context.Context) (Composition, error) {
-		catalog, err := readRequirementCatalog(tx, b.installations, b.selections, b.store)
+	err := reply(ctx, func(ctx context.Context) (Composition, error) {
+		catalog, err := readRequirementCatalog(ctx, b.installations, b.selections, b.store)
 		if err != nil {
 			return Composition{}, err
 		}
@@ -148,7 +148,7 @@ func (b *Bindings) Compose(ctx context.Context, ref, version string, members []p
 		if slices.Equal(choices, catalog.compositions[ref].Members()) && catalog.compositions[ref].Revision() != "" {
 			return current, nil
 		}
-		value, err := plugin.NewOrderedComposition(ref, operation.Identity(tx), choices)
+		value, err := plugin.NewOrderedComposition(ref, operation.Identity(ctx), choices)
 		if err != nil {
 			return Composition{}, err
 		}
@@ -156,7 +156,7 @@ func (b *Bindings) Compose(ctx context.Context, ref, version string, members []p
 		if err := catalog.checkBindings(ref); err != nil {
 			return Composition{}, err
 		}
-		if err := b.store.Save(tx, value); err != nil {
+		if err := b.store.Save(ctx, value); err != nil {
 			return Composition{}, err
 		}
 		changed = true
@@ -184,8 +184,8 @@ func ResolveComposition(ctx context.Context, installations Store, compositions C
 		return nil, plugin.ErrInvalid
 	}
 	var result []plugin.ContributionSource
-	err := installations.ReadSnapshot(ctx, func(tx context.Context) error {
-		value, found, err := compositions.Get(tx, required.Config().Reference)
+	err := installations.ReadSnapshot(ctx, func(ctx context.Context) error {
+		value, found, err := compositions.Get(ctx, required.Config().Reference)
 		if err != nil || !found {
 			return err
 		}
@@ -193,7 +193,7 @@ func ResolveComposition(ctx context.Context, installations Store, compositions C
 			return fmt.Errorf("%w: stored composition contract differs from the consumer requirement", plugin.ErrUnavailable)
 		}
 		result, err = resolveCompositionMembers(value, func(id identity.InstallationID) (plugin.Snapshot, bool, error) {
-			return installations.Get(tx, id)
+			return installations.Get(ctx, id)
 		})
 		return err
 	})

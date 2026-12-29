@@ -67,15 +67,15 @@ func (g *GoalStore) Save(ctx context.Context, replacement goal.Replacement) (boo
 		snapshot := record.Snapshot()
 		author, capabilities := goalAuthor.Of(snapshot.Author), runCapabilities.Of(snapshot.Capabilities)
 		if expected.IsUnwritten() {
-			res, execContextErr := g.db.connection(ctx).ExecContext(ctx, `INSERT INTO goals(session_id, objective, status, reason_code, reason_detail, provider, model, reasoning_effort, capabilities, author, max_model_calls, incarnation_id, revision, created_at, updated_at)
+			res, err := g.db.connection(ctx).ExecContext(ctx, `INSERT INTO goals(session_id, objective, status, reason_code, reason_detail, provider, model, reasoning_effort, capabilities, author, max_model_calls, incarnation_id, revision, created_at, updated_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(session_id) DO NOTHING`, snapshot.SessionID, snapshot.Objective, string(snapshot.Status), string(snapshot.ReasonCode), storedGoalReasonDetail(snapshot), snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), capabilities, author, snapshot.MaxModelCalls, snapshot.IncarnationID.String(), snapshot.Revision, snapshot.CreatedAt.UnixNano(), snapshot.UpdatedAt.UnixNano())
-			if execContextErr != nil {
-				return false, fmt.Errorf("persistence: insert goal: %w", execContextErr)
+			if err != nil {
+				return false, fmt.Errorf("persistence: insert goal: %w", err)
 			}
-			applied, execContextErr := rowsAffected(res)
-			if execContextErr != nil || !applied {
-				return applied, execContextErr
+			applied, err := rowsAffected(res)
+			if err != nil || !applied {
+				return applied, err
 			}
 			return true, nil
 		}
@@ -270,21 +270,21 @@ func (g *GoalStore) recordEnd(ctx context.Context, expected goal.Version, cause 
 }
 
 func (g *GoalStore) Slot(ctx context.Context, id identity.SessionID) (goal.Slot, error) {
-	return scopedValue(ctx, g.db.read, func(tx context.Context) (goal.Slot, error) {
+	return scopedValue(ctx, g.db.read, func(ctx context.Context) (goal.Slot, error) {
 		var slot goal.Slot
-		history, err := g.db.sessionHistoryID(tx, id)
+		history, err := g.db.sessionHistoryID(ctx, id)
 		if err != nil {
 			return slot, err
 		}
 		slot.HistoryID = history
-		slot.Current, err = g.Get(tx, id)
+		slot.Current, err = g.Get(ctx, id)
 		if err != nil {
 			return slot, err
 		}
 		var last goal.End
 		var incarnation string
 		var endedAt int64
-		err = g.db.connection(tx).QueryRowContext(tx, `SELECT incarnation_id,author,ended_at,cause FROM goal_endings WHERE session_id=? ORDER BY seq DESC LIMIT 1`, id).Scan(&incarnation, goalAuthor.Into(&last.Author), &endedAt, &last.Cause)
+		err = g.db.connection(ctx).QueryRowContext(ctx, `SELECT incarnation_id,author,ended_at,cause FROM goal_endings WHERE session_id=? ORDER BY seq DESC LIMIT 1`, id).Scan(&incarnation, goalAuthor.Into(&last.Author), &endedAt, &last.Cause)
 		if errors.Is(err, sql.ErrNoRows) {
 			return slot, nil
 		}
@@ -296,7 +296,7 @@ func (g *GoalStore) Slot(ctx context.Context, id identity.SessionID) (goal.Slot,
 			return slot, err
 		}
 		last.EndedAt = time.Unix(0, endedAt).UTC()
-		last.Used, err = g.usage(tx, id, last.IncarnationID)
+		last.Used, err = g.usage(ctx, id, last.IncarnationID)
 		if err != nil {
 			return slot, err
 		}

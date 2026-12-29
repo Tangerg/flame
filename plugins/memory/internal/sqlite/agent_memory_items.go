@@ -29,8 +29,8 @@ func (a *AgentMemoryStore) reconcileItems(ctx context.Context, publication agent
 		return fmt.Errorf("sqlite: plan agent memory fold: %w", err)
 	}
 	for _, id := range plan.PruneIDs {
-		if _, execContextErr := a.db.Executor(ctx).ExecContext(ctx, `DELETE FROM agent_memory_items WHERE id = ?`, id.String()); execContextErr != nil {
-			return fmt.Errorf("sqlite: prune agent memory item: %w", execContextErr)
+		if _, err := a.db.Executor(ctx).ExecContext(ctx, `DELETE FROM agent_memory_items WHERE id = ?`, id.String()); err != nil {
+			return fmt.Errorf("sqlite: prune agent memory item: %w", err)
 		}
 	}
 	for _, content := range plan.InsertContents {

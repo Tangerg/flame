@@ -166,13 +166,13 @@ func recordWorkspace(ctx context.Context, executor framesqlite.Executor, root se
 }
 
 func (s *SessionStore) RegisterWorkspace(ctx context.Context, root session.Workspace) error {
-	return s.db.write(ctx, func(tx context.Context) error { return recordWorkspace(tx, s.db.connection(tx), root) })
+	return s.db.write(ctx, func(ctx context.Context) error { return recordWorkspace(ctx, s.db.connection(ctx), root) })
 }
 
 func (s *SessionStore) CheckBinding(ctx context.Context, id identity.SessionID) error {
-	return s.db.read(ctx, func(tx context.Context) error {
+	return s.db.read(ctx, func(ctx context.Context) error {
 		var used bool
-		err := s.db.connection(tx).QueryRowContext(tx, `SELECT
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT
           EXISTS(SELECT 1 FROM runs WHERE session_id=?1)
           OR EXISTS(SELECT 1 FROM history_items WHERE session_id=?1)
           OR EXISTS(SELECT 1 FROM messages WHERE session_id=?1)

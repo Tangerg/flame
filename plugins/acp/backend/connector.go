@@ -375,26 +375,26 @@ func (c *connector) restore(ctx context.Context, link *agentLink, original nativ
 		return nativeSession{}, link.unavailable(err)
 	}
 	restored := original
-	err = c.db.RunInTx(ctx, func(tx context.Context) error {
+	err = c.db.RunInTx(ctx, func(ctx context.Context) error {
 		if known {
 			var err error
-			if restored, err = c.stored(tx, original.ID); err != nil {
+			if restored, err = c.stored(ctx, original.ID); err != nil {
 				return err
 			}
-		} else if err := c.registerSession(tx, restored); err != nil {
+		} else if err := c.registerSession(ctx, restored); err != nil {
 			return err
 		}
 		if mode == wire.ModeLoad {
-			if err := c.forgetHistory(tx, restored.ID); err != nil {
+			if err := c.forgetHistory(ctx, restored.ID); err != nil {
 				return err
 			}
 		}
-		if err := c.record(tx, restored.ID, bound.unsaved...); err != nil {
+		if err := c.record(ctx, restored.ID, bound.unsaved...); err != nil {
 			return err
 		}
 		restored.Title = cmp.Or(bound.title, restored.Title, firstPrompt(bound.unsaved))
 		restored.compareWith(bound)
-		return c.saveState(tx, restored)
+		return c.saveState(ctx, restored)
 	})
 	if err != nil {
 		delete(link.bound, key)
@@ -536,11 +536,11 @@ func (c *connector) create(ctx context.Context, link *agentLink, cwd, text strin
 	first := c.begin(value, bound, uuid.NewString(), text)
 	return creation{
 		session: first.session,
-		store: func(tx context.Context) error {
-			if err := c.registerSession(tx, first.session); err != nil {
+		store: func(ctx context.Context) error {
+			if err := c.registerSession(ctx, first.session); err != nil {
 				return err
 			}
-			return c.record(tx, first.session.ID, first.observed...)
+			return c.record(ctx, first.session.ID, first.observed...)
 		},
 		attach: func() {
 			c.mu.Lock()

@@ -101,8 +101,8 @@ func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operatio
 	if err != nil {
 		return err
 	}
-	if err := complete(ctx, func(tx context.Context) (ForkResult, error) {
-		child, err := c.writes.ApplyFork(tx, fork)
+	if err := complete(ctx, func(ctx context.Context) (ForkResult, error) {
+		child, err := c.writes.ApplyFork(ctx, fork)
 		return ForkResult{Child: child, Original: fork.Origin()}, err
 	}); err != nil {
 		return err

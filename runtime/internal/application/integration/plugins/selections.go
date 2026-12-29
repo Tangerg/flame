@@ -72,8 +72,8 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 	saved := false
 	commit := func(ctx context.Context) (bool, error) {
 		changed := false
-		err := reply(ctx, func(tx context.Context) (Role, error) {
-			catalog, err := readRequirementCatalog(tx, b.installations, b.selections, b.store)
+		err := reply(ctx, func(ctx context.Context) (Role, error) {
+			catalog, err := readRequirementCatalog(ctx, b.installations, b.selections, b.store)
 			if err != nil {
 				return Role{}, err
 			}
@@ -90,7 +90,7 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 			if current.Binding.Choice == selected.Choice() && catalog.selections[role].Revision != "" {
 				return current, nil
 			}
-			record := plugin.SelectionRecord{Role: role, Revision: operation.Identity(tx), Choice: selected.Choice()}
+			record := plugin.SelectionRecord{Role: role, Revision: operation.Identity(ctx), Choice: selected.Choice()}
 			choice, err := plugin.NewProviderSelection(record)
 			if err != nil {
 				return Role{}, err
@@ -99,7 +99,7 @@ func (b *Bindings) Choose(ctx context.Context, role, version string, selected pl
 			if err := catalog.checkBindings(role); err != nil {
 				return Role{}, err
 			}
-			if err := b.selections.Save(tx, choice); err != nil {
+			if err := b.selections.Save(ctx, choice); err != nil {
 				return Role{}, err
 			}
 			saved = true

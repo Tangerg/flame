@@ -51,8 +51,8 @@ func (c *Coordinator) SetRole(ctx context.Context, kind RoleKind, next modelref.
 			return err
 		}
 	}
-	if err := complete(ctx, func(tx context.Context) (modelref.RoleSetting, error) {
-		return store.Replace(tx, next)
+	if err := complete(ctx, func(ctx context.Context) (modelref.RoleSetting, error) {
+		return store.Replace(ctx, next)
 	}); err != nil {
 		return err
 	}

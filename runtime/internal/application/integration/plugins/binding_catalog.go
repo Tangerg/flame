@@ -103,8 +103,8 @@ func (c requirementCatalog) checkBindings(ref string) error {
 
 var ErrDependencyMissing = errors.New("plugins: required dependency has no enabled implementation")
 
-func (b *Bindings) checkActivation(tx context.Context, id identity.InstallationID) error {
-	catalog, err := readRequirementCatalog(tx, b.installations, b.selections, b.store)
+func (b *Bindings) checkActivation(ctx context.Context, id identity.InstallationID) error {
+	catalog, err := readRequirementCatalog(ctx, b.installations, b.selections, b.store)
 	if err != nil {
 		return err
 	}
@@ -128,8 +128,8 @@ func (c requirementCatalog) checkActivation(id identity.InstallationID) error {
 
 // Disabled installations do not appear in candidate lists. Reconstruct
 // only the dependency edges that still name the release being removed.
-func (b *Bindings) checkRemoval(tx context.Context, removed plugin.Snapshot) error {
-	catalog, err := readRequirementCatalog(tx, b.installations, b.selections, b.store)
+func (b *Bindings) checkRemoval(ctx context.Context, removed plugin.Snapshot) error {
+	catalog, err := readRequirementCatalog(ctx, b.installations, b.selections, b.store)
 	if err != nil {
 		return err
 	}

@@ -46,8 +46,8 @@ func (h *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 			if err != nil {
 				return err
 			}
-			reply := atomicWriteReply(outcome.complete, func(tx context.Context, result sessions.RollbackResult) ([]byte, error) {
-				return encodeRollback(tx, h.Store, owner, result, call.method)
+			reply := atomicWriteReply(outcome.complete, func(ctx context.Context, result sessions.RollbackResult) ([]byte, error) {
+				return encodeRollback(ctx, h.Store, owner, result, call.method)
 			})
 			return wireBoundaryError(h.Sessions.RollbackHistory(ctx, id, intent.Through, intent.Source, reply))
 		})
@@ -81,16 +81,16 @@ func (h *handler) replayRollback(ctx context.Context, in protocol.Confirmation, 
 }
 
 func RollbackReceipt(content operation.ContentStore) sessions.RollbackReceiptEncoder {
-	return func(tx context.Context, owner string, result sessions.RollbackResult, cause error) ([]byte, error) {
+	return func(ctx context.Context, owner string, result sessions.RollbackResult, cause error) ([]byte, error) {
 		if cause != nil {
 			return encodeAcknowledgement(wireBoundaryError(cause))
 		}
 		method, _ := contract.lookup(sessionsRollback)
-		return encodeRollback(tx, content, owner, result, method)
+		return encodeRollback(ctx, content, owner, result, method)
 	}
 }
 
-func encodeRollback(tx context.Context, content operation.ContentStore, owner string, result sessions.RollbackResult, method *Method) ([]byte, error) {
+func encodeRollback(ctx context.Context, content operation.ContentStore, owner string, result sessions.RollbackResult, method *Method) ([]byte, error) {
 	out := &protocol.RollbackResult{Maintenance: presentMaintenance(result.Maintenance)}
 	if opening := result.Opening; opening != nil {
 		source := protocol.SessionKey{SessionID: out.Maintenance.SessionID, HistoryID: out.Maintenance.HistoryID}
@@ -100,7 +100,7 @@ func encodeRollback(tx context.Context, content operation.ContentStore, owner st
 			ref, err := publishFor(ctx, content, owner, source, protocol.ContentDraft, name, media, data, expires)
 			return &ref, err
 		}}
-		blocks, err := project.blocks(tx, protocol.SessionKey{}, opening.ItemID.String(), opening.Blocks)
+		blocks, err := project.blocks(ctx, protocol.SessionKey{}, opening.ItemID.String(), opening.Blocks)
 		if err != nil {
 			return nil, err
 		}
@@ -114,7 +114,7 @@ func encodeRollback(tx context.Context, content operation.ContentStore, owner st
 		if err != nil {
 			return nil, err
 		}
-		if err := content.PublishContent(tx, owner, operation.StagedContent{
+		if err := content.PublishContent(ctx, owner, operation.StagedContent{
 			SessionID: source.SessionID, HistoryID: source.HistoryID,
 			Ref: out.Draft.ID, Purpose: draftPurpose, MediaType: "application/json",
 			SHA256: protocol.ContentDigest(data), Data: data, ExpiresAt: expires,

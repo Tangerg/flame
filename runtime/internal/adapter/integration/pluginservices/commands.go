@@ -363,9 +363,9 @@ func (c *CommandCalls) Invalidate(ctx context.Context, source plugin.Contributio
 	if !found || actor.InstallationID() != source.Installation || actor.Release() != source.Release {
 		return plugins.ErrAudienceForbidden
 	}
-	err := commit(ctx, func(tx context.Context) (struct{}, error) {
+	err := commit(ctx, func(ctx context.Context) (struct{}, error) {
 		var empty struct{}
-		snapshot, found, err := c.installations.Get(tx, actor.InstallationID())
+		snapshot, found, err := c.installations.Get(ctx, actor.InstallationID())
 		if err != nil {
 			return empty, err
 		}

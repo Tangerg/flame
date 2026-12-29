@@ -171,8 +171,8 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	if pending, listErr := cfg.stores.Interrupts.List(ctx, testsupport.MustSessionID(sessionID)); listErr != nil || len(pending) != 0 {
 		t.Fatalf("pending after assemble = (%+v, %v), want none", pending, listErr)
 	}
-	if _, loadCheckpointErr := cfg.stores.ExecutorCheckpoints.LoadCheckpoint(ctx, memberID); !errors.Is(loadCheckpointErr, runs.ErrExecutorCheckpointNotFound) {
-		t.Fatalf("executor checkpoint after assemble = %v, want not found", loadCheckpointErr)
+	if _, err := cfg.stores.ExecutorCheckpoints.LoadCheckpoint(ctx, memberID); !errors.Is(err, runs.ErrExecutorCheckpointNotFound) {
+		t.Fatalf("executor checkpoint after assemble = %v, want not found", err)
 	}
 	listed, err := cfg.stores.Runs.ListRuns(ctx, testsupport.MustSessionID(sessionID))
 	lost := false

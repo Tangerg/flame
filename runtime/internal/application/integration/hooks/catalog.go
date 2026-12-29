@@ -61,8 +61,8 @@ func (c *Catalog) SetRepositoryTrust(ctx context.Context, location session.Works
 		}
 		configuration = inspection.configuration
 	}
-	if err := complete(ctx, func(tx context.Context) (Inspection, error) {
-		saved, err := c.trust.Replace(tx, inspection.RepositoryID, inspection.Grant.Revision, configuration)
+	if err := complete(ctx, func(ctx context.Context) (Inspection, error) {
+		saved, err := c.trust.Replace(ctx, inspection.RepositoryID, inspection.Grant.Revision, configuration)
 		if err != nil {
 			return Inspection{}, err
 		}

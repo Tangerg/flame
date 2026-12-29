@@ -395,12 +395,12 @@ func installAcceptedCrash(stores *persistence.Bundle, phase acceptedCrashPoint, 
 	tx := stores.Transactor
 	stores.Transactor = func(ctx context.Context, apply func(context.Context) error) error {
 		rollback := errors.New("test acceptance rollback")
-		err := tx(ctx, func(txCtx context.Context) error {
-			if err := apply(txCtx); err != nil {
+		err := tx(ctx, func(ctx context.Context) error {
+			if err := apply(ctx); err != nil {
 				return err
 			}
 			if phase == crashAtRollback {
-				bindings, err := stores.AcceptedContinuations.List(txCtx)
+				bindings, err := stores.AcceptedContinuations.List(ctx)
 				if err != nil {
 					return err
 				}

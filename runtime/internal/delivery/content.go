@@ -90,11 +90,11 @@ func (e *Endpoint) StageContent(ctx context.Context, upload protocol.Upload, req
 	defer releaseKey()
 	created := false
 	_, err = e.idempotency.InvokeAtomic(ctx, key, fingerprint, nil, func(completion *operation.AtomicCompletion) error {
-		return completion.Commit(ctx, func(tx context.Context) ([]byte, error) {
+		return completion.Commit(ctx, func(ctx context.Context) ([]byte, error) {
 			now := time.Now().UTC().Truncate(time.Millisecond)
 			value.Ref = rand.Text()
 			value.ExpiresAt = now.Add(operation.StagingLifetime)
-			if err := e.target.Store.PublishContent(tx, operation.ContentOwner(tx), operation.StagedContent{
+			if err := e.target.Store.PublishContent(ctx, operation.ContentOwner(ctx), operation.StagedContent{
 				Ref: value.Ref, Purpose: string(value.Purpose), MediaType: value.MediaType, Name: value.Name, SHA256: value.SHA256,
 				ExpiresAt: value.ExpiresAt, Data: upload.Data,
 			}, now); err != nil {

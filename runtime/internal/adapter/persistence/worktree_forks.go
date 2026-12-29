@@ -16,20 +16,20 @@ func (s *SessionStores) AdmitWorktreeFork(ctx context.Context, intent sessions.W
 	if err != nil {
 		return fmt.Errorf("persistence: freeze fork history: %w", err)
 	}
-	return s.tx(ctx, func(tx context.Context) error {
-		if err := s.requireForkParent(tx, plan); err != nil {
+	return s.tx(ctx, func(ctx context.Context) error {
+		if err := s.requireForkParent(ctx, plan); err != nil {
 			return err
 		}
-		if _, claimed, err := s.replay.Claim(tx, intent.Receipt, operation.WorkflowSettlement, nil); err != nil {
+		if _, claimed, err := s.replay.Claim(ctx, intent.Receipt, operation.WorkflowSettlement, nil); err != nil {
 			return err
 		} else if !claimed {
 			return operation.ErrInProgress
 		}
 		tree := intent.Checkout
-		if err := recordWorkspace(tx, s.db.connection(tx), tree.Source); err != nil {
+		if err := recordWorkspace(ctx, s.db.connection(ctx), tree.Source); err != nil {
 			return err
 		}
-		row, err := s.db.connection(tx).ExecContext(tx, `INSERT INTO pending_worktree_forks(
+		row, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO pending_worktree_forks(
 			checkout_id, checkout_path, source_id, repository, base, patch, writer_id, receipt_key, history
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(checkout_id) DO NOTHING`,
 			tree.ID, tree.Path, tree.Source.ID(), tree.Repository, tree.Head, tree.Patch, intent.WriteID, intent.Receipt.Key, stagedFork.Of(history))
@@ -110,11 +110,11 @@ func (s *SessionStores) WorktreeForkPending(ctx context.Context, checkoutID stri
 
 func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions.WorktreeForkIntent, bound session.Workspace, refusal []byte, encode sessions.ForkEncoder) (*sessions.ForkPublication, error) {
 	var publication *sessions.ForkPublication
-	err := s.tx(ctx, func(tx context.Context) error {
+	err := s.tx(ctx, func(ctx context.Context) error {
 		// The draft is consumed in the transaction that makes the child and
 		// its receipt visible. The source Session can change after admission.
 		var draft forkHistory
-		err := s.db.connection(tx).QueryRowContext(tx,
+		err := s.db.connection(ctx).QueryRowContext(ctx,
 			`DELETE FROM pending_worktree_forks WHERE receipt_key = ? AND writer_id = ? RETURNING history`,
 			intent.Receipt.Key, intent.WriteID).Scan(stagedFork.Into(&draft))
 		if err != nil {
@@ -126,17 +126,17 @@ func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions
 			if err != nil {
 				return err
 			}
-			entry, err := s.insertFork(tx, history, draft.PlanBoundaries, plan)
+			entry, err := s.insertFork(ctx, history, draft.PlanBoundaries, plan)
 			if err != nil {
 				return err
 			}
-			payload, err = encode(tx, sessions.ForkResult{Child: entry, Original: draft.Origin})
+			payload, err = encode(ctx, sessions.ForkResult{Child: entry, Original: draft.Origin})
 			if err != nil {
 				return err
 			}
 			publication = &sessions.ForkPublication{History: history, HasPlan: plan != nil}
 		}
-		_, err = s.replay.Complete(tx, operation.ReplayRecord{
+		_, err = s.replay.Complete(ctx, operation.ReplayRecord{
 			Key: intent.Receipt.Key, Fingerprint: intent.Receipt.Fingerprint, Payload: payload,
 		})
 		return err

@@ -21,16 +21,16 @@ func newApprovalRuleStore(db *database) *ApprovalRuleStore {
 // Remember records the rules that an answer decides for later calls too. One
 // that is already recorded needs nothing more.
 func (a *ApprovalRuleStore) Remember(ctx context.Context, rules []approval.Rule) error {
-	return a.db.write(ctx, func(tx context.Context) error {
+	return a.db.write(ctx, func(ctx context.Context) error {
 		for _, rule := range rules {
 			var recorded bool
-			if err := a.db.connection(tx).QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM approval_rules WHERE id=? AND version=?)`, rule.ID(), rule.Stamp().Version).Scan(&recorded); err != nil {
+			if err := a.db.connection(ctx).QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM approval_rules WHERE id=? AND version=?)`, rule.ID(), rule.Stamp().Version).Scan(&recorded); err != nil {
 				return fmt.Errorf("persistence: read approval rule: %w", err)
 			}
 			if recorded {
 				continue
 			}
-			if err := a.Add(tx, rule); err != nil {
+			if err := a.Add(ctx, rule); err != nil {
 				return err
 			}
 		}
@@ -39,8 +39,8 @@ func (a *ApprovalRuleStore) Remember(ctx context.Context, rules []approval.Rule)
 }
 
 func (a *ApprovalRuleStore) Add(ctx context.Context, r approval.Rule) error {
-	return a.db.write(ctx, func(tx context.Context) error {
-		_, err := a.db.connection(tx).ExecContext(tx, putApprovalRuleSQL, approvalRuleArgs(r)...)
+	return a.db.write(ctx, func(ctx context.Context) error {
+		_, err := a.db.connection(ctx).ExecContext(ctx, putApprovalRuleSQL, approvalRuleArgs(r)...)
 		if isUniqueViolation(err) {
 			return approval.ErrRuleConflict
 		}
@@ -53,9 +53,9 @@ func (a *ApprovalRuleStore) Add(ctx context.Context, r approval.Rule) error {
 
 // Remove says when the rule had been created.
 func (a *ApprovalRuleStore) Remove(ctx context.Context, target approval.RuleTarget) (time.Time, error) {
-	return scopedValue(ctx, a.db.write, func(tx context.Context) (time.Time, error) {
+	return scopedValue(ctx, a.db.write, func(ctx context.Context) (time.Time, error) {
 		var created string
-		err := a.db.connection(tx).QueryRowContext(tx, "DELETE FROM approval_rules WHERE id=? AND version=? RETURNING created_at", target.ID, target.Version).Scan(&created)
+		err := a.db.connection(ctx).QueryRowContext(ctx, "DELETE FROM approval_rules WHERE id=? AND version=? RETURNING created_at", target.ID, target.Version).Scan(&created)
 		if errors.Is(err, sql.ErrNoRows) {
 			return time.Time{}, approval.ErrRuleChanged
 		}

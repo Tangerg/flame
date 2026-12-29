@@ -82,9 +82,9 @@ func (s *SessionStore) CatalogEntry(ctx context.Context, id identity.SessionID) 
 }
 
 func (s *SessionStore) CatalogVersion(ctx context.Context) (int64, error) {
-	return scopedValue(ctx, s.db.read, func(tx context.Context) (int64, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) (int64, error) {
 		var through int64
-		err := s.db.connection(tx).QueryRowContext(tx, `SELECT coalesce(max(version),0) FROM session_preferences`).Scan(&through)
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT coalesce(max(version),0) FROM session_preferences`).Scan(&through)
 		return through, err
 	})
 }

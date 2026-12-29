@@ -317,8 +317,8 @@ func (h *handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 	// The target fence and the command that installed it must commit in one
 	// transaction, which a command that was sent under the key refuses.
 	receipt := func(ctx context.Context, write func(context.Context) (struct{}, error)) error {
-		return outcome.complete.Commit(ctx, func(tx context.Context) ([]byte, error) {
-			previous, found, err := h.Store.InspectCommand(tx, target)
+		return outcome.complete.Commit(ctx, func(ctx context.Context) ([]byte, error) {
+			previous, found, err := h.Store.InspectCommand(ctx, target)
 			if err != nil {
 				return nil, err
 			}
@@ -329,10 +329,10 @@ func (h *handler) retireCommand(ctx context.Context, in protocol.RetireCommandRe
 				}
 				prior = protocol.PriorAlreadyRetired
 			}
-			if _, err := write(tx); err != nil {
+			if _, err := write(ctx); err != nil {
 				return nil, err
 			}
-			fence, found, err := h.Store.InspectCommand(tx, target)
+			fence, found, err := h.Store.InspectCommand(ctx, target)
 			if err != nil {
 				return nil, err
 			}

@@ -124,7 +124,7 @@ func (r *RuntimePolicy) SetDefaultMode(ctx context.Context, version string, mode
 	if !mode.ValidDefault() {
 		return fmt.Errorf("%w: %q", approval.ErrInvalidMode, mode)
 	}
-	return r.changeMode(ctx, identity.SessionID{}, version, complete, func(tx context.Context) error { return r.modeStore.SetDefaultMode(tx, mode) })
+	return r.changeMode(ctx, identity.SessionID{}, version, complete, func(ctx context.Context) error { return r.modeStore.SetDefaultMode(ctx, mode) })
 }
 
 // Manual changes cannot release the read-only gate under a running tool or a
@@ -140,8 +140,8 @@ func (r *RuntimePolicy) SetPlanMode(ctx context.Context, id identity.SessionID, 
 	if enabled {
 		change = r.modeStore.StartPlanMode
 	}
-	return r.changeMode(ctx, id, version, complete, func(tx context.Context) error {
-		_, err := change(tx, id)
+	return r.changeMode(ctx, id, version, complete, func(ctx context.Context) error {
+		_, err := change(ctx, id)
 		return err
 	})
 }
@@ -149,8 +149,8 @@ func (r *RuntimePolicy) SetPlanMode(ctx context.Context, id identity.SessionID, 
 func (r *RuntimePolicy) changeMode(ctx context.Context, id identity.SessionID, version string, complete operation.Reply[Policy], apply func(context.Context) error) error {
 	err := complete(ctx, func(ctx context.Context) (Policy, error) {
 		var next Policy
-		err := r.transact(ctx, func(tx context.Context) error {
-			current, err := r.Policy(tx, id)
+		err := r.transact(ctx, func(ctx context.Context) error {
+			current, err := r.Policy(ctx, id)
 			if err != nil {
 				return err
 			}
@@ -161,10 +161,10 @@ func (r *RuntimePolicy) changeMode(ctx context.Context, id identity.SessionID, v
 			if expected != version {
 				return ErrVersionConflict
 			}
-			if err := apply(tx); err != nil {
+			if err := apply(ctx); err != nil {
 				return err
 			}
-			next, err = r.Policy(tx, id)
+			next, err = r.Policy(ctx, id)
 			return err
 		})
 		return next, err
@@ -362,13 +362,13 @@ func (r *RuntimePolicy) PutRule(ctx context.Context, change RuleChange, complete
 	if err := r.CheckSource(ctx, change.Tool); err != nil {
 		return err
 	}
-	err := complete(ctx, func(tx context.Context) (RuleView, error) {
+	err := complete(ctx, func(ctx context.Context) (RuleView, error) {
 		if change.Scope.Kind() == approval.ScopeSession {
 			id, err := identity.ParseSession(change.Scope.Key())
 			if err != nil {
 				return RuleView{}, approval.ErrInvalidRule
 			}
-			sess, err := r.sessions.Get(tx, id)
+			sess, err := r.sessions.Get(ctx, id)
 			if err != nil {
 				return RuleView{}, err
 			}
@@ -378,7 +378,7 @@ func (r *RuntimePolicy) PutRule(ctx context.Context, change RuleChange, complete
 		}
 		stamp := newStamp()
 		if prior := change.Replaces; prior != (approval.RuleTarget{}) {
-			createdAt, err := r.store.Remove(tx, prior)
+			createdAt, err := r.store.Remove(ctx, prior)
 			if err != nil {
 				return RuleView{}, err
 			}
@@ -392,7 +392,7 @@ func (r *RuntimePolicy) PutRule(ctx context.Context, change RuleChange, complete
 		if err != nil {
 			return RuleView{}, err
 		}
-		return RuleView{Rule: rule}, r.store.Add(tx, rule)
+		return RuleView{Rule: rule}, r.store.Add(ctx, rule)
 	})
 	if err == nil {
 		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
@@ -412,8 +412,8 @@ func (r *RuntimePolicy) visibleRules(ctx context.Context, sessionID identity.Ses
 }
 
 func (r *RuntimePolicy) RemoveRule(ctx context.Context, target approval.RuleTarget, complete operation.Reply[time.Time]) error {
-	err := complete(ctx, func(tx context.Context) (time.Time, error) {
-		if _, err := r.store.Remove(tx, target); err != nil {
+	err := complete(ctx, func(ctx context.Context) (time.Time, error) {
+		if _, err := r.store.Remove(ctx, target); err != nil {
 			return time.Time{}, err
 		}
 		return time.Now().UTC(), nil

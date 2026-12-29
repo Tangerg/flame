@@ -225,12 +225,12 @@ func (s *InterruptStore) RequestIndex(ctx context.Context, filter sessions.Reque
 }
 
 func (s *InterruptStore) SavePreview(ctx context.Context, value runs.ApprovalPreview, now time.Time) error {
-	return s.db.write(ctx, func(tx context.Context) error {
-		db := s.db.connection(tx)
-		if _, err := db.ExecContext(tx, `DELETE FROM request_previews WHERE expires_at<=?`, now.UnixNano()); err != nil {
+	return s.db.write(ctx, func(ctx context.Context) error {
+		db := s.db.connection(ctx)
+		if _, err := db.ExecContext(ctx, `DELETE FROM request_previews WHERE expires_at<=?`, now.UnixNano()); err != nil {
 			return err
 		}
-		result, err := db.ExecContext(tx, `INSERT INTO request_previews(id,root_run_id,item_id,expires_at,proposal)
+		result, err := db.ExecContext(ctx, `INSERT INTO request_previews(id,root_run_id,item_id,expires_at,proposal)
             SELECT ?,root_run_id,?,?,? FROM interrupts WHERE root_run_id=? AND version=?`,
 			value.ID, value.ItemID, value.ExpiresAt.UnixNano(), previewedProposal.Of(value), value.RootRunID, value.SetVersion)
 		if err != nil {
@@ -266,16 +266,16 @@ func (s *InterruptStore) Preview(ctx context.Context, id string) (runs.ApprovalP
 }
 
 func (s *InterruptStore) Accept(ctx context.Context, acceptance runs.ResumeAcceptance) error {
-	return s.db.write(ctx, func(tx context.Context) error {
+	return s.db.write(ctx, func(ctx context.Context) error {
 		if !acceptance.ValidAt(time.Now()) {
 			return runs.ErrPreviewExpired
 		}
 		pending := acceptance.Pending()
-		db := s.db.connection(tx)
+		db := s.db.connection(ctx)
 		for _, change := range acceptance.ItemReplacements() {
 			if q, ok := change.State().Question(); ok && q.Review != nil {
 				var current bool
-				err := db.QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM session_plans p JOIN sessions s ON p.session_id=s.id
+				err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM session_plans p JOIN sessions s ON p.session_id=s.id
                     WHERE p.session_id=? AND p.revision=? AND s.plan_only=1)`, acceptance.SessionID(), q.Review.Proposal.Revision).Scan(&current)
 				if err != nil {
 					return err
@@ -285,7 +285,7 @@ func (s *InterruptStore) Accept(ctx context.Context, acceptance runs.ResumeAccep
 				}
 			}
 		}
-		result, err := db.ExecContext(tx, `DELETE FROM interrupts WHERE root_run_id=? AND version=? AND EXISTS(
+		result, err := db.ExecContext(ctx, `DELETE FROM interrupts WHERE root_run_id=? AND version=? AND EXISTS(
             SELECT 1 FROM runs r JOIN sessions s ON s.id=r.session_id
             WHERE r.run_id=interrupts.root_run_id AND s.id=? AND s.history_id=?)`, pending.Root().RunID, pending.Version, acceptance.SessionID(), acceptance.HistoryID())
 		if err != nil {

@@ -156,12 +156,12 @@ func atomicReply[T any](complete *operation.AtomicCompletion, encode func(T) ([]
 }
 func atomicWriteReply[T any](complete *operation.AtomicCompletion, encode func(context.Context, T) ([]byte, error)) operation.Reply[T] {
 	return func(ctx context.Context, write func(context.Context) (T, error)) error {
-		return complete.Commit(ctx, func(tx context.Context) ([]byte, error) {
-			value, err := write(tx)
+		return complete.Commit(ctx, func(ctx context.Context) ([]byte, error) {
+			value, err := write(ctx)
 			if err != nil {
 				return nil, err
 			}
-			return encode(tx, value)
+			return encode(ctx, value)
 		})
 	}
 }

@@ -62,8 +62,8 @@ func (c *Coordinator) Create(ctx context.Context, name, instructions string, com
 	if err != nil {
 		return err
 	}
-	if err := complete(ctx, func(tx context.Context) (project.Project, error) {
-		return value, c.store.Insert(tx, value)
+	if err := complete(ctx, func(ctx context.Context) (project.Project, error) {
+		return value, c.store.Insert(ctx, value)
 	}); err != nil {
 		return err
 	}
@@ -73,8 +73,8 @@ func (c *Coordinator) Create(ctx context.Context, name, instructions string, com
 
 func (c *Coordinator) Update(ctx context.Context, id identity.ProjectID, expectedRevision uint64, patch project.Patch, complete operation.Reply[project.Project]) error {
 	var changed bool
-	if err := complete(ctx, func(tx context.Context) (project.Project, error) {
-		current, err := c.store.Get(tx, id)
+	if err := complete(ctx, func(ctx context.Context) (project.Project, error) {
+		current, err := c.store.Get(ctx, id)
 		if err != nil {
 			return project.Project{}, err
 		}
@@ -83,7 +83,7 @@ func (c *Coordinator) Update(ctx context.Context, id identity.ProjectID, expecte
 			return next, err
 		}
 		changed = true
-		return next, c.store.Save(tx, expectedRevision, next)
+		return next, c.store.Save(ctx, expectedRevision, next)
 	}); err != nil {
 		return err
 	}
@@ -94,8 +94,8 @@ func (c *Coordinator) Update(ctx context.Context, id identity.ProjectID, expecte
 }
 
 func (c *Coordinator) SetBackground(ctx context.Context, id identity.ProjectID, policy project.BackgroundPolicy, complete operation.Reply[project.BackgroundPolicy]) error {
-	if err := complete(ctx, func(tx context.Context) (project.BackgroundPolicy, error) {
-		return c.store.SetBackground(tx, id, policy)
+	if err := complete(ctx, func(ctx context.Context) (project.BackgroundPolicy, error) {
+		return c.store.SetBackground(ctx, id, policy)
 	}); err != nil {
 		return err
 	}

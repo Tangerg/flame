@@ -71,7 +71,7 @@ type TrajectoryBatch struct {
 }
 
 func (c *QueryCoordinator) CheckTrajectory(ctx context.Context, f TrajectoryFilter) error {
-	return c.readSnapshot(ctx, func(tx context.Context) error { return c.checkTrajectory(tx, f) })
+	return c.readSnapshot(ctx, func(ctx context.Context) error { return c.checkTrajectory(ctx, f) })
 }
 func (c *QueryCoordinator) checkTrajectory(ctx context.Context, f TrajectoryFilter) error {
 	if err := c.checkHistory(ctx, f.SessionID, f.HistoryID); err != nil {
@@ -88,12 +88,12 @@ func (c *QueryCoordinator) checkTrajectory(ctx context.Context, f TrajectoryFilt
 // Visit in bounded batches inside one read transaction so annotation heads,
 // model calls and Item revisions refer to the same evidence.
 func (c *QueryCoordinator) WalkTrajectory(ctx context.Context, f TrajectoryFilter, export bool, visit func(context.Context, TrajectoryBatch) error) error {
-	return c.readSnapshot(ctx, func(tx context.Context) error {
-		if err := c.checkTrajectory(tx, f); err != nil {
+	return c.readSnapshot(ctx, func(ctx context.Context) error {
+		if err := c.checkTrajectory(ctx, f); err != nil {
 			return err
 		}
 		if export {
-			n, size, err := c.sessions.TrajectoryExportSize(tx, f.SessionID)
+			n, size, err := c.sessions.TrajectoryExportSize(ctx, f.SessionID)
 			if err != nil {
 				return err
 			}
@@ -101,25 +101,25 @@ func (c *QueryCoordinator) WalkTrajectory(ctx context.Context, f TrajectoryFilte
 				return ErrExportTooLarge
 			}
 		}
-		notes, err := c.annotations.ListSession(tx, f.SessionID)
+		notes, err := c.annotations.ListSession(ctx, f.SessionID)
 		if err != nil {
 			return err
 		}
 		batch := TrajectoryBatch{Annotations: notes}
 		if f.Kind == "" || f.Kind == TrajectoryKindToolAttempt {
-			batch.Tools, err = c.toolAttempts.ListSession(tx, f.SessionID)
+			batch.Tools, err = c.toolAttempts.ListSession(ctx, f.SessionID)
 			if err != nil {
 				return err
 			}
 		}
 		var anchor *TrajectoryPosition
 		for {
-			rows, more, err := c.sessions.PageTrajectory(tx, f, anchor, 100)
+			rows, more, err := c.sessions.PageTrajectory(ctx, f, anchor, 100)
 			if err != nil {
 				return err
 			}
 			batch.Entries = rows
-			if err := visit(tx, batch); err != nil {
+			if err := visit(ctx, batch); err != nil {
 				return err
 			}
 			if !more {

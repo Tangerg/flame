@@ -207,8 +207,8 @@ func newSessionsListCommand(provider runtimeProvider) *cobra.Command {
 				if title == "" {
 					title = "(untitled)"
 				}
-				if _, fprintfErr := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", session.ID, format.Ago(session.LastActivityAt), title, sessionWorkspaceLabel(session)); fprintfErr != nil {
-					return fprintfErr
+				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", session.ID, format.Ago(session.LastActivityAt), title, sessionWorkspaceLabel(session)); err != nil {
+					return err
 				}
 			}
 			if flushErr := w.Flush(); flushErr != nil {

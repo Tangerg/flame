@@ -107,11 +107,11 @@ func (r *Replay) carryOut(ctx context.Context, external External, record ReplayR
 	settling, cancel := settlementContext(ctx)
 	defer cancel()
 	changed := false
-	if err := r.store.Transact(settling, func(tx context.Context) (err error) {
-		if changed, err = external.Project(tx, payload); err != nil {
+	if err := r.store.Transact(settling, func(ctx context.Context) (err error) {
+		if changed, err = external.Project(ctx, payload); err != nil {
 			return err
 		}
-		_, err = r.store.Complete(tx, record)
+		_, err = r.store.Complete(ctx, record)
 		return err
 	}); err != nil {
 		return nil, errors.Join(ErrOutcomePending, err)

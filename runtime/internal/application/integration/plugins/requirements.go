@@ -60,15 +60,15 @@ func readRequirementCatalog(ctx context.Context, store Store, selections Selecti
 	var snapshots []plugin.Snapshot
 	var choices []plugin.ProviderSelection
 	var ordered []plugin.OrderedComposition
-	err := store.ReadSnapshot(ctx, func(tx context.Context) error {
+	err := store.ReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
-		if snapshots, err = store.List(tx); err != nil {
+		if snapshots, err = store.List(ctx); err != nil {
 			return err
 		}
-		if choices, err = selections.List(tx); err != nil {
+		if choices, err = selections.List(ctx); err != nil {
 			return err
 		}
-		ordered, err = compositions.List(tx)
+		ordered, err = compositions.List(ctx)
 		return err
 	})
 	if err != nil {

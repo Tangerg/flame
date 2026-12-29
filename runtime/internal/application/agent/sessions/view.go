@@ -76,8 +76,8 @@ type SessionView struct {
 // new and revised items, even when several commits arrived together.
 func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, children bool, since *ViewPosition, limit int, consume ItemConsumer, include func(ItemRecord) error) (SessionView, error) {
 	var view SessionView
-	err := c.readSnapshot(ctx, func(tx context.Context) error {
-		info, err := c.material.ReadInfo(tx, id)
+	err := c.readSnapshot(ctx, func(ctx context.Context) error {
+		info, err := c.material.ReadInfo(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -105,7 +105,7 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 			}
 		}
 		add := func(filter ItemFilter, before ItemPosition) error {
-			return c.transcript.WalkItems(tx, filter, before, unlimited, func(row ItemRecord) (bool, error) {
+			return c.transcript.WalkItems(ctx, filter, before, unlimited, func(row ItemRecord) (bool, error) {
 				if filter.Active && row.Final() {
 					return true, nil
 				}
@@ -136,7 +136,7 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 			}
 		} else {
 			var oldest ItemPosition
-			next, err = c.readItems(tx, history, "", limit, func(row ItemRecord) (bool, error) {
+			next, err = c.readItems(ctx, history, "", limit, func(row ItemRecord) (bool, error) {
 				accepted, err := consume(row)
 				if accepted {
 					show(row)
@@ -164,13 +164,13 @@ func (c *QueryCoordinator) View(ctx context.Context, id identity.SessionID, chil
 				return err
 			}
 		}
-		view.HistoryPage, err = c.around(tx, history, members)
+		view.HistoryPage, err = c.around(ctx, history, members)
 		view.NextItems = next
 		if err != nil || info.ActiveRoot == nil {
 			return err
 		}
 		active := slices.IndexFunc(view.Runs, func(record RunRecord) bool { return record.ID() == info.ActiveRoot.ID })
-		view.Requests, err = c.requestSet(tx, view.Runs[active])
+		view.Requests, err = c.requestSet(ctx, view.Runs[active])
 		if err != nil {
 			return err
 		}

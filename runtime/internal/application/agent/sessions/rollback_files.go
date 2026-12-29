@@ -78,12 +78,12 @@ func (c *Coordinator) finishRollback(ctx context.Context, m WorkspaceMutation, b
 	err := c.restoreWorkspace(ctx, m, boundary)
 	if err == nil {
 		err = c.completeRollback(ctx, m.Operation, boundary, func(ctx context.Context, write func(context.Context) (RollbackResult, error)) error {
-			return c.mutations.Complete(ctx, m, func(tx context.Context) ([]byte, error) {
-				result, err := write(tx)
+			return c.mutations.Complete(ctx, m, func(ctx context.Context) ([]byte, error) {
+				result, err := write(ctx)
 				if err != nil {
 					return nil, err
 				}
-				return c.rollbackReceipts(tx, m.Receipt.Owner, result, nil)
+				return c.rollbackReceipts(ctx, m.Receipt.Owner, result, nil)
 			})
 		})
 	}
@@ -124,12 +124,12 @@ func (c *Coordinator) quiesceRollbackWorkspace(sessionID identity.SessionID, cwd
 }
 
 func (c *Coordinator) refuseWorkspaceRollback(ctx context.Context, m WorkspaceMutation, cause error) error {
-	err := c.mutations.Complete(ctx, m, func(tx context.Context) ([]byte, error) {
-		op, err := c.advanceOperation(tx, m.Operation, Failed)
+	err := c.mutations.Complete(ctx, m, func(ctx context.Context) ([]byte, error) {
+		op, err := c.advanceOperation(ctx, m.Operation, Failed)
 		if err != nil {
 			return nil, err
 		}
-		return c.rollbackReceipts(tx, m.Receipt.Owner, RollbackResult{Maintenance: op}, cause)
+		return c.rollbackReceipts(ctx, m.Receipt.Owner, RollbackResult{Maintenance: op}, cause)
 	})
 	return errors.Join(cause, err)
 }

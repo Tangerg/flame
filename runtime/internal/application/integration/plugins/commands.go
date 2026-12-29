@@ -106,9 +106,9 @@ func (c *Commands) authorized(ctx context.Context, id string) (*plugin.Command, 
 // Retire takes the identity of a command that never arrived, so that a late
 // delivery finds it taken.
 func (c *Commands) Retire(ctx context.Context, id string, reply operation.Reply[struct{}]) error {
-	return c.transact(ctx, func(tx context.Context) error {
-		return reply(tx, func(tx context.Context) (struct{}, error) {
-			command, err := c.authorized(tx, id)
+	return c.transact(ctx, func(ctx context.Context) error {
+		return reply(ctx, func(ctx context.Context) (struct{}, error) {
+			command, err := c.authorized(ctx, id)
 			if err == nil {
 				return struct{}{}, command.Retire()
 			}
@@ -119,7 +119,7 @@ func (c *Commands) Retire(ctx context.Context, id string, reply operation.Reply[
 			if err != nil {
 				return struct{}{}, err
 			}
-			return struct{}{}, c.store.Add(tx, retirement)
+			return struct{}{}, c.store.Add(ctx, retirement)
 		})
 	})
 }
@@ -163,18 +163,18 @@ func (c *Commands) Find(ctx context.Context, id, method string, input framevalue
 // already took its identity. Only the caller whose command it recorded may
 // send it.
 func (c *Commands) Accept(ctx context.Context, command *plugin.Command, admit func(context.Context) error) (record plugin.CommandRecord, accepted bool, err error) {
-	err = c.transact(ctx, func(tx context.Context) error {
+	err = c.transact(ctx, func(ctx context.Context) error {
 		offered := command.Snapshot()
-		previous, found, err := c.Find(tx, offered.ID(), offered.Method, offered.InputDigest)
+		previous, found, err := c.Find(ctx, offered.ID(), offered.Method, offered.InputDigest)
 		if err != nil || found {
 			record = previous
 			return err
 		}
-		if err := admit(tx); err != nil {
+		if err := admit(ctx); err != nil {
 			return err
 		}
 		record, accepted = offered, true
-		return c.store.Add(tx, command)
+		return c.store.Add(ctx, command)
 	})
 	if err != nil {
 		return plugin.CommandRecord{}, false, err
@@ -183,8 +183,8 @@ func (c *Commands) Accept(ctx context.Context, command *plugin.Command, admit fu
 }
 
 func (c *Commands) Observe(ctx context.Context, id string, end plugin.CommandPhase) error {
-	return c.transact(ctx, func(tx context.Context) error {
-		command, found, err := c.store.Get(tx, id)
+	return c.transact(ctx, func(ctx context.Context) error {
+		command, found, err := c.store.Get(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -194,6 +194,6 @@ func (c *Commands) Observe(ctx context.Context, id string, end plugin.CommandPha
 		if err := command.Observe(end); err != nil {
 			return err
 		}
-		return c.store.Save(tx, command)
+		return c.store.Save(ctx, command)
 	})
 }

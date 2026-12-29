@@ -21,32 +21,32 @@ func (m *MCPServerStore) PrepareAuthorizationStart(ctx context.Context, pending 
 	if err := pending.Intent.Validate(); err != nil {
 		return err
 	}
-	return m.db.independent(ctx, func(tx context.Context) error {
-		db := m.db.connection(tx)
+	return m.db.independent(ctx, func(ctx context.Context) error {
+		db := m.db.connection(ctx)
 		var existing bool
-		if err := db.QueryRowContext(tx, `SELECT EXISTS(SELECT 1 FROM pending_mcp_authorization_starts WHERE connector=? AND epoch=? AND name=?)`,
+		if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pending_mcp_authorization_starts WHERE connector=? AND epoch=? AND name=?)`,
 			pending.Intent.Connector.Installation.String(), pending.Intent.Start.Epoch, pending.Intent.Start.Name).Scan(&existing); err != nil {
 			return err
 		}
 		if existing {
 			return operation.ErrInProgress
 		}
-		_, claimed, err := m.receipts.Claim(tx, pending.Receipt, operation.WorkflowSettlement, nil)
+		_, claimed, err := m.receipts.Claim(ctx, pending.Receipt, operation.WorkflowSettlement, nil)
 		if err != nil {
 			return err
 		}
 		if !claimed {
 			return operation.ErrInProgress
 		}
-		_, err = db.ExecContext(tx, `INSERT INTO pending_mcp_authorization_starts(intent,receipt_key) VALUES(?,?)`, authorizationIntent.Of(pending.Intent), pending.Receipt.Key)
+		_, err = db.ExecContext(ctx, `INSERT INTO pending_mcp_authorization_starts(intent,receipt_key) VALUES(?,?)`, authorizationIntent.Of(pending.Intent), pending.Receipt.Key)
 		return err
 	})
 }
 
 func (m *MCPServerStore) PendingAuthorizationStart(ctx context.Context, receipt operation.ReplayClaim) (mcpapp.PendingAuthorizationStart, bool, error) {
-	return scopedPair(ctx, m.db.read, func(tx context.Context) (mcpapp.PendingAuthorizationStart, bool, error) {
+	return scopedPair(ctx, m.db.read, func(ctx context.Context) (mcpapp.PendingAuthorizationStart, bool, error) {
 		pending := mcpapp.PendingAuthorizationStart{Receipt: receipt}
-		err := m.db.connection(tx).QueryRowContext(tx, `SELECT start.intent
+		err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT start.intent
 			FROM pending_mcp_authorization_starts start JOIN idempotency_records receipt ON receipt.key=start.receipt_key
 			WHERE receipt.key=? AND receipt.fingerprint=? AND receipt.kind=?`, receipt.Key, receipt.Fingerprint, idempotencyPendingResponse).
 			Scan(authorizationIntent.Into(&pending.Intent))
@@ -62,8 +62,8 @@ func (m *MCPServerStore) PendingAuthorizationStart(ctx context.Context, receipt 
 }
 
 func (m *MCPServerStore) PendingAuthorizationStarts(ctx context.Context) ([]mcpapp.PendingAuthorizationStart, error) {
-	return scopedValue(ctx, m.db.read, func(tx context.Context) ([]mcpapp.PendingAuthorizationStart, error) {
-		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT start.intent, start.receipt_key, receipt.fingerprint
+	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]mcpapp.PendingAuthorizationStart, error) {
+		rows, err := m.db.connection(ctx).QueryContext(ctx, `SELECT start.intent, start.receipt_key, receipt.fingerprint
 			FROM pending_mcp_authorization_starts start LEFT JOIN idempotency_records receipt ON receipt.key=start.receipt_key AND receipt.kind=?
 			ORDER BY start.rowid`, idempotencyPendingResponse)
 		if err != nil {
@@ -86,8 +86,8 @@ func (m *MCPServerStore) PendingAuthorizationStarts(ctx context.Context) ([]mcpa
 }
 
 func (m *MCPServerStore) CompleteAuthorizationStart(ctx context.Context, pending mcpapp.PendingAuthorizationStart, accepted bool, payload []byte) error {
-	return m.db.independent(ctx, func(tx context.Context) error {
-		result, err := m.db.connection(tx).ExecContext(tx, `DELETE FROM pending_mcp_authorization_starts WHERE invocation=? AND receipt_key=?`, pending.Intent.Invocation.ID, pending.Receipt.Key)
+	return m.db.independent(ctx, func(ctx context.Context) error {
+		result, err := m.db.connection(ctx).ExecContext(ctx, `DELETE FROM pending_mcp_authorization_starts WHERE invocation=? AND receipt_key=?`, pending.Intent.Invocation.ID, pending.Receipt.Key)
 		if err != nil {
 			return err
 		}
@@ -100,21 +100,21 @@ func (m *MCPServerStore) CompleteAuthorizationStart(ctx context.Context, pending
 		}
 		if accepted {
 			start := pending.Intent.Start
-			if _, err := m.db.connection(tx).ExecContext(tx, `INSERT INTO mcp_authorization_routes(attempt,connector,name,epoch) VALUES (?,?,?,?)`,
+			if _, err := m.db.connection(ctx).ExecContext(ctx, `INSERT INTO mcp_authorization_routes(attempt,connector,name,epoch) VALUES (?,?,?,?)`,
 				start.AttemptID, authorizingConnector.Of(pending.Intent.Connector), start.Name, start.Epoch); err != nil {
 				return err
 			}
 		}
-		_, err = m.receipts.Complete(tx, operation.ReplayRecord{Key: pending.Receipt.Key, Fingerprint: pending.Receipt.Fingerprint, Payload: payload})
+		_, err = m.receipts.Complete(ctx, operation.ReplayRecord{Key: pending.Receipt.Key, Fingerprint: pending.Receipt.Fingerprint, Payload: payload})
 		return err
 	})
 }
 
 func (m *MCPServerStore) AuthorizationRoute(ctx context.Context, id mcpapp.AuthorizationAttemptID) (mcpapp.AuthorizationRoute, bool, error) {
-	return scopedPair(ctx, m.db.read, func(tx context.Context) (mcpapp.AuthorizationRoute, bool, error) {
+	return scopedPair(ctx, m.db.read, func(ctx context.Context) (mcpapp.AuthorizationRoute, bool, error) {
 		var route mcpapp.AuthorizationRoute
 		var name string
-		err := m.db.connection(tx).QueryRowContext(tx, `SELECT connector,name,epoch FROM mcp_authorization_routes WHERE attempt=?`, id.String()).
+		err := m.db.connection(ctx).QueryRowContext(ctx, `SELECT connector,name,epoch FROM mcp_authorization_routes WHERE attempt=?`, id.String()).
 			Scan(authorizingConnector.Into(&route.Connector), &name, &route.Epoch)
 		if errors.Is(err, sql.ErrNoRows) {
 			return mcpapp.AuthorizationRoute{}, false, nil
@@ -128,8 +128,8 @@ func (m *MCPServerStore) AuthorizationRoute(ctx context.Context, id mcpapp.Autho
 }
 
 func (m *MCPServerStore) AuthorizationConnectors(ctx context.Context) ([]plugin.BindingChoice, error) {
-	return scopedValue(ctx, m.db.read, func(tx context.Context) ([]plugin.BindingChoice, error) {
-		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT DISTINCT connector FROM mcp_authorization_routes ORDER BY connector`)
+	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]plugin.BindingChoice, error) {
+		rows, err := m.db.connection(ctx).QueryContext(ctx, `SELECT DISTINCT connector FROM mcp_authorization_routes ORDER BY connector`)
 		if err != nil {
 			return nil, err
 		}
@@ -147,8 +147,8 @@ func (m *MCPServerStore) AuthorizationConnectors(ctx context.Context) ([]plugin.
 }
 
 func (m *MCPServerStore) LatestAuthorizations(ctx context.Context, connector plugin.BindingChoice, epoch string) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
-	return scopedValue(ctx, m.db.read, func(tx context.Context) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
-		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT name,attempt FROM mcp_authorization_routes WHERE rowid IN (
+	return scopedValue(ctx, m.db.read, func(ctx context.Context) (map[mcpserver.Name]mcpapp.AuthorizationAttemptID, error) {
+		rows, err := m.db.connection(ctx).QueryContext(ctx, `SELECT name,attempt FROM mcp_authorization_routes WHERE rowid IN (
  SELECT max(rowid) FROM mcp_authorization_routes WHERE connector=? AND epoch=? GROUP BY name)`, authorizingConnector.Of(connector), epoch)
 		if err != nil {
 			return nil, err

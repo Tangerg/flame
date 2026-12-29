@@ -41,8 +41,8 @@ func (h *handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 			if err != nil {
 				return err
 			}
-			err = h.Sessions.Fork(ctx, spec, atomicWriteReply(outcome.complete, func(tx context.Context, child sessions.ForkResult) ([]byte, error) {
-				return encodeFork(tx, h.Store, child, call.method)
+			err = h.Sessions.Fork(ctx, spec, atomicWriteReply(outcome.complete, func(ctx context.Context, child sessions.ForkResult) ([]byte, error) {
+				return encodeFork(ctx, h.Store, child, call.method)
 			}))
 			return wireForkError(err)
 		})
@@ -75,11 +75,11 @@ func (h *handler) replayFork(ctx context.Context, in protocol.Confirmation, call
 // up the parent, whose history may have been replaced or removed.
 func ForkReceipt(content operation.ContentStore) sessions.ForkEncoder {
 	method, _ := contract.lookup(sessionsFork)
-	return func(tx context.Context, result sessions.ForkResult) ([]byte, error) {
-		return encodeFork(tx, content, result, method)
+	return func(ctx context.Context, result sessions.ForkResult) ([]byte, error) {
+		return encodeFork(ctx, content, result, method)
 	}
 }
-func encodeFork(tx context.Context, content operation.ContentStore, result sessions.ForkResult, method *Method) ([]byte, error) {
+func encodeFork(ctx context.Context, content operation.ContentStore, result sessions.ForkResult, method *Method) ([]byte, error) {
 	origin := result.Original
 	parent := origin.SessionID.String()
 	child := presentSession(result.Child)
@@ -100,7 +100,7 @@ func encodeFork(tx context.Context, content operation.ContentStore, result sessi
 	if err != nil {
 		return nil, err
 	}
-	mapping, err := publishFor(tx, content, origin.Owner, protocol.SessionKey{SessionID: child.ID, HistoryID: child.HistoryID}, protocol.ContentResult, "identities.json", "application/json", data, time.Now().UTC().Add(operation.StagingLifetime))
+	mapping, err := publishFor(ctx, content, origin.Owner, protocol.SessionKey{SessionID: child.ID, HistoryID: child.HistoryID}, protocol.ContentResult, "identities.json", "application/json", data, time.Now().UTC().Add(operation.StagingLifetime))
 	if err != nil {
 		return nil, err
 	}

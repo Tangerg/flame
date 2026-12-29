@@ -139,8 +139,8 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 		err = c.goals.Start(ctx, goals.StartCommand{HistoryID: slot.HistoryID, SlotVersion: slot.Tag(),
 			SessionID: sessionID, Objective: args.Objective, Capabilities: executionctx.RunCapabilities(ctx),
 		}, func(ctx context.Context, write func(context.Context) (goal.Goal, error)) error {
-			return c.transact(ctx, func(tx context.Context) (err error) {
-				created, err = write(tx)
+			return c.transact(ctx, func(ctx context.Context) (err error) {
+				created, err = write(ctx)
 				return err
 			})
 		})

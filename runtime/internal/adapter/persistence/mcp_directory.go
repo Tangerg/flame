@@ -33,10 +33,10 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 		intent.Change.Replacement = new(*intent.Change.Replacement)
 	}
 
-	err := m.db.independent(ctx, func(tx context.Context) error {
-		db := m.db.connection(tx)
+	err := m.db.independent(ctx, func(ctx context.Context) error {
+		db := m.db.connection(ctx)
 		var previous bool
-		if err := db.QueryRowContext(tx, `SELECT EXISTS (
+		if err := db.QueryRowContext(ctx, `SELECT EXISTS (
 			SELECT 1 FROM pending_mcp_directory_changes WHERE connector=? AND name=?
 		)`, intent.Connector.Installation.String(), intent.Change.Name).Scan(&previous); err != nil {
 			return err
@@ -44,7 +44,7 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 		if previous {
 			return fmt.Errorf("%w: a directory change for %q is awaiting settlement", operation.ErrInProgress, intent.Change.Name)
 		}
-		_, claimed, err := m.receipts.Claim(tx, pending.Receipt, operation.WorkflowSettlement, nil)
+		_, claimed, err := m.receipts.Claim(ctx, pending.Receipt, operation.WorkflowSettlement, nil)
 		if err != nil {
 			return err
 		}
@@ -54,7 +54,7 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 		var newGrant string
 		if material != nil {
 			grant := &intent.Change.Replacement.LaunchGrant
-			err := db.QueryRowContext(tx, `SELECT grant_id FROM mcp_launch_grants
+			err := db.QueryRowContext(ctx, `SELECT grant_id FROM mcp_launch_grants
 				WHERE connector=? AND server=? AND material=? AND proposal IS NULL`,
 				intent.Connector.Installation.String(), intent.Change.Name, grantedLaunch.Of(*material)).Scan(grant)
 			if errors.Is(err, sql.ErrNoRows) {
@@ -67,16 +67,16 @@ func (m *MCPServerStore) PrepareDirectoryChange(ctx context.Context, pending mcp
 		if err := intent.Validate(); err != nil {
 			return err
 		}
-		if _, err := db.ExecContext(tx, `INSERT INTO pending_mcp_directory_changes(intent,receipt_key) VALUES(?,?)`, directoryIntent.Of(intent), pending.Receipt.Key); err != nil {
+		if _, err := db.ExecContext(ctx, `INSERT INTO pending_mcp_directory_changes(intent,receipt_key) VALUES(?,?)`, directoryIntent.Of(intent), pending.Receipt.Key); err != nil {
 			return err
 		}
 		if newGrant == "" {
 			return nil
 		}
-		if _, err := db.ExecContext(tx, `INSERT INTO mcp_servers(name) VALUES(?) ON CONFLICT DO NOTHING`, intent.Change.Name); err != nil {
+		if _, err := db.ExecContext(ctx, `INSERT INTO mcp_servers(name) VALUES(?) ON CONFLICT DO NOTHING`, intent.Change.Name); err != nil {
 			return err
 		}
-		_, err = db.ExecContext(tx, `INSERT INTO mcp_launch_grants(grant_id,connector,server,material,proposal) VALUES(?,?,?,?,?)`,
+		_, err = db.ExecContext(ctx, `INSERT INTO mcp_launch_grants(grant_id,connector,server,material,proposal) VALUES(?,?,?,?,?)`,
 			newGrant, intent.Connector.Installation.String(), intent.Change.Name, grantedLaunch.Of(*material), intent.Invocation.ID)
 		return err
 	})
@@ -133,11 +133,11 @@ func (m *MCPServerStore) PendingDirectoryChanges(ctx context.Context) ([]mcpapp.
 }
 
 func (m *MCPServerStore) CompleteDirectoryChange(ctx context.Context, pending mcpapp.PendingDirectoryChange, accepted bool, payload []byte) error {
-	return m.db.independent(ctx, func(tx context.Context) error {
-		if err := m.settleLaunchGrants(tx, pending.Intent, accepted); err != nil {
+	return m.db.independent(ctx, func(ctx context.Context) error {
+		if err := m.settleLaunchGrants(ctx, pending.Intent, accepted); err != nil {
 			return err
 		}
-		result, err := m.db.connection(tx).ExecContext(tx, `DELETE FROM pending_mcp_directory_changes WHERE invocation=? AND receipt_key=?`, pending.Intent.Invocation.ID, pending.Receipt.Key)
+		result, err := m.db.connection(ctx).ExecContext(ctx, `DELETE FROM pending_mcp_directory_changes WHERE invocation=? AND receipt_key=?`, pending.Intent.Invocation.ID, pending.Receipt.Key)
 		if err != nil {
 			return err
 		}
@@ -148,7 +148,7 @@ func (m *MCPServerStore) CompleteDirectoryChange(ctx context.Context, pending mc
 		if deleted != 1 {
 			return operation.ErrClaimLost
 		}
-		_, err = m.receipts.Complete(tx, operation.ReplayRecord{
+		_, err = m.receipts.Complete(ctx, operation.ReplayRecord{
 			Key: pending.Receipt.Key, Fingerprint: pending.Receipt.Fingerprint, Payload: payload,
 		})
 		return err

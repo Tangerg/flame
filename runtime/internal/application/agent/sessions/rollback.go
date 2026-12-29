@@ -59,16 +59,16 @@ func (r resolvedRollbackBoundary) keepsHistory() bool { return len(r.timeline.Dr
 
 func (c *Coordinator) completeRollback(ctx context.Context, op Maintenance, boundary resolvedRollbackBoundary, complete operation.Reply[RollbackResult]) error {
 	if boundary.keepsHistory() {
-		return complete(ctx, func(tx context.Context) (RollbackResult, error) {
-			recorded, err := c.advanceOperation(tx, op, Committed)
+		return complete(ctx, func(ctx context.Context) (RollbackResult, error) {
+			recorded, err := c.advanceOperation(ctx, op, Committed)
 			return RollbackResult{Maintenance: recorded}, err
 		})
 	}
 	return c.applyRollback(ctx, op.SessionID, boundary.timeline, func(ctx context.Context, plan RollbackPlan) error {
-		return complete(ctx, func(tx context.Context) (RollbackResult, error) {
+		return complete(ctx, func(ctx context.Context) (RollbackResult, error) {
 			// An early stop can leave the opening accepted but unapplied. The
 			// transcript alone cannot reconstruct that draft.
-			records, err := c.material.ReadInputs(tx, InputQuery{SessionID: op.SessionID, HistoryID: op.PriorHistoryID})
+			records, err := c.material.ReadInputs(ctx, InputQuery{SessionID: op.SessionID, HistoryID: op.PriorHistoryID})
 			if err != nil {
 				return RollbackResult{}, err
 			}
@@ -83,10 +83,10 @@ func (c *Coordinator) completeRollback(ctx context.Context, op Maintenance, boun
 					break
 				}
 			}
-			if err := c.writes.ApplyRollback(tx, plan); err != nil {
+			if err := c.writes.ApplyRollback(ctx, plan); err != nil {
 				return RollbackResult{}, err
 			}
-			recorded, err := c.advanceOperation(tx, op, Committed)
+			recorded, err := c.advanceOperation(ctx, op, Committed)
 			return RollbackResult{Maintenance: recorded, Opening: opening}, err
 		})
 	})

@@ -221,7 +221,7 @@ func (d *Driver) Stop(ctx context.Context, target goalref.Target, complete opera
 		return ErrGoalLocked
 	}
 	if !current.CanStop() {
-		return complete(ctx, func(tx context.Context) (goal.Goal, error) { return d.loadTarget(tx, target) })
+		return complete(ctx, func(ctx context.Context) (goal.Goal, error) { return d.loadTarget(ctx, target) })
 	}
 	paused, err := transition(ctx, d.workflow, current, goalworkflow.Request{Signal: goalworkflow.Stop}, current.IncarnationID(), d.now())
 	if err != nil {
@@ -294,16 +294,16 @@ func (d *Driver) commitReplacement(ctx context.Context, expected goal.Version, r
 	if err != nil {
 		return err
 	}
-	if err := complete(ctx, func(tx context.Context) (goal.Goal, error) {
+	if err := complete(ctx, func(ctx context.Context) (goal.Goal, error) {
 		if replacement.Status() == goal.StatusActive {
-			if err := d.sessions.CheckExecution(tx, replacement.SessionID()); err != nil {
+			if err := d.sessions.CheckExecution(ctx, replacement.SessionID()); err != nil {
 				return goal.Goal{}, err
 			}
 		}
-		if err := d.saveReplacement(tx, change); err != nil {
+		if err := d.saveReplacement(ctx, change); err != nil {
 			return goal.Goal{}, err
 		}
-		committed, ok, err := loadGoal(tx, d.goals, replacement.SessionID())
+		committed, ok, err := loadGoal(ctx, d.goals, replacement.SessionID())
 		if err != nil {
 			return goal.Goal{}, err
 		}
@@ -335,22 +335,22 @@ func (d *Driver) Clear(ctx context.Context, target goalref.Target, complete oper
 		return err
 	}
 	defer release()
-	if err := complete(ctx, func(tx context.Context) (goal.Slot, error) {
-		current, err := d.loadTarget(tx, target)
+	if err := complete(ctx, func(ctx context.Context) (goal.Slot, error) {
+		current, err := d.loadTarget(ctx, target)
 		if err != nil {
 			return goal.Slot{}, err
 		}
 		if !current.CanClear() {
 			return goal.Slot{}, ErrGoalLocked
 		}
-		applied, err := d.goals.ClearIf(tx, target.SessionID, current.Version(), goal.Cleared, d.now())
+		applied, err := d.goals.ClearIf(ctx, target.SessionID, current.Version(), goal.Cleared, d.now())
 		if err != nil {
 			return goal.Slot{}, err
 		}
 		if !applied {
 			return goal.Slot{}, goal.ErrStale
 		}
-		return d.Slot(tx, target.SessionID)
+		return d.Slot(ctx, target.SessionID)
 	}); err != nil {
 		return err
 	}

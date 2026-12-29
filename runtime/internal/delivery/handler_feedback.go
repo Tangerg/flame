@@ -28,12 +28,12 @@ func (h *handler) commitFeedback(ctx context.Context, in protocol.FeedbackReques
 		return err
 	}
 	err = h.Feedback.Record(ctx, cmd, func(ctx context.Context, write func(context.Context) (annotation.Entry, error)) error {
-		return complete(ctx, func(tx context.Context) (annotation.Entry, error) {
+		return complete(ctx, func(ctx context.Context) (annotation.Entry, error) {
 			// The item may have changed during external preparation.
-			if _, err := h.feedbackCommand(tx, in); err != nil {
+			if _, err := h.feedbackCommand(ctx, in); err != nil {
 				return annotation.Entry{}, err
 			}
-			return write(tx)
+			return write(ctx)
 		})
 	})
 	switch {

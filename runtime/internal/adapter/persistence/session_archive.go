@@ -12,8 +12,8 @@ import (
 )
 
 func (s *SessionStores) ReadExport(ctx context.Context, id identity.SessionID, history string) (out sessions.ExportSnapshot, err error) {
-	err = s.readSnapshot(ctx, func(tx context.Context) error {
-		info, err := s.readInfo(tx, id)
+	err = s.readSnapshot(ctx, func(ctx context.Context) error {
+		info, err := s.readInfo(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -24,19 +24,19 @@ func (s *SessionStores) ReadExport(ctx context.Context, id identity.SessionID, h
 			return run.ErrSessionBusy
 		}
 		out.Info = info
-		if out.Messages, err = s.history.Read(tx, id); err != nil {
+		if out.Messages, err = s.history.Read(ctx, id); err != nil {
 			return err
 		}
-		if out.Runs, err = s.runs.History(tx, id); err != nil {
+		if out.Runs, err = s.runs.History(ctx, id); err != nil {
 			return err
 		}
-		if out.ToolResults, err = s.toolResults.List(tx, id); err != nil {
+		if out.ToolResults, err = s.toolResults.List(ctx, id); err != nil {
 			return err
 		}
-		if out.Inputs, err = s.readInputs(tx, sessions.InputQuery{SessionID: id, HistoryID: history}); err != nil {
+		if out.Inputs, err = s.readInputs(ctx, sessions.InputQuery{SessionID: id, HistoryID: history}); err != nil {
 			return err
 		}
-		return s.transcript.walkItems(tx, storedTranscriptColumns+", NULL", sessions.ItemFilter{SessionID: id, HistoryID: history, IncludeChildren: true, Order: transcript.OldestFirst}, sessions.ItemPosition{}, -1, func(row sessions.ItemRecord) (bool, error) {
+		return s.transcript.walkItems(ctx, storedTranscriptColumns+", NULL", sessions.ItemFilter{SessionID: id, HistoryID: history, IncludeChildren: true, Order: transcript.OldestFirst}, sessions.ItemPosition{}, -1, func(row sessions.ItemRecord) (bool, error) {
 			out.Items = append(out.Items, row)
 			return true, nil
 		})
@@ -66,11 +66,11 @@ func (s *SessionStores) checkRestoreBasis(ctx context.Context, id identity.Sessi
 }
 
 func (s *SessionStores) CheckIdentities(ctx context.Context, h sessions.HistorySnapshot) error {
-	return s.readSnapshot(ctx, func(tx context.Context) error {
-		conn := s.db.connection(tx)
+	return s.readSnapshot(ctx, func(ctx context.Context) error {
+		conn := s.db.connection(ctx)
 		check := func(query string, id string, conflict error) error {
 			var found bool
-			if err := conn.QueryRowContext(tx, query, id, h.Session.ID()).Scan(&found); err != nil {
+			if err := conn.QueryRowContext(ctx, query, id, h.Session.ID()).Scan(&found); err != nil {
 				return err
 			}
 			if found {

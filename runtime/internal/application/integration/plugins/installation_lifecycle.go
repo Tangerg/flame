@@ -83,13 +83,13 @@ func (c *Coordinator) Uninstall(ctx context.Context, target InstallationTarget, 
 		changes.add(invalidation.Approvals)
 	}
 	var released []framevalue.Digest
-	intent := InstallationIntent{ExpectedVersion: target.Version, settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
+	intent := InstallationIntent{ExpectedVersion: target.Version, settle: func(ctx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.Before == nil || change.After != nil || change.Before.ID != id.Host() {
 			return plugin.ErrStale
 		}
-		return reply(tx, func(tx context.Context) (struct{}, error) {
+		return reply(ctx, func(ctx context.Context) (struct{}, error) {
 			released = removed
-			return struct{}{}, c.bindings.checkRemoval(tx, before)
+			return struct{}{}, c.bindings.checkRemoval(ctx, before)
 		})
 	}}
 	commitErr := c.framework.host.Uninstall(ctx, id.Host(), intent)

@@ -125,28 +125,28 @@ func (s *SessionStore) readOpening(ctx context.Context, id identity.SessionID, i
 }
 
 func (s *SessionStores) ReadInfo(ctx context.Context, id identity.SessionID) (sessions.Info, error) {
-	return scopedValue(ctx, s.readSnapshot, func(tx context.Context) (sessions.Info, error) {
-		return s.readInfo(tx, id)
+	return scopedValue(ctx, s.readSnapshot, func(ctx context.Context) (sessions.Info, error) {
+		return s.readInfo(ctx, id)
 	})
 }
-func (s *SessionStores) readInfo(tx context.Context, id identity.SessionID) (sessions.Info, error) {
+func (s *SessionStores) readInfo(ctx context.Context, id identity.SessionID) (sessions.Info, error) {
 	var info sessions.Info
-	if err := s.sessions.readOpening(tx, id, &info); err != nil {
+	if err := s.sessions.readOpening(ctx, id, &info); err != nil {
 		return info, err
 	}
 	var err error
-	if err := s.db.connection(tx).QueryRowContext(tx, `SELECT count(*) FROM session_annotations WHERE session_id=?`, id).Scan(&info.AnnotationCount); err != nil {
+	if err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT count(*) FROM session_annotations WHERE session_id=?`, id).Scan(&info.AnnotationCount); err != nil {
 		return info, err
 	}
-	info.Policy, err = s.modes.Policy(tx, id)
+	info.Policy, err = s.modes.Policy(ctx, id)
 	if err != nil {
 		return info, err
 	}
-	info.Plan, err = s.plan.State(tx, id)
+	info.Plan, err = s.plan.State(ctx, id)
 	if err != nil {
 		return info, err
 	}
-	current, err := s.goals.Get(tx, id)
+	current, err := s.goals.Get(ctx, id)
 	if err != nil {
 		return info, err
 	}

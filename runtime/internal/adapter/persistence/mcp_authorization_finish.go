@@ -9,16 +9,16 @@ import (
 )
 
 func (m *MCPServerStore) RecordAuthorizationFinish(ctx context.Context, finish mcpapp.AuthorizationFinish) error {
-	return m.db.independent(ctx, func(tx context.Context) error {
-		_, err := m.db.connection(tx).ExecContext(tx, `INSERT INTO pending_mcp_authorization_finishes(attempt,outcome,invocation) VALUES(?,?,?)`,
+	return m.db.independent(ctx, func(ctx context.Context) error {
+		_, err := m.db.connection(ctx).ExecContext(ctx, `INSERT INTO pending_mcp_authorization_finishes(attempt,outcome,invocation) VALUES(?,?,?)`,
 			finish.ID.String(), finish.Outcome, storedInvocation.Of(finish.Invocation))
 		return err
 	})
 }
 
 func (m *MCPServerStore) PendingAuthorizationFinishes(ctx context.Context) ([]mcpapp.PendingAuthorizationFinish, error) {
-	return scopedValue(ctx, m.db.read, func(tx context.Context) ([]mcpapp.PendingAuthorizationFinish, error) {
-		rows, err := m.db.connection(tx).QueryContext(tx, `SELECT f.attempt,f.outcome,f.invocation,r.connector,r.name,r.epoch
+	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]mcpapp.PendingAuthorizationFinish, error) {
+		rows, err := m.db.connection(ctx).QueryContext(ctx, `SELECT f.attempt,f.outcome,f.invocation,r.connector,r.name,r.epoch
 			FROM pending_mcp_authorization_finishes f JOIN mcp_authorization_routes r ON f.attempt=r.attempt
 			ORDER BY f.rowid`)
 		if err != nil {
@@ -48,8 +48,8 @@ func (m *MCPServerStore) PendingAuthorizationFinishes(ctx context.Context) ([]mc
 }
 
 func (m *MCPServerStore) CompleteAuthorizationFinish(ctx context.Context, id mcpapp.AuthorizationAttemptID) error {
-	return m.db.independent(ctx, func(tx context.Context) error {
-		result, err := m.db.connection(tx).ExecContext(tx, `DELETE FROM pending_mcp_authorization_finishes WHERE attempt=?`, id.String())
+	return m.db.independent(ctx, func(ctx context.Context) error {
+		result, err := m.db.connection(ctx).ExecContext(ctx, `DELETE FROM pending_mcp_authorization_finishes WHERE attempt=?`, id.String())
 		if err != nil {
 			return err
 		}

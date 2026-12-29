@@ -22,8 +22,8 @@ type transcriptItems interface {
 // did. Repeating it changes nothing.
 func (c *Coordinator) AcknowledgeOutcomes(ctx context.Context, id identity.SessionID, history string, calls []identity.ItemID, complete operation.Reply[[]transcript.Item]) error {
 	var runIDs []identity.RunID
-	if err := complete(ctx, func(tx context.Context) ([]transcript.Item, error) {
-		info, err := c.Info(tx, id)
+	if err := complete(ctx, func(ctx context.Context) ([]transcript.Item, error) {
+		info, err := c.Info(ctx, id)
 		if err != nil {
 			return nil, err
 		}
@@ -35,7 +35,7 @@ func (c *Coordinator) AcknowledgeOutcomes(ctx context.Context, id identity.Sessi
 		}
 		acknowledged := make([]transcript.Item, len(calls))
 		for i, callID := range calls {
-			item, found, err := c.transcript.Item(tx, callID)
+			item, found, err := c.transcript.Item(ctx, callID)
 			if err != nil {
 				return nil, err
 			}
@@ -48,7 +48,7 @@ func (c *Coordinator) AcknowledgeOutcomes(ctx context.Context, id identity.Sessi
 				if err != nil {
 					return nil, err
 				}
-				if err := c.transcript.ReplaceItem(tx, change); err != nil {
+				if err := c.transcript.ReplaceItem(ctx, change); err != nil {
 					return nil, err
 				}
 				item = change.State()
