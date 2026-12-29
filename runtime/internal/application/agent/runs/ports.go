@@ -174,16 +174,13 @@ type pendingReader interface {
 	Get(ctx context.Context, rootRunID identity.RunID) (Pending, bool, error)
 }
 
-type terminationCommitter interface {
-	CommitParkedTermination(ctx context.Context, sessionID identity.SessionID, pending Pending, finishedAt time.Time, ending run.Ending) error
-}
-
 type Projection interface {
 	Run(ctx context.Context, runID identity.RunID) (run.Run, bool, error)
 	Tree(ctx context.Context, runID identity.RunID) ([]run.Run, error)
 }
 
 type ItemProjection interface {
+	Items(ctx context.Context, ids []identity.ItemID) ([]transcript.Item, error)
 	Item(ctx context.Context, itemID identity.ItemID) (transcript.Item, bool, error)
 }
 

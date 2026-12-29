@@ -3,6 +3,7 @@ package sessions
 import (
 	"fmt"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -172,7 +173,7 @@ func (p *forkSnapshotProjection) mapItem(id identity.ItemID, request bool) ident
 	if mapped, ok := p.itemIDs[id]; ok {
 		return mapped
 	}
-	mapped := p.coordinator.newItemID()
+	mapped := runs.NewItemID()
 	p.itemIDs[id] = mapped
 	p.forked.Origin.Items = append(p.forked.Origin.Items, ItemCopy{Original: id, Copy: mapped, Request: request})
 	return mapped

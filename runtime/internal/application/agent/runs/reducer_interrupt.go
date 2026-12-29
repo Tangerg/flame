@@ -54,12 +54,12 @@ func (r *reducer) park(requests []MemberInterruption, duration time.Duration) (p
 func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) error {
 	open := OpenInterrupt{MemberID: request.MemberID, RequestID: request.RequestID}
 	var item transcript.Item
+	var err error
 	switch prompt := request.Interrupt.(type) {
 	case ApprovalPrompt:
 		invocation := transcript.ToolInvocation{
 			Name: prompt.Name, Title: prompt.Title, Tool: prompt.Tool, Input: transcript.AdmittedInput(prompt.Arguments),
 		}
-		var err error
 		item, err = r.reuseOrCreateToolItem(prompt.CallID, invocation)
 		if err != nil {
 			return err
@@ -67,11 +67,7 @@ func (r *reducer) parkInterrupt(p *parkedMember, request MemberInterruption) err
 		open.Approval = new(prompt.Review())
 		p.commit.Items = append(p.commit.Items, ItemWrite{item: item})
 	case QuestionPrompt:
-		id, err := r.nextItemID()
-		if err != nil {
-			return err
-		}
-		item, err = transcript.NewQuestion(r.itemIdentity(id, r.now()), prompt.Question())
+		item, err = transcript.NewQuestion(r.itemIdentity(NewItemID()), prompt.Question())
 		if err != nil {
 			return err
 		}

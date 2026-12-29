@@ -22,10 +22,11 @@ func (c *Cancellations) cancelParkedRoot(ctx context.Context, root run.Run, reas
 	}
 	defer releaseSession()
 
-	parked, found, err := c.runs.Run(ctx, root.ID())
+	values, err := c.runs.Tree(ctx, root.ID())
 	if err != nil {
 		return err
 	}
+	parked, found := runByID(values, root.ID())
 	if !found || parked.State() != run.Waiting {
 		return errRunMoved
 	}
@@ -36,13 +37,33 @@ func (c *Cancellations) cancelParkedRoot(ctx context.Context, root run.Run, reas
 	if !found {
 		return fmt.Errorf("runs: waiting root run %q has no open interrupt", root.ID())
 	}
-	if err := c.terminations.CommitParkedTermination(
-		ctx, root.SessionID(), pending, c.segments.publications.nowUTC(), run.Canceled{Detail: reason},
-	); err != nil {
+	return c.endParkedTree(ctx, values, pending, run.Canceled{Detail: reason})
+}
+
+func (c *Cancellations) endParkedTree(ctx context.Context, values []run.Run, pending Pending, ending run.Ending) error {
+	tree, err := pending.parkedTree(values)
+	if err != nil {
+		return fmt.Errorf("runs: end waiting tree %q: %w", pending.Root().RunID, err)
+	}
+	items, err := c.terminations.OpenItems(ctx, tree.root.SessionID())
+	if err != nil {
 		return err
 	}
-	if err := c.releaseExecutor(ctx, ExecutorRef{SessionID: root.SessionID(), ExecutorID: pending.ExecutorID}); err != nil {
-		slog.ErrorContext(ctx, "runs: canceled run keeps its executor", telemetry.RunID(root.ID()), telemetry.Error(err))
+	work, err := pending.matchItems(indexItems(items))
+	if err != nil {
+		return fmt.Errorf("runs: end waiting tree %q: %w", tree.root.ID(), err)
+	}
+	change, err := tree.terminate(ctx, c.terminations, ending, c.segments.publications.nowUTC(), work, nil)
+	if err != nil {
+		return err
+	}
+	if err := c.terminations.CommitParkedTermination(ctx, change, pending.Root().MemberID); err != nil {
+		return err
+	}
+	change.publish(c.segments.publications.invalidations)
+	ref := ExecutorRef{SessionID: tree.root.SessionID(), ExecutorID: pending.ExecutorID}
+	if err := c.releaseExecutor(ctx, ref); err != nil {
+		slog.ErrorContext(ctx, "runs: ended tree keeps its executor", telemetry.RunID(tree.root.ID()), telemetry.Error(err))
 	}
 	return nil
 }

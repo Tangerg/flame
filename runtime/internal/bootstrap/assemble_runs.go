@@ -21,6 +21,7 @@ import (
 )
 
 type runFoundation struct {
+	recovery    *persistence.RecoveryStore
 	sessions    *sessions.Coordinator
 	queries     *sessions.QueryCoordinator
 	admissions  *ownership.Gate
@@ -143,7 +144,7 @@ func buildRunComposition(
 		WaitingSubtreeCancellations:        runSegmentEffects,
 		AcceptedSubtreeCancellations:       cfg.stores.AcceptedContinuations,
 		SubtreeCancellationRestorer:        composition.executor,
-		Terminations:                       foundation.sessions,
+		Terminations:                       foundation.recovery,
 		Acceptances:                        cfg.stores.CommandAcceptances,
 		Sessions:                           foundation.sessions,
 		Interrupts:                         cfg.stores.Interrupts,

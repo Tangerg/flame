@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -18,11 +17,15 @@ func (p waitingCancellationPlan) cancellation(
 	if err := p.matchSubtree(prepared); err != nil {
 		return waitingSubtreeCancellationState{}, err
 	}
+	items, err := p.canceled.withdraw(transcript.ResolutionOwnerCancel, finishedAt, nil)
+	if err != nil {
+		return waitingSubtreeCancellationState{}, err
+	}
 	state := waitingSubtreeCancellationState{
 		partition:     p.waitingCancellationTree,
 		Checkpoint:    prepared.Checkpoint,
 		TerminalRuns:  make([]run.Replacement, 0, len(p.targetSubtree)),
-		TerminalItems: make([]transcript.Replacement, 0, len(p.withdrawn)+len(p.canceledTools)),
+		TerminalItems: items,
 	}
 	for _, member := range p.targetSubtree {
 		change, err := member.Replace().Terminate(run.Termination{
@@ -32,20 +35,6 @@ func (p waitingCancellationPlan) cancellation(
 			return waitingSubtreeCancellationState{}, fmt.Errorf("runs: cancel waiting run %q: %w", member.ID(), err)
 		}
 		state.TerminalRuns = append(state.TerminalRuns, change)
-	}
-	for _, item := range p.withdrawn {
-		change, err := item.Withdraw(transcript.ResolutionOwnerCancel, finishedAt)
-		if err != nil {
-			return waitingSubtreeCancellationState{}, fmt.Errorf("runs: withdraw subtree request %q: %w", item.ID(), err)
-		}
-		state.TerminalItems = append(state.TerminalItems, change)
-	}
-	for _, item := range p.canceledTools {
-		change, err := item.AbandonToolCall(tool.Failure{Kind: tool.FailureCanceled}, finishedAt)
-		if err != nil {
-			return waitingSubtreeCancellationState{}, fmt.Errorf("runs: settle waiting item %q: %w", item.ID(), err)
-		}
-		state.TerminalItems = append(state.TerminalItems, change)
 	}
 	return state, nil
 }

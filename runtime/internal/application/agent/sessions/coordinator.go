@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/dependency"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
@@ -39,17 +38,8 @@ type modelAdmitter interface {
 	AdmitSelection(ctx context.Context, selection flamemodel.Selection) error
 }
 
-type InterruptStore interface {
-	List(ctx context.Context, sessionID identity.SessionID) ([]runs.Pending, error)
-}
-
 type planBoundaries interface {
 	Boundary(ctx context.Context, runID identity.RunID) (plan.Document, bool, error)
-}
-
-type RunStore interface {
-	runs.ToolResultPublications
-	runReader
 }
 
 type WriteSets interface {
@@ -57,15 +47,9 @@ type WriteSets interface {
 	ApplyRollback(ctx context.Context, rollback RollbackPlan) error
 	ApplyRestore(ctx context.Context, restore RestorePlan) (Info, error)
 	ApplyDelete(ctx context.Context, deletion DeletePlan) error
-	ApplyTerminal(ctx context.Context, terminal TerminalPlan) error
-}
-
-type SnapshotReader interface {
-	ReadSnapshot(ctx context.Context, sessionID identity.SessionID) (Snapshot, error)
 }
 
 type sessionSnapshots interface {
-	SnapshotReader
 	ReadExport(context.Context, identity.SessionID, string) (ExportSnapshot, error)
 	CheckIdentities(context.Context, HistorySnapshot) error
 	ReadHistoryIndex(context.Context, identity.SessionID, HistoryScope) (HistoryIndex, error)
@@ -138,8 +122,7 @@ type resourceRetirements interface {
 type Coordinator struct {
 	sessions              Store
 	transcript            transcriptItems
-	interrupts            InterruptStore
-	runs                  RunStore
+	runs                  runReader
 	plan                  PlanServices
 	snapshots             sessionSnapshots
 	material              MaterialReader
@@ -163,14 +146,12 @@ type Coordinator struct {
 	now              func() time.Time
 	newID            func() identity.SessionID
 	newRunID         func() identity.RunID
-	newItemID        func() identity.ItemID
 }
 
 type Dependencies struct {
 	Sessions              Store
 	Transcript            transcriptItems
-	Interrupts            InterruptStore
-	Runs                  RunStore
+	Runs                  runReader
 	Plan                  PlanServices
 	Snapshots             sessionSnapshots
 	Material              MaterialReader
@@ -191,7 +172,6 @@ type Dependencies struct {
 	Now                   func() time.Time
 	NewID                 func() identity.SessionID
 	NewRunID              func() identity.RunID
-	NewItemID             func() identity.ItemID
 }
 
 func New(deps Dependencies) (*Coordinator, error) {
@@ -203,7 +183,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 		"goal mutation guard":      deps.Goals,
 		"workspace mutations":      deps.Mutations,
 		"session resource retirer": deps.Retirer,
-		"interrupt store":          deps.Interrupts,
 		"run store":                deps.Runs,
 		"snapshot reader":          deps.Snapshots,
 		"session views":            deps.Material,
@@ -218,7 +197,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 		"clock":                    deps.Now,
 		"session id generator":     deps.NewID,
 		"run id generator":         deps.NewRunID,
-		"item id generator":        deps.NewItemID,
 		"invalidations":            deps.Invalidations,
 		"rollback receipt encoder": deps.RollbackReceipts,
 	}); err != nil {
@@ -230,7 +208,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 	return &Coordinator{
 		sessions:              deps.Sessions,
 		transcript:            deps.Transcript,
-		interrupts:            deps.Interrupts,
 		runs:                  deps.Runs,
 		plan:                  deps.Plan,
 		snapshots:             deps.Snapshots,
@@ -253,6 +230,5 @@ func New(deps Dependencies) (*Coordinator, error) {
 		now:                   deps.Now,
 		newID:                 deps.NewID,
 		newRunID:              deps.NewRunID,
-		newItemID:             deps.NewItemID,
 	}, nil
 }

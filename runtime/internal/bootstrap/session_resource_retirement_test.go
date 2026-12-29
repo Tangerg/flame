@@ -191,14 +191,14 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 		t.Fatal(err)
 	}
 	coordinator, err := sessions.New(sessions.Dependencies{
-		Sessions: db.Sessions, Transcript: db.Transcript, Interrupts: db.Interrupts, Runs: db.Runs, Now: time.Now,
+		Sessions: db.Sessions, Transcript: db.Transcript, Runs: db.Runs, Now: time.Now,
 		Snapshots: stores, Material: stores, Writes: writes,
 		Plan:           sessions.PlanServices{Boundaries: db.Plan, Replacements: mustPlanCoordinator(sessions.PlanDependencies{Store: db.Plan, Now: time.Now})},
 		TransientState: retirementTransient{},
 		Paths:          workspacePaths, Projects: db.Projects, Models: acceptedModelSelections{}, DefaultModelSelection: testsupport.MustModelSelection("anthropic", "claude"),
 		Checkpoints: resources, Sandbox: resources, Goals: goals.NewSessionMutations(),
 		Mutations: db.WorkspaceMutations, Retirer: retirer, Admissions: gate,
-		NewID: newSessionID, NewRunID: newRunID, NewItemID: newItemID,
+		NewID: newSessionID, NewRunID: newRunID,
 		Invalidations: func(invalidation.Notice) {}, RollbackReceipts: delivery.RollbackReceipt(db.Idempotency),
 	})
 	if err != nil {
@@ -246,10 +246,11 @@ func (f *retirementFixture) seed(t *testing.T) sessions.Snapshot {
 	if err := f.resources.Snapshot(t.Context(), original.ID(), original.Workspace(), testsupport.MustRunID("run_boundary")); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := f.db.SessionStores().ReadSnapshot(t.Context(), original.ID())
+	material, err := f.db.SessionStores().ReadForkMaterial(t.Context(), original.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
+	snapshot := sessions.Snapshot{HistorySnapshot: material.HistorySnapshot, Plan: material.Info.Plan.Document()}
 	captured := snapshot.Session.Snapshot()
 	captured.Title = "replacement"
 	snapshot.Session = testsupport.Must(session.Restore(captured))

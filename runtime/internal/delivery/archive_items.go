@@ -325,7 +325,6 @@ func (a *archiveItems) restoreBody(snapshot *transcript.ItemSnapshot, value prot
 		snapshot.Body = transcript.CompactionBody{Compaction: compaction}
 		return nil
 	case protocol.ItemQuestion, protocol.ItemPlanReview:
-		snapshot.Status = transcript.ItemCompleted
 		return restoreArchivePrompt(snapshot, value)
 	case protocol.ItemTool:
 		result, found := a.results[value.ID]

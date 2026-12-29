@@ -92,11 +92,7 @@ func (c *Cancellations) waitingChildCancellationContinuation(
 	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, plan.pending.Root().MemberID)
 	if errors.Is(err, ErrExecutorStateLost) || errors.Is(err, ErrExecutorCheckpointNotFound) {
 		slog.ErrorContext(ctx, "runs: waiting tree lost its execution state", telemetry.RunID(plan.root.ID()), telemetry.Error(err))
-		if lostErr := c.terminations.CommitParkedTermination(
-			ctx,
-			plan.root.SessionID(),
-			plan.pending,
-			c.segments.publications.nowUTC(),
+		if lostErr := c.endParkedTree(ctx, plan.parkedRuns, plan.pending,
 			run.Lost{Loss: run.Loss{Reason: run.LossWaitingStateUnavailable}},
 		); lostErr != nil {
 			return ExecutionContinuation{}, errors.Join(

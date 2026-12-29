@@ -19,8 +19,6 @@ func mustIdentity[ID any](id ID, err error) ID {
 	return id
 }
 
-func newItemID() identity.ItemID { return mustIdentity(identity.NewItem(uuid.NewString())) }
-
 func newProjectID() identity.ProjectID {
 	return mustIdentity(identity.NewProject(uuid.NewString()))
 }

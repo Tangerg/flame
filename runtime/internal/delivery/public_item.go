@@ -135,13 +135,9 @@ func (p itemProjection) publicItem(ctx context.Context, row sessions.ItemRecord)
 		} else {
 			out.Kind, body.Type, body.Fields = protocol.ItemQuestion, protocol.BodyQuestion, stored.Question.Fields
 		}
-		switch stamp := row.Decision(); stamp.By {
-		case "":
-			out.State = protocol.ItemOpen
-		case transcript.ResolutionOwnerUser:
-			out.FinishedAt = stamp.At
-		default:
-			out.State, out.FinishedAt = protocol.ItemCanceled, stamp.At
+		out.FinishedAt = row.Decision().At
+		if row.Status() == transcript.ItemIncomplete {
+			out.State = protocol.ItemCanceled
 		}
 	case transcript.CompactionBody:
 		out.Kind = protocol.ItemCompaction

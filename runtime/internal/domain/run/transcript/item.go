@@ -114,7 +114,18 @@ func NewIncompleteReasoning(id ItemIdentity, text string) (Item, error) {
 }
 
 func NewQuestion(id ItemIdentity, question Question) (Item, error) {
-	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemCompleted, Body: QuestionBody{Question: question}})
+	return RestoreItem(ItemSnapshot{Identity: id, Status: ItemRunning, Body: QuestionBody{Question: question}})
+}
+
+func (d DecisionStamp) questionStatus() ItemStatus {
+	switch d.By {
+	case "":
+		return ItemRunning
+	case ResolutionOwnerUser:
+		return ItemCompleted
+	default:
+		return ItemIncomplete
+	}
 }
 
 func NewToolCall(id ItemIdentity, invocation ToolInvocation) (Item, error) {
@@ -190,13 +201,18 @@ func (i Item) AbandonToolCall(failure tool.Failure, finishedAt time.Time) (Repla
 	return i.settleToolCall(call.Invocation, nil, &failure, ItemIncomplete, time.Time{}, finishedAt)
 }
 
+func (i Item) AwaitingAcknowledgement() bool {
+	call, ok := i.body.(ToolCallBody)
+	return ok && call.OutcomeUnknown() && call.AcknowledgedAt.IsZero()
+}
+
 // AcknowledgeOutcome lets work go on without knowing what the call did. The
 // outcome itself stays unknown.
 func (i Item) AcknowledgeOutcome(at time.Time) (Replacement, error) {
-	call, ok := i.body.(ToolCallBody)
-	if !ok || !call.OutcomeUnknown() || !call.AcknowledgedAt.IsZero() {
+	if !i.AwaitingAcknowledgement() {
 		return Replacement{}, errors.New("transcript: tool call has no unknown outcome to acknowledge")
 	}
+	call := i.body.(ToolCallBody)
 	// The clock may have been set back since the call ended.
 	if at.Before(call.FinishedAt) {
 		at = call.FinishedAt
@@ -236,7 +252,15 @@ func (i Item) decided(body Body, stamp DecisionStamp) (Replacement, error) {
 	if i.decision.By != "" || stamp.By != ResolutionOwnerUser || stamp.SegmentID.IsZero() {
 		return Replacement{}, errors.New("transcript: decision requires an unresolved request and accepted continuation")
 	}
-	return i.replacedBy(RestoreItem(ItemSnapshot{Identity: i.identity, Status: i.status, Body: body, Decision: stamp}))
+	return i.withDecision(body, stamp)
+}
+
+func (i Item) withDecision(body Body, stamp DecisionStamp) (Replacement, error) {
+	status := i.status
+	if body.Kind() == QuestionItem {
+		status = stamp.questionStatus()
+	}
+	return i.replacedBy(RestoreItem(ItemSnapshot{Identity: i.identity, Status: status, Body: body, Decision: stamp}))
 }
 
 func (i Item) Withdraw(by ResolutionOwner, at time.Time) (Replacement, error) {
@@ -244,8 +268,8 @@ func (i Item) Withdraw(by ResolutionOwner, at time.Time) (Replacement, error) {
 		return Replacement{}, errors.New("transcript: invalid withdrawal")
 	}
 	stamp := DecisionStamp{By: by, At: at.UTC()}
-	if prompt, ok := i.Question(); ok && !prompt.Answered() {
-		return i.replacedBy(RestoreItem(ItemSnapshot{Identity: i.identity, Status: i.status, Body: i.body, Decision: stamp}))
+	if i.Kind() == QuestionItem {
+		return i.withDecision(i.body, stamp)
 	}
 	change, err := i.AbandonToolCall(tool.Failure{Kind: tool.FailureCanceled}, at)
 	if err != nil {
@@ -319,6 +343,9 @@ func (i Item) with(status ItemStatus, body Body) (Item, error) {
 }
 
 func (i Item) validate() error {
+	if i.Kind() == QuestionItem && i.status != i.decision.questionStatus() {
+		return errors.New("transcript: question status differs from its decision")
+	}
 	if stamp := i.decision; stamp != (DecisionStamp{}) {
 		if stamp.At.Before(i.identity.OccurredAt) || stamp.At.IsZero() {
 			return errors.New("transcript: invalid request decision time")
@@ -340,7 +367,7 @@ func (i Item) validate() error {
 				return errors.New("transcript: inconsistent tool decision")
 			}
 		case QuestionBody:
-			if (stamp.By == ResolutionOwnerUser) != value.Question.Answered() || stamp.RuleID != "" || stamp.ProposalDigest != "" {
+			if stamp.RuleID != "" || stamp.ProposalDigest != "" {
 				return errors.New("transcript: inconsistent question decision")
 			}
 		default:

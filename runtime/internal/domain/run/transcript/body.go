@@ -115,8 +115,8 @@ func (b ReasoningBody) validate(status ItemStatus, _ time.Time) error {
 }
 
 func (b QuestionBody) validate(status ItemStatus, _ time.Time) error {
-	if status != ItemCompleted {
-		return errors.New("transcript: question must be complete")
+	if (status == ItemCompleted) != b.Question.Answered() {
+		return errors.New("transcript: only an answered question can be complete")
 	}
 	return b.Question.Validate()
 }

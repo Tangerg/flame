@@ -51,11 +51,7 @@ func (r *reducer) reuseOrCreateToolItem(callID string, invocation transcript.Too
 		delete(r.resume.callItems, callID)
 		return item, nil
 	}
-	id, err := r.nextItemID()
-	if err != nil {
-		return transcript.Item{}, err
-	}
-	return transcript.NewToolCall(r.itemIdentity(id, r.now()), invocation)
+	return transcript.NewToolCall(r.itemIdentity(NewItemID()), invocation)
 }
 
 func (r *resumeBinding) remainingDrainedTools() []DrainedTool {
