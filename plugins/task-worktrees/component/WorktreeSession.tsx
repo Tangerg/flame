@@ -167,7 +167,7 @@ export function WorktreeSession({
               : undefined
           }
           variant="tertiary"
-          isPending={pending}
+          pending={pending ? "primary" : undefined}
           onClick={() => void open()}
         >
           {t(session ? "common.openSession" : "start")}

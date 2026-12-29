@@ -5,11 +5,10 @@ import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import {
   ResourceLink,
   bequeathFocus,
-  Button,
   ChoiceField,
   Dropdown,
   Facts,
-  FormActions,
+  DecisionBar,
   FormField,
   Input,
   RecordForm,
@@ -271,8 +270,8 @@ export function PermissionCard({
         </div>
       )}
       <CommandNotice command={reply} failed={t("approval.failed")} t={t} />
-      <FormActions label={t("approval.title")}>
-        <Button
+      <DecisionBar label={t("approval.title")}>
+        <DecisionBar.Action
           variant="tertiary"
           disabled={busy}
           focusableWhenDisabled
@@ -280,11 +279,18 @@ export function PermissionCard({
           onClick={() => respond("decline")}
         >
           {t("approval.decline")}
-        </Button>
+        </DecisionBar.Action>
         <SplitButton
           disabled={busy}
           focusableWhenDisabled
-          isPending={reply.submitting && answer !== "decline"}
+          size="sm"
+          pending={
+            !reply.submitting || !answer || answer === "decline"
+              ? undefined
+              : answer === "accept"
+                ? "primary"
+                : "menu"
+          }
           onClick={() => respond("accept")}
           menuLabel={t("approval.more")}
           menu={native?.persist.map((scope) => (
@@ -301,7 +307,7 @@ export function PermissionCard({
                 : "approval.submit",
           )}
         </SplitButton>
-      </FormActions>
+      </DecisionBar>
       <TechnicalDetails t={t}>
         <Facts
           layout="rows"

@@ -21,16 +21,6 @@ export const messageStyles = stylex.create({
     paddingInline: space.s4,
     paddingBottom: space.s2,
   },
-  cardActions: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: space.s2,
-    paddingInline: space.s4,
-    paddingTop: space.s2,
-    paddingBottom: space.s4,
-  },
   identity: {
     display: "flex",
     minWidth: 0,

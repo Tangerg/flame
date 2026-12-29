@@ -97,7 +97,9 @@ export function SplitButtonExample({ variant, locale, observe }: LabExampleProps
   return (
     <SplitButton
       disabled={variant === views.disabled.id}
-      isPending={variant === views.pending.id}
+      pending={
+        variant === views.pending.id ? "primary" : variant === "menu-pending" ? "menu" : undefined
+      }
       onClick={() => observe("click", "open")}
       menuLabel={copy.actions}
       menu={(["duplicate", "remove"] as const).map((action) => (

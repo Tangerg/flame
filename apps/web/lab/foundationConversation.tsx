@@ -19,6 +19,7 @@ import {
   Markdown,
   MessageField,
   RecordBody,
+  DecisionBar,
   RequestCard,
   SentMessage,
   TextArea,
@@ -135,12 +136,12 @@ export function ConversationExample({ locale, variant, observe }: LabExampleProp
                 question={copy.requestShare}
                 answers={
                   <>
-                    <RequestCard.Action variant="tertiary" onClick={() => answer(false)}>
+                    <DecisionBar.Action variant="tertiary" onClick={() => answer(false)}>
                       {copy.decline}
-                    </RequestCard.Action>
-                    <RequestCard.Action onClick={() => answer(true)}>
+                    </DecisionBar.Action>
+                    <DecisionBar.Action onClick={() => answer(true)}>
                       {copy.allowOnce}
-                    </RequestCard.Action>
+                    </DecisionBar.Action>
                   </>
                 }
               >

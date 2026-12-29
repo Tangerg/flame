@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { Button, type ButtonProps } from "./button";
+import { DecisionBar } from "./decision-bar";
 import { ButtonPrimitive } from "./button-primitive";
 import { WholeCodeContext } from "./code-block";
 import { CARD_SURFACE } from "./control-surface";
@@ -21,7 +21,6 @@ import { isImeKey } from "./keyboard";
 import { StepButton } from "./page-stepper";
 import { ScrollFrame } from "./scroll-frame";
 import { useSharedRef } from "./shared-ref";
-import { Spinner } from "./spinner";
 import { SurfaceContext } from "./surface-context";
 import {
   color,
@@ -122,12 +121,6 @@ const styles = stylex.create({
     paddingBlock: `${space.s0_5} ${space.s1}`,
   },
   footer: {
-    display: "flex",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    flexShrink: 0,
-    gap: space.s2,
     paddingInline: {
       default: space.s4,
       "@container (max-height: 30rem)": space.s3,
@@ -146,15 +139,6 @@ const styles = stylex.create({
     textAlign: "center",
     fontVariantNumeric: "tabular-nums",
   },
-  answers: {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    maxWidth: "100%",
-    gap: space.s2,
-  },
-  action: { minWidth: 0, flexShrink: 1, textAlign: "center" },
 });
 
 export interface RequestCardHandle {
@@ -179,7 +163,7 @@ export interface RequestCardProps {
   ref?: Ref<HTMLElement>;
 }
 
-function RequestCardRoot({
+export function RequestCard({
   question,
   questionId,
   note,
@@ -336,61 +320,45 @@ function RequestCardRoot({
                 <WholeCodeContext value>{children}</WholeCodeContext>
               </ScrollFrame>
             )}
-            <div {...stylex.props(styles.footer)}>
-              {progress && progress.count > 1 && (
-                <>
-                  <div {...stylex.props(styles.progress, type.uiSm)}>
-                    <StepButton
-                      previous
-                      label={progress.labels.previous}
-                      onStep={
-                        progress.index > 0 && !pendingLabel
-                          ? () => progress.onChange(progress.index - 1)
-                          : undefined
-                      }
-                    />
-                    <span {...stylex.props(styles.count)}>
-                      {progress.labels.current}
-                    </span>
-                    <StepButton
-                      label={progress.labels.next}
-                      onStep={
-                        progress.index + 1 < progress.count && !pendingLabel
-                          ? () => progress.onChange(progress.index + 1)
-                          : undefined
-                      }
-                    />
-                  </div>
-                  {progress.hint}
-                </>
-              )}
-              <div {...stylex.props(styles.answers)}>
-                {pendingLabel && (
-                  <Spinner size="sm" aria-label={pendingLabel} />
-                )}
-                {answers}
-              </div>
-            </div>
+            <DecisionBar
+              {...stylex.props(styles.footer)}
+              pendingLabel={pendingLabel}
+              leading={
+                progress &&
+                progress.count > 1 && (
+                  <>
+                    <div {...stylex.props(styles.progress, type.uiSm)}>
+                      <StepButton
+                        previous
+                        label={progress.labels.previous}
+                        onStep={
+                          progress.index > 0 && !pendingLabel
+                            ? () => progress.onChange(progress.index - 1)
+                            : undefined
+                        }
+                      />
+                      <span {...stylex.props(styles.count)}>
+                        {progress.labels.current}
+                      </span>
+                      <StepButton
+                        label={progress.labels.next}
+                        onStep={
+                          progress.index + 1 < progress.count && !pendingLabel
+                            ? () => progress.onChange(progress.index + 1)
+                            : undefined
+                        }
+                      />
+                    </div>
+                    {progress.hint}
+                  </>
+                )
+              }
+            >
+              {answers}
+            </DecisionBar>
           </SurfaceContext>
         </div>
       </div>
     </section>
   );
 }
-
-function RequestAction({ onClick, ...props }: ButtonProps) {
-  return (
-    <Button
-      size="sm"
-      {...props}
-      {...stylex.props(styles.action)}
-      onClick={(event) => {
-        if (event.detail <= 1) onClick?.(event);
-      }}
-    />
-  );
-}
-
-export const RequestCard = Object.assign(RequestCardRoot, {
-  Action: RequestAction,
-});

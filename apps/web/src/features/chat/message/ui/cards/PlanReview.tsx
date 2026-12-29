@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import type { AnswerDecision } from "@flame/runtime-client/wire";
-import { ChoiceList, RequestCard, Steps } from "@flame/ui";
+import { ChoiceList, DecisionBar, RequestCard, Steps } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import type { AnswerContent } from "@/features/agent/public/hitl";
 import { useRequestAnswer } from "@/features/chat/message/application/questionRequest";
@@ -75,13 +75,13 @@ export function PlanReview({
       disclosure={disclosure}
       pendingLabel={pending ? t("common.loading") : undefined}
       answers={
-        <RequestCard.Action
+        <DecisionBar.Action
           variant="primary"
           disabled={controls.disabled || controls.readOnly || !answer}
           onClick={() => answer && submit(answer)}
         >
           {t("plan.review.submit")}
-        </RequestCard.Action>
+        </DecisionBar.Action>
       }
     >
       <div {...stylex.props(styles.reviewed)}>{steps}</div>

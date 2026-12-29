@@ -259,7 +259,7 @@ export function AddressBar({
             <SplitButton
               type="submit"
               variant="primary"
-              isPending={isPending}
+              pending={isPending ? "primary" : undefined}
               disabled={blocked}
               menuLabel={alternate?.menuLabel ?? submitLabel}
               menu={

@@ -620,7 +620,10 @@ offers the retry in its `Notice`.
 
 Use `SplitButton` for a usual action with alternatives. Supply `menu` for
 a short list of actions, or `picker` when choosing needs its own dialog.
-With no alternatives, only the main action appears. For paged searches,
+With no alternatives, only the main action appears. Set `pending` to `"primary"`
+or `"menu"` to mark the choice that is running and block both buttons. A menu
+returns focus to its trigger only if another control has not taken it.
+For paged searches,
 place the controls in the `footer` of `SearchOverlay`. Its `query.ref` can
 receive focus after changing pages.
 
@@ -1151,9 +1154,15 @@ Use `isHeld` while it cannot be sent.
 
 A `RequestCard` keeps its question and answers in view while the subject scrolls.
 Code always wraps so that the whole command can be read before allowing it.
-Use `RequestCard.Action` for each answer, with the primary action last. A double
-click cannot apply its second click to the next question. Use `isPending` on the
-chosen answer or `pendingLabel` on the card for a shared progress indicator.
+Its answers sit in a `DecisionBar`. Use `DecisionBar.Action` for each answer,
+with the primary action last. Use `isPending` on the chosen answer or
+`pendingLabel` on the card for a shared progress indicator.
+
+For an inline decision outside a request, use `DecisionBar` directly. Put scope,
+progress or an edit command in `leading`. Keep the answers together, including
+any `SplitButton`. A double click cannot apply its second click to the next
+decision. The caller owns which actions are allowed and what needs review.
+Use `FormActions` for ordinary form submissions.
 
 Pass `disclosure` for a question that starts folded. Escape returns to its
 heading and keeps the draft. Reopening the same question resumes editing at

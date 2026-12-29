@@ -29,6 +29,7 @@ export { BackButton } from "./back-button";
 export { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 export { ButtonGroup, type ButtonGroupProps } from "./button-group";
 export { SplitButton, type SplitButtonProps } from "./split-button";
+export { DecisionBar, type DecisionBarProps } from "./decision-bar";
 export { Spinner, type SpinnerProps } from "./spinner";
 export {
   Tooltip,

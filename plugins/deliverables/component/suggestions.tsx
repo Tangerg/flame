@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
-  Button,
   EditList,
   ConfirmDialog,
   DialogPresence,
@@ -13,7 +12,7 @@ import {
   RecordGroup,
   RecordMeta,
   RecordSummary,
-  Toolbar,
+  DecisionBar,
   formatMoment,
   handoffFocus,
   useFocusReturn,
@@ -168,9 +167,49 @@ function SuggestedEdits<T, Operation>({
         <Notice>{t("suggestions.elsewhere")}</Notice>
       )}
       {!awaitingSource && (pending || restorable || published) && (
-        <Toolbar label={t("suggestions.actions")}>
+        <DecisionBar
+          label={t("suggestions.actions")}
+          leading={
+            pending &&
+            source !== undefined && (
+              <Metadata>
+                {t("suggestions.selection", {
+                  selected: chosen.length,
+                  total: values.length,
+                })}
+              </Metadata>
+            )
+          }
+        >
+          {published && (
+            <DecisionBar.Action
+              variant="ghost"
+              onClick={() =>
+                state.open({
+                  id: suggestion.documentId,
+                  revision: published.revision,
+                  changes: true,
+                })
+              }
+            >
+              {t("suggestions.published", {
+                items: choiceRanges(published.choices, locale),
+              })}
+            </DecisionBar.Action>
+          )}
+          {pending && (
+            <DecisionBar.Action
+              disabled={disabled}
+              variant="ghost"
+              onClick={(event) =>
+                confirm(event.currentTarget, { pending, chosen: [] })
+              }
+            >
+              {t("suggestions.dismiss")}
+            </DecisionBar.Action>
+          )}
           {(pending || restorable) && source !== undefined && (
-            <Button
+            <DecisionBar.Action
               variant={pending ? "primary" : "ghost"}
               disabled={disabled || elsewhere || !chosen.length}
               onClick={(event) => {
@@ -194,44 +233,9 @@ function SuggestedEdits<T, Operation>({
               }}
             >
               {pending ? t("suggestions.adopt") : t("suggestions.restore")}
-            </Button>
+            </DecisionBar.Action>
           )}
-          {pending && (
-            <Button
-              disabled={disabled}
-              variant="ghost"
-              onClick={(event) =>
-                confirm(event.currentTarget, { pending, chosen: [] })
-              }
-            >
-              {t("suggestions.dismiss")}
-            </Button>
-          )}
-          {pending && source !== undefined && (
-            <Metadata>
-              {t("suggestions.selection", {
-                selected: chosen.length,
-                total: values.length,
-              })}
-            </Metadata>
-          )}
-          {published && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                state.open({
-                  id: suggestion.documentId,
-                  revision: published.revision,
-                  changes: true,
-                })
-              }
-            >
-              {t("suggestions.published", {
-                items: choiceRanges(published.choices, locale),
-              })}
-            </Button>
-          )}
-        </Toolbar>
+        </DecisionBar>
       )}
     </RecordGroup>
   );

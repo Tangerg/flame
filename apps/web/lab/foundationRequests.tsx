@@ -1,10 +1,107 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Button, Input, RecordBody, RequestCard, type RequestCardHandle } from "@flame/ui";
+import {
+  Button,
+  Input,
+  RecordBody,
+  DecisionBar,
+  MenuActions,
+  RequestCard,
+  SplitButton,
+  type RequestCardHandle,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps } from "./story";
+
+export function DecisionBarExample({ locale, variant, observe }: LabExampleProps) {
+  const copy = foundationMessages[locale];
+  const [review, setReview] = useState("");
+  const [result, setResult] = useState("");
+  const [waiting, setWaiting] = useState(variant === views.pending.id);
+  const more = useRef<HTMLButtonElement>(null);
+  const primary = useRef<HTMLButtonElement>(null);
+  function answer(allowed: boolean) {
+    observe("allow", allowed);
+    setResult(allowed ? copy.requestShared : copy.requestRefused);
+  }
+  if (result) {
+    return (
+      <DecisionBar key="result" leading={<span role="status">{result}</span>}>
+        <DecisionBar.Action
+          autoFocus
+          variant="tertiary"
+          onClick={() => {
+            setResult("");
+            setReview("");
+            requestAnimationFrame(() => primary.current?.focus());
+          }}
+        >
+          {copy.reset}
+        </DecisionBar.Action>
+      </DecisionBar>
+    );
+  }
+  if (review) {
+    return (
+      <DecisionBar key="review" leading={review}>
+        <DecisionBar.Action
+          variant="outline"
+          autoFocus
+          onClick={() => {
+            setReview("");
+            requestAnimationFrame(() => more.current?.focus());
+          }}
+        >
+          {copy.back}
+        </DecisionBar.Action>
+        <DecisionBar.Action onClick={() => answer(true)}>{copy.continue}</DecisionBar.Action>
+      </DecisionBar>
+    );
+  }
+  return (
+    <DecisionBar
+      leading={
+        waiting ? (
+          <DecisionBar.Action
+            variant="ghost"
+            onClick={() => {
+              setWaiting(false);
+              requestAnimationFrame(() => more.current?.focus());
+            }}
+          >
+            {copy.cancel}
+          </DecisionBar.Action>
+        ) : (
+          copy.requestShare
+        )
+      }
+    >
+      <DecisionBar.Action variant="outline" disabled={waiting} onClick={() => answer(false)}>
+        {copy.decline}
+      </DecisionBar.Action>
+      <SplitButton
+        ref={primary}
+        size="sm"
+        onClick={() => answer(true)}
+        menuLabel={copy.shareOptions}
+        menuRef={more}
+        pending={waiting ? "menu" : undefined}
+        menu={
+          <MenuActions
+            items={[
+              { id: "day", label: copy.shareToday, onClick: () => setReview(copy.shareToday) },
+              { id: "week", label: copy.shareWeek, onClick: () => setReview(copy.shareWeek) },
+            ]}
+          />
+        }
+      >
+        {copy.allowOnce}
+      </SplitButton>
+    </DecisionBar>
+  );
+}
 
 export function RequestCardExample({ locale, variant, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
@@ -80,12 +177,12 @@ export function RequestCardExample({ locale, variant, observe }: LabExampleProps
           onChange: move,
         }}
         answers={
-          <RequestCard.Action
+          <DecisionBar.Action
             disabled={last ? answers.some((answer) => !answer.trim()) : !answers[index]?.trim()}
             onClick={() => (last ? finish(copy.answerRecorded) : move(index + 1))}
           >
             {last ? copy.finishAnswers : copy.continue}
-          </RequestCard.Action>
+          </DecisionBar.Action>
         }
       >
         <Input
@@ -105,16 +202,16 @@ export function RequestCardExample({ locale, variant, observe }: LabExampleProps
         note={pending ? copy.notesPending : undefined}
         answers={
           <>
-            <RequestCard.Action
+            <DecisionBar.Action
               variant="tertiary"
               disabled={pending}
               onClick={() => finish(copy.requestRefused)}
             >
               {copy.decline}
-            </RequestCard.Action>
-            <RequestCard.Action isPending={pending} onClick={() => finish(copy.requestShared)}>
+            </DecisionBar.Action>
+            <DecisionBar.Action isPending={pending} onClick={() => finish(copy.requestShared)}>
               {copy.allowOnce}
-            </RequestCard.Action>
+            </DecisionBar.Action>
           </>
         }
       >

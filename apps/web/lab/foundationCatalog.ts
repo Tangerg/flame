@@ -38,7 +38,12 @@ export const foundationStories: readonly LabStory[] = [
     source: "packages/ui/src/split-button.tsx",
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
-    variants: [views.editable, views.pending, views.disabled],
+    variants: [
+      views.editable,
+      views.pending,
+      { id: "menu-pending", title: { en: "Menu action pending", "zh-CN": "菜单操作进行中" } },
+      views.disabled,
+    ],
     load: () =>
       import("./foundationControls").then((module) => ({ default: module.SplitButtonExample })),
   },
@@ -2035,6 +2040,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationConversation").then((module) => ({
         default: module.ActivityLinkExample,
       })),
+  },
+  {
+    id: "decision-bar",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "DecisionBar", "zh-CN": "决策操作 DecisionBar" },
+    summary: {
+      en: "Answer once or review a longer sharing period.",
+      "zh-CN": "允许一次，或在确认前核对分享期限。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/decision-bar.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.pending],
+    load: () =>
+      import("./foundationRequests").then((module) => ({ default: module.DecisionBarExample })),
   },
   {
     id: "request-card",

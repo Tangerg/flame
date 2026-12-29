@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import type { Field, Resolution, Value } from "@flame/runtime-client/wire";
-import { ChoiceList, Input, RequestCard, vocab } from "@flame/ui";
+import { ChoiceList, Input, DecisionBar, RequestCard, vocab } from "@flame/ui";
 import {
   color,
   corner,
@@ -131,30 +131,30 @@ export function Questions({
       }}
       answers={
         <>
-          <RequestCard.Action
+          <DecisionBar.Action
             variant="ghost"
             disabled={blocked}
             onClick={() => submit(questionAnswer(emptyQuestionDraft(fields)))}
           >
             {t("question.action.decline")}
-          </RequestCard.Action>
+          </DecisionBar.Action>
           {fields.length > 1 && (
-            <RequestCard.Action
+            <DecisionBar.Action
               variant="ghost"
               disabled={blocked}
               onClick={() => goOn(draft.with(index, {}))}
             >
               {t(last ? "question.action.skipSubmit" : "question.action.skip")}
-            </RequestCard.Action>
+            </DecisionBar.Action>
           )}
-          <RequestCard.Action
+          <DecisionBar.Action
             variant="primary"
             disabled={blocked || !questionAnswered(value)}
             aria-describedby={unanswered > 0 ? unansweredId : undefined}
             onClick={() => goOn(draft)}
           >
             {t(last ? "question.action.submit" : "question.action.advance")}
-          </RequestCard.Action>
+          </DecisionBar.Action>
         </>
       }
     >

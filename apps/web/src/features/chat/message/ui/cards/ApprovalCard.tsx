@@ -9,9 +9,10 @@ import { useRuntimeCommandsAvailable } from "@/features/connection/public/servic
 import { useT } from "@/lib/i18n/index";
 import { useMotion } from "@/lib/motion";
 import { Icon, Surface } from "@/ui/index";
+import { iconGlyph } from "@/ui/icons/index";
 import { retainDraftFocus } from "@/ui/agent/index";
 import { APPROVAL_ITEMS } from "@/ui/agent/transcript-source";
-import { Button, ButtonGroup, Dropdown, isImeKey, Notice, vocab } from "@flame/ui";
+import { Button, DecisionBar, MenuActions, SplitButton, isImeKey, Notice, vocab } from "@flame/ui";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useApprovalCardActions } from "../../application/approvalCardActions";
 import { ApprovalArgsEditor } from "./ApprovalArgsEditor";
@@ -20,7 +21,7 @@ import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "../messageStyles";
 
 const styles = stylex.create({
-  start: { marginInlineEnd: "auto" },
+  decisions: { paddingInline: space.s4, paddingBlock: `${space.s2} ${space.s4}` },
   summary: { flexWrap: "wrap", overflowWrap: "anywhere", rowGap: space.s1 },
   conflict: { paddingInline: space.s4, paddingBottom: space.s2 },
 });
@@ -109,7 +110,6 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
   const surface = useRef<HTMLDivElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const optionsButton = useRef<HTMLButtonElement>(null);
-  const optionsMenu = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const reviewing = !!review;
@@ -149,31 +149,6 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
     editor.cancel();
     editButton.current?.focus({ preventScroll: true });
   }
-
-  function restoreOptionsFocus() {
-    // A fast preview replaces the trigger before the menu finishes closing.
-    // Let the review take focus instead of falling back to the composer.
-    const trigger = optionsButton.current;
-    if (!trigger) return false;
-    const doc = trigger.ownerDocument;
-    return doc.activeElement === doc.body || optionsMenu.current?.contains(doc.activeElement)
-      ? trigger
-      : false;
-  }
-
-  const allow = (
-    <Button
-      variant="primary"
-      size="sm"
-      disabled={allowDisabled}
-      isPending={pending === "edit"}
-      focusableWhenDisabled
-      onMouseDown={editing ? undefined : retainDraftFocus}
-      onClick={() => approve()}
-    >
-      {t(editing ? "approval.args.review" : "approval.action.allowOnce")}
-    </Button>
-  );
 
   return (
     <Surface
@@ -227,40 +202,20 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
           <Notice status="danger">{conflict ? t("rpcError.rule_conflict") : failureText}</Notice>
         </div>
       )}
-      <div {...stylex.props(ms.cardActions)}>
-        {review ? (
-          <>
+      <DecisionBar
+        {...stylex.props(styles.decisions)}
+        leading={
+          review ? (
             <ApprovalScope id={scopeId} review={review} />
-            <Button
-              ref={backButton}
-              variant="outline"
-              size="sm"
-              disabled={staged}
-              onClick={goBack}
-              aria-describedby={scopeId}
-            >
-              {t("approval.preview.back")}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={disabled || conflict}
-              onClick={confirm}
-              aria-describedby={scopeId}
-            >
-              {t("approval.preview.confirm")}
-            </Button>
-          </>
-        ) : (
-          <>
-            {(editor.editable || pending) && (
+          ) : (
+            (editor.editable || pending) && (
               <Button
                 ref={editButton}
                 variant="ghost"
                 size="sm"
                 disabled={staged}
                 onClick={pending ? cancelPreview : editing ? cancelEdit : editor.edit}
-                {...stylex.props(styles.start, vocab.muted)}
+                {...stylex.props(vocab.muted)}
               >
                 <Icon name={editing || pending ? "x" : "edit"} size="sm" />
                 {t(
@@ -271,61 +226,69 @@ export function ApprovalCard({ request }: { request: ApprovalRequest }) {
                       : edits[editor.primary],
                 )}
               </Button>
-            )}
-            <Button
+            )
+          )
+        }
+      >
+        {review ? (
+          <>
+            <DecisionBar.Action
+              ref={backButton}
               variant="outline"
-              size="sm"
+              disabled={staged}
+              onClick={goBack}
+              aria-describedby={scopeId}
+            >
+              {t("approval.preview.back")}
+            </DecisionBar.Action>
+            <DecisionBar.Action
+              variant="primary"
+              disabled={disabled || conflict}
+              onClick={confirm}
+              aria-describedby={scopeId}
+            >
+              {t("approval.preview.confirm")}
+            </DecisionBar.Action>
+          </>
+        ) : (
+          <>
+            <DecisionBar.Action
+              variant="outline"
               disabled={disabled}
               focusableWhenDisabled
               onMouseDown={retainDraftFocus}
               onClick={decline}
             >
               {t("approval.action.deny")}
-            </Button>
-            {remember.length === 0 ? (
-              allow
-            ) : (
-              <Dropdown>
-                {() => (
-                  <>
-                    <ButtonGroup aria-label={t("approval.action.allowOptions")}>
-                      {allow}
-                      <Button
-                        ref={optionsButton}
-                        render={<Dropdown.Trigger />}
-                        focusableWhenDisabled
-                        aria-label={t("approval.action.allowOptions")}
-                        variant="primary"
-                        size="sm"
-                        isIconOnly
-                        disabled={allowDisabled}
-                        isPending={pending === "rule"}
-                      >
-                        <ButtonGroup.Separator />
-                        <Icon name="chevron-down" size="xs" />
-                      </Button>
-                    </ButtonGroup>
-                    <Dropdown.Popover
-                      ref={optionsMenu}
-                      placement="bottom end"
-                      finalFocus={restoreOptionsFocus}
-                    >
-                      <Dropdown.Menu>
-                        {remember.map((choice) => (
-                          <Dropdown.Item key={choice.id} onClick={() => approve(choice.id)}>
-                            <Icon name={scopes[choice.scope].icon} />
-                            {t(scopes[choice.scope].label)}
-                          </Dropdown.Item>
-                        ))}
-                      </Dropdown.Menu>
-                    </Dropdown.Popover>
-                  </>
-                )}
-              </Dropdown>
-            )}
+            </DecisionBar.Action>
+            <SplitButton
+              variant="primary"
+              size="sm"
+              disabled={allowDisabled}
+              pending={pending && (pending === "edit" ? "primary" : "menu")}
+              focusableWhenDisabled
+              onMouseDown={editing ? undefined : retainDraftFocus}
+              onClick={() => approve()}
+              menuRef={optionsButton}
+              menuLabel={t("approval.action.allowOptions")}
+              menu={
+                remember.length > 0 && (
+                  <MenuActions
+                    items={remember.map((choice) => ({
+                      id: choice.id,
+                      icon: iconGlyph(scopes[choice.scope].icon),
+                      label: t(scopes[choice.scope].label),
+                      onClick: () => approve(choice.id),
+                    }))}
+                  />
+                )
+              }
+            >
+              {t(editing ? "approval.args.review" : "approval.action.allowOnce")}
+            </SplitButton>
           </>
         )}
-      </div>
+      </DecisionBar>
     </Surface>
   );
 }
