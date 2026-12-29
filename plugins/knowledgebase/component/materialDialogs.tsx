@@ -2,15 +2,16 @@ import { useState } from "react";
 import {
   CommandStatus,
   failureText,
+  importLabels,
   useRuntimeSnapshot,
   type WorkbenchContext,
 } from "@flame/component-sdk";
 import {
   Checkbox,
   ConfirmDialog,
-  FileField,
   FormDialog,
   FormField,
+  ImportField,
   Input,
   Notice,
   SegmentedControl,
@@ -154,7 +155,7 @@ export function MaterialDialog({
       )}
       {kind === "text" ? (
         <>
-          <FormField
+          <ImportField
             label={t("file")}
             hint={t("file.hint")}
             error={
@@ -162,17 +163,13 @@ export function MaterialDialog({
                 ? t(read.problem, { limit: MAX_TEXT })
                 : sent && !chosen && t("file.missing")
             }
-          >
-            <FileField
-              accept={TEXT_FILES}
-              disabled={locked}
-              placeholder={t("common.chooseFile")}
-              clearLabel={t("common.removeFile")}
-              locale={locale}
-              value={chosen?.file}
-              onValueChange={choose}
-            />
-          </FormField>
+            labels={importLabels(t)}
+            accept={TEXT_FILES}
+            disabled={locked}
+            locale={locale}
+            value={chosen?.file}
+            onValueChange={choose}
+          />
           <FormField label={t("material.title")} hint={t("material.titleHint")}>
             <Input
               value={title}

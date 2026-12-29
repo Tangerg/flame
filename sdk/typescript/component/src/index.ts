@@ -74,6 +74,7 @@ export {
   createTranslator,
   HostWordings,
   imageLabels,
+  importLabels,
   localizedText,
   useTranslator,
   type Catalog,

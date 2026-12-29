@@ -427,6 +427,23 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationControls").then((module) => ({ default: module.ColorFieldExample })),
   },
   {
+    id: "import-field",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "ImportField", "zh-CN": "导入文件 ImportField" },
+    summary: {
+      en: "Choose or drop one workbook. A refused drop keeps the current selection.",
+      "zh-CN": "选择或拖入一个工作簿。拖入失败时保留原选择。",
+    },
+    group: groups.controls,
+    source: "packages/ui/src/import-field.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [views.plain, views.editable, views.invalid, views.disabled],
+    load: () =>
+      import("./foundationFileDrop").then((module) => ({ default: module.ImportFieldExample })),
+  },
+  {
     id: "file-drop",
     kind: "component",
     panel: "foundation",

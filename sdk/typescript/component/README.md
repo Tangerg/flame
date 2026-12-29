@@ -86,7 +86,8 @@ the wordings that mean the same in every view under `common.*` keys, such as
 `common.retry`, `common.outOfDate` and `common.commandUnknown`; see
 [the catalog](src/locales/en.ts). A component's catalog holds only what is
 particular to it. `codeLabels(t)` and `imageLabels(t)` name the controls of
-the shared code and image viewers. `modelOptions(models)` offers models in a
+the shared code and image viewers. `importLabels(t)` supplies the picker and
+drop messages for `ImportField`. `modelOptions(models)` offers models in a
 `Select` and adds the provider or ID where two would read the same.
 `localizedText(text, translations, locale)` picks what an author published for
 the reader, such as the title of a plugin from `plugins.list`.

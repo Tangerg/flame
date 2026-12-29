@@ -1,5 +1,9 @@
 import { createContext, use, useMemo } from "react";
-import type { CodeActionLabels, EvidenceImageLabels } from "@flame/ui";
+import type {
+  CodeActionLabels,
+  EvidenceImageLabels,
+  ImportFieldLabels,
+} from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -104,6 +108,17 @@ export function codeLabels(
     copied: t("common.copied"),
     wrap: t("common.wrap"),
     unwrap: t("common.unwrap"),
+  };
+}
+
+export function importLabels(t: Translate): ImportFieldLabels {
+  return {
+    choose: t("common.chooseFile"),
+    remove: t("common.removeFile"),
+    drop: t("common.file.drop"),
+    unavailable: t("common.file.unavailable"),
+    single: t("common.file.single"),
+    unsupported: t("common.file.unsupported"),
   };
 }
 

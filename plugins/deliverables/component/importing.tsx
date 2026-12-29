@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { failureText, type Translate } from "@flame/component-sdk";
+import {
+  failureText,
+  importLabels,
+  type Translate,
+} from "@flame/component-sdk";
 import {
   Button,
   Callout,
   Facts,
-  FileField,
   FormDialog,
   type FormDialogProps,
   FormField,
   FormRow,
+  ImportField,
   formatBytes,
   Metadata,
   Notice,
@@ -304,23 +308,19 @@ export function ImportForm({
         </>
       }
     >
-      <FormField
+      <ImportField
         label={t("import.file")}
         hint={
           selection.kind === "hashing" ? t("import.hashing") : t("import.help")
         }
         error={selection.kind === "rejected" ? selection.error : undefined}
-      >
-        <FileField
-          accept={ACCEPTED_FILES}
-          placeholder={t("common.chooseFile")}
-          clearLabel={t("common.removeFile")}
-          locale={locale}
-          disabled={blocked}
-          value={selection.file}
-          onValueChange={(file) => void choose(file)}
-        />
-      </FormField>
+        labels={importLabels(t)}
+        accept={ACCEPTED_FILES}
+        locale={locale}
+        disabled={blocked}
+        value={selection.file}
+        onValueChange={(file) => void choose(file)}
+      />
       <FormRow>
         <FormField
           label={t("author.title")}

@@ -134,7 +134,8 @@ promise settles.
 | Enter a folder or choose a known one                 | `FolderField`                                                                                         | Field label, exact paths, editable value and any validation error                       |
 | Write what is often the same                         | `SuggestField`, or `TimeField` for a time of day                                                      | The texts to offer                                                                      |
 | Choose a color                                       | `ColorField`                                                                                          | Which colors are accepted, what they apply to and wording                               |
-| Accept a file over a view                            | `FileDrop` or `DraftBox` with `useFileDrop`                                                           |
+| Import one local file                                | `ImportField`                                                                                         | Accepted formats, the file, validation and what to do with the selection                |
+| Accept a file over a view                            | `FileDrop` or `DraftBox` with `useFileDrop`                                                           | Drag cue, ownership and which files to handle                                           |
 | Take a file from the disk                            | `FileField`                                                                                           | Accepted types, checks on the file and wording                                          |
 | Choose which figure to examine                       | `StatSwitch`, `MetricTrend`                                                                           | The figures, how they are written and what follows the choice                           |
 | Show a measured share                                | `Meter`                                                                                               | Measured value, positive range and handling of unavailable values                       |
@@ -901,6 +902,14 @@ When the message already owns a gallery that includes inline images,
 pass its trigger as `content` with `picture: true`. Use `AttachmentImage`
 for a full image, a small preview or a square tile. Keep image validation,
 alternative text, read failures and download policy with the caller.
+
+Use `ImportField` for one local file in a form. It includes its `FormField`,
+a `FileField` and a `FileDrop`. The same `accept` hints guide the native
+picker and filter drops by extension or media type. Dropping several files
+or a type outside that list leaves the selection and its error alone.
+A successful pick or drop calls `onValueChange` with a file, clearing calls
+it with `undefined`. Check the content in the caller before using it.
+Choose `FileField` alone when a larger surface already owns drops.
 
 Spread the result of `useFileDrop` on a `FileDrop` or a `DraftBox`.
 The cue covers the target only during a file drag. Give it a short `label`

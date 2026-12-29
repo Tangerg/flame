@@ -1,5 +1,5 @@
 import type { CatalogEntry } from "@flame/runtime-client/wire";
-import { FileField, FormField, Notice, Select } from "@flame/ui";
+import { ImportField, FormField, Notice, Select } from "@flame/ui";
 import { usePluginCatalog } from "@/features/plugins/adapters/packages";
 import type { PackageChoice } from "@/features/plugins/adapters/packageSource";
 import { DISTRIBUTION } from "@/features/plugins/adapters/pluginTasks";
@@ -51,17 +51,23 @@ export function PackageSourceField({
           {failureText(catalog.error, t("common.failed"))}
         </Notice>
       )}
-      <FormField label={t("plugins.file")} error={file && error}>
-        <FileField
-          accept=".zip,application/zip"
-          clearLabel={t("common.removeFile")}
-          locale={locale}
-          placeholder={t("plugins.file.choose")}
-          disabled={disabled}
-          value={file}
-          onValueChange={onValueChange}
-        />
-      </FormField>
+      <ImportField
+        label={t("plugins.file")}
+        error={file && error}
+        labels={{
+          choose: t("plugins.file.choose"),
+          remove: t("common.removeFile"),
+          drop: t("common.file.drop"),
+          unavailable: t("common.file.unavailable"),
+          single: t("common.file.single"),
+          unsupported: t("common.file.unsupported"),
+        }}
+        accept=".zip,application/zip"
+        locale={locale}
+        disabled={disabled}
+        value={file}
+        onValueChange={onValueChange}
+      />
       {entries.length > 0 && (
         <FormField
           label={t("plugins.catalog")}
