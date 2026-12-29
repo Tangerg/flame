@@ -12,6 +12,17 @@ export const controlStyles = stylex.create({
       },
     },
   },
+  toggleFocus: {
+    "@layer components": {
+      outline: {
+        default: "none",
+        "@media (forced-colors: active)": {
+          ":focus-visible": "var(--focus-ring)",
+        },
+      },
+      outlineOffset: { "@media (forced-colors: active)": 2 },
+    },
+  },
   disabled: {
     "@layer components": {
       opacity: "var(--disabled-opacity)",

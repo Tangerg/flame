@@ -33,8 +33,23 @@ const styles = stylex.create({
       backgroundColor: "var(--default)",
       borderInlineWidth: "0.75rem",
       borderInlineStyle: "solid",
-      borderInlineStartColor: "var(--accent)",
-      borderInlineEndColor: "transparent",
+      borderInlineStartColor: {
+        default: "var(--accent)",
+        "@media (forced-colors: active)": "Highlight",
+      },
+      borderInlineEndColor: {
+        default: "transparent",
+        "@media (forced-colors: active)": "Canvas",
+      },
+      outline: {
+        "@media (forced-colors: active)": {
+          default: "1px solid CanvasText",
+          ":focus-within": "var(--focus-ring)",
+        },
+      },
+      outlineOffset: {
+        "@media (forced-colors: active)": { ":focus-within": 2 },
+      },
     },
   },
   track: {
@@ -48,7 +63,10 @@ const styles = stylex.create({
     "@layer components": {
       position: "absolute",
       height: "100%",
-      backgroundColor: "var(--accent)",
+      backgroundColor: {
+        default: "var(--accent)",
+        "@media (forced-colors: active)": "Highlight",
+      },
       pointerEvents: "none",
     },
   },
@@ -87,6 +105,8 @@ const styles = stylex.create({
         backgroundColor: "var(--control-thumb, var(--accent-foreground))",
         color: "#000",
         boxShadow: "var(--field-shadow)",
+        outline: { "@media (forced-colors: active)": "2px solid ButtonText" },
+        outlineOffset: { "@media (forced-colors: active)": -2 },
         transition: "var(--slider-thumb-transition)",
         scale: "var(--slider-thumb-scale, 1)",
       },

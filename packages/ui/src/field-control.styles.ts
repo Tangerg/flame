@@ -38,7 +38,13 @@ const styles = stylex.create({
         default: "var(--field-foreground, var(--foreground))",
         "::placeholder": "var(--field-placeholder, var(--muted))",
       },
-      outline: "none",
+      outline: {
+        default: "none",
+        "@media (forced-colors: active)": {
+          default: "1px solid FieldText",
+          ":focus": "var(--focus-ring)",
+        },
+      },
       boxShadow: {
         default: "var(--field-control-shadow)",
         ":focus": "var(--field-focus-shadow), var(--field-control-shadow)",

@@ -1702,7 +1702,9 @@ context menu with its own interaction model.
   Keep surrounding rows, controls and layout surfaces unselectable.
 - Use native focus visibility. An inset ring fits a clipped row. Keep an
   outset ring clear of neighboring controls. Preserve system outlines in
-  forced colors. Use [focus handoff](src/focus.ts) when removing an opener.
+  forced colors. Test fields, checked states and range positions with
+  system colors in both palettes. A shadow alone disappears in this mode.
+  Use [focus handoff](src/focus.ts) when removing an opener.
 - Let the innermost overlay handle Escape. A tooltip explains a control.
   Put interactive content in a popover or dialog. Give icon-only controls
   their own names even when a tooltip is present.

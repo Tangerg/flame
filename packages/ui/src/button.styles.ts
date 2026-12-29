@@ -110,6 +110,15 @@ const styles = stylex.create({
       width: "100%",
     },
   },
+  filled: {
+    "@layer components": {
+      outline: {
+        "@media (forced-colors: active)": {
+          ":not(:focus-visible)": "1px solid ButtonText",
+        },
+      },
+    },
+  },
   primary: {
     "@layer components": {
       "--button-bg": "var(--accent)",
@@ -249,6 +258,7 @@ export function buttonClassName(
   return stylex.props(
     styles.base,
     controlStyles.buttonFocus,
+    variant !== "ghost" && variant !== "outline" && styles.filled,
     styles[size],
     isIconOnly ? styles.iconOnly : styles.wrapping,
     fullWidth && styles.fullWidth,
