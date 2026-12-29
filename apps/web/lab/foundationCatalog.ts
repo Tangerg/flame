@@ -1871,6 +1871,29 @@ export const foundationStories: readonly LabStory[] = [
       import("./foundationConversation").then((module) => ({ default: module.SentMessageExample })),
   },
   {
+    id: "message-actions",
+    kind: "component",
+    panel: "foundation",
+    title: { en: "MessageActions", "zh-CN": "消息操作 MessageActions" },
+    summary: {
+      en: "Move over a message or tab to its actions. Rate the reply and move away.",
+      "zh-CN": "悬停或按 Tab 显示操作。评价回复后移开指针。",
+    },
+    group: groups.conversation,
+    source: "packages/ui/src/message-actions.tsx",
+    width: CONTROL_WIDTH,
+    height: CONTROL_HEIGHT,
+    variants: [
+      { id: "latest", title: { en: "Latest reply", "zh-CN": "最新回复" } },
+      { id: "earlier", title: { en: "Earlier reply", "zh-CN": "较早回复" } },
+      { id: "rated", title: { en: "Rated", "zh-CN": "已评价" } },
+    ],
+    load: () =>
+      import("./foundationConversation").then((module) => ({
+        default: module.MessageActionsExample,
+      })),
+  },
+  {
     id: "draft-box",
     kind: "component",
     panel: "foundation",

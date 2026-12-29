@@ -374,6 +374,12 @@ export {
   type TranscriptProps,
 } from "./conversation";
 export { SentMessage, revealMessageFold } from "./sent-message";
+export {
+  MessageActions,
+  useMessageActionsActive,
+  type MessageActionsProps,
+  type MessageActionButtonProps,
+} from "./message-actions";
 export { ArrivingText } from "./arriving-text";
 export { NavList, type NavListProps } from "./nav-list";
 export { NavGroup, type NavGroupProps } from "./nav-group";

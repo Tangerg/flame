@@ -12,12 +12,7 @@ function MessageCopyButton() {
   if (!text) return null;
 
   return (
-    <CopyButton
-      material={text}
-      label={t("msgActions.copy")}
-      copiedLabel={t("common.copied")}
-      placement={msg.role === "user" ? "top end" : "top"}
-    />
+    <CopyButton material={text} label={t("msgActions.copy")} copiedLabel={t("common.copied")} />
   );
 }
 

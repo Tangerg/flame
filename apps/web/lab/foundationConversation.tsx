@@ -1,4 +1,5 @@
-import { CircleAlert, FileText, Terminal, Bot, Stop } from "@flame/icons/react";
+import { createTranslator } from "@flame/component-sdk";
+import { CircleAlert, FileText, Terminal, Bot, Stop, Pencil } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
@@ -12,6 +13,8 @@ import {
   actionVisibility,
   Button,
   Conversation,
+  MessageActions,
+  CopyButton,
   isImeKey,
   Markdown,
   MessageField,
@@ -23,12 +26,14 @@ import {
   TranscriptLoading,
   type TranscriptPart,
 } from "@flame/ui";
+import { RatingBarExample } from "./foundationRating";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
 import { foundationViews as views } from "./foundationVariants";
 import type { LabExampleProps, LabLocale } from "./story";
 
 const layout = stylex.create({
+  reply: { display: "flex", flexDirection: "column", gap: "0.5rem" },
   reader: { display: "flex", flexDirection: "column", minWidth: 0, height: "min(23rem, 85dvh)" },
   message: {
     containerType: "inline-size",
@@ -230,52 +235,82 @@ export function SentMessageExample({ locale, variant, observe }: LabExampleProps
   }
   return (
     <div {...stylex.props(layout.message)}>
-      <SentMessage.Bubble
-        editor={
-          draft !== undefined && (
-            <div {...stylex.props(styles.stack)}>
-              <TextArea
-                autoFocus
-                rows={3}
-                aria-label={copy.editMessage}
-                value={draft}
-                onChange={(event) => setDraft(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape" && !isImeKey(event.nativeEvent)) {
-                    event.preventDefault();
-                    close(false);
-                  }
-                }}
-              />
-              <div {...stylex.props(styles.row)}>
-                <Button variant="tertiary" size="sm" onClick={() => close(false)}>
-                  {copy.cancel}
-                </Button>
-                <Button size="sm" disabled={!draft.trim()} onClick={() => close(true)}>
-                  {copy.saveText}
-                </Button>
-              </div>
-            </div>
-          )
+      <SentMessage.Row
+        editing={draft !== undefined}
+        actions={
+          <MessageActions.Button
+            ref={edit}
+            icon={Pencil}
+            label={copy.editMessage}
+            onClick={() => {
+              setDraft(text);
+              observe("edit");
+            }}
+          />
         }
       >
-        <SentMessage.Body labels={foldLabels(copy)}>
-          <RecordBody>{text}</RecordBody>
-        </SentMessage.Body>
-      </SentMessage.Bubble>
-      {draft === undefined && (
-        <Button
-          ref={edit}
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setDraft(text);
-            observe("edit");
-          }}
+        <SentMessage.Bubble
+          editor={
+            draft !== undefined && (
+              <div {...stylex.props(styles.stack)}>
+                <TextArea
+                  autoFocus
+                  rows={3}
+                  aria-label={copy.editMessage}
+                  value={draft}
+                  onChange={(event) => setDraft(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && !isImeKey(event.nativeEvent)) {
+                      event.preventDefault();
+                      close(false);
+                    }
+                  }}
+                />
+                <div {...stylex.props(styles.row)}>
+                  <Button variant="tertiary" size="sm" onClick={() => close(false)}>
+                    {copy.cancel}
+                  </Button>
+                  <Button size="sm" disabled={!draft.trim()} onClick={() => close(true)}>
+                    {copy.saveText}
+                  </Button>
+                </div>
+              </div>
+            )
+          }
         >
-          {copy.editMessage}
-        </Button>
-      )}
+          <SentMessage.Body labels={foldLabels(copy)}>
+            <RecordBody>{text}</RecordBody>
+          </SentMessage.Body>
+        </SentMessage.Bubble>
+      </SentMessage.Row>
+    </div>
+  );
+}
+
+export function MessageActionsExample(props: LabExampleProps) {
+  const { locale, variant } = props;
+  const copy = foundationMessages[locale];
+  const copied = createTranslator({}, locale)("common.copied");
+  return (
+    <div {...stylex.props(styles.stack)}>
+      <SentMessage
+        labels={foldLabels(copy)}
+        actions={
+          <CopyButton label={copy.copy} copiedLabel={copied} material={copy.beaconQuestion} />
+        }
+      >
+        {copy.beaconQuestion}
+      </SentMessage>
+      <div {...stylex.props(layout.reply, actionVisibility.host)}>
+        <span data-copyable="">{copy.beaconAnswer}</span>
+        <MessageActions pinned={variant !== "earlier"}>
+          <CopyButton label={copy.copy} copiedLabel={copied} material={copy.beaconAnswer} />
+          <RatingBarExample
+            {...props}
+            variant={variant === "rated" ? views.stored.id : views.plain.id}
+          />
+        </MessageActions>
+      </div>
     </div>
   );
 }

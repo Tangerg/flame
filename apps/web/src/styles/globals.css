@@ -54,12 +54,6 @@
   --animate-breathe: flame-breathe calc(2000ms * var(--motion-scale)) cubic-bezier(0.4, 0, 0.6, 1)
     infinite;
 }
-@starting-style {
-  [data-slot="latest-reply-actions"] {
-    opacity: 0;
-  }
-}
-
 @keyframes flame-shimmer {
   0% {
     background-position: 150% 0;
@@ -882,16 +876,6 @@ body,
   );
   scrollbar-gutter: stable both-edges;
   overscroll-behavior: contain;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  /* Keep the action row in flow so revealing it cannot move the reading position. The leading
-     action (copy, or regenerate for a reply that ended without text) stays in view. */
-  [data-slot="latest-reply-actions"]:not(:has([aria-pressed="true"]))
-    button:not([data-slot="latest-reply-actions"] > :first-child) {
-    opacity: var(--reveal, 1);
-    pointer-events: var(--reveal-events, auto);
-  }
 }
 
 .transcript-edges {

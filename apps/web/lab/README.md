@@ -16,6 +16,10 @@ Vite opens `http://127.0.0.1:4174/lab/`. Select a story by search or use a
 captured link:
 
 - `/lab/?panel=foundation&story=input&variant=styles&mode=inspect`
+- `/lab/?panel=foundation&story=message-actions&variant=latest&mode=inspect`
+  Tab from the sent message to the reply. Rate it and move away, then compare
+  with `variant=earlier`. On touch the commands stay visible. Try editing in
+  `story=sent-message&variant=editable` at the narrowest width.
 - `/lab/?panel=foundation&story=selection-popover&variant=scrolling&mode=inspect`
   Select across lines in either direction and scroll the source out of view.
   Try Escape, Shift+F10 and opening the excerpt. Closing the reader returns

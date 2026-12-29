@@ -7,7 +7,8 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { useMessageContext } from "@/features/chat/public/messageContext";
 import { canRegenerateMessage } from "@/features/chat/message-actions/application/messageActionAvailability";
 import { regenerateMessage } from "@/features/chat/message-actions/public/messageActions";
-import { MessageActionButton } from "./MessageActionButton";
+import { RotateRight } from "@flame/icons/react";
+import { MessageActions } from "@flame/ui";
 import { useActiveMessageHistory } from "@/features/agent/public/conversation";
 function RegenerateButton() {
   const { messages: notifications } = useNotifications();
@@ -20,10 +21,9 @@ function RegenerateButton() {
   if (runActive || !canRegenerateMessage(msg, history)) return null;
 
   return (
-    <MessageActionButton
-      icon="rerun"
-      aria-label={t("msgActions.regenerate")}
-      role={msg.role}
+    <MessageActions.Button
+      icon={RotateRight}
+      label={t("msgActions.regenerate")}
       onClick={() => regenerateMessage(notifications, agentAccess, composerAccess, msg)}
     />
   );

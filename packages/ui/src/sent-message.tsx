@@ -12,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { ButtonPrimitive } from "./button-primitive";
 import { Icon } from "./font-scale";
+import { SentMessageRow } from "./message-actions";
 import { selectionDurationMs } from "./selection-motion";
 import {
   color,
@@ -353,26 +354,31 @@ function MessageBubble({
 function SentMessageRoot({
   labels,
   preview,
+  actions,
   children,
 }: {
   labels: FoldLabels;
   preview?: ReactNode;
+  actions?: ReactNode;
   children: string;
 }) {
   return (
     <div {...stylex.props(styles.sent, type.uiMd)}>
-      <MessageBubble>
-        <MessageBody labels={labels} preview={preview}>
-          <div data-copyable="" dir="auto" {...stylex.props(styles.words)}>
-            {children}
-          </div>
-        </MessageBody>
-      </MessageBubble>
+      <SentMessageRow actions={actions}>
+        <MessageBubble>
+          <MessageBody labels={labels} preview={preview}>
+            <div data-copyable="" dir="auto" {...stylex.props(styles.words)}>
+              {children}
+            </div>
+          </MessageBody>
+        </MessageBubble>
+      </SentMessageRow>
     </div>
   );
 }
 
 export const SentMessage = Object.assign(SentMessageRoot, {
+  Row: SentMessageRow,
   Bubble: MessageBubble,
   Body: MessageBody,
 });

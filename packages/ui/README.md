@@ -1058,7 +1058,17 @@ opens. Search reads only the original. Use `revealMessageFold(frame, range)`
 on the `[data-slot="message-fold"]` around a match before measuring the
 destination. A match already above the fade keeps the fold closed.
 
-Compose `SentMessage.Bubble` and `SentMessage.Body` for rich messages. Keep
+For replies, put `MessageActions` inside the `actionVisibility.host` of the reply.
+Keep the row in flow so it can appear without shifting the text. Set `pinned`
+on the latest settled reply to keep its first button visible. A pressed rating
+keeps its neighbors visible too. Use `MessageActions.Button` for individual
+commands, `CopyButton` for text and `RatingBar` for feedback. Expensive action
+details can subscribe while `useMessageActionsActive()` is true.
+
+Pass the same buttons as `actions` to `SentMessage`. Compose `SentMessage.Row`,
+`SentMessage.Bubble` and `SentMessage.Body` for rich messages inside an
+inline-size container. On the row, set `editing` to give the editor the whole
+width and hide the actions. Keep
 attachments outside the body so they stay visible. Pass the active `editor`
 to the bubble for a full-width draft. If a row can leave the render window,
 record each message's expansion in `onExpandedChange` and restore it with
