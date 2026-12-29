@@ -59,6 +59,21 @@ func (d shellDensity) hidesOptionalPanes() bool {
 
 func (d shellDensity) usesMinimalPrompt() bool { return d == shellDensityMinimal }
 
+// The panes of the shell, in the order in which they paint.
+const (
+	chatPane = iota
+	planPane
+	queuePane
+	statusPane
+	promptPane
+	hintsPane
+	headerPane
+	sidebarPane
+	welcomePane
+	historyPane
+	completionPane
+)
+
 type shellView struct {
 	scene.Element
 	rows       *scene.Group
@@ -110,19 +125,19 @@ func (a *app) newShellView(version string) *shellView {
 	s.rows = scene.NewGroup(scene.GroupConfig{
 		Axis: layout.Down,
 		Items: []scene.Item{
-			{Key: transcriptPaneKey, Element: s.pane.Element()},
-			{Key: "activity", Element: a.planPanel()},
-			{Key: "queue", Element: a.queuePanel()},
-			{Key: "status", Element: a.statusPanel()},
-			{Key: promptPaneKey, Element: a.prompt.Element()},
-			{Element: a.hintPanel()},
+			chatPane:   {Key: transcriptPaneKey, Element: s.pane.Element()},
+			planPane:   {Key: "activity", Element: a.planPanel()},
+			queuePane:  {Key: "queue", Element: a.queuePanel()},
+			statusPane: {Key: "status", Element: a.statusPanel()},
+			promptPane: {Key: promptPaneKey, Element: a.prompt.Element()},
+			hintsPane:  {Element: a.hintPanel()},
 			// Paint after the transcript so the pinned question reflects this
 			// frame's wraps and scroll position, even on the first frame of a refresh.
-			{Key: "header", Element: a.headerPanel()},
-			{Element: a.turnSidebar()},
-			{Element: banner.element(a)},
-			{Element: a.prompt.historyPanel()},
-			{Element: a.completion.panel.Element()},
+			headerPane:     {Key: "header", Element: a.headerPanel()},
+			sidebarPane:    {Element: a.turnSidebar()},
+			welcomePane:    {Element: banner.element(a)},
+			historyPane:    {Element: a.prompt.historyPanel()},
+			completionPane: {Element: a.completion.panel.Element()},
 		},
 		Element: scene.ElementConfig{
 			Enabled: func() bool { return !a.search.bar.Alive() },
@@ -324,173 +339,198 @@ func (s *shellView) bounds(space image.Point) image.Rectangle {
 	return pageColumn(space, columns)
 }
 
+// shellClaims is what else wants the editor's place: the search bar takes it, a
+// decision covers it with rows of its own, and the queue editor opens there.
+type shellClaims struct {
+	finding bool
+	covered int
+	drawer  int
+}
+
 // A notice or queue can shrink the editor without a terminal resize. Resolve
 // the shell once before painting, while we can still adjust the editor scroll.
-func (s *shellView) prepare(space image.Point, finding bool, covered, drawer int) {
-	const (
-		chat = iota
-		plan
-		queue
-		status
-		prompt
-		hints
-		header
-		sidebar
-		welcome
-		history
-		completion
-	)
-	items := s.rows.Items()
-	density := densityForShell(space.X, space.Y)
+func (s *shellView) prepare(space image.Point, claims shellClaims) {
 	empty := s.transcript.content.Len() == 0
 	wide := !empty && s.sidebar.visible(space)
 	bounds := s.bounds(space)
-	space = bounds.Size()
-	// Reserve the editor and some conversation before allocating optional rows.
-	const conversationMinRows = 3
-	margin := textMargin(space.X)
-	inner := space.X - 2*margin
-	headerRows, queueRows, planRows := 0, 0, 0
-	if !density.hidesOptionalPanes() {
-		headerRows = items[header].Element.Measure(layout.Down, inner)
-		if drawer == 0 {
-			queueRows = items[queue].Element.Measure(layout.Down, inner)
-		}
-		if !wide {
-			planRows = items[plan].Element.Measure(layout.Down, inner)
-		}
-		// Without room for gaps, a queue would read as part of the conversation.
-		if space.Y < tallShellRows {
-			queueRows = min(queueRows, 1)
-		}
-	}
-	// The composer and the text get breathing room first; taller shells also
-	// frame the workbench and separate its other regions.
-	textGap, gap, chatGap := rowGap(space.Y), pageMargin(space.Y), 0
-	if !density.hidesOptionalPanes() {
-		chatGap = 1
-	}
-	hintRows := hintHeight(space.X, space.Y)
-	if finding {
-		hintRows = 0
-	}
-	// Optional panels keep their own distance from the status.
-	if queueRows > 0 {
-		queueRows += gap
-	}
-	if planRows > 0 {
-		planRows += gap
-	}
-	budget := space.Y - headerRows - queueRows - hintRows - textGap - 2*gap - chatGap - conversationMinRows
-	// A live run and a warning each need a row. Keep at least one row
-	// of output and one of input in the smallest windows.
-	stateRows := items[status].Element.Measure(layout.Down, inner)
-	stateRoom := max(min(2, space.Y-2), budget-max(promptPaneMinRows, drawer))
-	statusRows := max(1+textGap, min(stateRows, stateRoom))
-	budget -= statusRows
-	if finding || space.Y-covered < headerRows+gap+textGap+chatGap+conversationMinRows {
-		covered = 0
-	}
-	if covered > 0 {
-		queueRows, planRows, statusRows, hintRows = 0, 0, 0, 0
-	}
-	planRows = max(0, min(planRows, budget-max(promptPaneMinRows, drawer)))
-	var editor layout.Sizing
-	switch {
-	case finding:
-		editor = layout.Fixed(findBarHeight)
-	case covered > 0:
-		editor = layout.Fixed(covered - gap)
-	case density.usesMinimalPrompt():
-		// Keep the last line of output and the status above a bare editor.
-		room := max(1, space.Y-statusRows-1)
-		editor = layout.Fixed(min(room, promptPaneMinRows-1, s.prompt.editorRows(space.X)))
-	case drawer > 0:
-		editor = layout.Fixed(drawer)
-	default:
-		// A trailing newline can leave a one-row editor looking empty.
-		// Spend a hint row on the preceding line before taking space from chat.
-		limit := budget - planRows
-		if limit <= promptPaneMinRows && hintRows > 0 {
-			if want := s.prompt.HeightForWidth(space.X); want > limit {
-				hintRows--
-				limit = min(want, promptPaneMinRows+1)
-			}
-		}
-		editor = layout.Measured(1, min(promptPaneMaxRows, limit))
-	}
-	slots := []layout.Slot{
-		chat: {Size: layout.Flex(1)},
-		plan: {Size: layout.Fixed(planRows)}, queue: {Size: layout.Fixed(queueRows)},
-		status: {Size: layout.Fixed(statusRows)}, prompt: {Size: editor, Of: items[prompt].Element},
-		hints: {Size: layout.Fixed(hintRows)},
-	}
-	areas := make([]image.Rectangle, len(items))
-	areas[header] = grid.Area(bounds.Min.X, gap, space.X, headerRows)
-	body := bounds
-	body.Min.Y += gap + headerRows
-	body.Max.Y -= gap
-	for i, area := range (layout.Flow{Axis: layout.Down}).Rects(body.Size(), slots) {
-		areas[i] = area.Add(body.Min)
-	}
-	areas[chat].Min.Y += textGap
-	areas[chat].Max.Y -= chatGap
-	areas[status].Max.Y = min(areas[status].Min.Y+stateRows, areas[status].Max.Y)
-	if queueRows > 0 {
-		areas[queue].Max.Y -= gap
-	}
-	if planRows > gap {
-		areas[plan].Max.Y -= gap
-	}
-	if hintRows > 0 {
-		areas[hints].Min.Y = areas[hints].Max.Y - 1
-	}
+	gaps := gapsForShell(bounds.Size())
+	rows := s.measurePanes(bounds.Size(), gaps, wide, claims)
+	areas := arrangePanes(bounds, gaps, rows, s.rows.Items())
 	if wide {
-		body := areas[chat]
+		reading := areas[chatPane]
 		// Additional columns pay for navigation before the text reflows.
-		split := body.Max.X - max(sidebarColumns, body.Dx()-readingColumns-sidebarGap)
-		areas[chat].Max.X = split - sidebarGap
-		areas[sidebar] = image.Rect(split, body.Min.Y, body.Max.X, body.Max.Y)
-	}
-	for _, i := range []int{plan, queue, status, hints} {
-		areas[i].Min.X += margin
-		areas[i].Max.X -= margin
+		split := reading.Max.X - max(sidebarColumns, reading.Dx()-readingColumns-sidebarGap)
+		areas[chatPane].Max.X = split - sidebarGap
+		areas[sidebarPane] = image.Rect(split, reading.Min.Y, reading.Max.X, reading.Max.Y)
 	}
 	// Suggestions can cover the conversation, but the running command and
 	// its stop control must stay visible and clickable while browsing.
-	available := image.Rect(bounds.Min.X, 0, bounds.Max.X, areas[prompt].Min.Y)
+	available := image.Rect(bounds.Min.X, 0, bounds.Max.X, areas[promptPane].Min.Y)
 	if s.prompt.actions().active {
-		available.Max.Y = areas[status].Min.Y
+		available.Max.Y = areas[statusPane].Min.Y
 	}
 	// Let the final state row sit under a short reply. Its position is
 	// known only after the transcript wraps in this frame.
-	if !empty && queueRows == 0 && planRows == 0 && areas[status].Dy() == 1 && !areas[chat].Empty() {
-		areas[status].Min.Y = areas[chat].Min.Y
+	if !empty && rows.queue == 0 && rows.plan == 0 && areas[statusPane].Dy() == 1 && !areas[chatPane].Empty() {
+		areas[statusPane].Min.Y = areas[chatPane].Min.Y
 	}
 	s.areas = areas
-	if finding {
+	if claims.finding {
 		return
 	}
 	if p := s.prompt; !p.pasteCollapsed() && (!s.TranscriptFocused() || p.composer.Controller().Empty()) {
-		field, _ := p.editorArea(areas[prompt].Size(), p.interrupts.shortcut())
+		field, _ := p.editorArea(areas[promptPane].Size(), p.interrupts.shortcut())
 		prompts := replyPrompts
 		if empty {
 			prompts = startPrompts
 		}
 		p.composer.reflowDraft(field.Size(), p.theme.Glyphs, prompts)
 	}
-	areas[completion] = s.prompt.completion.area(available)
+	areas[completionPane] = s.prompt.completion.area(available)
 	if s.prompt.Element().FocusedWithin() && s.prompt.composer.recall != nil {
 		_, total := s.prompt.composer.recall.Position()
 		rows := min(available.Dy(), historyPanelRows+2, total+2)
 		// A single row would only repeat the prompt already in the editor.
 		if rows >= 4 {
-			areas[history] = grid.Area(available.Min.X, available.Max.Y-rows, space.X, rows)
+			areas[historyPane] = grid.Area(available.Min.X, available.Max.Y-rows, available.Dx(), rows)
 		}
 	}
-	if empty && areas[completion].Empty() && areas[history].Empty() {
-		areas[welcome] = areas[chat]
+	if empty && areas[completionPane].Empty() && areas[historyPane].Empty() {
+		areas[welcomePane] = areas[chatPane]
 	}
+}
+
+// shellGaps is the empty space that a shell of one size can afford.
+type shellGaps struct {
+	margin int // beside the text
+	page   int // around the workbench and between its regions
+	text   int // above the conversation and the status
+	chat   int // below the conversation
+}
+
+// The composer and the text get breathing room first; taller shells also
+// frame the workbench and separate its other regions.
+func gapsForShell(space image.Point) shellGaps {
+	gaps := shellGaps{margin: textMargin(space.X), page: pageMargin(space.Y), text: rowGap(space.Y)}
+	if !densityForShell(space.X, space.Y).hidesOptionalPanes() {
+		gaps.chat = 1
+	}
+	return gaps
+}
+
+// paneRows is the height of every pane but the conversation, which takes the
+// rest. A pane that opens a region counts the gap beside it.
+type paneRows struct {
+	header, queue, plan, status, hints int
+	state                              int // what the status has to say, without its gap
+	editor                             layout.Sizing
+}
+
+func (s *shellView) measurePanes(space image.Point, gaps shellGaps, wide bool, claims shellClaims) paneRows {
+	// Reserve the editor and some conversation before allocating optional rows.
+	const conversationMinRows = 3
+	items := s.rows.Items()
+	measure := func(pane int) int { return items[pane].Element.Measure(layout.Down, space.X-2*gaps.margin) }
+	density := densityForShell(space.X, space.Y)
+	var rows paneRows
+	if !density.hidesOptionalPanes() {
+		rows.header = measure(headerPane)
+		if claims.drawer == 0 {
+			rows.queue = measure(queuePane)
+		}
+		if !wide {
+			rows.plan = measure(planPane)
+		}
+		// Without room for gaps, a queue would read as part of the conversation.
+		if space.Y < tallShellRows {
+			rows.queue = min(rows.queue, 1)
+		}
+	}
+	if !claims.finding {
+		rows.hints = hintHeight(space.X, space.Y)
+	}
+	// Optional panels keep their own distance from the status.
+	if rows.queue > 0 {
+		rows.queue += gaps.page
+	}
+	if rows.plan > 0 {
+		rows.plan += gaps.page
+	}
+	budget := space.Y - rows.header - rows.queue - rows.hints - gaps.text - 2*gaps.page - gaps.chat - conversationMinRows
+	// A live run and a warning each need a row. Keep at least one row
+	// of output and one of input in the smallest windows.
+	rows.state = measure(statusPane)
+	stateRoom := max(min(2, space.Y-2), budget-max(promptPaneMinRows, claims.drawer))
+	rows.status = max(1+gaps.text, min(rows.state, stateRoom))
+	budget -= rows.status
+	covered := claims.covered
+	if claims.finding || space.Y-covered < rows.header+gaps.page+gaps.text+gaps.chat+conversationMinRows {
+		covered = 0
+	}
+	if covered > 0 {
+		rows.queue, rows.plan, rows.status, rows.hints = 0, 0, 0, 0
+	}
+	rows.plan = max(0, min(rows.plan, budget-max(promptPaneMinRows, claims.drawer)))
+	switch {
+	case claims.finding:
+		rows.editor = layout.Fixed(findBarHeight)
+	case covered > 0:
+		rows.editor = layout.Fixed(covered - gaps.page)
+	case density.usesMinimalPrompt():
+		// Keep the last line of output and the status above a bare editor.
+		room := max(1, space.Y-rows.status-1)
+		rows.editor = layout.Fixed(min(room, promptPaneMinRows-1, s.prompt.editorRows(space.X)))
+	case claims.drawer > 0:
+		rows.editor = layout.Fixed(claims.drawer)
+	default:
+		// A trailing newline can leave a one-row editor looking empty.
+		// Spend a hint row on the preceding line before taking space from chat.
+		limit := budget - rows.plan
+		if limit <= promptPaneMinRows && rows.hints > 0 {
+			if want := s.prompt.HeightForWidth(space.X); want > limit {
+				rows.hints--
+				limit = min(want, promptPaneMinRows+1)
+			}
+		}
+		rows.editor = layout.Measured(1, min(promptPaneMaxRows, limit))
+	}
+	return rows
+}
+
+func arrangePanes(bounds image.Rectangle, gaps shellGaps, rows paneRows, items []scene.Item) []image.Rectangle {
+	slots := []layout.Slot{
+		chatPane:   {Size: layout.Flex(1)},
+		planPane:   {Size: layout.Fixed(rows.plan)},
+		queuePane:  {Size: layout.Fixed(rows.queue)},
+		statusPane: {Size: layout.Fixed(rows.status)},
+		promptPane: {Size: rows.editor, Of: items[promptPane].Element},
+		hintsPane:  {Size: layout.Fixed(rows.hints)},
+	}
+	areas := make([]image.Rectangle, len(items))
+	areas[headerPane] = grid.Area(bounds.Min.X, gaps.page, bounds.Dx(), rows.header)
+	body := bounds
+	body.Min.Y += gaps.page + rows.header
+	body.Max.Y -= gaps.page
+	for i, area := range (layout.Flow{Axis: layout.Down}).Rects(body.Size(), slots) {
+		areas[i] = area.Add(body.Min)
+	}
+	areas[chatPane].Min.Y += gaps.text
+	areas[chatPane].Max.Y -= gaps.chat
+	areas[statusPane].Max.Y = min(areas[statusPane].Min.Y+rows.state, areas[statusPane].Max.Y)
+	if rows.queue > 0 {
+		areas[queuePane].Max.Y -= gaps.page
+	}
+	if rows.plan > gaps.page {
+		areas[planPane].Max.Y -= gaps.page
+	}
+	if rows.hints > 0 {
+		areas[hintsPane].Min.Y = areas[hintsPane].Max.Y - 1
+	}
+	for _, pane := range []int{planPane, queuePane, statusPane, hintsPane} {
+		areas[pane].Min.X += gaps.margin
+		areas[pane].Max.X -= gaps.margin
+	}
+	return areas
 }
 
 func (s *shellView) PromptFocused() bool     { return s.prompt.Element().FocusedWithin() }

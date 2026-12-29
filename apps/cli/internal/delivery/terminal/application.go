@@ -257,7 +257,7 @@ func (a *app) prepareFrame(width, height int) (bool, error) {
 	a.transcript.setPage(height)
 	covered := a.prompts.fitDecision(width, height)
 	space := image.Pt(width, height)
-	a.shell.prepare(space, a.search.bar.Alive(), covered, a.queueEditor.rows())
+	a.shell.prepare(space, shellClaims{finding: a.search.bar.Alive(), covered: covered, drawer: a.queueEditor.rows()})
 	if a.sessions.dashboardOpen() {
 		a.sessions.pane.prepareDashboard(space)
 	}

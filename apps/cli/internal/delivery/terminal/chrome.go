@@ -18,10 +18,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/input"
-	"github.com/Tangerg/oolong/ui/core/keymap"
-	"github.com/Tangerg/oolong/ui/core/layout"
-	"github.com/Tangerg/oolong/ui/core/scene"
 	"github.com/Tangerg/oolong/ui/core/text"
 	"github.com/Tangerg/oolong/ui/kit"
 )
@@ -80,11 +76,12 @@ type headerFrame struct {
 // column is the width of the entries below. A pinned prompt keeps the look and
 // the column it has there, so it never reads as the reply's first line. While
 // a Run waits for a decision, only that decision lets the Goal go on.
-func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, context string, deciding bool) (shown headerFrame) {
+func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, context string, deciding bool) headerFrame {
+	var shown headerFrame
 	width, height := view.Size()
 	margin := textMargin(width)
 	if width-2*margin < headerMinWidth || height <= 0 {
-		return
+		return shown
 	}
 	if height > 1 {
 		s.drawGoal(view.Sub(grid.Area(margin, 1, width-2*margin, 1)), deciding)
@@ -116,7 +113,7 @@ func (s *sessionHeader) draw(view grid.View, turn turnChoice, column int, contex
 		label := append(text.Of(s.theme.Glyphs.Ascending+" ", theme.Accent), text.Of(statusLineText(first), theme.Text)...)
 		label.Truncate(available, s.theme.Glyphs.Ellipsis).Draw(view, 0, 0)
 		shown.pin, shown.origin = grid.Area(0, 0, margin+available, 1), turn.origin
-		return
+		return shown
 	}
 	gap := "  " + s.theme.Glyphs.Bullet + "  "
 	title := text.Of("Flame", s.theme.Accent)
@@ -439,6 +436,11 @@ func (a *app) offersStop() bool {
 	return a.runs.stoppable() && !a.runs.stopping() && !a.status.stopping()
 }
 
+func (a *app) canStop() bool {
+	return a.runs.session.cancelCondition() != "" &&
+		!a.runs.stopping() && !a.operations.Active(inputPreparationOperation)
+}
+
 // The stop key clears a draft first, except while the files of a
 // steering message are being read and the text is still in the editor.
 func (a *app) cancelClearsDraft() bool {
@@ -479,156 +481,6 @@ func (a *app) readingStatus() string {
 		return label
 	}
 	return ""
-}
-
-// Run controls keep their place on the right, even during brief feedback.
-func (a *app) statusRow() scene.Element {
-	const openShells, openUsage keymap.Action = "shells", "usage"
-	type statusTarget struct {
-		session        *sessionContextLease
-		action         keymap.Action
-		run, condition string
-		entry          *transcriptEntry
-	}
-	type statusControl struct {
-		statusTarget
-		area image.Rectangle
-	}
-	var shown scene.Snapshot[[]statusControl]
-	finding := func() bool { return a.search.bar.Alive() }
-	canStop := func() bool {
-		current := a.runs.session
-		return current.cancelCondition() != "" &&
-			!a.runs.stopping() && !a.operations.Active(inputPreparationOperation)
-	}
-	type keyControl struct {
-		statusControl
-		line text.Line
-	}
-	// keys stand at the right end. The state keeps some cells beside each.
-	keys := func(width int) (placed []keyControl, room int) {
-		room = width
-		place := func(hint keyHint, state int, target statusTarget) bool {
-			line := hint.line(a.status.theme)
-			used := line.Width()
-			gap := min(controlGap, room-used-state)
-			if used == 0 || gap < 2 {
-				return false
-			}
-			target.session = a.lifecycle.state.context
-			placed = append(placed, keyControl{statusControl{target, grid.Area(room-used, 0, used, 1)}, line})
-			room -= used + gap
-			return true
-		}
-		current := a.runs.session
-		if a.offersStop() {
-			stop := statusTarget{action: cancelRun, run: current.runID(), condition: current.cancelCondition()}
-			const minimumState = 10
-			shownKey := false
-			if key := firstKey(a.keys.application, cancelRun); key != "" && !a.cancelClearsDraft() {
-				shownKey = place(keyHint{key: key, label: "stop"}, minimumState, stop)
-			}
-			if !shownKey && a.settings.UI.Mouse && canStop() {
-				place(keyHint{label: "[stop]"}, minimumState, stop)
-			}
-		}
-		if a.runs.stoppable() && !a.prompts.parked() {
-			if entry := a.transcript.liveEntry(); entry != nil {
-				place(a.liveControl(), 24, statusTarget{action: showLiveOutput, entry: entry})
-			}
-		}
-		if running := a.shellPicker.running(); running > 0 {
-			place(keyHint{label: "[" + countedNoun(running, "shell") + "]"}, 24, statusTarget{action: openShells})
-		}
-		return placed, room
-	}
-	return scene.NewElement(scene.ElementConfig{
-		Measure: layout.MeasureRows(func(width int) int {
-			_, room := keys(width)
-			return a.status.rows(width, room, finding())
-		}),
-		Paint: func(frame scene.Frame) {
-			var controls []statusControl
-			add := func(area image.Rectangle, target statusTarget) {
-				target.session = a.lifecycle.state.context
-				controls = append(controls, statusControl{target, area})
-			}
-			width, _ := frame.Size()
-			placed, room := keys(width)
-			edge := width
-			for _, key := range placed {
-				edge = key.area.Min.X
-				key.line.Draw(frame.View, key.area.Min.X, 0)
-				controls = append(controls, key.statusControl)
-			}
-			receipt := a.readingStatus()
-			atEnd := a.transcript.endOffset <= 0
-			right := edge - text.Width(receipt)
-			if receipt != "" && !a.status.live() {
-				// Only optional detail may give way to the confirmation.
-				available := right - 2
-				if edge < width {
-					available -= 2
-				}
-				if available > 0 && a.status.runState(available, atEnd).Width() <= available {
-					room = min(room, available)
-				}
-			}
-			used, cost := a.status.draw(frame.View, room, finding(), atEnd)
-			if receipt != "" && right-used >= 2 {
-				if edge < width {
-					right -= min(controlGap, (right-used)/2)
-				}
-				frame.Text(right, 0, receipt, a.status.theme.Muted)
-			}
-			add(cost, statusTarget{action: openUsage})
-			if stopped := a.activity.stoppedAt(); stopped != "" && !finding() && !a.shell.sidebar.visible(image.Pt(a.loop.Size())) {
-				at := statusTextColumn
-				if used > 0 {
-					at = used + controlGap
-				}
-				line := text.Of(stopped, a.status.theme.Muted).Truncate(max(room-at, 0), a.status.theme.Glyphs.Ellipsis)
-				add(grid.Area(at, 0, line.Draw(frame.View, at, 0), 1), statusTarget{action: showPlan})
-			}
-			shown.Stage(frame, controls)
-		},
-		Handle: func(event scene.Event) scene.EventResult {
-			mouse, ok := event.Input().(input.Mouse)
-			if !ok || !mouse.Presses(input.ButtonLeft) {
-				return event.Result(false)
-			}
-			target, _ := event.Read(&shown, func(controls []statusControl) statusTarget {
-				for _, control := range controls {
-					if mouse.Pos.In(control.area) {
-						return control.statusTarget
-					}
-				}
-				return statusTarget{}
-			})
-			if !a.lifecycle.state.context.current(target.session) {
-				return event.Result(true)
-			}
-			switch target.action {
-			case showPlan:
-				a.showPlan()
-			case openShells:
-				a.showShells()
-			case openUsage:
-				a.runCommand("usage", "", func() {})
-			case cancelRun:
-				// A queued turn may have started since the button was drawn.
-				current := a.runs.session
-				if target.run == current.runID() && target.condition == current.cancelCondition() && canStop() {
-					a.runs.cancel()
-				}
-			case showLiveOutput:
-				if entry := a.transcript.liveEntry(); entry == target.entry {
-					a.readEntry(entry, readerOutput)
-				}
-			}
-			return event.Result(true)
-		},
-	})
 }
 
 // statusTextColumn leaves room for the mark before a state.
