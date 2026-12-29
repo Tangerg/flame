@@ -110,7 +110,7 @@ export interface AgentSessionActions {
 
 export interface AgentSessionViewEntry {
   view: AgentSessionView;
-  viewEpoch: bigint;
+  generation: bigint;
   viewRevision: bigint;
   actions: AgentSessionActions | null;
   synchronize: SynchronizeSessionAction | null;
@@ -130,7 +130,7 @@ export function sessionContent(entry: AgentSessionViewEntry | undefined): Sessio
 
 export interface AgentViewRefreshToken {
   readonly generation: bigint;
-  readonly requestSequence: bigint;
+  readonly refreshSequence: bigint;
   readonly viewRevision: bigint;
 }
 

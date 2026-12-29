@@ -83,11 +83,11 @@ function advanceProjectionCounter(current: bigint): bigint {
   return current + 1n;
 }
 
-const emptyEntry = (viewEpoch: bigint): SessionEntry => ({
+const emptyEntry = (generation: bigint): SessionEntry => ({
   previews: [],
   view: EMPTY_AGENT_SESSION_VIEW,
   problem: ProblemPresentation.empty,
-  viewEpoch,
+  generation,
   viewRevision: initialProjectionCounter,
   refreshSequence: initialProjectionCounter,
   actions: null,
@@ -105,28 +105,51 @@ function patchSession(
   return { ...sessions, [sessionId]: { ...prev, ...next } };
 }
 
-function patchView(
-  sessions: Record<string, SessionEntry>,
-  sessionId: string,
-  update: (view: AgentSessionView) => AgentSessionView,
-): Record<string, SessionEntry> {
-  const prev = sessions[sessionId];
-  if (!prev) return sessions;
-  const view = update(prev.view);
-  if (view === prev.view) return sessions;
-  return patchSession(sessions, sessionId, {
-    view,
-    viewRevision: advanceProjectionCounter(prev.viewRevision),
-  });
-}
-
 function patchSessionState(
   state: AgentStore,
   sessionId: string,
   next: Partial<SessionEntry>,
-): AgentStore | { sessions: Record<string, SessionEntry> } {
+): AgentStore | Pick<AgentStore, "sessions"> {
   const sessions = patchSession(state.sessions, sessionId, next);
   return sessions === state.sessions ? state : { sessions };
+}
+
+function patchView(
+  state: AgentStore,
+  sessionId: string,
+  update: (view: AgentSessionView) => AgentSessionView,
+): AgentStore | Pick<AgentStore, "sessions"> {
+  const entry = state.sessions[sessionId];
+  if (!entry) return state;
+  const view = update(entry.view);
+  if (view === entry.view) return state;
+  return patchSessionState(state, sessionId, {
+    view,
+    viewRevision: advanceProjectionCounter(entry.viewRevision),
+  });
+}
+
+/** Moves the sessions to one new generation, which supersedes the reads under way. */
+function startGeneration(
+  state: AgentStore,
+  sessionIds: readonly string[],
+  change?: (entry: SessionEntry) => Partial<SessionEntry>,
+): AgentStore | Pick<AgentStore, "sessions" | "projectionGenerationSequence"> {
+  const generation = advanceProjectionCounter(state.projectionGenerationSequence);
+  let sessions = state.sessions;
+  for (const sessionId of new Set(sessionIds)) {
+    const entry = sessions[sessionId];
+    if (!entry) continue;
+    sessions = patchSession(sessions, sessionId, {
+      generation,
+      refreshSequence: advanceProjectionCounter(entry.refreshSequence),
+      openingCommands: [],
+      ...change?.(entry),
+    });
+  }
+  return sessions === state.sessions
+    ? state
+    : { sessions, projectionGenerationSequence: generation };
 }
 
 export function createAgentStore(sessionStore: AgentSessionStore) {
@@ -138,7 +161,7 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
       for (const listener of [...settlementListeners]) {
         if (
           disposed ||
-          useAgentStore.getState().sessions[settlement.sessionId]?.viewEpoch !== generation
+          useAgentStore.getState().sessions[settlement.sessionId]?.generation !== generation
         )
           return;
         if (settlementListeners.has(listener)) listener(settlement);
@@ -151,21 +174,20 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
     setPreviews: (sessionId, previews) =>
       set((state) => patchSessionState(state, sessionId, { previews })),
     appendLocalMessage: (sessionId, message) =>
-      set((state) => {
-        const sessions = patchView(state.sessions, sessionId, (view) =>
+      set((state) =>
+        patchView(state, sessionId, (view) =>
           view.messages.some((existing) => existing.id === message.id)
             ? view
             : { ...view, messages: [...view.messages, message] },
-        );
-        return sessions === state.sessions ? state : { sessions };
-      }),
+        ),
+      ),
     ensureSession: (sessionId) =>
       set((state) => {
         if (state.sessions[sessionId]) return state;
-        const viewEpoch = advanceProjectionCounter(state.projectionGenerationSequence);
+        const generation = advanceProjectionCounter(state.projectionGenerationSequence);
         return {
-          sessions: { ...state.sessions, [sessionId]: emptyEntry(viewEpoch) },
-          projectionGenerationSequence: viewEpoch,
+          sessions: { ...state.sessions, [sessionId]: emptyEntry(generation) },
+          projectionGenerationSequence: generation,
         };
       }),
     beginViewRefresh: (sessionId, history) => {
@@ -173,23 +195,15 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
       set((state) => {
         const entry = state.sessions[sessionId];
         if (!entry) return state;
-        const requestSequence = advanceProjectionCounter(entry.refreshSequence);
-        const viewEpoch =
+        const refreshSequence = advanceProjectionCounter(entry.refreshSequence);
+        const generation =
           history === "invalidate"
             ? advanceProjectionCounter(state.projectionGenerationSequence)
-            : entry.viewEpoch;
-        token = {
-          generation: viewEpoch,
-          requestSequence,
-          viewRevision: entry.viewRevision,
-        };
-        const sessions = patchSession(state.sessions, sessionId, {
-          refreshSequence: requestSequence,
-          viewEpoch,
-        });
+            : entry.generation;
+        token = { generation, refreshSequence, viewRevision: entry.viewRevision };
         return {
-          sessions,
-          ...(history === "invalidate" ? { projectionGenerationSequence: viewEpoch } : {}),
+          sessions: patchSession(state.sessions, sessionId, { refreshSequence, generation }),
+          ...(history === "invalidate" ? { projectionGenerationSequence: generation } : {}),
         };
       });
       return token;
@@ -201,8 +215,8 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
         const entry = state.sessions[sessionId];
         if (
           !entry ||
-          entry.viewEpoch !== token.generation ||
-          entry.refreshSequence !== token.requestSequence
+          entry.generation !== token.generation ||
+          entry.refreshSequence !== token.refreshSequence
         )
           return state;
         if (entry.viewRevision !== token.viewRevision) {
@@ -231,63 +245,26 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
       if (commit === "committed") publishSettlements(token.generation, settlements);
       return commit;
     },
-    retireProjectionGeneration: (sessionIds) =>
-      set((state) => {
-        const viewEpoch = advanceProjectionCounter(state.projectionGenerationSequence);
-        let sessions = state.sessions;
-        for (const sessionId of new Set(sessionIds)) {
-          const entry = sessions[sessionId];
-          if (!entry) continue;
-          sessions = patchSession(sessions, sessionId, {
-            refreshSequence: advanceProjectionCounter(entry.refreshSequence),
-            viewEpoch,
-            openingCommands: [],
-          });
-        }
-        return sessions === state.sessions
-          ? state
-          : { sessions, projectionGenerationSequence: viewEpoch };
-      }),
+    retireProjectionGeneration: (sessionIds) => set((state) => startGeneration(state, sessionIds)),
     replaceServerScope: (sessionIds) =>
-      set((state) => {
-        const viewEpoch = advanceProjectionCounter(state.projectionGenerationSequence);
-        let sessions = state.sessions;
-        for (const sessionId of new Set(sessionIds)) {
-          const entry = sessions[sessionId];
-          if (!entry) continue;
-          sessions = patchSession(sessions, sessionId, {
-            previews: [],
-            view: EMPTY_AGENT_SESSION_VIEW,
-            openingCommands: [],
-            problem: ProblemPresentation.empty,
-            viewEpoch,
-            viewRevision: advanceProjectionCounter(entry.viewRevision),
-            refreshSequence: advanceProjectionCounter(entry.refreshSequence),
-          });
-        }
-        return sessions === state.sessions
-          ? state
-          : { sessions, projectionGenerationSequence: viewEpoch };
-      }),
+      set((state) =>
+        startGeneration(state, sessionIds, (entry) => ({
+          previews: [],
+          view: EMPTY_AGENT_SESSION_VIEW,
+          viewRevision: advanceProjectionCounter(entry.viewRevision),
+          problem: ProblemPresentation.empty,
+        })),
+      ),
     reconcileMessageIdentity: (sessionId, fromId, toId, steer) =>
-      set((state) => {
-        const sessions = patchView(state.sessions, sessionId, (view) =>
-          reconcileMessageIdentity(view, fromId, toId, steer),
-        );
-        return sessions === state.sessions ? state : { sessions };
-      }),
+      set((state) =>
+        patchView(state, sessionId, (view) => reconcileMessageIdentity(view, fromId, toId, steer)),
+      ),
     dropMessage: (sessionId, id) =>
-      set((state) => {
-        const sessions = patchView(state.sessions, sessionId, (view) => dropMessage(view, id));
-        return sessions === state.sessions ? state : { sessions };
-      }),
+      set((state) => patchView(state, sessionId, (view) => dropMessage(view, id))),
     projectSteerDelivery: (sessionId, messageId, command) =>
-      set((state) => {
-        const sessions = patchView(state.sessions, sessionId, (view) =>
-          projectSteerDelivery(view, messageId, command),
-        );
-        return sessions === state.sessions ? state : { sessions };
-      }),
+      set((state) =>
+        patchView(state, sessionId, (view) => projectSteerDelivery(view, messageId, command)),
+      ),
     dropSession: (sessionId) =>
       set((state) => {
         if (!(sessionId in state.sessions)) return state;

@@ -181,7 +181,7 @@ export function createAgentViewSelectors(
       useShallow((state) => {
         const entry = state.sessions[sessionId];
         return {
-          generation: entry?.viewEpoch ?? 0n,
+          generation: entry?.generation ?? 0n,
           value: selectFromShared<T>(entry?.view.shared ?? EMPTY_AGENT_SESSION_VIEW.shared, path),
         };
       }),

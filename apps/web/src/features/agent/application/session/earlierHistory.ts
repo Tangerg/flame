@@ -10,10 +10,10 @@ export async function loadEarlierSessionHistory(
   sessionId: string,
   { signal, continueReading }: EarlierHistoryRead = {},
 ): Promise<void> {
-  const viewEpoch = view.getSession(sessionId)?.viewEpoch;
+  const generation = view.getSession(sessionId)?.generation;
   do {
     const entry = view.getSession(sessionId);
-    if (signal?.aborted || entry?.viewEpoch !== viewEpoch || !entry?.view.beforeItems) return;
+    if (signal?.aborted || entry?.generation !== generation || !entry?.view.beforeItems) return;
     if (!entry.actions) throw new Error("the session is not observed");
     await entry.actions.loadEarlier(signal);
   } while (continueReading?.());
